@@ -1886,7 +1886,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             ...baseRequest,
             ...(fallbackModel ? { model: fallbackModel } : {}),
             messages:
-              agentTrail.length > 0 ? [...baseRequest.messages, ...agentTrail] : baseRequest.messages,
+              agentTrail.length > 0
+                ? [...baseRequest.messages, ...sanitizeTrailForResume(agentTrail)]
+                : baseRequest.messages,
             ...(tools.length > 0 ? { tools, tool_choice: 'auto' as const } : {}),
           }
           // v1.42.0：严格服务商拒绝 max_tokens 参数 → 剥离后重发（行为安全）
