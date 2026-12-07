@@ -1,0 +1,94 @@
+/**
+ * Branded integration icon tiles（v1.0.3 —— 3D 质感升级 · 用户指令「插件图标太旧，要 3D 新图标」）。
+ * 一个瓦片家族服务三类插件（App / MCP / Skill）：每个插件保留自己的品牌色 ——
+ * 浅色主题 = 对角品牌渐变底（上亮下深，模拟受光面）+ 品牌色字形；深色主题 = 暗底玻璃 + 提亮。
+ * 3D 质感四层：顶部 1px 高光（受光）、底部 1px 内阴影（落影）、对角渐变（体积感）、
+ * 悬停轻微上浮（z 轴反馈）—— 与 3D Work 的 Fluent 渐变图标同一语言，克制不塑料。
+ * 色彩通过两个自定义属性注入：
+ *   --tile-color          浅色主题的品牌色（底色 tint 与字形同源）
+ *   --tile-color-inverted 深色主题的提亮色（深色品牌在暗主题下反转为亮色）
+ */
+
+.tile {
+  --tile-color: var(--dsw-alias-brand-primary, #3964fe);
+  --tile-color-inverted: color-mix(in srgb, var(--tile-color) 55%, #fff);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 11px;
+  color: var(--tile-color);
+  /* 对角渐变：左上受光亮 20% → 右下落深 6%（3D 体积感；sRGB 混色保品牌） */
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--tile-color) 21%, var(--dsw-alias-bg-layer-1, #fff)) 0%,
+      color-mix(in srgb, var(--tile-color) 11%, var(--dsw-alias-bg-layer-1, #fff)) 52%,
+      color-mix(in srgb, var(--tile-color) 17%, var(--dsw-alias-bg-layer-1, #fff)) 100%
+    );
+  border: 1px solid color-mix(in srgb, var(--tile-color) 24%, transparent);
+  /* 3D 质感：顶部内侧高光 + 底部内侧落影 + 极轻接触阴影 */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    inset 0 -1px 0 color-mix(in srgb, var(--tile-color) 9%, transparent),
+    0 1.5px 3px rgba(20, 24, 34, 0.07);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+/* 悬停：瓦片轻微上浮（z 轴反馈）—— 仅可交互容器上生效（.tileInteractive） */
+/* 深色主题：半透明品牌色玻璃 + 提亮描线；高光降到 7% 白（避免塑料感） */
+[data-ds-dark-theme] .tile {
+  color: var(--tile-color-inverted);
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--tile-color-inverted) 17%, transparent) 0%,
+      color-mix(in srgb, var(--tile-color-inverted) 8%, transparent) 52%,
+      color-mix(in srgb, var(--tile-color-inverted) 14%, transparent) 100%
+    );
+  border-color: color-mix(in srgb, var(--tile-color-inverted) 22%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16),
+    0 1.5px 3px rgba(0, 0, 0, 0.22);
+}
+
+/* 尺寸档位：24（菜单）/ 34（紧凑卡）/ 38（标准卡）/ 44（连接窗口）/ 52（授权头部） */
+.tile_24 {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.tile_38 {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.tile_52 {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+
+  svg {
+    width: 28px;
+    height: 28px;
+  }
+}

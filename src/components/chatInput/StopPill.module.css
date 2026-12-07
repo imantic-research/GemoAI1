@@ -1,0 +1,89 @@
+.wrapper {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+
+/* 停止胶囊（v9.5）：静态阴影 —— 用户要求去掉呼吸光环（glow），只保留入场过渡 */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 100px;
+  background: var(--dsw-alias-button-elevated-fill);
+  box-shadow: var(--dsw-shadow-lv3);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  pointer-events: auto;
+  animation: pill-in 0.24s var(--ds-ease-in-out) both;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+@keyframes pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.stopIcon {
+  display: flex;
+  color: var(--dsw-alias-brand-primary);
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.label {
+  white-space: nowrap;
+}
+
+.timer {
+  min-width: 30px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.timerMuted {
+  opacity: 0.55;
+}
+
+/* 键帽样式的 Esc 提示 */
+.esc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 5px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-caption);
+  font-size: 10px;
+  line-height: 14px;
+  font-family: var(--ds-font-family-code);
+  user-select: none;
+}

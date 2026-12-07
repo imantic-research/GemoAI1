@@ -1,0 +1,545 @@
+/* Interactive Response Engine 卡片（v1.50.0 · Claude AskUserQuestion 参考从根重排）
+ * 用户命令 «اعمل عيده تبع Question ui ux لي يطلع لي مستخدم اريده بي دقه هيك يصير
+ * نفس إطار و تصميم و لكن طبع بي نفس نمط تميمنا» + 参考截图（编号圆点选项行 +
+ * 发丝分隔线 + Something else 行 + Skip + ‹ n of N › 分页）：
+ * - 卡面保留 v1.48.7 的 accent 半透明水洗（与聊天 Background 融为一体）；
+ * - 选项 = 整行列表，行与行之间发丝分隔线（不再是每行一块圆角小芯片）；
+ *   行首 = 编号圆点（1-9 即键盘直达提示本体），selected = 品牌色实心圆 +
+ *   行底 5% wash；多选选中显示 ✓；
+ * - 页脚一行：Skip（安静文字钮）居左 + 主按钮居右 —— 干净、少字；
+ * - «Or reply directly…» 独立直答行与键位提示行退役 —— 直答走 Something else
+ *   行（展开即输入），数字键提示就是编号圆点，版面少两层噪音；
+ * - 问卷卡（Clarification Form）：逐题分页 ‹ n / N ›（Claude 同款翻题），
+ *   答案随题持久（Persistent Selection 同源状态），Enter 直接发送。
+ * 设计令牌沿用 DSW 别名体系，触屏热区 ≥ 44px，RTL 安全（:dir(rtl) 翻转箭头），
+ * 逐项浮入遵循 Motion System（motion-off 全停）。 */
+
+.card {
+  margin: 12px 0;
+  padding: 16px 16px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  border-radius: 16px;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent),
+      color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent)
+    );
+  box-shadow:
+    0 1px 2px color-mix(in srgb, #000 3%, transparent),
+    0 4px 14px color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  animation: card-in 0.32s var(--ds-ease-in-out) both;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* 右上元信息行（permission / plan 徽章 + 多选提示 + 分页器）—— 安静元数据位 */
+.metaRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding-top: 1px;
+}
+
+.kindBadge {
+  padding: 1px 8px;
+  border-radius: 100px;
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.kindBadge.danger {
+  color: var(--dsw-alias-status-danger, #ef4444);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 45%, transparent);
+}
+
+.kindBadge.brand {
+  color: var(--dsw-alias-brand-primary, #3964fe);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 45%, transparent);
+}
+
+.question {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.multiHint {
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* v1.50.0：问卷分页器 ‹ n / N › —— Claude 参考同款；RTL 用 :dir 翻转箭头 */
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pagerCount {
+  min-width: 34px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  user-select: none;
+}
+
+.pagerBtn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.pagerBtn:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.pagerBtn:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.pagerBtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.pagerNext:dir(rtl),
+.pagerPrev:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.description {
+  margin-top: 5px;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* v1.50.0 行语言：选项为整行列表 + 发丝分隔线（参考图同款，不再是行行芯片） */
+.options {
+  display: flex;
+  flex-direction: column;
+  margin-top: 10px;
+}
+
+.option {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-height: 46px;
+  padding: 11px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  animation: option-in 0.3s var(--ds-ease-in-out) both;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  & + .option,
+  & + .customToggle,
+  & + .customRow {
+    border-top: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
+  }
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.62;
+  }
+}
+
+.optionSelected {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent);
+  }
+}
+
+/* v1.50.0：编号圆点 = 行首几何（数字即键盘直达提示）；选中 = 品牌实心，
+ * 多选选中显示 ✓（语义不变：单选圆点 → 编号圆点，一物两用） */
+.optionIndex {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11.5px;
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.optionIndexOn {
+  color: var(--dsw-alias-absolute-white, #fff);
+  background: var(--dsw-alias-brand-primary);
+}
+
+/* 多选行的圆点转方框（旧语义保留）：role=checkbox 行 */
+.option[role='checkbox'] .optionIndex {
+  border-radius: 7px;
+}
+
+.optionIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  margin-top: 0;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 10%, transparent);
+  color: var(--dsw-alias-brand-primary, #3964fe);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.optionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.optionTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.recommended {
+  padding: 0 6px;
+  border-radius: 100px;
+  background: color-mix(in srgb, var(--dsw-alias-status-success, #22c55e) 14%, transparent);
+  color: var(--dsw-alias-status-success, #16a34a);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.optionDescription {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* «Something else» 折叠行（参考图最后一行）：铅笔 + 弱化文字 */
+.customToggle {
+  align-items: center;
+  background: none;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent);
+  }
+}
+
+.customToggleText {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 展开态直输行：铅笔 + 无框输入 + 收起 × */
+.customRow {
+  cursor: text;
+  align-items: center;
+
+  &:hover:not(:disabled) {
+    background: transparent;
+  }
+
+  &:focus-within {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  }
+}
+
+.customCheck {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 12%, transparent);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.customInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 20px;
+  min-height: 22px;
+  outline: none;
+
+  &::placeholder {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  &:disabled {
+    opacity: 0.62;
+  }
+}
+
+.customClose {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  transition:
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+/* v1.50.0 页脚：发丝分隔线上方一行 —— Skip 安静钮 + 主按钮（少字、单行） */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
+}
+
+.actionsSpacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.secondaryAction {
+  padding: 0 10px;
+  min-height: 32px;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+  border-radius: 8px;
+  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    color: var(--dsw-alias-brand-primary);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+/* Smart Card Dismissal：作答后的折叠摘要 */
+.dismissed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.answeredIcon {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 100px;
+  background: color-mix(in srgb, var(--dsw-alias-status-success, #22c55e) 16%, transparent);
+  color: var(--dsw-alias-status-success, #16a34a);
+  font-size: 12px;
+}
+
+.answeredText {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes option-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Motion 总开关 / Reduce Motion：入场动画停帧（外观系统 body class 门） */
+:global(body.motion-reduced) .card,
+:global(body.motion-reduced) .option,
+:global(body.motion-off) .card,
+:global(body.motion-off) .option {
+  animation: none;
+}
+
+/* ---------- v1.50.0 问卷卡（逐题分页）：单题 = 编号圆点 + 问题 + 输入框 ---------- */
+
+.qStage {
+  margin-top: 10px;
+  animation: option-in 0.26s var(--ds-ease-in-out) both;
+}
+
+.qRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.qIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-absolute-white, #fff);
+  background: var(--dsw-alias-brand-primary);
+}
+
+.qBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.qTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.qInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-border-l2));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 3%, transparent);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 19px;
+  outline: none;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.qInput::placeholder {
+  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
+}
+
+.qInput:focus {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, var(--dsw-alias-border-l2));
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.qInput:disabled {
+  opacity: 0.55;
+}
+
+:global(body.motion-reduced) .qStage,
+:global(body.motion-off) .qStage {
+  animation: none;
+}

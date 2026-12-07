@@ -1,0 +1,235 @@
+/**
+ * 全局动效系统（v9.3 · Motion System 2026 规范）
+ * ─────────────────────────────────────
+ * 一个文件管全站运动语言：Text Shine（字面扫光）/ Text Sweep（光带扫过）/
+ * 页面与消息入场 / 弹层出入 / 骨架微光 / 流式光标。
+ *
+ * 规范要点（用户反馈 2026-11）：
+ * - 方向一律从左到右（L→R）；反射件（Shine/Sweep）保持柔和；
+ * - 绝不改字形、字号、行高 —— 文字效果只动 background-position / mask，不动 font；
+ * - 可读性优先：Sweep 是叠加层（::after），原文字保持实色；
+ * - Text Shine = 静态标签的柔和反光；Text Sweep = 活跃状态（Thinking / Analyzing /
+ *   Planning / Generating / Executing / Deep Research）的明显光带；两者不叠加在同一元素。
+ * - 时长表：Hover/Press 120–180ms · Popup 160–220ms · Sidebar 200–280ms ·
+ *   Composer 180–260ms · Message Reveal 180–300ms · Page 200–300ms ·
+ *   Text Shine 2–3s · Thinking Loop 1.5–2.5s · Skeleton Shimmer 1.4–2s。
+ * - 只动 transform / opacity / filter —— 不触发 reflow 的属性。
+ * 可达性（v1.5.0 二元化）：唯一开关是设置里的 Motion 总开关 ——
+ * body.motion-off（用户显式全关）停用一切；开关 ON 时全站动画全开，
+ * 系统 Reduce Motion 不再参与判定（v1.0.7「全设备全开」拍板的延续）。
+ * v1.0.7 根治版：在原有按类停用之上，增加「全站通配兜底」—— 任何文件里
+ * 任何元素的 animation / transition / scroll-behavior 一并立即停止，
+ * 不漏掉任何后加的样式（含后台任务的骨架 / 光标 / 微光）。
+ */
+
+/* ---------- Text Shine：柔和反光从左到右掠过（静态标签 / 思考中标题） ----------
+ * 约束：字号、字重、字形完全不变 —— 只是字面高光移动（background-clip: text）。 */
+.text-shine {
+  background: linear-gradient(
+    100deg,
+    var(--dsw-alias-label-primary, #202430) 32%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 62%, var(--dsw-alias-label-primary, #202430)) 50%,
+    var(--dsw-alias-label-primary, #202430) 68%
+  );
+  background-size: 220% 100%;
+  background-position: 160% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: text-shine-sweep 2.8s var(--ds-ease-out, ease-out) infinite;
+}
+
+@keyframes text-shine-sweep {
+  from {
+    background-position: 160% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}
+
+/* ---------- Text Sweep：光带从左到右扫过文本（活跃状态专用：Thinking / Analyzing /
+ *  Planning / Generating / Executing / Deep Research）----------
+ * 叠加层实现：原文字保持实色可读，光带是 ::after 的渐变遮罩移动 ——
+ * 不改字体、不改字号、不裁字（overflow hidden 只在带内部）。
+ * v9.6.3：亮白扫描带（深色主题下尤其清晰），仅运行中的阶段文字启用。 */
+.text-sweep {
+  position: relative;
+}
+
+.text-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    100deg,
+    transparent 34%,
+    rgba(255, 255, 255, 0.05) 42%,
+    rgba(255, 255, 255, 0.32) 50%,
+    rgba(255, 255, 255, 0.05) 58%,
+    transparent 66%
+  );
+  background-size: 240% 100%;
+  background-position: 160% 0;
+  animation: text-sweep-bar 1.9s var(--ds-ease-out, ease-out) infinite;
+}
+
+body:not(.dark) .text-sweep::after {
+  background: linear-gradient(
+    100deg,
+    transparent 36%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 10%, transparent) 45%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 30%, #ffffff) 50%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 10%, transparent) 55%,
+    transparent 64%
+  );
+}
+
+@keyframes text-sweep-bar {
+  from {
+    background-position: 160% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}
+
+/* ---------- 入场：页面切换（淡入 + 上移 8px · 200–300ms） ---------- */
+
+.motion-page {
+  animation: motion-page-in 0.26s var(--ds-ease-out, ease-out);
+}
+
+@keyframes motion-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 入场：新消息浮现（180–300ms） ---------- */
+
+.motion-message {
+  animation: motion-message-in 0.24s var(--ds-ease-out, ease-out);
+}
+
+@keyframes motion-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.995);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 弹层：菜单 / 浮层弹出（160–220ms · 升起 + 模糊聚焦） ---------- */
+
+.motion-pop {
+  animation: motion-pop-in 0.18s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+@keyframes motion-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+    filter: blur(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+/* ---------- 骨架微光（Skeleton Shimmer 1.4–2s） ---------- */
+
+.motion-shimmer {
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 7%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: motion-shimmer-sweep 1.7s ease-in-out infinite;
+}
+
+@keyframes motion-shimmer-sweep {
+  from {
+    background-position: 160% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}
+
+/* ---------- v1.48.4：流式硬光标已从系统移除 ----------
+ * 聊天正文的生成信号由块入场淡入（markdown.css ds-block-in）+ 活动头部
+ * SquaresLoader/ShineText 承担；motion.css 里旧的 .motion-cursor（蓝色呼吸竖条）
+ * 已无任何引用，随系统清理一并删除（用户命令 «زيلها تراه مخرب»）。
+ */
+/* ---------- 可达性：两种降级开关都完全停止 ---------- */
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+body.motion-reduced .text-shine,
+body.motion-reduced .text-sweep::after,
+body.motion-reduced .motion-page,
+body.motion-reduced .motion-message,
+body.motion-reduced .motion-pop,
+body.motion-reduced .motion-shimmer {
+  animation: none;
+}
+
+body.motion-reduced .text-shine {
+  -webkit-text-fill-color: currentColor;
+  background: none;
+}
+
+
+/* 可达性：动效总开关（body.motion-off）完全停止 */
+body.motion-off .text-shine,
+body.motion-off .text-sweep::after,
+body.motion-off .motion-page,
+body.motion-off .motion-message,
+body.motion-off .motion-pop,
+body.motion-off .motion-shimmer {
+  animation: none;
+}
+
+body.motion-off .text-shine {
+  -webkit-text-fill-color: currentColor;
+  background: none;
+}
+
+/* ---------- v1.0.7 全站通配兜底：一个类停掉一切 ----------
+ * 动效关闭（motion-off）或档位低于 Full 且系统开了 Reduce Motion（motion-reduced）时，
+ * 全站任意元素的动画与过渡立即结束（duration 归零 + 迭代收敛），滚动回归瞬时。
+ * 这是「从根上」的修复：不再依赖逐个类名单 —— 64 个 CSS 文件、弹层、后台任务、
+ * 后续新增样式全部一次覆盖；低性能 / 无障碍设备上再无残留动画拖垮页面。 */
+body.motion-off *,
+body.motion-off *::before,
+body.motion-off *::after,
+body.motion-reduced *,
+body.motion-reduced *::before,
+body.motion-reduced *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---------- v1.48.4：旧 .motion-cursor 减弱档例外随光标移除一并删除 ---------- */

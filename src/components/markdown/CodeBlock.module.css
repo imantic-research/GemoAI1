@@ -1,0 +1,123 @@
+.container {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+
+  &:active {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--dsw-alias-interactive-bg-hover);
+    }
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 纯图标下载按钮：与文字按钮同高，仅保留图标内边距 */
+/* ---------- v9.7.2 AI 编辑（指令 → diff → 应用） ---------- */
+
+.aiBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.aiInput {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+}
+
+.aiInput:focus {
+  outline: none;
+  border-color: var(--dsw-alias-brand-primary, #3964fe);
+}
+
+.aiButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 570;
+  cursor: pointer;
+}
+
+.aiButton:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-active);
+  color: var(--dsw-alias-label-primary);
+}
+
+.aiButton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.aiButtonPrimary {
+  background: var(--dsw-alias-brand-primary, #3964fe);
+  color: var(--dsw-alias-on-accent, #fff);
+}
+
+.aiButtonPrimary:hover:not(:disabled) {
+  background: var(--dsw-alias-brand-primary, #3964fe);
+  color: var(--dsw-alias-on-accent, #fff);
+  opacity: 0.9;
+}
+
+.aiDiffHint {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 570;
+}
+
+.aiDiffSpacer {
+  flex: 1;
+}

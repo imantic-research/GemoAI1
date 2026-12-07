@@ -1,0 +1,430 @@
+/* 用量（v1.44.0 · Claude 风格）：横贯总量卡 + 圆角趋势柱 + 精排模型行 */
+
+.panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.header {
+  padding: 12px 0 16px;
+}
+
+.title {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 反馈轻 Chip（赞 / 踩）—— 与清空按钮同带高 */
+.feedbackChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+/* 总量卡：四列大数字，一张卡横贯全宽（Claude 用量页同构） */
+.summaryCard {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-elevated);
+  overflow: hidden;
+}
+
+.summaryCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 16px 18px;
+}
+
+.summaryCell + .summaryCell {
+  box-shadow: inset 1px 0 0 0 var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+.summaryValue {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.summaryValueMuted {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.summaryLabel {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.block {
+  margin-top: 22px;
+}
+
+.blockTitle {
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 14 天趋势：品牌色圆角柱，最后一根（今日）加深 */
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 104px;
+  padding: 12px 10px 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-elevated);
+}
+
+.chartCol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+}
+
+.chartBar {
+  width: 100%;
+  max-width: 22px;
+  border-radius: 4px;
+  background: var(--dsw-alias-brand-primary);
+  opacity: 0.32;
+  transition:
+    height var(--ds-transition-duration-slow) var(--ds-ease-in-out),
+    opacity var(--ds-transition-duration) var(--ds-ease-out);
+}
+
+.chartBar:hover {
+  opacity: 0.85;
+}
+
+.chartBarEmpty {
+  background: var(--dsw-alias-label-dimmed);
+  opacity: 0.35;
+}
+
+.chartBarToday {
+  opacity: 0.92;
+}
+
+.chartDay {
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.modelList {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 单行紧凑布局：左侧名称与统计，右侧占比条 */
+.modelRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+.modelInfo {
+  display: flex;
+  flex: 0 0 55%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.modelName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modelProvider {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.modelBarTrack {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  overflow: hidden;
+}
+
+.modelBar {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--dsw-alias-brand-primary);
+  opacity: 0.85;
+}
+
+.modelStats {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.modelMore {
+  align-self: center;
+  margin-top: 4px;
+  padding: 4px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 100px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.recentTable {
+  display: flex;
+  flex-direction: column;
+}
+
+.recentRow {
+  display: grid;
+  grid-template-columns: minmax(100px, 1.2fr) 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l2-darkmode-thin);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.recentModel {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recentTokens {
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.recentCost {
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.recentTime {
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.empty {
+  padding: 24px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: center;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 10px 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-caption);
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.confirmDialog {
+  width: 420px;
+  max-width: calc(100vw - 32px);
+  padding-top: 22px;
+}
+
+@media not all and (min-width: 768px) {
+  .summaryCard {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .summaryCell + .summaryCell {
+    box-shadow: none;
+  }
+
+  .summaryCell:nth-child(n + 3) {
+    box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l2-darkmode-thin);
+  }
+
+  .summaryCell:nth-child(2n) {
+    box-shadow: inset 1px 0 0 0 var(--dsw-alias-border-l2-darkmode-thin);
+  }
+
+  .modelRow {
+    grid-template-columns: 1fr auto;
+  }
+
+  .modelBarTrack {
+    display: none;
+  }
+
+  .recentRow {
+    grid-template-columns: 1fr auto;
+  }
+
+  .recentTime {
+    display: none;
+  }
+}
+
+/* ---------- v1.46.0：刻度式消耗表（用户规格 «نظام ||||||||||||| بي انمشين»） ----------
+ * 24 根细竖线按占比逐根点亮（staggered 填充动画），尾部 % 数字 tabular-nums。 */
+.modelShare {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  white-space: nowrap;
+}
+
+.meter {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.tick {
+  flex: 1 0 3px;
+  height: 16px;
+  max-width: 5px;
+  border-radius: 1.5px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.tickOn {
+  background: var(--dsw-alias-brand-primary);
+  transform-origin: center bottom;
+  animation: usage-tick-light-up 340ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+@keyframes usage-tick-light-up {
+  from {
+    opacity: 0.25;
+    transform: scaleY(0.45);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+.meterValue {
+  flex-shrink: 0;
+  margin-left: 4px;
+  font-size: 11.5px;
+  font-weight: 640;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* v1.47.0：每日图像额度行 —— 5 根刻度 = 5 张，逐根点亮 + x/5 文案 */
+.imageQuotaRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.imageQuotaTicks {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+}
+
+.imageQuotaTicks .tick {
+  flex: 1 0 8px;
+  height: 20px;
+  max-width: 10px;
+  border-radius: 3px;
+}
+
+.imageQuotaValue {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+:global(body.motion-off) .tickOn,
+:global(body.motion-reduced) .tickOn {
+  animation: none;
+}

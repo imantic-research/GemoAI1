@@ -1,0 +1,207 @@
+/* v1.0.1 Alpha 欢迎卡：暗色遮罩 + 居中玻璃卡（参照 Ultramarkets 欢迎弹窗范式，
+   沿用项目设计语言 —— 应用蓝主按钮 / 暗色卡面 / ease-out 缓动）。 */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(8, 9, 12, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  animation: alpha-fade 0.24s var(--ds-ease-out, ease-out) both;
+}
+
+.card {
+  width: min(480px, 100%);
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-l2);
+  box-shadow:
+    0 32px 80px rgba(0, 0, 0, 0.28),
+    0 4px 18px rgba(0, 0, 0, 0.18);
+  animation: alpha-card-in 0.36s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+/* ---------- 头图：正义女神雕像 + 底部渐隐融入卡面（随主题变量渐变） ---------- */
+
+.hero {
+  position: relative;
+  height: 196px;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-base);
+}
+
+.heroImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  animation: alpha-hero-zoom 14s ease-out both;
+}
+
+.heroFade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 42%,
+    color-mix(in srgb, var(--dsw-alias-bg-layer-2) 55%, transparent) 76%,
+    var(--dsw-alias-bg-layer-2) 100%
+  );
+}
+
+/* ---------- 内容 ---------- */
+
+.body {
+  padding: 4px 28px 26px;
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--dsw-alias-border-l2),
+    0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-primary);
+  flex: 1;
+  min-width: 0;
+}
+
+.alphaBadge {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #f5b14c;
+  background: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.text {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.62;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* ---------- 按钮 ---------- */
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.primary {
+  flex: 1;
+  height: 40px;
+  /* v1.11.0（用户截图）：v1.10.0 的全局按钮 reset（appearance/border/padding/text-align）
+     剥掉了 UA 默认 text-align:center，.primary 没自设对齐 → 标签靠左。
+     根修：主按钮自带 flex 居中，不依赖任何 UA 默认值 */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* v1.10.0（用户命令）：Get started 不再是方角 —— 40px 高配 20px 圆角（半圆胶囊），
+     与应用的 999px 徽标 / 12-16px 卡片圆角同一语言；焦点环随圆角走 */
+  border-radius: 20px;
+  color: var(--dsw-alias-on-accent, #fff);
+  border: none;
+  background: var(--dsw-alias-brand-primary);
+  box-shadow: var(--dsw-alias-brand-primary-shadow);
+  font-weight: 600;
+}
+
+.primary:hover {
+  background: var(--dsw-alias-button-primary-hover);
+  transform: translateY(-1px);
+}
+
+.primary:active {
+  transform: translateY(0);
+}
+
+.primary:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-text);
+  border-radius: 20px;
+  outline-offset: 2px;
+}
+
+/* ---------- 动画 ---------- */
+
+@keyframes alpha-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes alpha-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes alpha-hero-zoom {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .overlay,
+  :global(body.motion-reduced) .card,
+  :global(body.motion-reduced) .heroImage{
+    animation: none;
+  }
+
+
+@media (max-width: 520px) {
+  .overlay {
+    padding: 14px;
+  }
+
+  .hero {
+    height: 158px;
+  }
+
+  .body {
+    padding: 2px 20px 20px;
+  }
+
+  .title {
+    font-size: 19px;
+  }
+}

@@ -1,0 +1,308 @@
+/**
+ * @ 工具系统（v9.6.4）：Tools Palette + 镜像高亮 + @plugin 浮层。
+ * 面板：纯色浮层（v1.22.3 用户命令「زيل ضبابيه」—— Cloud Blur Reveal 整体退役：
+ * 玻璃底、backdrop-blur 与模糊关键帧全部移除，改为干净利落的淡入 + 升起），
+ * 320px 宽 / 17px 圆角，贴输入框上方不遮正文；
+ * 行：42px 彩色图标盒 + 名称 + 一行描述，行内容阶梯浮现（28ms）。
+ * 浮层：贴输入框上方，品牌瓦片 + 开关，与插件中心同一数据源。
+ */
+
+.palette {
+  position: fixed;
+  z-index: 80;
+  /* v1.54.0（用户规格 · 参考图 ChatGPT 的 + 菜单）：300px、16px 圆角、6px 内距 ——
+     行距更紧，图标缩为 18px 无底盒，名称与灰色说明同行。 */
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  /* v1.22.3：实色底 —— 不再透出背后的文字（模糊/半透明已按用户命令移除） */
+  background: var(--dsw-alias-bg-elevated, #fff);
+  box-shadow:
+    0 2px 8px -2px rgba(20, 24, 34, 0.08),
+    0 14px 36px -10px rgba(20, 24, 34, 0.2);
+  /* 开启：160ms —— 淡入 + 升 6px（无模糊、无缩放） */
+  animation: palette-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  overflow: visible;
+}
+
+@keyframes palette-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 关闭：120ms 反向 —— 快速淡出 + 轻微下沉（父级卸载前挂 closing 类） */
+.paletteClosing {
+  animation: palette-pop-out 0.12s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes palette-pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+:global(body.motion-off) .palette {
+  animation: none;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .palette {
+    animation: none;
+  }
+
+
+/* ---------- 工具行 ---------- */
+
+.toolRow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  /* 行内容阶梯浮现（跟随面板开启，延迟由内联 animationDelay 提供） */
+  animation: tool-row-in 0.26s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  /* Hover / Selected 120–180ms，只动背景 */
+  transition: background 0.14s var(--ds-ease-in-out, ease-in-out);
+}
+
+@keyframes tool-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .toolRow {
+  animation: none;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .toolRow{
+    animation: none;
+  }
+
+
+.toolRow:hover,
+.toolRowActive {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(20, 24, 34, 0.05));
+}
+
+/* v1.22.1：键盘可达性 —— ↑↓/Enter 驱动的活动行同样有清晰焦点环（popover 容器
+   自身不显示焦点，焦点由 aria-selected 视觉承载；Tab 进入行内时给原生环） */
+.toolRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-text, #3964fe);
+  outline-offset: -2px;
+}
+
+/* v1.54.0（用户规格 · 参考图）：图标不再坐在彩色方盒里 ——
+ * 裸 18px 品牌色图标 + 同行文字（名称加粗、说明灰色紧随其后）。
+ * 46 → 18px 后行高降到 36px 上下，八行不再占满屏。 */
+.toolIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: none;
+  transition: transform 0.16s var(--ds-ease-out, ease-out);
+}
+
+.toolIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.toolRow:hover .toolIcon,
+.toolRowActive .toolIcon {
+  transform: scale(1.08);
+}
+
+/* 参考图为纯图标无底色 —— 保留空类名以避免组件引用落空 */
+.ti_image,
+.ti_gif,
+.ti_deepresearch,
+.ti_3d,
+.ti_plugins,
+.ti_upload {
+  background: none;
+}
+
+.toolText {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+}
+
+.toolName {
+  flex: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.toolDesc {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- @plugin 浮层 ---------- */
+
+.pluginPopover {
+  position: fixed;
+  z-index: 80;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 5px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-elevated, #fff);
+  box-shadow:
+    0 2px 8px -2px rgba(20, 24, 34, 0.1),
+    0 12px 32px -8px rgba(20, 24, 34, 0.18);
+  /* 与工具面板同一出入场语言（淡入 + 升起；v1.22.3 起引用真实存在的关键帧） */
+  animation: palette-pop-in 0.19s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+:global(body.motion-off) .pluginPopover {
+  animation: none;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .pluginPopover{
+    animation: none;
+  }
+
+
+.popoverHead {
+  padding: 7px 11px 6px;
+}
+
+.popoverTitle {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--dsw-alias-label-primary);
+}
+
+.popoverHint {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-caption);
+}
+
+.popoverEmpty {
+  padding: 12px 11px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-caption);
+}
+
+.popoverApp {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 7px;
+  border-radius: 10px;
+  transition: background 0.13s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover, rgba(20, 24, 34, 0.05));
+  }
+}
+
+.popoverAppIcon {
+  display: flex;
+  flex: none;
+}
+
+.popoverAppText {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  flex: 1;
+}
+
+.popoverAppLabel {
+  font-size: 12.5px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.popoverAppAccount {
+  font-size: 10.5px;
+  line-height: 13px;
+  color: var(--dsw-alias-label-caption);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.popoverFooter {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 3px;
+  padding: 8px 11px;
+  border: none;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background: none;
+  color: var(--dsw-alias-brand-text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.popoverActiveCount {
+  padding: 5px 11px 7px;
+  font-size: 10.5px;
+  color: var(--dsw-alias-label-caption);
+}

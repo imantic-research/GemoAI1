@@ -1,0 +1,84 @@
+.followUps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* v1.22.2 跟进建议 chip：细线图标 + 类别着色底 + 文字 —— 依次浮入，悬停轻微上移。
+   触点 ≥ 34px（用户命令「اختيار أسهل」：移动端好按、桌面好点），文字单行截断。 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0 12px 0 7px;
+  min-height: 34px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 100px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  overflow: hidden;
+  animation: chip-in 0.3s var(--ds-ease-in-out) both;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    border-color: var(--dsw-alias-brand-primary);
+    color: var(--dsw-alias-label-primary);
+    transform: translateY(-1px);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* 图标底：类别色的 9% 玻璃底（color-mix 同 Composer chip 语言），图标本体着类别色 */
+.chipIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentcolor 9%, transparent);
+}
+
+.chipLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* 动效总闸：Motion Studio OFF / 系统减少动效 —— 与全站同一停帧纪律 */
+:global(body.motion-off) .chip,
+:global(body.motion-reduced) .chip {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    animation: none;
+  }
+}

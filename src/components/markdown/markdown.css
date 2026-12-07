@@ -1,0 +1,677 @@
+.ds-markdown {
+  font: var(--dsw-font-markdown-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+.ds-markdown strong {
+  font-weight: 600;
+}
+
+.ds-markdown img {
+  max-width: 100%;
+}
+
+.ds-markdown {
+  h1 {
+    font: var(--dsw-font-markdown-h1);
+  }
+  h2 {
+    font: var(--dsw-font-markdown-h2);
+  }
+  h3 {
+    font: var(--dsw-font-markdown-h3);
+  }
+  h4 {
+    font: var(--dsw-font-markdown-h4);
+  }
+  h5,
+  h6 {
+    font: var(--dsw-font-markdown-base-strong);
+  }
+}
+.ds-markdown {
+  h1 strong,
+  h2 strong,
+  h3 strong,
+  h4 strong,
+  h5 strong,
+  h6 strong {
+    font-weight: inherit;
+  }
+}
+.ds-markdown {
+  h1,
+  h2,
+  h3 {
+    margin: 32px 0 16px 0;
+  }
+}
+.ds-markdown {
+  h4,
+  h5,
+  h6,
+  .ds-markdown-paragraph {
+    margin: 16px 0;
+  }
+}
+
+.ds-markdown {
+  h4 + ul,
+  h5 + ul,
+  h6 + ul,
+  h4 + ol,
+  h5 + ol,
+  h6 + ol {
+    margin-top: 8px;
+  }
+  h4:has(+ ul),
+  h5:has(+ ul),
+  h6:has(+ ul),
+  h4:has(+ ol),
+  h5:has(+ ol),
+  h6:has(+ ol) {
+    margin-bottom: 8px;
+  }
+}
+
+.ds-markdown a:not(.ds-a) {
+  color: var(--dsw-alias-brand-text);
+  transition: box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+  position: relative;
+  text-decoration: none;
+  border-left: 3px solid rgba(255 255 255 / 0);
+  border-right: 3px solid rgba(255 255 255 / 0);
+  border-top: 2px solid rgba(255 255 255 / 0);
+  border-bottom: 2px solid rgba(255 255 255 / 0);
+  margin-left: -3px;
+  margin-right: -3px;
+  &:hover,
+  :focus {
+    outline: none;
+    text-decoration: underline var(--dsw-alias-brand-text);
+  }
+}
+
+.ds-markdown a:not(.ds-a):focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-text);
+}
+
+.ds-markdown li > ul,
+.ds-markdown li > ol {
+  margin-top: 4px;
+}
+
+.ds-markdown ul,
+.ds-markdown ol {
+  margin: 16px 0;
+  padding-left: 18px;
+}
+.ds-markdown li:not(:first-child) {
+  margin-top: 6px;
+}
+.ds-markdown li::marker {
+  line-height: 28px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.ds-markdown ul > .ds-markdown-task-list-item {
+  list-style: none;
+}
+.ds-markdown ul > .ds-markdown-task-list-item > .ds-markdown-task-checkbox {
+  margin-left: -18px;
+}
+/* v1.24.3：مربع مهام مرسوم CSS بدل رموز نصية ☑/□ — جودة أعلى وسلوك متسق
+   مع الوضع الليلي (متغيرات النظام) وRTL */
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 1.5px solid var(--dsw-alias-label-secondary);
+  border-radius: 3px;
+  background: transparent;
+  box-sizing: border-box;
+}
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox[data-checked='true'] {
+  background: var(--dsw-alias-brand-primary, #2563eb);
+  border-color: var(--dsw-alias-brand-primary, #2563eb);
+}
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox[data-checked='true']::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg) translate(0.5px, -0.5px);
+}
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox + .ds-markdown-paragraph {
+  display: inline;
+}
+
+.ds-markdown ul ol,
+.ds-markdown ol ol {
+  list-style-position: inside;
+  padding-left: 0;
+  li p {
+    display: inline;
+  }
+}
+
+.ds-markdown hr {
+  display: block;
+  border: none;
+  height: 1px;
+  margin: 32px 0;
+  background: var(--dsw-alias-border-l2);
+}
+
+/* ---------- v9.6.1 引用块升级：品牌色细线 + 轻底色 + 圆角（与代码块同语言的卡片质感） ---------- */
+.ds-markdown blockquote {
+  margin: 16px 0;
+  padding: 6px 14px;
+  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 42%, transparent);
+  border-radius: 0 10px 10px 0;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 4%, transparent);
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 引用内首尾段落不留多余空隙（保持紧凑） */
+.ds-markdown blockquote > .ds-markdown-paragraph {
+  margin: 8px 0;
+}
+
+.ds-markdown table {
+  border-collapse: collapse;
+  width: max-content;
+  max-width: max-content;
+  min-width: 100%;
+}
+.ds-markdown th {
+  text-align: start;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3);
+  border-top: none;
+  font: var(--dsw-font-markdown-table-head);
+  max-width: 320px;
+  max-width: min(30vw, 320px);
+  min-width: 100px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.ds-markdown th:first-child {
+  padding-left: 16px;
+  border-top-left-radius: 9px;
+}
+.ds-markdown th:last-child {
+  padding-right: 16px;
+  border-top-right-radius: 9px;
+}
+.ds-markdown td {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  font: var(--dsw-font-markdown-table);
+  max-width: 320px;
+  max-width: min(30vw, 320px);
+  min-width: 100px;
+}
+.ds-markdown td:first-child {
+  padding-left: 16px;
+}
+.ds-markdown td:last-child {
+  padding-right: 16px;
+}
+/* 末行去底边（表格收尾干净） */
+.ds-markdown tbody tr:last-child td {
+  border-bottom: none;
+}
+/* 行悬停：轻微浮层色（阅读长表时的定位辅助） */
+.ds-markdown tbody tr:hover td {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 3%, transparent);
+}
+
+/* v1.2.0：shadcn/ui CodeBlock（[data-slot=code-block]）自带完整排版 —— 隔离行内 code 样式 */
+.ds-markdown pre:not([data-slot="code-block"] pre) {
+  margin: 16px 0;
+  font-family: var(--ds-font-family-code);
+  overflow: auto;
+}
+
+/* v1.2.0：shadcn/ui CodeBlock（[data-slot=code-block]）自带完整排版 —— 隔离行内 code 样式 */
+.ds-markdown code:not([data-slot="code-block"] code) {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  font: var(--dsw-font-markdown-code);
+  font-family: var(--ds-font-family-code);
+  font-size: 0.875em !important;
+  background-color: var(--dsw-alias-markdown-inline-code);
+  border-radius: 6px;
+  padding: 0 5px;
+}
+.ds-markdown {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    code {
+      font: inherit;
+      font-family: var(--ds-font-family-code);
+    }
+  }
+}
+
+.ds-markdown {
+  table code {
+    font-size: 13px;
+  }
+}
+
+.ds-markdown-math.katex-display {
+  display: block;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 4px;
+}
+
+.ds-markdown > * .ds-markdown-math {
+  margin: 16px 0;
+}
+
+.ds-markdown > * .ds-markdown-math:first-child {
+  margin-top: 0;
+}
+
+.ds-markdown > * .ds-markdown-math:last-child {
+  margin-bottom: 0;
+}
+
+.ds-markdown li > .ds-markdown-paragraph {
+  margin: 8px 0;
+}
+
+.ds-markdown li > *:first-child {
+  margin-top: 0;
+}
+
+.ds-markdown li > *:last-child:not(.md-code-block) {
+  margin-bottom: 0;
+}
+
+.ds-markdown .ds-markdown-paragraph:first-child {
+  margin-top: 0 !important;
+}
+
+.ds-markdown .ds-markdown-paragraph:last-child {
+  margin-bottom: 0 !important;
+}
+
+.ds-markdown > *:first-child {
+  margin-top: 0 !important;
+}
+
+.ds-markdown > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+.ds-markdown-html {
+  font-family: var(--ds-font-family-code);
+}
+
+.ds-markdown-cite {
+  position: relative;
+  top: -5px;
+  height: 14px;
+  padding: 0 4px;
+  min-width: 14px;
+  font-variant: tabular-nums;
+  border-radius: 6px 6px 6px 0;
+  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1);
+  box-sizing: border-box;
+  user-select: none;
+  white-space: nowrap;
+
+  background: var(--dsw-alias-markdown-placeholder);
+  font: 500 9px/14px var(--ds-font-family-code);
+  color: var(--dsw-alias-label-tertiary);
+
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+
+  margin: 0 2px;
+  cursor: pointer;
+  + .ds-markdown-cite {
+    margin-left: 0;
+  }
+}
+
+.ds-markdown-cite:hover {
+  background: var(--dsw-alias-markdown-citation);
+}
+
+.ds-markdown .md-code-block {
+  margin: 16px 0;
+}
+
+.md-code-block {
+  --dsl-code-block-banner-background-color: var(--dsw-alias-markdown-code-block-banner);
+  --dsl-code-block-border-radius: 12px;
+  --dsl-code-block-banner-font: var(--dsw-font-xs-13);
+  --dsl-code-block-content-font: var(--dsw-font-markdown-code-block);
+
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-markdown-code-block);
+  border-radius: var(--dsl-code-block-border-radius);
+}
+
+.md-code-block:not(:last-child) {
+  margin-bottom: 11px;
+}
+
+.md-code-block-banner {
+  background: var(--dsl-code-block-banner-background-color);
+  display: flex;
+  justify-content: space-between;
+  font: var(--dsl-code-block-banner-font);
+  border-top-left-radius: var(--dsl-code-block-border-radius);
+  border-top-right-radius: var(--dsl-code-block-border-radius);
+}
+
+/* v1.58.0（用户截图 «صندوق كود مقطوع» — RTL 页面里代码块从左端被截断的根修）:
+ * 代码块整体是 **LTR 盒** —— RTL（阿语）页面里旧盒继承 RTL，横向滚动的锚定边
+ * 在右端，长行代码的左侧开头被裁掉且滚动条初始在右。ChatGPT 同款：代码块
+ * 永远 LTR（标题左 / 动作右 / 滚动从左起），正文方向与容器方向互不干扰。 */
+.md-code-block {
+  direction: ltr;
+}
+
+.md-code-block > pre {
+  font: var(--dsl-code-block-content-font);
+  padding: 16px;
+  margin: 0 !important;
+  /* v1.58.0: white-space 交给外壳（CodeBlockContent data-wrap 通道）——
+   * 旧的强制 pre-wrap + break-all 与外壳 overflow-auto 冲突，产生
+   * 「既换行又横向溢出」的混合态，是截断观感的另一半根因。 */
+}
+
+.markdown-table-wrapper {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+
+.md-code-block-switch {
+  display: flex;
+  gap: 4px;
+
+  [aria-pressed='true'] {
+    background: var(--dsw-alias-markdown-code-block);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+/* Mermaid 图表画布：玻璃质感 + 点阵网格底纹（高于普通代码块的展示规格） */
+.md-mermaid-diagram {
+  position: relative;
+  padding: 22px 18px;
+  overflow: auto;
+  text-align: center;
+  max-height: 520px;
+  border-radius: 0 0 12px 12px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background:
+    radial-gradient(color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+  background-position: -9px -9px;
+  background-color: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #fff) 55%, transparent);
+
+  > svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+    filter: drop-shadow(0 4px 14px rgba(20, 24, 34, 0.06));
+  }
+}
+
+[data-ds-dark-theme] .md-mermaid-diagram {
+  background-color: color-mix(in srgb, #0b0d12 45%, transparent);
+
+  > svg {
+    filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.35));
+  }
+}
+
+.md-mermaid-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  padding: 16px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+}
+
+/* ---------- v9.6.1 长回答导航锚点：标题滚动定位时预留头部空间 ---------- */
+.ds-markdown h1,
+.ds-markdown h2,
+.ds-markdown h3,
+.ds-markdown h4 {
+  scroll-margin-top: 20px;
+}
+
+/* ---------- v9.6.1 Code Diff（```diff 逐行渲染：符号槽 + 行背景 + 统计胶囊） ---------- */
+
+.md-diff-pre {
+  margin: 0 !important;
+  padding: 10px 0 !important;
+  white-space: normal;
+  word-break: normal;
+}
+
+.md-diff-line {
+  display: flex;
+  align-items: flex-start;
+  min-height: 21px;
+  padding: 0 16px 0 0;
+  font-family: var(--ds-font-family-code);
+  font-size: inherit;
+  line-height: 21px;
+}
+
+.md-diff-gutter {
+  flex: none;
+  width: 28px;
+  text-align: center;
+  user-select: none;
+  color: var(--dsw-alias-label-dimmed);
+  font-weight: 600;
+}
+
+.md-diff-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.md-diff-add {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-secondary, #22c55e) 10%, transparent);
+}
+.md-diff-add .md-diff-gutter,
+.md-diff-add .md-diff-text {
+  color: var(--dsw-alias-state-success-primary, #168d4e);
+}
+
+.md-diff-del {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 9%, transparent);
+}
+.md-diff-del .md-diff-gutter,
+.md-diff-del .md-diff-text {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+.md-diff-meta {
+  color: var(--dsw-alias-brand-text);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 6%, transparent);
+  font-size: 0.92em;
+}
+
+/* 标题栏里的 +N −M 统计胶囊 */
+.md-diff-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 650;
+}
+.md-diff-statAdd {
+  color: var(--dsw-alias-state-success-primary, #168d4e);
+}
+.md-diff-statDel {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+/* ---------- 流式输出（Claude Code / ChatGPT 质感） ----------
+ * v1.48.4（用户命令 «لما يكتب و يضهر بي ازرق في شات هاذك … زيلها تراه مخرب»）：
+ * 行尾蓝色竖条光标已整个移除 —— 蓝色硬块在深色正文里始终读作「坏了的界面」，
+ * 且与逐字释出的淡入节奏互相打架。生成中的视觉信号由三处承担：
+ * ① 新块以轻位移 + 轻模糊淡入（下方 ds-block-in，动画本身已足够表达“在写”）；
+ * ② 活动头部 SquaresLoader 九宫格 + ShineText 流光标题（GemoActivityTimeline）；
+ * ③ 输入框上方的 Stop 胶囊。不再在正文里放任何硬光标。 */
+/* v1.22.5 → v1.48.4：块入场更绵密 —— 更轻的位移/模糊起点 + 消散更完整，
+ * 正文字显不跳不脏；duration 0.3s → 0.32s 与逐字释出的 33fps 节奏对齐
+ * v1.48.7（用户命令 «حسن تصميم ضهور نص»）：模糊起点 1px → 0.7px、透明起点
+ * 0.12 → 0.18 —— 新块「更准地出现」（更少鬼影），打字感保持、文字更清楚 */
+.ds-markdown.ds-streaming > * {
+  animation: ds-block-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ds-block-in {
+  from {
+    opacity: 0.18;
+    transform: translateY(2.5px);
+    filter: blur(0.7px);
+  }
+
+  60% {
+    opacity: 0.86;
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+body.motion-reduced .ds-markdown.ds-streaming > * {
+  animation: none;
+}
+
+/* v1.48.4：行尾硬光标已移除 —— 旧“分隔线最后一块不显示光标”的例外随之作废 */
+
+/* ---------- v1.45.0 Progressive Streaming Tail（Claude 质感 · 用户规格） ----------
+ * 规格要求：旧文字 100% 清晰；最新文字沿行尾方向渐进模糊（至 3–4px）+ 渐进
+ * 半透明（至 ~0.25）；过渡区随新词到来平滑前移；无盒子、无玻璃底、无逐字
+ * 打字机、无整条消息重放；可选可复制；尊重 Reduce Motion。
+ * 实现（零 DOM 改动、零逐帧 React 开销，GPU 合成）：
+ *  A. 行内遮罩（mask-image 垂直渐变）—— 最后一个块底部 ~45% 透明度渐落到 0.25，
+ *     旧块不受影响（遮罩只挂在 last-child）；
+ *  B. 行尾 backdrop-filter 模糊叠加层 —— 双轴 mask（行尾方向渐弱 × 垂直向上
+ *     渐弱，mask-composite: intersect）→ 模糊强度沿行尾递增、不外溢上一行；
+ *  C. dir="auto"（MarkdownAstRenderer 根）+ :dir(rtl) 方向变体 —— 阿语行尾在
+ *     左、英语在右，各取正确方向；
+ *  D. Thinking / Narration 行用 .ds-streaming-tail（同一效果、无光标）。 */
+.ds-markdown.ds-streaming > :last-child,
+.ds-markdown.ds-streaming-tail > :last-child {
+  position: relative;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, rgba(0, 0, 0, 0.25) 97%);
+  mask-image: linear-gradient(to bottom, #000 55%, rgba(0, 0, 0, 0.25) 97%);
+}
+
+.ds-markdown.ds-streaming > :last-child::before,
+.ds-markdown.ds-streaming-tail > :last-child::before {
+  content: '';
+  position: absolute;
+  inset-inline-end: -3px;
+  bottom: -0.12em;
+  width: min(200px, 86%);
+  height: 1.9em;
+  /* v1.48.7（«حسن تصميم ضهور نص»）：行尾模糊 3.5px → 2.6px —— 渐进效果保留，
+   * 但行尾文字更清晰可读（老值在浅色主题下把最后几个词洗得太淡） */
+  backdrop-filter: blur(2.6px);
+  -webkit-backdrop-filter: blur(2.6px);
+  pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(to left, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
+    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to left, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
+    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* RTL（dir="auto" 推导出的阿语回复）：行尾在 inline-end = 左侧 → 渐变反向 */
+.ds-markdown:dir(rtl).ds-streaming > :last-child::before,
+.ds-markdown:dir(rtl).ds-streaming-tail > :last-child::before {
+  -webkit-mask-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
+    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
+    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
+  mask-composite: intersect;
+}
+
+/* Reduce Motion / Motion Off：静态效果一并退役（规格 5 «احترم تقليل الحركة»） */
+body.motion-reduced .ds-markdown.ds-streaming > :last-child,
+body.motion-reduced .ds-markdown.ds-streaming-tail > :last-child,
+body.motion-off .ds-markdown.ds-streaming > :last-child,
+body.motion-off .ds-markdown.ds-streaming-tail > :last-child {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+body.motion-reduced .ds-markdown.ds-streaming > :last-child::before,
+body.motion-reduced .ds-markdown.ds-streaming-tail > :last-child::before,
+body.motion-off .ds-markdown.ds-streaming > :last-child::before,
+body.motion-off .ds-markdown.ds-streaming-tail > :last-child::before {
+  display: none;
+}
+
+/* v1.0.8 Interactive Response Engine：gemo-interactive 围栏流式闭合前的极轻占位 */
+.ds-markdown .ds-markdown-interactive-pending {
+  min-height: 10px;
+  margin: 6px 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  animation: ds-interactive-pending 1.2s var(--ds-ease-in-out) infinite;
+}
+
+@keyframes ds-interactive-pending {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+body.motion-reduced .ds-markdown .ds-markdown-interactive-pending {
+  animation: none;
+}

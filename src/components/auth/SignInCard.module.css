@@ -1,0 +1,395 @@
+/* SignInCard — v1.48.4 split layout（用户参考图同构，Gemo 设计语言）：
+   左表单面板 + 右点阵艺术图；全部走系统变量（--dsw-alias-*）跟随深浅主题，
+   Motion System 动画 + body.motion-off / prefers-reduced-motion 尊重不变。 */
+
+.dialog {
+  /* v1.48.4：分栏卡 —— 左表单 55% + 右艺术图 45%；窄视口自动收窄，<640px 艺术列隐藏 */
+  width: min(720px, calc(100vw - 32px));
+  max-width: 100%;
+}
+
+/* Modal 内容区经 mainClassName 指到本类 —— 高度收口，全局 Modal 不动 */
+.dialogBody {
+  max-height: min(80vh, 660px);
+  overflow: hidden;
+  padding: 0;
+}
+
+.dialogHeader {
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1, transparent);
+}
+
+/* ---------- 分栏骨架 ---------- */
+
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  align-items: stretch;
+  min-height: 0;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 12px 20px 14px 24px;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(72vh, 600px);
+}
+
+/* ---------- 右侧艺术面板（参考图的 dithered 园林） ---------- */
+
+.art {
+  position: relative;
+  overflow: hidden;
+  border-inline-start: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+  animation: authArtIn var(--ds-transition-duration-slow, 320ms) 60ms var(--ds-ease-out, ease-out) both;
+}
+
+.artImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+/* 内缘渐隐融入表单面板 + 底部轻雾，让图与卡面不是硬拼 */
+.artFade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-bg-layer-2) 30%, transparent) 0%, transparent 26%),
+    linear-gradient(0deg, color-mix(in srgb, var(--dsw-alias-bg-layer-2) 72%, transparent) 0%, transparent 22%);
+  pointer-events: none;
+}
+
+@keyframes authArtIn {
+  from {
+    opacity: 0;
+    transform: translateX(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ---------- 左表单（参考图骨架：左对齐、Logo、标题、副题） ---------- */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: start;
+  padding-top: 2px;
+  animation: authHeroIn var(--ds-transition-duration-slow, 320ms) var(--ds-ease-out, ease-out) both;
+}
+
+.mascot {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  animation: authFloat 5.5s ease-in-out infinite;
+}
+
+.mascot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
+}
+
+.iconDark {
+  display: none;
+}
+
+:global(html.dark) .iconLight,
+:global(body.dark) .iconLight {
+  display: none;
+}
+
+:global(html.dark) .iconDark,
+:global(body.dark) .iconDark {
+  display: block;
+}
+
+.title {
+  margin: 2px 0 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--dsw-alias-label-primary);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* ---------- 提供方按钮（Google / Apple —— 参考图顺序） ---------- */
+
+.providers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  animation: authRiseIn var(--ds-transition-duration-slow, 320ms) 40ms var(--ds-ease-out, ease-out) both;
+}
+
+.providerButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: var(--ds-control-height-l, 40px);
+  border-radius: 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out),
+    border-color var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out),
+    transform var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out);
+}
+
+.providerButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-color: var(--dsw-alias-border-l3);
+}
+
+.providerButton:active {
+  transform: scale(0.985);
+}
+
+.providerButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- 分隔线（Or） ---------- */
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11.5px;
+  margin: 2px 0;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--dsw-alias-border-l2);
+}
+
+/* ---------- 表单 ---------- */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  animation: authRiseIn var(--ds-transition-duration-slow, 320ms) 80ms var(--ds-ease-out, ease-out) both;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fieldLabel {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.input {
+  height: var(--ds-control-height-l, 40px);
+  border-radius: 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  padding: 0 13px;
+  font-size: 13.5px;
+  font-family: inherit;
+  transition: border-color var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out), box-shadow var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out);
+}
+
+.input::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
+}
+
+.formError {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-inline-start: 3px solid var(--dsw-alias-interactive-bg-hover-danger, #e5484d);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 9px 12px;
+  animation: authRiseIn var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out) both;
+}
+
+.submit {
+  margin-top: 2px;
+  border-radius: 11px;
+}
+
+/* ---------- 注册切换 + 配额说明 + 页脚链接行 ---------- */
+
+.switchMode {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.switchLink {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--dsw-alias-brand-primary);
+  cursor: pointer;
+  border-radius: 6px;
+  transition: opacity var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out);
+}
+
+.switchLink:hover {
+  opacity: 0.82;
+}
+
+.legal {
+  margin: 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* v1.48.4：参考图底部的 Help / Terms / Privacy 行 —— 静态弱化文本（无假链接） */
+.legalRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  color: color-mix(in srgb, var(--dsw-alias-label-tertiary) 78%, transparent);
+}
+
+.legalDot {
+  opacity: 0.55;
+}
+
+/* ---------- 窄视口：艺术列整体收起，回到单栏 ---------- */
+
+@container (max-width: 560px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .art {
+    display: none;
+  }
+  .stage {
+    padding: 12px 16px 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .art {
+    display: none;
+  }
+  .stage {
+    padding: 12px 16px 14px;
+  }
+  .dialog {
+    width: min(440px, calc(100vw - 32px));
+  }
+}
+
+@keyframes authHeroIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes authRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes authFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* Reduced Motion (النظام أو مفتاح المشروع) */
+@media (prefers-reduced-motion: reduce) {
+  .hero,
+  .providers,
+  .form,
+  .formError,
+  .art {
+    animation: none;
+  }
+  .mascot {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .hero,
+:global(body.motion-off) .providers,
+:global(body.motion-off) .form,
+:global(body.motion-off) .formError,
+:global(body.motion-off) .art,
+:global(body.motion-off) .mascot {
+  animation: none;
+}

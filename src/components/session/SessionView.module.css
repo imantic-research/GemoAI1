@@ -1,0 +1,88 @@
+.view {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* v1.48.2（用户命令 «صلح طريقه عرض تبع انواع Background في شات بي دقه»）：
+   头部不再自涂不透明底 —— Background（gradient/glow）来自 App 画布层，
+   会话里真正可见；主题纯色底由画布层下面统一提供，主题色不变。 */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 60px;
+  padding: 12px 14px 0 18px;
+  box-sizing: border-box;
+  background: transparent;
+}
+
+/* v1.45.0（用户命令）：会话标题退出顶栏 —— 只活在侧栏；右侧操作区自己贴对侧 */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-inline-start: auto;
+  padding-top: 8px;
+}
+
+/* v1.45.0：专家徽章紧随模型选择器（无标题分隔点） */
+.agentBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-right: 2px;
+}
+
+.agentBadgeAvatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px rgba(15, 17, 26, 0.18));
+}
+
+.agentBadgeName {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+
+/* v9.5：输入区不再 sticky —— 滚动层已在 MessageList 内部收口，
+ * 这里是 flex 尾部常驻区（ChatGPT 结构），回答增长永远把它「推」下去，
+ * 任何输入框高度动画（compact 96px ↔ 完整高度）都不会盖住内容。 */
+.inputContainer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(var(--message-list-max-width) - 64px);
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding-top: 8px;
+  /* v1.48.2：透明底 —— Background 叠层从这里透出（输入卡片本体仍是不透明浮卡） */
+  background: transparent;
+}
+
+/* v1.54.0（用户截图 «لما افعل Background تطلع سوده» 根修）：上方渐变幕布
+ * 整块删除。旧幕布是一段 56px 的实心矩形 —— 它不是遮罩而是画上去的色带：
+ * 平涂背景时它≈bg-base（看不见），一旦开启 Background（gradient/glow）就
+ * 变成浮在输入框上方、上缘笔直的深色方块（照片里的「黑箱」）。输入卡片本身
+ * 已是独立不透明浮卡，不需要任何幕布；背景因此从消息区到输入区连贯不断。 */
+
+.caveat {
+  width: 100%;
+  padding: 6px 0;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}

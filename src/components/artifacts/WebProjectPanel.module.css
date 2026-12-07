@@ -1,0 +1,483 @@
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(50vw - 4rem);
+  max-width: 560px;
+  height: 100%;
+  border-left: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  animation: panel-in 0.24s var(--ds-ease-in-out);
+}
+
+.panelResizing {
+  user-select: none;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* ---------- 头部：标题 + 视口切换 + 动作 ---------- */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 10px 12px 8px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  min-width: 0;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 620;
+}
+
+.titleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleCount {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.deviceGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.deviceButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+
+.deviceButton:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.deviceButtonActive {
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.viewGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-right: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.viewButton {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.viewButtonActive {
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%);
+}
+
+/* ---------- 主体：文件树 + 预览 ---------- */
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.fileTree {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 148px;
+  gap: 1px;
+  padding: 8px 6px;
+  overflow-y: auto;
+  border-right: 1px solid var(--dsw-alias-border-l2);
+  box-sizing: border-box;
+}
+
+.fileItem {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fileItem:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.fileItemActive {
+  background: var(--dsw-alias-interactive-bg-active);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 570;
+}
+
+.fileDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+}
+
+.fileItemActive .fileDot {
+  background: var(--dsw-alias-brand-primary);
+}
+
+.fileName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mainArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* v1.54.0（用户规格 · 统一预览面）：与 ArtifactsPanel 同一语言 ——
+ * 灰底 + 10px 白边距 + 白色圆角纸面（旧网格底纹是与白卡无关的第三种风格）。 */
+.previewArea {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  overflow: auto;
+  padding: 10px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--dsw-alias-border-l2),
+    0 2px 6px rgba(15, 17, 26, 0.05),
+    0 10px 30px rgba(15, 17, 26, 0.07);
+}
+
+/* v1.46.0（用户命令 «يختفي بي انميشين احترافي … ويظهر تصميم او صفحه»）：
+ * 揭幕动画 —— 骨架收场的同时页面以 fade + 轻缩放 + blur 清晰化入场；
+ * 与骨架的 preview-skeleton-exit（240ms）同节奏；motion-off 全停。
+ * v1.49.0（P8）：只在首次就绪播放（组件层控制）；blur 7px → 2.5px、
+ * 480ms → 360ms —— 大面积 blur 是昂贵的合成器路径，也是「渲染发虚」观感来源。 */
+.frameReveal {
+  animation: web-frame-reveal 360ms cubic-bezier(0.22, 0.68, 0.36, 1) both;
+}
+
+@keyframes web-frame-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.992);
+    filter: blur(2.5px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+/* v1.49.0（P6）：装配产物为空的如实空态（不再是永久骨架） */
+.assembleEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: color-mix(in srgb, currentColor 62%, transparent);
+  text-align: center;
+}
+
+.frameHidden {
+  visibility: hidden;
+}
+
+:global(body.motion-off) .frameReveal,
+:global(body.motion-reduced) .frameReveal {
+  animation: none;
+}
+
+.frameTablet {
+  width: 768px;
+  max-width: 100%;
+  border-left: 1px solid var(--dsw-alias-border-l2);
+  border-right: 1px solid var(--dsw-alias-border-l2);
+}
+
+.frameMobile {
+  width: 390px;
+  max-width: 100%;
+  border-left: 1px solid var(--dsw-alias-border-l2);
+  border-right: 1px solid var(--dsw-alias-border-l2);
+}
+
+.editArea {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.editTextarea {
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  padding: 12px 14px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--ds-font-family-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.editHint {
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- 控制台条 ---------- */
+
+.consoleBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 6px 12px 6px 14px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.consoleBar:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.consoleToggle {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.consoleChevronOpen {
+  transform: rotate(90deg);
+}
+
+.consoleLabel {
+  font-weight: 570;
+}
+
+.consoleCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.consoleBadge {
+  display: inline-flex;
+  align-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 620;
+}
+
+.consoleBadgeError {
+  background: rgb(248 81 73 / 16%);
+  color: #e5534b;
+}
+
+.consoleBadgeWarn {
+  background: rgb(210 153 34 / 16%);
+  color: #b08800;
+}
+
+.consoleBadgeIdle {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.consoleSpacer {
+  flex: 1;
+}
+
+.consoleClear {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.consoleClear:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.consoleBody {
+  flex-shrink: 0;
+  height: 148px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-sunken, #fafafa);
+}
+
+.consoleLines {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  font-family: var(--ds-font-family-mono, ui-monospace, 'SF Mono', Menlo, Consolas, monospace);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.consoleEmpty {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11.5px;
+  padding: 10px 14px;
+}
+
+.consoleLine {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.consoleLineTime {
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.consoleLineError {
+  color: #d4352c;
+}
+
+.consoleLineWarn {
+  color: #9a7b0a;
+}
+
+.consoleLineInfo {
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* ---------- 底部 ---------- */
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 6px 14px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+  .fileTree {
+    width: 108px;
+  }
+}

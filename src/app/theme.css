@@ -1,0 +1,427 @@
+:root {
+  /* v1.49.0（用户命令 «الخط الافتراضي للموقع هو Geist»）：Geist 是全站首字体 ——
+     首帧绘制（appearance.ts 运行时覆盖前）即 Geist；非拉丁字符交还系统字体 */
+  --dsw-font-family:
+    'Geist', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu,
+    Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  /* Typography Studio：会话正文字体，默认跟随界面字体，由 appearance.ts 运行时覆盖 */
+  --dsw-font-chat-family: var(--dsw-font-family);
+  font-variant-ligatures: no-contextual;
+}
+
+body {
+  --ds-control-height-xl: 44px;
+  --ds-control-height-l: 40px;
+  --ds-control-height-m: 36px;
+  --ds-control-height-s: 32px;
+  --ds-control-height-xs: 28px;
+
+  --ds-font-size-m: 14px;
+
+  --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ds-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --ds-font-family-code:
+    Menlo, Monaco, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono',
+    'JetBrains Mono', 'Fira Code', Cousine, 'Roboto Mono', 'Courier New', Courier, sans-serif,
+    system-ui;
+
+  --ds-transition-duration: 0.2s;
+  --ds-transition-duration-slow: 0.3s;
+}
+
+body {
+  --dsw-static-amber-100: rgb(254, 245, 231);
+  --dsw-static-amber-400: rgb(247, 173, 49);
+  --dsw-static-amber-500: rgb(245, 158, 11);
+  --dsw-static-amber-600: rgb(221, 134, 41);
+  --dsw-static-amber-900: rgb(39, 36, 31);
+  --dsw-static-blue-100: rgb(228, 237, 253);
+  --dsw-static-blue-200: rgb(211, 226, 255);
+  --dsw-static-blue-300: rgb(183, 200, 254);
+  --dsw-static-blue-400: rgb(103, 158, 254);
+  --dsw-static-blue-450: rgb(86, 134, 254);
+  --dsw-static-blue-500: rgb(57, 100, 254);
+  --dsw-static-blue-50: rgb(237, 243, 254);
+  --dsw-static-blue-600: rgb(72, 104, 178);
+  --dsw-static-blue-800: rgb(52, 65, 91);
+  --dsw-static-blue-900: rgb(40, 49, 66);
+  --dsw-static-green-100: rgb(230, 250, 237);
+  --dsw-static-green-400: rgb(78, 209, 126);
+  --dsw-static-green-500: rgb(34, 197, 94);
+  --dsw-static-green-900: rgb(35, 60, 44);
+  --dsw-static-neutral-850: rgb(33, 33, 35);
+  --dsw-static-neutral-bluish-00: rgb(255, 255, 255);
+  --dsw-static-neutral-bluish-1000: rgb(15, 17, 21);
+  --dsw-static-neutral-bluish-100: rgb(235, 238, 242);
+  --dsw-static-neutral-bluish-150: rgb(233, 236, 242);
+  --dsw-static-neutral-bluish-200: rgb(225, 229, 238);
+  --dsw-static-neutral-bluish-300: rgb(207, 211, 214);
+  --dsw-static-neutral-bluish-400: rgb(173, 178, 184);
+  --dsw-static-neutral-bluish-50: rgb(249, 250, 251);
+  --dsw-static-neutral-bluish-600: rgb(129, 133, 140);
+  --dsw-static-neutral-bluish-60: rgb(245, 246, 247);
+  --dsw-static-neutral-bluish-700: rgb(97, 102, 107);
+  --dsw-static-neutral-bluish-750: rgb(67, 69, 74);
+  --dsw-static-neutral-bluish-75: rgb(241, 243, 245);
+  --dsw-static-neutral-bluish-800: rgb(53, 54, 56);
+  --dsw-static-neutral-bluish-850: rgb(44, 44, 46);
+  --dsw-static-neutral-bluish-900: rgb(27, 27, 28);
+  --dsw-static-neutral-bluish-950: rgb(21, 21, 23);
+  --dsw-static-neutral-100: rgb(245, 245, 245);
+  --dsw-static-neutral-300: rgb(212, 212, 212);
+  --dsw-static-neutral-550: rgb(101, 103, 107);
+  --dsw-static-red-400: rgb(242, 90, 90);
+  --dsw-static-red-600: rgb(236, 19, 19);
+}
+
+body[data-ds-dark-theme] {
+  --dsw-static-amber-100: rgb(254, 245, 231);
+  --dsw-static-amber-400: rgb(247, 173, 49);
+  --dsw-static-amber-500: rgb(245, 158, 11);
+  --dsw-static-amber-600: rgb(221, 134, 41);
+  --dsw-static-amber-900: rgb(39, 36, 31);
+  --dsw-static-blue-100: rgb(228, 237, 253);
+  --dsw-static-blue-200: rgb(211, 226, 255);
+  --dsw-static-blue-300: rgb(183, 200, 254);
+  --dsw-static-blue-400: rgb(103, 158, 254);
+  --dsw-static-blue-450: rgb(86, 134, 254);
+  --dsw-static-blue-500: rgb(57, 100, 254);
+  --dsw-static-blue-50: rgb(237, 243, 254);
+  --dsw-static-blue-600: rgb(72, 104, 178);
+  --dsw-static-blue-800: rgb(52, 65, 91);
+  --dsw-static-blue-900: rgb(40, 49, 66);
+  --dsw-static-green-100: rgb(230, 250, 237);
+  --dsw-static-green-400: rgb(78, 209, 126);
+  --dsw-static-green-500: rgb(34, 197, 94);
+  --dsw-static-green-900: rgb(35, 60, 44);
+  --dsw-static-neutral-850: rgb(33, 33, 35);
+  --dsw-static-neutral-bluish-00: rgb(255, 255, 255);
+  --dsw-static-neutral-bluish-1000: rgb(15, 17, 21);
+  --dsw-static-neutral-bluish-100: rgb(235, 238, 242);
+  --dsw-static-neutral-bluish-150: rgb(233, 236, 242);
+  --dsw-static-neutral-bluish-200: rgb(225, 229, 238);
+  --dsw-static-neutral-bluish-300: rgb(207, 211, 214);
+  --dsw-static-neutral-bluish-400: rgb(173, 178, 184);
+  --dsw-static-neutral-bluish-50: rgb(249, 250, 251);
+  --dsw-static-neutral-bluish-600: rgb(129, 133, 140);
+  --dsw-static-neutral-bluish-60: rgb(249, 250, 251);
+  --dsw-static-neutral-bluish-700: rgb(97, 102, 107);
+  --dsw-static-neutral-bluish-750: rgb(67, 69, 74);
+  --dsw-static-neutral-bluish-75: rgb(241, 243, 245);
+  --dsw-static-neutral-bluish-800: rgb(53, 54, 56);
+  --dsw-static-neutral-bluish-850: rgb(44, 44, 46);
+  --dsw-static-neutral-bluish-900: rgb(27, 27, 28);
+  --dsw-static-neutral-bluish-950: rgb(21, 21, 23);
+  --dsw-static-neutral-100: rgb(245, 245, 245);
+  --dsw-static-neutral-300: rgb(212, 212, 212);
+  --dsw-static-neutral-550: rgb(101, 103, 107);
+  --dsw-static-red-400: rgb(242, 90, 90);
+  --dsw-static-red-600: rgb(236, 19, 19);
+}
+
+body {
+  --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-00);
+  /* v1.48.7（用户命令 «تبع Background و Accent color صار خافت في شات … و ضح اكثر
+     لون ليش خافت هيك»）：强度再提一整档 —— 浅色 10/12% → 22/26%，叠加「波浪层」
+     （App.module.css bgLayerWave，两种非 solid 背景都可见），色相带 hue-rotate
+     的第二波 = 同主题下的双色观感，明显有颜色但仍在文字层之下。
+     变量随 --app-accent-rgb 换色自动跟随 = 真正的颜色整合。 */
+  --gemo-bg-accent-wash: 22%;
+  --gemo-bg-accent-glow: 26%;
+  /* v9.5：弹层（菜单 / 命令面板 / 悬浮卡）的统一抬升底 —— 此前缺失导致暗色主题回落纯白 */
+  --dsw-alias-bg-elevated: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-bg-skeleton: rgba(0, 0, 0, 0.04);
+  --dsw-alias-border-inverted: rgba(0, 0, 0, 0);
+  --dsw-alias-border-l1: rgba(0, 0, 0, 0.04);
+  --dsw-alias-border-l2-darkmode-thin: rgba(0, 0, 0, 0.1);
+  --dsw-alias-border-l2: rgba(0, 0, 0, 0.1);
+  --dsw-alias-border-l3: rgba(0, 0, 0, 0.12);
+  --dsw-alias-brand-primary-invert: var(--dsw-static-blue-600);
+  --dsw-alias-brand-primary: var(--dsw-static-blue-500);
+  --dsw-alias-brand-text: var(--dsw-static-blue-500);
+  /* v1.48.7（用户命令 «صلح تباهت موجود في سايد بار لما اغير Accent color»）：
+     侧栏激活会话行的文字色独立成变量 —— 旧实现直接用 brand-primary-invert，
+     蓝 accent 下是 blue-600（深色可读），但紫/绿/红 accent 下 invert=#ffffff，
+     白字落在 16% 的浅色水洗底上 = 整行「发白看不见」（用户实测）。现在：
+     浅色主题永远用深色 accent 文字（蓝=blue-600，紫/绿/红=brand-text），
+     暗色主题永远用近白文字 —— 任何 accent 下都清晰可读。 */
+  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-static-blue-600);
+  /* 品牌色填充上的前景色与品牌色阴影（自定义主题色时由 appearance.ts 按对比度重算） */
+  --dsw-alias-on-accent: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-brand-primary-shadow: 0 1px 3px rgba(57, 100, 254, 0.24);
+  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgba(57, 100, 254, 0.3);
+  --dsw-alias-brand-primary-opacity-12: rgba(57, 100, 254, 0.12);
+  --dsw-alias-brand-primary-opacity-18: rgba(57, 100, 254, 0.18);
+  /* 骨架屏扫光带 / 进度条等需要清晰可见的品牌色透明层 */
+  --dsw-alias-brand-primary-opacity-45: rgba(57, 100, 254, 0.45);
+  --dsw-alias-interactive-bg-selected: var(--dsw-static-blue-50);
+  --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-700);
+  --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-button-ghost-active-border: var(--dsw-static-blue-300);
+  --dsw-alias-button-ghost-active-fill: var(--dsw-static-blue-50);
+  --dsw-alias-button-ghost-active-hover: var(--dsw-static-blue-100);
+  --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
+  --dsw-alias-button-primary-hover: var(--dsw-static-blue-450);
+  --dsw-alias-interactive-bg-active: rgba(38, 49, 72, 0.1);
+  --dsw-alias-interactive-bg-hover-danger: rgba(236, 19, 19, 0.05);
+  --dsw-alias-interactive-bg-hover: rgba(38, 49, 72, 0.06);
+  --dsw-alias-interactive-bg-hover-accent: rgba(38, 49, 72, 0.14);
+  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-200);
+  --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-label-primary-inverted: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-1000);
+  --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-700);
+  --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-markdown-citation: var(--dsw-static-neutral-bluish-100);
+  --dsw-alias-markdown-code-block-banner: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-markdown-code-block: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-markdown-inline-code: var(--dsw-static-neutral-bluish-100);
+  --dsw-alias-markdown-placeholder: var(--dsw-static-neutral-bluish-60);
+  --dsw-alias-markdown-tag: var(--dsw-static-neutral-bluish-75);
+  --dsw-alias-state-error-primary: var(--dsw-static-red-600);
+  --dsw-alias-state-error-secondary: var(--dsw-static-red-400);
+  /* v9.6.1 Color Harmony：成功态语义色（统一散落各处的硬编码绿 —— 全部走这一处） */
+  --dsw-alias-state-success-primary: rgb(22, 137, 78);
+  --dsw-alias-state-success-secondary: var(--dsw-static-green-500);
+  --dsw-alias-state-success-bg: rgba(34, 197, 94, 0.1);
+  --dsw-alias-state-success-border: rgba(34, 197, 94, 0.32);
+  --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-800);
+  --dsw-specific-bubble: var(--dsw-static-blue-50);
+  --dsw-specific-input-major: var(--dsw-static-neutral-bluish-00);
+  --dsw-specific-login-input: var(--dsw-static-neutral-bluish-50);
+  --dsw-specific-menu: var(--dsw-alias-bg-layer-3);
+  --dsw-alias-tooltip-bg: var(--dsw-static-neutral-bluish-850);
+  --dsw-specific-selector: var(--dsw-static-neutral-bluish-75);
+  --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-50);
+  --dsw-specific-sidebar-nav-item-active-accent: var(--dsw-static-blue-100);
+  --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-75);
+  /* 智能体会话的 Claude 风格用户气泡：浅色主题下的炭黑 */
+  --app-agent-bubble: #2b2b2b;
+}
+
+body[data-ds-dark-theme] {
+  /* v1.58.0（用户暗色实测 «سوده» 根修）：深底水洗再提一档（30/34% → 38/42%）
+     —— 深底需要明显更强的品牌水洗才不读作黑色；叠层永远在内容之下 */
+  --gemo-bg-accent-wash: 38%;
+  --gemo-bg-accent-glow: 42%;
+  --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-950);
+  /* v9.5：暗色弹层抬升底（比画布略亮一档，浮层可辨） */
+  --dsw-alias-bg-elevated: var(--dsw-static-neutral-bluish-900);
+  --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-800);
+  --dsw-alias-bg-skeleton: rgba(255, 255, 255, 0.08);
+  --dsw-alias-border-inverted: rgba(255, 255, 255, 0.06);
+  --dsw-alias-border-l1: rgba(255, 255, 255, 0.06);
+  --dsw-alias-border-l2-darkmode-thin: rgba(255, 255, 255, 0.06);
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.12);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.16);
+  --dsw-alias-brand-primary-invert: var(--dsw-static-neutral-bluish-00);
+  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-brand-primary: var(--dsw-static-blue-450);
+  --dsw-alias-brand-text: var(--dsw-static-blue-400);
+  --dsw-alias-on-accent: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-brand-primary-shadow: 0 1px 3px rgba(86, 134, 254, 0.24);
+  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgba(86, 134, 254, 0.3);
+  --dsw-alias-brand-primary-opacity-12: rgba(99, 131, 255, 0.16);
+  --dsw-alias-brand-primary-opacity-18: rgba(99, 131, 255, 0.24);
+  --dsw-alias-brand-primary-opacity-45: rgba(99, 131, 255, 0.5);
+  --dsw-alias-interactive-bg-selected: rgba(99, 131, 255, 0.14);
+  --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-750);
+  --dsw-alias-button-ghost-active-border: var(--dsw-static-blue-600);
+  --dsw-alias-button-ghost-active-fill: var(--dsw-static-blue-900);
+  --dsw-alias-button-ghost-active-hover: var(--dsw-static-blue-800);
+  --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
+  --dsw-alias-button-primary-hover: var(--dsw-static-blue-500);
+  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.14);
+  --dsw-alias-interactive-bg-hover-danger: rgba(242, 90, 90, 0.15);
+  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.08);
+  --dsw-alias-interactive-bg-hover-accent: rgba(255, 255, 255, 0.24);
+  --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-600);
+  --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-750);
+  --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-label-primary-inverted: var(--dsw-static-neutral-bluish-800);
+  --dsw-alias-label-primary: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-300);
+  --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-400);
+  --dsw-alias-markdown-citation: var(--dsw-static-neutral-bluish-800);
+  --dsw-alias-markdown-code-block-banner: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-markdown-code-block: var(--dsw-static-neutral-bluish-900);
+  --dsw-alias-markdown-inline-code: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-markdown-placeholder: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-markdown-tag: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-state-error-primary: var(--dsw-static-red-400);
+  --dsw-alias-state-error-secondary: var(--dsw-static-red-400);
+  /* v9.6.1 Color Harmony：暗色成功态（提亮一档保证对比度） */
+  --dsw-alias-state-success-primary: var(--dsw-static-green-400);
+  --dsw-alias-state-success-secondary: var(--dsw-static-green-400);
+  --dsw-alias-state-success-bg: rgba(52, 211, 153, 0.13);
+  --dsw-alias-state-success-border: rgba(52, 211, 153, 0.32);
+  --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-750);
+  --dsw-specific-bubble: var(--dsw-static-neutral-bluish-850);
+  --dsw-specific-input-major: var(--dsw-static-neutral-bluish-850);
+  --dsw-specific-login-input: var(--dsw-static-neutral-bluish-900);
+  --dsw-specific-menu: var(--dsw-alias-bg-layer-3);
+  --dsw-alias-tooltip-bg: var(--dsw-static-neutral-bluish-750);
+  --dsw-specific-selector: var(--dsw-static-neutral-bluish-750);
+  --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-900);
+  --dsw-specific-sidebar-nav-item-active-accent: var(--dsw-static-neutral-bluish-800);
+  --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-850);
+  /* 智能体会话的 Claude 风格用户气泡：深色主题下稍亮一档，与背景拉开 */
+  --app-agent-bubble: #3b3c42;
+}
+
+body {
+  --dsw-shadow-lv3:
+    0 0 1px 0 rgba(0, 0, 0, 0.2), 0 0 4px 0 rgba(0, 0, 0, 0.02), 0 12px 32px 0 rgba(0, 0, 0, 0.08);
+}
+
+body {
+  --dsw-font-markdown-h1: 700 24px/34px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-h2: 700 22px/32px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-h3: 700 20px/30px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-h4: 600 16px/28px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-base: 16px/28px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-base-strong: 600 16px/28px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-table: 15px/25px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-table-head: 500 15px/25px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-small: 14px/24px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-small-strong: 600 14px/24px var(--dsw-font-chat-family);
+
+  --dsw-font-markdown-code: 14px/22px var(--ds-font-family-code);
+
+  --dsw-font-markdown-code-block: 13px/22px var(--ds-font-family-code);
+
+  --dsw-font-s-strong-14: 500 14px/22px var(--dsw-font-family);
+
+  --dsw-font-xs-13: 13px/20px var(--dsw-font-family);
+}
+
+/* ==================================================================
+   v1.48.1 Appearance Studio 扩展（Settings → Appearance）
+   —— Accent Color / Background style / Interface density。
+   全部走 body[data-*] 属性挂载（appearance.ts 唯一写入口），
+   默认值不挂属性 = 原生主题零变化；层叠顺序在文件末尾确保覆盖。
+   ================================================================== */
+
+/* ---------- Accent Color：主色受控枚举（blue 默认 / purple / green / red） ----------
+   blue 不挂属性（原生蓝零变化）；其余三色整组替换。
+   v1.48.4 根修（用户命令 «صلح Accent color مع سلايد بار الوان تصير باهته»）：
+   旧覆盖层只换 7 个品牌变量 —— 浅色主题下侧栏激活底
+   (--dsw-specific-sidebar-nav-item-active-accent)、用户气泡 (--dsw-specific-bubble)、
+   ghost 激活描边/底、主按钮 hover 全部仍是蓝色 → 选了紫/绿/红后整屏读作
+   「发灰发白、新旧两色打架」。现在每个 accent 声明 --app-accent-rgb 三元组作为
+   唯一真源，全部品牌派生变量（阴影 / 透明层 / 选中底 / 气泡 / 侧栏激活 / ghost /
+   hover）一律 color-mix / rgb(var) 派生 —— 深浅主题各有提亮档（暗色主色更亮一档，
+   与暗色蓝 blue-450 的明度逻辑一致），任何 accent 下都不再残留蓝色碎片。 */
+
+/* ----- purple ----- */
+body[data-accent='purple'] {
+  --app-accent-rgb: 139 92 246;
+  --dsw-alias-brand-primary: #8b5cf6;
+  --dsw-alias-brand-primary-invert: #ffffff;
+  --dsw-alias-brand-text: #7c3aed;
+}
+
+body.dark[data-accent='purple'] {
+  --app-accent-rgb: 167 139 250;
+  --dsw-alias-brand-primary: #a78bfa;
+  --dsw-alias-brand-text: #c4b5fd;
+}
+
+/* ----- green ----- */
+body[data-accent='green'] {
+  --app-accent-rgb: 16 185 129;
+  --dsw-alias-brand-primary: #10b981;
+  --dsw-alias-brand-primary-invert: #ffffff;
+  --dsw-alias-brand-text: #059669;
+}
+
+body.dark[data-accent='green'] {
+  --app-accent-rgb: 52 211 153;
+  --dsw-alias-brand-primary: #34d399;
+  --dsw-alias-brand-text: #6ee7b7;
+}
+
+/* ----- red ----- */
+body[data-accent='red'] {
+  --app-accent-rgb: 239 68 68;
+  --dsw-alias-brand-primary: #ef4444;
+  --dsw-alias-brand-primary-invert: #ffffff;
+  --dsw-alias-brand-text: #dc2626;
+}
+
+body.dark[data-accent='red'] {
+  --app-accent-rgb: 248 113 113;
+  --dsw-alias-brand-primary: #f87171;
+  --dsw-alias-brand-text: #fca5a5;
+}
+
+/* ----- 全部品牌派生变量（任何非蓝 accent 共用同一套派生规则） ----- */
+body[data-accent='purple'],
+body[data-accent='green'],
+body[data-accent='red'] {
+  --dsw-alias-brand-primary-shadow: 0 1px 3px rgb(var(--app-accent-rgb) / 0.24);
+  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgb(var(--app-accent-rgb) / 0.3);
+  --dsw-alias-brand-primary-opacity-12: rgb(var(--app-accent-rgb) / 0.14);
+  --dsw-alias-brand-primary-opacity-18: rgb(var(--app-accent-rgb) / 0.2);
+  --dsw-alias-brand-primary-opacity-45: rgb(var(--app-accent-rgb) / 0.48);
+  --dsw-alias-interactive-bg-selected: rgb(var(--app-accent-rgb) / 0.13);
+  --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
+  --dsw-alias-button-primary-hover: color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, #ffffff);
+  /* v1.48.4：浅色主题残留的蓝色碎片（旧实现漏掉的派生变量）
+     v1.48.7：侧栏激活底不再发灰发白 —— alpha 0.16 → 0.2，激活文字换成
+     深色 accent 变体（brand-text）而不是白色（白字曾是「تباهت」的根因） */
+  --dsw-specific-bubble: rgb(var(--app-accent-rgb) / 0.1);
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(var(--app-accent-rgb) / 0.2);
+  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-alias-brand-text);
+  --dsw-alias-button-ghost-active-border: rgb(var(--app-accent-rgb) / 0.35);
+  --dsw-alias-button-ghost-active-fill: rgb(var(--app-accent-rgb) / 0.1);
+  --dsw-alias-button-ghost-active-hover: rgb(var(--app-accent-rgb) / 0.16);
+}
+
+body.dark[data-accent='purple'],
+body.dark[data-accent='green'],
+body.dark[data-accent='red'] {
+  --dsw-alias-brand-primary-opacity-12: rgb(var(--app-accent-rgb) / 0.18);
+  --dsw-alias-brand-primary-opacity-18: rgb(var(--app-accent-rgb) / 0.26);
+  --dsw-alias-brand-primary-opacity-45: rgb(var(--app-accent-rgb) / 0.52);
+  --dsw-alias-interactive-bg-selected: rgb(var(--app-accent-rgb) / 0.15);
+  --dsw-alias-button-primary-hover: color-mix(in srgb, var(--dsw-alias-brand-primary) 82%, #ffffff);
+  --dsw-specific-bubble: rgb(var(--app-accent-rgb) / 0.14);
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(var(--app-accent-rgb) / 0.26);
+  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-button-ghost-active-border: rgb(var(--app-accent-rgb) / 0.42);
+  --dsw-alias-button-ghost-active-fill: rgb(var(--app-accent-rgb) / 0.2);
+  --dsw-alias-button-ghost-active-hover: rgb(var(--app-accent-rgb) / 0.28);
+}
+
+/* ---------- Background style（v1.48.2 迁移）----------
+   叠加层的唯一实现 = App.module.css 的 .bgCanvas（聊天画布内的双层交叉淡入淡出，
+   切换带动画）。这里的旧 body[data-bg] #root 全幅规则已删除 —— 它画在 #root 上，
+   被不透明的主区/侧栏盖住看不见，还会把侧栏区域的视觉搞浑（用户报告的
+   «في سلايدبار خربت وضوح الوانه»）。solid 默认 = 两层全灭 = 主题原样。 */
+
+/* ---------- Interface density：消息间距档位 ----------
+   appearance.ts 把 --gemo-msg-gap 写在 body 上（comfortable 16px / compact 8px），
+   消息样式表用 var() 消费 —— 这里只放默认值兜底与紧凑类（双保险）。 */
+body {
+  --gemo-msg-gap: 16px;
+}
+
+body.density-compact {
+  --gemo-msg-gap: 8px;
+}

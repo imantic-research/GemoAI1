@@ -1,0 +1,514 @@
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(50vw - 4rem);
+  max-width: 440px;
+  height: 100%;
+  border-left: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  animation: panel-in 0.24s var(--ds-ease-in-out);
+}
+
+/* v9.6.1 拖宽中：内容禁选（把手与护板在 base/PanelResizeHandle 里） */
+.panelResizing {
+  user-select: none;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+/* ---------- 头部（v9.5 极简）：一行 —— 标签组 + 动作图标 ---------- */
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 10px 14px 8px 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+/* v1.54.0（参考图）：预览面标题 —— 文件名回到头部；v1.57.0 头部重建后文件名
+   与图标标签组同一行（folder/code 标签 → 文件名 → 动作），窄屏截断不重叠 */
+.titleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* v1.57.0（参考图同款）：[folder][code] 图标标签组 —— 左侧、图标专用、
+   选中态用浅底胶囊（参考截图 2 顶部的两枚方块图标）。 */
+.viewTabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--dsw-specific-selector);
+}
+
+.viewTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 24px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.viewTab:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.viewTab[aria-selected='true'] {
+  background: var(--dsw-alias-button-elevated-fill);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-shadow-lv3);
+}
+
+/* 文件名：标签组右侧、可截断、窄屏绝不挤进动作区 */
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* 编辑未保存：轻提示条（保存 / 丢弃）—— 只在改动时出现 */
+.draftBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.draftHint {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.draftSave,
+.draftDiscard {
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 11px;
+  border: none;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 570;
+  cursor: pointer;
+}
+
+.draftSave {
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-on-accent, #fff);
+}
+
+.draftDiscard {
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.draftDiscard:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+/* 预览 / 代码 双标签（Claude Artifacts 风格） */
+.tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--dsw-specific-selector);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 26px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--dsw-alias-button-elevated-fill);
+    color: var(--dsw-alias-label-primary);
+    box-shadow: var(--dsw-shadow-lv3);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.tabIcon {
+  display: flex;
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* 代码页签的行数统计 */
+.codeStats {
+  flex-shrink: 0;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 22px;
+  white-space: nowrap;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* ---------- 预览画布：居中容器 + 视口宽度约束 + 加载骨架 ---------- */
+
+/* v1.54.0（用户规格 · «白色预览面»）：内容区是一块白色纸面，四周留出
+ * 面板灰边 —— 与参考图里浮在浅灰底上的白卡同构；代码视图同样是白底黑字。 */
+.content {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  background: var(--dsw-alias-interactive-bg-hover);
+  display: flex;
+  flex-direction: column;
+}
+
+.canvasArea {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  /* v1.54.0：10px 白边距 —— 白色纸面在灰底上浮起，与参考图一致 */
+  padding: 10px;
+}
+
+.canvas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px var(--dsw-alias-border-l2),
+    0 2px 6px rgba(15, 17, 26, 0.05),
+    0 10px 30px rgba(15, 17, 26, 0.07);
+  transition: width 0.28s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+/* 固定宽度视口：高度铺满可用区域，等比居中 */
+
+.canvasReady {
+  animation: canvas-in 0.32s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+@keyframes canvas-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+}
+
+.frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #ffffff;
+}
+
+.frameHidden {
+  visibility: hidden;
+}
+
+/* iframe 加载骨架：品牌色扫光 + 眼睛图标 */
+/* v9.7.5：加载骨架升级为共享的 PreviewSkeleton（页面级骨架 + shimmer），
+   原 frameSkeleton 图标式占位样式已移除 */
+
+/* 视口宽度标签（当前模拟宽度） */
+
+/* ---------- 代码视图：行号栏 + 源码 ---------- */
+
+.codeView {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--dsw-alias-bg-base);
+}
+
+.codePre {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 100%;
+  margin: 0;
+  padding: 12px 16px 20px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--ds-font-family-code);
+  font-size: 12.5px;
+  line-height: 1.7;
+  tab-size: 2;
+
+  code {
+    font-family: inherit;
+    display: block;
+    min-width: max-content;
+  }
+}
+
+.codeLine {
+  display: flex;
+  align-items: flex-start;
+  min-width: max-content;
+
+  &:hover .lineNumber {
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+
+.lineNumber {
+  flex-shrink: 0;
+  width: 40px;
+  margin-right: 14px;
+  text-align: right;
+  color: var(--dsw-alias-label-dimmed);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  transition: color 0.15s ease;
+}
+
+.lineContent {
+  white-space: pre;
+  min-width: 0;
+}
+
+/* ---------- 底部状态条 ---------- */
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 7px 16px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  user-select: none;
+}
+
+/* ---------- 响应式 ---------- */
+
+@media (max-width: 1279px) {
+  .panel {
+    width: 46vw;
+    max-width: 420px;
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .panel {
+    position: fixed;
+    inset: 0;
+    z-index: 700;
+    width: auto;
+    max-width: none;
+    border-left: none;
+  }
+
+  .header {
+    gap: 6px;
+    padding: 8px 10px 6px 12px;
+  }
+
+  .actions {
+    margin-left: 0;
+  }
+
+  .canvasArea {
+    padding: 10px;
+  }
+}
+
+/* ---------- Canvas 2.0：版本链 / Diff / 编辑 / AI 修订 ---------- */
+
+.diffToggle {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: 500 11px/1 var(--dsw-font-family, sans-serif);
+  cursor: pointer;
+}
+.diffToggleActive {
+  color: var(--dsw-alias-brand-text);
+  border-color: var(--dsw-alias-button-ghost-active-border);
+  background: var(--dsw-alias-button-ghost-active-fill);
+}
+
+.diffAdd { background: rgba(34, 197, 94, 0.1); }
+.diffAdd .lineNumber { color: var(--dsw-static-green-500, #16a34a); }
+.diffDel { background: rgba(239, 91, 91, 0.1); }
+.diffDel .lineNumber { color: #ef5b5b; }
+
+.editArea {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.editTextarea {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: 12.5px/1.65 var(--dsw-font-family, monospace), monospace;
+  padding: 14px 16px;
+  white-space: pre;
+  overflow: auto;
+}
+
+.aiBar {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-base);
+}
+
+.aiInput {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: 12.5px/1 var(--dsw-font-family, sans-serif);
+  padding: 0 12px;
+  outline: none;
+}
+.aiInput:focus { border-color: var(--dsw-alias-brand-primary); }
+.aiInput:disabled { opacity: 0.6; }
+
+.aiApply {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: none;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-on-accent);
+  font: 600 12.5px/1 var(--dsw-font-family, sans-serif);
+  cursor: pointer;
+  box-shadow: var(--dsw-alias-brand-primary-shadow);
+  transition: filter 0.15s ease;
+}
+.aiApply:hover:not(:disabled) { filter: brightness(1.08); }
+.aiApply:disabled { opacity: 0.5; cursor: not-allowed; }
+.aiBusy { animation: aiPulse 1.2s ease-in-out infinite; }
+@keyframes aiPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.aiNoteError {
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #e5484d;
+  background: rgba(239, 91, 91, 0.08);
+  border-top: 1px solid rgba(239, 91, 91, 0.2);
+}
+
+.codeStats {
+  padding: 8px 16px;
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+
+/* ---------- v1.46.0（统一画布）：markdown 预览视图 ----------
+ * 应用内 Markdown 渲染器直出成品文档（同一画布同一路径）——
+ * 可滚动、与正文渲染同一排版变量。 */
+.markdownView {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px clamp(16px, 4%, 48px) 48px;
+  background: var(--dsw-alias-bg-base);
+}

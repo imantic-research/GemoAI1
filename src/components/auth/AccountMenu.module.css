@@ -1,0 +1,296 @@
+/* AccountMenu (v1.42.0 rebuild) — Claude/Manus-style account card:
+ * fixed 264px opaque card, 12px radius, layered shadow, 140ms fade+scale entry.
+ * Row anatomy: 8px/10px padding, 8px icon-label gap, 13.5px text, 8px hover radius,
+ * 150ms ease. Danger row (Sign out): subtle red text + red tinted hover. */
+
+.menu {
+  /* v1.41.0 root fix kept (user-tested «card does not open / misplaces»): the anchored
+   * hook writes top/left which only work on a positioned box — fixed + z 900,
+   * same layer as Menu/Select. Opaque theme background, never translucent. */
+  position: fixed;
+  box-sizing: border-box;
+  width: 264px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-elevated);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.3),
+    0 4px 12px rgba(0, 0, 0, 0.16),
+    0 0 0 1px rgba(0, 0, 0, 0.03);
+  z-index: 900;
+  transform-origin: bottom left;
+  animation: accountIn 140ms ease both;
+}
+
+/* Flipped below the anchor (no headroom above): scale grows from the top corner */
+.menuBelow {
+  transform-origin: top left;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 10px 12px;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.avatarInitials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-primary-shadow, var(--dsw-alias-brand-primary)));
+  color: var(--dsw-alias-label-primary-inverted, #fff);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.identityText {
+  min-width: 0;
+}
+
+.name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.email {
+  margin-top: 1px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* v1.42.0: one compact usage line + a thin 3px rounded progress bar
+ * (the old note line and nested bordered card are gone)
+ * v1.48.3: quota 块包进恒高外壳 —— loading 期渲染同高骨架，打开第一帧即最终
+ * 高度（旧版数据到达时整块插入把菜单撑跳 = «كيف تخرب لما تفتح» 的根因）；
+ * fetch 失败时外壳经 grid-template-rows 0fr 平滑塌缩，不再无声跳变。 */
+.usageShell {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.26s var(--ds-ease-in-out, ease),
+    opacity 0.22s ease;
+}
+
+.usageShellCollapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.usageShellInner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.usage {
+  margin: 0 6px 6px;
+  padding: 7px 10px 9px;
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.usageHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.usageTitle {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.usageValue {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* v1.47.0：图像额度用尽 —— 数值与进度条转警示色（诚实反馈） */
+.usageValueFull {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.usageFillFull {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.usageBar {
+  height: 3px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l1);
+  overflow: hidden;
+}
+
+.usageFill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary);
+  transition: width 200ms ease;
+  /* v1.46.0：菜单展开时消耗条从 0 增长到实际占比（grow-in 动画）——
+     «بي انمشين» 契约；motion-off 由菜单容器契约统一停止。
+     v1.48.3（用户命令 «في سلايدر … كيف تخرب»）：旧 scaleX(0→1) 会把 999px
+     圆角在增长途中横向压扁（细条看起来「断了/歪了」）—— 换 clip-path 揭示：
+     几何不变形状，圆角全程完好，视觉同为从左向右生长。 */
+  clip-path: inset(0 100% 0 0 round 999px);
+  animation: account-usage-grow 620ms cubic-bezier(0.25, 0.8, 0.3, 1) both;
+}
+
+@keyframes account-usage-grow {
+  from {
+    clip-path: inset(0 100% 0 0 round 999px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 999px);
+  }
+}
+
+/* v1.48.3: 骨架占位（loading 期）—— shimmer 标题/数值 + 呼吸底条，
+   与真实行同结构同高，数据到达原位替换时零位移 */
+.usageSkeletonText {
+  display: block;
+  width: 88px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--dsw-alias-border-l1);
+  animation: account-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.usageSkeletonValue {
+  width: 30px;
+}
+
+.usageSkeletonBar {
+  background: var(--dsw-alias-border-l1);
+  animation: account-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes account-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+:global(body.motion-off) .usageSkeletonText,
+:global(body.motion-off) .usageSkeletonBar {
+  animation: none;
+  opacity: 0.55;
+}
+
+.divider {
+  flex-shrink: 0;
+  height: 1px;
+  margin: 2px 6px 4px;
+  background: var(--dsw-alias-border-l1);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-bottom: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  text-align: start;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.row:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.row:active {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.rowIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* Sign out: subtle red label, red tinted hover surface */
+.rowDanger {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+.rowDanger .rowIcon {
+  color: inherit;
+}
+
+.rowDanger:hover {
+  background: var(--dsw-alias-interactive-bg-hover-danger, rgba(229, 72, 77, 0.12));
+}
+
+.rowDanger:active {
+  background: var(--dsw-alias-interactive-bg-hover-danger, rgba(229, 72, 77, 0.18));
+}
+
+@keyframes accountIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .menu {
+  animation: none;
+}

@@ -1,0 +1,15 @@
+{
+  "_comment": "Copy to backend/oauth_clients.json (gitignored) or use env vars GEMO_OAUTH_<ALIAS>_ID / GEMO_OAUTH_<ALIAS>_SECRET. Register each OAuth client with the provider using redirect URI http://127.0.0.1:8765/oauth/callback and the read-only scopes shown in the Plugin Center. The Google family (gmail/gdrive/gcal) shares the single 'google' client. Claude / OpenAI / OpenRouter are API-key services and have no OAuth client here.",
+  "google": { "client_id": "", "client_secret": "" },
+  "github": { "client_id": "", "client_secret": "" },
+  "slack": { "client_id": "", "client_secret": "" },
+  "discord": { "client_id": "", "client_secret": "" },
+  "notion": { "client_id": "", "client_secret": "" },
+  "linear": { "client_id": "", "client_secret": "" },
+  "dropbox": { "client_id": "", "client_secret": "" },
+  "jira": { "client_id": "", "client_secret": "" },
+  "gitlab": { "client_id": "", "client_secret": "" },
+  "figma": { "client_id": "", "client_secret": "" },
+  "huggingface": { "client_id": "", "client_secret": "" },
+  "onedrive": { "client_id": "", "client_secret": "" }
+}

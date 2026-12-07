@@ -1,0 +1,313 @@
+.container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+/* v1.44.0（用户四点视觉反馈根治）：
+   1) 垂直正中 —— 上下留白对称（旧版 64px 底 padding 把整组顶到上半屏）；
+   2) 五卡同排 —— 宽屏五枚能力卡等宽铺满一行（旧版 4+1 断行失衡），
+      直排 16px 图标（无图标盒）让完整标签放得下 —— Manus 参考同款药丸；
+   3) 三边同线 —— 标题 / 卡片行 / 发送框共用同一 max-width（780px），
+      左右边缘完全对齐；
+   4) 标题减负 —— 30px/700 → 26px/600，与整体轻量层级一致。 */
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 800px;
+  margin: auto;
+  padding: 24px 32px;
+}
+
+/* ---------- v1.43.0 入场动画（用户命令 «حسن انميشين عن دخول كا انميشين event»） ----------
+ * 三段错峰：吉祥物 → 标题 → 卡片 → 发送框，各段 fade + rise 16px，
+ * 弹性收尾曲线（cubic-bezier(0.22, 1, 0.36, 1)），stagger 70ms；
+ * motion-off / motion-reduced / prefers-reduced-motion 全部停帧。 */
+.enterMascot {
+  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.enterTitle {
+  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
+}
+
+.enterCards {
+  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+}
+
+.enterComposer {
+  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.21s both;
+}
+
+@keyframes welcomeRise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 吉祥物（Gemo 品牌云）：浅色橙 / 深色蓝 + 悬浮呼吸 + 星芒闪烁 ---------- */
+.mascot {
+  margin-bottom: 14px;
+}
+
+.greetingIcon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  filter: drop-shadow(0 3px 10px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, transparent));
+  animation: mascot-float 4.2s ease-in-out infinite;
+}
+
+.greetingIcon img {
+  width: 52px;
+  height: 52px;
+  user-select: none;
+}
+
+.greetingSparkle {
+  position: absolute;
+  top: -3px;
+  right: -5px;
+  width: 15px;
+  height: 15px;
+  color: var(--dsw-alias-brand-primary, #3964fe);
+  animation: mascot-sparkle 2.6s ease-in-out infinite;
+}
+
+.greetingSparkle svg {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes mascot-sparkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+
+  50% {
+    opacity: 0.45;
+    transform: scale(0.7) rotate(40deg);
+  }
+}
+
+/* 两个主题各显示一张，避免加载闪烁：默认橙色 */
+.iconLight {
+  display: block;
+}
+
+.iconDark {
+  display: none;
+}
+
+:global(body[data-ds-dark-theme]) .iconLight {
+  display: none;
+}
+
+:global(body[data-ds-dark-theme]) .iconDark {
+  display: block;
+}
+
+@keyframes mascot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/* ---------- 大标题（«Welcome to Gemo» · v1.44.0 减负：26px/600） ---------- */
+.title {
+  margin: 0 0 24px;
+  font-size: 26px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* ---------- 能力卡片（v1.44.0：宽屏五枚等宽一整行 —— 与发送框左右同线） ---------- */
+.cards {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-bottom: 24px;
+}
+
+.card {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform 0.18s cubic-bezier(0.32, 0.72, 0.24, 1),
+    box-shadow 0.18s var(--ds-ease-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.card:hover {
+  border-color: var(--dsw-alias-border-l3);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+.card:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.card:focus-visible {
+  box-shadow:
+    inset 0 0 0 2px var(--dsw-alias-brand-primary),
+    0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+/* v1.44.0：直排 lucide 图标（16px，无底盒）—— 完整标签放得下且更贴近参考 */
+.cardIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cardIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cardName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer {
+  width: 100%;
+}
+
+/* ---------- Motion Studio 关闭 / 减弱动效：全部停帧 ---------- */
+:global(body.motion-off) .greetingIcon,
+:global(body.motion-off) .greetingSparkle,
+:global(body.motion-off) .enterMascot,
+:global(body.motion-off) .enterTitle,
+:global(body.motion-off) .enterCards,
+:global(body.motion-off) .enterComposer,
+:global(body.motion-reduced) .greetingIcon,
+:global(body.motion-reduced) .greetingSparkle,
+:global(body.motion-reduced) .enterMascot,
+:global(body.motion-reduced) .enterTitle,
+:global(body.motion-reduced) .enterCards,
+:global(body.motion-reduced) .enterComposer {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .greetingIcon,
+  .greetingSparkle,
+  .enterMascot,
+  .enterTitle,
+  .enterCards,
+  .enterComposer {
+    animation: none;
+  }
+}
+
+@media (max-width: 439px) {
+  .title {
+    font-size: 22px;
+    line-height: 30px;
+  }
+}
+
+/* 窄屏（<768px）：卡片回到自然换行的胶囊（3+2 居中），不再强撑等宽 */
+@media not all and (min-width: 768px) {
+  .container {
+    flex-direction: column;
+  }
+
+  .welcome {
+    flex: 1;
+    min-height: 0;
+    justify-content: center;
+    max-width: none;
+    margin: 0;
+    padding: 0 16px env(safe-area-inset-bottom);
+  }
+
+  .mascot {
+    display: none;
+  }
+
+  .title {
+    flex-shrink: 0;
+    margin: auto 0 18px;
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .cards {
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .card {
+    flex: 0 1 auto;
+    height: 36px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .caveat {
+    flex-shrink: 0;
+    width: 100%;
+    padding: 6px 0;
+    font-size: 11px;
+    line-height: 16px;
+    text-align: center;
+    color: var(--dsw-alias-label-tertiary);
+    user-select: none;
+  }
+}
