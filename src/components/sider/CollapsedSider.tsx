@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   IconPanelLeftOutline16,
   IconBellOutline16,
-  NewChatIcon,
+  MessageCircleIcon,
 } from '../base/icons.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
@@ -66,7 +66,7 @@ export const CollapsedSider = () => {
             aria-label={t('newChat')}
             onClick={newChat}
           >
-            <NewChatIcon />
+            <MessageCircleIcon />
           </button>
         </Tooltip>
         <Tooltip content={t('navSkillsCenter')}>

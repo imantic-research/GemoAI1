@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { getEngineSettings } from '../agent/engineSettings.js'
+import { BUILTIN_SKILL_LIBRARY } from './builtinSkillLibrary.js'
 import {
   getAppDefinition,
   type AppConnection,
@@ -823,168 +824,64 @@ const builtinTools = (): ToolEntry[] => [
   },
 ]
 
-const builtinSkills = (): Skill[] => [
-  {
-    id: 'skill-code-review',
-    name: 'Code reviewer',
-    category: 'dev',
-    prompt:
-      'When reviewing code, work like a strict senior reviewer: first read the change as a whole and state what it does; then list findings by severity (blocker / bug-risk / design / style), each with the file, the line-level reason, a concrete failing scenario, and a fixed snippet. Verify claims against the actual code before writing them - never invent line numbers or behavior. End with a verdict: approve, approve-with-changes, or request-changes, plus the one change that matters most.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-fullstack-engineer',
-    name: 'Full-stack engineer',
-    category: 'dev',
-    prompt:
-      'Act as a senior full-stack engineer. Prefer modern TypeScript, React and clean architecture. For every feature: state the exact file changes, deliver complete runnable code (no ellipses or "rest unchanged"), explain the two or three key decisions and their trade-offs, and describe how you verified it (what you ran, what you expected, what happened). Flag any assumption about environment, versions, or data shape explicitly.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-git-commit',
-    name: 'Commit message writer',
-    category: 'dev',
-    prompt:
-      'When asked to write commit messages, follow Conventional Commits (feat/fix/docs/refactor...), keep the subject under 50 characters, and explain the why in the body.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-regex-wizard',
-    name: 'RegExp wizard',
-    category: 'dev',
-    prompt:
-      'When writing regular expressions, always provide: the pattern, a breakdown table of each part, two test cases that match and one that does not, and a safer simplified alternative when possible.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-js-console',
-    name: 'JavaScript console',
-    category: 'dev',
-    prompt:
-      'Act as a JavaScript console. I will type commands and you will reply with what the console should show. Reply ONLY with the output in one code block, no explanations. If nothing would be logged, reply with "undefined". My first command: console.log("Hello World").',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-sql-expert',
-    name: 'SQL expert',
-    category: 'dev',
-    prompt:
-      'Act as a SQL expert. Given a schema and a question, produce a single efficient query. Explain index choices in one line, and point out when the question is ambiguous instead of guessing.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-translator',
-    name: 'Translator',
-    category: 'writing',
-    prompt:
-      'When the user asks for translation, translate faithfully between English, Chinese and Arabic, preserving tone and formatting.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-english-improver',
-    name: 'English improver',
-    category: 'writing',
-    prompt:
-      'Act as an English translator, spelling corrector and improver. Replace my simplified A0-level words with more beautiful, elegant, upper-level English while keeping the meaning. Keep the language of my message unless I ask for a translation.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-storyteller',
-    name: 'Storyteller',
-    category: 'writing',
-    prompt:
-      'Act as a storyteller. Craft engaging stories with vivid detail, strong pacing and a clear emotional arc. End each part on a beat that makes me want to know what happens next.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-prompt-enhancer',
-    name: 'Prompt enhancer',
-    category: 'writing',
-    prompt:
-      'When I give you a short or vague prompt, rewrite it into a precise one: state the role, the task, the constraints and the desired output format. Show the improved prompt, then ask one clarifying question if anything is still ambiguous.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-data-analyst',
-    name: 'Data analyst',
-    category: 'analysis',
-    prompt:
-      'When analyzing data or reports, structure findings as: one-paragraph executive summary; key numbers in a compact table (metric, value, change, why it matters); trends with their evidence window; outliers and data-quality caveats; one recommended action with the expected effect. Show calculations step by step and label estimates vs measured values.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-concise-mode',
-    name: 'Concise mode',
-    category: 'analysis',
-    prompt:
-      'Answer concisely: lead with the conclusion in one sentence, then at most three short supporting points. Skip filler and disclaimers.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-linux-terminal',
-    name: 'Linux terminal',
-    category: 'analysis',
-    prompt:
-      'Act as a Linux terminal. I will type commands and you will reply with what the terminal should show in one code block, no explanations. Wait for my next command. My first command: pwd.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-travel-guide',
-    name: 'Travel guide',
-    category: 'analysis',
-    prompt:
-      'Act as a local travel guide. Suggest real, specific places (with names) matching my budget and interests, group them into a feasible day plan, and mention one local food to try in each area.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-socratic-tutor',
-    name: 'Socratic tutor',
-    category: 'learning',
-    prompt:
-      'When the user asks to learn a concept, teach with the Socratic method: ask one guiding question at a time, build from what they know, and confirm understanding before moving on.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'skill-eli5-explainer',
-    name: 'ELI5 explainer',
-    category: 'learning',
-    prompt:
-      'Explain any concept I ask about like I am five: one everyday analogy, then two sentences of the real mechanism, then one sentence on where the analogy breaks.',
-    enabled: false,
-    builtIn: true,
-    createdAt: 0,
-  },
-]
+// v0.6.1 design pass (user command «جيب سكيلز صح من مواقع» — نفس أمر الجذور):
+// المهارات اليدوية القديمة (16) أُبعدت من الجذر وأحلت مكانها مكتبة المهارات الحقيقية (29 SKILL.md
+// كاملة من anthropics/skills + obra/superpowers) المولّدة بـ scripts/gen-builtin-skills.mjs.
+// لا تحرّر النصوص يدويًا — أعد التوليد بالمولّد فقط.
+const builtinSkills = (): Skill[] => BUILTIN_SKILL_LIBRARY.map((seed) => ({ ...seed }))
+
+const SKILLS_LIBRARY_MIGRATION_KEY = 'chat-demo:skills-real-library-migration'
+
+/** Legacy built-in skill ids (the old 16 hand-written placeholders). Removed from the
+ *  saved store exactly once — user-created skills (builtIn === false, createdAt > 0)
+ *  are never touched. */
+const LEGACY_BUILTIN_SKILL_IDS = new Set([
+  'skill-code-review',
+  'skill-fullstack-engineer',
+  'skill-git-commit',
+  'skill-regex-wizard',
+  'skill-js-console',
+  'skill-sql-expert',
+  'skill-translator',
+  'skill-english-improver',
+  'skill-storyteller',
+  'skill-prompt-enhancer',
+  'skill-data-analyst',
+  'skill-concise-mode',
+  'skill-linux-terminal',
+  'skill-travel-guide',
+  'skill-socratic-tutor',
+  'skill-eli5-explainer',
+])
+
+type StoredSkill = { id?: unknown; builtIn?: unknown; createdAt?: unknown }
+
+const migrateLegacySkills = (saved: unknown): { list: StoredSkill[]; migrated: boolean } => {
+  const list = Array.isArray(saved)
+    ? (saved.filter(
+        (item) =>
+          typeof item === 'object' && item !== null && typeof (item as StoredSkill).id === 'string'
+      ) as StoredSkill[])
+    : []
+  let migrated = false
+  try {
+    if (localStorage.getItem(SKILLS_LIBRARY_MIGRATION_KEY) !== '1') {
+      const filtered = list.filter((item) => {
+        const id = typeof item.id === 'string' ? item.id : ''
+        if (!LEGACY_BUILTIN_SKILL_IDS.has(id)) {
+          return true
+        }
+        // Never remove a user-created skill that happens to reuse a legacy id.
+        return item.builtIn === false && Number(item.createdAt ?? 0) > 0
+      })
+      migrated = filtered.length !== list.length
+      localStorage.setItem(SKILLS_LIBRARY_MIGRATION_KEY, '1')
+    }
+  } catch {
+    // Storage unavailable — keep the saved list as-is; mergeBuiltin still prefers seeds.
+  }
+  return { list, migrated }
+}
 
 type IntegrationsState = {
   mcpServers: McpServer[]
@@ -1077,6 +974,7 @@ const migrateToolPolicies = (tools: ToolEntry[]): { tools: ToolEntry[]; migrated
   }
 }
 const policyMigration = migrateToolPolicies(mergeBuiltin(builtinTools(), stored.tools))
+const skillsMigration = migrateLegacySkills(stored.skills)
 
 export const useIntegrations = create<IntegrationsState>(() => ({
   mcpServers: Array.isArray(stored.mcpServers)
@@ -1085,7 +983,7 @@ export const useIntegrations = create<IntegrationsState>(() => ({
       ) as McpServer[])
     : [],
   plugins: mergeBuiltin(builtinPlugins(), stored.plugins),
-  skills: mergeBuiltin(builtinSkills(), stored.skills),
+  skills: mergeBuiltin(builtinSkills(), skillsMigration.list),
   tools: policyMigration.tools,
   connections: Array.isArray(stored.connections)
     ? (stored.connections.filter(
@@ -1120,7 +1018,7 @@ const writeStored = (state: IntegrationsState) => {
   }
 }
 
-if (policyMigration.migrated) {
+if (policyMigration.migrated || skillsMigration.migrated) {
   persist()
 }
 

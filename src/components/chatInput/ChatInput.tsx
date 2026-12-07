@@ -30,11 +30,12 @@ import {
   retryDraftAttachment,
   setDraftText,
   setDraftTool,
+  setDraftSkill,
   useDrafts,
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { Tooltip } from '../base/Tooltip.js'
-import { ModeSelector } from './ModeSelector.js'
+import { FlaskConicalIcon } from '../base/icons.js'
 import { registerComposer } from './composerAnchor.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { ensureSignedIn } from '../../services/auth/store.js'
@@ -520,9 +521,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         {}
         <div ref={togglesRef} className={styles.toggles}>
           {}
-          <ModeSelector sessionId={sessionId} />
-          <span className={styles.toggleDivider} aria-hidden />
-          {}
           <Tooltip content={t('plusToolsLabel')}>
             <button
               ref={plusButtonRef}
@@ -543,6 +541,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           {}
           {draft.tool ? (
             <ActiveToolChip tool={draft.tool} onRemove={() => setDraftTool(sessionId, null)} />
+          ) : null}
+          {}
+          {draft.skill ? (
+            <ActiveSkillChip name={draft.skill.name} onRemove={() => setDraftSkill(sessionId, null)} />
           ) : null}
         </div>
         <div className={styles.right}>
@@ -636,6 +638,32 @@ const ActiveToolChip = ({
         type="button"
         className={styles.toolChipRemove}
         aria-label={`${t(def.nameKey)} — ${t('toolChipRemove')}`}
+        title={t('toolChipRemove')}
+        onClick={onRemove}
+      >
+        <X size={11} strokeWidth={2} aria-hidden />
+      </button>
+    </span>
+  )
+}
+
+/**
+ * ActiveSkillChip — v0.6.1 design pass（用户命令逐条）：
+ * «لما اضغط علي كلمه try skill … لازم تضهر اسم سكيلز في صندوق ارسال محاط بي
+ * صندوق رمادي خفيف» → 浅灰描边 chip（flask 图标 + 技能名 + ×）。
+ * «اعمل انميشين يتعدي علي نص كا برقه … يتتعدي علي اسم سكيلز» → 电光扫过动画：
+   一道亮光沿文字反复掠过（background-clip:text 光带 + 循环 sweep）。
+ */
+const ActiveSkillChip = ({ name, onRemove }: { name: string; onRemove: () => void }) => {
+  const t = useTranslate()
+  return (
+    <span className={styles.skillChip}>
+      <FlaskConicalIcon className={styles.skillChipIcon} width={13} height={13} aria-hidden />
+      <span className={styles.skillChipName}>{name}</span>
+      <button
+        type="button"
+        className={styles.toolChipRemove}
+        aria-label={`${name} — ${t('toolChipRemove')}`}
         title={t('toolChipRemove')}
         onClick={onRemove}
       >

@@ -21,6 +21,7 @@ import { Welcome } from '../components/session/Welcome.js'
 import { AlphaWelcome } from '../components/session/AlphaWelcome.js'
 import { usePageNav } from '../services/nav.js'
 import { PluginCenter } from '../components/plugins/PluginCenter.js'
+import { SkillDetailPage } from '../components/plugins/SkillDetailPage.js'
 import { SignInCard } from '../components/auth/SignInCard.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
 import { NotificationCenter } from '../components/notifications/NotificationCenter.js'
@@ -86,6 +87,7 @@ export const App = () => {
   const activeId = useChatStore((state) => state.activeId)
   const backgroundStyle = useSettings((state) => state.backgroundStyle)
   const page = usePageNav((state) => state.page)
+  const detailSkillId = usePageNav((state) => state.detailSkillId)
 
   usePreventPageScroll(isMobile)
 
@@ -187,6 +189,8 @@ export const App = () => {
               </div>
             ) : page === 'plugins' ? (
               <PluginCenter />
+            ) : page === 'skill-detail' && detailSkillId ? (
+              <SkillDetailPage skillId={detailSkillId} />
             ) : session ? (
               <SessionView session={session} streaming={streaming} />
             ) : (

@@ -92,3 +92,24 @@
     height: 28px;
   }
 }
+
+/* ---------- v0.6.1 design pass: skill squircle (Mistral Skills 同款 · Flat 无 3D) ----------
+   用户规格（原文）：容器 = 极深灰（贴底色）+ 极淡描边；图形 = off-white 线稿；
+   Minimalist + Flat，无渐变无阴影 —— 覆盖 .tile 的品牌渐变与 3D 阴影层。 */
+.skillTile {
+  background: var(--dsw-alias-bg-layer-2, #1f2024);
+  border: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-secondary);
+  box-shadow: none;
+}
+
+.skillTile svg {
+  stroke-width: 1.8;
+}
+
+[data-ds-dark-theme] .skillTile {
+  background: color-mix(in srgb, #ffffff 4.5%, transparent);
+  border-color: color-mix(in srgb, #ffffff 9%, transparent);
+  /* off-white（مطفأ）非纯白 —— 与参考图一致的哑光灰白 */
+  color: color-mix(in srgb, #ffffff 72%, transparent);
+}

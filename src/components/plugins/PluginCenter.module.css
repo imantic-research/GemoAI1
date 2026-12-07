@@ -1482,3 +1482,40 @@
     white-space: normal;
   }
 }
+
+/* ---------- v0.6.1 design pass（«صلح مشكله ضغط عليهم» 根修）：整行可按 ----------
+   hover 染底 + 按压回弹，命中区横跨图标与文本；开关区独立 stopPropagation
+   （见 PluginCenter.tsx），名字/描述区是真按钮（rowOpen）。 */
+.rowInteractive {
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.rowInteractive:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.rowInteractive:active {
+  background: var(--dsw-alias-interactive-bg-pressed, var(--dsw-alias-interactive-bg-hover));
+}
+
+/* 名字/描述按钮：铺满剩余宽度，透明无边框 —— 点击文本区即进详情页 */
+.rowOpen {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: inherit;
+  outline: none;
+}
+
+.rowOpen:focus-visible {
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}

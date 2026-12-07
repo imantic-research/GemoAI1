@@ -263,6 +263,17 @@
   overflow-y: auto;
   overscroll-behavior-y: contain;
   padding-left: 0;
+  /* v0.6.1 design pass（用户圈红的滚动条 «…محيطه خط …زيله ماهوا جيد اصلا»）：
+   * 会话列表的可见滚动条整体移除 —— 滚动保持原生（触摸板/滚轮/惯性不变），
+   * 只是滚动指示条不再画出（scrollbar-width:none + ::-webkit-scrollbar 隐藏）。 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.listScroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 /* 任务队列徽标（排队数）—— v1.1.1 复用样式：v1.15.0 随分区头退役删除 */

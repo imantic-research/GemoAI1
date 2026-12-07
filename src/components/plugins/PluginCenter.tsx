@@ -4,7 +4,8 @@ import { Search } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
-import { SkillIconTile, skillGlyphOf } from './IconTile.js'
+import { SkillIconTile } from './IconTile.js'
+import { openPage } from '../../services/nav.js'
 import { Switch } from '../base/Switch.js'
 import { MobileHeader } from '../session/MobileHeader.js'
 import styles from './PluginCenter.module.css'
@@ -26,20 +27,32 @@ const skillPromptSummary = (prompt: string): string => {
 type SkillTab = 'all' | 'created' | 'personal' | 'builtin'
 
 const SkillRow = ({ id }: { id: string }) => {
+  const t = useTranslate()
   const skill = useIntegrations((state) => state.skills.find((entry) => entry.id === id))
   if (!skill) {
     return null
   }
   return (
-    <div className={styles.row}>
+    <div className={clsx(styles.row, styles.rowInteractive)}>
       <span className={styles.rowIcon}>
-        <SkillIconTile glyph={skillGlyphOf(skill.id)} size={34} />
+        <SkillIconTile size={34} />
       </span>
-      <span className={styles.rowText}>
-        <span className={styles.rowName}>{skill.name}</span>
-        <span className={styles.rowDesc}>{skillPromptSummary(skill.prompt)}</span>
-      </span>
-      <span className={styles.rowActions}>
+      {/* v0.6.1 design pass（用户命令 «لم ا اضغط علي اسم سكيلز مش علي زر اقدر ادخل صفحه»）:
+          文本区整体是真按钮 —— 点名字/描述打开技能详情页（全文 + 操作条）。 */}
+      <button
+        type="button"
+        className={styles.rowOpen}
+        onClick={() => openPage('skill-detail', skill.id)}
+        aria-label={t('skillOpenAria', { name: skill.name })}
+        title={skill.name}
+      >
+        <span className={styles.rowText}>
+          <span className={styles.rowName}>{skill.name}</span>
+          <span className={styles.rowDesc}>{skillPromptSummary(skill.prompt)}</span>
+        </span>
+      </button>
+      {/* 开关区：stopPropagation —— 点开关绝不触发进详情页（«صلح مشكله ضغط» 根修） */}
+      <span className={styles.rowActions} onClick={(event) => event.stopPropagation()}>
         <Switch checked={skill.enabled} onChange={(value) => toggleSkill(id, value)} label={skill.name} />
       </span>
     </div>
