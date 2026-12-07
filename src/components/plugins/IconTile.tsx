@@ -1,26 +1,7 @@
 import clsx from 'clsx'
-import {
-  Code2,
-  Layers,
-  GitBranch,
-  Regex,
-  SquareTerminal,
-  Database,
-  Languages,
-  GraduationCap,
-  ScrollText,
-  WandSparkles,
-  ChartColumnBig,
-  AlignLeft,
-  Terminal,
-  Plane,
-  MessageCircleQuestion,
-  Lightbulb,
-  Sparkles,
-  type LucideIcon,
-} from 'lucide-react'
 import type { ConnectionApp } from '../../services/integrations/appConnections.js'
 import { APP_ICON_TONE, ConnectionAppIcon, type IconTone } from '../settings/connectionIcons.js'
+import { FlaskConicalIcon } from '../base/icons.js'
 import styles from './IconTile.module.css'
 
 export type TileSize = 24 | 34 | 38 | 44 | 52
@@ -187,82 +168,15 @@ export const McpIconTile = ({
   </span>
 )
 
-export type SkillGlyphId =
-  | 'code-review'
-  | 'fullstack'
-  | 'git'
-  | 'regex'
-  | 'console'
-  | 'sql'
-  | 'translate'
-  | 'english'
-  | 'story'
-  | 'prompt'
-  | 'data'
-  | 'concise'
-  | 'linux'
-  | 'travel'
-  | 'socratic'
-  | 'eli5'
-  | 'generic'
-
-type SkillSpec = {
-  color: string
-  Icon: LucideIcon
-}
-
-const SKILL_STYLE: Record<SkillGlyphId, SkillSpec> = {
-  'code-review': { color: '#22c55e', Icon: Code2 },
-  fullstack: { color: '#3b82f6', Icon: Layers },
-  git: { color: '#f97316', Icon: GitBranch },
-  regex: { color: '#a855f7', Icon: Regex },
-  console: { color: '#eab308', Icon: SquareTerminal },
-  sql: { color: '#6366f1', Icon: Database },
-  translate: { color: '#14b8a6', Icon: Languages },
-  english: { color: '#0ea5e9', Icon: GraduationCap },
-  story: { color: '#f43f5e', Icon: ScrollText },
-  prompt: { color: '#f59e0b', Icon: WandSparkles },
-  data: { color: '#06b6d4', Icon: ChartColumnBig },
-  concise: { color: '#64748b', Icon: AlignLeft },
-  linux: { color: '#facc15', Icon: Terminal },
-  travel: { color: '#38bdf8', Icon: Plane },
-  socratic: { color: '#8b5cf6', Icon: MessageCircleQuestion },
-  eli5: { color: '#4ade80', Icon: Lightbulb },
-  generic: { color: '#94a3b8', Icon: Sparkles },
-}
-
-export const SkillIconTile = ({ glyph, size = 38 }: { glyph: SkillGlyphId; size?: TileSize }) => {
-  const spec = SKILL_STYLE[glyph] ?? SKILL_STYLE.generic
-  const { Icon } = spec
-  return (
-    <span
-      className={clsx(styles.tile, styles[`tile_${size}`])}
-      style={tileVars({ color: spec.color, inverted: `color-mix(in srgb, ${spec.color} 55%, #fff)` })}
-      aria-hidden
-    >
-      <Icon size={20} strokeWidth={1.6} aria-hidden />
-    </span>
-  )
-}
-
-export const skillGlyphOf = (skillId: string): SkillGlyphId => {
-  const map: Record<string, SkillGlyphId> = {
-    'skill-code-review': 'code-review',
-    'skill-fullstack-engineer': 'fullstack',
-    'skill-git-commit': 'git',
-    'skill-regex-wizard': 'regex',
-    'skill-js-console': 'console',
-    'skill-sql-expert': 'sql',
-    'skill-translator': 'translate',
-    'skill-english-improver': 'english',
-    'skill-storyteller': 'story',
-    'skill-prompt-enhancer': 'prompt',
-    'skill-data-analyst': 'data',
-    'skill-concise-mode': 'concise',
-    'skill-linux-terminal': 'linux',
-    'skill-travel-guide': 'travel',
-    'skill-socratic-tutor': 'socratic',
-    'skill-eli5-explainer': 'eli5',
-  }
-  return map[skillId] ?? 'generic'
-}
+/**
+ * SkillIconTile — v0.6.1 design pass (أمر الجذور «ازل من جذور نظام تصميم تبع
+ * الايقونات و استعمل ايقونه هذه»): نظام «لون/أيقونة لكل مهارة» (SKILL_STYLE)
+ * حُذف من الجذر نهائياً — كل مهارة تحمل القارورة FlaskConical نفسها داخل
+ * squircle مسطّح (Flat بلا ظلال ولا تدرجات)، نفس لغة مرجع Mistral.
+ * المقاسات: 24/34/38/44/52 — الأيقونة داخل كل مقاس تُضبط من IconTile.module.css.
+ */
+export const SkillIconTile = ({ size = 38 }: { size?: TileSize }) => (
+  <span className={clsx(styles.tile, styles.skillTile, styles[`tile_${size}`])} aria-hidden>
+    <FlaskConicalIcon aria-hidden />
+  </span>
+)

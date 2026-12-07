@@ -4,11 +4,10 @@ import { useTranslate } from '../../i18n/index.js'
 import {
   IconBellOutline16,
   IconPanelLeftOutline16,
-  IconSearchOutline16,
   IconSelectListOutline16,
   IconUserOutline16,
-  IconWaypoints,
-  NewChatIcon,
+  FlaskConicalIcon,
+  MessageCircleIcon,
 } from '../base/icons.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { openPage, usePageNav } from '../../services/nav.js'
@@ -34,12 +33,12 @@ import {
 import { showToast } from '../base/toastState.js'
 import { openNotifications, useNotifications } from '../../services/notifications/store.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
-import { togglePalette } from '../palette/paletteState.js'
 import { SessionItem } from './SessionItem.js'
+import { ModeSegment } from './ModeSegment.js'
 import styles from './Sider.module.css'
 
 export const PluginsNavIcon = () => (
-  <IconWaypoints className={styles.modeIcon} width={15} height={15} />
+  <FlaskConicalIcon className={styles.modeIcon} width={15} height={15} />
 )
 
 const SelectModeIcon = () => <IconSelectListOutline16 />
@@ -133,17 +132,6 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           {}
           <IconButton
             size="m"
-            icon={<IconSearchOutline16 />}
-            tooltip={t('siderSearch')}
-            tooltipPlacement="bottom"
-            onClick={() => {
-              togglePalette()
-              closeMobileSider()
-            }}
-          />
-          {}
-          <IconButton
-            size="m"
             icon={<SelectModeIcon />}
             tooltip={selecting ? t('selectExit') : t('selectChats')}
             tooltipPlacement="bottom"
@@ -159,6 +147,10 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           />
         </div>
       </div>
+      {/* v0.6.1 design pass（用户命令 «Gemo خليه وحده … لما اضغط يضهر صندوق محيط»）:
+          مبدّل Chat/Work عنصره الخاص أسفل صف الشعار — wordmark «Gemo» مستقل تماماً،
+          والصندوق المحيط ينزلق بأنيميشن عند كل ضغطة. */}
+      <ModeSegment sessionId={activeId} />
       {}
       <button
         type="button"
@@ -169,7 +161,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         }}
       >
         <span className={styles.newChatIcon}>
-          <NewChatIcon />
+          <MessageCircleIcon />
         </span>
         {t('newChat')}
       </button>

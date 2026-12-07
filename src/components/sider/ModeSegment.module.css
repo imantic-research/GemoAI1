@@ -1,0 +1,139 @@
+/**
+ * ModeSegment — v0.6.1 design pass (المبدّل المنفصل عن wordmark «Gemo»):
+ * Flat حقيقي: بلا ظلال ولا تدرجات. الصندوق المحيط = pill بشفافية خفيفة
+ * ينزلق بانيميشن spring-easing إلى الكلمة المختارة، وومضة حلقة (boxPulse)
+ * تعيد لعب الالتقاط مع كل ضغطة (key remount).
+ * Work = الأزرق البランدي #3964FE (نفس لغة المبدّل السابق)، Chat = نص أساسي.
+ */
+
+.segment {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  overflow: hidden;
+}
+
+/* الصندوق المحيط (highlight) — عنصر حقيقي ينزلق بين الخيارين */
+.box {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 6px);
+  border-radius: 9px;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.boxChat {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.boxWork {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 16%, transparent);
+  transform: translateX(calc(100% + 6px));
+}
+
+/* ومضة الالتقاط: تُعاد مع كل ضغطة (key remount) — حلقة تتوهج ثم تخفت */
+.boxPulse {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
+  animation: mode-box-pulse 0.36s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+.boxWork .boxPulse {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 38%, transparent);
+}
+
+@keyframes mode-box-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.option {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 10px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: color 0.18s var(--ds-ease-out, ease-out);
+}
+
+.option:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.option:focus-visible {
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+/* الخيار المختار: Chat نص أساسي، Work أزرق البランدي */
+.optionChat {
+  color: var(--dsw-alias-label-primary);
+}
+
+.optionChat:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.optionWork {
+  color: var(--dsw-alias-brand-primary, #3964fe);
+}
+
+.optionWork:hover {
+  color: var(--dsw-alias-brand-primary, #3964fe);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box {
+    transition: none;
+  }
+
+  .boxPulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+:global(body.motion-off) .boxPulse,
+:global(body.motion-reduced) .boxPulse {
+  animation: none;
+  opacity: 0;
+}

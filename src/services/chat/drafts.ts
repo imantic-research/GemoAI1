@@ -20,12 +20,16 @@ export type DraftAttachment = {
   previewUrl: string | null
 }
 
+/** سكيل مثبّت في صندوق الإرسال بعد «Try skill» — شريحة باسم السكيل مع وميض برقي. */
+export type DraftSkill = { id: string; name: string }
+
 type Draft = {
   text: string
   attachments: DraftAttachment[]
   tool: ComposerToolId | null
   plan: boolean
   agent: boolean
+  skill: DraftSkill | null
 }
 
 export const EMPTY_DRAFT: Draft = {
@@ -34,6 +38,7 @@ export const EMPTY_DRAFT: Draft = {
   tool: null,
   plan: false,
   agent: false,
+  skill: null,
 }
 
 export const useDrafts = create<{ drafts: Map<string | null, Draft> }>(() => ({
@@ -185,6 +190,10 @@ export const setDraftAgent = (sessionId: string | null, agent: boolean) => {
   updateDraft(sessionId, (draft) => ({ ...draft, agent }))
 }
 
+/** تثبيت/إزالة شريحة السكيل في صندوق الإرسال (بعد «Try skill» أو إزالة يدوية). */
+export const setDraftSkill = (sessionId: string | null, skill: DraftSkill | null) =>
+  updateDraft(sessionId, (draft) => ({ ...draft, skill }))
+
 const upload = (attachment: DraftAttachment, apiKey: string) => {
   void uploadAttachment(
     apiKey,
@@ -284,6 +293,7 @@ export const clearSentDraft = (sessionId: string | null) => {
     ...EMPTY_DRAFT,
     plan: draft.plan,
     agent: draft.agent,
+    skill: draft.skill,
   }))
 }
 

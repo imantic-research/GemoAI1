@@ -11,17 +11,16 @@
   cursor: text;
   font-size: 16px;
   line-height: var(--line-height);
-  /* v1.43.0（Manus 参考定稿）：26px 圆角外壳 + 1px l2 描边 + 抬升底
-     （bg-elevated）；hover 描边加深一档（l3），聚焦品牌色光环；
-     投影一层柔和 + 极轻环境影 —— 与参考截图的悬浮卡片同一质感。
+  /* v0.6.1 design pass（用户命令 «تبع aske Question ui لي يعمله نموذج عيده من جذور نفس
+     نمط Claude ai بي دقه 2026»）：Composer 视觉语言从根重做成 Claude 同款 ——
+     大圆角（24px）外壳 + 1px 细描边 + 贴底色的安静底；Flat 无投影、
+     无品牌色光环：聚焦只是描边提亮一档（Claude 的 focus 语义）。
      所有交互逻辑（@ 面板 / 附件 / 排队 / 停止 / 审批行）零改动。 */
-  border-radius: 26px;
+  border-radius: 24px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.07),
-    0 1px 2px rgba(0, 0, 0, 0.04);
+  box-shadow: none;
   transition:
     border-color 0.2s var(--ds-ease-out),
     box-shadow 0.2s var(--ds-ease-out);
@@ -30,63 +29,25 @@
     border-color: var(--dsw-alias-border-l3);
   }
 
-/* v1.43.0：聚焦光环随新外壳阴影统一（品牌色环 + 双层投影） */
+/* v0.6.1 design pass：聚焦 = 描边提亮（Claude 同款），不再有品牌色光环 */
   &:focus-within {
-    border-color: var(--dsw-alias-brand-primary);
-    box-shadow:
-      0 0 0 3px var(--dsw-alias-brand-primary-opacity-12),
-      0 8px 24px rgba(0, 0, 0, 0.07),
-      0 1px 2px rgba(0, 0, 0, 0.04);
+    border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+    box-shadow: none;
   }
 }
 
-/* ---------- v1.0.6 Agent 模式指示（用户拍板） ----------
- * 会话锁在 Agent 引擎时，输入框整体换或色边框 + 或色光环 ——
- * 不再只靠按钮点亮；浅色主题用朱砂红，深色主题用亮珊瑚色，
- * 与 Plan 的计划绿、普通模式的中性边形成三态一眼可辨 */
+/* ---------- v0.6.1 design pass: الحد الأحمر المحيط أُزيل من الجذر ----------
+ * 用户命令 «شفت بي احمر محيطه خط هاذاك … او اكلع هطا زيله ماهوا جيد اصلا»：
+ * Work 模式下 composer 的红色描边 + 红色光环整体退役 —— Claude 2026 Flat
+ * 语义下外壳永远保持安静的中性描边；Work 状态已由侧栏的分段选择器
+ * （蓝色高亮盒）与发送框里的 agentToggle 如实表达，无需整框变色。
+ * --gemo-mode-accent 变量保留（Plan/Agent 小图标仍使用）。 */
 .agentMode {
   --gemo-mode-accent: #e5484d;
-  border-color: color-mix(in srgb, #e5484d 62%, transparent);
-
-  &:hover {
-    border-color: color-mix(in srgb, #e5484d 78%, transparent);
-  }
-
-  &:focus-within {
-    border-color: #e5484d;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #e5484d 14%, transparent);
-  }
 }
 
 :global(body[data-ds-dark-theme]) .agentMode {
   --gemo-mode-accent: #ff787d;
-  border-color: color-mix(in srgb, #ff787d 58%, transparent);
-
-  &:hover {
-    border-color: color-mix(in srgb, #ff787d 74%, transparent);
-  }
-
-  &:focus-within {
-    border-color: #ff787d;
-    box-shadow: 0 0 0 3px color-mix(in srgb, #ff787d 16%, transparent);
-  }
-}
-
-.agentMode.session:focus-within {
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--gemo-mode-accent, #e5484d) 14%, transparent),
-    0 8px 24px rgba(0, 0, 0, 0.08);
-}
-
-.agentMode.home:focus-within {
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--gemo-mode-accent, #e5484d) 14%, transparent),
-    0 8px 24px rgba(0, 0, 0, 0.08),
-    0 30px 60px 0 rgba(20, 24, 34, 0.05);
-
-  [data-ds-dark-theme] & {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--gemo-mode-accent, #ff787d) 18%, transparent);
-  }
 }
 
 /* ---------- v9.3 动态高度（Composer Expand 180–260ms） ----------
@@ -124,36 +85,21 @@
 }
 
 .session {
-  /* v1.40.0：会话内外壳阴影统一到 .wrapper 的柔和投影（显式声明保持类名有效） */
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  /* v0.6.1 design pass（Claude 2026 · Flat）：会话内外壳同享无投影 —— 视觉与欢迎页一致 */
+  box-shadow: none;
 
   &:focus-within {
-    box-shadow:
-      0 0 0 3px var(--dsw-alias-brand-primary-opacity-12),
-      0 8px 24px rgba(0, 0, 0, 0.08);
+    box-shadow: none;
   }
 }
 
 .home {
-  /* 欢迎页：柔和投影之上保留大范围环境影（v1.13.0 身份）；
-     暗色主题维持无影 —— 黑影在深底上只添脏感 */
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.08),
-    0 30px 60px 0 rgba(20, 24, 34, 0.05);
-
-  [data-ds-dark-theme] & {
-    box-shadow: none;
-  }
+  /* v0.6.1 design pass（Claude 2026 · Flat）：欢迎页大环境影移除 —— 外壳 = 描边 + 底色，
+     深浅主题一致（Claude 欢迎屏同款安静） */
+  box-shadow: none;
 
   &:focus-within {
-    box-shadow:
-      0 0 0 3px var(--dsw-alias-brand-primary-opacity-12),
-      0 8px 24px rgba(0, 0, 0, 0.08),
-      0 30px 60px 0 rgba(20, 24, 34, 0.06);
-
-    [data-ds-dark-theme] & {
-      box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
-    }
+    box-shadow: none;
   }
 }
 
@@ -419,14 +365,7 @@
   /* 宽度不够时自然换行，绝不压缩重叠、不隐藏标签（修复 effort / 质量档“空胶囊”问题） */
 }
 
-/* v1.56.0：Chat/Work 选择器与 + 之间的细竖线 —— 两种控件不同语义，不混在一起 */
-.toggleDivider {
-  flex-shrink: 0;
-  width: 1px;
-  height: 18px;
-  margin: 0 2px;
-  background: var(--dsw-alias-border-l2);
-}
+/* v1.56.0：toggleDivider 已随 ModeSelector 迁出 composer 一并退役（v0.6.1 design pass） */
 
 .collapsedToggles .toggleLabel {
   /* 保留：极端窄屏下的兜底（正常宽度下不再触发） */
@@ -521,7 +460,7 @@
 /* ---------- v1.13.0 Composer（Codex 参照设计）新增控件 ---------- */
 
 /* + 附件按钮：左下角的安静圆触点（20px 线性加号），hover 轻底；
-   v1.44.0：放大到 32px（与更高的功能行同带） */
+   v1.44.0：放大到 32px；v0.6.1 design pass（Claude 2026）：正圆几何（radius 999px） */
 .plusButton {
   display: inline-flex;
   align-items: center;
@@ -531,7 +470,7 @@
   height: 32px;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   background: none;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
@@ -585,19 +524,19 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* v1.13.0（Codex 参照）：34px 圆形触点 + 上箭头；空草稿时是中性灰圆（不亮品牌色），
-     有内容即点亮品牌色 —— 状态如实反映可发送性（v1.44.0：32 → 34px） */
+  /* v0.6.1 design pass（Claude 2026 精确复刻）：34px 正圆 + 上箭头 ——
+     深色主题 = 奶油白圆底 + 近黑箭头；浅色主题 = 近黑圆底 + 白箭头
+     （Claude.ai 同一对颜色）；Flat 无光晕：hover 只提亮一档 + 微升 1px。 */
   width: 34px;
   height: 34px;
   margin-left: 6px;
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--dsw-alias-button-primary-fill);
-  /* 随主题色自动切换黑白，亮色主题色（琥珀 / 青色）下依然清晰 */
-  color: var(--dsw-alias-on-accent);
+  background: #f0eee6;
+  color: #1f1e1d;
   cursor: pointer;
-  box-shadow: var(--dsw-alias-brand-primary-shadow);
+  box-shadow: none;
   transition:
     background-color 0.18s var(--ds-ease-out, ease-out),
     color 0.18s var(--ds-ease-out, ease-out),
@@ -605,9 +544,9 @@
     box-shadow 0.18s var(--ds-ease-out, ease-out);
 
   &:not(.disabled):hover {
-    background: var(--dsw-alias-button-primary-hover);
+    background: #faf9f5;
     transform: translateY(-1px);
-    box-shadow: var(--dsw-alias-brand-primary-shadow-strong);
+    box-shadow: none;
   }
 
   &:not(.disabled):active {
@@ -620,6 +559,16 @@
     cursor: not-allowed;
     box-shadow: none;
   }
+}
+
+/* 浅色主题：近黑圆底 + 白箭头（Claude 亮色档同款） */
+body:not([data-ds-dark-theme]) .sendButton {
+  background: #1a1915;
+  color: #faf9f5;
+}
+
+body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
+  background: #2e2c26;
 }
 
 /* 圆形发送钮内的上箭头（Codex 参照） */
@@ -790,12 +739,92 @@
   }
 }
 
+/* ---------- v0.6.1 design pass: ActiveSkillChip（Try skill 后出现在发送框的技能名） ----------
+   用户命令逐条：
+   «محاط بي صندوق رمادي خفيف» → 浅灰描边 + 极淡灰底的 chip（与彩色 toolChip 同形状）；
+   «اعمل انميشين يتعدي علي نص كا برقه … يتتعدي علي اسم سكيلز» → 电光扫过动画：
+   一道电蓝白光带沿技能名文字反复掠过（background-clip:text + 循环 sweep），
+   就像一道小闪电一次次划过文字 —— 出现时另有 chip 级缩放入场。 */
+.skillChip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 26px;
+  padding: 0 4px 0 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  box-sizing: border-box;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 26px;
+  white-space: nowrap;
+  cursor: default;
+  outline: none;
+  animation: toolChipIn 0.2s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+.skillChipIcon {
+  flex: none;
+  opacity: 0.85;
+}
+
+.skillChipName {
+  pointer-events: none;
+  /* 电光光带（v0.6.1 修正版）：底图 2.5 倍宽 —— 两端静止位（0% / 100%）都落在
+     纯色文字区（永不透明），亮带只在 44–56% 区间；动画把亮带从右往左扫过一次，
+     其余时间文字保持实色可读 —— «كا برقه يتتعدي علي اسم سكيلز»。 */
+  background-image: linear-gradient(
+    100deg,
+    var(--dsw-alias-label-primary) 0%,
+    var(--dsw-alias-label-primary) 40%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, #ffffff) 46%,
+    #ffffff 50%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, #ffffff) 54%,
+    var(--dsw-alias-label-primary) 60%,
+    var(--dsw-alias-label-primary) 100%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  background-position: 100% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: skill-bolt-sweep 2.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes skill-bolt-sweep {
+  0%,
+  58% {
+    background-position: 100% 0;
+  }
+
+  92%,
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+.skillChip:hover {
+  transform: translateY(-1px);
+}
+
+.skillChip:focus-within {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
 /* ---------- v1.40.0 Reduced Motion：无障碍停帧 ----------
  * 全局 motion.css 的 body.motion-off 通配兜底之外，composer 自身的入场 / 呼吸
  * 动画在此显式停帧。上传 spinner 是功能性状态指示，保留不杀。
  * （块内的 body.motion-off / motion-reduced 选择器特异性高于单类声明，位置无关；
  *   prefers-reduced-motion 媒体查询与单类同特异性 —— 置于文件末尾保证覆盖。） */
 :global(body.motion-off) .toolChip,
+:global(body.motion-off) .skillChip,
+:global(body.motion-off) .skillChipName,
 :global(body.motion-off) .queuedRow,
 :global(body.motion-off) .queuedDot {
   animation: none;
@@ -803,6 +832,8 @@
 
 /* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
 :global(body.motion-reduced) .toolChip,
+:global(body.motion-reduced) .skillChip,
+:global(body.motion-reduced) .skillChipName,
 :global(body.motion-reduced) .queuedRow,
 :global(body.motion-reduced) .queuedDot {
   animation: none;
@@ -979,6 +1010,8 @@
    才能压过 .toolChip / .queuedRow / .queuedDot 的入场与呼吸动画。 */
 @media (prefers-reduced-motion: reduce) {
   .toolChip,
+  .skillChip,
+  .skillChipName,
   .queuedRow,
   .queuedDot {
     animation: none;

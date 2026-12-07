@@ -336,16 +336,53 @@ export const IconSearchOutline16 = () => (
   </svg>
 )
 
-export const NewChatIcon = () => {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
-      <path
-        d="M8 0.599609C3.91309 0.599609 0.599609 3.91309 0.599609 8C0.599609 9.13376 0.855461 10.2098 1.3125 11.1719L1.5918 11.7588L2.76562 11.2012L2.48633 10.6143C2.11034 9.82278 1.90039 8.93675 1.90039 8C1.90039 4.63106 4.63106 1.90039 8 1.90039C11.3689 1.90039 14.0996 4.63106 14.0996 8C14.0996 11.3689 11.3689 14.0996 8 14.0996C7.31041 14.0996 6.80528 14.0514 6.35742 13.9277C5.91623 13.8059 5.49768 13.6021 4.99707 13.2529C4.26492 12.7422 3.21611 12.5616 2.35156 13.1074L2.33789 13.1162L2.32422 13.126L1.58789 13.6436L2.01953 14.9297L3.0459 14.207C3.36351 14.0065 3.83838 14.0294 4.25293 14.3184C4.84547 14.7317 5.39743 15.011 6.01172 15.1807C6.61947 15.3485 7.25549 15.4004 8 15.4004C12.0869 15.4004 15.4004 12.0869 15.4004 8C15.4004 3.91309 12.0869 0.599609 8 0.599609ZM7.34473 4.93945V7.34961H4.93945V8.65039H7.34473V11.0605H8.64551V8.65039H11.0605V7.34961H8.64551V4.93945H7.34473Z"
-        fill="currentColor"
-      />
-    </svg>
-  )
-}
+/**
+ * v0.6.1 design pass（用户命令，原文提供的 SVG 路径）：两枚根图标取代旧 NewChatIcon
+ * 圆形加号 —— 侧栏「New chat」用 MessageCircleIcon（线稿气泡），
+ * 「Skills Center」与所有技能瓦片用 FlaskConicalIcon（锥形瓶）。
+ * Lucide 线稿语言：24 网格、stroke=currentColor、strokeWidth=2、圆角端点。
+ */
+export const MessageCircleIcon = (props: SVGProps<SVGSVGElement>) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    {...props}
+  >
+    <path
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      d="m3 20l1.3-3.9C1.976 12.663 2.874 8.228 6.4 5.726c3.526-2.501 8.59-2.296 11.845.48c3.255 2.777 3.695 7.266 1.029 10.501S11.659 20.922 7.7 19z"
+    />
+  </svg>
+)
+
+export const FlaskConicalIcon = (props: SVGProps<SVGSVGElement>) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    {...props}
+  >
+    <path
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="2"
+      d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7"
+    />
+  </svg>
+)
 
 export const IconMicOutline16 = () => (
   <svg
@@ -692,27 +729,7 @@ export const IconAtom = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-export const IconWaypoints = (props: SVGProps<SVGSVGElement>) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width={24}
-    height={24}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    {...props}
-  >
-    <g fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
-      <circle cx="12" cy="4.5" r="2.5" />
-      <path d="m10.2 6.3l-3.9 3.9" />
-      <circle cx="4.5" cy="12" r="2.5" />
-      <path d="M7 12h10" />
-      <circle cx="19.5" cy="12" r="2.5" />
-      <path d="m13.8 17.7l3.9-3.9" />
-      <circle cx="12" cy="19.5" r="2.5" />
-    </g>
-  </svg>
-)
+
 
 export const IconHammer = (props: SVGProps<SVGSVGElement>) => (
   <svg

@@ -22,6 +22,16 @@
   }
 }
 
+/* v0.6.1 design pass（«صلح مشكله ضغط عليهم» 根修）：36x22 的开关在手机上极难点中 ——
+   追加一圈隐形触区（≥44px 目标尺寸，Apple HIG / Material 同一规范）。
+   视觉零变化：透明 ::after 只负责扩大命中区域。 */
+.switch::after {
+  content: '';
+  position: absolute;
+  inset: -11px -8px;
+  border-radius: 22px;
+}
+
 .thumb {
   display: block;
   width: 18px;
