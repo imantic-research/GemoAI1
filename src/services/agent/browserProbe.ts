@@ -1,20 +1,3 @@
-/**
- * Browser Probe（v1.19.0 · P4 — Real Browser Integration）:
- * تحقق متصفح حقيقي متصل بمساحة العمل ووقت تشغيل الوكيل — يفتح التطبيق الفعلي
- * (ملفات المشروع تجمع وتشغَّل في iframe حقيقي بنفس محرك المعاينة)، ثم:
- * 1. جاهزية تحميل حقيقية (ready/loaded)؛
- * 2. فحص DOM وحالة الصفحة (استعلام محددات)؛
- * 3. تفاعل حقيقي (click/type) بأوامر موجهة للجسر الداخلي؛
- * 4. التقاط أخطاء console (خطأ/تحذير)؛
- * 5. التقاط فشل الشبكة فعليًا (خطاف fetch/XHR داخل الصفحة)؛
- * 6. لقطات حقيقية (DOM → SVG → JPEG — نفس مسار webPreview، بلا صور مزيّفة)؛
- * 7. مقارنة المتوقع بالفعلي (expect: selector/contains/count) وتقرير نتيجة صادق.
- *
- * حدود صادقة: الصفحة داخل iframe مصدره opaque (sandbox) — الشبكة المقاسة هي
- * نداءات fetch/XHR التي تطلقها الصفحة نفسها؛ خوادم dev الخارجية تُفحص بجاهزية
- * منفذ حقيقية (process backend) قبل الفتح. لا ندّعي تحققًا لم يحدث.
- */
-
 import {
   assembleProjectDocument,
   renderSvgToJpeg,
@@ -221,7 +204,6 @@ type RunOnePageOptions = {
   signal?: AbortSignal
 }
 
-
 /** تشغيل صفحة واحدة: تحميل حقيقي → خطوات تفاعل → توقعات → لقطة */
 const runOnePage = async (files: PreviewFile[], options: RunOnePageOptions): Promise<PageProbeResult> => {
   const startedAt = Date.now()
@@ -400,11 +382,6 @@ const runOnePage = async (files: PreviewFile[], options: RunOnePageOptions): Pro
   })
 }
 
-/**
- * التحقق الكامل (P4/P5): شغّل التطبيق الحقيقي (ملفات مساحة العمل)، طبّق خطوات
- * التفاعل، قيّم التوقعات، والتقط أخطاء console/الشبكة، ولقطات فعلية.
- * صفحات متعددة: يُشغَّل كل entry على حدة ويجمع التقرير (تنقل حقيقي بين الصفحات).
- */
 export const verifyInBrowser = async (
   files: PreviewFile[],
   input: {

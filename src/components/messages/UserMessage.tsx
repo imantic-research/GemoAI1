@@ -34,14 +34,11 @@ export const UserMessage = memo(function UserMessage({
 }: {
   sessionId: string
   message: UserMessageType
-  /** 回答因补传附件失败可重试时为该回答 id */
   retryUploadId: string | null
   isFirst: boolean
   isLast: boolean
   busy: boolean
-  /** 本次视图期间新到达的消息：入场 fade/slide 动画 */
   animate?: boolean
-  /** 智能体会话：Claude 风格深色气泡 */
   agent?: boolean
   versions: MessageVersions
   onSelectVersion: SelectMessageVersion
@@ -124,8 +121,7 @@ export const UserMessage = memo(function UserMessage({
         <>
           {message.content ? (
             <div className={clsx(styles.bubble, agent && styles.agentBubble)}>
-              {/* v1.45.0 Text Chips：已发送徽章 —— 工具徽章行（半透明 = «已发送» 视觉契约）
-                  + 正文里的链接 / 邮箱富芯片（图标 + 底色），纯文本段保持 pre-wrap 原样 */}
+              {}
               {message.tools && message.tools.length > 0 ? (
                 <span className={styles.toolChipsRow} aria-label={t('toolChipRemove')}>
                   {message.tools.map((tool) => {

@@ -1,11 +1,3 @@
-/**
- * 应用连接（Connections）：Gmail、Google Drive、GitHub 等第三方服务的真实连接层。
- * - 令牌仅存本机 localStorage，永不上传；
- * - 「测试连接」发起真实 API 请求（这些服务的 API 均支持浏览器 CORS），
- *   成功时带回账号信息（邮箱 / 用户名 / 空间用量），失败时给出明确原因；
- * - 不伪造结果：服务端拒绝或网络阻断时如实展示错误。
- */
-
 export type ConnectionApp =
   | 'gmail'
   | 'gdrive'
@@ -26,49 +18,29 @@ export type ConnectionApp =
   | 'onedrive'
 
 export type AppConnection = {
-  /** 记录 ID（当前用 app 名作 ID，每应用一条连接） */
   id: string
   app: ConnectionApp
-  /** 访问令牌（本机保存；via === 'server' 时令牌只在本地插件服务器，此处为空） */
   token: string
-  /** 连接成功后取到的账号标识（邮箱 / 用户名） */
   account: string | null
   status: 'unknown' | 'ok' | 'error'
   detail: string | null
   lastTestedAt: number | null
   createdAt: number
-  /** 连接方式：local = 本机令牌 / server = OAuth（令牌在本地插件服务器） */
   via?: 'local' | 'server'
 }
 
-/**
- * v1.1.1 Authentication Truth：每个集成如实声明其认证方式（用户规格：OAuth
- * 只用于真正支持 OAuth 的服务，绝不伪造兼容性）：
- * - oauth   ：服务官方支持 OAuth 授权流（本地授权服务 backend/plugin_server.py
- *             承接官方授权 + 令牌交换，前端绝不接触密钥）；
- * - apikey  ：服务只支持 API Key / 个人访问令牌（Claude 控制台、OpenAI 平台、
- *             OpenRouter 均为令牌制）—— 保留既有令牌连接方式，并在 UI 上
- *             与 OAuth 集成清晰区分。
- */
 export type AppAuthType = 'oauth' | 'apikey'
 
 export type AppDefinition = {
   app: ConnectionApp
-  /** 名称 key（i18n） */
   nameKey: ConnectionAppNameKey
-  /** 简介 key（i18n） */
   descKey: ConnectionAppDescKey
-  /** 认证方式（v1.1.1）：oauth = 官方授权流 / apikey = API 令牌 */
   authType: AppAuthType
-  /** 令牌获取指引链接（同时也是撤销令牌的管理页面） */
   tokenHelpUrl: string
-  /** 真实权限范围（连接前在 Plugin Center 的权限说明窗口展示；插件只能使用这些 scope） */
   scopes: string[]
-  /** 真实测试：携带令牌调用该服务的公开 API */
   test: (token: string) => Promise<{ ok: boolean; account: string | null; detail: string | null }>
 }
 
-/** OAuth 应用集合（官方授权流可用）；其余为 API Key 集成 */
 export const OAUTH_APPS: readonly ConnectionApp[] = [
   'gmail',
   'gdrive',
@@ -124,7 +96,6 @@ export type ConnectionAppDescKey =
   | 'connAppDescOpenrouter'
   | 'connAppDescOnedrive'
 
-/** 统一的请求封装：带超时，返回 { httpStatus, json } 或抛错 */
 const requestJson = async (
   url: string,
   init: RequestInit,
@@ -144,7 +115,6 @@ const requestJson = async (
 const googleStyleTest = (
   url: string,
   pickAccount: (json: Record<string, unknown>) => string | null,
-  /** 令牌专用鉴权头（如 GitLab 的 PRIVATE-TOKEN）；默认只发 Authorization: Bearer */
   tokenHeader?: string
 ): AppDefinition['test'] => async (token: string) => {
   try {

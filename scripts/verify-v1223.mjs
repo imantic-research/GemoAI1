@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.22.3 — live browser verification (Playwright · production dist · real provider).
- *
- * 用户最新指令的实机验收（生产构建 + 真实浏览器会话）：
- *  A  侧栏模式胶囊（ChatGPT 同款）：Gemo + 着色模式名 + chevron；下拉在胶囊正下方
- *     6px 处展开（左对齐起边）；内嵌卡两行模式（名称着色 + 灰描述 + 选中深勾）+
- *     Plugins / My Gemo 图标目的地行；浮层无模糊（backdrop-filter = none，底色不透明）。
- *  B  切到 Work：胶囊变色、发送框出现 Work 强调边框；刷新后模式保持（持久化契约）。
- *  C  + Popover：点击 + 按钮后浮层精确悬于按钮上方（左对齐、~8px 间距）——
- *     v1.22.2「开错位置」根修的实机证明；无模糊。
- *  D  模型菜单：无 Eye 徽章、无 "Accepts images" 文案（v1.22.2 徽章退役）。
- *  E  图片理解回归（真实端点）：附件图片 → 模型如实描述（红/蓝双色的测试图），
- *     绝不再说「不支持图片」。
- *  F  全程零页面错误。
- *
- * 运行：npm run build && MIMO_API_KEY=... node scripts/verify-v1223.mjs
- * （Key 只从环境读取，绝不写进本文件或产物；未提供 Key 时 E 步骤自动跳过。）
- */
 import http from 'node:http'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -44,7 +26,6 @@ const ok = (cond, label) => {
 }
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm' }
 
-// ---------- 测试图：左半纯红 + 右半纯蓝（描述必须同时命中两个颜色） ----------
 const crcTable = (() => {
   const t = new Uint32Array(256)
   for (let n = 0; n < 256; n++) {
@@ -92,7 +73,6 @@ const makeTestPng = (w = 320, h = 180) => {
   ])
 }
 
-// ---------- 静态服务 dist ----------
 const staticApp = http.createServer((req, res) => {
   const url = (req.url ?? '/').split('?')[0]
   const rel = url === '/' ? '/index.html' : url
@@ -109,7 +89,6 @@ const readFileSyncSafe = (p) => require('node:fs').readFileSync(p)
 const main = async () => {
   await new Promise((r) => staticApp.listen(APP_PORT, '127.0.0.1', r))
 
-  // 真实端点 /models（可选 —— 失败时用空模型列表，仍可验 UI 契约）
   let models = []
   if (API_KEY) {
     try {
@@ -149,7 +128,6 @@ const main = async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })
   await context.addInitScript(([prov]) => {
     localStorage.setItem('chat-demo:providers', JSON.stringify([prov]))
-    // 注意：active-provider 存的是裸 id 字符串（store 直接 getItem 比较，不走 JSON.parse）
     localStorage.setItem('chat-demo:active-provider', prov.id)
     localStorage.setItem('chat-demo:alpha-welcome-1', 'seen')
   }, [provider])
@@ -166,7 +144,6 @@ const main = async () => {
   ok(pillText.includes('Gemo') && pillText.includes('Chat'), `A: pill reads "Gemo Chat" (${pillText.trim()})`)
   const pillBox = await pill.boundingBox()
 
-  // ---- A: 下拉 = 参考图同构 + 精确定位 + 无模糊 ----
   await pill.click()
   await page.waitForTimeout(320)
   const sheet = page.locator('[role="menu"][aria-label="Chat mode"]')
@@ -197,7 +174,6 @@ const main = async () => {
   ok(!/rgba\([^)]*,\s*0(\.\d+)?\)/.test(sheetStyle.bg), `A: dropdown surface is opaque (${sheetStyle.bg})`)
   await page.screenshot({ path: `${OUT}/mode-open.png` })
 
-  // ---- B: 切到 Work（胶囊变色 + composer 强调边框 + 刷新持久） ----
   await workOpt.click()
   await page.waitForTimeout(360)
   const workText = (await pill.textContent()) ?? ''
@@ -208,7 +184,6 @@ const main = async () => {
   const reloadedText = (await page.getByRole('button', { name: 'Chat mode' }).textContent()) ?? ''
   ok(reloadedText.includes('Work'), `B: mode survives reload (${reloadedText.trim()})`)
 
-  // 切回 Chat（键盘路径：打开 → ArrowDown → Enter）
   await page.getByRole('button', { name: 'Chat mode' }).click()
   await page.waitForTimeout(280)
   await page.keyboard.press('ArrowDown')
@@ -217,7 +192,6 @@ const main = async () => {
   const backText = (await page.getByRole('button', { name: 'Chat mode' }).textContent()) ?? ''
   ok(backText.includes('Chat'), `B: keyboard commit switches back to Chat (${backText.trim()})`)
 
-  // ---- C: + Popover 精确锚定 ----
   const plusButton = page.locator('button[aria-label="Tools & upload"]')
   ok(await plusButton.count() === 1, 'C: + button present in the composer function row')
   const plusBox = await plusButton.boundingBox()
@@ -244,7 +218,6 @@ const main = async () => {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(260)
 
-  // ---- D: 模型菜单无 Eye 徽章 ----
   const modelTrigger = page.locator('button[aria-haspopup="menu"]').filter({ hasText: /mimo|flash|pro/i }).first()
   ok(await modelTrigger.count() >= 1, 'D: model selector trigger found (seeded MiMo provider)')
   await modelTrigger.click()
@@ -257,7 +230,6 @@ const main = async () => {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(240)
 
-  // ---- E: 图片理解回归（真实端点） ----
   if (API_KEY && defaultModel) {
     const png = makeTestPng()
     const imgPath = `${OUT}/vision-test.png`

@@ -1,31 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.12.0 E2E (Playwright direct, production dist + mock provider +
- * deterministic network interception). User-reported bugs, fixed at the root:
- *
- * M  Model switcher in chat crashed the whole app (Base UI error #31 —
- *    "MenuGroupContext is missing. Menu group parts must be used within
- *    <Menu.Group> or <Menu.RadioGroup>."): DropdownMenuLabel (Menu.GroupLabel)
- *    was rendered bare inside the popup whenever providers.length > 1.
- *    M1 open the composer model menu with 2 providers → zero page errors;
- *    M2 the "Switch provider" group renders + switching really activates the
- *       other provider.
- * R  Deep Research fired via the explicit @deepresearch token never visibly
- *    worked for the user. R1 the full pipeline runs deterministically here
- *    (planner → parallel researchers calling web_search → reading → cross
- *    verification → writing) with every external engine served by the
- *    interceptor; R2 the research card shows real researcher rows, query and
- *    source counts, and the final answer is written from the injected
- *    DEEP RESEARCH SOURCE PACK.
- * I  Image generation on Google Gemini claimed "no image API (404)" because
- *    only OpenAI-shaped /images/generations paths were probed, while Gemini's
- *    OpenAI-compat layer has no image endpoint. I1 an @image turn now POSTs the
- *    NATIVE :generateContent endpoint (interceptor records the URL); I2 the
- *    image block renders a real <img> from the inlineData base64; reply done.
- * H  Zero page errors across the whole run.
- *
- * Run: npm run build && node scripts/e2e-v1120.mjs
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -461,7 +434,6 @@ const run = async () => {
 
   await browser.close()
   console.log(failures === 0 ? '\nALL GREEN' : `\n${failures} FAILURE(S)`)
-  // v1.12.0：两个 mock server 仍挂着 event loop —— 显式退出（结果已全部落盘）
   process.exit(failures === 0 ? 0 : 1)
 }
 

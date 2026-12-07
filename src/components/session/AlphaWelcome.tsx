@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react'
 import styles from './AlphaWelcome.module.css'
 
-/** 首次打开的欢迎卡：
- *  - 暗色遮罩 + 居中卡片 + Logo + 标题 + Beta 徽标 + 说明 + Get started；
- *  - 卡面完全走主题变量：浅色主题白卡、深色主题深色卡（随 body[data-ds-dark-theme] 切换）；
- *  - v1.48.4（用户命令 «حسنها و حدثث صورتها و كلامها Welcome to Gemo AI — Your
- *    intelligent AI assistant, built to make everything easier»）：头图换为 Gemo
- *    专属古典庄园水彩画（沿用用户参考图的庄园意象，无内嵌文字），文案按用户
- *    原文更新；存储键升代（alpha-welcome-2）—— 老用户也能看到新卡一次。 */
-
 const ESTATE_IMAGE = new URL('../../assets/brand/welcome-estate.png', import.meta.url).href
 const APP_ICON = new URL('../../assets/appicon-192.png', import.meta.url).href
 

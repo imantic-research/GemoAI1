@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.46.0 — acceptance gate (source-level + dynamic import of pure fns):
- *   Site-identity chips (user spec «لازم تضهر فقط ايقون موقع و اسمه مش لينك … اسمه بي ازرق»):
- *     1. siteNameFromUrl maps known hosts + prettifies bare domains
- *     2. faviconUrlFor builds the favicon endpoint; RichChip URL = favicon + site name (neutral)
- *   Image prompt pipeline (user command «صلح امه من جذووو — يفهم طلب بي دقه مش عشوائي»):
- *     3. cleanImagePrompt strips Arabic/English imperative prefixes, keeps semantics
- *     4. Reference-image intent («مثل هذه الصورة») appends follow-the-reference instruction
- *     5. refineImagePrompt guardrails (timeout, size cap, fence stripping) + stream.ts wiring
- *   Mixed-script corruption (user bug «عربي مع انجليزي او حركه يخرب الرد»):
- *     6. normalizeOutgoingText strips bidi/invisible chars, keeps ZWJ emoji sequences
- *     7. openaiRequest sends normalized text; the essage.content corruption is gone
- *     8. GEMO core gains MIXED-SCRIPT INPUT + CAPABILITY DISCIPLINE sections
- *   Preview build skeleton (user command «سكيلتون احترافي … يختفي بي انميشين … تظهر صفحه»):
- *     9. webProjectState building flag + settle timer + finishLiveProjectBuild
- *    10. WebProjectPanel: settled-doc assembly (no half-written doc), skeleton stages, reveal
- *    11. PegtopLoader (user-provided component) mounted in PreviewSkeleton
- *   Unified canvas (user command «slide deck او pdf … md في preview، مسار موحد»):
- *    12. markdown kind: CodeBlock maps md/markdown, ArtifactsPanel renders in-canvas Markdown
- *    13. deck runtime: hasSlides ≥2 detection + navigation/print injection into html preview
- *    14. Print / PDF button on html artifacts (lucide Printer)
- *   Search slider (user command «نفس فكرة Qwen ai web ui search سلايدر جانبي»):
- *    15. SearchPanel: horizontal scroll-snap slider cards + arrows + count chip
- *    16. Arabic relevance: normalizeArabicForMatch (diacritics/alef/ta-marbuta) + stopword expansion
- *   Usage meters (user command «نعرض فقط كم استهلاك من 100% بي انمشين و نظام |||||||||||||»):
- *    17. ByModel rows = tick meter + % only (no raw numbers); AccountMenu shows % with grow-in
- * Run: node scripts/test-v146.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -45,8 +17,6 @@ const check = (name, ok, detail = '') => {
 }
 const read = (p) => readFileSync(resolve(root, p), 'utf8')
 
-// ---------- Version ----------
-// v1.48.1: release train = 1.48.1 (precision & context pass)
 check('package.json version is 1.48.1', JSON.parse(read('package.json')).version === '1.48.1')
 
 // ---------- Site identity chips ----------

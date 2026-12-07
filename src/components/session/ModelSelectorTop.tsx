@@ -29,19 +29,6 @@ import {
 } from '../base/anchored.js'
 import styles from './ModelSelectorTop.module.css'
 
-/**
- * محدد النماذج العلوي (v1.43.0 إعادة بناء من الجذور بأسلوب Manus — الشاشة المرجعية):
- * - الكبسولة تنقلت إلى الجهة المقابلة بجوار السلايدبار (inline-start) — مثل
- *   «Manus 2.0 Lite ▾» أعلى يسار الواجهة المرجعية.
- * - البطاقة: صفوف نموذج (اسم + شارة قدرات + وصف رمادي + علامة ✓ مرسومة) بدون
- *   عنوان علوي — نظيفة مثل القائمة المرجعية؛ تنقّل كامل بلوحة المفاتيح
- *   (↑↓ / Enter / Esc) وحركة فتح ناعمة من الكبسولة مع احترام Reduced Motion.
- * - أسفل النماذج: فاصل ثم صف DeepThink الموحّد (مفتاح On/Off حقيقي يرسل
- *   thinking / reasoning_effort، معطّل بنص صادق إن لم يدعمه النموذج) وصف
- *   القوة (Effort: Auto / Minimal / Low / Medium / High — يظهر فقط عند ON
- *   وتأكيد الدعم من الخادم) — مسار التفكير كله في نظام واحد.
- */
-
 const effortLabelKey = (level: EffortLevel) =>
   level === 'minimal'
     ? ('modelEffortMinimal' as const)
@@ -51,15 +38,6 @@ const effortLabelKey = (level: EffortLevel) =>
         ? ('modelEffortMedium' as const)
         : ('modelEffortHigh' as const)
 
-/**
- * v1.48.2（用户命令 «تبع اختيار Reasoning effort رجع نفس تصميم تبع اول نسخه
- * عندك جيبها»）：Reasoning effort 回到第一版（v1.43.0）的原设计 —— 不再做
- * Segmented Control、不配档位图标、不加动态提示行：
- * - 触发行 = Brain/Zap 图标 + «Reasoning effort» 标题 + 纯文本当前档 + 右箭头；
- * - 展开面板 = 菜单内嵌的小卡（细边框圆角），竖排纯文字选项
- *   Auto / Minimal / Low / Medium / High，选中行品牌色加粗并带 ✓；
- * - 点击即提交并收起菜单 —— 与第一版逐像素同款交互。
- */
 type MenuRow =
   | { kind: 'model'; id: string; name: string; tag: string; desc: string; index: number }
   | { kind: 'thinking' }
@@ -156,7 +134,6 @@ export const ModelSelectorTop = () => {
     setEffortOpen(false)
   }
 
-  /** v1.48.3：档位选项扁平列表（Auto + 支持档位）—— 二级浮层键盘/点击共用 */
   const effortChoices: (EffortLevel | undefined)[] = [undefined, ...supportedEfforts]
 
   const selectEffort = (level: EffortLevel | undefined) => {
@@ -238,8 +215,7 @@ export const ModelSelectorTop = () => {
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        {/* v1.48.0（用户命令 «زيلها — الأيقونة المحاطة بالأحمر في الصورة»）：v1.47 的
-            发光模型图标已从根部移除 —— 触发器回归纯文字 + 箭头，同 Manus 参考位。 */}
+        {}
         <span className={styles.triggerLabel}>{current?.name ?? active.name}</span>
         <ChevronDownIcon className={styles.chevron} aria-hidden />
       </button>
@@ -256,8 +232,8 @@ export const ModelSelectorTop = () => {
               tabIndex={-1}
               onKeyDown={onMenuKeyDown}
             >
-              {/* v1.43.0: بلا عنوان علوي — القائمة المرجعية تفتح بالنماذج مباشرة */
-              /* v1.47.0: رأس قسم صغير بأحرف كبيرة (نقاء التطبيقات الحديثة) */}
+              {
+}
               <div className={styles.menuSection} aria-hidden>{t('modelSectionModels')}</div>
               <div className={styles.menuList}>
                 {rows.map((row, index) => {
@@ -381,9 +357,7 @@ export const ModelSelectorTop = () => {
             document.body,
           )
         : null}
-      {/* v1.48.3：档位二级浮层 —— 菜单盒外侧独立锚定卡（submenu 侧挂：
-          锚点 = effort 行，水平基准 = 菜单右缘，右侧放不下自动翻左侧）。
-          自带开启动画 + 独立键盘回路；选中即提交并整体收起（与第一版契约同）。 */}
+      {}
       {open && effortOpen && active && currentId
         ? createPortal(
             <div

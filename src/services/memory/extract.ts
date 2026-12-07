@@ -2,16 +2,6 @@ import { completeText } from '../api/openai.js'
 import type { ProviderContext } from '../providers/types.js'
 import { addMemory, isSensitiveContent, type MemoryCategory } from './store.js'
 
-/**
- * Model-assisted Memory Extraction（v9.7.1 · Mem0 模式）：
- * 每轮成功回答后，用一次极小的后台补全请求让模型从本轮对话提取 0–3 条
- * 「值得跨会话记住」的持久事实（偏好 / 项目 / 决策 / 工作流 / 指令），
- * 严格 JSON 输出 —— 解析失败、超时、无服务商、敏感内容一律静默放弃，
- * 绝不编造、绝不打断对话。启发式提取（store.ts）保持为快速兜底层。
- *
- * 诚实边界：记忆只通过持久化上下文影响后续行为，不训练模型权重。
- */
-
 const VALID_CATEGORIES = new Set<MemoryCategory>([
   'preference',
   'project',
@@ -20,7 +10,6 @@ const VALID_CATEGORIES = new Set<MemoryCategory>([
   'instruction',
 ])
 
-/** v1.0.1 Imantic Canonical：记忆提取提示（保留既有 JSON 契约与校验/过滤/存储行为） */
 const EXTRACTION_PROMPT = [
   'You are the memory-curation component of Gemo, developed by Imantic Research.',
   'Review the supplied conversation excerpt and identify zero to three durable facts that would materially improve future assistance to this user.',
@@ -46,7 +35,6 @@ const EXTRACTION_PROMPT = [
 
 type RawFact = { content?: unknown; category?: unknown }
 
-/** 从模型输出稳健解析 JSON 数组（容忍代码围栏 / 前后杂文） */
 export const parseFactsJson = (raw: string): RawFact[] => {
   const text = raw.trim()
   if (!text) {
@@ -75,10 +63,6 @@ export const parseFactsJson = (raw: string): RawFact[] => {
   return []
 }
 
-/**
- * 提取并存库（fire-and-forget 调用；永不抛异常）。
- * 返回实际存入的条数（供调用方统计/调试；失败返回 0）。
- */
 export const extractAndStoreMemories = async (
   context: ProviderContext,
   model: string,

@@ -26,29 +26,11 @@ import {
 } from '@/components/ui/alert-dialog.js'
 import styles from './MemoryStudio.module.css'
 
-/**
- * Memory（v1.53.0 إعادة تصميم — «ما يتذكره عنك» لا مجرد قائمة نصوص）：
- *
- * التغيير الجذري عن v1.40.0 (قائمة بطاقات + حقل إضافة):
- * - شريط حالة أعلى الصفحة: المثبَّت / الفعّال (أرقام حقيقية من المخزن) — المستخدم
- *   يعرف فورًا حجم ما تتذكره Gemo عنه؛
- * - بحث فوري + شرائح تصنيف بعدّادات (All / تفضيلات / مشروع / قرارات / سير عمل /
- *   تعليمات / ملخّصات) — مع 200 حدٍّ أقصى للذاكرة كان العثور على حقيقة بعينها
- *   مستحيلًا بلا بحث؛
- * - كل بطاقة تحمل سطر منشأ صريحًا (من كتبها · الطبقة المعرفية · كم مرة استُخدمت)
- *   وزر تثبيت (pinned = لا تُحذف بالأولوية ولا تنسى) — كان التثبيت موجودًا في
- *   المخزن بلا أي واجهة؛
- * - نفس الضوابط الصارمة: لا HTML، Markdown مبسّط فقط، حذف/تفريغ بتأكيد.
- */
-
-/** 手动添加的归类与可信度：用户显式写下的事实默认归 preference（0.9 基础分） */
 const MANUAL_CATEGORY = 'preference' as const
 
-/** 最短 8 字：与 store 的 addMemory 校验一致（<8 直接 disabled） */
 const MIN_MEMORY_CHARS = 8
 const MAX_MEMORY_CHARS = 600
 
-/** 交错入场上限：条目再多，最后一张卡片也在 ~180ms 内落定 */
 const STAGGER_MAX = 12
 
 const CATEGORY_LABEL: Record<MemoryCategory, TranslationKey> = {
@@ -79,7 +61,6 @@ const CATEGORY_ORDER: MemoryCategory[] = [
   'summary',
 ]
 
-/** 行内轻量格式：**粗体** / *斜体* / `代码`；其余一律按纯文本渲染（React 转义，无 HTML 注入） */
 const EMPHASIS_SPLIT = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g
 
 const renderInline = (text: string): ReactNode[] =>
@@ -96,7 +77,6 @@ const renderInline = (text: string): ReactNode[] =>
     return <em key={index}>{part.slice(1, -1)}</em>
   })
 
-/** Markdown 结构行：# / ## / ### 标题、- • 列表项、其余正文段落（逐行解析，无 HTML 注入） */
 const HEADING_SPLIT = /^(#{1,3})\s+(.*)$/
 const LIST_SPLIT = /^[-•]\s+(.*)$/
 
@@ -208,14 +188,14 @@ export const MemoryStudio = () => {
         <span className={styles.countBadge}>{t('memoryCount', { count: entries.length })}</span>
       </header>
 
-      {/* v1.53.0: شريط حالة حقيقي — المثبَّت والفعّال من نفس المخزن */}
+      {}
       <div className={styles.statsBar}>
         <span className={styles.statPill}>
           {t('memoryStatsLine', { pinned: stats.pinned, active: stats.active })}
         </span>
       </div>
 
-      {/* 内联添加：store 的 addMemory 支持手动条目，这里如实提供 */}
+      {}
       <div className={styles.addRow}>
         <input
           className={styles.memoryInput}
@@ -307,7 +287,7 @@ export const MemoryStudio = () => {
                 style={{ '--stagger': Math.min(index, STAGGER_MAX) } as CSSProperties}
               >
                 <div className={styles.cardBody}>
-                  {/* v1.53.0: سطر منشأ صريح + تصنيف + طبقة معرفية + عدد الاستخدام */}
+                  {}
                   <div className={styles.cardMeta}>
                     <span className={styles.categoryChip}>{t(CATEGORY_LABEL[entry.category])}</span>
                     <span className={styles.metaText}>
@@ -374,7 +354,7 @@ export const MemoryStudio = () => {
         </div>
       ) : null}
 
-      {/* 单条删除确认（shadcn AlertDialog，与 Sider 删除确认同款） */}
+      {}
       {deleteTarget ? (
         <AlertDialog
           open
@@ -405,7 +385,7 @@ export const MemoryStudio = () => {
         </AlertDialog>
       ) : null}
 
-      {/* 清空全部确认 */}
+      {}
       {clearConfirmOpen ? (
         <AlertDialog open onOpenChange={setClearConfirmOpen}>
           <AlertDialogContent size="sm">

@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — Golden Trace Gate（بوابة الاختبارات الذهبية على آثار المحادثات）:
- * الشرط التعاقدي لتفعيل التوصيل الحي (نقاط publish الخمس في stream.ts) — الآثار
- * تُبنى من نفس البناة التي ينشر بها الإنتاج (busEvents.ts — مصدر حقيقة واحد)،
- * وتطابق آثار محادثات مرجعية خمس: التحية / جولة الأدوات / فشل Judge / الأرشفة
- * الآلية / الرفض الحساس بلا حدث زائف، إضافة إلى عقود النشر على ناقل حي.
- * 运行：node scripts/test-golden-traces.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
@@ -45,7 +37,6 @@ const kinds = (events) => events.map((e) => e.kind)
 
 // ============ الآثار المرجعية الخمس（آثار محادثات حقيقية） ============
 
-// ── الأثر 1: تحية — شات مباشر بلا أدوات (مسار v1.17 الافتراضي) ──
 const GREETING = [
   { t: 'route', mode: 'chat', forceAgent: false },
   { t: 'settle', status: 'done' },

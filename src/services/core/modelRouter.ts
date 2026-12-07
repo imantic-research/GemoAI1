@@ -1,15 +1,3 @@
-/**
- * Model Router（v1.18.0 · التوجيه التكيفي للنماذج — نواة الذكاء الموحدة）:
- * قرار توجيه شفاف وقابل للقياس: ملاءمة المهمة × حد الجهد المدعوم × التكلفة المقدرة
- * × زمن الاستجابة (EWMA مسجل) — بثلاث سياسات معلنة (quality / balanced / cheap).
- *
- * حدود صارمة (من البرومبت):
- * - المرحلة الأولى وضع مراقبة (applied: false) — يسجل ولا يبدل نموذجًا أبدًا.
- * - لا تبديل صامت للمزود: أي تنفيذ فعلي للتوجيه يتطلب إعدادًا صريحًا في engineSettings.
- * - صفر اعتماديات: التكلفة والقدرات تدخل كبيانات (candidates) من capabilities.ts /
- *   estimateCost عبر الطبقة المستدعية — لا استيراد لوحدات ثقيلة.
- */
-
 export type RoutePolicy = 'quality' | 'balanced' | 'cheap'
 export type RouteTaskKind = 'chat' | 'reasoning' | 'coding' | 'research' | 'tool_heavy'
 
@@ -34,7 +22,6 @@ export type RouteDecision = {
   policy: RoutePolicy
   /** الدرجة النهائية 0–1 (تشخيص شفاف) */
   score: number
-  /** وضع المراقبة: false = لم يُطبق (سلوك v1.17 دون تغيير) */
   applied: boolean
   /** سبب القرار المختصر (يظهر في التشخيص) */
   reason: string
@@ -54,7 +41,6 @@ export type LatencyTable = Map<string, { ewmaMs: number; samples: number }>
 
 export const createLatencyTable = (): LatencyTable => new Map()
 
-/** تسجيل عينة زمن: EWMA بعامل 0.3 (نفس روح backoff العددي في v1.17) */
 export const recordLatency = (table: LatencyTable, modelId: string, ms: number): void => {
   const cur = table.get(modelId)
   if (!cur) {
@@ -92,11 +78,6 @@ const latencyOf = (table: LatencyTable, modelId: string): number => table.get(mo
 const maxLatency = (lat: LatencyTable, candidates: readonly RouteCandidate[]): number =>
   Math.max(...candidates.map((c) => latencyOf(lat, c.modelId)), 1e-9)
 
-/**
- * قرار التوجيه الحتمي (مرتب بعدة مفاتيح لضمان الثبات): أعلى درجة، ثم الأرخص،
- * ثم الأسرع مسجلًا، ثم ترتيب الإدخال — لا عشوائية إطلاقًا.
- * applied: false دائمًا في هذه المرحلة (مراقبة فقط) — التنفيذ براية صريحة.
- */
 export const routeFor = (
   input: RouteInput,
   candidates: readonly RouteCandidate[],

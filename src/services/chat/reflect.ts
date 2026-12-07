@@ -1,11 +1,3 @@
-/**
- * Reflect（v1.18.0 · مراجعة سابقة للعرض — الشات الذكي）:
- * للإجابات متعددة المراحل فقط: تفكيك السؤال إلى أجزائه (عددي/فاصل واو-ثم)، فحص
- * تغطية كل جزء في المسودة (تقاطع رموز)، واكتشاف أرقام بلا مصدر ظاهر — ينتج قائمة
- * مشكلات للمراجعة الذاتية قبل العرض. عتبة محافظة: يشتغل على الأسئلة المركبة فقط
- * (جزأان+)، والإجابات القصيرة الصحيحة لا تلمس (سرعة الشات محفوظة).
- */
-
 export type ReflectIssue = {
   part: string
   kind: 'uncovered_part' | 'unverified_number'
@@ -52,11 +44,6 @@ const coverage = (keys: Set<string>, answerLower: string): number => {
   return hit / keys.size
 }
 
-/**
- * مراجعة المسودة مقابل السؤال المركب:
- * - جزء بتغطية < 30% → uncovered_part (غالبًا أجاب جزءًا ونسى البقية)
- * - أرقام في الإجابة بلا سياق مصدر (لا "حسبنا/وفق/المصدر/≈/~") → unverified_number
- */
 export const reviewDraft = (question: string, draft: string): ReflectVerdict => {
   const parts = splitQuestionParts(question)
   if (parts.length < 2) {

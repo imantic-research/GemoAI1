@@ -1,22 +1,3 @@
-/**
- * useAgentLiveStatus — v1.21.0 (user spec Parts 3/8/9 — rewrite from the root).
- *
- * مصدر عنوان الحالة الحي الوحيد، مربوط الآن بعقد النشاط الموحّد
- * (deriveActivityTimeline) — نفس الملصق الذي يعرضه رأس GemoActivityTimeline،
- * فلا يمكن أن تختلف الحالة عن الخط الزمني (Part 9: mapping واحد موثوق):
- *
- *  1) انتظار موافقة المستخدم — حالة حقيقية تعطّل التقدم، تعلو على كل شيء؛
- *  2) المحرك يخطط (طور planning الحقيقي من آلة الأطوار)؛
- *  3) عملية ملموسة نشطة من أحداث حقيقية — «Creating index.html» /
- *     «Searching the web» / «Running verification» … (لا أسماء أدوات خام)؛
- *  4) البث مستمر بلا عملية ملموسة → «Generating response…» — مؤشر واحد هادئ.
- *
- * v1.21.0 إصلاح جذر (Part 2/8): «Continuing» و«still working — the model is
- * taking longer than usual» محذوفان تماماً من الجذر. لم يعد هناك نص بطيء
- * يُضاف فوق العنوان ولا رسائل انتظار متكررة: عندما لا يصل نشاط ملموس يبقى
- * العنوان «Generating response…» وحده (ShineText) — مؤشر واحد صادق، وطلب
- * متوقف يظل مميزاً عن كتابة ملف فعلية لأن العنوان مشتق من أحداث حقيقية.
- */
 import { useMemo } from 'react'
 import { useTranslate } from '../../../i18n/index.js'
 import { useSettings } from '../../../services/settings.js'

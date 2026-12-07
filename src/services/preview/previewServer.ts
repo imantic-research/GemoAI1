@@ -1,19 +1,6 @@
 import { buildBridgeSource } from './bridgeSource.js'
 import { isHtmlContentType, previewContentType } from './previewMime.js'
 
-/**
- * Preview Server Client（v1.23.0 · واجهة خادم المعاينة في الخيط الرئيسي）:
- * التطبيق هنا يُنشئ/يُحدّث/يحذف المشروع المنشور في IndexedDB التي يقرأها
- * العامل الخدمي (sw.js) عند كل طلب — النشر فوري وno-store يجعل كل تحميل
- * يرى أحدث حالة (لا لقطات قديمة). المشاريع معزولة بمفتاح `<projectId>`؛
- * الخادم لا يخدم إلا ما نُشر صراحة هنا.
- *
- * الحدود الصادقة:
- * - Service Worker يتطلب secure context (http://localhost / https) — file://
- *   أو المتصفحات بلا دعم تُرجع supported=false ويعود بقية التطبيق لمسار
- *   srcdoc القائم كما هو (سلوك محفوظ بالكامل).
- */
-
 const DB_NAME = 'gemo-preview-server'
 const DB_VERSION = 1
 const STORE_FILES = 'files'
@@ -290,10 +277,6 @@ export const previewServerUrl = (
 export const previewBridgeSourceFor = (runId: string): string =>
   buildBridgeSource({ runId })
 
-/**
- * تهيئة الخادم عند إقلاع التطبيق: تسجيل sw.js + ping. النتيجة الحقيقية
- * تُحفظ (لا يُعاد الفحص في كل نشر) — الفشل صامت للواجهة لكنه مسجَّل للتشخيص.
- */
 let serverReady: boolean | null = null
 
 export const initPreviewServer = async (): Promise<boolean> => {

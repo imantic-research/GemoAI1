@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4 — PHASE A · Request & Thinking Integrity Gate:
- * يثبت عقد Request Snapshot الموحّد على مستوى الوحدات الصرفة:
- *   A1  التقاط اللقطة: مزوّد/موديل/تفكير/جهد لحظة الإنشاء — لا قراءة حيّة بعدها؛
- *   A2  Resume Integrity: snapshotFromCheckpoint يعيد الأصليين (providerId/modelId)
- *       من Checkpoint لا من الحالة الحية، وصلاحية Checkpoint تُفحص (منتهي/مكتمل/فارغ يُرفض)؛
- *   A3  سياسة الرسائل القديمة: deriveSnapshotFromMessage تعيّن المزوّد المالك للموديل،
- *       legacy=true صريحة، لا تخمين؛
- *   A4  قصّ الجهد على موديل الرسالة (لا الموديل النشط): جهد موديل آخر لا يمر؛
- *   A5  عقد العزو: requestSnapshot لا يحمل API Keys/Access Tokens إطلاقًا؛
- *   A6  Checkpoint schemaVersion: الجديد يحمل 1 + thinking؛ القديم (v1.18.3) يُقرأ كما هو.
- * Run: node scripts/test-v1184-request.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 // ============ browser globals shim ============
@@ -82,7 +69,6 @@ console.log('\n── A3. سياسة الرسائل القديمة (لا تخم�
 {
   // رسالة قديمة بموديل مسجل في مزوّد → المالك يملك التفسير
   const providersState = u.integrationsStore ? null : null
-  // مشتق من رسالة قديمة: موديلها مسجل في المزوّد النشط (glm-5.3 من snapshot الافتراضي)
   const derived = snapshotModule.deriveSnapshotFromMessage({ model: 'glm-5.3', thinking: true, createdAt: 12345 })
   check('A3: الموديل القديم يُشتق كما هو', derived.snapshot.modelId === 'glm-5.3')
   check('A3: thinking القديمة يُحفظ', derived.snapshot.thinking === true)
@@ -97,7 +83,6 @@ console.log('\n── A3. سياسة الرسائل القديمة (لا تخم�
 
 console.log('\n── A4. قصّ الجهد على موديل الرسالة ──')
 {
-  // المصفوفة الحقيقية (v1.0.4 实测): glm-5.3 = 4档 (minimal..high)؛ sage-s2.1-flash = low/high فقط
   check('A4: high مقبول لموديل يدعمه', snapshotModule.resolveSnapshotEffort('p', 'glm-5.3', 'high') === 'high')
   check('A4: medium مرفوض لموديل لا يدعمه (sage-s2.1-flash)', snapshotModule.resolveSnapshotEffort('p', 'sage-s2.1-flash', 'medium') === undefined)
   check('A4: minimal مرفوض لـ sage-s2.1-flash', snapshotModule.resolveSnapshotEffort('p', 'sage-s2.1-flash', 'minimal') === undefined)
@@ -157,13 +142,11 @@ console.log('\n── A7. إصلاح جهد الاستئناف (v1.18.4.1 · eff
   check('A7: effort من Checkpoint (low) لا الجهد الحي', target.snapshot.effort === 'low')
   check('A7: legacy=false لـ checkpoint ب thinking+effort موثقين', target.legacy === false)
 
-  // checkpoint 1.18.4 قديم بلا effort (الجذر نفسه) → لا جهد مُرسل + legacy صريح
   const cpNoEffort = {
     providerId: 'prov-original',
     modelId: 'glm-5.3',
     savedAt: Date.now() - 1000,
     thinking: true,
-    // effort: undefined — بيانات 1.18.4 قبل الإصلاح
   }
   const legacyTarget = snapshotModule.snapshotFromCheckpoint(cpNoEffort)
   check('A7: checkpoint قديم بلا effort → لا جهد مُرسل (لا تخمين)', legacyTarget.snapshot.effort === undefined)

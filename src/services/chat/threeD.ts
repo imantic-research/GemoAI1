@@ -1,17 +1,7 @@
-/**
- * 3D（v1.6.0 · 用户规格）：3D Work 页面整体合并进 Composer 的 @3d。
- * 服务层单一真源 —— 发送路径（send.ts）与请求组装（engine.ts）共同引用：
- * - @3d 选中 → 本轮强制智能体（forceAgent）+ 构建指令自动注入（threeDContext）；
- * - 指令含三类构建契约（Web 场景 / 建模 OBJ / 打印 STL），模型按用户请求推断类型；
- * - 模板即点即填（Composer 模板 chips）—— 与旧 3D Work 页同一组模板移植而来。
- * 指令固定英文（与界面语言无关），构建结果跟随用户请求语言。
- */
-
 export type ThreeDType = 'web' | 'modeling' | 'printing'
 
 type ThreeDTypeSpec = {
   id: ThreeDType
-  /** 该类型的强制构建契约（注入 system） */
   instruction: string
 }
 
@@ -33,7 +23,6 @@ const THREE_D_TYPES: Record<ThreeDType, ThreeDTypeSpec> = {
   },
 }
 
-/** 注入的 3D 构建契约：类型推断规则 + 三类契约全文（一次注入，本轮强制） */
 const THREE_D_CONTRACT = [
   'THREE D BUILD CONTRACT (@3d turn — you are FORCED into agent mode with real tools for this reply)',
   'The user wants a real 3D deliverable. Pick exactly ONE deliverable type from the request:',
@@ -43,13 +32,10 @@ const THREE_D_CONTRACT = [
   'Type inference: interactive/animated/visual scene → WEB; a mesh file (.obj) → MODEL; .stl or "printable/print for 3d printer" → PRINTABLE. Default to WEB when the request is ambiguous. Never deliver a placeholder, a description, or a mockup in place of the file — the deliverable file itself is required, verified, then delivered with write_file.',
 ].join('\n')
 
-/** 组装 @3d 轮的 system 注入块（含用户请求摘要上下文由调用方决定是否附带） */
 export const buildThreeDPrompt = (): string => THREE_D_CONTRACT
 
-/** @3d 发送令牌（send.ts 剥离 + 虚拟前缀共用） */
 export const THREE_D_TOKEN = '@3d'
 
-/** Composer 模板 chips（旧 3D Work 页模板移植：即点即填草稿） */
 export type ThreeDTemplate = {
   id: string
   title: string

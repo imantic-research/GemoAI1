@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.20.0 Agent Execution Integrity — 回归套件（用户规格 Phase 3/5/6/7/10）。
- *
- * 生产事故链条（全部根因已核实并在本套件逐环锁死）：
- *   R1  tool_search 重复声明 → 400 "tools contains duplicate names: tool_search"
- *       （buildProgressiveTools 元工具层未过 declared 集）
- *   R2  duplicate 400 被误判为「服务商不支持工具」→ 整轮剥掉工具声明 → 假完成
- *       （本套件锁定去重防线 + 剥工具条件收窄的判据）
- *   R3  发现被当成执行 → "Done — 1 tool step(s), 0 file(s) delivered" 的假完成
- *       （completionVerdict 证据化判定 + 纠偏指令）
- *   R4  迟到事件把已落定回复复活成 Working（applyEvent 无条件翻回 streaming）
- *       （terminal-once：终态回复对内容事件封闭）
- *   R5  终态状态机无守卫（settleAgentPhase 可被迟到调用改写）
- *       （executionState 纯转移表 + runtime 守卫）
- *
- * 直接加载 unit-build.mjs 转译出的生产模块（toolContract / executionState /
- * toolDiscovery / reply / agentRuntime / toolRegistry）—— 不是复制品。
- *
- * 运行：node scripts/test-v1200-execution-integrity.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
@@ -85,7 +65,6 @@ const policies = () => ({ enabled: true, permission: 'auto' })
 const namesOf = (specs) => specs.map((spec) => spec?.function?.name)
 const countOf = (specs, name) => namesOf(specs).filter((n) => n === name).length
 
-// ============================================================
 section('A · 中心化去重防线 dedupeToolSpecs')
 {
   const { specs, duplicates } = dedupeToolSpecs([
@@ -108,7 +87,6 @@ section('A · 中心化去重防线 dedupeToolSpecs')
   check('A5 different schemas with identical name → first (owner) kept', specs.length === 1 && specs[0].function.description === 'builtin_x test spec')
 }
 
-// ============================================================
 section('B · 重复声明根因（R1）：使用层/晋升层 × 元工具层')
 {
   resetToolDiscovery('sess-A')
@@ -129,7 +107,6 @@ section('B · 重复声明根因（R1）：使用层/晋升层 × 元工具层')
   check('B3 all three meta tools used → zero duplicates across full array', names.length === unique.size, `${names.length} declared`)
 }
 {
-  // 晋升路径（真实查询）：tool_search 命中真实工具并晋升 → 晋升层声明；元工具层不得重复
   resetToolDiscovery('sess-C')
   const search = runToolSearch('write a file and save it to the project', 'sess-C')
   check('B4 tool_search finds and promotes real tools', search.ok && /write_file/.test(search.output), search.summary)
@@ -137,7 +114,6 @@ section('B · 重复声明根因（R1）：使用层/晋升层 × 元工具层')
   check("B5 promoted tools declared exactly once (any layer)", countOf(specs, 'write_file') === 1 && countOf(specs, 'tool_search') === 1 && countOf(specs, 'tool_describe') === 1 && countOf(specs, 'tool_list_available') === 1)
 }
 {
-  // 多轮迭代（R1 的真实时序）：每轮 noteToolUsage（引擎对每次真实执行上报）
   resetToolDiscovery('sess-D')
   let zeroDupRounds = 0
   for (let round = 0; round < 6; round += 1) {
@@ -151,7 +127,6 @@ section('B · 重复声明根因（R1）：使用层/晋升层 × 元工具层')
   check('B6 six repeated loop iterations → no duplicate names in any round', zeroDupRounds === 6)
 }
 {
-  // 并行执行路径：同一轮多个调用全部上报 → 仍无重复
   resetToolDiscovery('sess-E')
   noteToolUsage('tool_search', 'sess-E')
   noteToolUsage('tool_search', 'sess-E')
@@ -160,7 +135,6 @@ section('B · 重复声明根因（R1）：使用层/晋升层 × 元工具层')
   check('B7 parallel same-tool usage in one round → single declaration', countOf(specs, 'tool_search') === 1 && countOf(specs, 'web_search') === 1)
 }
 {
-  // 会话隔离回归（v1.18.2 语义保持）：B 会话的重置不影响 A 会话的声明
   resetToolDiscovery('iso-1')
   noteToolUsage('tool_search', 'iso-1')
   resetToolDiscovery('iso-2')
@@ -168,7 +142,6 @@ section('B · 重复声明根因（R1）：使用层/晋升层 × 元工具层')
   check('B8 session-isolated discovery state preserved (v1.18.2 regression)', countOf(specsA, 'tool_search') === 1)
 }
 {
-  // Chat 模式同样不得出现重复
   resetToolDiscovery('chat-1')
   noteToolUsage('tool_search', 'chat-1')
   const specs = buildProgressiveTools('general', policies, [], { sessionKey: 'chat-1', chatMode: true })
@@ -176,7 +149,6 @@ section('B · 重复声明根因（R1）：使用层/晋升层 × 元工具层')
   check('B9b chat light core present (no behavior change)', countOf(specs, 'web_search') === 1)
 }
 
-// ============================================================
 section('C · 注册表冲突（R1 上游）：MCP / 插件同名注册')
 {
   const collision = toolRegistry.registerDynamicTool({
@@ -218,7 +190,6 @@ section('C · 注册表冲突（R1 上游）：MCP / 插件同名注册')
   check('C4 builtin registry owns tool_search (v1.20.0 registry audit: meta tool definitions completed)', Boolean(def) && def.id === 'builtin:tool_search')
 }
 
-// ============================================================
 section('D · 发现 vs 执行（R3 前半）：analyzeExecutionProgress')
 {
   const progress = analyzeExecutionProgress(['tool_list_available'])
@@ -239,7 +210,6 @@ section('D · 发现 vs 执行（R3 前半）：analyzeExecutionProgress')
   check('D7 artifact tools classified', isArtifactTool('write_file') && isArtifactTool('edit_file') && isArtifactTool('apply_patch') && isArtifactTool('web_download') && !isArtifactTool('tool_search') && !isArtifactTool('web_search'))
 }
 
-// ============================================================
 section('E · 工件意图（防误伤判据）')
 {
   check('E1 acceptance scenario classified as artifact intent', classifyArtifactIntent('Create a creative interactive HTML page') === true)
@@ -253,7 +223,6 @@ section('E · 工件意图（防误伤判据）')
   check('E9 file intent without verb stays false', classifyArtifactIntent('I read a file yesterday') === false)
 }
 
-// ============================================================
 section('F · 证据化完成判定（R3 后半）：completionVerdict')
 {
   const conversational = completionVerdict({
@@ -280,7 +249,6 @@ section('F · 证据化完成判定（R3 后半）：completionVerdict')
   check('F7 discovery budget refusal text honest', discoveryBudgetRefusal('tool_search').includes('discovery budget'))
 }
 
-// ============================================================
 section('G · 终态完整性（R4）：applyEvent / settleReply terminal-once')
 {
   const base = {
@@ -315,7 +283,6 @@ section('G · 终态完整性（R4）：applyEvent / settleReply terminal-once')
   check('G6 second settle is idempotent (terminal-once, exactly one terminal outcome)', twice === once && twice.status === 'done')
 }
 
-// ============================================================
 section('H · 权威执行状态机（R5）：executionState')
 {
   check('H1 legal live chain EXECUTING→PROCESSING→VERIFYING→FINALIZING→COMPLETED',
@@ -349,7 +316,6 @@ section('H · 权威执行状态机（R5）：executionState')
   check('H10 live states accept all events', canAcceptEventAfterTerminal('EXECUTING_TOOLS', 'stream_delta') && canAcceptEventAfterTerminal('PLANNING', 'tool_result'))
 }
 
-// ============================================================
 section('I · Runtime 守卫集成（真实 zustand store）')
 {
   const S = 'runtime-sess-1'
@@ -385,7 +351,6 @@ section('I · Runtime 守卫集成（真实 zustand store）')
     canSettleRuntimePhase('done', 'blocked', 'provider_error') === true)
 }
 
-// ============================================================
 section('J · 回归：既有声明行为不回归')
 {
   resetToolDiscovery('regress-1')
@@ -403,7 +368,6 @@ section('J · 回归：既有声明行为不回归')
   check('J6 buildAgentTools (subagent base) duplicate-free by construction', namesOf(full).length === new Set(namesOf(full)).size)
 }
 
-// ============================================================
 console.log(`\n=== PASS ${passed} / ${passed + failed} ===`)
 if (failed > 0) {
   process.exit(1)

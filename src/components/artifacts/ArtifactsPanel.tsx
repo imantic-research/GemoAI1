@@ -35,20 +35,6 @@ import {
 } from './artifactsPanelState.js'
 import styles from './ArtifactsPanel.module.css'
 
-/**
- * Canvas 2.0（v9.5.1 极简版）：
- * - 三标签：Preview（沙盒渲染）/ Edit（直接编辑 + AI 修订）/ Code（行号只读 + Diff）；
- * - Diff：当前版本与上一版本的行级对比（新增绿 / 删除红）；
- * - AI 修订：指令栏 → 流式回写 → 自动成版本；操作区保留刷新 / 新窗口 / 下载 / 复制。
- * 头部保持极简（用户要求）：无文件名 / 无版本链 / 无视口切换。
- * 响应式：窄屏头部自动换行，绝不重叠。
- * v1.40.0 预览实时根修：流式写入期间预览不再被骨架屏挡住 —— iframe 常驻挂载，
- * 增长内容按 LIVE_PREVIEW_SETTLE_MS 防抖节奏进入文档（实时可见，又不逐字符
- * 重载文档）；settle（增量停止）后立即提交最终文档。旧实现（v1.6.0）流式期间
- * 只渲染骨架、且 settle 依赖 CodeBlock 生命周期 —— 组件中途卸载时面板永久卡在
- * 骨架屏（用户报告「预览不显示 / 有时完全不显示」的根源）。
- */
-
 type Tab = 'preview' | 'edit' | 'code'
 
 const docHasRenderableBody = (doc: string): boolean => {
@@ -66,14 +52,6 @@ const docHasRenderableBody = (doc: string): boolean => {
   return visible.trim().length > 0
 }
 
-/**
- * v1.58.0（用户红圈 «live-html-<!DOCTYPE html> <html la» — 标签名永不原始代码）:
- * 标签标题的单一真源推导 ——
- * 1) entry 是真实文件名（含扩展名）→ 直接用（tracker-<session>/<name> 已带 / 分隔）；
- * 2) 实时画布（live-*）→ 文档 <title> 提取（去空白，≤64 字符）；
- * 3) 兜底 → kind 决定的 preview.<ext>。
- * 任何含 '<' '>' 的推导结果一律视为失败回退 —— **永不**把代码开头当标题。
- */
 const ARTIFACT_EXT: Record<string, string> = { html: 'html', svg: 'svg', markdown: 'md', code: 'txt' }
 const deriveArtifactTitle = (entry: string, kind: string, language: string, code: string): string => {
   const base = entry.split('/').pop() ?? ''
@@ -89,7 +67,6 @@ const deriveArtifactTitle = (entry: string, kind: string, language: string, code
   const ext = ARTIFACT_EXT[kind] ?? (language.split(/[\s./]/)[0] || 'txt')
   return `preview.${ext}`
 }
-
 
 export const ArtifactsPanel = () => {
   const t = useTranslate()
@@ -158,7 +135,6 @@ export const ArtifactsPanel = () => {
 
   const codeLines = useMemo(() => code.split('\n'), [code])
 
-
   const diff = useMemo<DiffLine[]>(() => {
     if (!artifact || !showDiff) {
       return []
@@ -191,8 +167,6 @@ export const ArtifactsPanel = () => {
     URL.revokeObjectURL(url)
   }
 
-  /** v1.46.0：打印 / 导出 PDF —— 对 HTML（含幻灯片）调用沙盒帧自身的打印；
-   *  幻灯片运行时的 @media print 保证一页一张、1280×720。 */
   const printFrame = () => {
     try {
       frameRef.current?.contentWindow?.focus()
@@ -232,10 +206,7 @@ export const ArtifactsPanel = () => {
         />
       ) : null}
       <div className={styles.header}>
-        {/* v1.57.0（参考图 · إصلاح الأيقونات من الجذور）：头部重建 —— 左侧
-            [folder][code] 图标标签组（参考图同款），其后文件名；右侧只留三个动作：
-            编辑 / 溢出菜单（打印·新窗口·刷新·下载·复制）/ 关闭。旧实现 7–8 个
-            图标挤一行（窄屏直接叠进文件名 —— 用户红圈实测）。 */}
+        {}
         <div className={styles.titleRow}>
           <div className={styles.viewTabs} role="tablist" aria-label={t('artifactTabPreview')}>
             <button
@@ -247,7 +218,7 @@ export const ArtifactsPanel = () => {
               title={t('artifactTabPreview')}
               onClick={() => setTab('preview')}
             >
-              {/* v1.58.0: عين — ChatGPT Canvas 同款预览标识（旧文件夹图标退役） */}
+              {}
               <Eye size={15} strokeWidth={1.8} />
             </button>
             <button
@@ -264,8 +235,7 @@ export const ArtifactsPanel = () => {
           </div>
           <span className={styles.fileName} title={artifact.entry}>{fileName}</span>
           <div className={styles.actions}>
-            {/* v1.58.0（用户命令 «تبع قلم زيلها»）：钢笔编辑钮从头部退役 —— 修改
-                走对话本身；头部只剩 溢出菜单 + 关闭（ChatGPT Canvas 语义）。 */}
+            {}
             <Menu
               options={[
                 ...(artifact.kind === 'html'
@@ -306,7 +276,7 @@ export const ArtifactsPanel = () => {
             />
           </div>
         </div>
-        {/* 编辑未保存提示（保存 / 丢弃）—— 仅在改动时出现，平时完全隐藏 */}
+        {}
         {tab === 'edit' && dirty ? (
           <div className={styles.draftBar}>
             <span className={styles.draftHint}>{t('artifactDraftHint')}</span>
@@ -331,16 +301,12 @@ export const ArtifactsPanel = () => {
       </div>
       <div className={styles.content}>
         {tab === 'preview' && artifact.kind === 'markdown' ? (
-          /* v1.46.0（统一画布）：markdown 预览 —— 应用内渲染器直出成品文档，
-           * 沙盒 iframe（无网络/无主题上下文）的替代路径；同一画布同一路径。 */
           <div className={styles.canvasArea}>
             <div className={styles.markdownView}>
               <Markdown content={code} loading={false} cacheKey={`canvas-${artifact.entry}-${artifact.activeVersion}`} disableLink={false} />
             </div>
           </div>
         ) : tab === 'preview' && artifact.kind === 'code' ? (
-          /* v1.47.0（统一画布）：code 文件预览 —— 高亮代码视图（行号），
-           * 同一画布同一路径；Edit / Code / 下载 / AI 修订与其它 kind 完全一致。 */
           <div className={styles.canvasArea}>
             <div className={styles.codeView}>
               <div className={styles.codeStats}>
@@ -361,8 +327,7 @@ export const ArtifactsPanel = () => {
         ) : tab === 'preview' ? (
           <div className={styles.canvasArea}>
             <div className={clsx(styles.canvas, hasBody && styles.canvasReady)}>
-              {/* v1.56.0：سطح المعاينة الموحّد — iframe حقيقي + سكيلتون أثناء
-                  التحميل فقط + حالة فشل صريحة (لا مستطيل أبيض صامت). */}
+              {}
               <PreviewSurface
                 key={`${artifact.entry}-${artifact.activeVersion}-${reloadKey}`}
                 title={t('artifactTabPreview')}
@@ -382,7 +347,7 @@ export const ArtifactsPanel = () => {
               onChange={(event) => editArtifactCode(event.target.value)}
               placeholder={t('artifactEditPlaceholder')}
             />
-            {/* AI 修订栏：指令 → 流式回写为新版本 */}
+            {}
             <div className={styles.aiBar}>
               <input
                 className={styles.aiInput}
@@ -434,8 +399,7 @@ export const ArtifactsPanel = () => {
           </div>
         )}
       </div>
-      {/* v9.7.5：移除底部技术信息条（Rendered in a sandbox… / 语言 · 大小）——
-          那是开发者信息，不属于最终用户体验；删除后预览区自动占满全部剩余空间。 */}
+      {}
     </aside>
   )
 }

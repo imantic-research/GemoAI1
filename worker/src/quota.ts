@@ -1,10 +1,3 @@
-// Gemo Worker — per-user daily token quota backed by D1.
-//
-// One row per (uid, UTC day). The quota is enforced twice: a pre-flight check
-// rejects requests that would blow through the remaining budget (using a cheap
-// character-density estimate of the prompt), and the authoritative counters are
-// incremented after the upstream call returns its `usage` chunk.
-
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const utcDayFor = (timestamp = Date.now()): string =>
@@ -19,14 +12,6 @@ export const secondsUntilUtcMidnight = (timestamp = Date.now()): number => {
   return Math.max(1, Math.ceil((midnight - timestamp) / 1000));
 };
 
-/**
- * v1.52.1 — idempotent schema bootstrap (mirrors migrations/0001_init.sql).
- *
- * A freshly provisioned D1 (a new deployment, a preview database) has no tables,
- * so the very first quota check used to fail with "no such table". The tables are
- * created on first use instead of requiring an out-of-band migration step; the
- * statement set stays identical to the migration file.
- */
 let schemaReady = false;
 const ensureQuotaSchema = async (db: D1Database): Promise<void> => {
   if (schemaReady) return;

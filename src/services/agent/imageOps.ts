@@ -1,22 +1,6 @@
-/**
- * Image Ops（v9.7.0 · 真实 canvas 图像操作，供 image_edit / image_analyze /
- * image_upscale / image_variation / image_export / GIF 工具使用）：
- * - 加载：data URL / http(s) URL → ImageBitmap（跨域受限时如实报错）；
- * - 变换：resize / crop / rotate / flip（canvas 2D，插值质量 high）；
- * - 滤镜：brightness / contrast / saturate / grayscale / sepia / invert / hue / blur
- *   （CSS filter 实现 —— 浏览器原生，真实像素处理）；
- * - 分析：尺寸 / 宽高比 / 主色（真实采样量化）/ 透明占比 / 格式推断；
- * - 放大：多级两步高质量重采样（如实说明：重采样放大，不是 AI 超分）；
- * - 变体：确定性的参数抖动（镜像 / 缩放裁切 / 色相 / 亮度）产出真实新图；
- * - 会话内图像注册表：image_generate 的产物登记于此，后续 image_* 工具
- *   可用 "latest" 引用（模型无需重复传 URL）。
- * 零 npm 依赖；只在浏览器执行（Node 单测不覆盖此模块）。
- */
-
 export type LoadedImage = {
   width: number
   height: number
-  /** 画到 offscreen canvas 上的源（后续所有操作从它取样） */
   source: HTMLCanvasElement
 }
 
@@ -27,7 +11,6 @@ const canvasOf = (width: number, height: number): HTMLCanvasElement => {
   return canvas
 }
 
-/** 从 URL（data: 或 http(s)）加载图片；跨域失败/坏地址如实抛错 */
 export const loadImageFromUrl = (url: string, signal?: AbortSignal): Promise<LoadedImage> =>
   new Promise((resolve, reject) => {
     if (typeof document === 'undefined') {
@@ -77,9 +60,6 @@ export const loadImageFromUrl = (url: string, signal?: AbortSignal): Promise<Loa
     image.src = url
   })
 
-
-/** v1.0.7：生成历史同时落 localStorage（仅远程 URL —— data URL 体积大，防配额爆）
- *  跨会话可复用：刷新 / 重开后 image_* 工具仍可用 "latest" / 序号 引用最近产物。 */
 const HISTORY_KEY = 'chat-demo:generated-images'
 const MAX_REMEMBERED = 12
 const HISTORY_PERSISTED = 9
@@ -112,7 +92,6 @@ const writePersistedHistory = (items: GeneratedImageRecord[]) => {
   }
 }
 
-/** 内存注册表：启动时用持久化历史回填（远程 URL），会话内新图 unshift 到最前 */
 const generatedImages: GeneratedImageRecord[] = readPersistedHistory()
 
 export const rememberGeneratedImage = (url: string, prompt = '') => {
@@ -124,15 +103,11 @@ export const rememberGeneratedImage = (url: string, prompt = '') => {
   writePersistedHistory(persistable)
 }
 
-/** 最近一次生成的图（image_* 工具缺省来源） */
 export const getLastGeneratedImage = (): GeneratedImageRecord | null =>
   generatedImages[0] ?? null
 
-/** v1.0.7：生成历史清单（最近在前；模型可向用户转述可复用条目） */
 export const listGeneratedImages = (): readonly GeneratedImageRecord[] => generatedImages
 
-/** 解析工具入参里的 source：'latest' / 'last' / 空 → 最近生成图；
- *  '1'–'99' → 历史序号（1 = 最近）；否则当 URL */
 export const resolveImageSource = async (
   source: string | undefined,
   signal?: AbortSignal
@@ -155,7 +130,6 @@ export const resolveImageSource = async (
   }
   return { image: await loadImageFromUrl(raw, signal), url: raw }
 }
-
 
 export type ImageOps = {
   resize?: { width?: number; height?: number; fit?: 'cover' | 'contain' | 'stretch' }
@@ -191,7 +165,6 @@ const filterString = (filters: NonNullable<ImageOps['filters']>): string => {
   return parts.join(' ')
 }
 
-/** 应用全部变换，产出新 canvas（真实像素操作） */
 export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElement => {
   let working = image.source
   let width = image.width
@@ -281,7 +254,6 @@ export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElem
   return working
 }
 
-
 export type ImageAnalysis = {
   width: number
   height: number
@@ -291,7 +263,6 @@ export type ImageAnalysis = {
   dominantColors: { hex: string; ratio: number }[]
 }
 
-/** 真实像素分析：尺寸 / 透明占比 / 主色（采样 + 简单桶计数） */
 export const analyzeImage = (image: LoadedImage): ImageAnalysis => {
   const ctx = image.source.getContext('2d', { willReadFrequently: true })!
   const { width, height } = image
@@ -340,9 +311,6 @@ export const analyzeImage = (image: LoadedImage): ImageAnalysis => {
   }
 }
 
-
-/** 高质量放大：逐级 ×2 重采样（最后一级到目标尺寸），平滑质量 high。
- *  如实描述：这是重采样放大，不是 AI 超分辨率 —— 不补造假细节。 */
 export const upscaleImage = (image: LoadedImage, factor: number): HTMLCanvasElement => {
   const safeFactor = clamp(factor, 1.1, 4)
   let working = image.source
@@ -368,7 +336,6 @@ export const upscaleImage = (image: LoadedImage, factor: number): HTMLCanvasElem
   return final
 }
 
-
 const hashString = (text: string): number => {
   let hash = 2166136261
   for (let i = 0; i < text.length; i += 1) {
@@ -378,7 +345,6 @@ const hashString = (text: string): number => {
   return hash >>> 0
 }
 
-/** 由 seed 决定的真实变换组合（镜像 / 裁切缩放 / 色相 / 亮度 / 饱和度） */
 export const varyImage = (image: LoadedImage, seed: string): HTMLCanvasElement => {
   const h = hashString(seed || String(Date.now()))
   return applyImageOps(image, {
@@ -401,7 +367,6 @@ export const varyImage = (image: LoadedImage, seed: string): HTMLCanvasElement =
     },
   })
 }
-
 
 export type ImageExportFormat = 'png' | 'jpeg' | 'webp'
 

@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.22.4 E2E — LIVE MiMo provider, real user flow, real image understanding.
- *
- * Proves with evidence (no mocks for the provider):
- *   E1  Production dist boots with zero page errors.
- *   E2  Sidebar restored: Plugins (Waypoints icon) + My Gemo nav buttons present
- *       in the sidebar body; mode dropdown no longer contains them.
- *   E3  Mode pill (Gemo Chat ▾) at the sidebar top; dropdown opens below the pill
- *       (anchored, measured bounding box) and shows Chat/Work rows only.
- *   E4  + button opens the Tools Popover precisely above the + button
- *       (bounding-box assertion; popover is a portal on body, clamped in viewport).
- *   E5  REAL IMAGE UNDERSTANDING: attach a real PNG via the composer file input,
- *       send "What is in this image?", the live MiMo model answers with content
- *       that only an image-seeing model could produce (asserts on image facts).
- *   E6  Popover precision hardening: floating layers are visibility:hidden until
- *       positioned (no first-paint flash at the body's static corner).
- *
- * Run: npm run build && node scripts/e2e-v1224-mimo-live.mjs
- * Requires network access to https://token-plan-sgp.xiaomimimo.com
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -217,10 +197,6 @@ if (plusVisible) {
   await sleep(250)
 }
 
-// ---------- E5: REAL image understanding through the live MiMo provider ----------
-// v1.24.1: بيئة المؤلف كانت تعتمد على ملف مرفوع ثابت — الآن اللقطة تُلتقط من
-// التطبيق الحي نفسه (محتوى حقيقي لا يعرفه الموديل إلا برؤيته فعلاً)، وعند فشل
-// الالتقاط يُعلَّم E5 فاشلًا صادقًا بدل انهيار السكربت كله.
 const IMAGE_PATH = resolve(OUT, 'app-shot.png')
 try {
   await page.screenshot({ path: IMAGE_PATH, fullPage: false })

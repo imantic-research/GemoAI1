@@ -17,21 +17,8 @@ import { Tooltip } from '../base/Tooltip.js'
 import { PluginsNavIcon } from './Sider.js'
 import styles from './Sider.module.css'
 
-/** 应用图标（与 PWA / AlphaWelcome 同源资产 —— 不新增图形） */
 const RAIL_LOGO_SRC = new URL('../../assets/appicon-64.png', import.meta.url).href
 
-/**
- * 收起态图标轨（v1.22.5 用户规格 «السايد بار لما يتسكر يصير مثل الصورة»）：
- * 窄轨图标导航 —— 参考图形状：顶部品牌 logo，中部圆形图标堆栈，底部头像/设置。
- *
- * 与旧版（两枚悬浮胶囊）的差异：
- *  - 一条真实的垂直图标轨，占据侧栏收起后的 66px 宽度，不再是浮在内容上的胶囊组；
- *  - 图标 100% 沿用项目既有图形（展开侧栏 / 底部导航同一族）——面板收起键、
- *    新对话、Plugins（Waypoints）、My Gemo（星芒化身）、通知（含未读徽标）、
- *    底部头像（点击开设置）——绝无自造图标；
- *  - 当前页面对应图标以实心圆底高亮（参考图首枚图标的圆形底样式）；
- *  - 每枚图标带 Tooltip；按压有轻微回弹；未读徽标与展开态同一视觉语言。
- */
 export const CollapsedSider = () => {
   const t = useTranslate()
   const page = usePageNav((state) => state.page)
@@ -52,7 +39,7 @@ export const CollapsedSider = () => {
   const accountPhoto = authUser?.photoURL || localAvatar
   return (
     <nav className={clsx(styles.rail, 'collapsed-enter')} aria-label={t('navMain')}>
-      {/* 顶部品牌 logo（参考图首位的 Q 形标 —— 项目用自家应用图标，点击回会话页） */}
+      {}
       <button
         type="button"
         className={styles.railLogo}
@@ -108,7 +95,7 @@ export const CollapsedSider = () => {
           </button>
         </Tooltip>
       </div>
-      {/* v1.40.0 底部：登录态头像 → 账户菜单；未登录 → Sign in 打开登录卡 */}
+      {}
       <div className={styles.railBottom}>
         {authStatus === 'signedIn' ? (
           <>
@@ -129,7 +116,7 @@ export const CollapsedSider = () => {
                 )}
               </button>
             </Tooltip>
-            {/* v1.42.0：只在收起态挂载 —— 恰好一个实例 */}
+            {}
             {siderCollapsed ? (
               <AccountMenu open={accountOpen} onOpenChange={setAccountOpen} anchorRef={accountAnchor} />
             ) : null}

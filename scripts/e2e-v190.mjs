@@ -1,28 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.9.0 E2E (Playwright direct, production dist + mock provider).
- *
- * S  btn-shine «تشتغل مده بعدين تاقف» root fix:
- *    S1 travel is width-adaptive (--shine-travel ≈ element width, not fixed 180px);
- *    S2 keyframes have NO 60%-hold (exactly 2 keyframes — the hold WAS the stop);
- *    S3 sweep keeps playing through a full cycle and beyond (running, advancing);
- *    S4 SELF-HEAL: anim.cancel() → 3.2s later a running shine animation exists again.
- * Q  Claude-style ask-user card:
- *    Q1 radiogroup rows render with keyboard hints;
- *    Q2 digit-key 1..N selects options (Claude behavior), Enter-free flow;
- *    Q3 submit sends the composed answer and the card collapses to the summary;
- *    Q4 screenshots light + dark.
- * A  Exit-then-return auto-resume («حتى إذا خرجت تبقى تشتغل»):
- *    A1 agent run killed mid-run (page closed during tool loop) → reopen session →
- *       toast «Picking up where your work stopped…» + a NEW streaming reply appears
- *       (checkpoint resume, no duplicate user bubble);
- *    A2 chat answer killed mid-stream → return → continueReply appends from the
- *       persisted prefix (the partial text survives and continues).
- * H  v1.8.0 regressions: first-frame shine status title; agent «Continuing after
- *    the last step»; final settles; zero pageerrors.
- *
- * Run: node scripts/e2e-v190.mjs
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -125,23 +101,19 @@ const mockApp = http.createServer((req, res) => {
       }
       const lastUser = (parsed.messages ?? []).filter((m) => m.role === 'user').at(-1)?.content ?? ''
       const lastUserText = typeof lastUser === 'string' ? lastUser : JSON.stringify(lastUser)
-      // A2 续写请求：最后一条是 assistant 前缀（prefill）→ 追加尾段
       const tail = (parsed.messages ?? []).at(-1)
       if (tail?.role === 'assistant' && typeof tail.content === 'string' && tail.content.includes('الجزء الأول')) {
         await sendSSE(res, [{ role: 'assistant', content: ' والجزء الثاني اكتمل بعد العودة.' }], undefined, 40, 250)
         return
       }
-      // A1 恢复请求：恢复指令注入的用户消息 → 快速给出最终答案
       if (lastUserText.includes('Task resumed from the last checkpoint')) {
         await sendSSE(res, [{ role: 'assistant', content: 'اكتملت المهمة بعد الاستئناف: النتيجة 144.' }], undefined, 30, 200)
         return
       }
-      // Q 问询卡：返回 gemo-interactive 代码块（快流）
       if (lastUserText.includes('اسألني عن الأسلوب')) {
         await sendSSE(res, [{ role: 'assistant', content: `قبل أن أبدأ، اختر:\n\n${INTERACTIVE_CARD}` }], undefined, 30, 250)
         return
       }
-      // A2 可挂起的聊天流（第一段后无限延迟，模拟「中途退出」）
       if (lastUserText.includes('جملة طويلة')) {
         if (holdChatStream) {
           res.writeHead(200, { 'content-type': 'text/event-stream', ...CORS })
@@ -156,18 +128,14 @@ const mockApp = http.createServer((req, res) => {
         await sendSSE(res, [{ role: 'assistant', content: 'الجزء الأول والجزء الثاني اكتمل بعد العودة.' }], undefined, 30, 200)
         return
       }
-      // Agent：第 1 轮 run_js（带暂停窗供 A1 杀页）→ 工具结果轮 → 最终答案
-      // Agent 第 2 轮（工具结果轮）：8s 慢响应 —— A1 必须在「运行中」被杀
       if ((parsed.messages ?? []).some((m) => m.role === 'tool')) {
         await sendSSE(res, [{ role: 'assistant', content: 'اكتملت المهمة بعد الاستئناف: النتيجة 144.' }], undefined, 20, 8000)
         return
       }
-      // Agent 第 1 轮：run_js 工具调用（快 —— A1 有窗口在工具轮进行中杀页）
       if (lastUserText.includes('احسب فيبوناتشي')) {
         await sendSSE(res, [{ role: 'assistant', content: null, ...toolCall('call_run_1', 'run_js', { code: 'console.log([0,1,1,2,3,5,8,13,21,34,55,89,144].at(-1))' }) }], undefined, 0, 600)
         return
       }
-      // 默认：慢速思考流 → 正文（S 首帧 shine 断言需要 ≥8s 骨架窗口）
       const deltas = [
         { reasoning_content: 'أحلل السؤال أولاً. ' },
         { reasoning_content: 'أتحقق من المعطيات. ' },
@@ -199,8 +167,6 @@ const staticApp = http.createServer((req, res) => {
 const pageErrors = []
 const consoleErrors = []
 
-/** 共享 context：A1/A2 的「关页再回来」必须落在同一 localStorage/IndexedDB 上 ——
- *  browser.newPage() 每次都会新建隔离 context，这里显式共享一个。 */
 let sharedContext = null
 const newPage = async (browser) => {
   if (!sharedContext) {
@@ -247,7 +213,6 @@ const run = async () => {
   await new Promise((r) => staticApp.listen(APP_PORT, r))
   const browser = await chromium.launch()
 
-  // ============ S + H：首帧 shine / 连续扫光 / 自愈 ============
   {
     const page = await newPage(browser)
     await seedProvider(page)
@@ -274,7 +239,6 @@ const run = async () => {
       `S2 keyframes have NO 60% hold (offsets=${JSON.stringify(probe1?.keyframes)}) — the stop is removed`)
     ok(probe1?.playState === 'running', 'S2b shine animation running')
 
-    // S3：连续扫光跨越完整周期（3.4s 内采样播放状态，全部 running 且时间推进）
     const continuity = await page.evaluate(async () => {
       const samples = []
       for (let i = 0; i < 12; i += 1) {
@@ -293,7 +257,6 @@ const run = async () => {
     ok(allRunning, 'S3 sweep stays RUNNING across a full 3.4s cycle (12 samples @300ms)')
     ok(timesAdvance, 'S3b animation clock advances at every sample (no frozen window)')
 
-    // S4：自愈 —— 强制取消后，看门狗把扫光救回来
     const healed = await page.evaluate(async () => {
       const el = document.querySelector('[class*="shine"]')
       if (!el) {
@@ -311,7 +274,6 @@ const run = async () => {
     })
     ok(healed, 'S4 SELF-HEAL: canceled animation revived by the watchdog within 3.4s')
 
-    // H 首帧标题 + 收尾
     const shineText = await page.locator('[class*="shine"]').first().innerText().catch(() => '')
     ok(shineText.length > 0, `H1 first-frame status title renders («${shineText}»)`)
     await page.waitForFunction(() => document.body.innerText.includes('الجواب النهائي جاهز.'), { timeout: 30000 })
@@ -320,7 +282,6 @@ const run = async () => {
     await page.close()
   }
 
-  // ============ Q：Claude 问询卡 ============
   {
     const page = await newPage(browser)
     await seedProvider(page)
@@ -346,7 +307,6 @@ const run = async () => {
     ok(q1.hints.join(',') === '1,2,3', `Q1b keyboard hints 1..N visible (${q1.hints.join(',')})`)
     ok(q1.hasCustom && q1.hasSubmit, 'Q1c custom «Other» row + submit action render')
 
-    // Q2：数字键直达（Claude 行为）—— 焦点先离开输入框（守卫不劫持编辑器），按 2 选中第二个选项
     await page.evaluate(() => (document.activeElement instanceof HTMLElement) && document.activeElement.blur())
     await page.keyboard.press('2')
     await page.waitForTimeout(250)
@@ -357,12 +317,10 @@ const run = async () => {
     ok(q2.join(',') === 'false,true,false', `Q2 digit key 2 selects option 2 (checked=${q2.join(',')})`)
     await page.keyboard.press('1')
     await page.waitForTimeout(250)
-    // Q3：主按钮提交 → 卡片折叠为已答摘要，答案进入输入框并发送
     await page.locator('[data-testid="interactive-choice"] button:not([role])').first().click()
     await page.waitForSelector('[data-testid="interactive-answered"]', { timeout: 8000 })
     const q3 = await page.evaluate(() => document.querySelector('[data-testid="interactive-answered"]')?.textContent ?? '')
     ok(q3.includes('سريع ومباشر'), `Q3 submit → Smart Card Dismissal summary («${q3.trim().slice(0, 40)}…»)`)
-    // 提交把合成答案发进了会话（用户气泡出现）且触发新一轮回答
     await page.waitForFunction(() => document.body.innerText.includes('اكتملت المهمة بعد الاستئناف') || document.body.innerText.includes('الجواب النهائي جاهز.'), { timeout: 20000 })
       .then(() => console.log('PASS  Q3b composed answer sent and replied'))
       .catch(() => ok(false, 'Q3b composed answer sent and replied'))
@@ -370,7 +328,6 @@ const run = async () => {
     await page.close()
   }
 
-  // ============ A1：智能体任务「中途退出 → 回来自动续跑」 ============
   {
     const page = await newPage(browser)
     await seedProvider(page)
@@ -384,10 +341,8 @@ const run = async () => {
     const box = page.locator('textarea').first()
     await box.fill('احسب فيبوناتشي 12 وتحقق من النتائج')
     await box.press('Enter')
-    // 等工具调用发起，再等到第 2 轮请求在途（响应被 mock 拖住 8s）→ 杀页时任务真的在跑
     await page.waitForFunction(() => document.body.innerText.includes('Run JS') || document.body.innerText.includes('Executing'), { timeout: 15000 }).catch(() => { })
     await page.waitForTimeout(2500)
-    // 模拟用户中途退出：先触发可见性隐藏（pagehide flush 落盘检查点），再关页
     await page.evaluate(() => {
       document.dispatchEvent(new Event('visibilitychange'))
       window.dispatchEvent(new Event('pagehide'))
@@ -396,16 +351,12 @@ const run = async () => {
     await page.close()
     holdChatStream = true
 
-    // 重新打开应用，回到该会话
     const page2 = await newPage(browser)
     await page2.goto(APP, { waitUntil: 'domcontentloaded' })
     await page2.waitForTimeout(1800)
-    // A1 会话在工具轮中途被杀 —— 标题请求从未发出，侧栏显示 untitled；
-    // 中断会话就是列表最新项（updatedAt 降序第一行）。Chat history 默认展开，勿点 toggle。
     const sessionItem = page2.locator('[class*="list"] [class*="item"]').first()
     await sessionItem.click({ timeout: 10000 })
     await page2.waitForTimeout(600)
-    // 自动续跑：toast 出现 + 新流开始（工具轮恢复请求已发出）
     const toastSeen = await page2
       .waitForFunction(() => document.body.innerText.includes('Picking up where your work stopped'), { timeout: 6000 })
       .then(() => true)
@@ -425,7 +376,6 @@ const run = async () => {
     await page2.close()
   }
 
-  // ============ A2：普通回答「中途退出 → 回来从前缀续写」 ============
   {
     holdChatStream = true
     holdChatResolve = null
@@ -436,7 +386,6 @@ const run = async () => {
     await box.press('Enter')
     await page.waitForFunction(() => document.body.innerText.includes('الجزء الأول'), { timeout: 15000 })
     console.log('PASS  A2 partial answer received («الجزء الأول»)')
-    // 中途退出
     await page.evaluate(() => {
       document.dispatchEvent(new Event('visibilitychange'))
       window.dispatchEvent(new Event('pagehide'))

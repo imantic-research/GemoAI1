@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.57.0 — عقد نتيجة الأداة الموحّد v2：{ok, summary, artifact, ms, tokens}
- *
- * يضمن أن *كل* أداة معلنة في TOOL_SPECS (builtin + plugin + mcp + subagent delegate)
- * تمر بنفس المظروف عبر القمع الوحيد في stream.ts:
- *   toUnifiedResult → serializeForModel → سطر JSON واحد {ok, summary, artifact, ms, tokens}
- *
- * الفحوصات:
- *   1. كل اسم أداة من TOOL_SPECS ينتج مظروفًا صالحًا (نجاح وفشل) عبر المسار الحقيقي.
- *   2. القمع الوحيد في stream.ts ما زال يستخدم capToolOutput + serializeForModel
- *      (لا مسار جانبي يخرج عن العقد).
- *   3. أزمنة التنفيذ الحقيقية (durationMs) تدخل المظروف (ms)، والحقل tokens يُقاس
- *      بنفس وحدة تقريب المحرك.
- *   4. artifact يلتقط الملف المُسلَّم، وcapToolOutput يظل خط الأمان الأخير.
- *
- * تشغيل: node scripts/test-v157-tool-contract.mjs
- */
 import { readFileSync } from 'node:fs'
 import { buildAndGet } from './unit-build.mjs'
 
@@ -31,8 +14,6 @@ globalThis.localStorage ??= {
     this.store.delete(key)
   },
 }
-// scripts/unit-build.mjs 转译链里有 ambient 声明的 __API_ORIGIN__（api/client.ts 依赖）——
-// Node 直跑必须前置注入（与 test-tools.mjs 同一 shim 约定）。
 globalThis.__API_ORIGIN__ ??= 'https://api.deepseek.com'
 
 let passed = 0

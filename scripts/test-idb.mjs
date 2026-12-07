@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — IdbAdapter Store Gate（بوابة التخزين الأساسي + إثبات التوصيل）:
- *  1) عقود المحولات الثلاثة على IdbLike مزيف (خريطة داخلية): قراءة/كتابة/فساد/فراغ.
- *  2) الترحيل legacy→idb: العدد والصيغة وبقاء المصدر مقروءًا للتراجع.
- *  3) الدمج بالمعرّف عند الترطيب: الأحدث فوزًا / الأساس بالتساوي / pinned يفوز.
- *  4) محاكاة تسلسل الإقلاع الكامل (هجرة → دمج مع كتابات لاحقة → ترسيخ) بقطع
- *     store.ts النقية نفسها.
- *  5) إثبات التوصيل في مصادر الإنتاج (النقاط الخمس + v12 + الكتابة عبرية + المرآة).
- * 运行：node scripts/test-idb.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -89,7 +79,6 @@ const entry = (id, lastUsedAt, extra = {}) => ({
   check('I5 corrupted bank → null (safe)', (await adapter.load()) === null)
 }
 
-// ============ 2) المحول القائم — توافق بايت ببايت مع صيغة v1.17 ============
 {
   const shim = globalThis.localStorage
   shim.store.clear()

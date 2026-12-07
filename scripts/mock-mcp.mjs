@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * mock-mcp.mjs（v1.18.0 · خادم MCP وهمي للاختبارات — بنمط mock-provider.mjs القائم）:
- * JSON-RPC 2.0 فوق HTTP: initialize → notifications/initialized → tools/list
- * → tools/call. خادمان نمطيان: أدوات عامة (public) وأدوات بصلاحية صريحة (ask).
- * يُشغل كخادم حقيقي: node scripts/mock-mcp.mjs [port] — والمعالج createMcpHandler
- * مُصدَّر للاختبار داخل العملية بلا شبكة (نفس المنطق بالضبط).
- */
 
 import { createServer } from 'node:http'
 
@@ -30,10 +23,6 @@ export const MOCK_TOOLS = [
   },
 ]
 
-/**
- * معالج JSON-RPC الحتمي — نفس المسار الذي يخدمه HTTP في التشغيل الحقيقي،
- * ومستهلك مباشرة في test-tools2 بلا شبكة.
- */
 export const createMcpHandler = (opts = {}) => {
   const initialized = new Set()
   const calls = []

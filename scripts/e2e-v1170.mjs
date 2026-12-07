@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.17.0 E2E（Playwright · production dist + mock provider）：
- * 用户规格的验收场景，全部跑在真实应用上：
- *  I  Identity：记忆库注入身份事实 → «من أنا؟» 的真实检索管线（mock 校验
- *     USER AND PROJECT CONTEXT FACTS 已随请求注入）并回显事实。
- *  L  Leak guard：mock 故意回复带「من المعلومات المخزّنة عندي من محادثاتنا
- *     السابقة」→ 渲染出的正文必须剥除机制话语、保留事实本体（确定性筛查）。
- *  P  Perf：seed 一个 300 条消息的真实 IndexedDB 会话 → 打开后只挂载窗口切片
- *     （≤65 个 DOM 子树），滚动到顶触发扩窗（>65），并记录打开耗时。
- *  H  全程零 page error。
- *
- * Run: npm run build && node scripts/e2e-v1170.mjs
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -51,7 +38,6 @@ const sendSSE = async (res, deltas, initialDelay = 150) => {
   res.end()
 }
 
-// ---------- mock provider：按请求内容确定性回放 ----------
 const mockApp = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
   if (req.url === '/v1/models') {
@@ -68,7 +54,6 @@ const mockApp = http.createServer((req, res) => {
       const systemText = messages.filter((m) => m.role === 'system').map((m) => m.content ?? '').join('\n')
       const lastUser = [...messages].reverse().find((m) => m.role === 'user')
       const userText = typeof lastUser?.content === 'string' ? lastUser.content : ''
-      // I：身份问题必须携带注入的记忆事实（检索管线真实性校验）
       if (userText.includes('من أنا')) {
         const factLine = systemText.split('\n').find((line) => line.includes('أنت مالك Imantic Research'))
         if (factLine) {
@@ -76,7 +61,6 @@ const mockApp = http.createServer((req, res) => {
         }
         return sendSSE(res, [{ role: 'assistant', content: '' }, { content: 'I do not have that information.' }])
       }
-      // L：故意带机制话语的回复 → 客户端筛查必须剥除
       if (userText.includes('LEAKTEST')) {
         return sendSSE(res, [
           { role: 'assistant', content: '' },
@@ -92,7 +76,6 @@ const mockApp = http.createServer((req, res) => {
   res.end()
 })
 
-// ---------- 静态服务（dist） ----------
 const staticApp = http.createServer((req, res) => {
   const urlPath = (req.url ?? '/').split('?')[0]
   let filePath = resolve(distDir, `.${urlPath}`)
@@ -112,7 +95,6 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
 const pageErrors = []
 page.on('pageerror', (error) => pageErrors.push(String(error)))
 
-// ---------- seed：provider + 记忆库 + 300 条消息会话（IndexedDB 直写） ----------
 await page.goto(APP, { waitUntil: 'domcontentloaded' })
 await page.evaluate((port) => {
   const mockModels = [{
@@ -127,14 +109,12 @@ await page.evaluate((port) => {
   localStorage.setItem('chat-demo:active-provider', 'p1')
   localStorage.setItem('chat-demo:locale', 'en')
   localStorage.setItem('chat-demo:alpha-welcome-1', 'seen')
-  // 身份记忆（真实事故语料）
   localStorage.setItem('gemocode:memory-bank', JSON.stringify([
     { id: 'mem_seed_identity', content: 'أنت مالك Imantic Research ومطور منتج Gemo', category: 'preference', layer: 'procedural', createdAt: Date.now(), lastUsedAt: Date.now(), useCount: 0, baseScore: 0.9, source: 'user', pinned: true },
   ]))
   localStorage.setItem('gemocode:agent-engine', JSON.stringify({ memoryEnabled: true, traceDisplay: 'full' }))
 }, MOCK_PORT)
 
-// 300 条消息的会话直写 IndexedDB（真实 db.ts schema，version 11）
 await page.evaluate(async () => {
   const now = Date.now()
   const messages = []
@@ -172,13 +152,11 @@ await page.evaluate(async () => {
 await page.reload({ waitUntil: 'domcontentloaded' })
 await page.waitForTimeout(2500)
 
-// ---------- I. Identity（真实检索管线） ----------
 {
   const composer = page.locator('textarea, [contenteditable="true"]').first()
   await composer.fill('من أنا؟')
   const t0 = Date.now()
   await composer.press('Enter')
-  // 首字时延：等待回答文本出现
   await page.waitForFunction(() => document.body.innerText.includes('أنت مالك Imantic Research'), null, { timeout: 15000 })
   const firstMs = Date.now() - t0
   const body = await page.evaluate(() => document.body.innerText)
@@ -187,7 +165,6 @@ await page.waitForTimeout(2500)
   console.log(`[perf] identity turn: first-fact visible in ${firstMs} ms (mock, in-process)`)
 }
 
-// ---------- L. Leak guard（筛查通道真实生效） ----------
 {
   const composer = page.locator('textarea, [contenteditable="true"]').first()
   await composer.fill('LEAKTEST please')
@@ -200,7 +177,6 @@ await page.waitForTimeout(2500)
   await page.screenshot({ path: resolve(OUT, 'leak-guard.png'), fullPage: false })
 }
 
-// ---------- P. Perf（300 条会话窗口挂载 + 扩窗） ----------
 {
   const openT0 = Date.now()
   const sessionItem = page.getByText('PERF-300', { exact: true }).first()
@@ -210,7 +186,6 @@ await page.waitForTimeout(2500)
   const mounted = await page.evaluate(() => document.querySelectorAll('[data-message-column] > *').length)
   ok(mounted > 0 && mounted <= 65, `P1 300 条消息只挂载窗口切片（mounted=${mounted} ≤ 65）`)
   console.log(`[perf] PERF-300 session open: ${openMs} ms`)
-  // 滚到顶 → 哨兵扩窗
   await page.evaluate(() => { const el = document.querySelector('[class*="scroll"]'); if (el) el.scrollTop = 0 })
   await page.waitForTimeout(1200)
   const expanded = await page.evaluate(() => document.querySelectorAll('[data-message-column] > *').length)

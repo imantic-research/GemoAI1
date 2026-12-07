@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — الذاكرة فوقية（Super Memory v2）单元测试：
- * المحولات (توافق بايت ببايت مع البنك القائم + ترحيل بلا فقد) · المتجهات
- * (hash حتمي + cosine + كاش + تراجع صادق للمزود الخارجي) · الرسم المعرفي
- * (عقد/حواف/استرجاع علاقات) · كشف التناقض (نفي/قيمة/انقلاب تفضيل + supersedes
- * بلا حذف) · التصدير/الاستيراد الصارم · توسيع store.ts (طبقات v1.18 + حقول فوقية).
- * 运行：node scripts/test-memory2.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
@@ -100,7 +92,6 @@ const entry = (id, content, category = 'decision', extra = {}) => ({
   const after = await legacy.load()
   check('ترحيل: المصدر يبقى مقروءًا (مسار التراجع)', after !== null && after.entries.length === 1)
 
-  // حقول v1.18 تمر عبر المحول بلا فقد
   const enriched = entry('m2', 'قرار: اعتماد PostgreSQL للمنصة', 'decision', { reason: 'قابليته للأعمدة الجغرافية', layerV18: 'project', relationIds: ['kg_postgresql'] })
   await mem.save({ format: 'v1.18-idb', entries: [enriched] })
   const back = (await mem.load()).entries[0]
@@ -251,7 +242,6 @@ const entry = (id, content, category = 'decision', extra = {}) => ({
   check('IO: التحذيرات تحدث المرفوض والمكرر', mixed.warnings.length === 2)
 }
 
-// ============ 6. توسيع store.ts (طبقات v1.18 + حقول فوقية) ============
 {
   const { MEMORY_LAYERS_V18, resolveLayer } = ms
   check('store: الطبقات السبع معلنة', MEMORY_LAYERS_V18.length === 7 && MEMORY_LAYERS_V18.includes('project') && MEMORY_LAYERS_V18.includes('relational') && MEMORY_LAYERS_V18.includes('skill'))
@@ -259,12 +249,10 @@ const entry = (id, content, category = 'decision', extra = {}) => ({
   check('store: resolveLayer بلا override يتبع التصنيف القائم', resolveLayer({ category: 'decision' }) === 'semantic')
   check('store: override الصريح يفوز (طبقة v1.18)', resolveLayer({ category: 'decision', layer: 'project' }) === 'project')
 
-  // الإدخال الموسع يمر عبر addMemory الفعلي (compat كامل مع البنك — توقيع موضعي كما في v1.17)
   ms.clearAllMemory()
   const res = ms.addMemory('قرار مشروعنا: اختيار SQLite للنموذج الأولي', 'decision', { source: 'user' })
   const stored = ms.useMemoryBank.getState().entries[0]
   check('store: إضافة فعلية تعمل بعد التوسيع', res === 'added' && stored !== undefined)
-  // الإدخال v1.18 بحقول فوقية يُقرأ ويُدور بلا فقد
   stored.reason = 'قرار المرحلة الأولى'
   stored.layerV18 = 'project'
   stored.supersededBy = undefined

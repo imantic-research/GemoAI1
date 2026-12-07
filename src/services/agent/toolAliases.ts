@@ -1,17 +1,3 @@
-/**
- * v1.24.3（tool unification · توحيد الأدوات بلا تضارب）: طبقة المرادفات الكنونية.
- *
- * كل النماذج (لا MiMo وحدها) تخترع أسماء أدوات عامة شائعة — list_directory /
- * read_file / save_file / run_python… — والمسجل يستخدم أسماء خاصة
- * (list_project_files / read_project_file / write_file / python_run…).
- * المعالجة القديمة ترفض الاسم المخترع بجولة كاملة («Unknown tool») ويعيد
- * النموذج المحاولة — أحيانًا تصل أصلًا كما في لقطة الإنتاج (list_directory).
- * الجذر: خريطة مرادفات واحدة تُحل قبل كل نقطة فحص (isKnownTool / specSchema /
- * executeAgentTool) — الاسم الشائع المخترع ينفّذ فورًا الأداة الكنونية الصحيحة.
- * لا تضارب بالبناء: كل مفتاح هنا مُتحقَّق منه بفحص وحدات أنه ليس اسم أداة حقيقية
- * ولا اسم مرادف آخر، والأسماء الكنونية تمر كما هي دون أي تحويل.
- */
-
 /** المرادف → الاسم الكنوني الحقيقي في المسجل */
 export const TOOL_ALIASES: Readonly<Record<string, string>> = {
   list_directory: 'list_project_files',
@@ -59,10 +45,6 @@ export const TOOL_ALIASES: Readonly<Record<string, string>> = {
   inspect_zip: 'zip_inspect',
 }
 
-/**
- * الحل الكنوني لاسم أداة: الاسم الحقيقي يمر كما هو (لا يُلمس)، المرادف المعروف
- * يتحول إلى الكنوني، وما عدا ذلك يُعاد كما ورد ليقرر الفاحص الأصلي.
- */
 export const resolveToolName = (name: string): string => {
   const trimmed = name.trim()
   return TOOL_ALIASES[trimmed] ?? trimmed

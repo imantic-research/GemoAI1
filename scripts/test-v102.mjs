@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.0.2 — 模式锁定 / 计划语义 / 时间线修复 分阶段单元测试（Node）：
- *
- * 阶段 1 · 引擎路由矩阵（engineRouting，运行时）：
- *   - Chat 会话永远是 chat（含强任务措辞 / 附件 / 长文本 —— 绝不自动切 Agent）
- *   - Agent 会话永远是 agent
- *   - 旧 'auto' 数据按 chat 处理（不猜意图）
- *   - 手打 @agent / @tools / @3d = 用户显式动作 → 该轮 agent（chat 会话不被改写）
- *   - @plan 不再触发智能体（计划是管线修饰，不是引擎开关）
- *
- * 阶段 2 · 计划语义（源码级）：
- *   - 所有计划一律待批准（无自动 approve）
- *   - planWanted 只由 request.plan 决定（Agent 会话不再隐式规划）
- *
- * 阶段 3 · 时间线修复（源码级）：
- *   - 退化轮（无工具执行）不再独立成 Round
- *   - Round 元信息可读化（tools/stages/time 本地化）
- *   - 循环检测的 Error Recovery 阶段收尾落定（不再永远 active）
- *   - finally 安全网：任何残留 active 阶段按回复状态收尾
- *   - 运行中的行是流动动画（不是静态蓝）
- *   - Round 头箭头有底色圆（轨道线不再穿人）
- *   - 顶层条目之间有呼吸间距
- *
- * 运行：node scripts/test-v102.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,7 +21,6 @@ globalThis.localStorage ??= {
 }
 globalThis.__API_ORIGIN__ ??= 'https://api.deepseek.com'
 
-// engineRouting 不在 unit-build 的默认清单里 —— 单独补编译进同一目录
 import { build } from './unit-build.mjs'
 await build()
 import { execFileSync } from 'node:child_process'
@@ -71,11 +45,9 @@ const check = (name, ok, detail = '') => {
   }
 }
 
-// ============ 阶段 1 · 引擎路由矩阵（运行时） ============
 {
   const hints = { files: 1, deepResearch: false, projectPicked: true }
   const cases = [
-    // [名称, sessionMode, override, text, 期望]
     ['Chat 会话 + 强任务措辞（阿语“帮我做个文件”）→ 仍是 chat', 'chat', 'auto', 'ممكن اعمل لي ملف لي كارد ترحيب مثل هذه', 'chat'],
     ['Chat 会话 + 英文 build 指令 → 仍是 chat', 'chat', 'auto', 'build me a website with a dashboard and a game', 'chat'],
     ['Chat 会话 + 附件 + 长文本 → 仍是 chat', 'chat', 'auto', 'x'.repeat(500), 'chat'],
@@ -93,13 +65,11 @@ const check = (name, ok, detail = '') => {
     const got = resolveEngineForTurn(mode, override, text, hints)
     check(name, got === expected, `got ${got}, want ${expected}`)
   }
-  // 旧 Smart Routing 的意图猜测必须整体消失
   const routing = src('src/services/chat/engineRouting.ts')
   check('Smart Routing 意图打分已整体移除（detectAgentIntent 不存在）', !routing.includes('detectAgentIntent'))
   check('会话 mode 不再被引擎改写（streamReply 无 auto-upgrade）', !src('src/services/chat/store.ts').includes("mode: 'agent' })\n    persist(sessionId)"))
 }
 
-// ============ 阶段 2 · 计划语义 ============
 {
   const storeSrc = src('src/services/chat/store.ts')
   const draftsSrc = src('src/services/chat/drafts.ts')
@@ -114,7 +84,6 @@ const check = (name, ok, detail = '') => {
   check('Agent 按钮关回 chat（不是 auto）', chatInputSrc.includes("setSessionEngineMode(sessionId, next ? 'agent' : 'chat')"))
 }
 
-// ============ 阶段 3 · 时间线修复 ============
 {
   const cardsSrc = src('src/components/agent/AgentCards.tsx')
   const cssSrc = src('src/components/agent/AgentCards.module.css')

@@ -1,11 +1,3 @@
-/**
- * Tool-call 聚合器（纯函数，可 Node 测试）。
- *
- * 把 OpenAI 兼容流里的 tool_calls 增量聚合成稳定的 AgentToolCall[]。
- * 支持：缺失 index、晚到的 id/name、参数分片、并行调用、重复元数据、
- * 乱序到达（在可恢复范围内）。
- */
-
 export type ToolCallDelta = {
   index?: number
   id?: string
@@ -22,7 +14,6 @@ export type AggregatedToolCall = {
 export type AggregationState = {
   /** slot -> call */
   slots: Map<number, AggregatedToolCall>
-  /** 创建顺序，用于 tie-break */
   order: number[]
 }
 
@@ -86,7 +77,6 @@ export const finalizeToolCalls = (state: AggregationState): AggregatedToolCall[]
     .map(([, call]) => ({ ...call }))
 }
 
-/** 校验：name 非空 且 arguments 为合法 JSON（或空串） */
 export const isValidToolCall = (call: AggregatedToolCall, knownTools?: Set<string>): boolean => {
   if (!call.name || call.name.trim() === '') {
     return false
@@ -105,7 +95,6 @@ export const isValidToolCall = (call: AggregatedToolCall, knownTools?: Set<strin
   }
 }
 
-/** 去重：按 id 去重，保留第一次出现的参数 */
 export const dedupeToolCalls = (calls: AggregatedToolCall[]): AggregatedToolCall[] => {
   const seen = new Set<string>()
   const result: AggregatedToolCall[] = []

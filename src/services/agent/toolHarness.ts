@@ -1,12 +1,3 @@
-/**
- * Tool Harness（v1.18.0 · حزام اختبار الأدوات الديناميكية）:
- * كل أداة مبنية أو قادمة من MCP لا تُفعّل قبل اجتياز هذا الحزام — حالات ذهبية
- * (دخل → مخرج متوقع)، مهلة، وفحوص هروب من الصندوق الرملي تفشل بالغلق (fail-closed).
- *
- * فحوص الهروب (المخاطر 5): محاولة fetch/eval/import شبكي أو تجاوز المهلة داخل
- * المنفذ = رفض تفعيل نهائي — الأمان على العُرضة المتفائلة أبدًا.
- */
-
 import { runWithTimeoutFence } from '../chat/store/toolFence.js'
 
 export type DynamicToolShape = {
@@ -81,10 +72,6 @@ const dynamicProbes = async (tool: DynamicToolShape, timeoutMs: number): Promise
   return failed
 }
 
-/**
- * تشغيل الحزام الكامل: ثابت → سلوكي → حالات ذهبية. activated=true فقط إذا صفر
- * فشل في الجميع. أي فشل هروب = رفض نهائي (لا تفعيل حتى لو نجحت الحالات).
- */
 export const runToolHarness = async (
   tool: DynamicToolShape,
   cases: readonly HarnessCase[],

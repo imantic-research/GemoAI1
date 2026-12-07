@@ -5,17 +5,6 @@ import { estimateTextTokens } from '../agent/tokenEstimate.js'
 import { normalizeOutgoingText } from './textNormalize.js'
 import * as db from './db.js'
 
-/**
- * 会话历史 → OpenAI 兼容请求的转换：
- * - 图片附件以 base64 data URL 内联（vision 模型）；本地没有原件或模型不支持图片时跳过；
- * - v9.7.5 文本附件修复：html / css / js / json / md / txt 等文本文件此前被静默丢弃
- *   （普通对话里模型完全看不到用户发的文件 —— 只有一块空白）。现在读取原件内容，
- *   以「--- 文件: 名字 ---」段注入用户消息（每文件上限 120KB，超出如实截断标注），
- *   普通对话也能真正读到用户上传的代码与文档；
- * - 思考块与服务端工具块不回传；正文块拼接为字符串；
- * - 续写时把已有回答作为末尾 assistant 消息（仅正文，思考不回传）。
- */
-
 const toDataUrl = (blob: Blob, mimeType: string) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
@@ -24,10 +13,6 @@ const toDataUrl = (blob: Blob, mimeType: string) =>
     reader.readAsDataURL(mimeType ? new Blob([blob], { type: mimeType }) : blob)
   })
 
-/** 收集请求里出现的图片附件并转成 data URL；失败与无法内联的静默跳过。
- *  v1.0.9 LRU 缓存：同一附件（fileId 不变）的 base64 只编码一次 ——
- *  此前每条消息 / 每次重试都从 IndexedDB 重读 blob 并 FileReader 重编码，
- *  多图会话每轮自讨数百毫秒主线程开销。缓存命中路径零 IO 零编码。 */
 const dataUrlCache = new Map<string, string>()
 const DATA_URL_CACHE_MAX = 16
 
@@ -63,25 +48,19 @@ export const loadImageDataUrls = async (files: FileAttachment[]): Promise<Map<st
   return images
 }
 
-
-/** 视为文本读入的扩展名（代码 / 标记 / 数据类文件 —— 与项目工具链对齐） */
 const TEXTUAL_EXT_RE =
   /\.(html?|xhtml|css|scss|less|m?js|cjs|jsx|ts|tsx|json|jsonc|md|markdown|txt|text|log|svg|xml|yml|yaml|toml|ini|cfg|conf|env|csv|tsv|py|pyw|rb|php|java|kt|kts|swift|c|h|cpp|hpp|cs|go|rs|dart|scala|sh|bash|zsh|fish|ps1|bat|cmd|sql|graphql|gql|vue|svelte|astro|gradle?|properties|gitignore|dockerfile|makefile|lock)$/i
 
-/** 无扩展名但按名字可识别的常见文本文件 */
 const TEXTUAL_NAME_RE = /^(dockerfile|makefile|gemfile|cmakelists\.txt|procfile|justfile)$/i
 
 export const isTextualAttachment = (file: FileAttachment): boolean =>
   !file.isImage && (TEXTUAL_EXT_RE.test(file.name) || TEXTUAL_NAME_RE.test(file.name.trim()))
 
-/** 单个文本附件的注入上限（字符）；超出部分截断并如实标注 */
 const TEXT_ATTACHMENT_MAX_CHARS = 120_000
-/** 单次请求最多注入的文本附件数（超出如实说明未读入，防预算爆炸） */
 const TEXT_ATTACHMENT_MAX_FILES = 6
 
 export type TextAttachment = { name: string; text: string; truncated: boolean }
 
-/** 读取文本类附件原件（IndexedDB → text）；失败/缺失的不注入（绝不伪造内容） */
 export const loadTextAttachments = async (
   files: FileAttachment[]
 ): Promise<Map<string, TextAttachment>> => {
@@ -107,7 +86,6 @@ export const loadTextAttachments = async (
   return texts
 }
 
-/** 文本附件 → 用户消息里的具名段落（模型可按文件名引用） */
 const textAttachmentParts = (
   message: UserMessage,
   texts: Map<string, TextAttachment>
@@ -158,10 +136,8 @@ const toUserMessage = (
   return { role: 'user', content: parts }
 }
 
-/** token 估算：统一多语言口径（v1.0.9 —— 旧 /3 估算对阿拉伯语低估 2–3 倍） */
 const estimateTokens = (text: string): number => estimateTextTokens(text)
 
-/** 消息内容（字符串或多模态零件数组）的 token 估算；图片零件按典型视觉 tile 成本计 */
 const estimateContentTokens = (content: string | OpenAIContentPart[] | null): number => {
   if (typeof content === 'string') {
     return estimateTokens(content)
@@ -180,18 +156,8 @@ const estimateContentTokens = (content: string | OpenAIContentPart[] | null): nu
   return total
 }
 
-/**
- * v1.24.1（根修：能力不再被默默限死）：模型未入服务商目录册时的窗口回落值。
- * 旧回落 32K 把所有未编目的现代模型（多为 128K 级）一律按 32K 预算压历史与
- * trail —— 长会话 / 长任务刚跑起来就被裁掉大半上下文，模型被迫在"失忆"状态下
- * 工作（用户实测「模型抱怨拿不到自己的上下文和工具」的直接根因之一）。
- * 回落提高到 131072（当前生态主流窗口）；若真实窗口更小，服务商会回 400
- * context-length 类错误 —— stream.ts 的 overflow 恢复路径按半折收缩窗口假设
- * 并重发（有界两档），小窗口模型同样安全，大窗口模型恢复全部能力。
- */
 export const UNKNOWN_CONTEXT_WINDOW_TOKENS = 131_072
 
-/** v1.1.0 统一预算口径：窗口 70% − 系统提示 − 本轮提问 − 后置注入/工具 schema 预留 */
 export const contextBudgetFor = (
   contextTokens: number | null | undefined,
   systemPromptTokens: number,
@@ -203,21 +169,6 @@ export const contextBudgetFor = (
   estimateTokens(question.content) -
   (reserveTokens ?? 0)
 
-/** v1.1.0 预算内保留的轮次选取（共享单一实现）：
- *  * 调用方（buildOpenAIRequest）在加载附件前先用它限定 IO 范围 ——
- *    旧实现把全部历史轮次的图片都重读重编码（LRU 也只是缓解），多数轮次
- *    随后被预算裁掉，纯属浪费；
- *  * 预估口径「只少不多」：文本附件内容在加载前不可知，不计入预选成本
- *    （exact 预算在 toOpenAIMessages 内部重算）—— 预选结果必然 ⊇ 精确保留集，
- *    绝不会出现「轮次被保留而附件没加载」的丢失。
- *  * 图片按视觉 tile 近似（1100/张）——与 exact 口径一致。
- *  v1.47.0（用户命令 «تحسينات في نضام استهلاك سياق و ادقه فهم و ديناميكي»）
- *  两项动态预算升级：
- *  ① skip-too-big：旧实现遇到第一个放不下的轮次就 break —— 中间一个超大轮
- *    会把更旧的廉价轮次整段饿死。现在跳过放不下的、继续尝试更旧的 ——
- *    同一预算装下更多真实上下文（动态装箱，绝对不超预算）；
- *  ② origin anchor：会话第一轮（任务的定义处）若没被保留且预算有余，
- *    强制收编 —— 模型始终知道「这段对话从哪开始」，长会话理解力显著提升。 */
 export const selectContextRounds = (
   history: Message[],
   question: UserMessage,
@@ -267,16 +218,6 @@ export const selectContextRounds = (
   return kept
 }
 
-/**
- * 组装 OpenAI 兼容请求的消息序列。
- * images / texts 已由调用方预先加载（本轮提问 + 上下文里的全部附件）。
- * contextTokens（v9.2 审计修复）：模型上下文窗口；超预算时从最旧的完整轮次开始丢弃，
- * 保证长会话不 400 / 不被服务端静默截断 —— 系统提示、本轮提问与续写前缀永远保留。
- * reserveTokens（v1.0.9 预算完整性）：调用方在 toOpenAIMessages 之后追加的全部开销 ——
- * 自主契约 / 工具 schema / 项目规则 / 记忆 / 语义检索 / 技能等 system 注入与
- * tools 声明的估算 token。旧实现预算只减 systemPrompt + question，这些注入
- * 一概不进预算 → 实发 payload 可轻易超出「70% 窗口」的既定目标。
- */
 export const toOpenAIMessages = (
   systemPrompt: string,
   history: Message[],

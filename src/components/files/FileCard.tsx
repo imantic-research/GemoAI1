@@ -6,13 +6,6 @@ import { IconCloseFill14, IconEyeOutline16, IconRefreshOutline16 } from '../base
 import { FileIcon } from './FileIcon.js'
 import styles from './FileCard.module.css'
 
-/**
- * 文档文件卡片：图标 + 文件名 + 「扩展名 大小」或状态文案。
- * 输入框内失败时描边和说明标红；可重试时显示刷新图标，不可重试时常显红色删除按钮。
- * 消息里的不可重试文件保留普通边框和状态说明。
- * v9.7.0：onPreview 存在时文件名旁显示「眼睛」按钮 —— 打开真实内容预览
- * （图片 / PDF / 代码高亮 / Markdown / HTML sandbox 渲染，见 FilePreview.tsx）。
- */
 export const FileCard = ({
   name,
   size,
@@ -30,7 +23,6 @@ export const FileCard = ({
   onRetry?: () => void
   onRemove?: () => void
   onOpen?: () => void
-  /** v9.7.0：眼睛预览（真实内容预览弹窗）；仅在上传完成 / 失败态显示，上传中不显示 */
   onPreview?: () => void
 }) => {
   const t = useTranslate()

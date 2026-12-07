@@ -1,9 +1,3 @@
-/**
- * delegate_task declaration (moved verbatim out of tools.ts).
- *
- * It is a plain spec constant consumed by TOOL_SPECS (delegate_task) and by the
- * agent_delegate alias, which renames the function copy.
- */
 import type { OpenAIToolSpec } from '../../../api/openai.js'
 
 export const DELEGATE_TASK_SPEC: OpenAIToolSpec = {

@@ -1,14 +1,3 @@
-/**
- * SquaresLoader — the user-supplied 9-pixel grid loader (loader_5191),
- * v1.4.0. The chat "Thinking" icon: sits in the unified agent flow header
- * while the model thinks, next to the shimmering live title (work-in-progress
- * units use the Diamond loader instead).
- *
- * The 675ms / 75ms-stagger choreography is byte-faithful to the supplied
- * source; squares inherit `currentColor` so the grid follows theme and line
- * status automatically. Sized through the `size` prop (native 50px stage,
- * uniformly scaled).
- */
 import clsx from "clsx"
 
 import styles from "./SquaresLoader.module.css"

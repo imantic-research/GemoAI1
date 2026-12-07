@@ -15,7 +15,6 @@ const locationName = (location: UserLocation | null, locale: Locale): string => 
   return getRegionName(location.region, locale)
 }
 
-/** 模型约定的五项信息；日期与星期使用浏览器本地时区，避免 UTC 日期跨日。 */
 export const createLatestReminder = (
   { locale, location }: { locale: Locale; location: UserLocation | null },
   now = new Date()

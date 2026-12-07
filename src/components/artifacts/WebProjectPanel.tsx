@@ -30,13 +30,6 @@ import {
 } from '../../services/preview/webProjectState.js'
 import styles from './WebProjectPanel.module.css'
 
-/**
- * Live Project Panel（v9.7.2）：
- * 多文件 Web 项目的实时预览画布 —— 文件树 + 沙盒 iframe（CSS/JS 内联组装）+
- * 设备视口（桌面 / 平板 / 手机）+ 真实 console 桥（log/warn/error 实时进入底栏）+
- * 面板内编辑（防抖提交，预览即时重载）。与 preview_run 工具共享同一组装引擎。
- */
-
 const DeviceGlyph = ({ device }: { device: 'desktop' | 'tablet' | 'mobile' }) => {
   if (device === 'desktop') {
     return (
@@ -294,9 +287,7 @@ export const WebProjectPanel = () => {
         <div className={styles.mainArea}>
           {view === 'preview' ? (
             <div className={styles.previewArea}>
-              {/* v1.56.0：نفس PreviewSurface الموحّد المستخدم في لوحة الـArtifact.
-                  building → يبقى المستند السابق تحت السكيلتون (زرن بلا وميض)،
-                  والـiframe لا يُفكّ إلا عند تبديل مستند حقيقي. */}
+              {}
               {settledDoc ? (
                 <PreviewSurface
                   key={runId}
@@ -397,8 +388,7 @@ export const WebProjectPanel = () => {
           </div>
         </div>
       ) : null}
-      {/* v9.7.5：移除底部技术信息条（沙盒提示 / 文件名 · 字节数）——
-          开发者信息不进最终用户界面；当前文件已在左侧文件树高亮，删除后预览区更大。 */}
+      {}
     </aside>
   )
 }

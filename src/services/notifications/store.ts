@@ -3,11 +3,6 @@ import { createId } from '../../utils/id.js'
 import { browserNotificationsEnabled, notifyTaskCompletion } from '../settings.js'
 import { translate, type TranslationKey } from '../../i18n/index.js'
 
-/**
- * 通知中心：任务完成、服务商错误、工具审批、连通性测试与系统提醒。
- * 存 localStorage（最多保留 MAX 条），未读数供侧边栏铃铛展示。
- */
-
 export type NotificationType = 'task' | 'provider' | 'approval' | 'test' | 'system'
 
 export type NotificationLevel = 'info' | 'success' | 'error'
@@ -16,20 +11,15 @@ export type AppNotification = {
   id: string
   type: NotificationType
   level: NotificationLevel
-  /** 文案 key + 参数，展示时按当前语言翻译 */
   title: TranslationPayload
   body: TranslationPayload | null
   at: number
   read: boolean
-  /** 语义去重键：同一事件源在窗口内重复推送时被抑制（稳定标识，非随机 id） */
   dedupe?: string
-  /** 审批类通知的待决动作；处理后置空 */
   approval?: { resolve: (approved: boolean) => void }
-  /** v1.22.0 审批上下文：内联批准（时间线上的 Approve / Deny）按会话归属路由 */
   approvalContext?: { sessionId?: string; tool?: string; detail?: string }
 }
 
-/** 与 i18n 的 TranslationMessage 结构一致，这里单独声明避免循环依赖 */
 export type TranslationPayload = { key: string; params?: Record<string, string | number> }
 
 const STORAGE_KEY = 'chat-demo:notifications'
@@ -65,7 +55,6 @@ const writeStored = (items: AppNotification[]) => {
 type NotificationState = {
   items: AppNotification[]
   unread: number
-  /** 通知中心面板开合状态 */
   open: boolean
 }
 
@@ -81,9 +70,6 @@ export const useNotifications = create<NotificationState>(() => ({
 
 const { getState, setState } = useNotifications
 
-/** v1.1.1 重复抑制窗口：同一语义事件（稳定 dedupe 键）在该窗口内只产生一条通知。
- *  “单个任务不得产生多条相同的完成通知” —— 任务完成 / 服务商错误等都携带
- *  稳定键；普通聊天活动根本不进通知系统（事件分类在调用方）。 */
 const DEDUPE_WINDOW_MS = 5 * 60_000
 
 const push = (
@@ -113,13 +99,6 @@ const push = (
   return item
 }
 
-/** 任务完成：回答结束（含标题）。事件资格（v1.1.1）：智能体任务（会话或本轮含智能体工作块）
- *  无论前后台都推送 —— 「任务完成」是有意义的系统事件；普通长对话仅在后台时提醒
- *  （前台聊天不打扰），几秒小问答永不提醒。需设置允许。
- *  v1.1.1 重复抑制：dedupe 参数携带稳定事件键（如 `task-done:{replyId}`）——
- *  同一回复重复落定不产生第二条完成通知；不同任务各自通知。
- *  v1.48.1 Browser Notifications：开启浏览器通知且标签页在后台时，同时发一条
- *  系统级 Notification（权限已在设置开启时申请；无权限则静默跳过）。 */
 export const notifyTaskDone = (
   title: TranslationPayload,
   body: TranslationPayload | null,
@@ -150,28 +129,21 @@ export const notifyTaskDone = (
   }
 }
 
-/** 服务商错误：请求失败、Key 失效、限流等（同一错误类型窗口内去重） */
 export const notifyProviderError = (
   title: TranslationPayload,
   body: TranslationPayload | null,
   dedupe?: string
 ) => push({ type: 'provider', level: 'error', title, body, ...(dedupe ? { dedupe } : {}) })
 
-/** 连通性测试、模型发现等结果 */
 export const notifyTestResult = (
   level: 'success' | 'error',
   title: TranslationPayload,
   body: TranslationPayload | null
 ) => push({ type: 'test', level, title, body })
 
-/** 系统提醒：集成变更、模型列表更新等 */
 export const notifySystem = (title: TranslationPayload, body: TranslationPayload | null) =>
   push({ type: 'system', level: 'info', title, body })
 
-/**
- * 工具审批请求：发出通知并等待用户批准或拒绝。
- * 超时（默认 60s）视为拒绝。返回 Promise<boolean>。
- */
 export const requestToolApproval = (
   title: TranslationPayload,
   body: TranslationPayload | null,
@@ -210,17 +182,9 @@ export const requestToolApproval = (
   return promise
 }
 
-/**
- * v1.53.0 (توحيد Tool approval): الطابور الواحد لكل الموافقات المعلّقة.
- * قبل هذا الإصدار كان للموافقات سطحان منفصلان (جرس الإشعارات + منتقي
- * الصلاحيات في صندوق الإرسال) وكلاهما يقرأ حالته بنفسه. الآن هذا المُصدَّر
- * هو القراءة الوحيدة: الجرس وقائمة "قيد الموافقة" في صندوق الإرسال يعرضان
- * نفس العناصر من نفس المخزن، والقرار يمرّ عبر resolveApproval نفسها.
- */
 export const pendingApprovals = (): AppNotification[] =>
   getState().items.filter((entry) => entry.type === 'approval' && entry.approval)
 
-/** 处理审批：通知批准 / 拒绝，并触发原 Promise */
 export const resolveApproval = (id: string, approved: boolean) => {
   const item = getState().items.find((entry) => entry.id === id)
   item?.approval?.resolve(approved)

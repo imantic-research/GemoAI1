@@ -1,16 +1,3 @@
-// Gemo Worker — request rate limiting (item 39).
-//
-// The daily token quota bounds total spend, not burst rate: a scripted caller
-// could fire hundreds of requests per second and sit at the same daily usage.
-// This limiter adds a per-window request cap on top of the quota.
-//
-// Scope: one Map per Worker isolate (Cloudflare may run several isolates, so
-// this is a best-effort burst guard, not a global counter). It is deliberately
-// dependency-free so it can be unit-tested in Node.
-//
-// The cap is configurable through the `RATE_LIMIT_PER_MINUTE` Worker var
-// (default 30 requests / 60s per identity).
-
 export interface RateLimitResult {
   allowed: boolean;
   /** Seconds until the oldest request leaves the window (Retry-After). */
@@ -38,11 +25,6 @@ const pruneWindow = (timestamps: number[], now: number): number[] => {
   return index === 0 ? timestamps : timestamps.slice(index);
 };
 
-/**
- * Record one request for `identity` and report whether it is allowed.
- * A rejected request is NOT recorded, so a client that backs off recovers
- * exactly one window after its last accepted request.
- */
 export const checkRateLimit = (
   identity: string,
   limit: number,

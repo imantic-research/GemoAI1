@@ -18,13 +18,11 @@ import { sessionFilesDir } from './paths.js'
 
 export type LocalSession = {
   session: Session
-  /** 本会话目录下应存在的图片：ZIP 条目名 → 文件 ID */
   images: Map<string, string>
 }
 
 const time = (value: string) => Date.parse(value)
 
-/** 链接会渲染成 href，只接受 HTTP / HTTPS。 */
 const isWebUrl = (value: string) => {
   try {
     return ['http:', 'https:'].includes(new URL(value).protocol)
@@ -50,7 +48,6 @@ const toUser = (message: ChatMessage): UserMessage => ({
   files: message.fragments.flatMap((item) => (item.type === 'FILE' ? item.files.map(toFile) : [])),
 })
 
-/** 归档不带原调用 ID，以消息和片段位置生成稳定 ID，调用与结果共用。 */
 const toolBlocks = (
   id: string,
   input: ServerToolUseBlock['input'],
@@ -98,13 +95,6 @@ const unavailable: WebFetchToolResultBlock['content'] = {
   error_code: 'unavailable',
 }
 
-/**
- * 片段一次性转换为正式内容块，展示、请求和导出共用：
- * - 普通搜索与边想边搜共用 TOOL_SEARCH，以同一回复是否有打开 / 查找网页来区分；
- * - READ_LINK 将 URL、标题和签名存入工具结果；仅含签名的结果也保留；
- * - 没有链接的 TOOL_OPEN 不展示；
- * - 没有对应展示的片段直接丢弃。
- */
 const toBlocks = (fragments: Fragment[], messageId: string): ReplyBlock[] => {
   const searchKind = fragments.some(
     (item) => item.type === 'TOOL_OPEN' || item.type === 'TOOL_FIND'
@@ -204,7 +194,6 @@ const toBlocks = (fragments: Fragment[], messageId: string): ReplyBlock[] => {
   })
 }
 
-/** 统一为正式回复状态：失败不进入上下文，未完成的按已停止处理。 */
 const replyStatus: Record<ChatMessage['status'], ReplyStatus> = {
   FINISHED: 'done',
   CONTENT_FILTER: 'done',
@@ -237,10 +226,6 @@ const toAssistant = (message: ChatMessage): AssistantMessage => {
   }
 }
 
-/**
- * 按 id 排序还原消息树：父消息的 id 必须更小、角色交替、根为提问。
- * current_message_id 到根的路径为当前分支；其余节点默认选中 id 最大的子消息。
- */
 const buildTree = (file: SessionFile): Pick<Session, 'messages' | 'rootMessageId'> => {
   const sorted = file.messages.toSorted((a, b) => a.id - b.id)
   const byId = new Map<number, Message>()
@@ -275,7 +260,6 @@ const buildTree = (file: SessionFile): Pick<Session, 'messages' | 'rootMessageId
   return { messages, rootMessageId: current.id }
 }
 
-/** 转换单个会话，并列出本会话目录下需要从 ZIP 读取的图片。 */
 export const toLocalSession = (file: SessionFile): LocalSession => {
   const session: Session = {
     id: file.id,

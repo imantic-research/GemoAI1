@@ -6,9 +6,6 @@ import styles from './DragMask.module.css'
 
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
 
-/**
- * 拖拽上传：页面任意位置拖入文件即显示全屏遮罩，松手后交给 onDrop。
- */
 export const useFileDrop = (onDrop: (files: File[]) => void) => {
   const [dragging, setDragging] = useState(false)
   const onDropRef = useRef(onDrop)
@@ -55,7 +52,6 @@ export const useFileDrop = (onDrop: (files: File[]) => void) => {
   return dragging
 }
 
-/** 拖拽遮罩，挂到 body 上盖住整个页面 */
 export const DragMask = () => createPortal(<DragMaskContent />, document.body)
 
 const DragMaskContent = () => {

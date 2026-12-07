@@ -4,13 +4,6 @@ import clsx from 'clsx'
 import { isMotionOff } from '../../app/appearance.js'
 import styles from './AnswerOutline.module.css'
 
-/**
- * v9.6.1 长回答导航（Long Response Navigation）：
- * 回答完成后，若正文含 ≥ 4 个标题，在正文上方展示一枚轻量「目录条」——
- * 点击芯片平滑滚动到对应标题。流式期间不出现，历史短回答不出现。
- * 不侵入 Markdown 渲染：直接查询已渲染的 h1–h4（无 ID 注入、无 AST 改动）。
- */
-
 type OutlineItem = {
   id: number
   text: string
@@ -24,9 +17,7 @@ export const AnswerOutline = memo(function AnswerOutline({
   content,
 }: {
   bodyRef: React.RefObject<HTMLDivElement | null>
-  /** 流式结束后才评估（流式中标题一直在变） */
   active: boolean
-  /** 正文内容签名：内容变化后重新收集标题 */
   content: string
 }) {
   const t = useTranslate()

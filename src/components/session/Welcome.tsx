@@ -8,21 +8,9 @@ import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import styles from './Welcome.module.css'
 
-/**
- * 新对话页（v1.43.0 从根重建 —— 用户命令：واجهة الترحيب مثل المرجع Manus + عنوان
- * «Welcome to Gemo» + أنيميشن دخول محسّن）：
- * - 桌面端：左上角模型选择器（与 SessionView 头部同一枚）+ 居中大标题
- *   「Welcome to Gemo」+ 一行能力卡片（图标库直取）+ Manus 同构发送框；
- * - 卡片点击即填入新会话草稿（与旧起始提示词同一通道 setDraftText —— 管线不变，
- *   只换展示层，绝不破坏发送链路）；
- * - 入场动画：标题 → 卡片 → 输入框三段错峰（stagger 70ms）淡入上升，
- *   卡片 hover 轻浮起；motion-off / motion-reduced 全部停帧。
- */
-
 const CLOUD_ORANGE = new URL('../../assets/brand/cloud-orange.png', import.meta.url).href
 const CLOUD_BLUE = new URL('../../assets/brand/cloud-blue.png', import.meta.url).href
 
-/** 能力卡片：图标来自 lucide-react；提示词与 Gemo 现有能力（网站/幻灯/研究/图像/视频）一一对应 */
 const WELCOME_CARDS = [
   {
     id: 'website',
@@ -67,8 +55,7 @@ export const Welcome = () => {
   return (
     <div className={styles.container}>
       {isMobile ? <MobileHeader /> : null}
-      {/* v1.43.0：模型选择器随用户命令迁到头部对侧（inline-start，紧邻侧栏）——
-          与 SessionView 头部同一枚；移动端头部空间留给 MobileHeader */}
+      {}
       {!isMobile ? (
         <div
           style={{
@@ -82,7 +69,7 @@ export const Welcome = () => {
         </div>
       ) : null}
       <div className={clsx(styles.welcome, 'motion-page')}>
-        {/* 云朵吉祥物保留（Gemo 品牌身份）—— 收进标题上方，悬浮呼吸不变 */}
+        {}
         <div className={clsx(styles.mascot, styles.enterMascot)} aria-hidden>
           <span className={styles.greetingIcon}>
             <img className={styles.iconLight} src={CLOUD_ORANGE} alt="" draggable={false} />
@@ -97,7 +84,7 @@ export const Welcome = () => {
             </span>
           </span>
         </div>
-        {/* v1.43.0：标题文案按用户命令改为 «Welcome to Gemo» */}
+        {}
         <h1 className={clsx(styles.title, styles.enterTitle)}>{t('welcomeTitleGemo')}</h1>
         <div className={clsx(styles.cards, styles.enterCards)} role="list">
           {WELCOME_CARDS.map(({ id, Icon, tone, nameKey, draft }) => (

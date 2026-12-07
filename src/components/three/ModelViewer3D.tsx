@@ -5,18 +5,6 @@ import { formatSize, getExtension } from '../../services/attachments.js'
 import type { FilePreviewSource } from '../files/filePreviewState.js'
 import styles from './ModelViewer3D.module.css'
 
-/**
- * Model Viewer 3D（v9.7.1 · 用户规格：现代 glTF 查看器 + Draco/KTX2）：
- * - 格式（真实解析，绝不假装）：.glb / .gltf（GLTFLoader + DRACOLoader +
- *   KTX2Loader + Meshopt —— 压缩模型照样加载）、.obj（OBJLoader）、.stl（STLLoader）；
- *   .fbx / .usdz 不支持就如实说，不挂羊头；
- * - 交互：轨道控制（旋转 / 缩放 / 平移 + 阻尼）、重置视角、自动旋转开关、
- *   网格地面开关、线框 / 法线 / 原始材质三态渲染、三档灯光（工作室 / 柔和 / 戏剧）；
- * - 信息：顶点 / 三角面 / 网格 / 材质计数、文件大小、下载按钮；
- * - 失败：真实错误信息 + 修复提示（例如 .gltf 引用外部 .bin → 建议转 .glb）；
- * - 性能：three.js 全部懒加载（异步 chunk），主包不背 600KB；加载大文件显示百分比。
- */
-
 type ViewerStats = { vertices: number; triangles: number; meshes: number; materials: number }
 type RenderMode = 'original' | 'wireframe' | 'normals'
 type LightPreset = 'studio' | 'soft' | 'dramatic'
@@ -25,7 +13,6 @@ const SUPPORTED_EXT = /\.(glb|gltf|obj|stl)$/i
 
 export const is3DModelFile = (name: string): boolean => SUPPORTED_EXT.test(name.toLowerCase())
 
-/** 解码器目录：相对页面 baseURI（dev 与静态部署同构 —— rspack Copy 到 static/three/） */
 const decoderBase = (): string => {
   try {
     return new URL('static/three/', document.baseURI).href
@@ -34,7 +21,6 @@ const decoderBase = (): string => {
   }
 }
 
-/** 任意预览源 → 字节（file / blobUrl / text 三型统一为 ArrayBuffer） */
 const sourceToBuffer = async (source: FilePreviewSource): Promise<ArrayBuffer> => {
   if (source.file) {
     return source.file.arrayBuffer()
@@ -67,7 +53,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
   const [lightPreset, setLightPreset] = useState<LightPreset>('studio')
   const [autoRotate, setAutoRotate] = useState(false)
   const [showGrid, setShowGrid] = useState(true)
-  /** 惰性句柄（three 全部动态 import，组件卸载后不可再触） */
   const apiRef = useRef<{
     setRenderMode: (mode: RenderMode) => void
     setLightPreset: (preset: LightPreset) => void
@@ -447,7 +432,7 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
       />
       {phase === 'ready' ? (
         <>
-          {/* 工具条：渲染模式 / 灯光 / 视角 */}
+          {}
           <div className={styles.toolbar} role="toolbar" aria-label={t('viewer3dToolbar')}>
             <div className={styles.toolGroup} role="group" aria-label={t('viewer3dModeLabel')}>
               {(['original', 'wireframe', 'normals'] as RenderMode[]).map((mode) => (
@@ -514,7 +499,7 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
               </a>
             ) : null}
           </div>
-          {/* 统计条：顶点 / 三角面 / 网格 / 材质 + 文件大小 */}
+          {}
           <div className={styles.statsBar}>
             {stats ? (
               <>

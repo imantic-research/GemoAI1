@@ -15,15 +15,6 @@ import { useState } from 'react'
 import settingsStyles from './Settings.module.css'
 import styles from './UsageIntelligence.module.css'
 
-/**
- * 用量（v1.44.0 · Claude 风格重设计，用户命令 «تبع usage اعمل نفس تصميم كلاود نفسه»）：
- * - 顶部一张「总量卡」横贯全宽：总请求 / 输入 / 输出 / 费用 四列大数字（tabular-nums）；
- * - 反馈（赞 / 踩）作为两枚轻 Chip 放在标题行右侧；
- * - 14 天趋势：品牌色圆角柱 + 今日高亮 + 首尾日期标注；
- * - 按模型列表与最近请求保持既有数据源，仅视觉对齐新骨架；
- * - 图标一律 lucide-react。数据源与清除逻辑零改动。
- */
-
 const formatTokens = (tokens: number): string => {
   if (tokens >= 1_000_000) {
     return `${(tokens / 1_000_000).toFixed(1)}M`
@@ -86,7 +77,7 @@ export const UsageIntelligence = () => {
         </div>
       </div>
 
-      {/* 总量卡：四列大数字 —— Claude 用量页同构 */}
+      {}
       <div className={styles.summaryCard}>
         <div className={styles.summaryCell}>
           <div className={styles.summaryValue}>{String(totals.requests)}</div>
@@ -110,8 +101,7 @@ export const UsageIntelligence = () => {
         </div>
       </div>
 
-      {/* v1.47.0：每日图像额度（用户命令 «ضيفها في تبع usage حط فيها تبان image usage day»）：
-          5 根刻度 = 5 张额度，已用逐根点亮；行尾 x/5 文案（meter 语义） */}
+      {}
       <div className={styles.block}>
         <div className={styles.blockTitle}>{t('usageImagesToday')}</div>
         <div
@@ -236,13 +226,6 @@ export const UsageIntelligence = () => {
   )
 }
 
-/**
- * 按模型统计（v1.46.0 · 用户命令 «مش نعرضهم، بل نعرض فقط كم استهلاك من 100%
- * بي انمشين و نظام |||||||||||||»）：
- * 旧行暴露原始 token / 费用数字 —— 现在每行只呈现「消耗占总量百分比」：
- * 名称 + 刻度条（24 根细竖线，按百分比逐根点亮 —— staggered 动画）+ % 数字。
- * 数据源与排序不变；原始数字仍然可从总量卡获得（此处按用户命令只显示比例）。
- */
 const MODEL_PREVIEW_COUNT = 5
 const TICK_COUNT = 24
 

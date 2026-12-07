@@ -1,25 +1,6 @@
 #!/usr/bin/env node
-/**
- * v1.12.0 图像路由器真实单元测试（Gemini 原生图像 API 根因修复的契约锁定）：
- * 直接加载 unit-build.mjs 转译出的 src/services/api/imageGen.ts 产物 ——
- * 测的是生产代码本身，不是复制品。
- *
- * 断言目标（用户实测「Google Gemini 没有图像生成 API (404)」冤案的全部根因）：
- * G1 geminiNativeRoot：兼容层写法（/v1beta/openai）、裸版本根、无版本段
- *    全部正确识别出原生 API 根；非 Gemini 主机返回 null；
- * G2 imageEndpointCandidates：Gemini base 推导原生 :generateContent（Gemini
- *    图像模型）与 :predict（Imagen 家族），且不再探测注定 404 的 OpenAI 形状
- *    /images/generations；Imagen 模型 :predict 优先；
- * G3 非 Gemini 服务商的候选路径行为不变（OpenAI / 无版本段 / z.ai coding 变体）；
- * G4 isImageModel：gemini-2.5-flash-image / nano-banana / imagen 系列被识别为
- *    图像模型（聊天侧 Image Router 因此才能路由它们）；纯文本 Gemini 模型不误报；
- * G5 classifyImageError：端点缺失 404 → no-endpoint；模型级 400 → model。
- *
- * 运行：node scripts/test-v1120-image.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
-// ---------- 全局 shim（编译模块依赖浏览器 ambient 全局，与 test-v126 同一口径） ----------
 globalThis.localStorage ??= {
   store: new Map(),
   getItem(key) {
@@ -46,7 +27,6 @@ const ok = (cond, label) => {
 
 const { imageGen } = await buildAndGet()
 const { geminiNativeRoot, imageEndpointCandidates, isImageModel, classifyImageError } = imageGen
-// 分类逻辑用 instanceof 判别 —— 必须拿转译产物里「同一个」ApiError 类
 const { ApiError: ApiErrorClass } = await import('file:///tmp/gemo-unit/services/api/client.js')
 
 // ---------- G1 geminiNativeRoot ----------

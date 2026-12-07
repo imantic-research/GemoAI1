@@ -1,8 +1,3 @@
-/**
- * حالة نافذة تسجيل الدخول (v1.40.0) — Modality واحدة: 'signin' | 'signup'.
- * تُفتح من: زر الشريط الجانبي للمستخدم غير المسجّل، وبوابة ensureSignedIn
- * عند أول إرسال، وقائمة الحساب بعد الخروج.
- */
 import { create } from 'zustand'
 import type { TranslationKey } from '../../i18n/index.js'
 

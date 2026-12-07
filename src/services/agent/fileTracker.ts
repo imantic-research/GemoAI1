@@ -1,35 +1,13 @@
 import { create } from 'zustand'
 
-/**
- * File Tracker（v1.0.3 · 会话级文件实时追踪 —— 用户规格）：
- * 「我能看到文件 —— 一个 Files 特性；点击文件能看代码；在 preview 里能和
- *  兄弟文件一起看；甚至思考/执行期间就能看到文件实时出现。」
- *
- * - 工具执行器（write_file / edit_file / apply_patch / delete / move / copy /
- *   web_download / 子智能体交付）在真实落盘的同时调用 recordFileWrite 等，
- * 事件即时进入本 store —— Files 面板与输入区徽标在智能体执行（思考追踪）期间
- * 实时刷新，绝不用计时器伪造；
- * - 追踪是「事件折叠」：每个文件名只保留最新状态（created → modified → deleted）；
- * - 面板打开时还会与 OPFS 工作区真实列表合并（刷新页面后事件内存丢失，磁盘仍在）；
- * - 纯 UI 状态：不参与请求、不落盘，按会话隔离。
- */
-
 export type FileTrackOp = 'created' | 'modified' | 'deleted' | 'renamed'
 
 export type TrackedFile = {
   name: string
-  /** 最新一次操作的 Unix 毫秒时间 */
   at: number
   op: FileTrackOp
-  /** 工具执行器回传的字节数（未知时为 undefined —— 面板回落 OPFS 实测大小） */
   size?: number
-  /** 文件语言（来自 fileBlock.language；用于预览图标） */
   language?: string
-  /**
-   * v1.53.0 (Living document): آخر {MAX_REVISIONS} عملية كتابة على نفس الملف —
-   * الوقت والحجم فقط (لا نسخة من المحتوى: مصدر المحتوى هو OPFS/FileView).
-   * يجعل «الملف الحيّ» مرئيًا: كم مرة تغيّر ومتى آخر تعديل، دون أي حساب جديد.
-   */
   revisions?: { at: number; size?: number }[]
 }
 
@@ -38,7 +16,6 @@ const MAX_REVISIONS = 20
 
 type FileTrackerState = {
   bySession: Record<string, TrackedFile[]>
-  /** 每次「智能体执行期间新文件事件」递增 —— 徽标脉冲动画的数据源 */
   liveTick: Record<string, number>
 }
 
@@ -72,8 +49,6 @@ const upsert = (sessionId: string, file: TrackedFile, revision?: { at: number; s
   })
 }
 
-/** 记录一次文件写入。返回该文件此前是否已存在（'created' | 'modified'）——
- *  store.ts 用返回值决定是否落 isDelivery 交付块（新文件才有完整代码卡）。 */
 export const recordFileWrite = (
   sessionId: string,
   name: string,
@@ -98,7 +73,6 @@ export const recordFileWrite = (
   return op
 }
 
-/** v1.53.0: عدد مرات الكتابة لملف (الملف الحيّ) — للعرض فقط */
 export const revisionCount = (file: TrackedFile): number => file.revisions?.length ?? 0
 
 export const recordFileDelete = (sessionId: string, name: string) => {
@@ -110,8 +84,6 @@ export const recordFileMove = (sessionId: string, from: string, to: string, size
   upsert(sessionId, { name: to, at: Date.now(), op: 'renamed', ...(size !== undefined ? { size } : {}) })
 }
 
-/** OPFS 真实列表合并（面板打开时调用）：磁盘存在、追踪缺失的文件补为 created；
- *  磁盘大小/时间覆盖内存估计值。绝不删除追踪事件（deleted 标记以磁盘为准清掉）。 */
 export const mergeWorkspaceListing = (
   sessionId: string,
   files: { name: string; size: number; modifiedAt: number }[]
@@ -151,8 +123,6 @@ export const mergeWorkspaceListing = (
   })
 }
 
-/** v1.1.0：会话删除时释放追踪状态 —— bySession / liveTick 此前只增不减
- *  （每个碰过文件的会话在内存里永久残留）。 */
 export const clearSessionTrackedFiles = (sessionId: string) => {
   useFileTracker.setState((state) => {
     if (!Object.hasOwn(state.bySession, sessionId) && !Object.hasOwn(state.liveTick, sessionId)) {
@@ -166,6 +136,5 @@ export const clearSessionTrackedFiles = (sessionId: string) => {
   })
 }
 
-/** 会话现存文件（非 deleted）——Files 按钮徽标计数 */
 export const trackedFileCount = (sessionId: string): number =>
   (useFileTracker.getState().bySession[sessionId] ?? []).filter((item) => item.op !== 'deleted').length

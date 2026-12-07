@@ -7,7 +7,6 @@ import { getActiveModelId } from '../../providers/store.js'
 import { useSettings } from '../../settings.js'
 import { flushCheckpoints } from '../../agent/checkpoints.js'
 import { captureRequestSnapshot } from '../requestSnapshot.js'
-/** 默认模型：跟随当前激活服务商的选择 */
 export const getModel = (): ChatModel => getActiveModelId()
 
 if (typeof document !== 'undefined') {
@@ -20,8 +19,6 @@ if (typeof document !== 'undefined') {
     window.addEventListener('pagehide', () => flushCheckpoints())
   }
 }
-/** v9.6 规范化参数哈希（循环检测用）：键排序的 canonical JSON → FNV-1a。
- * 全量参数参与（不再截断前 200 字符）；键序无关，值序敏感。 */
 const canonicalJson = (value: unknown): string => {
   if (Array.isArray(value)) {
     return `[${value.map(canonicalJson).join(',')}]`
@@ -54,27 +51,19 @@ const parseArgsForHash = (raw: string | undefined): unknown => {
   }
 }
 
-/** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
-/** 允许自动补标题的请求；手动重命名后取消本轮标题写入，包含主动清空标题的情况。 */
 export const titleRequests = new Set<AbortController>()
 
 type ChatState = {
   ready: boolean
   initError: boolean
-  /** 历史导入或全部删除期间锁定交互，提交成功前仍展示原有记录。 */
   importingHistory: boolean
-  /** 仅列表元数据，按 updatedAt 降序；流式消息更新不会改变此数组。 */
   sessions: SessionSummary[]
   sessionCache: Record<string, Session>
   sessionLoadErrors: Record<string, boolean>
   sessionSaveErrors: Record<string, boolean>
-  /** null 表示新对话（欢迎页） */
   activeId: string | null
-  /** 正在生成回复的会话 */
   streaming: Record<string, AbortController>
-  /** v1.56.0：最后一次「真实到达」的流事件时间戳（会话 → epoch ms）。
-   *  只由真实字节/阶段事件写入 —— 界面据此显示真实的静默时长，绝不伪造进度。 */
   streamPulses: Record<string, number>
 }
 
@@ -93,7 +82,6 @@ export const useChatStore = create<ChatState>(() => ({
 
 export const { getState: get, setState: set } = useChatStore
 
-/** v1.56.0：记录一次真实流事件（节流 400ms，避免逐字重渲染）。 */
 export const noteStreamPulse = (sessionId: string) => {
   const now = Date.now()
   const previous = get().streamPulses[sessionId]
@@ -134,7 +122,6 @@ export const sameSummary = (a: SessionSummary, b: SessionSummary) =>
 
 export const sessionAccess = new Map<string, number>()
 export const unsavedSessions = new Set<string>()
-/** 保存失败时保留原件，重试成功后才释放。 */
 export const pendingFiles = new Map<string, db.StoredFile[]>()
 export const deletingSessions = new Set<string>()
 export const deletionTasks = new Set<Promise<boolean>>()
@@ -205,11 +192,6 @@ export const updateReply = (sessionId: string, reply: AssistantMessage) =>
         : message
     ),
   }))
-/**
- * v9.7.2 AI 编辑代码块落库（CodeBlock AI Edit 的持久化路径）：
- * 在已缓存会话里精确定位包含旧代码的文本块并替换（首个命中）。
- * 流式中的会话不动（并发写入风险）；命中即持久化并返回 true。
- */
 export const applyCodeBlockEdit = (oldCode: string, newCode: string): boolean => {
   if (!oldCode || oldCode === newCode) {
     return false
@@ -295,7 +277,6 @@ export const retrySaveSessions = () => {
   }
 }
 
-/** 离开前先合并尚未绘制的增量；隐藏期间浏览器可能暂停动画帧。 */
 export const bindChatPersistence = () => {
   const save = () => {
     if (get().importingHistory) {
@@ -323,7 +304,6 @@ export const bindChatPersistence = () => {
     window.removeEventListener('pagehide', save)
   }
 }
-/** 创建回复：深度思考跟随设置；联网研究只随显式请求（v1.2.2：意图检测入口已整体移除）。 */
 export const createReply = (): AssistantMessage => {
   const { thinking } = useSettings.getState()
   const requestSnapshot = captureRequestSnapshot({ thinking })
@@ -368,15 +348,12 @@ export const initChat = (): Promise<void> => {
   return initTask
 }
 
-/** v1.2.3（store 拆分）：跨模块重置 initTask 的唯一入口 —— ESM 导入绑定不可从外部赋值。 */
 export const resetInitTask = () => {
   initTask = undefined
 }
-/** v1.2.3（store 拆分）：历史纪元自增的唯一入口（导入绑定不可从外部赋值）。 */
 export const bumpHistoryEpoch = () => {
   historyEpoch += 1
 }
-/** 等所有回复的收尾（落盘）完成 */
 export const waitForIdle = (sessionId?: string) =>
   new Promise<void>((resolve) => {
     const isIdle = (state: ChatState) =>
@@ -395,10 +372,8 @@ export const waitForIdle = (sessionId?: string) =>
     })
   })
 
-/** 计划执行等待器：streamReply 收尾时按回复 id 通知 */
 export const replyWaiters = new Map<string, (status: AssistantMessage['status']) => void>()
 
-/** 等待某个回复结束（Plan Mode 逐步执行用） */
 export const waitForReply = (replyId: string): Promise<AssistantMessage['status']> =>
   new Promise((resolve) => {
     const existing = get().sessionCache
@@ -412,7 +387,6 @@ export const waitForReply = (replyId: string): Promise<AssistantMessage['status'
     replyWaiters.set(replyId, resolve)
   })
 
-/** 更新某个回复里的单个块（Plan / Research 进度更新用），立即落盘 */
 export const patchReplyBlock = (
   sessionId: string,
   messageId: string,

@@ -7,7 +7,6 @@ import { gfm } from 'micromark-extension-gfm'
 import { math } from 'micromark-extension-llm-math'
 import type { Source } from '../chat/view.js'
 
-/** 正文里的 [citation:N]，已换成对应来源 */
 export interface CitationNode extends MdAstNode {
   type: 'citation'
   source: Source
@@ -102,12 +101,6 @@ const unwrapProseFence = (value: string, depth: number): RootContent[] => {
   })
 }
 
-/**
- * 解析正文，并把渲染器不单独处理的节点提前换掉，渲染时无需再读原文：
- * - 传入 sources 时，[citation:N] 换成角标节点，找不到来源的直接去掉
- * - disableLink 时链接只保留文字
- * - 删除线保留原样的 ~ 定界符，脚注、引用式链接与定义显示原文
- */
 export function toMdAst(
   rawInput: string,
   { sources, disableLink }: { sources: Source[] | undefined; disableLink: boolean }

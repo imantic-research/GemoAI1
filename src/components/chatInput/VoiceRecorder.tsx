@@ -5,26 +5,7 @@ import { useTranslate } from '../../i18n/index.js'
 import type { VoiceInputStatus } from './useVoiceInput.js'
 import styles from './VoiceRecorder.module.css'
 
-/**
- * v1.48.0（用户命令 «غير تصميم recording voice … مثل تبع ChatGPT and Grok و
- * دعم عربي فيه كلام و تصميم و انميشين احترافيه حديثه مش اللي عندنا لحين»）:
- *
- * 录音接管层（Recording Takeover）—— ChatGPT / Grok 同款心智：
- * - 录音态：输入区整体让位给一块圆角面板 —— 左 × 取消 / 中央真实波形
- *   （recorder 的 AnalyserNode 实时 RMS 驱动 28 根柱，浏览器听写模式无分析
- *   节点时以平滑伪波诚实装饰）/ 右品牌色圆形确认（→ 停止并转写插入）；
- * - 转写态：波形收拢为进程环 + 「Transcribing…」，× 仍可取消；
- * - v1.49.0（用户命令 «زيله تبع أختار لغه — Auto خليه من نضام يتعرف»）：
- *   语言徽章行整行移除 —— 语言恒由系统自动识别，面板只剩计时与波形；
- *   新增浏览器听写的实时中间文本行（打字机式淡入，识别到什么立刻看见）；
- * - v1.49.0（用户命令 «ليش وحده يتسكر؟ خلي المستخدم هو اللي يسكره»）：
- *   持续收音 + 断线自动重启 —— 面板只响应用户的 × / ✓，绝不自关；
- * - 动效：入场 200ms 淡入升起，柱条 90ms 高度过渡，发送钮录音中 2.4s 呼吸
- *   光晕；全部尊重 prefers-reduced-motion / body.motion-off。
- */
-
 const BAR_COUNT = 36
-/** 无分析节点（浏览器听写）时的装饰波 —— 平滑噪声，不假装是真实电平 */
 const idleBar = (index: number, tick: number): number => {
   const a = Math.sin(tick * 0.011 + index * 0.55) * 0.5 + 0.5
   const b = Math.sin(tick * 0.023 + index * 1.3) * 0.5 + 0.5
@@ -45,10 +26,8 @@ export const VoiceRecorder = ({
   onCancel,
   onConfirm,
 }: {
-  /** 完整状态机：idle 由调用方条件渲染挡住，这里再守一道（防御式） */
   status: VoiceInputStatus
   seconds: number
-  /** v1.49.0：浏览器听写实时中间文本（WAV 模式恒为空 —— 转写在服务端） */
   interim?: string
   getAnalyser: () => AnalyserNode | null
   onCancel: () => void
@@ -122,7 +101,7 @@ export const VoiceRecorder = ({
             {t('voiceRecorderTranscribing')}
           </span>
         )}
-        {/* v1.48.2：语言恒由系统自动检测 —— 顶部行只剩计时/转写状态 */}
+        {}
       </div>
       <div className={styles.mainRow}>
         <button
@@ -156,7 +135,7 @@ export const VoiceRecorder = ({
           )}
         </button>
       </div>
-      {/* v1.48.2：DeepSeek 同款双提示行 —— 波形下方一排小字，两侧各对着一枚按钮 */}
+      {}
       <div className={styles.hintsRow} aria-hidden>
         <span className={styles.hint}>
           <X size={11} strokeWidth={2.4} />
@@ -167,8 +146,7 @@ export const VoiceRecorder = ({
           {t('voiceRecorderSendHint')}
         </span>
       </div>
-      {/* v1.49.0：实时中间文本 —— 浏览器听写识别到什么立刻显示（自动语言检测），
-          占位高度固定避免面板跳动；WAV 服务端转写模式恒为空不渲染。 */}
+      {}
       {liveText ? (
         <div className={styles.liveText} aria-live="polite">
           {liveText}

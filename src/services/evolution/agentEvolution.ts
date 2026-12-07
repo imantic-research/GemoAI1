@@ -6,30 +6,6 @@ import { toolMetrics, type ToolStats } from '../agent/toolMetrics.js'
 import { useMemoryBank } from '../memory/store.js'
 import type { BenchmarkReport } from './benchmarks.js'
 
-/**
- * Agent Evolution（v1.23.0 · تطور ذكاء الوكيل — سجل الأدلة الحقيقي）:
- *
- * السؤال المركزي: «كيف تحسّن وكيل Gemo قدراته ومعرفته وموثوقيته وجودة تنفيذه
- * من خلال العمل الفعلي والتحسينات المُتحقَّق منها؟» — ليس تطور التطبيق.
- *
- * دورة التحسين الحقيقية المُوثَّقة (كل حالة من مخزنها الرسمي — لا استنساخ):
- *  Observe → Collect Evidence → Analyze → Identify Weakness → Propose →
- *  Test → Evaluate → Approve → Record.
- *
- * الحالات الخمسة مُميَّزة صراحة (لا تُسمى أبدًا بما ليست):
- *  1. observed    — معرفة مرصودة (قرارات ذاكرة حقيقية)؛
- *  2. strategy    — مهارة/استراتيجية مكتسبة (Skill Bank: نسخة + استخدامات)؛
- *  3. verified    — تحسين قدرة مُتحقَّق (اقتراح مُعتمد من improvements + قياس)؛
- *  4. code-change — تغيير كود منفَّذ (بنود ملاحظات الإصدار — releaseMetrics)؛
- *  5. proposal    — اقتراح بانتظار الاعتماد (improvements pending — صفر تأثير حتى الاعتماد).
- *
- * الحدود الصادقة (موثقة في الواجهة):
- *  - لا يدرّب الوكيل النموذج الأساسي ولا يعدّل الأوزان — التعلم هنا: ذاكرة +
- *    مهارات + استراتيجيات + معرفة أدوات، عبر السياق لا عبر التدريب؛
- *  - لا درجات ذكاء مُختلقة — كل رقم من toolMetrics أو benchmark مُشغَّل فعلاً؛
- *  - الاقتراحات غير المُختبرة لا تُعرض أبدًا كقدرات مكتسبة.
- */
-
 export type EvidenceKind = 'observed' | 'strategy' | 'verified' | 'code-change' | 'proposal'
 
 export type OrchestrationEvidence = {
@@ -168,7 +144,6 @@ export const compareBenchmarkRuns = (
   }
   return out
 }
-
 
 export type SkillEvidence = {
   id: string

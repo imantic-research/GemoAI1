@@ -6,11 +6,8 @@ import { hasRenderableContent } from './reply.js'
 
 export type Notice = {
   text: string
-  /** 模板答复使用正文样式；其余统一为红色错误提示。 */
   presentation?: 'response'
-  /** 需要用户处理的问题附带的操作 */
   action?: 'apiKey' | 'topUp' | 'switchModel' | 'signIn'
-  /** v1.22.1：服务商原始报文（内容风控等）—— 灰色小字如实展示、可复制，真相不丢 */
   detail?: string
 }
 
@@ -19,7 +16,6 @@ const getTemplateText = (reply: AssistantMessage) =>
     .map((block) => (block.type === 'text' && block.isTemplate ? block.text : ''))
     .join('')
 
-/** 回复出错或未正常结束时展示的提示 */
 export const describeReply = (reply: AssistantMessage): Notice | null => {
   if (reply.status === 'error' && reply.error) {
     const { kind, status, localMessage } = reply.error

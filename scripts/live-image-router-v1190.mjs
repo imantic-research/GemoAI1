@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.19.0.1 — Image Router LIVE verification（真实凭据端到端核验）:
- * 用真实发现服务（discovery-api.intern-ai.org.cn）与真实凭据核验修复后的
- * 图像路由全链路 —— 解析层、端点选择、HTTP 行为、错误分类与诚实拒绝。
- * 纪律：max_tokens ≤ 64；MKey 绝不打印（redact 全文）；每一步记录
- * 「实际 provider / model / endpoint / operation / 服务商响应」。
- *
- * 断言（全部跑在生产转译模块上，不是复制品）：
- *   L1 chat.completion：真实聊天请求按配置的聊天模型完成（聊天路径完好）
- *   L2 模型注册表：/models 真实列表与内置快照一致（11 个模型，全部 text 输出）
- *   L3 解析层（Auto + 纯文本聊天模型）→ 诚实拒绝 no-image-model（绝不劫持聊天模型）
- *   L4 解析层（显式选择聊天模型作为图像模型）→ 逐字采用 user-selected（用户权威）
- *   L5 真实 HTTP：显式目标 = 聊天模型 → {base}/images/generations 全候选 404 →
- *      分类 no-endpoint（该服务商真的没有图像 API —— 与实测一致）
- *   L6 真实 HTTP：generateImage 从不发 /chat/completions（回退绝不改变操作类型）
- *   L7 端点缓存与解析出处一致性（layer/reason 可供 UI 上屏）
- * Run: node scripts/live-image-router-v1190.mjs（读 work/live-secrets.local.json）
- */
 import { readFileSync } from 'node:fs'
 import { buildAndGet } from './unit-build.mjs'
 
@@ -71,7 +53,6 @@ const { resolveImageTarget } = imageRouter
 const context = { id: 'live-discovery', name: 'Intern AI (live)', baseUrl: BASE, kind: 'openai', apiKey: KEY }
 const CHAT_MODEL = 'deepseek-v4.1-flash-1017'
 
-// ---------- L1 · chat.completion：真实聊天路径完好 ----------
 {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 30_000)
@@ -96,7 +77,6 @@ const CHAT_MODEL = 'deepseek-v4.1-flash-1017'
   }
 }
 
-// ---------- L2 · 真实模型注册表（/models） ----------
 let liveModels = []
 {
   const response = await fetch(`${BASE}/models`, { headers: { Authorization: `Bearer ${KEY}` } })
@@ -132,7 +112,6 @@ const registryForResolver = [
   },
 ]
 
-// ---------- L3 · 解析层：Auto + 纯文本聊天模型 → 诚实拒绝 ----------
 {
   const r = resolveImageTarget({
     operation: 'image.generation',
@@ -150,7 +129,6 @@ const registryForResolver = [
   )
 }
 
-// ---------- L4/L5/L6 · 显式选择聊天模型（用户权威）→ 真实端点行为 ----------
 {
   const r4 = resolveImageTarget({
     operation: 'image.generation',
@@ -165,7 +143,6 @@ const registryForResolver = [
     r4.target?.modelId === CHAT_MODEL && r4.layer === 'explicit-model' && r4.capability === 'user-selected'
   )
 
-  // 端点候选（真实 base）
   const candidates = imageEndpointCandidates(BASE, CHAT_MODEL)
   check(
     'L5a 端点候选推导（真实 base）= [{base}/images/generations]',
@@ -173,7 +150,6 @@ const registryForResolver = [
     redact(candidates.join(', '))
   )
 
-  // 真实 HTTP：generateImage 走全候选 → 服务商响应如实分类
   let httpChatHits = 0
   const originalFetch = globalThis.fetch
   globalThis.fetch = async (input, init) => {
@@ -204,7 +180,6 @@ const registryForResolver = [
   )
 }
 
-// ---------- L7 · 操作类型门（真实模块） ----------
 {
   let opError = null
   try {

@@ -3,7 +3,6 @@ import { Inflate } from 'fflate'
 const READ_CHUNK_BYTES = 256 * 1024
 const INFLATE_CHUNK_BYTES = 8 * 1024
 
-/** ZIP 结构损坏或使用了不支持的特性 */
 export class ArchiveError extends Error {
   constructor() {
     super('Invalid or unsupported history archive')
@@ -15,7 +14,6 @@ const invalid = (): never => {
   throw new ArchiveError()
 }
 
-/** 本地文件头签名 PK\x03\x04，用于在解析前区分 ZIP 与其他文件。 */
 export const isZipFile = async (file: File) => {
   const bytes = new Uint8Array(await file.slice(0, 4).arrayBuffer())
   return bytes.length === 4 && bytes.every((byte, index) => byte === [0x50, 0x4b, 3, 4][index])
@@ -42,7 +40,6 @@ const readBytes = async (file: File, start: number, length: number) => {
   return bytes
 }
 
-/** ZIP64、分卷与加密文件不属于导出格式，一律拒绝。 */
 const checkExtra = (bytes: Uint8Array) => {
   const view = viewOf(bytes)
   let offset = 0
@@ -230,10 +227,6 @@ export type ArchiveEntry = {
   stream: AsyncIterable<Uint8Array>
 }
 
-/**
- * 按条目在文件中的物理顺序逐条、逐块解压，跳过目录条目。
- * 调用方必须消费完当前条目的数据，再请求下一个条目。
- */
 export async function* readArchive(file: File): AsyncGenerator<ArchiveEntry> {
   const directory = await readDirectory(file)
   for (const [index, entry] of directory.entries.entries()) {
@@ -293,7 +286,6 @@ export async function* readArchive(file: File): AsyncGenerator<ArchiveEntry> {
   }
 }
 
-/** 读出整个条目：会话 JSON 需要完整解析，图片需要识别类型后整张保存。 */
 export const readEntry = async (entry: ArchiveEntry): Promise<Blob> => {
   const parts: Blob[] = []
   for await (const chunk of entry.stream) {
@@ -302,7 +294,6 @@ export const readEntry = async (entry: ArchiveEntry): Promise<Blob> => {
   return new Blob(parts)
 }
 
-/** 不需要的条目也要读完，以校验大小与 CRC。 */
 export const skipEntry = async (entry: ArchiveEntry): Promise<void> => {
   const reader = entry.stream[Symbol.asyncIterator]()
   while (!(await reader.next()).done) {

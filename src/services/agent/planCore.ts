@@ -1,10 +1,3 @@
-
-/**
- * Plan Mode 纯函数层（无 store 依赖，chat/store 与 agent/plan 共用，避免循环导入）。
- * v9.7.0 升级：结构化规划（目标 + 每步建议工具）—— JSON 优先，编号清单兜底。
- */
-
-/** 解析编号计划：支持「1. xxx / 1) xxx / - xxx / * xxx」，过滤空行与前后寒暄 */
 export const parsePlanSteps = (text: string): string[] => {
   const lines = text
     .split('\n')
@@ -40,7 +33,6 @@ export type StructuredPlan = {
   steps: StructuredPlanStep[]
 }
 
-/** 已知工具白名单（过滤模型幻觉出的工具名 —— 展示层只出现真实存在的工具） */
 const KNOWN_TOOLS = new Set<string>([
   'web_search', 'read_link', 'web_download', 'image_generate', 'python_run', 'write_file',
   'run_js', 'list_project_files', 'read_project_file', 'delegate_task', 'tool_search',
@@ -52,10 +44,6 @@ const KNOWN_TOOLS = new Set<string>([
   'preview_run', 'semantic_search', 'skill_save', 'skill_list', 'agent_delegate',
 ])
 
-/**
- * 解析结构化计划（v9.7.0）：{"goal": "...", "steps": [{"title": "...", "tools": [...]}]}。
- * 模型输出可能裹在 ```json 围栏里 —— 先剥围栏再解析；不合法返回 null（调用方回落编号清单）。
- */
 export const parseStructuredPlan = (text: string): StructuredPlan | null => {
   const raw = (text ?? '').trim()
   if (!raw) {
@@ -114,14 +102,6 @@ export const parseStructuredPlan = (text: string): StructuredPlan | null => {
   return { goal, steps }
 }
 
-
-/**
- * مراجعة خطة عند فشل خطوة بعد استنفاد محاولاتها (MAX_STEP_RETRIES = 1 القائم):
- * الخطوات المنجزة والفاشلة تبقى في الأثر (شفافية كاملة)، والخطوات المتبقية
- * (بعد الفاشلة) تُستبدل بخطوات مراجعة جديدة — حد 5 عقد كما في taskGraph،
- * والدمج مع taskGraph.revise عند التوصيل (parseStructuredPlan يبقى مدخل الرسم).
- * تعديل إضافي خالص: التواقيع القائمة لا تُلمس.
- */
 export const revisePlanSteps = (
   plan: StructuredPlan,
   failedStepIndex: number,

@@ -1,12 +1,5 @@
 "use client"
 
-/**
- * StackTrace — استدعاء أداة فشل مع إطاراته (shadcn/ui AI Elements على Trace).
- * المنفذ من https://ui.shadcn.com/docs/ai-elements/base/stack-trace —
- * العنوان "Failed: {الخطأ الأول}"، وفتحه يعرض الإطارات في كتلة monospace
- * خافتة؛ إطارات node_modules / node: الداخلية تُطوى في سطر خاص بعد الإطارات
- * الخاصة بالتطبيق (الرسمي: frames you can fix come first).
- */
 import { useState } from "react"
 import { CircleXIcon, FileCodeIcon, LayersIcon } from "lucide-react"
 

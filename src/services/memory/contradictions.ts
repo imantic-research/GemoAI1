@@ -1,10 +1,3 @@
-/**
- * Contradictions（v1.18.0 · كشف التناقض — طبقة الذاكرة فوقية）:
- * يتجاوز newer-wins القائم (تقاطع نصي 0.85) بكشف دلالي خفيف حتمي: موضوع واحد +
- * مسند متضارب (نفي مباشر، قيمة رقمية مختلفة، تفضيل معكوس) — ثم سلسلة supersedes:
- * القديم لا يُحذف، يوسم بمُعوِّض وتبقى سلسلة التاريخ للعرض في Memory Studio v2.
- */
-
 export type ContradictionKind = 'negation' | 'value_conflict' | 'preference_flip'
 
 export type Contradiction = {
@@ -26,12 +19,6 @@ export type ContradictionEntryLike = {
   supersededBy?: string
 }
 
-/**
- * أزواج نفي: إيجاب/نفي متقابلة بالعربية والإنجليزية والصينية.
- * حذر مهم: \b في JS لا يعمل مع الحروف العربية (ليست \w) — لذلك الإيجاب العربي
- * يستخدم نظرة سلبية خلفية (?<!لا\s) كي لا يطابق «يستخدم» داخل «لا يستخدم»،
- * والإيجاب الإنجليزي يبقى مقيّدًا بـ\b (حروف لاتينية = \w).
- */
 const NEGATION_PAIRS: [RegExp, RegExp][] = [
   [
     /(?<!لا\s)(?:يستخدم|نستخدم)|\buses?\b|\bis using\b|使用/u,
@@ -68,10 +55,6 @@ const overlap = (a: Set<string>, b: Set<string>): number => {
   return hit
 }
 
-/**
- * كشف تناقض ذكرى جديدة مقابل البنك القديم (بدون pinned — المراسي محصنة كما في
- * v1.17، ودون الموسومة مسبقًا). يعيد أول تناقض لكل قديمة (الأقوى) — حتمي بالترتيب.
- */
 export const detectContradictions = (
   newer: ContradictionEntryLike,
   bank: readonly ContradictionEntryLike[]
@@ -132,10 +115,6 @@ export const detectContradictions = (
   return out
 }
 
-/**
- * سلسلة supersedes: يوسم القديم (لا حذف) ويربط الرسم المعرفي لاحقًا بحافة
- * supersedes — التاريخ يبقى للعرض والتراجع.
- */
 export const applySupersede = <T extends ContradictionEntryLike>(
   bank: T[],
   contradiction: Contradiction

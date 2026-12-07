@@ -53,15 +53,6 @@ import { UsageIntelligence } from './UsageIntelligence.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
-/**
- * 设置弹窗（v1.44.0 用户命令重组织，对齐 Claude / ChatGPT 的分组习惯）：
- * 「通用」「账户」「个性」「服务商」「外观」「记忆」「用量」「数据管理」。
- * - 服务商页：Agent Engine 折叠块整体移除（引擎常开、设置默认全启用且隐藏）；
- * - 个性（Personality）：定制指令独立成区（旧版挤在「账户」里）；
- * - 外观：动效 + 字体 + 声音（声音从「通用」迁来）—— 见 AppearanceSettings；
- * - 通用：主题（v1.45.0 用户命令回到原位）/ 语言 / 朗读音色 / 位置。
- * 桌面端为居中弹窗、左侧导航；移动端为底部弹层、导航横排在内容上方。
- */
 export const SettingsDialog = () => {
   const open = useSettingsDialog((state) => state.open)
   return open ? <SettingsContent /> : null
@@ -144,17 +135,10 @@ const SettingsContent = () => {
         <div role="tabpanel" className={styles.content}>
           {section === 'general' ? (
             <>
-              {/* v1.48.1（用户命令 «إصلاح تصميم Dark Mode ليكون صفاً نظيفاً: أيقونة
-                  عنوان وصف زر + إضافة Auto-Save و إشعارات المتصفح»）：
-                  Dark Mode / Follow system / Auto-save / Browser notifications
-                  四个干净行（图标+标题+描述+右端开关）—— 主题三选块退役；
-                  语言 / 朗读音色 / 位置保持原位。 */}
+              {}
               <DarkModeRow />
               <FollowSystemRow />
-              {/* v1.58.0（用户命令 «ايقونة صوت تلك … اعملها زر تفعيل مثل موجودين في
-                  general … غير مكانها لي general»）：声音开关从输入行迁居「通用」——
-                  与 Dark mode / Auto-save 同一 SettingRow 骨架（图标+标题+描述+右端
-                  Switch），输入行不再有喇叭钮。 */}
+              {}
               <SoundRow />
               <AutoSaveRow />
               <BrowserNotificationsRow />
@@ -202,7 +186,6 @@ const SettingsContent = () => {
   )
 }
 
-/** 删除确认保留在设置之上；失败可重试，成功只关闭确认弹窗。 */
 const DeleteAllConfirm = ({
   historyDelete,
 }: {
@@ -275,8 +258,6 @@ const useHistoryDelete = () => {
   }
 }
 
-/** v1.48.1 通用设置四个干净行（用户命令 «صف نظيف: أيقونة، عنوان، وصف، زر تبديل»）。
- *  统一 SettingRow 骨架：图标盒 + 标题 + 小灰描述 + 右端 Switch，全行垂直居中。 */
 const SettingRow = ({
   Icon,
   label,
@@ -306,7 +287,6 @@ const SettingRow = ({
   </div>
 )
 
-/** Dark mode：开关即真源 —— ON = 深色，OFF = 浅色；跟随系统时显示解析后的实际主题 */
 const DarkModeRow = () => {
   const t = useTranslate()
   const themePreference = useSettings((state) => state.themePreference)
@@ -322,7 +302,6 @@ const DarkModeRow = () => {
   )
 }
 
-/** Follow system：ON = 跟随设备主题（Dark mode 行只读展示解析值）；OFF = 手动档 */
 const FollowSystemRow = () => {
   const t = useTranslate()
   const themePreference = useSettings((state) => state.themePreference)
@@ -338,8 +317,6 @@ const FollowSystemRow = () => {
   )
 }
 
-/** v1.58.0：声音开关（Sound）—— 任务完成提示音的全局开关，从输入行喇叭钮
- *  迁居「通用」（用户命令：与 Dark mode / Auto-save 同款干净行）。 */
 const SoundRow = () => {
   const t = useTranslate()
   const soundEnabled = useSettings((state) => state.soundEnabled)
@@ -354,7 +331,6 @@ const SoundRow = () => {
   )
 }
 
-/** Auto-save：输入框草稿自动保存本机（刷新/返回自动恢复 —— drafts.ts 消费该开关） */
 const AutoSaveRow = () => {
   const t = useTranslate()
   const autoSave = useSettings((state) => state.autoSave)
@@ -369,7 +345,6 @@ const AutoSaveRow = () => {
   )
 }
 
-/** Browser notifications：任务完成的系统级通知 —— 开启时申请权限，被拒则诚实提示 */
 const BrowserNotificationsRow = () => {
   const t = useTranslate()
   const enabled = useSettings((state) => state.browserNotifications)
@@ -505,11 +480,6 @@ const VOICE_LABELS: Record<TtsVoice, TranslationKey> = {
   shimmer: 'settingsTtsVoiceShimmer',
 }
 
-/**
- * 朗读音色：跟随当前激活的服务商（DeepSeek 专有声色 / OpenAI 兼容声色），
- * 展示自动发现的语音模型（同一个 API Key，无需额外配置）。
- * v1.10.0（用户命令）：「自动朗读新回复」开关从设置界面移除。
- */
 const TtsVoiceSetting = () => {
   const t = useTranslate()
   const ttsVoice = useSettings((state) => state.ttsVoice)
@@ -533,8 +503,6 @@ const TtsVoiceSetting = () => {
   )
 }
 
-
-/** 覆盖导入的二次确认，叠在设置弹窗上 */
 const ImportConfirm = ({
   historyImport,
 }: {
@@ -562,12 +530,8 @@ const ImportConfirm = ({
   )
 }
 
-
-
-/** `reason` 为失败原因的文案 key，展示时按当前语言翻译后填入 `message` 参数。 */
 type Status = (TranslationMessage & { error?: boolean; reason?: TranslationKey }) | null
 
-/** 导出失败附带原因：预期的错误用对应文案作原因，其他错误用错误信息。 */
 const errorStatus = (key: TranslationKey, error: unknown): Status => ({
   key,
   ...(error instanceof BackupError
@@ -607,7 +571,6 @@ const SettingCell = ({
   )
 }
 
-/** 选文件后先提示覆盖；确认后才检查文件并执行导入，任何错误都提示导入失败。 */
 const useHistoryImport = () => {
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
@@ -636,7 +599,6 @@ const useHistoryImport = () => {
   return { file, busy, status, select: setFile, cancel: () => setFile(null), confirm }
 }
 
-/** 导入 = 覆盖：用选中文件替换本地全部会话与附件。 */
 const ImportHistory = ({
   historyImport,
   disabled,
@@ -683,7 +645,6 @@ const ImportHistory = ({
   )
 }
 
-/** 将全部会话及图片导出为 ZIP 文件并下载 */
 const ExportHistory = ({ disabled }: { disabled: boolean }) => {
   const t = useTranslate()
   const empty = useChatStore((state) => state.sessions.length === 0)

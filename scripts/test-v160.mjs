@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.6.0 单元测试（真实模块断言，与 test-v126-fence 同一口径 —— 测生产代码）：
- * T1  thinkFilter：<think> 增量路由（分片切割 / 未闭合落定 / 正文保持原样）
- * T2  threeD：构建契约注入内容完整（三类 + 强制交付语）
- * 运行：node scripts/test-v160.mjs
- */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, symlinkSync } from 'node:fs'
@@ -17,13 +11,11 @@ const outDir = '/tmp/gemo-unit-v160'
 if (!existsSync(outDir)) {
   mkdirSync(outDir, { recursive: true })
 }
-// node_modules 解析符号链接（zustand 裸导入）
 const link = resolve(outDir, 'node_modules')
 if (!existsSync(link)) {
   symlinkSync(resolve(root, 'node_modules'), link)
 }
 
-// env.d.ts 提供 ambient 声明
 execFileSync(
   process.platform === 'win32' ? 'npx.cmd' : 'npx',
   ['tsc', '--ignoreConfig', 'src/services/api/thinkFilter.ts', 'src/services/chat/threeD.ts', '--outDir', outDir, '--module', 'esnext', '--target', 'es2022', '--skipLibCheck'],

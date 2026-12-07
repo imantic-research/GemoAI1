@@ -6,16 +6,12 @@ import { IconCloseOutline16 } from './icons.js'
 import { IconButton } from './IconButton.js'
 import styles from './Modal.module.css'
 
-/** 当前打开的弹窗，后打开的在末尾；叠放时 Esc 只关闭最上层 */
 const openModals: object[] = []
 
-/** 是否有弹窗打开：全局 Esc 处理（如停止生成）需避让弹窗 */
 export const hasOpenModals = () => openModals.length > 0
 
-/** v9.6.1 出场动画时长（ms）：与 modal-pop-out 关键帧一致 */
 const MODAL_EXIT_MS = 150
 
-/** 遮罩 + 居中卡片，Esc / 点遮罩关闭 */
 export const Modal = ({
   title,
   children,
@@ -29,12 +25,9 @@ export const Modal = ({
   title: ReactNode
   children?: ReactNode
   footer?: ReactNode
-  /** 标题栏右侧显示关闭按钮 */
   closable?: boolean
   className?: string
-  /** 内容区的 class */
   mainClassName?: string
-  /** 标题栏的 class（内容区自带 padding 时用它给标题栏对齐的内边距） */
   headerClassName?: string
   onClose: () => void
 }) => {

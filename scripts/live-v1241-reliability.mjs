@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.24.1 — Live Reliability Validation (التحقق الحي من إصلاحات الموثوقية):
- * تشغيل محرك البث الحقيقي (services/api/openai.streamOpenAIMessage المُصرَّف)
- * ضد مزوّد OpenAI-compatible حقيقي — لا محاكاة للمزوّد.
- *
- *   LV1  الاكتشاف: GET /models (نافذة السياق: النماذج غير المُدرجة هي حالة الإصلاح D)
- *   LV2  محادثة عادية بلا أدوات عبر streamOpenAIMessage — نص كامل يصل (مسار Chat)
- *   LV3  بث مع إعلان أدوات عبر streamOpenAIMessage — إن أصدر المزوّد tool_calls
- *        (بـ index أو بدونه) تُجمَّع كاملة وتصل حدث agent_tool_calls (الإصلاح A)؛
- *        وإن رفض المزوّد الـ tools فنُثبت الرفض الصادق (المسار C يعتمده).
- *   LV4  إكمال دورة الأداة: تنفيذ الأداة المحلية ثم إعادة الإرسال بنتيجة الأداة —
- *        الموديل يواصل ويُجيب نهائيًا (دورة الوكيل الكاملة على مزوّد حي).
- *
- * البيئة: GEMO_LIVE_BASE / GEMO_LIVE_KEY (المفتاح لا يُطبع أبدًا).
- * الميزانية: ≤ 6 طلبات صغيرة، max_tokens ≤ 160، مهلة 45s لكل طلب.
- * Run: node scripts/live-v1241-reliability.mjs
- */
 import { readFile } from 'node:fs'
 
 const BASE = (process.env.GEMO_LIVE_BASE ?? '').replace(/\/+$/, '')

@@ -20,15 +20,6 @@ import {
 } from '../base/anchored.js'
 import styles from './AccountMenu.module.css'
 
-/**
- * Account menu (v1.42.0 rebuild) — Claude/Manus-style popup for the bottom-left
- * account slot: identity header (avatar + name + muted email), one compact
- * daily-usage line with a thin progress bar (hidden entirely when the quota
- * fetch fails), then a divider and action rows with DISTINCT 16px icons.
- * Opens above the anchor with an 8px gap, flips below when there is no headroom,
- * closes on Escape / outside click. Each action keeps its original behavior.
- */
-
 type Quota = {
   used: number
   limit: number
@@ -70,10 +61,6 @@ const Row = ({
   </button>
 )
 
-/**
- * v1.48.2：行图标 = lucide-react（16px / 1.8 描线，与设置弹窗导航同一视觉语言）。
- * 旧版手绘 UserCircle/Gear/Brain/Help/Exit SVG 从根删除 —— 一处真源，不造第二套图形。
- */
 const AccountRowIcon = UserRound
 const SettingsRowIcon = SettingsIcon
 const MemoryRowIcon = Brain
@@ -175,8 +162,7 @@ export const AccountMenu = ({
         </div>
       </div>
 
-      {/* v1.48.3：quota 块恒挂载（同高骨架占位）—— 打开第一帧即最终高度，
-          数据到达原位替换；失败时平滑塌缩，不再打开后突然插入/抽走。 */}
+      {}
       <div
         className={clsx(styles.usageShell, quotaState === 'hidden' && styles.usageShellCollapsed)}
         aria-hidden={quotaState !== 'ready'}
@@ -184,8 +170,7 @@ export const AccountMenu = ({
         <div className={styles.usageShellInner}>
           {quotaState === 'ready' && quota ? (
             <div className={styles.usage}>
-              {/* v1.46.0（用户命令 «نعرض فقط كم استهلاك من 100% بي انمشين»）：
-                  头部只显示百分比；原始 used/limit 退到 hover 提示（不占视觉焦点）。 */}
+              {}
               <div className={styles.usageHead}>
                 <span className={styles.usageTitle}>{t('accountDailyUsage')}</span>
                 <span
@@ -224,7 +209,7 @@ export const AccountMenu = ({
         </div>
       </div>
 
-      {/* v1.47.0：每日图像额度（5 张/天）—— 细进度条 + x/5 文案（quota 用尽变警示色） */}
+      {}
       <div className={styles.usage}>
         <div className={styles.usageHead}>
           <span className={styles.usageTitle}>{t('accountImageUsage')}</span>

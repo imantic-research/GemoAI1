@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.7.0 — live execution status + shine E2E (Playwright direct).
- *
- * v1.7.0 用户规格（真实数据流 + 持续状态 + btn-shine 扫光）：
- *  H  实时状态行（ShineText = 用户给定的 btn-shine 关键帧 1:1）：
- *     H1 首帧骨架：发送后立即显示真实状态标题（Working through your question）
- *        + shine 元素；推理流（reasoning_content）期间思考行平滑释出；
- *     H2 Agent 工具轮间隙：工具批结束 → 下一轮请求在途，头部如实显示
- *        «Continuing after the last step»（旧实现此间隙塌缩成完成态 —— 根修点）；
- *        流头标题带 shine 扫光（animation-name 含 shine）。
- *  回归护栏（v1.6.0 全部场景保持）：A/B/C/D/E/F/G —— 徽章移除、侧栏收敛、
- *  @3d、通知中心任务队列、Agent 工具轮、Preview skeleton→settle。
- *
- * 运行：node scripts/screenshots-v170.mjs
- * 门槛：pageerror === 0 且 H1/H2 状态断言通过
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -93,7 +77,6 @@ const mockApp = http.createServer((req, res) => {
       let parsed = {}
       try { parsed = JSON.parse(body) } catch { }
       if (parsed.stream === false) {
-        // 标题生成
         await sendSSE(res, [{ role: 'assistant', content: 'Status probe' }], undefined, 0, 100)
         return
       }
@@ -101,7 +84,6 @@ const mockApp = http.createServer((req, res) => {
       const lastUserText = typeof lastUser === 'string'
         ? lastUser
         : JSON.stringify(lastUser)
-      // ---------- H1：推理流（慢速 reasoning_content → 正文） ----------
       if (lastUserText.includes('فكر خطوة')) {
         const reasoningChunks = [
           'أحلل السؤال: مجموع متتابعة بسيطة. ',
@@ -112,12 +94,10 @@ const mockApp = http.createServer((req, res) => {
         ]
         const deltas = reasoningChunks.map((text) => ({ reasoning_content: text }))
         deltas.push({ role: 'assistant', content: 'المجموع هو 10.' })
-        // 首帧窗口 1600ms —— 骨架 + shine 状态标题可被稳定断言
         await sendSSE(res, deltas, { prompt_tokens: 64, completion_tokens: 80, total_tokens: 144 }, 260, 1600)
         return
       }
       if (lastUserText.includes('موقع صغير')) {
-        // 场景 G：流式 HTML 工件 —— 慢速分片，验证 skeleton → settle → 完整渲染
         const chunks = []
         for (let i = 0; i < HTML_ARTIFACT.length; i += 120) {
           chunks.push({ role: 'assistant', content: (i === 0 ? 'أبني لك الموقع:\n\n```html\n' : '') + HTML_ARTIFACT.slice(i, i + 120) })
@@ -126,7 +106,6 @@ const mockApp = http.createServer((req, res) => {
         await sendSSE(res, chunks, undefined, 90)
         return
       }
-      // 场景 F/H2：Agent —— 第 1 轮 run_js → 间隙（1200ms）→ 最终答案
       if ((parsed.messages ?? []).some((m) => m.role === 'tool')) {
         await sendSSE(res, [{ role: 'assistant', content: MAIN_FINAL }], { prompt_tokens: 120, completion_tokens: 40, total_tokens: 160 }, 1200, 900)
         return
@@ -194,7 +173,6 @@ const run = async () => {
 
   const box = page.locator('textarea').first()
 
-  // ---------- H1: 首帧骨架 + shine 状态标题（真实相位：请求在途） ----------
   await box.fill('فكر خطوة خطوة ثم اجمع من 1 إلى 4')
   await box.press('Enter')
   console.log('PASS  H1 message sent')
@@ -207,7 +185,6 @@ const run = async () => {
       console.log(`FAIL  first-frame status title unexpected: "${shineText}"`)
       process.exitCode = 1
     }
-    // shine 动画确实来自 btn-shine 关键帧（background-clip: text + shine 动画）
     const shineStyle = await page.evaluate(() => {
       const el = document.querySelector('[class*="shine"]')
       if (!el) return null
@@ -225,7 +202,6 @@ const run = async () => {
     console.log('FAIL  shine status never appeared in first frame')
     process.exitCode = 1
   }
-  // 推理流期间：思考行平滑释出（thinking 步骤存在且不再塌缩）
   await page.waitForSelector('[class*="flow-thinking"]', { timeout: 20000 }).then(() => {
     console.log('PASS  thinking step streaming (smoothed)')
   }).catch(() => {
@@ -241,7 +217,6 @@ const run = async () => {
     process.exitCode = 1
   })
 
-  // ---------- H3: Agent 工具轮间隙的真实状态（v1.7.0 根修点） ----------
   await page.getByRole('button', { name: 'New chat' }).first().click().catch(() => {})
   await page.waitForTimeout(500)
   const agentBtn = page.locator('[class*="agentToggle"]').first()
@@ -254,7 +229,6 @@ const run = async () => {
     await box.press('Enter')
     console.log('PASS  H3 agent message sent')
     await page.waitForSelector('[data-slot="trace"]', { timeout: 30000 })
-    // 工具执行窗口：状态标题应为 «Executing · …»（真实相位机 tool 字段）
     const executingSeen = await page
       .waitForFunction(
         () => {
@@ -271,8 +245,6 @@ const run = async () => {
       console.log('WARN  executing window too fast to observe (tool ran in ms)')
     }
     await shot('H3-agent-executing-status.png')
-    // 工具批结束 → 下一轮在途：必须如实显示 «Continuing after the last step»
-    // （旧实现此间隙塌缩成完成态摘要再弹开 —— 用户实测的「停一下」根因）
     await page.waitForFunction(
       () => document.body.innerText.includes('Continuing after the last step'),
       { timeout: 15000 }
@@ -291,7 +263,6 @@ const run = async () => {
       process.exitCode = 1
     })
     await shot('H5-agent-final.png')
-    // 完成态：流头收拢为诚实摘要（不残留 shine 动画标题）
     const runningTitles = await page.evaluate(() => {
       const el = document.querySelector('[data-slot="trace-title"]')
       return el ? (el.textContent ?? '') : ''
@@ -302,7 +273,6 @@ const run = async () => {
       console.log(`WARN  settled header title: "${runningTitles}"`)
     }
 
-    // ---------- G 回归：Preview skeleton → settle（同会话） ----------
     await box.fill('موقع صغير للتجربة')
     await box.press('Enter')
     try {

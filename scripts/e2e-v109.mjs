@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.0.9 — E2E 冒烟（真实构建 + mock OpenAI 服务商 + agent-browser 驱动）。
- *
- * 验证目标（用户实测痛点：「普通聊天也背着全部工具 schema、又慢又费 token」）：
- *   1. 普通对话（chat 模式）发出的真实请求只声明轻量核心 + 元工具（≤11 件），
- *      绝无 write_file / image_generate / gif_*（旧全量 40+ ≈ 25KB）；
- *   2. @agent 显式指令轮声明任务域核心集（自适应、远小于全量）；
- *   3. 系统消息序列完整（身份 + 交互卡规则）；
- *   4. 记忆提取按节奏触发（不再每条回复必发）。
- *
- * 端到端链路：静态服务 dist/ → agent-browser 种子 localStorage（mock 服务商）
- * → 发真实消息 → mock SSE 回答 → 断言实际发出的 HTTP 请求体。
- *
- * 用法：node scripts/e2e-v109.mjs   （依赖 dist/ 已构建、agent-browser 可用）
- */
 import http from 'node:http'
 import { readFileSync, existsSync, rmSync, appendFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -43,7 +28,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm' }
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': '*' }
 
-// ---------- 1. mock OpenAI 兼容服务（CORS + SSE 流式短回答；记录请求体） ----------
 const mockApp = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS)
@@ -80,7 +64,6 @@ const mockApp = http.createServer((req, res) => {
   res.writeHead(404, CORS).end()
 })
 
-// ---------- 2. 静态服务 dist/ ----------
 const serveDist = http.createServer((req, res) => {
   const url = (req.url ?? '/').split('?')[0]
   let file = resolve(distDir, url === '/' ? 'index.html' : `.${url}`)
@@ -104,7 +87,6 @@ console.log(`[e2e] mock provider on :${MOCK_PORT} / app on :${APP_PORT}`)
 
 rmSync(LOG, { force: true })
 
-// ---------- 3. agent-browser 驱动（带 daemon 抖动重试） ----------
 const ab = (...args) => {
   let last = ''
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -142,24 +124,21 @@ ab('open', `http://127.0.0.1:${APP_PORT}/`)
 await sleep(2000)
 const seedOut = ab('eval', seedScript)
 check('预置 mock 服务商（localStorage 种子）', seedOut.includes('SEEDED'), String(seedOut).slice(0, 60))
-ab('open', `http://127.0.0.1:${APP_PORT}/`) // 重载 → 模块层读取种子
+ab('open', `http://127.0.0.1:${APP_PORT}/`)
 await sleep(3000)
 
-// chat 模式消息（阿拉伯语 —— 用户主力语言）
 const typed = ab('fill', 'textarea', 'مرحبا، هذا اختبار الأداء')
 check('输入 chat 消息（阿拉伯语）', !typed.startsWith('__ERR__'), String(typed).slice(0, 50))
 await sleep(600)
 ab('press', 'Enter')
 await sleep(5000)
 
-// @agent 轮（显式智能体管线）
 const typed2 = ab('fill', 'textarea', '@agent اكتب لي كود برمجي بسيط')
 check('输入 @agent 消息', !typed2.startsWith('__ERR__'), String(typed2).slice(0, 50))
 await sleep(600)
 ab('press', 'Enter')
 await sleep(7000)
 
-// ---------- 4. 断言实际发出的请求体 ----------
 let records = []
 try {
   records = readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line))
@@ -192,7 +171,6 @@ if (agentReq) {
 const extras = records.filter((r) => r.tools.length === 0)
 check('辅助请求（标题 / 记忆提取）不带工具 schema', extras.every((r) => r.toolsBytes <= 2), `extras=${extras.length}`)
 
-// 截图存档（用户可视证据）
 try {
   execFileSync('agent-browser', ['screenshot', '/tmp/v109-e2e-final.png'], { timeout: 30000 })
   console.log('[e2e] screenshot → /tmp/v109-e2e-final.png')

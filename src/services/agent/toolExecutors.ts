@@ -1,13 +1,3 @@
-/**
- * Tool Executors（v9.7.0 · 扩展工具执行层，26 个真实工具）：
- * tools.ts 的 executeAgentTool 在 default 分支前把未匹配的新工具交给本层执行。
- * 每个工具都是真实实现（OPFS 文件系统 / canvas 图像 / GIF89a 编解码 /
- * 记忆库 / fetch），错误如实返回 —— 绝不假装成功。
- *
- * 与 tools.ts 的既有 13 个工具同一返回契约（ToolExecuteResult），
- * 并扩展 imageBlocks（内联图片结果 → 聊天图片卡）。
- */
-
 import type { AgentReason } from './types.js'
 import type { ToolContext, ToolExecuteResult } from './tools.js'
 import {
@@ -63,7 +53,6 @@ const formatBytes = (bytes: number): string =>
       ? `${(bytes / 1024).toFixed(1)}KB`
       : `${(bytes / 1024 / 1024).toFixed(1)}MB`
 
-/** v9.7.5：行级增删统计（Diff 摘要 —— edit_file / apply_patch 的步骤卡如实展示改动量） */
 const diffLineStats = (before: string, after: string): { added: number; removed: number } => {
   const beforeLines = before.split('\n')
   const afterLines = after.split('\n')
@@ -96,13 +85,6 @@ const diffLineStats = (before: string, after: string): { added: number; removed:
   return { added, removed }
 }
 
-/**
- * v1.0.3 智能统一 Diff（用户指令：「diff 更智能更复杂」）：
- * 基于 LCS（最长公共子序列）计算真实行级对齐，输出 git 风格统一 diff ——
- * hunk 头（@@ -a,b +c,d @@）+ 上下文行 + '+'/'−' 前缀，与之前按集合差拼的
- * 伪预览不同：改动顺序、位置、上下文全部真实，插入/删除交替也不会乱序。
- * 大文件（> 1500 行）防御性回退到集合差预览，避免 LCS 表格超预算。
- */
 const LCS_LINE_CAP = 1500
 
 const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3, maxLines = 16): string => {
@@ -227,7 +209,6 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
   return `\n${body.join('\n')}`
 }
 
-/** 紧凑 Diff 预览（最多 maxLines 行：− 旧 / + 新，供时间线步骤卡直读） */
 const simpleDiffPreview = (before: string, after: string, maxLines = 8): string => {
   const beforeLines = before.split('\n')
   const afterLines = after.split('\n')
@@ -240,7 +221,6 @@ const simpleDiffPreview = (before: string, after: string, maxLines = 8): string 
   return lines.length > 0 ? `\n${lines.join('\n')}` : ''
 }
 
-/** 扩展工具名集合（store.ts 的 AGENT_TOOL_NAMES / 权限层用） */
 export const EXTENDED_TOOL_NAMES = new Set<string>([
   'edit_file',
   'delete_file',
@@ -274,7 +254,6 @@ export const EXTENDED_TOOL_NAMES = new Set<string>([
 ])
 
 export { READONLY_TOOLS as READONLY_TOOL_NAMES } from './permissions.js'
-
 
 const editFile = async (input: Record<string, unknown>, context: ToolContext): Promise<ToolExecuteResult> => {
   const sessionId = context.workspaceSessionId
@@ -440,8 +419,6 @@ const fileMetadata = async (input: Record<string, unknown>, context: ToolContext
   }
 }
 
-
-/** 可执行 / 安装器扩展名：检查报告里如实标记（绝不自动执行） */
 const ARCHIVE_EXECUTABLE_RE = /\.(exe|dll|msi|bat|cmd|com|scr|so|dylib|dmg|pkg|deb|rpm|apk|jar)$/i
 
 const zipInspect = async (input: Record<string, unknown>, context: ToolContext): Promise<ToolExecuteResult> => {
@@ -499,7 +476,6 @@ const zipInspect = async (input: Record<string, unknown>, context: ToolContext):
   }
 }
 
-/** 清单指纹名集合（zip_inspect 的 manifests 报告用；与 workspaceImport.ts 同一探测面） */
 const STACK_MARKERS_SET: ReadonlySet<string> = new Set([
   'package.json', 'tsconfig.json', 'requirements.txt', 'pyproject.toml', 'go.mod',
   'Cargo.toml', 'pom.xml', 'build.gradle', 'composer.json', 'Gemfile', 'pubspec.yaml',
@@ -683,7 +659,6 @@ const codeAnalysis = async (input: Record<string, unknown>, context: ToolContext
   }
 }
 
-
 const TEST_HARNESS_PREFIX = `const __tests = [];
 function test(name, fn) { __tests.push({ name: String(name), fn }); }
 function expect(actual) {
@@ -758,7 +733,6 @@ const runTests = async (input: Record<string, unknown>, context: ToolContext): P
     return fail('Result parse failed', `Could not parse the harness output:\n${result.logs.slice(0, 1200)}`)
   }
 }
-
 
 const deliverImage = (dataUrl: string, prompt: string, label: string): ToolExecuteResult => {
   rememberGeneratedImage(dataUrl, prompt)
@@ -899,7 +873,6 @@ const imageExport = async (input: Record<string, unknown>, context: ToolContext)
     return fail('Image export failed', error instanceof Error ? error.message : String(error))
   }
 }
-
 
 const deliverGif = async (
   bytes: Uint8Array,
@@ -1203,7 +1176,6 @@ const gifExport = async (input: Record<string, unknown>, context: ToolContext): 
   }
 }
 
-
 const MEMORY_CATEGORIES: MemoryCategory[] = ['preference', 'project', 'decision', 'workflow', 'instruction', 'summary']
 
 const memorySave = (input: Record<string, unknown>): ToolExecuteResult => {
@@ -1283,7 +1255,6 @@ const memorySearch = (input: Record<string, unknown>, context?: ToolContext): To
 
 import * as knowledgeModule from '../memory/knowledge.js'
 import * as vectorsModule from '../memory/vectors.js'
-
 
 const asStringArray = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : []
@@ -1407,8 +1378,6 @@ const apiRequest = async (input: Record<string, unknown>, context: ToolContext):
   }
 }
 
-
-/** 执行扩展工具；未知工具返回 null（调用方回 Unknown tool） */
 export const executeExtendedTool = async (
   tool: string,
   input: Record<string, unknown>,
@@ -1473,7 +1442,6 @@ export const executeExtendedTool = async (
       return compactContext(context)
     case 'api_request':
       return apiRequest(input, context)
-    // ---------- v1.19.0 Project Intelligence & Dev Loop (P0-P6) ----------
     case 'project_analyze':
       return projectAnalyzeTool(input, context)
     case 'task_context':
@@ -1502,8 +1470,6 @@ export const executeExtendedTool = async (
       return null
   }
 }
-
-// ---------- v1.19.0 Project Intelligence & Dev Loop tools (P0-P6) ----------
 
 /** P0: فهم المشروع كوحدة — جذور/أطر/رسم اعتماديات/مشترك/اختبارات */
 const projectAnalyzeTool = async (input: Record<string, unknown>, context: ToolContext): Promise<ToolExecuteResult> => {
@@ -1830,7 +1796,6 @@ const processKillTool = async (input: Record<string, unknown>): Promise<ToolExec
   }
 }
 
-
 /** إعداد Sandbox بعيد (يُقرأ من إعدادات المستخدم وقت التنفيذ — لا مفاتيح في الكود) */
 const readRemoteSandboxConfig = (): { baseUrl: string; apiKey: string; workspaceId: string } | null => {
   try {
@@ -1848,19 +1813,8 @@ const readRemoteSandboxConfig = (): { baseUrl: string; apiKey: string; workspace
   }
 }
 
-/**
- * v1.25.0 (واقعية الإعلان): هل الصندوق البعيد مُهيأ فعلًا؟ — نفس مصدر الحقيقة
- * الذي يقرؤه المنفّذ وقت التنفيذ (لا مفاتيح في الكود). يستهلكه الإعلان:
- * أدوات remote_* لا تُعلن للنموذج إطلاقًا حين يكون المزود غير مهيأ —
- * «عدم إعلان أي قدرة على أنها متاحة إذا كان مزودها غير مهيأ».
- */
 export const isRemoteSandboxConfigured = (): boolean => readRemoteSandboxConfig() !== null
 
-/**
- * منفّذ الأدوات البعيدة الوحيد: يبني local/remote executors عبر الواجهة الموحّدة
- * (executors.ts) ويوجّه الطلب إليها. دون تهيئة المزوّد: نتيجة صادقة "not configured"
- * (ok=false، سبب واضح) — الأداة معطّلة بأمان، لا محاكاة ولا Dummy.
- */
 const remoteExecutionTool = async (
   kind: 'terminal' | 'python' | 'node' | 'git',
   input: Record<string, unknown>,
@@ -1977,11 +1931,6 @@ const remoteExecutionTool = async (
   }
 }
 
-/** بناء طلب التنفيذ من مدخلات الأداة (حدود وأمان مطبّقة داخل executors).
- * v1.24.0 (P0 إلغاء): إشارة إلغاء الجلسة تمر إلى الطلب — كل المنفّذات (المحلي،
- * البعيد، باكند العمليات) تسلكها فعليًا (abort حقيقي للتنفيذ الأساسي)؛ كان
- * `signal: undefined` يجعل remote_terminal/python/node/git يواصل الاحتراق في
- * الخلفية بعد Stop — نفس عيب «النتيجة مرفوعة والعمل يحترق» الذي أصلحه السور. */
 const buildExecutionRequest = (
   kind: 'terminal' | 'python' | 'node' | 'git',
   input: Record<string, unknown>,
@@ -2010,5 +1959,4 @@ const buildExecutionRequest = (
   return { kind: 'git' as const, command: parts.join(' '), timeoutMs: timeout, signal }
 }
 
-/** 本模块的类型再导出（store.ts 的 ToolContext 扩展用） */
 export type { OpenAIChatMessage }

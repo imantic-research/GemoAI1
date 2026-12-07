@@ -21,16 +21,8 @@ export const monthKey = (value: string | number | Date): string | null => {
   return date ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}` : null
 }
 
-
 export type DiffLine = { kind: 'same' | 'add' | 'del'; text: string }
 
-/**
- * 行级 LCS diff（AI 编辑预览 / Canvas 版本对比共用）：返回每行状态。
- * v1.1.0 修复：同一份实现此前在 CodeBlock.tsx 与 ArtifactsPanel.tsx 里逐字复制了
- * 两份（同名同体，仅非空断言写法不同）—— 两个真相源已经开始漂移。收敛到 utils
- * 层的唯一权威实现（两处 UI 均为纯展示消费方，无状态、无副作用）。
- * 超大输入（a×b > 400k 单元）防御性退化为「全删 + 全增」展示。
- */
 export const diffLines = (before: string, after: string): DiffLine[] => {
   const a = before.split('\n')
   const b = after.split('\n')

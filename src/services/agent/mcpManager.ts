@@ -1,26 +1,3 @@
-/**
- * MCP Manager（v1.18.2 · Phase 3/4 根修 —— MCP 第一次真正接通）:
- *
- * 审计发现（断连特性）：mcpClient.ts 的 connectMcp / toolRegistry 的
- * registerDynamicTool 全部存在但零调用方 —— 用户在 Plugin Center 登记的 MCP
- * 服务器从未被连接；卡片上的 `tools: 3` 是登记时的假数字；动态注册表里的工具
- * 也从不进入声明集、永无执行路径（元数据冒充可执行能力的典型形态）。
- *
- * 本模块补齐真实生命周期：
- *   integrations/store（用户登记的 mcpServers）
- *     → connectMcp（initialize 握手 + tools/list）
- *     → registerDynamicTool（toolRegistry 动态注册：唯一可执行所有权）
- *     → toolDiscovery 动态声明 provider（权限过滤后进入模型声明集）
- *     → executeDynamicToolHardened（引擎执行路径：围栏 + 真实调用 + 归一结果）
- *
- * 安全契约：
- * - 每个外部 MCP 工具默认策略 ask（显式批准）—— 统一走 permissions.ts 的
- *   resolvePermission 单一决策点（Read Only 模式下全被阻断：外部工具不属只读集）；
- * - 名字冲突拒绝（不静默替换内置工具）；注销即移除声明（执行后注销的工具
- *   不再可调 —— isDynamicToolName 以注册表实时为准）；
- * - 单飞（single-flight）同步：并发调用共享一次连接轮，不会重入爆炸。
- */
-
 import { connectMcp, type McpSession, type McpTransport } from './mcpClient.js'
 import {
   getToolDefinition,
@@ -36,9 +13,6 @@ import { runWithTimeoutFence } from '../chat/store/toolFence.js'
 import { toolMetrics } from './toolMetrics.js'
 import { bumpEngineCounter } from './toolDiagnostics.js'
 
-
-/** serverId → [a-z0-9_]{1,24}（注册表 DYNAMIC_NAME_RE 的 mcp_ 前缀约束）
- *  先截断后去边（截断后可能带尾下划线 —— 先去边会留下 `key__tool` 双下划线） */
 const serverKeyOf = (serverId: string): string =>
   (serverId
     .toLowerCase()
@@ -47,38 +21,29 @@ const serverKeyOf = (serverId: string): string =>
     .slice(0, 24)
     .replace(/^_+|_+$/g, '')) || 'server'
 
-/** 组装动态工具名：mcp_{serverKey}_{toolName}（测试与诊断可复用同一真源） */
 export const mcpToolNameOf = (serverId: string, toolName: string): string =>
   `mcp_${serverKeyOf(serverId)}_${toolName.toLowerCase().replace(/[^a-z0-9_]/g, '_')}`.slice(0, 64)
 
 const dynamicToolName = mcpToolNameOf
 
-
 type LiveServer = {
   serverId: string
-  /** 连接会话；失败占位时缺省（重连点在下一轮 syncMcpServers） */
   session?: McpSession
-  /** 本服务器注册出的动态工具名（注销时逐一回收） */
   toolNames: string[]
-  /** 动态名 → 服务器原始工具名（反向映射：执行时还原真实调用名） */
   originalNames: Map<string, string>
   connectedAt: number
-  /** 最近一次连接错误（诊断用；连接成功后清空） */
   lastError?: string
 }
 
 const liveServers = new Map<string, LiveServer>()
 let syncing: Promise<void> | null = null
 
-/** 测试注入传输层（生产为 null → 真实 httpTransport；仅单测可覆写） */
 let transportOverride: McpTransport | null = null
 
 export const setMcpTransportOverride = (transport: McpTransport | null): void => {
   transportOverride = transport
 }
 
-
-/** 断开单个服务器：注销其全部动态工具（声明与执行随注册表同步消失） */
 export const disconnectMcpServer = (serverId: string): void => {
   const live = liveServers.get(serverId)
   if (!live) {
@@ -90,10 +55,6 @@ export const disconnectMcpServer = (serverId: string): void => {
   liveServers.delete(serverId)
 }
 
-/**
- * 连接单个服务器并注册其全部工具。
- * 失败如实返回（绝不伪造工具数）；成功时把真实工具数写回登记卡（tools 字段）。
- */
 export const connectMcpServer = async (
   server: { id: string; url: string; name?: string },
   transport?: McpTransport
@@ -185,15 +146,10 @@ export const connectMcpServer = async (
   try {
     updateMcpServer(server.id, { tools: toolNames.length })
   } catch {
-    /* 登记卡可能已被用户删除 —— 连接与注册照常工作 */
   }
   return { ok: true, tools: toolNames.length }
 }
 
-/**
- * 与登记状态同步（enabled 开 → 连；enabled 关 / 已移除 → 断）。
- * 单飞：并发调用共享同一轮；任何单服务器失败不阻断其余 —— 错误进诊断记录。
- */
 export const syncMcpServers = async (): Promise<void> => {
   if (syncing) {
     return syncing
@@ -222,7 +178,6 @@ export const syncMcpServers = async (): Promise<void> => {
         }
       } catch {
         bumpEngineCounter('mcp_connect_failed')
-        /* 连接失败已记录在 LiveServer.lastError —— 不阻断其余服务器 */
       }
     }
   })().finally(() => {
@@ -231,8 +186,6 @@ export const syncMcpServers = async (): Promise<void> => {
   return syncing
 }
 
-
-/** 动态（MCP）工具名判定 —— 以注册表实时状态为准（注销后立即不可见） */
 export const isDynamicToolName = (name: string): boolean => {
   if (!name.startsWith('mcp_')) {
     return false
@@ -241,7 +194,6 @@ export const isDynamicToolName = (name: string): boolean => {
   return Boolean(def && def.metadata.since === 'v1.18-dynamic')
 }
 
-/** 动态工具的逐工具策略（供统一权限决策点消费） */
 export const getDynamicToolPolicy = (name: string): { enabled: boolean; permission: 'auto' | 'allow' | 'ask' | 'deny' } => {
   const def = getToolDefinition(name)
   if (!def || def.metadata.since !== 'v1.18-dynamic') {
@@ -250,7 +202,6 @@ export const getDynamicToolPolicy = (name: string): { enabled: boolean; permissi
   return { enabled: true, permission: def.permissions.defaultPolicy }
 }
 
-/** toolDiscovery 的动态声明 provider：权限过滤后的可声明 MCP 规格 */
 const getMcpToolSpecsForDeclaration = (): OpenAIToolSpec[] => {
   const specs: OpenAIToolSpec[] = []
   const mode = getPermissionMode()
@@ -285,13 +236,10 @@ const getMcpToolSpecsForDeclaration = (): OpenAIToolSpec[] => {
 
 setDynamicToolSpecsProvider(getMcpToolSpecsForDeclaration)
 
-/** 重新挂接声明 provider（若外部测试 / 装配把 provider 清空过 —— MCP 声明层可恢复） */
 export const ensureMcpDeclarationProvider = (): void => {
   setDynamicToolSpecsProvider(getMcpToolSpecsForDeclaration)
 }
 
-
-/** 从动态工具名还原 (serverId, 原始工具名) —— 用注册时的反向映射，不做脆弱的字符串反推 */
 const resolveDynamicTool = (name: string): { serverId: string; toolName: string } | null => {
   for (const live of liveServers.values()) {
     const original = live.originalNames.get(name)
@@ -302,10 +250,6 @@ const resolveDynamicTool = (name: string): { serverId: string; toolName: string 
   return null
 }
 
-/**
- * 动态（MCP）工具的加固执行：与内置/插件同一围栏口径（注册表 timeout × 1.5），
- * 取消传播到底层 fetch，结果归一为引擎统一契约 —— 绝不把外部失败报成成功。
- */
 export const executeDynamicToolHardened = async (
   name: string,
   input: Record<string, unknown>,
@@ -369,7 +313,6 @@ export const executeDynamicToolHardened = async (
     context.signal
   )
 }
-
 
 export type McpServerDiagnostics = {
   serverId: string

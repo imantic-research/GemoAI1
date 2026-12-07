@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — dynamic tool ecosystem（منظومة الأدوات الديناميكية）单元测试：
- * toolRegistry v2（التسجيل الحي: بلا اصطدام مع المدمجة + بلا إلغاء للمدمجة +
- * المصدر موثق）· toolHarness（فحوص الهروب الثابتة والسلوكية تفشل بالغلق + الحالات
- * الذهبية）· toolMetrics（نجاح/زمن/p95/إلغاء بنافذة ثابتة）· mcpClient（مصافحة
- * initialize/list/call مع الخادم الوهمي داخل العملية + عبر HTTP حقيقي + تحويل
- * أداة MCP بسياسة ask صارمة）.
- * 运行：node scripts/test-tools2.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
@@ -255,7 +246,6 @@ const check = (name, ok, detail = '') => {
   server.close()
 }
 
-// ---------- v1.18.1：حارس URL الصادق（جذر حلقة file:// الهلوسة — حالات لقطة المستخدم الحرفية） ----------
 {
   const cases = [
     ['file:///index.html/../../index.html/../index.html?x=1#top', false],

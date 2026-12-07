@@ -19,7 +19,6 @@ export const SessionItem = memo(function SessionItem({
 }: {
   session: SessionSummary
   active: boolean
-  /** 多选模式：点击切换勾选，不再打开会话 */
   selecting?: boolean
   selected?: boolean
   onToggleSelect?: (id: string) => void
@@ -85,7 +84,6 @@ export const SessionItem = memo(function SessionItem({
           ) : null}
         </span>
       ) : session.mode === 'agent' ? (
-        /* 智能体会话：小机器人徽记（描边 1.4 与侧栏导航图标族一致；不再用化身图片） */
         <span className={styles.agentBadge} aria-hidden>
           <svg viewBox="0 0 16 16" fill="none">
             <rect x="3.4" y="4.4" width="9.2" height="6.6" rx="1.8" stroke="currentColor" strokeWidth="1.4" />
@@ -95,9 +93,7 @@ export const SessionItem = memo(function SessionItem({
           </svg>
         </span>
       ) : null}
-      {/* 标题单行截断（overflow:hidden + ellipsis，绝不撑出横向滚动）；
-          dir=auto 让阿拉伯语等 RTL 名称自动右起排版，省略号落在正确的阅读一侧；
-          原生 title 兜底被截断的全文（悬停/长按可读）。 */}
+      {}
       <div className={styles.title} dir="auto" title={displayTitle}>
         {displayTitle}
       </div>

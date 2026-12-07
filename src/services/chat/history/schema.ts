@@ -9,11 +9,6 @@ import {
   type SessionIndexEntry,
 } from './format.js'
 
-/**
- * 按格式定义校验，返回只含已定义字段的新对象：容器与元数据严格校验，无法解析的内容片段丢弃。
- * 可空字段必须显式为 null；可选字段允许缺省，存在时严格校验。
- */
-
 type Read<T> = (value: unknown) => T
 
 const invalid = () => fail('backupIncomplete')
@@ -30,7 +25,6 @@ const boolean: Read<boolean> = (value) => (typeof value === 'boolean' ? value : 
 const number: Read<number> = (value) =>
   typeof value === 'number' && Number.isFinite(value) ? value : invalid()
 
-/** 非负安全整数（u32 等） */
 const count: Read<number> = (value) =>
   Number.isSafeInteger(value) && (value as number) >= 0 ? (value as number) : invalid()
 
@@ -184,7 +178,6 @@ const readFragment: Read<Fragment> = (value) => {
   }
 }
 
-/** 单个内容片段不兼容不影响其余消息；容器、元数据和后续消息树校验仍严格执行。 */
 const fragment: Read<Fragment | null> = (value) => {
   try {
     return readFragment(value)
@@ -219,13 +212,11 @@ const message: Read<ChatMessage> = (value) => {
   }
 }
 
-/** 会话 ID 用于拼接条目名，不能含路径分隔符 */
 const sessionId: Read<string> = (value) => {
   const id = string(value)
   return id && !/[/\\]/.test(id) && id !== '.' && id !== '..' ? id : invalid()
 }
 
-/** 版本号用于校验归档格式兼容性；字段结构由各字段的校验函数保证。 */
 export const checkManifest = (value: unknown): void => {
   const version = record(value).export_format_version
   if (typeof version === 'number' && version > EXPORT_FORMAT_VERSION) {

@@ -1,19 +1,6 @@
-/**
- * Mock OpenAI-compatible SSE server for END-TO-END agent engine testing.
- * Routing by REQUEST SHAPE (not global round counter — plan/title requests don't declare tools):
- *  - body has "tools" → tool loop: 1st tools-request returns write_file tool_calls;
- *    every later tools-request returns the final answer (agent loop ends).
- *  - body has no tools (plan generation / title) → plain final-answer text.
- *  - MOCK_RATE_LIMIT=1: the FIRST tools-request returns 429 + Retry-After: 1 (tests recovery).
- *  - MOCK_STOP_HANG=1: the 2nd tools-request streams the tool round then hangs (tests stop+resume).
- *  - MOCK_REASONING=1: stream reasoning_content before every tool round and the final
- *    answer (v1.0.6 Thinking 根治 e2e —— 预览/内容互斥、分段、活跃判定).
- *  - GET /v1/models: mock model list.
- */
 import http from 'node:http'
 import { writeFileSync } from 'node:fs'
 
-// v1.23.0: كل طلب يُسجَّل للتأكيدات (سلسلة الأدوات الحية — تنسيق/تحقق/تعارض)
 import { appendFileSync, readFileSync, existsSync } from 'node:fs'
 const logRequest = (body) => {
   try {
@@ -28,9 +15,7 @@ const logRequest = (body) => {
 
 let toolsRound = 0
 let subagentRound = 0
-// v1.57.3: slow-first-token simulation flag (consumed once)
 let slowFirstUsed = false
-// v1.23.0: عدّادات السيناريوهات الجديدة (لكل دور على حدة)
 const subagentRounds = new Map()
 let depth1Round = 0
 let depth2Round = 0
@@ -95,8 +80,6 @@ Every block now follows one visual language — quiet surfaces, brand-tinted acc
 const finalAnswer =
   'Task complete. I built and delivered `landing.html` (a small landing page) via the write_file tool. The file is verified locally and available in the delivery panel.'
 
-/** v1.0.6 MOCK_REASONING=1：逐段慢速的 reasoning_content（真实 Sage 风格：
- *  每轮工具前一段思考，末尾省略号由 UI 清理，不再粘成串） */
 const reasoningRound1 =
   'The user wants a small landing page. I will create a single self-contained HTML file with a gradient hero, a live clock and a clickable counter so the preview clearly works...'
 const reasoningRound2 =
@@ -201,7 +184,6 @@ const server = http.createServer(async (req, res) => {
           return
         }
       }
-      // v9.6.1 screenshot tour: rich markdown showcase (headings + TOC + table + quote + diff)
       const text = content.includes('MARKDOWN_SHOWCASE') ? MARKDOWN_SHOWCASE : 'Mock'
       res.writeHead(200, { 'Content-Type': 'text/event-stream' })
       // E2E: stream long showcase in small chunks with a delay so the smooth-reveal
@@ -232,7 +214,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     toolsRound += 1
-    // v1.23.0: سجل شامل لكل طلب أدوات (القائد + الوكلاء بكل الأعماق)
     {
       const allC = (body.messages ?? []).map((m) => String(m.content ?? '')).join('\n')
       const toolNames = (body.tools ?? []).map((tool) => tool.function?.name)
@@ -255,9 +236,6 @@ const server = http.createServer(async (req, res) => {
       await new Promise((resolve) => setTimeout(resolve, Number(process.env.MOCK_TOOL_DELAY_MS) || 3000))
     }
 
-    // ---------- v1.23.0 E2E: MOCK_WEBPROJECT=1 ----------
-    // الوكيل يكتب مشروع ويب كامل متعدد الملفات (CSS متداخل + ES modules + SVG)
-    // في جولة واحدة — ثم المستخدم يفتح اللوحة الحية ويتحقق من العرض الحقيقي.
     if (process.env.MOCK_WEBPROJECT === '1' && hasTools) {
       const allC = (body.messages ?? []).map((m) => String(m.content ?? '')).join('\n')
       const isSub = allC.includes('specialist subagent named')
@@ -290,9 +268,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ---------- v1.23.0 E2E: MOCK_MULTI_AGENT=1 ----------
-    // القائد يصرف وكيلين متوازيين في دور واحد يكتبان نفس الملف (تعارض حقيقي)،
-    // ثم يجمع النتائج ويحقن ملاحظات التنسيق/التحقق — تأكيدات على الطلب المُسجل.
     if (process.env.MOCK_MULTI_AGENT === '1' && hasTools) {
       const allContent = (body.messages ?? []).map((m) => String(m.content ?? '')).join('\n')
       const isSubagent = allContent.includes('specialist subagent')
@@ -373,9 +348,6 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    // ---------- v1.23.0 E2E: MOCK_DEPTH2=1 ----------
-    // القائد → coder (عمق 1) → scout (عمق 2 — أدوات قراءة/تنفيذ فقط، بلا تفويض)
-    // — يختبر مسار التفويض الحقيقي داخل حلقة الوكيل (beginDelegation سياسة واحدة).
     if (process.env.MOCK_DEPTH2 === '1' && hasTools) {
       // التمييز عبر كامل الرسائل الموحدة (العلامة في system، والمعلومة في goal — رسالتان)
       const allContent = (body.messages ?? []).map((m) => String(m.content ?? '')).join('\n')
@@ -540,12 +512,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (toolsRound === 1) {
-      // v1.57.3 (user screenshot «Stream hung … nothing actionable for 25s»):
-      // MOCK_SLOW_FIRST=1 — the first tools-request keeps sending keep-alive
-      // pings (bytes alive) but NO real event for MOCK_SLOW_FIRST_MS (default
-      // 28s). Under the old pre-first-event window (min(45s,25s)=25s) this was
-      // cut with the event-stall card; under the new layered windows (first
-      // event 120s) it must complete normally.
       if (process.env.MOCK_SLOW_FIRST === '1' && !slowFirstUsed) {
         slowFirstUsed = true
         const total = Number(process.env.MOCK_SLOW_FIRST_MS ?? 28_000)

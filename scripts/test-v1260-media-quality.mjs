@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.26.0 بوابة جودة الوسائط والدقة (media & quality gate):
- * تثبيت عقود إصلاحات الجذر الأربعة المرصودة من لقطات الإنتاج الحية
- * (imantic-research.veldresearch.workers.dev · openai/gpt-4o-mini · OpenRoutercx):
- *
- * M1 توليد الصور عبر OpenRouter (الخطأ الحي: /api/v1/images/generations → 404):
- *    - imageEndpointCandidates يضيف المسار الرسمي الموثّق POST {base}/images لمضيف
- *      openrouter.ai (الاستجابة data[].url متوافقة مع محلل OpenAI الشكلي)؛
- *    - تصفح النماذج الحي 2026-12: عائلات gpt…image / recraft / ideogram تُعرف
- *      كنماذج صور (كانت تُفلت من IMAGE_MODEL_RE)؛
- *    - عند استنفاد كل مسارات /images* بنجاح 404، والنموذج الصريح نموذج صور →
- *      محاولة chat/completions حقيقية واحدة (message.images[].image_url.url)؛
- *    - readChatImageFromResponse يحلل الأشكال الثلاثة (images / content parts /
- *      data URL داخل نص) ولا يقبل إلا صورة حقيقية (data:image/ أو https).
- * M2 اكتشاف النماذج بصيغة OpenRouter (/models):
- *    - readModel يقرأ architecture.{input,output}_modalities (مصفوفات نصية) +
- *      context_length العلوي + pricing المسطح {prompt,completion} — النموذج
- *      الحي google/gemini-3.1-flash-image يخرج outputModalities:['image','text']؛
- *    - نماذج الاكتشاف الغنية (كائنات {type}) تبقى كما كانت (عقد G1/G4 في v1.12.0).
- * M3 Pyodide: العقد النصي — loadPackagesFromImports قبل التشغيل + مهلة 30s
- *    (الحية: ModuleNotFoundError: No module named 'matplotlib').
- * M4 صندوق JS: العقد النصي — إثراء أخطاء DOM المرجعية بإرشاد صريح (Worker بلا
- *    DOM) + وصفا الأدوات python_run / run_js يصرّحان بالبيئة الحقيقية.
- * M5 كتالوج OpenRouter حي (2026-12): نماذج شات من العصر الحالي + عائلات صور
- *    صريحة عبر mi() بmodalities — لا اعتماد على المعرفات القديمة.
- * M6 عقد البرومبت النظامي: مضاد السرد بلا تنفيذ + تصحيح فوري بلا عذر مجرد +
- *    نص سليم الإملاء (الحية: «النماذح/قآئمة» من نموذج ضعيف).
- *
- * 运行：node scripts/test-v1260-media-quality.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -37,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const readSource = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-// ---------- shim（与 test-v1120 同一口径） ----------
 globalThis.localStorage ??= {
   store: new Map(),
   getItem(key) {
@@ -82,7 +51,6 @@ const ok = (cond, label) => {
     'M1a-2 الترتيب: المسار القياسي أولًا ثم /images (الأول 404 → الثاني ينجح)'
   )
 
-  // M1b: OpenAI يبقى بلا /images (عقد G3a في v1.12.0 لا يتزعزع)
   const openaiCandidates = imageEndpointCandidates('https://api.openai.com/v1', 'dall-e-3')
   ok(
     openaiCandidates.length === 1 && openaiCandidates[0] === 'https://api.openai.com/v1/images/generations',

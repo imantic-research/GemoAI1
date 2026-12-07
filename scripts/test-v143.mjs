@@ -1,23 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.43.0 — acceptance gate (source-level, no build needed):
- *   Token economy (12K/message root fix):
- *     1. LEAN system prompt < 400 tokens (no skills baseline)
- *     2. History hard caps: LEAN 8 / chat FULL 10 / agent 24 + DeepSeek cap
- *     3. Skill budget tiers: compact pack (400/2400) in LEAN, 6000 chat FULL,
- *        engineSettings budget for agent turns
- *     4. max_tokens = 8192 on the main request (>= 4000 bar)
- *     5. No "be concise" short-answer bias in any prompt layer
- *   UI unification (Manus reference):
- *     6. ONE model selector: old settings/ModelSelector.tsx deleted, zero imports
- *     7. Top selector sits inline-start (beside sidebar) in session header + welcome
- *     8. DeepThink + Effort unified inside the top selector menu
- *     9. Welcome page: «Welcome to Gemo» title + lucide capability cards + stagger
- *        entry animation
- *    10. Skills page icons come from lucide-react (no hand-drawn path table)
- * Run: node scripts/test-v143.mjs
- * Optional live check: node scripts/test-v143.mjs --live (measures MiMo prompt_tokens)
- */
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -113,9 +94,6 @@ for (const [i, layer] of promptLayers.entries()) {
 check('old settings/ModelSelector.tsx deleted', !existsSync(resolve(root, 'src/components/settings/ModelSelector.tsx')))
 check('old selector CSS deleted', !existsSync(resolve(root, 'src/components/settings/ModelSelector.module.css')))
 
-// 7. selector inline-start (beside sidebar)
-// v1.45.0（用户命令 «اسم جلسه خليها فقط تضهر لي موجوده في سايد با ر»）：
-// 会话标题退出顶栏 —— 头部只挂 selector（+ 专家徽章 / Files），标题只活在侧栏。
 check(
   'session header mounts selector inline-start (title removed to sidebar)',
   /<ModelSelectorTop \/>\s*\n\s*\{persona \? \(/.test(sessionView) &&

@@ -9,17 +9,9 @@ export type SelectOption<T extends string> = {
   value: T
   label: string
   lang?: string
-  /** 选项前导图标（触发器在选中时也显示） */
   icon?: ReactNode
 }
 
-/**
- * 胶囊形选择器：触发器高 36px、圆角 18px、浅灰底，下拉菜单选中项右侧打勾；
- * 点外部或 Esc 关闭。value 不匹配任何选项时触发器显示 placeholder。
- * 选项可带前导图标。
- * v1.6.0 a11y：option 用真按钮（Tab 可达 / Enter·Space 激活），打开时焦点进
- * 当前选中项，↑↓ 移动焦点 —— 旧实现 role="option" 挂在 div 上，键盘不可达。
- */
 export const Select = <T extends string>({
   value,
   options,
@@ -37,7 +29,6 @@ export const Select = <T extends string>({
   ariaLabel?: string
   className?: string
   disabled?: boolean
-  /** 未选中时触发器显示的前导图标（选中后显示选项图标） */
   triggerIcon?: ReactNode
 }) => {
   const [open, setOpen] = useState(false)

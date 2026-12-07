@@ -2,24 +2,8 @@ import type { OpenAIChatMessage } from '../api/openai.js'
 import { trimTrailToSafeBoundary } from './contextCompact.js'
 import type { AgentReason, AgentToolName } from './types.js'
 
-/**
- * Task Checkpoints（v9.6 安全加固）：
- * 智能体循环的可恢复现场 —— 每个有意义的节点（工具结果落定 / 恢复等待）写入，
- * 用户停止或出错后任务标记为 resumable，恢复时从最后一个有效检查点继续，
- * 不重复已完成的操作。
- *
- * v9.6 安全策略（用户数据最小化）：
- * - TTL：检查点最多保留 7 天，读写时清理过期项；
- * - 截断：agentTrail 中的超长工具输出截到 6000 字符（恢复足够、敏感面最小）；
- * - 每会话最多 8 份 + 总体积护栏（写入失败静默放弃 —— 恢复层尽力而为）；
- * - clearAllCheckpoints()：Data Management 一键清除的公开入口。
- *
- * 存储：localStorage 'gemocode:agent-checkpoints'。
- */
-
 export type CheckpointToolRecord = {
   tool: AgentToolName | string
-  /** 参数摘要（前 160 字符，用于展示与判重） */
   argsSummary: string
   ok: boolean
   summary: string
@@ -29,60 +13,30 @@ export type CheckpointToolRecord = {
 export type TaskCheckpoint = {
   taskId: string
   sessionId: string
-  /** 用户的原始目标 */
   goal: string
-  /** 保存时的执行阶段（引擎语义） */
   phase: string
-  /** 已完成的工具步骤数 */
   completedSteps: number
-  /** 工具执行史（摘要级） */
   toolHistory: CheckpointToolRecord[]
-  /** 完整的 agent trail（OpenAI 消息数组；恢复时原样接续；超长输出已截断） */
   agentTrail: OpenAIChatMessage[]
-  /** 已交付文件数 */
   filesDelivered: number
-  /** 失败信息（若有） */
   failure?: { reason: AgentReason | string; message: string }
-  /** 恢复注入的纠偏提示（防止重复劳动） */
   resumeNote?: string
   providerId: string
   modelId: string
-  /**
-   * v1.18.4 Resume Integrity: حالة Thinking الأصلية للمهمة لحظة بدئها —
-   * Resume يستعيدها من هنا بدل قراءة الإعداد الحي. Checkpoints القديمة (بلا
-   * الحقل) تُعامل عبر سياسة صريحة: snapshotFromCheckpoint يشتق thinking من
-   * savedAt القديمة (legacy:true) ولا يخمّنها كأنها الأصل الحي.
-   */
   thinking?: boolean
-  /**
-   * v1.18.4.1 (إصلاح جهد الاستئناف): جهد المهمة الأصلي لحظة بدئها (بعد القصّ
-   * على موديل المهمة). الجذر: Checkpoint كان يحفظ providerId/modelId/thinking
-   * فقط، وsnapshotFromCheckpoint كان يقرأ getActiveModelEffort() الحي — مهمة
-   * قديمة تُستأنف فترث جهد الإعداد الحالي (drift حقيقي عند تغيير الجهد بين
-   * البدء والاستئناف). الحقل اختياري: checkpoints 1.18.4 القديمة بلا جهد
-   * تُهاجر بسلوك legacy صريح (لا جهد مُرسل) — لا تخمين جهد حي مكانه.
-   */
   effort?: string
-  /** v1.18.4: إصدار عقد Checkpoint (بيانات 1.18.3 تُقرأ كما هي — حقول ناقصة لا تكسر) */
   schemaVersion?: number
   status: 'running' | 'stopped' | 'failed' | 'resumable' | 'done' | 'superseded'
   savedAt: number
-  /** v9.6：过期时间（默认 savedAt + 7 天；读取时过期即弃） */
   expiresAt?: number
 }
 
 const KEY = 'gemocode:agent-checkpoints'
 const MAX_CHECKPOINTS = 8
-/** v1.1.0：动态字节预算 —— 条目数达上限时若总体积仍小，允许超额保留
- *（旧实现只数条数：8 个活跃可恢复任务后，第 9 个会话的可恢复现场被静默丢弃）。 */
 const MAX_CHECKPOINT_BYTES = 512 * 1024
-/** 检查点保留时长：7 天 */
 export const CHECKPOINT_TTL_MS = 7 * 24 * 60 * 60 * 1000
-/** v1.18.4: عقد Checkpoint الحالي (بيانات 1.18.3 القديمة schemaVersion 0 — تُقرأ كما هي) */
 export const CHECKPOINT_SCHEMA_VERSION = 1
-/** 单条工具结果字符上限（截断保尾巴摘要） */
 const TRAIL_TOOL_OUTPUT_LIMIT = 6000
-/** agentTrail 总消息数上限 */
 const TRAIL_MESSAGE_LIMIT = 80
 
 const readAll = (): Record<string, TaskCheckpoint> => {
@@ -102,7 +56,6 @@ const readAll = (): Record<string, TaskCheckpoint> => {
       try {
         localStorage.setItem(KEY, JSON.stringify(all))
       } catch {
-        /* 清理失败不影响读取 */
       }
     }
     return all
@@ -146,13 +99,6 @@ const writeAll = (all: Record<string, TaskCheckpoint>) => {
   }
 }
 
-/** v9.6 数据最小化：截断 trail 中的超长工具输出（保留首尾 —— 恢复信息足够，敏感面最小）。
- *  v1.1.0 根因修复：保留「最新」80 条（旧 slice(0, LIMIT) 留最旧 —— 长任务恢复
- *  恰好缺最近的步骤，恢复注记却声称「以上是已完成的工作」→ 最新步骤被重做）。
- *  v1.24.1 根因修复：修剪走 trimTrailToSafeBoundary —— 旧硬 slice(-LIMIT) 的切割
- *  边界可能落在 assistant(tool_calls) 与它的 tool 结果之间，落盘即产生孤儿 tool
- *  结果；恢复清洗层随后静默丢弃 → 已完成的步骤在恢复现场里凭空消失。安全边界
- *  起点绝不落在孤儿 tool 结果上，配对结构无损。 */
 const sanitizeTrail = (trail: OpenAIChatMessage[]): OpenAIChatMessage[] =>
   trimTrailToSafeBoundary(trail, TRAIL_MESSAGE_LIMIT).map((message) => {
     if (message.role === 'tool' && typeof message.content === 'string' && message.content.length > TRAIL_TOOL_OUTPUT_LIMIT) {
@@ -174,9 +120,6 @@ export const saveCheckpoint = (checkpoint: TaskCheckpoint) => {
   writeAll(all)
 }
 
-//
-//
-
 let checkpointDebounceTimer: ReturnType<typeof setTimeout> | null = null
 let pendingCheckpoint: TaskCheckpoint | null = null
 
@@ -192,7 +135,6 @@ const flushPendingCheckpoint = () => {
   }
 }
 
-/** running 状态的防抖落盘；终态 / 未知状态一律立即写（恢复语义优先） */
 export const saveCheckpointDebounced = (checkpoint: TaskCheckpoint) => {
   if (checkpoint.status !== 'running') {
     flushPendingCheckpoint()
@@ -209,7 +151,6 @@ export const saveCheckpointDebounced = (checkpoint: TaskCheckpoint) => {
   }, 2500)
 }
 
-/** 页面即将隐藏 / 卸载时冲刷待写检查点（调用方挂在 pagehide / visibilitychange 上） */
 export const flushCheckpoints = () => {
   flushPendingCheckpoint()
 }
@@ -229,7 +170,6 @@ export const hasResumableCheckpoint = (sessionId: string): boolean => {
   )
 }
 
-/** 任务完成 / 新任务开始后清除会话的检查点 */
 export const clearCheckpoint = (sessionId: string) => {
   const all = readAll()
   if (all[sessionId]) {
@@ -238,7 +178,6 @@ export const clearCheckpoint = (sessionId: string) => {
   }
 }
 
-/** v9.6：一键清除全部检查点（Data Management 入口；返回清除数量） */
 export const clearAllCheckpoints = (): number => {
   const all = readAll()
   const count = Object.keys(all).length
@@ -250,7 +189,6 @@ export const clearAllCheckpoints = (): number => {
   return count
 }
 
-/** v9.6：检查点概览（Data Management 展示：数量 / 最早 / 最新 / 总大小） */
 export const checkpointStats = (): { count: number; oldestAt?: number; newestAt?: number; bytes: number } => {
   const all = readAll()
   const entries = Object.values(all)
@@ -263,7 +201,6 @@ export const checkpointStats = (): { count: number; oldestAt?: number; newestAt?
   }
 }
 
-/** 恢复成功读取后：状态转回 running（由引擎调用） */
 export const markCheckpointConsumed = (sessionId: string) => {
   const all = readAll()
   const checkpoint = all[sessionId]
@@ -274,7 +211,6 @@ export const markCheckpointConsumed = (sessionId: string) => {
   }
 }
 
-/** 摘要工具参数（判重与展示用；不落敏感原文） */
 export const summarizeArgs = (input: Record<string, unknown>): string => {
   const text = JSON.stringify(input) ?? '{}'
   return text.length > 160 ? `${text.slice(0, 160)}…` : text

@@ -38,27 +38,12 @@ import { togglePalette } from '../palette/paletteState.js'
 import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
 
-/** v1.40.0（用户命令）：My Gemo 页面与导航整体移除 —— 主导航只剩 Skills Center
- *  （Plugins = Lucide Waypoints）。侧栏顶排的模式胶囊保持不动。 */
-
-/** Skills Center 图标（v9.7.0 用户指定）：Lucide Waypoints —— 24 网格描线按导航尺寸渲染，
- *  与设置齿轮 / 会话图标同一细线语言，路径与比例保持 Lucide 原样不变形。
- *  v1.22.5：export —— 收起态图标轨（CollapsedSider）复用同一枚图标，不造新图形 */
 export const PluginsNavIcon = () => (
   <IconWaypoints className={styles.modeIcon} width={15} height={15} />
 )
 
-/** 批量选择图标：项目图标族（勾选框 + 行） */
 const SelectModeIcon = () => <IconSelectListOutline16 />
 
-/** 展开的侧边栏（v9.0 统一空间）：模式胶囊（ChatGPT 同款）+ 新建对话 +
- * 主导航（Skills Center）+ 全部会话列表、底部通知与账户槽位。
- * v1.22.3（用户规格「في سايد بار نفس تصميم شات جيبتي في صور」）：模式选择器
- * 迁居顶排（Chat / Work ▾），发送框里的旧胶囊拆除。
- * v1.22.4（用户命令）：主导航两枚按钮回到列表上方原位（见 PluginsNavIcon 注释）。
- * v1.15.0（用户命令「زيل Chat history — 只留 Today + 会话」）：分区头与折叠态整体移除，
- * 会话列表直接平铺；分组仍由 groupSessions 真实时间生成（Today / Yesterday / 7 天内 / 按月）。
- * v1.10.0（用户命令）：任务队列从系统整体移除，铃铛徽标只统计未读通知。 */
 export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const t = useTranslate()
   const sessions = useChatStore((state) => state.sessions)
@@ -140,15 +125,12 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   return (
     <div className={clsx(styles.sider, mobile && styles.mobile)}>
       <div className={styles.top}>
-        {/* v1.53.0（أمر المستخدم «شات وأجنت في محادثة واحدة بلا اختيار مسبق» +
-            «في السلايدر تزيل تبع اختيار بين Work and Chat»）：حُذف مبدّل الوضع
-            نهائيًّا — المحرك واحد والقرار من نص الطلب (engineRouting). الشعار
-            وحده بقي، بنفس لغة الـ wordmark. */}
+        {}
         <div className={styles.brand}>
           <span className={styles.appName}>{t('appName')}</span>
         </div>
         <div className={styles.topActions}>
-          {/* v1.54.0（用户规格）：搜索图标（参考图顶排第一枚）—— 打开命令面板 */}
+          {}
           <IconButton
             size="m"
             icon={<IconSearchOutline16 />}
@@ -159,7 +141,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
               closeMobileSider()
             }}
           />
-          {/* 批量选择入口：点一次进入勾选模式，再点退出 */}
+          {}
           <IconButton
             size="m"
             icon={<SelectModeIcon />}
@@ -177,7 +159,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           />
         </div>
       </div>
-      {/* 新建对话：永远在导航区之上（2026 规范 —— 与切换器时代同位） */}
+      {}
       <button
         type="button"
         className={styles.newChat}
@@ -191,7 +173,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         </span>
         {t('newChat')}
       </button>
-      {/* v1.40.0 主导航：Skills Center —— 同一图标语言与激活态；会话列表在导航之下平铺。 */}
+      {}
       <div className={styles.navSection} role="navigation" aria-label={t('navMain')}>
         <button
           type="button"
@@ -206,9 +188,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           </span>
           <span className={styles.navLabel}>{t('navSkillsCenter')}</span>
         </button>
-        {/* v1.15.0（用户命令）：«Chat history» 分区头已删 —— 会话列表直接平铺，
-            只剩分组标题（Today / Yesterday / …）与其下会话；列表在 .listScroll 内
-            独立滚动，不与导航、输入框或底部按钮竞争空间。 */}
+        {}
         <div className={clsx(styles.historyMenu, styles.historyMenuOpen)}>
           <div>
             <div className={styles.listScroll}>
@@ -236,7 +216,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           </div>
         </div>
       </div>
-      {/* 批量操作条：选中计数 + 全选 + 批量删除 + 退出（多选模式的常驻底栏） */}
+      {}
       {selecting ? (
         <div className={styles.selectBar} role="toolbar" aria-label={t('selectChats')}>
           <span className={styles.selectCount}>
@@ -281,9 +261,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           </span>
           <span className={styles.settingsLabel}>{t('notificationCenterTitle')}</span>
         </button>
-        {/* v1.40.0 账户槽位：loading → 骨架占位（无闪变）；未登录 → Sign in（打开登录卡）；
-            已登录 → 头像 + 名称，点击弹出 Manus 风格账户菜单。Settings 的入口从此处
-            移入账户菜单，视觉不拥挤、动效一致。 */}
+        {}
         {authStatus === 'signedIn' ? (
           <button
             type="button"
@@ -323,11 +301,11 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           </button>
         )}
       </div>
-      {/* v1.42.0：只在展开态挂载（移动端抽屉不受折叠位影响）—— 恰好一个实例 */}
+      {}
       {mobile || !siderCollapsed ? (
         <AccountMenu open={accountOpen} onOpenChange={setAccountOpen} anchorRef={accountAnchor} />
       ) : null}
-      {/* v1.2.0：删除确认重建在 shadcn/ui AlertDialog（base）上 */}
+      {}
       {deleting ? (
         <AlertDialog
           open
@@ -368,7 +346,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           </AlertDialogContent>
         </AlertDialog>
       ) : null}
-      {/* 批量删除确认（多选模式） */}
+      {}
       {bulkConfirm ? (
         <AlertDialog
           open
@@ -421,7 +399,6 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   )
 }
 
-/** 移动端抽屉：浮在页面上方，点空白区域关闭。 */
 export const MobileSider = () => {
   const open = useMobileSider((state) => state.open)
   if (!open) {

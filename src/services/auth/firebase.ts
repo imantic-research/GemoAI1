@@ -1,13 +1,3 @@
-/**
- * Gemo Cloud Auth — Firebase (v1.40.0).
- *
- * مشروع Gemo يسجّل الدخول عبر Firebase Authentication: نافذة منبثقة لـ Google
- * و Apple، وبريد/كلمة مرور للتسجيل اليدوي. ملف تعريف الهوية العام للويب فقط
- * (لا سر في هذه القيم — نفس ما تُصدره Firebase لأي تطبيق ويب).
- *
- * التوكن (ID token) يُجلب ويُحدَّث هنا ويُتاح للـ API layer عبر authStore —
- * نفس النمط الذي تستخدمه نسخة الإنتاج (gemo-cloud provider ← نفس المصدر).
- */
 import { initializeApp } from 'firebase/app'
 import {
   getAuth,
@@ -48,12 +38,6 @@ export const googleProvider = (): GoogleAuthProvider => {
 
 export const appleProvider = (): OAuthProvider => new OAuthProvider('apple.com')
 
-/**
- * v1.48.2（用户命令 «ضيف ميزه انه يضيف تسجيل بي GitHub or apple»）：
- * GitHub 登录提供方 —— 与 Google/Apple 同一弹窗管线（signInWithPopup）。
- * 提示用户先允许弹窗；若项目侧尚未启用该提供方，store 层给出诚实的
- * authErrProviderDisabled 提示（与 Apple 未启用时同一文案路径）。
- */
 export const githubProvider = (): GithubAuthProvider => {
   const provider = new GithubAuthProvider()
   provider.setCustomParameters({ allow_signup: 'true' })

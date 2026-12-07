@@ -233,7 +233,6 @@ export const IconSendOutline16 = () => (
   </svg>
 )
 
-/** 设置图标直接绘制路径，各实例在侧边栏和弹窗中独立显示。 */
 export const IconSettingsOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -337,7 +336,6 @@ export const IconSearchOutline16 = () => (
   </svg>
 )
 
-/** 新对话 */
 export const NewChatIcon = () => {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -349,10 +347,6 @@ export const NewChatIcon = () => {
   )
 }
 
-/**
- * 语音输入入口：16px 框内的麦克风。
- * 按 Figma 输入框里那一版矢量绘制，其 0.1 的描边已折算进轮廓，这里只用填充。
- */
 export const IconMicOutline16 = () => (
   <svg
     width={16}
@@ -368,10 +362,6 @@ export const IconMicOutline16 = () => (
   </svg>
 )
 
-/**
- * 录音中的麦克风：外弧与实心胶囊，画在品牌色圆底上。
- * 与 Figma ic_mic_filled_20 同一套路径，即空闲态麦克风把胶囊换成实心。
- */
 export const IconMicFill16 = () => (
   <svg
     width={16}
@@ -417,7 +407,6 @@ export const IconPhotoErrorFill20 = () => (
   </svg>
 )
 
-/** 错误提示图标：圆环 + 感叹号，颜色跟随 currentColor */
 export const IconToastError16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -431,7 +420,6 @@ export const IconToastError16 = () => (
   </svg>
 )
 
-/** 通知中心：铃铛 */
 export const IconBellOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -441,7 +429,6 @@ export const IconBellOutline16 = () => (
   </svg>
 )
 
-/** 外观：调色板 */
 export const IconPaletteOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -451,7 +438,6 @@ export const IconPaletteOutline16 = () => (
   </svg>
 )
 
-/** 用量洞察：柱状图 */
 export const IconChartOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -465,7 +451,6 @@ export const IconChartOutline16 = () => (
   </svg>
 )
 
-/** 服务商中心：服务器 */
 export const IconServerOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -475,7 +460,6 @@ export const IconServerOutline16 = () => (
   </svg>
 )
 
-/** 模型选择：芯片 */
 export const IconModelOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -485,7 +469,6 @@ export const IconModelOutline16 = () => (
   </svg>
 )
 
-/** 新增：加号 */
 export const IconPlusOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -495,7 +478,6 @@ export const IconPlusOutline16 = () => (
   </svg>
 )
 
-/** 技能：星光 */
 export const IconSparkOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -505,7 +487,6 @@ export const IconSparkOutline16 = () => (
   </svg>
 )
 
-/** 排版：字母 A */
 export const IconFontOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -515,7 +496,6 @@ export const IconFontOutline16 = () => (
   </svg>
 )
 
-/** 个性化：人像 */
 export const IconUserOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -525,7 +505,6 @@ export const IconUserOutline16 = () => (
   </svg>
 )
 
-/** 相机：头像上传 */
 export const IconCameraOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -535,7 +514,6 @@ export const IconCameraOutline16 = () => (
   </svg>
 )
 
-/** 提示词库：书本 */
 export const IconBookOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -545,7 +523,6 @@ export const IconBookOutline16 = () => (
   </svg>
 )
 
-/** 命令面板：终端 */
 export const IconTerminalOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -555,7 +532,6 @@ export const IconTerminalOutline16 = () => (
   </svg>
 )
 
-/** 回答反馈：点赞（Feather 风格描边） */
 export const IconThumbUpOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -568,7 +544,6 @@ export const IconThumbUpOutline16 = () => (
   </svg>
 )
 
-/** 回答反馈：点踩（Feather 风格描边） */
 export const IconThumbDownOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -581,14 +556,12 @@ export const IconThumbDownOutline16 = () => (
   </svg>
 )
 
-/** 模型力度 / 收藏：闪电（实心，Feather 风格） */
 export const IconBoltFill16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path d="M13 2 4.09 12.97a1 1 0 0 0 .77 1.64H10l-1.8 7.03a.5.5 0 0 0 .88.44L19.9 10.6a1 1 0 0 0-.77-1.64H14l1.06-6.36A.5.5 0 0 0 13 2Z" fill="currentColor" />
   </svg>
 )
 
-/** 图片：照片（Feather 风格） */
 export const IconImageOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
@@ -603,7 +576,6 @@ export const IconImageOutline16 = () => (
   </svg>
 )
 
-/** 代码视图：尖括号（Feather 风格） */
 export const IconCodeOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -616,7 +588,6 @@ export const IconCodeOutline16 = () => (
   </svg>
 )
 
-/** 预览视图：眼睛（Feather 风格） */
 export const IconEyeOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -630,7 +601,6 @@ export const IconEyeOutline16 = () => (
   </svg>
 )
 
-/** 推理力度 Auto：魔法星尘（自动档） */
 export const IconAutoSparkles16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -640,7 +610,6 @@ export const IconAutoSparkles16 = () => (
   </svg>
 )
 
-/** 推理力度 Low：羽毛（轻量、快速） */
 export const IconFeatherOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -653,7 +622,6 @@ export const IconFeatherOutline16 = () => (
   </svg>
 )
 
-/** 推理力度 High：火焰（全力、深度） */
 export const IconFlameOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -666,7 +634,6 @@ export const IconFlameOutline16 = () => (
   </svg>
 )
 
-/** 批量选择：勾选框 + 行（填充风格） */
 export const IconSelectListOutline16 = () => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -686,13 +653,6 @@ export const IconSelectListOutline16 = () => (
   </svg>
 )
 
-/* ---------- v9.7.0 Lucide 图标族（24 网格 · strokeWidth 2 · 描线圆角） ----------
- * 用户指定的五个图标（Brain / Atom / Waypoints / ScanEye / Hammer）：
- * 统一以 Lucide 规格定义 —— viewBox 0 0 24 24 保持原始比例，
- * 展示尺寸经 props（width/height）调节（默认 24，常用 16/18），
- * 描边粗细永远 2（24 网格标准），绝不拉伸变形。 */
-
-/** Lucide Brain —— Settings → Memory 分区图标 */
 export const IconBrain = (props: SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -714,7 +674,6 @@ export const IconBrain = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-/** Lucide Atom —— Settings → Agent Engine 分区图标 */
 export const IconAtom = (props: SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -733,7 +692,6 @@ export const IconAtom = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-/** Lucide Waypoints —— Sidebar → Plugins 导航图标（替换旧拼图块） */
 export const IconWaypoints = (props: SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -756,7 +714,6 @@ export const IconWaypoints = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-/** Lucide Hammer —— Composer → Agent Mode 图标（Plan 图标旁） */
 export const IconHammer = (props: SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -774,7 +731,6 @@ export const IconHammer = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-/** v1.0.5 Lucide Volume-2 —— 声音控制（输入区右侧，Feedback Studio 总入口） */
 export const IconVolumeOn = (props: SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -793,7 +749,6 @@ export const IconVolumeOn = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
-/** v1.0.5 Lucide Volume-X —— 声音关闭态（总开关 / 事件全关时显示） */
 export const IconVolumeOff = (props: SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -811,6 +766,4 @@ export const IconVolumeOff = (props: SVGProps<SVGSVGElement>) => (
     </g>
   </svg>
 )
-
-/** v1.0.5 Lucide Wrench —— 普通对话 Tools 开关（Plan / Agent 同排同图标语言） */
 

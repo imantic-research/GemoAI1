@@ -7,10 +7,6 @@ import { useThrottleMarkdownRender } from './useThrottleMarkdownRender.js'
 import './markdown.css'
 import './highlight.css'
 
-/**
- * 渲染链路：节流 → 解析 AST → 渲染。
- * 传入 sources 时把正文里的 [citation:N] 渲染为角标。
- */
 export const Markdown = memo(function Markdown({
   content,
   loading,

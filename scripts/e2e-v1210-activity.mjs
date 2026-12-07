@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.21.0 E2E (Playwright · production dist · stateful mock provider).
- *
- * Drives the REAL rendered app (no stubs, no fabricated tool results) through
- * the user-spec Part 13 scenarios that are fully locally observable:
- *
- *  C1  Chat greeting: clean conversational answer; while streaming the status
- *      header reads "Generating response…" — the strings "Continuing" /
- *      "still working" must NOT exist anywhere; no agent mechanism rows.
- *  C2  Chat file creation: a real write_file in a NORMAL chat shows
- *      "Created hello.html" + delivery card — no pipeline rows, no grouping.
- *  A1  Agent multi-file build: three write_file calls → "Creating x" rows →
- *      "Created 3 files" group (expandable, real names) → real-counts summary
- *      "Completed · 3 actions · 3 files · Xs"; delivery card lists the files;
- *      the forbidden labels ("Choosing tool", "Reading result", "Search Tools",
- *      "List Tools") appear NOWHERE.
- *  A2  Agent failed tool: edit_file on a missing file settles as a FAILED row
- *      (never hidden) with expandable error details + copy affordance.
- *  A3  Agent image generation: a real 2.2s network tool — the ACTIVE row
- *      "Creating image" is observable mid-run (header + rail flow), then the
- *      real image card renders.
- *  M   Mobile/tablet: 768×1024 (agent settled) and 390×844 (chat streaming):
- *      no horizontal overflow, composer intact.
- *  G   Zero page errors across all scenarios.
- *
- * Screenshots → /tmp/render/v1210 (copied to download/ by the caller).
- * Run: npm run build && node scripts/e2e-v1210-activity.mjs
- */
 import http from 'node:http'
 import { existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -156,7 +128,6 @@ const mockApp = http.createServer((req, res) => {
       if (userBlob.includes('EDITFAILPROBE')) {
         return sendSSE(res, [{ role: 'assistant', content: '' }, { content: 'The edit failed because the target file does not exist. Nothing was modified.' }], 'stop')
       }
-      // ---------- A3: agent image generation (real 2.2s network tool) ----------
       if (userBlob.includes('IMGPROBE') && !toolBlob) {
         return sendSSE(res, [{ role: 'assistant', content: '' }, toolCallDelta('call-i1', 'image_generate', { prompt: 'a tiny red square icon' })], 'tool_calls')
       }
@@ -392,7 +363,6 @@ const run = async () => {
     await seedProviders(page)
     await ensureMode(page, 'agent')
     await send(page, 'IMGPROBE generate a tiny red square icon')
-    // mid-run: the tool is REALLY running for ~2.2s — catch the active row
     await sleep(1500)
     const midText = await bodyText(page)
     await page.screenshot({ path: `${OUT}/a3-agent-image-active-desktop.png` })

@@ -1,12 +1,5 @@
-/**
- * Tool specs — workspace (item 4: the agent registry was one 1,200-line literal;
- * each domain now lives in its own module and tools.ts composes them).
- *
- * Pure data: moving these entries out of tools.ts cannot change behaviour.
- */
 import type { BuiltinToolName } from '../../types.js'
 import type { ToolSpec } from '../specTypes.js'
-
 
 export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
   project_analyze: {

@@ -1,27 +1,3 @@
-/**
- * Engine Routing（v1.53.0 · «محرك واحد: القرار من الطلب»）。
- *
- * تاريخ هذا الملف:
- * - v9.0  استخدم Smart Routing (تنقيط نصي) لتبديل chat/agent → أُلغي لأن التبديل
- *   كان صامتًا ويخالف توقّع المستخدم؛
- * - v1.0.2 صار الوضع زرًّا صريحًا (Chat / Work) — المستخدم هو من يختار لكل جلسة؛
- * - **v1.53.0 (هذه النسخة)** المستخدم أمر بتوحيد التجربتين في محادثة واحدة بلا
- *   اختيار مسبق: «شات وأجنت في محادثة واحدة بلا اختيار مسبق — القرار من الطلب»,
- *   وأمر بإزالة مبدّل Chat/Work من الشريط الجانبي. لذلك:
- *
- *   • لم يبقَ أي زر وضع في الواجهة؛
- *   • كل جولة تُصنَّف من **نصّ الطلب نفسه** عبر classifyEngineIntent (حتمية،
- *     regex متعددة اللغات en/ar/zh، بلا استدعاء موديل وبلا تكلفة)؛
- *   • 'auto' هي القيمة الافتراضية المخزّنة للجلسات الجديدة؛
- *   • الجلسات القديمة المثبّتة على 'agent' (مدخل 3D / مختبرات صريحة) تبقى agent،
- *     والقديمة 'chat' تُصنَّف الآن مثل 'auto' (لا يوجد اختيار مسبق بعد اليوم)؛
- *   • الأوامر الصريحة التي يكتبها المستخدم بنفسه (@agent / @tools / @3d) تبقى
- *     override لجولة واحدة — فعل مستخدم صريح، وليس تخمينًا خفيًّا.
- *
- * عقد الواجهة: `resolveEngineForTurn` هو نقطة القرار الوحيدة التي يقرأها المحرك
- * (stream.ts). أي تصنيف آخر (عرض، تتبّع، اختبارات) يقرأ classifyEngineIntent نفسها.
- */
-
 export type EngineChoice = 'chat' | 'agent'
 
 /** وضع الجلسة المخزّن: 'auto' = القرار لكل طلب (الافتراضي)؛ chat/agent للأوامر الصريحة */
@@ -30,10 +6,6 @@ export type EngineMode = 'auto' | EngineChoice
 /** الأمر الصريح بكتابة المستخدم: يفرض الوكيل لهذه الجولة فقط */
 const EXPLICIT_AGENT_COMMAND = /@(?:agent|tools?|3d)\b/i
 
-/**
- * إشارات «شغل حقيقي» بثلاث لغات (قرار التصنيف يعتمد على مجموع أوزان).
- * كل نمط مُعلَّق بسبب وجوده حتى يبقى التصنيف قابلًا للمراجعة.
- */
 const ACTION_VERB =
   /\b(?:create|build|make|write|edit|modify|update|refactor|fix|implement|add|remove|delete|rename|move|convert|extract|generate|download|upload|install|run|execute|deploy|debug|analy[sz]e|summari[sz]e|translate|scrape|browse|open|fetch|inspect|review|scan|monitor|schedule|automate|publish|export|import|zip|unzip|parse|compile|optimi[sz]e|compare|find|search)\b/i
 
@@ -76,10 +48,6 @@ export type EngineIntent = {
   reasons: string[]
 }
 
-/**
- * تصنيف حتمي للطلب: هل يحتاج يدًا تعمل (agent) أم جوابًا (chat)؟
- * لا يستدعي أي شبكة ولا أي موديل — نفس المدخل يعطي نفس المخرج دائمًا.
- */
 export const classifyEngineIntent = (text: string): EngineIntent => {
   const raw = typeof text === 'string' ? text.slice(0, MAX_SCAN_CHARS) : ''
   const trimmed = raw.trim()
@@ -127,22 +95,6 @@ export const classifyEngineIntent = (text: string): EngineIntent => {
   return { mode, score, reasons }
 }
 
-/**
- * قرار الجولة الوحيد:
- * 1. override صريح (مدخل 3D / deep research / @agent / options.engine) يفوز؛
- * 2. أمر صريح كتبه المستخدم بنفسه في نص الرسالة (@agent / @tools / @3d) يفوز —
- *    فعل هذه الجولة الصريح أقوى من ثبات الجلسة؛
- * 3. الجلسة المثبّتة على 'agent' تبقى agent؛
- * 4. **v1.57.3 (جذر المشكلة الأولى — أمر المستخدم «بالرغم أني اخترت وضع الشات،
- *    استخدم حركة متاع الأجينت متاع الورك»): الجلسة المثبّتة على 'chat' تُحترم
- *    حرفيًا — chat يعني chat.** v1.53.0 كان يعيد تصنيف نص الطلب فوق اختيار
- *    المستخدم الصريح (حتى الجلسات القديمة 'chat')، فكان الزر يقول Chat بينما
- *    المصنّف الحتمي يفتح خطّ الوكيل لأي طلب فيه فعل (Build me a website…).
- *    الكبسولة في الواجهة تقرأ نفس session.mode — الآن المحرك والواجهة كلاهما
- *    يطيعان الاختيار نفسه (مصدر حقيقة واحد، مسار قرار واحد). المصنّف يقرّر فقط
- *    للجلسات 'auto' / بلا وضع — حيث لم يختر المستخدم شيئًا صراحةً.
- * 5. غير ذلك: تصنيف نص الطلب.
- */
 export const resolveEngineForTurn = (
   sessionMode: 'chat' | 'agent' | 'auto' | undefined,
   override: EngineMode,

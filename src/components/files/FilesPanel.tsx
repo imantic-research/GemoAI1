@@ -16,18 +16,6 @@ import { FileIcon } from './FileIcon.js'
 import { downloadFile } from '../../services/chat/fileDelivery.js'
 import styles from './FilesPanel.module.css'
 
-/**
- * Files 面板（v1.0.3 · 用户规格）：
- * 「一个 Files 特性 —— 我能看到文件；点击文件能看代码；在 preview 里能和兄弟文件
- *  一起看；甚至思考 / 执行期间就能看到文件实时出现。」
- * - 数据源：fileTracker 实时事件（工具执行器在落盘的瞬间写入）+ OPFS 真实列表合并；
- * - 每行：类型图标 + 文件名 + 状态徽标（New / Edited / Renamed / Deleted）+ 大小 + 时间；
- * - 点击行 / 眼睛 → File Preview（真实落盘内容 · 代码高亮 / Markdown / HTML 沙盒 / SVG）；
- * - 下载按钮逐文件可用；Web 项目（HTML 入口）提供「打开实时项目」（兄弟文件同预览）；
- * - 智能体执行期间（streaming）头行 Live 徽标呼吸 + 新文件行入场动画 —— 思考追踪。
- */
-
-/** 二进制扩展名：不走文本预览（聊天里已有真实图片卡） */
 const BINARY_EXT = new Set([
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'bmp', 'woff', 'woff2', 'ttf', 'otf',
   'eot', 'mp3', 'mp4', 'wav', 'ogg', 'webm', 'zip', 'gz', 'bin', 'wasm', 'pdf', 'exe',
@@ -114,7 +102,7 @@ const FileRow = memo(function FileRow({ file, sessionId }: FileRowProps) {
           <span className={styles.fileMeta}>
             <span className={clsx(styles.opChip, styles[`op_${file.op}`])}>{t(OP_LABEL_KEY[file.op])}</span>
             {file.size !== undefined ? <span>{formatSize(file.size)}</span> : null}
-            {/* v1.53.0 الملف الحيّ: عدد الكتابات الحقيقية على هذا الملف */}
+            {}
             {!deleted && revisionCount(file) > 1 ? (
               <span className={styles.revChip}>{t('filesPanelRevisions', { count: revisionCount(file) })}</span>
             ) : null}

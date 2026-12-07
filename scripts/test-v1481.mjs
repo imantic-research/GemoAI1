@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.48.1 — Visual precision + Context engineering gate (Node, source-level):
- *   1. Tool approvals: Book/Hand/LockOpen icons, neutral/amber/red, zero green
- *   2. Reasoning effort: segmented pills + per-tier icons + plain-text tiers, no slider/chip remnants
- *   3. Account: identity/fields/type cards + dirty-state Save + email/username settings
- *   4. Appearance: Motion clean row, Font Size, conditional volume, Density/Background/Accent
- *   5. General: Dark mode / Follow system / Auto-save / Browser notifications rows
- *   6. Markdown: unclosed fences auto-closed before parse (idempotent, length-matched)
- *   7. Context: window-derived history cap + dynamic max_tokens + rich round summaries
- *      + pinned code context + bounded Auto-Continue
- * Run: node scripts/test-v1481.mjs
- *
- * NOTE (v1.48.2): the user explicitly reversed four v1.48.1 decisions — Full access
- * icon is now the user-supplied ShieldHalf (not LockOpen), Reasoning effort went back
- * to the first-version plain option list (segmented control retired), the local
- * email/username account fields were deleted in favour of the real Firebase account,
- * and the background overlay moved from the whole-app frame into the chat canvas.
- * The authoritative gate for those areas is now scripts/test-v1482.mjs; the effort /
- * approvals / account-field / frame-overlay assertions below are historical.
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'

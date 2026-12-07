@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v9.7.0 — Provider Adapter API 实测（用户规格 Phase 9）：
- * 针对 discovery-api.intern-ai.org.cn/v1 + Sage-S2.1-Flash 验证：
- *   1. 协议兼容（GET /models）
- *   2. 鉴权（Bearer）
- *   3. Tool Calling 支持（POST /chat/completions + tools）
- *   4. 工具结果消息格式（role: tool + tool_call_id 回传后续轮）
- *   5. Streaming（SSE chunk 聚合 tool_calls 增量）
- *   6. 错误处理与超时（401 / 404 / 4xx）
- *   7. 模型切换（列表中存在性 + 另一模型请求）
- * 凭据从环境变量 / .gemo-test-env 读取 —— 绝不打印密钥。
- */
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 
@@ -51,7 +39,6 @@ const request = async (path, options = {}, timeoutMs = 30_000) => {
   }
 }
 
-// ---------- 1. /models（协议 + 鉴权） ----------
 let models = []
 try {
   const response = await request('/models', { headers: authHeaders })
@@ -69,7 +56,6 @@ try {
 const modelExists = models.includes(MODEL)
 record(`模型存在：${MODEL}`, models.length === 0 ? true : modelExists, models.length === 0 ? '(models list empty — 无法核对，不判失败)' : modelExists ? '' : `列表中未见（共 ${models.length} 个）`)
 
-// ---------- 2. 非流式对话（基础生成） ----------
 let basicOk = false
 try {
   const response = await request(
@@ -97,7 +83,6 @@ try {
   record('非流式 chat/completions', false, String(error).slice(0, 160))
 }
 
-// ---------- 3. Tool Calling：声明 + 触发 ----------
 const WEATHER_SPEC = {
   type: 'function',
   function: {
@@ -148,7 +133,6 @@ try {
   record('Tool Calling 支持（function 调用触发）', false, String(error).slice(0, 160))
 }
 
-// ---------- 4. 工具结果回传（role: tool + tool_call_id） ----------
 if (toolCallDetected && toolCall) {
   try {
     const response = await request(
@@ -184,7 +168,6 @@ if (toolCallDetected && toolCall) {
   record('工具结果回传（tool 消息 → 自然语言总结）', false, '前置条件失败：模型未发出 tool_calls')
 }
 
-// ---------- 5. Streaming（SSE 文本 + tool_calls 增量聚合） ----------
 try {
   const controller = new AbortController()
   const response = await fetch(`${BASE}/chat/completions`, {
@@ -231,7 +214,6 @@ try {
   record('Streaming（SSE）', false, String(error).slice(0, 160))
 }
 
-// ---------- 6. 错误处理：坏 Key（401） + 坏模型（4xx） ----------
 try {
   const response = await request('/chat/completions', {
     method: 'POST',
@@ -253,7 +235,6 @@ try {
   record('错误处理：未知模型如实报错', false, String(error).slice(0, 120))
 }
 
-// ---------- 7. 模型切换（第二个模型可用） ----------
 if (models.length > 1) {
   const other = models.find((id) => id !== MODEL) ?? models[0]
   try {
@@ -272,7 +253,6 @@ if (models.length > 1) {
   }
 }
 
-// ---------- 汇总 ----------
 const passed = results.filter((item) => item.ok).length
 console.log(`\n=== API 实测汇总：${passed}/${results.length} PASS ===`)
 process.exit(passed === results.length ? 0 : 1)

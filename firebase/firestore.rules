@@ -1,19 +1,5 @@
 rules_version = '2';
 
-// Gemo — Firestore Security Rules (v1.57.2)
-//
-// Firebase in Gemo stores ONLY authentication identity, user profiles, roles,
-// daily credit balances and audit records. Chat messages never touch Firestore —
-// they live in the browser (IndexedDB) and flow through the Cloudflare Worker.
-//
-// Invariants enforced here:
-//   - a user can only read their own profile (admins aside, none defined yet);
-//   - role is forced to 'user' at profile creation — a client cannot self-assign
-//     'admin' or 'worker' on create;
-//   - role and createdAt are immutable from any client;
-//   - credits balances are readable only by the owner and are written exclusively
-//     by the Cloudflare Worker through the Admin SDK (which bypasses these rules).
-
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {

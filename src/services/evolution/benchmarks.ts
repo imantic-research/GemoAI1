@@ -1,10 +1,3 @@
-/**
- * Benchmarks（v1.18.0 · القياس المستمر وبوابة الانحدار — التحسين الذاتي المُدار）:
- * يلف أجنحة القياس النقية ويقارن بخط أساس مخزن — بعد كل ترويج يُشغَّل، وأي انحدار
- * يفتح تراجعًا (promotion.rollback) — البوابة الأداء للمراحل السبع من البرومبت.
- * المقاييس النقية هنا (زمن استرجاع/فحص سياسة/دقة ذهبية) — جناح المتصفح يبقى e2e.
- */
-
 export type BenchmarkCase = {
   label: string
   /** تنفيذ القياس: يعيد درجة 0–1 (دقة) أو زمنًا بالميلي حسب kind */
@@ -80,10 +73,6 @@ export const runBenchmarks = async (cases: readonly BenchmarkCase[]): Promise<Be
   }
 }
 
-/**
- * حالات جاهزة من خط الأساس الوثائقي: مصانع تلف حالة قياس بمدخل تشغيلي فعلي —
- * (استرجاع < 60ms وفق وثيقة القبول، فحص سياسة < 10ms، درجة ذهبية بلا تراجع).
- */
 export const retrievalLatencyCase = (run: () => number): BenchmarkCase => ({
   label: 'retrieval-200-entries',
   kind: 'latency_ms',

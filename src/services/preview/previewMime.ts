@@ -1,9 +1,3 @@
-/**
- * Preview MIME（v1.23.0 · مصدر واحد لنوع المحتوى）:
- * تُستخدم من طرفين — خادم المعاينة (sw.ts) وواجهة النشر (previewServer.ts).
- * الامتداد صغير الحرف؛ الافتراضي application/octet-stream.
- */
-
 const MIME_BY_EXT: Record<string, string> = {
   html: 'text/html; charset=utf-8',
   htm: 'text/html; charset=utf-8',

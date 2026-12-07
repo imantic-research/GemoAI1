@@ -26,11 +26,6 @@ import {
   recordImageGenerationOutcome,
 } from './operationRegistry.js'
 
-/**
- * 服务商注册表：多服务商配置与激活切换，存 localStorage。
- * 内置「官方发现服务」开箱即用；用户可自行添加任意 OpenAI 兼容端点。
- */
-
 const PROVIDERS_KEY = 'chat-demo:providers'
 const ACTIVE_KEY = 'chat-demo:active-provider'
 
@@ -38,7 +33,6 @@ export const OFFICIAL_PROVIDER_ID = 'official-intern-ai'
 export const DEEPSEEK_PROVIDER_ID = 'deepseek'
 export const GEMO_CLOUD_PROVIDER_ID = 'gemo-cloud'
 
-/** Gemo Cloud 同源基址：/v1（Worker 与 SPA 同一 origin —— 无 CORS、无 Key 泄露） */
 export const GEMO_CLOUD_BASE_URL = '/v1'
 
 const gemoCloudSnapshot = (): DiscoveredModel[] => [
@@ -109,10 +103,6 @@ const gemoCloudSnapshot = (): DiscoveredModel[] => [
   },
 ]
 
-/** 内置服务商（v1.44.0 用户命令 «زيله ليش تضهر هذه Intern AI…يضهر فقط لما ضيفه من add provider»）：
- *  只保留 Gemo Cloud 一个内置项 —— Intern AI 从出厂列表移除；
- *  读取旧记录时同样被丢弃（readProviders 的 byId.delete），需要时用户可在
- *  「添加服务商 → Custom」自行填端点添加。 */
 const builtinProviders = (): Provider[] => [
   {
     id: GEMO_CLOUD_PROVIDER_ID,
@@ -128,12 +118,6 @@ const builtinProviders = (): Provider[] => [
   },
 ]
 
-/**
- * v1.44.0 图像模型根治（客户端护栏）：Gemo Cloud 的图像模型（gemo-image /
- * gemo-image-pro）在任何目录写入后都必须在场 —— 旧缺陷：/models 刷新返回
- * 只有聊天模型的列表时整份覆盖，图像模型被抹掉，画图请求从此永远「诚实告知」。
- * Worker 端已同步把图像模型放进 /v1/models（双保险），此护栏兜底旧缓存。
- */
 const withCloudImageModels = (models: DiscoveredModel[]): DiscoveredModel[] => {
   const missing = gemoCloudSnapshot().filter(
     (snapshotModel) =>
@@ -143,14 +127,13 @@ const withCloudImageModels = (models: DiscoveredModel[]): DiscoveredModel[] => {
   return missing.length === 0 ? models : [...models, ...missing.map(normalizeModel)]
 }
 
-/** 读取时归一化模型记录：旧版本本地存储可能缺 modalities / pricing 等字段（防 TypeError） */
 const normalizeModel = (model: DiscoveredModel): DiscoveredModel => ({
   ...model,
   inputModalities: Array.isArray(model.inputModalities) ? model.inputModalities : ['text'],
   outputModalities: Array.isArray(model.outputModalities) ? model.outputModalities : ['text'],
   ready: model.ready ?? true,
   streaming: model.streaming ?? true,
-  pricing: model.pricing ?? { prompt: null, cachedPrompt: null, completion: null }, // v1.1.0：补齐 ModelPricing 必填的 cachedPrompt（旧 fallback 缺字段）
+  pricing: model.pricing ?? { prompt: null, cachedPrompt: null, completion: null },
   contextLength: model.contextLength ?? null,
   maxOutputTokens: model.maxOutputTokens ?? null,
   rateLimitPerMinute: model.rateLimitPerMinute ?? null,
@@ -278,7 +261,6 @@ const updateProvider = (id: string, update: (provider: Provider) => Provider) =>
   persist()
 }
 
-/** 激活服务商：无模型列表时静默发现一次，结果走通知中心 */
 export const setActiveProvider = (id: string) => {
   const provider = getState().providers.find((item) => item.id === id)
   if (!provider) {
@@ -294,27 +276,14 @@ export const setActiveProvider = (id: string) => {
   }
 }
 
-/** 当前激活的服务商；注册表异常时回退到官方服务 */
 export const getActiveProvider = (): Provider =>
   getState().providers.find((item) => item.id === getState().activeId) ??
   getState().providers[0] ??
   builtinProviders()[0]
 
-/**
- * v1.57.3（发送/录音闸门的唯一真相）：只有 Gemo Cloud 通道需要登录 ——
- * 它的 apiKey 就是 Firebase ID token（未登录恒为空，请求注定失败）。
- * BYOK 服务商（用户自带 Key）登出即可用 —— 旧实现把闸门套在所有通道上，
- * 自定义通道的未登录用户按发送只会被打开登录窗（发送按钮看似失灵）。
- * 登录需求随通道而变，这一个函数是唯一判定点（ChatInput 发送/录音、
- * send.ts 排队 flusher 共用），绝不散落三处各自猜测。
- */
 export const cloudChannelActive = (): boolean =>
   getActiveProvider().id === GEMO_CLOUD_PROVIDER_ID
 
-/**
- * 请求上下文：DeepSeek 服务取 settings.apiKey，其余取各自记录的 Key。
- * 供聊天、验证、测试等调用方统一使用。
- */
 export const getProviderContext = (provider?: Provider): ProviderContext => {
   const target = provider ?? getActiveProvider()
   if (target.id === GEMO_CLOUD_PROVIDER_ID) {
@@ -336,7 +305,6 @@ export const getProviderContext = (provider?: Provider): ProviderContext => {
   }
 }
 
-/** 补全 Base URL：去掉结尾斜杠；无协议时补 https:// */
 export const normalizeBaseUrl = (url: string) => {
   const trimmed = url.trim().replace(/\/+$/, '')
   if (!trimmed) {
@@ -345,11 +313,6 @@ export const normalizeBaseUrl = (url: string) => {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
 }
 
-/**
- * 新增自定义服务商（OpenAI 兼容）；保存后不自动激活，由用户在列表里切换。
- * v1.10.0：支持服务商目录预设 —— models 带目录快照（开箱即用的模型列表），
- * defaultModel 指向快照第一项；保存 Key 后刷新会用 /models 实时数据替换。
- */
 export const addProvider = (input: {
   name: string
   baseUrl: string
@@ -401,12 +364,10 @@ export const updateProviderInput = (
   }
 }
 
-/** 只更新 Key（输入框校验通过后保存） */
 export const setProviderApiKey = (id: string, apiKey: string | null) => {
   updateProvider(id, (provider) => ({ ...provider, apiKey: apiKey?.trim() || null }))
 }
 
-/** 删除自定义服务商；删除激活项时回到官方服务 */
 export const removeProvider = (id: string) => {
   const provider = getState().providers.find((item) => item.id === id)
   if (!provider || provider.builtIn) {
@@ -422,9 +383,6 @@ export const removeProvider = (id: string) => {
   return true
 }
 
-/** 记录模型列表；空列表视为失败，不清空旧数据。
- *  v1.44.0：Gemo Cloud 写入时强制并回内置图像模型（gemo-image / gemo-image-pro）——
- *  /models 刷新的列表即使没有它们也绝不抹掉（图像路由自动层的唯一支柱）。 */
 export const setProviderModels = (id: string, models: DiscoveredModel[]) => {
   updateProvider(id, (provider) => {
     if (models.length === 0) {
@@ -446,7 +404,6 @@ export const setProviderModels = (id: string, models: DiscoveredModel[]) => {
   }
 }
 
-/** 设置默认模型 */
 export const setProviderDefaultModel = (id: string, modelId: string) => {
   const before = getState().providers.find((item) => item.id === id)?.defaultModel
   updateProvider(id, (provider) => ({ ...provider, defaultModel: modelId }))
@@ -455,15 +412,6 @@ export const setProviderDefaultModel = (id: string, modelId: string) => {
   }
 }
 
-/**
- * 校验服务商 Key：GET /models，通过即认为可用。
- * 返回 null 表示成功，否则返回错误。
- * v1.48.6（«Network Error. Please check your network status» 的根修）：实测
- * api.anthropic.com 对一切 CORS 预检直接 403 —— 浏览器直连的 Test 从未离开页面，
- * 服务商明明在线、Key 明明有效，却一律报「网络错误」。已登录时改为先把测试
- * 交给 Worker 服务端执行（同源 /v1/provider-test，无 CORS，结论如实返回），
- * 直连仅作为未登录时的回落。Gemo Cloud 本身就是 Worker，永远直连。
- */
 export const verifyProvider = async (
   context: ProviderContext,
   signal?: AbortSignal
@@ -492,11 +440,6 @@ export const verifyProvider = async (
   return verifyOpenAIKey(context, signal)
 }
 
-/**
- * 拉取服务商的模型列表（OpenAI 兼容协议的 /models）。
- * 官方发现服务的 /models 预检（OPTIONS）目前返回 405，浏览器直连会失败；
- * 失败时按序回退：开发代理 -> 内置模型快照，保证开箱即用。
- */
 export const refreshProviderModels = async (id: string, signal?: AbortSignal) => {
   const provider = getState().providers.find((item) => item.id === id)
   if (!provider) {
@@ -539,9 +482,6 @@ export const refreshProviderModels = async (id: string, signal?: AbortSignal) =>
   return result
 }
 
-/** 当前默认模型 id：defaultModel 缺失（或不是可对话模型 —— v1.22.0 生产实测：
- *  旧版本把 mimo-v2.5-asr 持久化成默认模型导致每个请求都打到 ASR）时取第一个可对话模型；
- *  v1.22.0：被服务商 400 真实拒绝过的模型（如 MiMo 目录里的 pro-ultraspeed）同样回落。 */
 export const getActiveModelId = (): string => {
   const provider = getActiveProvider()
   const { now } = operationRegistrySnapshot()
@@ -560,21 +500,12 @@ export const getActiveModelId = (): string => {
   )
 }
 
-/** 按模型 id 取元数据（定价、上下文长度等）；未发现过为 null */
 export const getActiveModelInfo = (modelId: string): DiscoveredModel | null =>
   getActiveProvider().models.find((model) => model.id === modelId) ?? null
 
-/** v1.6.0（根修 M10）：指定服务商记录里的模型信息 —— 回退轮的窗口 / 预算判定
- *  必须查回退服务商自己的注册表；旧实现回退后仍读激活服务商的窗口
- * （200K 预算 vs 回退模型 32K 窗口 → trail 无界增长 → 中途 400）。 */
 export const getModelInfoIn = (provider: Provider | null | undefined, modelId: string): DiscoveredModel | null =>
   provider ? provider.models.find((model) => model.id === modelId) ?? null : null
 
-/**
- * 服务商列表里第一个图像生成模型 id（v1.19.0.1 Capability Intelligence 版）：
- * 注册表确认为 confirmed 的模型优先（元数据/回执证实），其次未验证候选；
- * 被回执/元数据排除的模型绝不自动选用。无则 null（调用方诚实告知）。
- */
 export const findImageModelId = (provider?: Provider): string | null => {
   const target = provider ?? getActiveProvider()
   const { records, now } = operationRegistrySnapshot()
@@ -588,15 +519,11 @@ export const findImageModelId = (provider?: Provider): string | null => {
   )
 }
 
-
 export type ImageGenTarget = {
   provider: Provider
-  /** 发 /images/generations 时实际使用的请求上下文（独立服务商时与聊天服务商无关） */
   context: ProviderContext
   modelId: string
-  /** explicit：用户在 Image Model 设置里手动指定；auto：从聊天服务商自动发现 */
   source: 'explicit' | 'auto'
-  /** v1.19.0.1：解析出处（哪一层决定 + 依据 + 能力分类）—— UI 与诊断据此保证「显示即所用」 */
   resolution: {
     operation: ImageOperation
     layer: ImageResolutionLayer
@@ -605,36 +532,22 @@ export type ImageGenTarget = {
   }
 }
 
-/** v1.19.0.1：带完整解析出处的结果（target 为 null 时 reason 说明精确原因） */
 export type ImageGenResolution = {
   target: ImageGenTarget | null
   operation: ImageOperation
   layer: ImageResolutionLayer
   capability: ImageCapabilityEvidence
-  /** v1.19.0.1 Capability Intelligence：选择器口径的能力分类 */
   capabilityStatus: ImageCapabilityStatus
-  /** 注册表拒绝细节（服务商真实报错摘录 / 元数据声明）—— 诊断展示用 */
   registryDetail?: string
   reason?: ImageResolutionReason
-  /** v1.20.1：操作预检的解释（模型模态不兼容时的精确事实 + 建议） */
   incompatibility?: { explanation: string; recommendation?: string }
 }
 
 export type GetImageGenTargetOptions = {
-  /** v1.19.0.1：参与「聊天模型层」判定的模型 id（流式路径传请求快照的聊天模型，
-   *  不传则用当前激活模型 —— 保证快照优先，不混用活体状态） */
   chatModelId?: string
-  /** 该聊天模型的输出模态（注册表元数据；可能陈旧 —— 只影响第 4 层判定） */
   chatModelOutputModalities?: string[]
 }
 
-/**
- * 图像生成目标的唯一解析入口（v1.19.0.1 根因修复：单一权威解析层）。
- * 分层契约见 imageRouter.ts —— 显式 Image Provider/Model 永远赢过聊天模型；
- * 显式服务商挑不出图像模型时如实拒绝（绝不静默改用聊天服务商）；
- * 聊天模型只有在「无显式配置 + 自身真具备图像输出」时才参与图像路由。
- * 旧的三层行为（显式 → 聊天服务商自动发现 → null）全部保留，只是不再静默换家。
- */
 export const resolveImageGen = (options?: GetImageGenTargetOptions): ImageGenResolution => {
   const { imageProviderId, imageModelId } = useSettings.getState()
   const { providers, activeId } = getState()
@@ -690,33 +603,21 @@ export const resolveImageGen = (options?: GetImageGenTargetOptions): ImageGenRes
   }
 }
 
-/** 兼容入口（tools.ts / 设置页 / 流式路径共用）：只要目标，不要出处细节 */
 export const getImageGenTarget = (options?: GetImageGenTargetOptions): ImageGenTarget | null =>
   resolveImageGen(options).target
 
-/** 真实兼容性验证（v1.0.8 分类版；v1.19.0.1 诊断增强）：发一次极小的真实生成请求，
- *  端点按 imageGen 的候选推导顺序探测。返回图即兼容（并缓存实测端点）；
- *  失败时给出面向用户的原因分类 + 完整诊断（实际使用的服务商 / 模型 / 端点 /
- *  操作类型 / 服务商响应 —— 绝不含 API Key）。 */
 export type ImageTestDiagnostics = {
   operation: ImageOperation
-  /** 解析层：本次测试的目标到底来自哪一层（显式模型 / 显式服务商内自动 / 聊天模型 / 自动发现） */
   layer: ImageResolutionLayer
   capability: ImageCapabilityEvidence
-  /** v1.19.0.1 Capability Intelligence：选择器口径的能力分类（confirmed/unverified/excluded） */
   capabilityStatus: ImageCapabilityStatus
-  /** v1.19.0.1：本次测试是否真的把请求发给了服务商（诊断口径：「请求已发送」） */
   requestSent: boolean
   providerId: string
   providerName: string
   modelId: string
-  /** 服务商 Base URL（诊断安全：永远不含 Key） */
   baseUrl: string
-  /** 成功时 = 实测命中的端点；失败时 = 最后一次探测的端点（或 null） */
   endpoint: string | null
-  /** 端点候选探测顺序（失败诊断用；与服务商记录一致） */
   attemptedEndpoints: string[]
-  /** 服务商 HTTP 状态（失败时） */
   status?: number
 }
 
@@ -814,17 +715,13 @@ export const testImageGeneration = async (
   }
 }
 
-/** 动画 / 视频生成模型 id 特征（v9.6.4 GIF 工具：优先这类模型出动图） */
 const ANIMATED_MODEL_RE = /(cogvideo|kling|wanx|wan2|video|t2v|i2v|anim|gif)/i
 
-/** v9.6.4：找一个动画 / 视频模型（GIF 模式优先；没有则回退普通图像模型） */
 export const findAnimatedModelId = (provider?: Provider): string | null => {
   const target = provider ?? getActiveProvider()
   return target.models.find((model) => ANIMATED_MODEL_RE.test(model.id))?.id ?? null
 }
 
-
-/** 收藏注册表：providerId -> 已收藏的模型 id 列表 */
 type PinnedModelsState = {
   map: Record<string, string[]>
 }
@@ -865,7 +762,6 @@ const writePinned = (map: Record<string, string[]>) => {
 
 export const usePinnedModels = create<PinnedModelsState>(() => ({ map: readPinned() }))
 
-/** 收藏 / 取消收藏某个模型；未知模型 id 忽略 */
 export const togglePinnedModel = (providerId: string, modelId: string) => {
   usePinnedModels.setState((state) => {
     const current = state.map[providerId] ?? []
@@ -889,7 +785,6 @@ export const togglePinnedModel = (providerId: string, modelId: string) => {
 
 export const isModelPinned = (providerId: string, modelId: string): boolean =>
   (usePinnedModels.getState().map[providerId] ?? []).includes(modelId)
-
 
 export type ModelEffort = 'low' | 'medium' | 'high' | 'minimal'
 
@@ -932,7 +827,6 @@ const writeEfforts = (map: Record<string, ModelEffort>) => {
 
 export const useModelEfforts = create<ModelEffortState>(() => ({ map: readEfforts() }))
 
-/** 设置某模型的推理力度；undefined 恢复自动 */
 export const setModelEffort = (
   providerId: string,
   modelId: string,
@@ -956,7 +850,6 @@ export const setModelEffort = (
 export const getModelEffort = (providerId: string, modelId: string): ModelEffort | undefined =>
   useModelEfforts.getState().map[effortId(providerId, modelId)]
 
-/** 当前激活模型的推理力度（请求时附带；模型不支持或档位已失效时返回 undefined） */
 export const getActiveModelEffort = (): ModelEffort | undefined => {
   const provider = getActiveProvider()
   const modelId = getActiveModelId()

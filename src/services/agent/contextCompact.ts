@@ -1,32 +1,14 @@
 import type { OpenAIChatMessage } from '../api/openai.js'
 import { estimateMessagesTokens } from './tokenEstimate.js'
 
-/**
- * Context Compaction（v1.0.9 Graduated Compaction）：
- * agent trail 接近预算时的压缩 —— 保留全部 tool_call / tool 配对结构
- * （OpenAI 协议要求），把较早的工具输出收敛为摘要，注入一段「已完成的总结」
- * 系统消息。绝不静默丢弃未应答的 tool_calls。
- *
- * v1.0.9 根因修复（对照 v9.5.1）：
- *  - 触发过晚：40% 窗口 ≈ 128K 模型要堆 ~52K token 垃圾才压缩 → 改 22% 提前管理；
- *  - 悬崖式截断：老输出一刀切到 220 字符，模型丢失中间过程 → 改三级阶梯
- *    （最近 RECENT_FULL 条保全文 → 次新 SOFT_KEEP 条保 1000 字符 → 更早保 240）；
- *  - 估算失真：chars/4 对阿拉伯语 / 中日韩低估 2–3 倍 → 统一走 tokenEstimate。
- */
-
-/** 阶梯 1：最近 N 条工具输出保留全文 */
 const RECENT_FULL = 4
-/** 阶梯 2：次新 N 条保留 SOFT_LIMIT 字符（过程上下文仍然可用） */
 const SOFT_KEEP = 6
 const SOFT_LIMIT = 1000
-/** 阶梯 3：更早的工具输出保留的字符数（只留锚点） */
 const OLD_TOOL_LIMIT = 240
 
-/** token 估算：统一多语言口径（tokenEstimate.ts 是全应用唯一估算器） */
 export const estimateTokens = (messages: OpenAIChatMessage[]): number =>
   estimateMessagesTokens(messages)
 
-/** 压缩 agent trail：三级阶梯截断老工具输出 + 注入完成总结；配对结构保持完整 */
 export const compactAgentTrail = (
   trail: OpenAIChatMessage[],
   budgetTokens: number
@@ -86,9 +68,6 @@ export const compactAgentTrail = (
   }
 }
 
-// ---------- v1.24.1 Safe Trail Trimming ----------
-//
-//
 export const trimTrailToSafeBoundary = (
   trail: OpenAIChatMessage[],
   maxMessages: number
@@ -103,8 +82,6 @@ export const trimTrailToSafeBoundary = (
   return trail.slice(start)
 }
 
-// ---------- v1.24.1 Toolless Fallback Digest ----------
-//
 export const summarizeTrailForToollessFallback = (
   trail: OpenAIChatMessage[],
   maxChars = 12_000
@@ -138,19 +115,15 @@ export const summarizeTrailForToollessFallback = (
   return digest
 }
 
-// ---------- v1.1.0 Resume Trail Sanitization ----------
-//
-//
-
 export const sanitizeTrailForResume = (trail: OpenAIChatMessage[]): OpenAIChatMessage[] => {
-  const pending = new Map<string, number>() // callId → 在已清洗序列中等待配对的位置
+  const pending = new Map<string, number>()
   const cleaned: OpenAIChatMessage[] = []
   for (const message of trail) {
     if (message.role === 'tool') {
       const callId = typeof message.tool_call_id === 'string' ? message.tool_call_id : null
       if (callId && pending.has(callId)) {
         pending.delete(callId)
-        cleaned.push(message) // 合法配对
+        cleaned.push(message)
       }
       continue
     }

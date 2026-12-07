@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — chat intelligence（ذكاء الشات）单元测试：
- * intentClassifier（مصنف النية الحتمي: مجموعة ذهبية عربي/إنجليزي/صيني — صفر
- * إعلان زائف في السلبيات）· clarify（سؤال توضيح واحد عند المرجع المجهول فقط —
- * سلبيات صارمة: سياق/ذاكرة/هدف صريح = لا سؤال）· reflect（تغطية أجزاء السؤال
- * المركب + أرقام بلا تحقق）.
- * 运行：node scripts/test-chat-intel.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {

@@ -14,10 +14,8 @@ const loadMermaid = () => {
   return mermaidPromise
 }
 
-/** 转义图片标签，对同一图中的全部标签生效。 */
 const sanitizeMermaid = (code: string) => code.replace(/<((?:img|image)\s+)/gi, '&lt;$1')
 
-/** 串行执行初始化和绘制，避免不同图表互相覆盖 Mermaid 的全局配置。 */
 export const renderMermaid = (
   code: string,
   dark: boolean,

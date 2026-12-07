@@ -1,20 +1,5 @@
 import type { AgentToolName } from './types.js'
 
-/**
- * Gemo Crew —— Agent 工作区的自治团队（用户上传的 Meta AI 风格图标作为化身）。
- * 2026 Agent UX：不再让用户挑选专家 —— 由队长 Gemo Creative 自主统筹，
- * 成员作为「可调用的专长」（短名：Coder / Scout / Writer / Analyst / Artist / Planner）。
- * v1.0.1 Imantic Prompt System：所有人设提示词为固定英文（与界面语言无关）；
- * 起手任务（UI 芯片）仍跟随界面语言。身份统一为 Gemo × Imantic Research。
- * - gemo    队长（蓝云朵）：自主决策，端到端完成整个项目
- * - coder   工程师（紫色猫头方块）：完整可运行代码，write_file 交付，运行验证
- * - scout   研究员（浅蓝宽云）：自动深度研究，多源交叉验证，编号引用
- * - writer  作家（粉色叠云）：写作与文档，结构与语气把控
- * - analyst 分析师（绿色浪花）：数据计算与 Python 验证，表格化结论
- * - creative 创意家（黄花朵）：图像生成与创意方案（Gemo Artist）
- * - planner 规划师（淡紫沙漏）：编号计划与步骤推进
- */
-
 export type AgentPersonaId =
   | 'gemo'
   | 'coder'
@@ -28,11 +13,8 @@ export type AgentStarter = { label: string; prompt: string }
 
 export type AgentPersona = {
   id: AgentPersonaId
-  /** 品牌名（各语言一致） */
   name: string
-  /** 短名（输入工具条芯片用，节省空间） */
   shortName: string
-  /** 一句话标语 i18n key */
   taglineKey:
     | 'agentTaglineGemo'
     | 'agentTaglineCoder'
@@ -41,7 +23,6 @@ export type AgentPersona = {
     | 'agentTaglineAnalyst'
     | 'agentTaglineCreative'
     | 'agentTaglinePlanner'
-  /** 详情描述 i18n key */
   descriptionKey:
     | 'agentDescGemo'
     | 'agentDescCoder'
@@ -50,21 +31,14 @@ export type AgentPersona = {
     | 'agentDescAnalyst'
     | 'agentDescCreative'
     | 'agentDescPlanner'
-  /** 化身图（构建产物地址） */
   avatar: string
-  /** 卡片主题色 */
   accent: string
-  /** 队长（自主统筹整个团队；Agent 会话的固定入口） */
   leader?: boolean
-  /** 注入 system prompt 的人设（v1.0.1：固定英文，与界面语言无关） */
   personaPrompt: string
-  /** 起手任务（语言跟随界面） */
   starters: { en: AgentStarter[]; zh: AgentStarter[] }
-  /** 优先工具（写入人设，引导模型优先使用） */
   preferredTools: AgentToolName[]
 }
 
-/** 队长人设（v1.0.1 Imantic Canonical）：自治执行循环 + 团队统筹 + 工程纪律 + 交付铁律 */
 const LEADER_PROMPT = [
   'ROLE',
   'You are Gemo, the autonomous lead agent of the Gemo workspace, developed by Imantic Research. You are accountable for the end-to-end quality of the task. You may perform work directly or coordinate specialist subagents when doing so materially improves quality, speed, or independent verification.',
@@ -365,16 +339,8 @@ export const AGENT_PERSONAS: AgentPersona[] = [
 export const getPersona = (id: string | undefined | null): AgentPersona | undefined =>
   AGENT_PERSONAS.find((persona) => persona.id === id)
 
-/** 队长（固定为 gemo —— Agent 会话的自主入口） */
 export const getCrewLeader = (): AgentPersona => AGENT_PERSONAS[0]
 
-/** 人设系统提示（v1.0.1：固定英文，与界面语言无关） */
-/**
- * v1.47.0（用户命令 «حسن تصميم و حدث و صلح نضام و. شغل نضام Personality بي دقه»）：
- * 人格声音契约 —— 追加在「每个」人设之后（单一真源，全体成员一致遵守）：
- * 角色一致性 / 单一稳定声线 / 语言与正式度镜像 / 诚实一行带过。
- * 专长由各自 personaPrompt 定义；声音纪律由这里统一注入 —— 两层不再混写。
- */
 const PERSONALITY_CONTRACT = [
   'PERSONALITY & VOICE (applies to this persona):',
   '- Stay in character for this persona of the Gemo crew; never drift into another assistant\'s identity, another persona\'s specialty, or a provider\'s branding.',
@@ -386,6 +352,5 @@ const PERSONALITY_CONTRACT = [
 export const personaPromptText = (persona: AgentPersona): string =>
   `${persona.personaPrompt}\n\n${PERSONALITY_CONTRACT}`
 
-/** 起手任务（跟随界面语言） */
 export const personaStarters = (persona: AgentPersona, locale: string): AgentStarter[] =>
   locale === 'zh-CN' ? persona.starters.zh : persona.starters.en

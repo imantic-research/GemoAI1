@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.24.2 E2E — LIVE MiMo provider. يطابق سيناريو لقطة الشاشة الإنتاجية:
- * النموذج (mimo-v2.6-flash) كتب استدعاء أداته نصًا خامًا داخل الردّ
- * (<tool_call><function=list_directory>...) فعرضه التطبيق حرفيًا ولا يُنفَّذ شيء.
- *
- * يثبت بالأدلة (مزوّد حي بلا محاكاة):
- *   E0  الإقلاع بلا أخطاء صفحة.
- *   E-A وضع Chat: طلب صفحة قطة (نفس طلب الصورة) — الردّ الظاهر خالٍ تمامًا من
- *       العلامات الخام (<tool_call> / <function= / <parameter=) — إن أصدرها
- *       النموذج فسيُحلَّل وينظَّف وينفَّذ (v1.24.2)؛ وإن لم يصدرها فالردّ طبيعي.
- *   E-B وضع Work: نفس الطلب في جلسة جديدة — دليل تنفيذ حقيقي (بطاقات أدوات /
- *       ملف مُسلَّم باسمه) ولا علامات خام في المحادثة كلها.
- *
- * Run: npm run build && node scripts/e2e-v1242-text-tool-live.mjs
- * Requires network access to https://token-plan-sgp.xiaomimimo.com
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -64,9 +48,6 @@ await new Promise((r) => server.listen(APP_PORT, r))
 
 const browser = await chromium.launch({ args: ['--no-sandbox'] })
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-// v1.24.2: أخطاء الإطار الرئيسي فقط — معاينة الأعمال (iframe مُحصَّن allow-scripts
-// بلا allow-same-origin) تُلمس localStorage من كود المعاينة نفسه فيرمي SecurityError
-// متوقعًا داخل الإطار المُحصَّن؛ سلوك حماية سليم من المتصفح لا علاقة له بالتطبيق الرئيسي.
 const mainFrameErrors = []
 await page.addInitScript(() => {
   try {

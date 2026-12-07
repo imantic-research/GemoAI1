@@ -22,46 +22,6 @@ import {
 import { resolveApproval, useNotifications } from '../../services/notifications/store.js'
 import styles from './ApprovalSelector.module.css'
 
-/**
- * v1.48.0（用户命令 «Tool approvals جيبها جنب + داخل صندوق الإرسال … تصير أيقونة
- * بلون انت و صنف … و لما اضغط عليه تضهر نافذة منبثقة»）—— من الجذور إعادة بناء:
- *
- * - الزر أيقونة واحدة (32px، نفس لغة زر +) في مجموعة toggles بجوار +،
- *   لونها يتبع الوضع الحالي: readonly رمادي-أزرق محايد / standard كهرماني /
- *   full أحمر (v1.48.1: اللون = مستوى الخطورة — الأخضر للأمان فقط، وليس للأذونات).
- * - النافذة المنبثقة تفتح فوق الزر (نفس نظام PlusToolsPopover المرسوّ):
- *   عنوان + ثلاثة أوضاع بصف كامل (اسم + وصف + نقطة اختيار)، المحدد يتوهج بلونه،
- *   الاختيار فوري وفعّال ومحفوظ (gemocode:agent-engine) —— محرك الأدوات يقرأه
- *   قبل كل تنفيذ (permissions.ts نفسه لم يتغير — نظام واحد متكامل).
- * - لوحة القديمة (الصف أسفل صندوق الإرسال) أزيلت من ChatInput مع حاومتها.
- */
-
-/**
- * v1.53.0（«توحد system و كمان توحد tool approval»）—— سطح موافقات واحد:
- * الطابور المعلّق كان يُعرض في جرس الإشعارات فقط؛ صندوق الإرسال كان يعرض
- * «سياسة» الموافقة بلا أن يرى المستخدم ما ينتظر فعلًا. الآن أعلى نفس النافذة
- * قائمة «قيد الموافقة» تقرأ نفس مخزن الإشعارات (pendingApprovals) وتقرّر عبر
- * resolveApproval نفسها — قائمة واحدة، قرار واحد، مهما كان المكان الذي فُتح منه.
- * شارة صغيرة على الزر تُظهر العدد المعلّق كي لا يمرّ طلب دون أن يُرى.
- */
-
-/**
- * v1.48.1（用户命令 «Visual Mismatch：Full access 绿色 = 危险选项看着像安全选项；
- * 图标不表意 — 从根源重排 Visual Hierarchy»）：每档一枚「语义即职能」的图标 +
- * 语义即风险的颜色 —— 绿色从此只属于安全/成功，绝不属于最高权限：
- * - readonly = BookOpen（打开的书：只读）中性灰蓝 —— 中性、无害、可放心；
- * - standard = Hand（举手：请求人工批准）琥珀 —— 注意/等待；
- * - full = ShieldHalf（用户逐字提供的盾牌组件 —— 半盾：权限放行一半，风险自担）
- *   红色 —— 危险色，用户明确 «Full access 必须是红/蓝，绝不能绿»。
- * 触发按钮的图标与颜色跟随当前模式实时切换 —— 图标即状态，颜色即风险。
- */
-
-/**
- * v1.48.2（用户命令 «غير تبع ايقونه full access بي هذه» + 逐字给出组件源码）：
- * Full access 图标换成用户提供的 ShieldHalfIcon —— 24 网格、currentColor 描线，
- * Lucide 风格接口（接受 SVGProps / className / strokeWidth），触发按钮与弹层
- * 行共用同一组件 —— 不再造第二枚锁形图标。
- */
 const ShieldHalfIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -89,7 +49,6 @@ const MODES: {
   descKey: TranslationKey
   /** لون الوضع — الزر والأيقونة والتوهج كلها تتبعه */
   color: string
-  /** v1.48.2: أيقونة الوضع — نفسها في الزر وصفوف البوبّوفر */
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
 }[] = [
   {
@@ -182,7 +141,7 @@ export const ApprovalSelector = () => {
         title={`${t('approvalSelectorLabel')} — ${t(current.labelKey)}`}
         onClick={() => setOpen((value) => !value)}
       >
-        {/* v1.48.1：图标随模式切换（Book / Hand / LockOpen）—— 图标即职能，颜色即风险 */}
+        {}
         <current.icon className={styles.icon} aria-hidden />
         {pending.length > 0 ? (
           <span className={styles.pendingBadge} aria-hidden>
@@ -203,7 +162,7 @@ export const ApprovalSelector = () => {
               tabIndex={-1}
               onKeyDown={onKeyDown}
             >
-              {/* v1.53.0: قيد الموافقة — أول ما تراه العين، لأنه الفعل الذي ينتظر */}
+              {}
               <div className={styles.pendingSection}>
                 <div className={styles.pendingHead}>
                   <span>{t('approvalsPendingTitle')}</span>
@@ -266,7 +225,7 @@ export const ApprovalSelector = () => {
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => activate(index)}
                     >
-                      {/* v1.48.1：每档一枚语义图标（Book / Hand / LockOpen，彩色软底方块）*/}
+                      {}
                       <span className={styles.optionIcon} aria-hidden>
                         <item.icon strokeWidth={2} />
                       </span>

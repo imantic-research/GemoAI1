@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.19.0 — Project Intelligence & Real Dev Loop Gate (بوابة P0-P9):
- * تثبت بالسلوك الفعلي (لا ادعاءات):
- *   P0  فهم المشروع: جذور/متداخل/مديرو حزم متعددون/رسم اعتماديات/مكونات مشتركة/
- *       اختبارات مرتبطة/إبطال تالف/بناء تدريجي — على مشروع React متعدد الصفحات
- *       (مكون مشترك + صفحتان + خدمة + اختبار) ومستودع متداخل بثلاثة مديري حزم.
- *   P1  حزمة سياق المهمة: BFS على الرسم + عقود + ميزانية صريحة + تحذير المشاركة.
- *   P2  أثر التغيير: فرق صادرات + متأثرون مباشرة/غير مباشرة + كسر محتمل +
- *       verifyAfterEdit (واردات مكسورة/معتمدون/نحو متوازن).
- *   R1  JobStore: منع التنفيذ المزدوج (Lease حية → blocked؛ منتهية → takeover).
- *   R2  Resume/Provider: resolveSnapshotProvider يقدّم providerId على اسم الموديل
- *       (تكرار الاسم لدى مزوّدين لم يعد يبدّل المزوّد).
- *   P4  browserProbe: عقد نقي (تقرير/برومبت الجسر/الجاهزية) + تجميع srcdoc.
- *   P6  workspaceState: منع ازدواج خادم dev + استئناف حالة.
- *   W   توصيل الوحدات: policyKeeper (سلسلة كاملة) + hierarchy (ميزانية موروثة)
- *       + background (طابور حقيقي) + toolHarness (فشل مغلق).
- * Run: node scripts/test-v1190-project.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {
@@ -315,8 +297,6 @@ const guardGuard = (g) => (g.action === 'blocked' ? g.reason : '')
   const { createGraph } = u.taskGraph ?? { createGraph: null }
   if (createGraph) {
     const graph = createGraph('goal', ['step one', 'step two'])
-    // v1.24.0 (إصلاح اختبار عتیق): decideDelegation أُزيل في v1.23.0 — نفس عقد
-    // الميزانية المورثة (min(8, نصف المتبقي)) يُختبر الآن على beginDelegation الفعلي.
     h.resetDelegationLedger('sess-v1190')
     const verdict = h.beginDelegation('sess-v1190', { role: 'coder', parentDepth: 0, parentRemainingSteps: 20 })
     check('W hierarchy delegation verdict', verdict.ok === true && verdict.budget === 8, `budget=${verdict.ok ? verdict.budget : verdict.reason} (نصف 20 مقفول بسقف 8)`)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Gemo local process manager (backend/process_server.py) — v1.19.0 (P3)
-
+Gemo local process manager (backend/process_server.py)
 A secure local backend owned by Gemo: real process creation and management on
 the user's machine — real shell execution, correct working directory, streamed
 stdout/stderr, exit codes, timeouts and cancellation, long-running processes,

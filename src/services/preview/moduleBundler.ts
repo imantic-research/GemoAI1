@@ -1,25 +1,3 @@
-/**
- * Module Bundler（v1.23.0 · مجمِّع مخطط ES modules إلى سكربت كلاسيكي واحد）:
- *
- * الحقيقة المُقاسة (تجارب حية داخل إطار معزول sandbox بلا same-origin):
- *  - السكربتات المضمَّنة نصيًا تعمل؛
- *  - أي مورد خارجي (blob: حتى للسكربت) يُرفض من أصل مبهم (CORS/origin check)؛
- *  - الصور/الوسائط (no-cors subresources) من blob تعمل.
- * لذلك لا يمكن تشغيل مخطط ES modules متعدد الملفات داخل الإطار المعزول إلا
- * بتجميعه نصيًا. هذا المجمِّع يحول الوحدات إلى مغلفات Node-style (CJS semantics):
- *  - الدورات مدعومة بدلالات Node (التصدير الجزئي — cache قبل التنفيذ)؛
- *  - import default / named / namespace / side-effect، export default/const/
- *    let/var/function/class/{...}/re-export، الاستيراد الديناميكي الحرفي؛
- *  - النصوص والتعليقات تُقنَّع قبل المسح (لا التقاط keywords داخل strings)؛
- *  - import.meta → كائن محلي { url: '/<path>' }.
- *
- * الحدود الصادقة (تُسجَّل warnings لا تُخفى):
- *  - الربط الحي (live bindings): القيم تُلقط وقت الاستدعاء الأول — إعادة إسناد
- *    exported let بعد الاستيراد لا تنعكس (نادر في المشاريع المولّدة)؛
- *  - import(متغير غير حرفي) لا يُحل ساكنًا — يبقى كما هو (خطأ وقت تشغيل صادق)؛
- *  - بناء الجملة الغريب (private fields في export patterns إلخ) خارج التغطية.
- */
-
 type MaskedEntry = { kind: 'string'; quote: string; text: string } | { kind: 'comment'; text: string }
 
 type Masked = {
@@ -159,8 +137,6 @@ export const bundleModuleGraph = (
 
     const stubVarFor = (spec: string): string => {
       const safe = identifierSafe(`${path}:${spec}`)
-      // v1.51.0 (item 28): escape exactly what the emitted single-quoted
-      // and left single quotes unescaped inside the message.
       const quotedSpec = spec.replace(/"/g, '\\"').replace(/'/g, "\\'")
       stubs.push(
         `const __gemo_stub_${safe} = new Proxy({}, { get(_t, prop) { throw new Error('[gemo-preview] "${quotedSpec}" (imported by ${path}) is not available in the preview: ' + String(prop)); } });`

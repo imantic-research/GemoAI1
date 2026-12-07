@@ -1,15 +1,5 @@
-/**
- * Retry-After 解析与限流元数据提取（纯函数，可 Node 测试）。
- *
- * 统一所有来源的重试等待信息：
- *  - HTTP `Retry-After` 头（秒数或 HTTP 日期）；
- *  - JSON 体里的 `retry_after` / `retryAfter` / `retry_after_ms` / `retry-after-ms`；
- *  - 文本消息里 "retry after N seconds" / "retry in N ms"。
- * 全部规范化为毫秒。非法 / 超出范围的值被拒绝（返回 undefined），避免把毫秒当秒。
- */
-
 const SECOND = 1000
-const MAX_MS = 60 * 60 * 1000 // 1 小时封顶
+const MAX_MS = 60 * 60 * 1000
 
 export type RetryAfterSource =
   | 'header-seconds'
@@ -24,10 +14,8 @@ export type RetryAfterResult = {
   source: RetryAfterSource
 }
 
-/** 校验毫秒值范围 */
 const inRange = (ms: number): boolean => Number.isFinite(ms) && ms >= 0 && ms <= MAX_MS
 
-/** 解析 HTTP Retry-After 头：秒数或 HTTP 日期 */
 export const parseRetryAfterHeader = (raw: string | null | undefined, now: number = Date.now()): RetryAfterResult | null => {
   if (typeof raw !== 'string' || raw.trim() === '') {
     return null
@@ -55,7 +43,6 @@ export const parseRetryAfterHeader = (raw: string | null | undefined, now: numbe
   return null
 }
 
-/** 从对象里递归查找 retry 字段（只看一层嵌套，避免误匹配） */
 export const extractRetryAfterFromObject = (value: unknown): RetryAfterResult | null => {
   if (typeof value !== 'object' || value === null) {
     return null
@@ -103,7 +90,6 @@ export const extractRetryAfterFromObject = (value: unknown): RetryAfterResult | 
   return null
 }
 
-/** 从文本消息里提取 retry 信息 */
 export const extractRetryAfterFromText = (text: string | null | undefined): RetryAfterResult | null => {
   if (typeof text !== 'string' || text === '') {
     return null
@@ -127,8 +113,6 @@ export const extractRetryAfterFromText = (text: string | null | undefined): Retr
   return null
 }
 
-/** 综合入口：优先 JSON → 文本 → 头（头通常最权威，但这里 JSON 已含明确 ms）。
- *  实际优先级由调用方决定；此函数按 header > json > text 顺序尝试。 */
 export const extractRetryAfterMs = (options: {
   header?: string | null
   body?: unknown
@@ -151,7 +135,6 @@ export const extractRetryAfterMs = (options: {
   return undefined
 }
 
-/** 是否为可恢复的限流/繁忙错误（不含配额耗尽） */
 export const isQuotaExhaustedMessage = (message: string | null | undefined): boolean => {
   if (typeof message !== 'string') {
     return false

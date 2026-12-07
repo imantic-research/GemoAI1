@@ -1,17 +1,3 @@
-/**
- * Diamond — official loading-ui pattern (shadcn/ui), v1.4.0.
- *
- * Eight square pixels arranged around a diamond path, each fading in
- * sequence. The Gemo "working" icon for every Agent timeline unit that is
- * running: agent tools, execution stages / rounds, research stages, plan
- * steps, search / read-link rows and the unified flow header while work is
- * active (thinking uses the squares loader instead).
- *
- * Inherits `currentColor` so it reads as muted on a running Trace line and
- * follows destructive / success states — except when the optional `since`
- * clock (a real unit startedAt) pushes a long-running unit into the amber
- * (≥ 20s) or rose (≥ 45s) stage of the three-stage color clock.
- */
 import { useEffect, useState } from "react"
 import clsx from "clsx"
 
@@ -43,11 +29,6 @@ export function Diamond({
 }: {
   /** Rendered box size in px (icon slot is 16px by default) */
   size?: number
-  /**
-   * Real start timestamp of the running unit. Provided → the three-stage
-   * color clock tracks the unit's true elapsed time; omitted → the diamond
-   * stays on the inherited color.
-   */
   since?: number
   className?: string
 }) {

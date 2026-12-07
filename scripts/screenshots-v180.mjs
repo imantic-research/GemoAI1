@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.8.0 — device-motion policy + full-3D My Gemo E2E (Playwright direct).
- *
- * v1.8.0 用户规格：
- *  R  （核心修复证明）浏览器以 reducedMotion:'reduce' 仿真「被系统锁了动画」的设备
- *     —— v1.7.0 及以前，文件里的 @media (prefers-reduced-motion: reduce) 会把
- *     btn-shine 扫光杀掉（用户实测「ما شفت شي」）。v1.8.0 移除全部 OS 门：
- *     R1 shine 元素仍带 shine 关键帧动画，getAnimations() 里动画真实运行
- *        （currentTime 前进 —— 不是只挂着样式）；
- *     R2 扫光扫过文本的两帧截图（band 位置可见位移）。
- *  M  Settings → Motion 总开关：OFF 立即 body.motion-off + shine 静止可读；
- *     ON 恢复扫光 —— 开关是唯一真源。
- *  G  My Gemo 全 3D 重设计：hero 轨道动画真实运行；指针视差写入 --tilt-y；
- *     精简文案（tagline 一行、三个 sectionHint 已删）；两主题截图。
- *  H  v1.7.0 回归：首帧 shine 状态标题 / 思考平滑流 / Agent «Executing · Run JS» /
- *     轮间 «Continuing after the last step» / 完成摘要 / Preview skeleton→settle。
- *
- * 运行：node scripts/screenshots-v180.mjs
- * 门槛：pageerror === 0 且 R1/M1/G/H 断言通过
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -104,7 +84,6 @@ const mockApp = http.createServer((req, res) => {
       const lastUserText = typeof lastUser === 'string'
         ? lastUser
         : JSON.stringify(lastUser)
-      // H1：慢速推理流 → 正文（首帧窗口 1600ms 供骨架 + shine 断言）
       if (lastUserText.includes('فكر خطوة')) {
         const reasoningChunks = [
           'أحلل السؤال: مجموع متتابعة بسيطة. ',
@@ -127,7 +106,6 @@ const mockApp = http.createServer((req, res) => {
         await sendSSE(res, chunks, undefined, 90)
         return
       }
-      // Agent：第 1 轮 run_js → 间隙（1200ms）→ 最终答案
       if ((parsed.messages ?? []).some((m) => m.role === 'tool')) {
         await sendSSE(res, [{ role: 'assistant', content: MAIN_FINAL }], { prompt_tokens: 120, completion_tokens: 40, total_tokens: 160 }, 1200, 900)
         return
@@ -159,7 +137,6 @@ const run = async () => {
   await new Promise((r) => mockApp.listen(MOCK_PORT, r))
   await new Promise((r) => staticApp.listen(APP_PORT, r))
   const browser = await chromium.launch()
-  // 核心：仿真「系统 Reduce Motion 已开启」的设备 —— 用户看不到动画的根因场景
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
   page.on('pageerror', (error) => pageErrors.push(String(error)))
   page.on('console', (msg) => {
@@ -194,7 +171,6 @@ const run = async () => {
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(2400)
 
-  // ---------- R0：确认仿真真的生效（页面确实处于 reduced-motion 环境） ----------
   const emulated = await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   if (emulated) {
     console.log('PASS  R0 browser emulates prefers-reduced-motion: reduce (the locked-device scenario)')
@@ -205,7 +181,6 @@ const run = async () => {
 
   const box = page.locator('textarea').first()
 
-  // ---------- R1/R2：被系统锁定的设备上，btn-shine 仍然真实扫动（v1.8.0 核心修复） ----------
   await box.fill('فكر خطوة خطوة ثم اجمع من 1 إلى 4')
   await box.press('Enter')
   console.log('PASS  R1 message sent (reduced-motion device)')
@@ -228,7 +203,6 @@ const run = async () => {
       console.log(`FAIL  R1 shine style wrong under reduce-motion: ${JSON.stringify(shineProbe)}`)
       process.exitCode = 1
     }
-    // 动画真实运行：playState=running 且时间在推进（元素重建时动画会重建 —— 一样是活的）
     const moving = await page.evaluate(async () => {
       const probe = () => {
         const el = document.querySelector('[class*="shine"]')
@@ -255,7 +229,6 @@ const run = async () => {
     } else {
       console.log(`WARN  first-frame title: "${shineText}"`)
     }
-    // 两帧截图：扫光的亮带位置可见位移（同一元素，相隔 ~1s）
     await shot('R2-shine-under-reduced-motion-frame-a.png')
     await page.waitForTimeout(1000)
     const shineBox = await page.locator('[class*="shine"]').first().boundingBox()
@@ -272,7 +245,6 @@ const run = async () => {
     process.exitCode = 1
   }
 
-  // 思考平滑流 + 收尾（v1.7.0 回归）
   await page.waitForSelector('[class*="flow-thinking"]', { timeout: 20000 }).then(() => {
     console.log('PASS  H thinking step streaming (smoothed)')
   }).catch(() => {
@@ -287,10 +259,6 @@ const run = async () => {
     process.exitCode = 1
   })
 
-  // ---------- M1/M2：Settings → Motion 总开关（唯一真源） ----------
-  // 注意：通知按钮与设置按钮共享 settings-ac14ac 类 —— 必须按可访问名精确匹配。
-  // 行为验证必须在真实聊天帧里做（设置页打开时上一轮已收尾、shine 已随骨架卸载）：
-  // OFF → 发消息 → shine 存在但 animation=none（纯文本可读）；ON → 重新发送 → 扫光恢复。
   const toggleMotion = async (expectOn) => {
     await page.getByRole('button', { name: 'Settings', exact: true }).first().click()
     await page.waitForTimeout(600)
@@ -304,7 +272,6 @@ const run = async () => {
     }
     const before = await motionSwitch.getAttribute('aria-checked')
     if ((before === 'true') !== expectOn) {
-      // 已是目标状态 —— 点击翻转它之前先确认当前值符合预期链路
     }
     await motionSwitch.click()
     await page.waitForTimeout(400)
@@ -318,7 +285,6 @@ const run = async () => {
     return expectOn ? (after.checked === 'true' && !after.bodyOff) : (after.checked === 'false' && after.bodyOff)
   }
 
-  // M1：OFF —— 开关状态 + 真实聊天帧里 shine 静止可读
   if (await toggleMotion(false)) {
     console.log('PASS  M1 Motion switch OFF → aria-checked=false + body.motion-off')
     await page.getByRole('button', { name: 'New chat' }).first().click().catch(() => {})
@@ -355,7 +321,6 @@ const run = async () => {
     process.exitCode = 1
   }
 
-  // M2：ON —— 扫光恢复（真实聊天帧验证）
   if (await toggleMotion(true)) {
     console.log('PASS  M2 Motion switch back ON → aria-checked=true, body.motion-off cleared')
     await page.getByRole('button', { name: 'New chat' }).first().click().catch(() => {})
@@ -389,7 +354,6 @@ const run = async () => {
     process.exitCode = 1
   }
 
-  // ---------- G：My Gemo 全 3D 重设计（两主题 + 轨道动画 + 指针视差 + 精简文案） ----------
   const gemoNav = page.getByRole('button', { name: 'My Gemo' }).first()
   await gemoNav.click()
   await page.waitForSelector('[class*="heroCard"]', { timeout: 10000 })
@@ -426,7 +390,6 @@ const run = async () => {
     console.log(`FAIL  G3 filler still present (hints=${heroProbe.hintCount}, fillerGone=${heroProbe.fillerGone})`)
     process.exitCode = 1
   }
-  // 指针视差：光标移到 hero 右上 → --tilt-y 偏离 0deg
   const heroBox = await page.locator('[class*="heroCard"]').first().boundingBox()
   if (heroBox) {
     await page.mouse.move(heroBox.x + heroBox.width * 0.82, heroBox.y + heroBox.height * 0.3, { steps: 6 })
@@ -441,7 +404,6 @@ const run = async () => {
   }
   await shot('G5-my-gemo-3d-light.png')
 
-  // 深色主题
   await page.evaluate(() => localStorage.setItem('chat-demo:theme-preference', 'dark'))
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(2000)
@@ -450,7 +412,6 @@ const run = async () => {
   await page.waitForTimeout(800)
   await shot('G6-my-gemo-3d-dark.png')
 
-  // ---------- H3/H4/H5 + Preview 回归（深色主题下继续） ----------
   await page.getByRole('button', { name: 'New chat' }).first().click().catch(() => {})
   await page.waitForTimeout(500)
   const agentBtn = page.locator('[class*="agentToggle"]').first()
@@ -507,7 +468,6 @@ const run = async () => {
       console.log(`WARN  settled header title: "${runningTitles}"`)
     }
 
-    // Preview skeleton → settle 回归
     await box.fill('موقع صغير للتجربة')
     await box.press('Enter')
     try {

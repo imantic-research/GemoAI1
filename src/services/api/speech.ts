@@ -7,26 +7,16 @@ import type { Provider } from '../providers/types.js'
 export { DEEPSEEK_VOICES, OPENAI_VOICES } from './voices.js'
 export type { TtsVoice } from './voices.js'
 
-/**
- * 语音接口（跟随当前激活的服务商，使用同一个 API Key）：
- * - DeepSeek 专有接口：POST /v1/tools/asr（multipart WAV）、POST /v1/tools/tts（PCM 流）；
- * - OpenAI 兼容服务商：POST /audio/transcriptions、POST /audio/speech（pcm 24kHz 流），
- *   模型从 /models 列表里自动发现（whisper / tts 类），没有发现时回退 whisper-1 / tts-1；
- * - 鉴权都用 Authorization: Bearer，令牌即当前服务商的 Key，无需额外配置。
- */
 export const TTS_SAMPLE_RATE = 24000
 
-/** 服务商未列出音频模型时的回退（不支持的服务端会返回 4xx，按原样提示） */
 export const FALLBACK_ASR_MODEL = 'whisper-1'
 export const FALLBACK_TTS_MODEL = 'tts-1'
 
-
-export type AudioModels = { asr: string | null; tts: string | null; /** v1.20.1：voice-design 家族模型（如 mimo-v2.5-tts-voicedesign）—— 有则如实上报 */ voiceDesign: string | null }
+export type AudioModels = { asr: string | null; tts: string | null; voiceDesign: string | null }
 
 const ASR_NAME = /(whisper|asr|transcri|speech[-_]?to[-_]?text)/i
 const TTS_NAME = /(^|[^a-z])(tts|text[-_]?to[-_]?speech)([^a-z]|$)|gpt-.*-tts/i
 
-/** 从模型列表识别 ASR / TTS 模型：先按名称（whisper / tts 等），再按音频模态回退 */
 export const detectAudioModels = (provider: Provider | null): AudioModels => {
   if (!provider) {
     return { asr: null, tts: null, voiceDesign: null }
@@ -66,7 +56,6 @@ export const detectAudioModels = (provider: Provider | null): AudioModels => {
   return { asr, tts, voiceDesign }
 }
 
-/** 当前服务商的语音能力快照（设置页展示：模型名 + 是否同一 Key 直连） */
 export const getSpeechStatus = () => {
   const provider = getActiveProvider()
   const context = getProviderContext(provider)
@@ -76,20 +65,14 @@ export const getSpeechStatus = () => {
     kind: context.kind,
     asrModel: models.asr,
     ttsModel: models.tts,
-    /** v1.20.1：voice-design 能力如实上报（有该家族模型时 UI 展示） */
     voiceDesignModel: models.voiceDesign,
     hasKey: context.apiKey.length > 0,
   }
 }
 
-/** 按服务商类型把已保存的音色换成该接口可用的音色 */
 export const resolveVoice = (voice: TtsVoice): TtsVoice =>
   OPENAI_VOICES.includes(voice) ? voice : 'alloy'
 
-
-/** 语音识别：audio 为 WAV（单声道 16-bit PCM），时长不超过 120 秒、大小不超过 8 MiB。
- *  v1.48.0：可选 language 提示（'ar' / 'en' / 'zh'）—— 录音面板的语言徽章随行，
- *  阿拉伯语等非英语语音的转写精度根修；auto（undefined）= 服务端自检。 */
 export const transcribe = async (audio: Blob, signal?: AbortSignal, language?: string): Promise<string> => {
   const context = getProviderContext()
   const models = detectAudioModels(getActiveProvider())
@@ -126,8 +109,6 @@ const readTextResponse = (raw: string): string => {
   return body.text
 }
 
-
-/** 语音合成：返回裸 PCM 字节流（24kHz s16le 单声道）；服务端默认过滤代码块等标记 */
 export const synthesize = async (
   text: string,
   voice: TtsVoice,

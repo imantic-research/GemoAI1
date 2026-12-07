@@ -2,28 +2,6 @@ import type { ChatModel } from '../api/types.js'
 import { useProviders, getActiveModelEffort, getActiveModelId, getActiveProvider, getModelInfoIn } from '../providers/store.js'
 import { getSupportedEfforts, type EffortLevel } from '../providers/capabilities.js'
 
-/**
- * Request Snapshot（v1.18.4 · PHASE A · Request & Thinking Integrity）：
- * عقد بيانات موحّد لحظة الإنشاء للطلب الواحد — هو مصدر الحقيقة الوحيد لِما يُرسَل فعليًا
- * خلال دورة حياة الرسالة كاملة (New / Continue / Retry / Regenerate / Resume)。
- *
- * الجذور التي يعالجها (فُحصت في v1.18.3 وأُثبتت بالكود):
- * 1. الردود القديمة كانت تخزّن model كسلسلة فقط → عند تغيير المستخدم للمزوّد النشط،
- *    تفسير الرسائل القديمة يجري على مزوّد جديد (getActiveModelInfo(modelId) يقرأ
- *    المزوّد الحالي لا مزوّد الرسالة الأصلية) — Request/Provider mismatch حقيقي.
- * 2. resumeAgentTask كان ينشئ createReply() جديدًا (إعدادات حية) بينما Checkpoint
- *    يحتفظ فعلاً بـ providerId/modelId دون استهلاك — الاستئناف كان يرسل لمزوّد
- *    مختلف عن الذي بدأ المهمة.
- * 3. clampEffortToModel/getActiveModelEffort كانا يقرآن الإعداد الحي أثناء البث —
- *    snapshot الحالة الآن يُقرأ مرة واحدة عند الإنشاء ثم يظل ثابتًا طوال الطلب.
- *
- * حدود الأمان:
- * - لا يخزّن API Keys ولا Access Tokens إطلاقًا (بيانات الاتصال تُحل من المزوّد
- *   وقت الإرسال عبر getProviderContextFor — المفتاح لا يدخل الرسالة المحفوظة).
- * - الحقول كلها اختيارية عدا schemaVersion/createdAt — الرسائل القديمة (v1.18.3-)
- *   بلا snapshot تبقى صالحة (سياسة التوافق صريحة في resolveSnapshotPolicy).
- */
-
 export const REQUEST_SNAPSHOT_SCHEMA_VERSION = 1
 
 export type RequestSnapshot = {
@@ -91,15 +69,6 @@ export const resolveSnapshotEffort = (
   return supported.includes(effort) ? effort : undefined
 }
 
-
-/**
- * v1.18.4 سياسة صريحة للرسائل القديمة (لا تخمين):
- * - رسالة قديمة (model فقط، بلا snapshot): تُفسَّر على المزوّد الذي يملك سجلًّا
- *   يحتوي ذلك الموديل؛ إن لم يوجد في أي مزوّد مسجل → مزوّد نشط + تحذير صريح
- *   في اللقطة المشتقة (legacy:true) — لا ادّعاء أنها أُرسلت له.
- * - السلوك الافتراضي مطابق لسلوك v1.18.3 تمامًا (الحفاظ على التوافق الخلفي:
- *   الرسائل القديمة لا تتغير، لا تُهاجر قسرًا، ولا تنكسر عند حقول ناقصة).
- */
 export type ResolvedRequestTarget = {
   snapshot: RequestSnapshot
   /** true = لقطة مُشتقة من رسالة قديمة بلا عقد كامل (للتشخيص والاختبارات) */
@@ -150,17 +119,6 @@ export const findProviderOwningModel = (modelId: string): ReturnType<typeof getA
   return null
 }
 
-/**
- * v1.19.0 (جذر «Resume قد يستعمل مزودًا مختلفًا إذا تكرر اسم الموديل»):
- * حلّ سجل المزود للقطة — providerId الدقيق أولًا، دائمًا:
- * 1) السجل بالمعرّف نفسه (مزوّد الرسالة الأصلي — الحقيقة المخزّنة)؛ حتى لو لم
- *    يعد الموديل في قائمة اكتشافه الحالية (الاكتشاف قد تأخر/تغيّر — الطلب يرسل
- *    modelId كما هو والقدرات تُقصّ بالحد فقط)؛
- * 2) سجل المزوّد محذوف → البحث باسم الموديل (توافق الرسائل القديمة الموثّق)؛
- * 3) لا مالك → المزوّد النشط (سقوط 1.18.3 الموثّق، legacy).
- * القرار حتمي قابل للاختبار: تكرار اسم الموديل لدى مزوّدين لم يعد يؤثر إطلاقًا
- * عندما تحمل اللقطة providerId (كل لقطات v1.18.4+ تحمله).
- */
 export const resolveSnapshotProvider = (
   snapshot: Pick<RequestSnapshot, 'providerId' | 'modelId'>,
 ): ReturnType<typeof getActiveProvider> => {
@@ -173,15 +131,6 @@ export const resolveSnapshotProvider = (
   return findProviderOwningModel(snapshot.modelId) ?? getActiveProvider()
 }
 
-/**
- * v1.18.4.1 (إصلاح انحراف الجهد): قرار الجهد الفعلي للطلب — قرار صرف واحد قابل للاختبار.
- * - رسالة حاملة للقطة (v1.18.4+): جهد اللقطة حرفيًا — `undefined` يعني «بلا جهد
- *   وقت الإرسال» (الجهد OFF أو الموديل لا يدعمه)، وليس «اقرأ الإعداد الحي».
- *   السقوط الحي هنا كان يسمح لـ Retry/Continue/Resume برسالة قديمة أُرسلت بلا جهد
- *   أن ترسل جهد الإعداد الحي بعد تغييره — Request drift حقيقي (الجذر المُصلَح).
- * - رسالة قديمة بلا لقطة (توافق 1.18.3): جهد اللقطة المشتقة ثم السقوط الحي مرة واحدة
- *   (السلوك الموثق لـ deriveSnapshotFromMessage يُشترط فوقه لا حوله).
- */
 export const resolveRequestEffort = (
   message: { requestSnapshot?: RequestSnapshot },
   derived: RequestSnapshot,

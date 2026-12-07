@@ -1,11 +1,3 @@
-/**
- * Pegtop Loader（v1.46.0 · 用户逐字提供的组件，styled-components → CSS Module 移植）：
- * 三枚「陀螺花」错峰飞行（flowe-one/two/three 关键帧 1:1）+ 高斯光晕 + 遮罩高光。
- * fill 色走主题品牌变量（--dsw-alias-brand-primary），深浅主题自适应；motion-off /
- * reduced-motion 全部静止（app/motion.css 的契约）。
- * SVG id/渐变按实例唯一化（shine-two/mask-two/gradient-two-* …）—— id 在文档里
- * 全局唯一，三枚同图 SVG 共用原始 id 会产生重复 id 与渐变串扰。
- */
 import styles from './PegtopLoader.module.css'
 
 export const PegtopLoader = ({ size = 64 }: { size?: number }) => (

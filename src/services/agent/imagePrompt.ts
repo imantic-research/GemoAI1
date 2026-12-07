@@ -1,29 +1,6 @@
 import { completeText } from '../api/openai.js'
 import type { ProviderContext } from '../providers/types.js'
 
-/**
- * v1.49.0 Image Prompt Studio（用户命令 «تبع صوره استعمل نموذج يصلح و احترافي
- * صوره … يرسم شي غلط — استعمل اوراق بحثيه و طبق نظامها او نظام ChatGPT or
- * Claude … يعمل شغل صح و ذكي فهم سياق»）：
- *
- * 文生图提示词工程层 —— ChatGPT Images（DALL-E 3 系统化重写）同款心智：
- * 用户给的是「意图」（任何语言，常常是阿拉伯语短句），FLUX 这类扩散模型要的
- * 是「具体画面」。本层在真实生图前，用当前聊天模型把意图重写成一段结构化的
- * 英文画面描述（主体→动作→场景→构图→光线→色彩→媒介风格→镜头），语义严格
- * 保真 —— 绝不改用户的主体、数量、文字内容，只把「怎么画」补全。
- *
- * 工程依据（研究论文/官方指南的共识）：
- * - DALL-E 3 system card：LLM prompt-rewriting 是文本到图像质量的最大单一杠杆；
- * - FLUX.1（schnell 4-step 蒸馏）对短提示/非英语提示的服从性显著下降，
- *   具体的场景描述（lighting/composition/palette）稳定提升主体保真；
- * - CLIP text encoder 对自然语言长句的理解优于关键词堆叠 —— 所以写连贯
- *   画面段落，不是 "masterpiece, 8k" 式关键词串。
- *
- * 失败语义：增强失败（离线/超时/服务异常）→ 返回 null，调用方原样用用户的
- * 提示词生成 —— 增强是质量的放大器，绝不是生成的闸门。
- */
-
-/** 已经足够具体的纯英文长提示不再重写（省一次模型往返；用户显式写的细节优先） */
 const isDetailedEnglishPrompt = (prompt: string): boolean => {
   if (prompt.length < 320) {
     return false
@@ -43,9 +20,6 @@ const SYSTEM_PROMPT = [
   '5. Output ONLY the final English prompt — no quotes around it, no explanations, no lists.',
 ].join('\n')
 
-/**
- * 把用户意图重写成高保真英文生图提示；失败返回 null（调用方回退原提示词）。
- */
 export const enhanceImagePrompt = async (
   context: ProviderContext,
   model: string,

@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.0.5 → v1.0.6 回归基线（随 v1.0.6 单系统重构同步修订）。
- *
- * 阶段 1 · Effort 单一真源（v1.0.6 修订：力度只住在模型菜单的闪电里）：
- *   - Agent 会话力度 = getActiveModelEffort → clamp；隐藏 agentEffort 已移除
- *   - reasoning_effort 仍随请求携带（chat 与 agent 同源）
- *   - 输入行的 EffortPill 已删除（一个系统：模型菜单内选档）
- *
- * 阶段 2 · 设置弹窗不再自动弹出：
- *   - App.tsx 挂载时不调用 ensureApiKey（发送/上传时才引导）
- *
- * 阶段 3 · 声音可见可控（v1.0.6 修订：住进 设置 → 通用）：
- *   - SoundsSetting（总开关 + 三事件 + 音量 + 试听）；输入行不再有喇叭图标
- *   - 默认关闭；试听不被总开关拦截
- *
- * 阶段 4 · 普通对话工具（v1.0.6 修订：单系统 —— 开关删除，工具默认可用）：
- *   - chatTools 设置/按钮/i18n 全部移除；权限仍由 Allow/Auto/Ask 把关
- *
- * 阶段 5 · 反重写硬闸（Agent 从根上走 diff）：
- *   - write_file 对高相似覆盖（≥75%）拒绝并指回 edit_file/apply_patch；
- *     overwrite: true 显式放行；自主契约同步告知
- *
- * 阶段 6 · Timeline / 思考动效（2026）：
- *   - 轨道流光 / 运行行左进度条 / 图标呼吸环 / 思考·工作不确定进度线
- *   - prefers-reduced-motion 全部降级
- *
- * 运行：node scripts/test-v105.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,7 +18,6 @@ const check = (name, ok, detail = '') => {
   }
 }
 
-// ============ 阶段 1 · Effort 单一真源（v1.0.6：一个系统 —— 只住模型菜单） ============
 {
   const store = src('src/services/chat/store.ts')
   check(
@@ -63,7 +34,6 @@ const check = (name, ok, detail = '') => {
   check('setAgentEffort 死代码已删除', !settings.includes('setAgentEffort'))
   check('agent-effort 持久化键已删除', !settings.includes('agent-effort'))
 
-  // v1.0.6：输入行 Effort 胶囊删除 —— 力度只住在模型菜单闪电里
   const modelSelector = src('src/components/settings/ModelSelector.tsx')
   const chatInput = src('src/components/chatInput/ChatInput.tsx')
   check('EffortPill 组件已删除（不再从 ModelSelector 导出）', !modelSelector.includes('export const EffortPill'))
@@ -72,7 +42,6 @@ const check = (name, ok, detail = '') => {
   check('i18n：modelEffortPillDefault 已删除（无死键）', !src('src/i18n/en.ts').includes('modelEffortPillDefault') && !src('src/i18n/zh.ts').includes('modelEffortPillDefault'))
 }
 
-// ============ 阶段 2 · 设置不自动弹出 ============
 {
   const app = src('src/app/App.tsx')
   check('App 挂载不再调用 ensureApiKey（首次打开直达欢迎页）', !app.includes('ensureApiKey()'))
@@ -82,7 +51,6 @@ const check = (name, ok, detail = '') => {
   check('发送前仍走 ensureApiKey 引导', chatInput.includes('ensureApiKey()'))
 }
 
-// ============ 阶段 3 · 声音可见可控（v1.0.6：住进 设置 → 通用） ============
 {
   const settingsDialog = src('src/components/settings/SettingsDialog.tsx')
   check('SoundsSetting 组件存在（设置 → 通用）', settingsDialog.includes('const SoundsSetting'))
@@ -118,7 +86,6 @@ const check = (name, ok, detail = '') => {
   )
 }
 
-// ============ 阶段 4 · 普通对话工具（v1.0.6：单系统 —— 默认可用，无开关） ============
 {
   const chatInput = src('src/components/chatInput/ChatInput.tsx')
   const settings = src('src/services/settings.ts')
@@ -135,7 +102,6 @@ const check = (name, ok, detail = '') => {
   check('交付文件面板不再看 chatTools 开关（单系统展示）', !src('src/components/messages/AssistantMessage.tsx').includes('state.chatTools'))
 }
 
-// ============ 阶段 5 · 反重写硬闸 ============
 {
   const tools = src('src/services/agent/tools.ts')
   check('硬闸阈值：相似度 ≥ 0.75 且未显式 overwrite → 拒绝', tools.includes('similarity >= 0.75 && !overwrite'))
@@ -150,7 +116,6 @@ const check = (name, ok, detail = '') => {
   check('自主契约同步告知硬闸（anti-rewrite guard）', store.includes('anti-rewrite guard rejects write_file'))
 }
 
-// ============ 阶段 6 · Timeline / 思考动效（2026） ============
 {
   const css = src('src/components/agent/AgentCards.module.css')
   check('轨道流光（stageStripLive::after + stage-rail-flow）', css.includes('.stageStripLive::after') && css.includes('@keyframes stage-rail-flow'))
@@ -168,10 +133,8 @@ const check = (name, ok, detail = '') => {
   )
 }
 
-// ============ 阶段 7 · 版本（v1.0.6） ============
 {
   const pkg = JSON.parse(src('package.json'))
-  // v1.0.7：版本锁随 Professional Beta 升级
   check('package.json 版本 = 1.0.7', pkg.version === '1.0.9', `got ${pkg.version}`)
 }
 

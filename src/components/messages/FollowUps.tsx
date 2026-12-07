@@ -3,15 +3,6 @@ import { setDraftText } from '../../services/chat/drafts.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import styles from './FollowUps.module.css'
 
-/**
- * 回答结束后的跟进建议（v1.22.2 重设计 · 用户命令「أيقونات مش إيموجي + اختيار أسهل」）：
- * - 根据回答的真实内容特征（代码语言 / 表格 / 标题结构 / 数学式 / 长度 / 链接）
- *   动态挑选建议，并以消息 id 为种子轮换 —— 不同回答给出不同的组合，不再千篇一律；
- * - 每条建议一个 16 网格细线图标（与 ToolGlyph 同一语言）+ 按类别着色的图标底 ——
- *   纯图标，绝无 emoji；点击整条填充输入框并聚焦（触点 ≥ 34px，移动端好按）。
- */
-
-/** 稳定字符串哈希：同一消息的种子固定，不同消息天然散列开 */
 const hashSeed = (text: string): number => {
   let hash = 0
   for (let index = 0; index < text.length; index += 1) {
@@ -20,7 +11,6 @@ const hashSeed = (text: string): number => {
   return Math.abs(hash)
 }
 
-/** 16 网格细线图标（1.3 stroke —— 与 Composer 工具图标同一语言） */
 const GLYPH_STEPS = 'M2.5 4h11M2.5 8h11M2.5 12h7'
 const GLYPH_CODE = 'M5.8 4.5L2.3 8l3.5 3.5M10.2 4.5L13.7 8l-3.5 3.5'
 const GLYPH_SEARCH =
@@ -37,7 +27,6 @@ const GLYPH_TEST = 'M3.4 3.4h9.2v9.2H3.4zM5.6 8l1.8 1.8 3-3.4'
 
 type FollowUpGlyph = string
 
-/** 图标底色按建议类别（与 Composer 工具色板同一克制语言 —— 只给图标上色） */
 const KIND_TINT: Record<'code' | 'search' | 'general' | 'reflect', string> = {
   code: '#6558D9',
   search: '#2789D5',
@@ -45,7 +34,6 @@ const KIND_TINT: Record<'code' | 'search' | 'general' | 'reflect', string> = {
   reflect: '#0d9488',
 }
 
-/** 代码类候选池（按检测到的语言加权） */
 const CODE_POOL: { key: TranslationKey; glyph: FollowUpGlyph; langs?: string[] }[] = [
   { key: 'followUpCode1', glyph: GLYPH_STEPS }, // Explain this code step by step
   { key: 'followUpCode2', glyph: GLYPH_RISK }, // Add error handling
@@ -69,7 +57,6 @@ const CODE_POOL: { key: TranslationKey; glyph: FollowUpGlyph; langs?: string[] }
   },
 ]
 
-/** 搜索 / 研究类候选池 */
 const SEARCH_POOL: {
   key: TranslationKey
   glyph: FollowUpGlyph
@@ -84,7 +71,6 @@ const SEARCH_POOL: {
   { key: 'followUpSearchCounter', glyph: GLYPH_WHY, feature: 'counter' },
 ]
 
-/** 通用类候选池 */
 const GENERAL_POOL: {
   key: TranslationKey
   glyph: FollowUpGlyph
@@ -103,7 +89,6 @@ const GENERAL_POOL: {
 
 export type FollowUpKind = 'code' | 'search' | 'general'
 
-/** 内容检测：从回答 markdown 提取结构特征 */
 const detectFeatures = (markdown: string) => {
   const fences = [...markdown.matchAll(/```([\w-]*)/g)].map((match) => match[1].toLowerCase())
   const langs = [...new Set(fences.filter(Boolean))]
@@ -120,7 +105,6 @@ const detectFeatures = (markdown: string) => {
   }
 }
 
-/** 从候选池按内容特征加权挑选 n 条（不重复），seed 决定起点（同消息稳定、跨消息轮换） */
 const pick = (
   pool: { key: TranslationKey; glyph: FollowUpGlyph; feature?: string; langs?: string[] }[],
   n: number,
@@ -191,7 +175,6 @@ export const FollowUps = ({
 }: {
   sessionId: string
   kind: FollowUpKind
-  /** 回答正文（用于内容感知的建议挑选） */
   markdown: string
 }) => {
   const t = useTranslate()
@@ -221,7 +204,7 @@ export const FollowUps = ({
             })
           }}
         >
-          {/* v1.22.2：细线图标 + 类别着色图标底（用户命令：أيقونات مش إيموجي） */}
+          {}
           <span className={styles.chipIcon} style={{ color: suggestion.tint }} aria-hidden>
             <svg viewBox="0 0 16 16" width={14} height={14} fill="none">
               <path

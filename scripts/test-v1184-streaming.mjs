@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4 — PHASE C · Streaming Reliability Gate:
- *   C1  SSE الحقيقي (sse.ts المعوّل): UTF-8 مقسوم بين الأجزاء / CRLF / LF /
- *       عدة أسطر data: / تعليقات keep-alive / تفكيك عند الحدث الكامل فقط؛
- *   C2  [DONE] / usage-only / tool-call deltas مقسومة بين أجزاء / أجزاء فارغة /
- *       JSON مشوه (يُتجاهل ولا يقتل البث) / انتهاء غير متوقع؛
- *   C3  المقاييس: TTFB/TTFT/بين الرموز/إجمالي/تسليم أدوات/زمن إلغاء/محاولات؛
- *       صحة البث (error rate) من نافذة القياسات؛
- *   C4  سياسة إعادة المحاولة الموحّدة: قبل ظهور output فقط؛ المحتوى المستلم →
- *       manual-continue فقط؛ آثار جانبية → مرفوض؛
- *   C5  اختبارات ضغط: 5000 جزء، نصوص عربية/صينية مقسومة بايتيًا، بث بطيء/سريع،
- *       أجزاء فارغة متكررة، أحداث مكررة (idempotent على مستوى decoder).
- * Run: node scripts/test-v1184-streaming.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {
@@ -130,7 +116,6 @@ console.log('\n── C2. streamOpenAIMessage: [DONE]/usage-only/deltas مقسو
     check('C2: بلا delta/usage → interrupted (رمي)', /interrupted/i.test(String(e?.kind ?? e?.message ?? '')) || String(e?.message ?? '') === '')
   }
 
-  // thinking='block' لا يمرر reasoning_content إطلاقًا (عقد 1.18.3 محفوظ داخل سلسلة v1.18.4)
   const offLines = [
     'data: {"choices":[{"delta":{"reasoning_content":"secret reasoning"}}]}\n\n',
     'data: {"choices":[{"delta":{"content":"answer"}}]}\n\n',

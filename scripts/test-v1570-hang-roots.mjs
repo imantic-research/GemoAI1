@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.57.0 — Hang Roots Gate (user repro: «1 file(s) verified → 18s silence → Preview ready»):
- *   H1  event-stall: keep-alive comment bytes keep flowing but NO real SSE event →
- *       the generator must reject with the event-stall error (the v1.56.0 hole where
- *       `: ping` bytes reset the byte-idle timer forever and the UI froze silently);
- *   H2  honest liveness: comments + real events within the window → no false stall,
- *       every real event arrives through the generator;
- *   H3  first-byte window unchanged: first byte late → byte-idle path still fires;
- *   H4  decoder parity: the new event filter does not alter event payloads
- *       (UTF-8 split across chunks, multi-line data, CRLF).
- * Run: node scripts/test-v1570-hang-roots.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {
@@ -74,9 +62,6 @@ const withTimeout = (promise, ms, label) => Promise.race([
 // ---------- H1 — keep-alive بلا أحداث حقيقية → event-stall ----------
 console.log('\n── H1 — event-stall: bytes alive, zero real events ──')
 {
-  // `: ping` كل 40ms — البايتات تحيي مؤقّت الخمول القديم لكن لا أحداث حقيقية أبدًا
-  // v1.57.3: نافذة ما قبل أول حدث صارت معاملًا مستقلًا (السادس) — نمرّر WINDOW
-  // صراحةً كي يبقى الاختبار سريعًا (الافتراضي الصناعي الآن 120s لصالح التفكير الصحي).
   const events = readServerSentEvents(
     streamOf([], { keepAliveMs: 40, keepAliveChunk: ': ping\n\n' }),
     undefined,
@@ -156,7 +141,6 @@ console.log('\n── H3 — byte-idle path still fires (regression guard) ─�
   check('byte-idle (or event) stall fires on silent stream', outcome.stalled === true, outcome.message.slice(0, 90))
 }
 
-// ---------- H4 — فك الترميز لم يتغيّر (توازي مع بوابة v1.18.4) ----------
 console.log('\n── H4 — decoding parity (UTF-8 split, CRLF, multi-line data) ──')
 {
   const encoder = new TextEncoder()
@@ -172,7 +156,6 @@ console.log('\n── H4 — decoding parity (UTF-8 split, CRLF, multi-line data
   check('generator terminates cleanly on close', crlf === 1)
 }
 
-// ---------- H5 — v1.57.3: التفكير الصحي قبل أول حدث لا يُقتل عند 25s ----------
 console.log('\n── H5 — healthy thinking before first event survives the old 25s window ──')
 {
   // الواقع الذي قصّه المستخدم: keep-alive يتدفق + الموديل يفكّر 40s قبل أول توكن.

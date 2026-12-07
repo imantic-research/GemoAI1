@@ -1,35 +1,3 @@
-// Gemo Worker — Feature Flags (Flagship-style, D1-backed).
-//
-// The user asked for Cloudflare Flagship capabilities (target specific users,
-// percentage rollout 10% → 50% → 100%, instant kill switch, per-country /
-// per-user-type variants, token-limit tiers 1M → 20M). Flagship is closed beta —
-// live-verified on 2026-12-06: the Flagship REST API returns "Route not found" for
-// this account. This module implements the SAME semantics on D1 so the product
-// works today, on the user's own account, with the exact controls they listed:
-//
-//   flag row (feature_flags table):
-//     id                TEXT PRIMARY KEY   e.g. "token_limit_tier"
-//     enabled           INTEGER (0/1)      global kill switch — 0 wins over everything
-//     value_default     TEXT               JSON value when no rule matches (e.g. "1000000")
-//     rollout_percent   INTEGER 0-100      consistent-hash gradual rollout for `value`
-//     value             TEXT               JSON value served to the rolled-out cohort
-//     target_uids       TEXT               JSON array of exact uids (always win)
-//     target_emails     TEXT               JSON array of exact emails (case-insensitive)
-//     target_countries  TEXT               JSON array of ISO country codes (request.cf.country)
-//     target_user_type  TEXT               null | 'founder' | 'beta' | 'paid' (from users table tier)
-//     updated_at        INTEGER
-//
-// Evaluation order (first match wins):
-//   1. kill switch OFF  → default value
-//   2. uid in target_uids (or email in target_emails) → variant value
-//   3. country in target_countries AND user-type matches → variant value
-//   4. rollout_percent > 0 AND stable-hash(uid, flag) < percent → variant value
-//   5. otherwise → default value
-//
-// Stable hashing uses the same trick as production flag systems: sha-256 of
-// "flagId:uid" mapped into [0, 100) so a user keeps the same bucket across days
-// and isolates — nobody flips between cohorts mid-conversation.
-
 export interface FlagRow {
   id: string;
   enabled: number;

@@ -1,32 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.0.8 — Professional Beta 单元测试（Node，源码级）。
- *
- * 阶段 A · Image Router v2（用户实测 404 page not found 的根源修复）：
- *   - 多端点候选推导 imageEndpointCandidates（标准路径 / 补 /v1 / z.ai coding→通用 PAAS）
- *   - 顺序探测：404/405 → 换下一条；业务错误（401/400/429/5xx）→ 立即抛出
- *   - 成功端点按服务商持久化（chat-demo:image-endpoint），下次直连
- *   - classifyImageError 八分类（no-endpoint/auth/model/quota/params/server/network/unknown）
- *   - testImageGeneration 返回分类结果；设置页按分类给精确指引（不再照抄 404 原文）
- *   - image_generate 执行器按分类给模型可执行指引
- *
- * 阶段 B · Interactive Response Engine（用户规格：10 类卡片 + 10 条 UX 铁律）：
- *   - 服务层：INTERACTIVE_FENCE / parseInteractiveSpec 严格校验（2–6 选项、
- *     单一 recommended、permission/plan 恒单选不可跳过、feature 默认多选）
- *   - 状态层：Persistent Selection（localStorage 按消息 id 持久）+ Smart Card Dismissal
- *   - 渲染层：MarkdownAstRenderer 识别 gemo-interactive 围栏 → InteractiveCards；
- *     流式未闭合给轻占位（Streaming Card Generation）；非法 JSON 回退代码块
- *   - 组件：One-Tap Send / Edit Before Send / Skip（交给 Gemo 决定）/
- *     自由备注（Natural Language Override）/ 推荐徽章 / 触屏 44px 热区 / 自适应网格
- *   - 提示词：GEMO_INTERACTIVE_EN（chat + agent 全模式注入）+ 队长反问卷铁律
- *
- * 阶段 C · Tool System 协作（专业工具系统）：
- *   - 队长人设 TOOL SYSTEM - COOPERATION AND VERIFICATION（链式配方 + 证据纪律）
- *
- * 阶段 D · 版本 = 1.0.9 Adaptive Engine
- *
- * 运行：node scripts/test-v108.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,7 +18,6 @@ const check = (name, ok, detail = '') => {
   }
 }
 
-// ============ 阶段 A · Image Router v2（404 根源修复） ============
 {
   const imageGen = src('src/services/api/imageGen.ts')
   const providers = src('src/services/providers/store.ts')
@@ -73,7 +44,6 @@ const check = (name, ok, detail = '') => {
   check('i18n：图像错误分类八键（en/zh）', en.includes('imageErrorNoEndpointHint') && zh.includes('imageErrorNoEndpointHint') && en.includes('imageErrorNetworkHint') && zh.includes('imageErrorQuotaHint'))
 }
 
-// ============ 阶段 B · Interactive Response Engine ============
 {
   const interactive = src('src/services/chat/interactive.ts')
   const cards = src('src/components/messages/InteractiveCards.tsx')
@@ -116,7 +86,6 @@ const check = (name, ok, detail = '') => {
   check('i18n：交互卡全套键（en/zh）', en.includes('interactiveRecommended') && zh.includes('interactiveRecommended') && en.includes('interactiveAnswered') && zh.includes('interactiveKindPlan'))
 }
 
-// ============ 阶段 C · Tool System 协作 ============
 {
   const personas = src('src/services/agent/personas.ts')
 
@@ -127,7 +96,6 @@ const check = (name, ok, detail = '') => {
   check('图像 no-endpoint 指引进队长人设', personas.includes('If it reports no-endpoint (404)'))
 }
 
-// ============ 阶段 D · 版本 ============
 {
   const pkg = JSON.parse(src('package.json'))
   const welcome = src('src/components/session/Welcome.tsx')

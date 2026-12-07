@@ -2,10 +2,8 @@ import Prism from 'prismjs'
 
 type Loader = () => Promise<unknown>
 
-/** Prism 核心自带的语言，无需加载 */
 const builtin: Loader = () => Promise.resolve()
 
-/** 语言包注册到全局 Prism 上，依赖的语言要先加载 */
 const after =
   (deps: Loader[], load: Loader): Loader =>
   () =>
@@ -16,7 +14,6 @@ const java: Loader = () => import('prismjs/components/prism-java.min.js')
 const jsx: Loader = () => import('prismjs/components/prism-jsx.min.js')
 const typescript: Loader = () => import('prismjs/components/prism-typescript.min.js')
 
-/** 只保留常用语言，其余按纯文本显示；key 为 Prism 语言名 */
 const loaders: Record<string, Loader> = {
   markup: builtin,
   css: builtin,
@@ -66,7 +63,6 @@ const loaders: Record<string, Loader> = {
   yaml: () => import('prismjs/components/prism-yaml.min.js'),
 }
 
-/** 代码块语言名 → Prism 语言名 */
 const aliases: Record<string, string> = {
   html: 'markup',
   xml: 'markup',
@@ -95,7 +91,6 @@ const aliases: Record<string, string> = {
   yml: 'yaml',
 }
 
-/** 支持高亮时返回 Prism 语言名，否则返回 null */
 export function getHighlightLang(infostring: string): string | null {
   const lang = Object.hasOwn(aliases, infostring) ? aliases[infostring] : infostring
   return Object.hasOwn(loaders, lang) ? lang : null

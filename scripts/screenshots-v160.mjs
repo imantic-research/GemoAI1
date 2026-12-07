@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.6.0 — user-spec + engineering-fix screenshot E2E (Playwright direct).
- *
- * 场景（每张截图落 /tmp/render/v160）：
- *  A  AlphaWelcome 卡（主题变量卡面 —— 浅色白卡）
- *  B  Welcome：无版本徽章（Precision Engine 已删）+ 侧栏无 3D Work / 无任务队列
- *  C  暗色主题 Welcome（深色卡/侧栏）
- *  D  @ 面板五件套（含 3D）→ 选 3D → 芯片 + 模板 chips
- *  E  通知中心：任务队列内嵌分区（实时徽标）
- *  F  Agent E2E（mock provider）：run_js 工具轮 + 最终答案（时间线不回归）
- *  G  Preview 根修验证：流式期只有 skeleton（iframe 不挂载）→ settle 320ms 后
- *     iframe 一次性完整渲染（半截文档不再出现）
- *
- * 运行：node scripts/screenshots-v160.mjs
- * 门槛：pageerror === 0
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -93,7 +77,6 @@ const mockApp = http.createServer((req, res) => {
       try { parsed = JSON.parse(body) } catch { }
       const all = JSON.stringify(parsed).replaceAll('\\"', '"')
       if (parsed.stream === false) {
-        // 标题生成
         await sendSSE(res, [{ role: 'assistant', content: 'Fibonacci check' }], undefined, 0)
         return
       }
@@ -101,7 +84,6 @@ const mockApp = http.createServer((req, res) => {
       console.log(`[mock] req: stream=${parsed.stream} tools=${toolCount} lastUser=${String((parsed.messages ?? []).filter((m) => m.role === 'user').at(-1)?.content ?? '').slice(0, 60)} roles=${(parsed.messages ?? []).map((m) => m.role).join(',')}`)
       const lastUser = (parsed.messages ?? []).filter((m) => m.role === 'user').at(-1)?.content ?? ''
       if (typeof lastUser === 'string' && lastUser.includes('موقع صغير')) {
-        // 场景 G：流式 HTML 工件 —— 慢速分片，验证 skeleton → settle → 完整渲染
         const chunks = []
         for (let i = 0; i < HTML_ARTIFACT.length; i += 120) {
           chunks.push({ role: 'assistant', content: (i === 0 ? 'أبني لك الموقع:\n\n```html\n' : '') + HTML_ARTIFACT.slice(i, i + 120) })
@@ -110,7 +92,6 @@ const mockApp = http.createServer((req, res) => {
         await sendSSE(res, chunks, undefined, 90)
         return
       }
-      // 场景 F：Agent —— 第 1 轮 run_js → 最终答案
       if ((parsed.messages ?? []).some((m) => m.role === 'tool')) {
         await sendSSE(res, [{ role: 'assistant', content: MAIN_FINAL }], { prompt_tokens: 120, completion_tokens: 40, total_tokens: 160 }, 1200)
         return
@@ -153,7 +134,6 @@ const run = async () => {
   const shot = (name) => page.screenshot({ path: resolve(OUT, name) })
 
   await page.goto(APP, { waitUntil: 'domcontentloaded' })
-  // v130 口径：种子 mock 服务商（否则 ensureApiKey 打开设置弹层，发送被拦）
   await page.evaluate((port) => {
     localStorage.setItem('chat-demo:providers', JSON.stringify([
       {
@@ -172,12 +152,10 @@ const run = async () => {
     ]))
     localStorage.setItem('chat-demo:active-provider', 'p1')
     localStorage.setItem('chat-demo:locale', 'en')
-    // AlphaWelcome 只出现一次 —— 让场景 A 在本页先截图，重载后不再打扰
   }, MOCK_PORT)
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForTimeout(2600)
 
-  // ---------- A: AlphaWelcome（首次访问 —— 主题变量卡面） ----------
   const alphaCard = page.locator('[class*="card"]', { hasText: 'Welcome to Gemo' }).first()
   if (await alphaCard.count() > 0) {
     await shot('A-alpha-welcome-light.png')
@@ -189,7 +167,6 @@ const run = async () => {
     } else {
       console.log('PASS  Learn more / Show less button removed')
     }
-    // 暗色主题下的卡面
     await page.evaluate(() => document.body.setAttribute('data-ds-dark-theme', ''))
     await page.waitForTimeout(500)
     await shot('A2-alpha-welcome-dark.png')
@@ -201,7 +178,6 @@ const run = async () => {
     console.log('WARN  AlphaWelcome not shown (already seen in this profile)')
   }
 
-  // ---------- B: Welcome — 无版本徽章 + 侧栏收敛 ----------
   const precisionChip = await page.getByText('Precision Engine').count()
   if (precisionChip > 0) {
     console.log('FAIL  "Precision Engine" chip still in chat center')
@@ -223,7 +199,6 @@ const run = async () => {
   console.log('PASS  dark theme welcome captured')
   await page.evaluate(() => document.body.removeAttribute('data-ds-dark-theme'))
 
-  // ---------- D: @ 面板五件套 + 3D 模板 chips ----------
   const box = page.locator('textarea').first()
   await box.click()
   await box.type('@', { delay: 40 })
@@ -236,7 +211,6 @@ const run = async () => {
     console.log('PASS  @ palette includes 3D (five tools)')
   }
   await shot('D1-mention-palette-3d.png')
-  // 选择 3D（面板第二行附近 —— 按 role=option 文本匹配）
   await page.locator('[role="option"]', { hasText: /^3D/ }).first().click()
   await page.waitForTimeout(600)
   const templateCount = await page.locator('[class*="threeDTemplate"]').count()
@@ -248,12 +222,10 @@ const run = async () => {
   }
   await shot('D2-3d-tool-chip-templates.png')
   await page.evaluate(() => localStorage.setItem('chat-demo:alpha-welcome-1', 'seen'))
-  // 清掉 3D chip 再继续
   await page.locator('[class*="toolChipRemove"]').first().click().catch(() => { })
   await box.fill('')
   await page.waitForTimeout(300)
 
-  // ---------- E: 通知中心 + 任务队列分区 ----------
   const bell = page.locator('[class*="notifyButton"]').first()
   await bell.click()
   await page.waitForTimeout(700)
@@ -268,7 +240,6 @@ const run = async () => {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(500)
 
-  // ---------- F: Agent E2E（真实工具轮） ----------
   const agentBtn = page.locator('[class*="agentToggle"]').first()
   if (await agentBtn.count() === 0) {
     console.log('WARN  agent toggle not found — skip scenario F')
@@ -295,11 +266,9 @@ const run = async () => {
       process.exitCode = 1
     })
     await shot('F2-agent-final.png')
-    // ---------- G: Preview 根修（同一会话发送 HTML 请求） ----------
     await box.fill('موقع صغير للتجربة')
     await box.press('Enter')
     console.log('PASS  artifact message sent (slow stream)')
-    // 等画布打开 + 骨架期断言：iframe 不挂载
     try {
       await page.waitForSelector('[class*="canvasArea"]', { timeout: 20000 })
       await page.waitForSelector('[class*="panel"] [class*="PreviewSkeleton"], [class*="canvasArea"] [class*="skeleton"], [class*="skeleton"]', { timeout: 12000 })
@@ -314,7 +283,6 @@ const run = async () => {
     } catch {
       console.log('WARN  streaming skeleton window not captured (stream may have settled fast)')
     }
-    // settle 后：iframe 出现且渲染完整文档
     await page.waitForSelector('[class*="canvasArea"] iframe', { timeout: 25000 })
     await page.waitForTimeout(1200)
     const frameText = await page

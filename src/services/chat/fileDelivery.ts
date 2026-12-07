@@ -1,17 +1,9 @@
-/**
- * 文件交付（Claude Code 风格）：从助手回复的 Markdown 中识别带文件名的代码块，
- * 支持逐个下载、打包 ZIP（fflate）、HTML/SVG 预览。全部为真实文件操作，不产生假链接。
- */
-
 import { zipSync, strToU8 } from 'fflate'
 
 export type DeliveryFile = {
-  /** 文件名（来自代码围栏信息串或上文行） */
   name: string
-  /** 语言（来自围栏信息串） */
   language: string
   code: string
-  /** 字节大小（UTF-8） */
   bytes: number
 }
 
@@ -58,7 +50,6 @@ const EXT_BY_LANG: Record<string, string> = {
   r: 'r',
 }
 
-/** 从围栏信息串提取语言与文件名：```tsx src/app.tsx / title="app.tsx" */
 const parseInfostring = (info: string): { language: string; filename: string | null } => {
   const raw = info.trim()
   if (!raw) {
@@ -78,7 +69,6 @@ const parseInfostring = (info: string): { language: string; filename: string | n
   return { language, filename: null }
 }
 
-/** 上文行是否是文件名标注：**`index.html`** / `index.html`: / ### index.html / File: index.html；返回最后一个匹配 */
 const FILENAME_LINE = /(?:^|\n)[ \t]*(?:#{1,4}\s+|(?:\*\*|__)?`?)([\w./@ -]+\.[a-zA-Z0-9]{1,8})`?(?:\*\*|__)?[ \t]*:?[ \t]*(?:\n|$)/g
 
 const matchFilenameLine = (before: string): string | null => {
@@ -95,8 +85,6 @@ const matchFilenameLine = (before: string): string | null => {
   return last
 }
 
-/** 解析 Markdown 中的代码块并识别文件名；同一名字去重（保留最后一个）。
- *  Mermaid 图表块不算交付文件（它是画在聊天里的图形，不是产物）。 */
 export const extractDeliveryFiles = (markdown: string): DeliveryFile[] => {
   if (!markdown.includes('```')) {
     return []
@@ -133,10 +121,6 @@ export const extractDeliveryFiles = (markdown: string): DeliveryFile[] => {
   return [...files.values()]
 }
 
-/**
- * 从消息内容块里提取「真实交付」的文件（仅 isDelivery 标记块：write_file / web_download 产物）。
- * 普通聊天里的代码块永远不会自动变成文件卡片 —— 只有智能体真正通过工具交付的才算。
- */
 export const extractDeliveredFilesFromMessage = (
   blocks: { type: string; text?: string; isDelivery?: boolean }[]
 ): DeliveryFile[] => {
@@ -155,7 +139,6 @@ export const extractDeliveredFilesFromMessage = (
   return [...files.values()]
 }
 
-/** 触发浏览器下载单个文件 */
 export const downloadFile = (file: DeliveryFile) => {
   const blob = new Blob([file.code], { type: 'text/plain;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -166,7 +149,6 @@ export const downloadFile = (file: DeliveryFile) => {
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-/** 打包为 ZIP 并下载（fflate，真实压缩） */
 export const downloadProjectZip = (files: DeliveryFile[], projectName: string) => {
   const entries: Record<string, Uint8Array> = {}
   for (const file of files) {
@@ -193,7 +175,6 @@ export const formatBytes = (bytes: number): string => {
   return `${bytes} B`
 }
 
-/** 文件语言对应的展示类型 */
 export const fileKind = (file: DeliveryFile): 'html' | 'svg' | 'code' | 'text' => {
   const lang = file.language.toLowerCase()
   const name = file.name.toLowerCase()

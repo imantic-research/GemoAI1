@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 
-/** 命令面板（Ctrl/⌘+K）：全局快捷动作入口的开合状态 */
 type PaletteState = {
   open: boolean
 }

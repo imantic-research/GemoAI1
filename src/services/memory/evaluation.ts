@@ -1,15 +1,5 @@
 import { retrieveRelevantMemories, type MemoryEntry } from './store.js'
 
-/**
- * Memory Evaluation Harness（v1.18.4 · PHASE E）:
- * قياس حقيقي لجودة الاسترجاع على مجموعة Golden Test Cases مُرتَبة — لا تعتمد على
- * محادثات المستخدم الخاصة (بنك الذاكرة يُفرَّغ قبل كل تشغيل ويُملأ بالحالات فقط).
- *
- * المقاييس: Recall@K / Precision@K / Relevance / Cross-Session Isolation /
- * Stale Detection / Sensitive Suppression — كلها من محرك الاسترجاع نفسه
- * (retrieveRelevantMemories) لا من Prompt Mock.
- */
-
 export type GoldenCase = {
   id: string
   /** ما يُخزّن قبل السؤال (simulating extraction from past conversations) */
@@ -35,11 +25,6 @@ export type RetrievalEvaluation = {
   ok: boolean
 }
 
-/**
- * حساب Recall@K و Precision@K لمجموعة مسترجعة مقابل مرجعية.
- * المطابقة بالاحتواء (المسترجع يتضمن المرجع) — هوية السلاسل تفشل دائمًا
- * لأن المسترجع جملة كاملة والمرجع جوهرها.
- */
 export const computePrecisionRecall = (
   retrieved: string[],
   expected: string[]
@@ -146,11 +131,6 @@ export const GOLDEN_CASES: GoldenCase[] = [
   },
 ]
 
-/**
- * تشغيل تقييم الاسترجاع لمجموعة الحالات الذهبية على محرك الاسترجاع الحقيقي.
- * يستقبل bank مصفوفة + دالة استرجاع (الافتراضي: retrieveRelevantMemories) —
- * لا يعدّل ذاكرة المستخدم (يستخدم نسخة معزولة).
- */
 export const evaluateRetrieval = (
   retrieve: (query: string, limit: number) => MemoryEntry[] = (q, k) => retrieveRelevantMemories(q, k),
   cases: GoldenCase[] = GOLDEN_CASES

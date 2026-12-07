@@ -1,31 +1,9 @@
-/**
- * JavaScript Sandbox（v9.6 隔离执行 · v1.1.0 并发正确性）：
- * run_js 的代码在专用 Web Worker 里执行 —— 与应用主上下文完全隔离：
- * - 没有主线程的 DOM / React / store 访问（Worker 天然无 DOM）；
- * - console.log/info/warn/error 在 Worker 内捕获并回传；
- * - 同步死循环可以被真正终止：超时直接 worker.terminate()（Promise.race 做不到这一点）；
- * - 每次调用限时 5s；超时/崩溃后销毁重建，绝不停摆。
- *
- * v1.1.0 根因修复（run_js 是「安全并行」工具，会并发进入）：
- * - 日志串台：旧 Worker 的 log 消息不带调用 id，主线程把每条日志广播给
- *   所有等待中的任务 —— 两个并发 run_js 互相收到对方的 console 输出，
- *   模型据此推理的证据被污染。现在日志消息带 id、精确路由；
- * - 取消：runJsSandboxed 接受 AbortSignal（用户停止任务即终止 Worker）。
- * - v1.1.0 补丁（本次修复）：旧实现把所有并发调用塞进一个共享 Worker ——
- *   ① __currentId 是共享可变态，async 用户代码挂起期间日志会贴到别的调用上；
- *   ② 任一调用超时/取消即 terminate 整个 Worker，其余等待中的调用被误判
- *   成 timeout（"sync loop terminated" 的假报告）。run_js 声明的并发语义
- *   要求每次调用独占 Worker：日志天然按调用隔离（消息只回到自己的通道），
- *   超时/取消只终止自己的 Worker。Worker 创建是毫秒级本地开销，工具调用频率下可忽略。
- */
-
 const JS_TIMEOUT = 5_000
 
 export type JsRunResult =
   | { ok: true; logs: string; result?: string }
   | { ok: false; error: string; kind: 'timeout' | 'crash' | 'syntax' | 'runtime' | 'cancelled' }
 
-/** Worker 源码：strict 模式下执行 async IIFE；console 捕获回传（消息带调用 id） */
 const WORKER_SOURCE = `
 self.console = {
   log: (...args) => post('log', args),
@@ -60,7 +38,6 @@ self.onmessage = async (event) => {
 
 let runCounter = 0
 
-/** 每次调用独占一个 Worker：日志路由、超时与取消全部按调用隔离（见文件头） */
 export const runJsSandboxed = (code: string, signal?: AbortSignal): Promise<JsRunResult> =>
   new Promise<JsRunResult>((resolve) => {
     let settled = false

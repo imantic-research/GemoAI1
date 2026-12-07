@@ -1,24 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.15.0 — screenshot + assertion E2E (Playwright direct, mock OpenAI provider).
- *
- * Covers THIS round's user orders with REAL browser behavior (no stubs):
- *  1. Composer: the context meter is GONE from the input row; right side = model +
- *     effort + voice + send only.
- *  2. Reasoning effort is REAL: localStorage effort=high for the mock model → the
- *     mock provider asserts every streaming turn carries reasoning_effort:"high".
- *  3. DeepThink toggle (DeepSeek shape): state-aware tooltip switches on/off.
- *  4. Project Row menu: only real project names / a short "No projects yet" —
- *     the stats/goal/long-sentence text must NOT exist.
- *  5. Sider: NO "Chat history" header; "Today" + chats shown directly.
- *  6. Completion wording (chat + agent): done folds say "Thinking"/"Done" —
- *     the word "Thought" must not appear anywhere; fold headers carry no
- *     circle-check completion icon (lucide-circle-check inside the header icon).
- *  7. Chat boxes containment: the mock answer embeds a giant unbreakable token —
- *     document must not gain horizontal overflow; composer stays put.
- *  8. Sidebar collapse/expand animation: mid-flight + settled screenshots.
- *  9. Dark + light screenshots of every changed surface; 0 page errors gate.
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'

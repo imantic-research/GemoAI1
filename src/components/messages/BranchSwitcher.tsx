@@ -29,12 +29,6 @@ const Chevron = ({ direction }: { direction: 'left' | 'right' }) => (
   </svg>
 )
 
-/**
- * 消息版本切换（v9.6.3 重设计）：单一紧凑胶囊「‹ 1/2 ›」——
- * ChatGPT / Claude 同款语言：极简、低对比、悬停才浮现控制感；
- * 不再是两个独立图标按钮 + 大字号计数（旧版显得笨重零散）。
- * 键盘可达（左右箭头按钮），禁用态安静弱化。
- */
 export const BranchSwitcher = ({
   versions,
   disabled,

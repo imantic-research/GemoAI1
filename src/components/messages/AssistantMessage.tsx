@@ -49,13 +49,11 @@ import styles from './AssistantMessage.module.css'
 
 const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
 
-/** 朗读插件的开关；订阅插件列表以便即时生效 */
 const useReadAloudEnabled = () => {
   useIntegrations((state) => state.plugins)
   return isPluginEnabled('plugin-read-aloud')
 }
 
-/** 回答正文：流式期间经平滑缓冲逐字释出（词级淡入），配合呼吸光标 */
 const AnswerMarkdown = memo(function AnswerMarkdown({
   markdown,
   streaming,
@@ -99,7 +97,6 @@ export const AssistantMessage = memo(function AssistantMessage({
   isLast: boolean
   streaming: boolean
   busy: boolean
-  /** 本次视图期间新到达的消息：入场 fade/slide 动画 */
   animate?: boolean
   versions: MessageVersions
   onSelectVersion: SelectMessageVersion
@@ -143,9 +140,9 @@ export const AssistantMessage = memo(function AssistantMessage({
       )}
       {answer ? (
         <>
-          {/* v9.6.1：长回答目录条（≥ 4 个标题才出现，流式期间不评估） */}
+          {}
           <AnswerOutline bodyRef={answerBodyRef} active={!streaming} content={answer.markdown} />
-          {/* v1.0.8 Interactive Response Engine：消息上下文供给卡片（会话 + 消息 id） */}
+          {}
           <div ref={answerBodyRef}>
             <InteractiveProvider sessionId={sessionId} messageId={message.id}>
               <AnswerMarkdown
@@ -223,7 +220,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 </button>
               </>
             ) : null}
-            {/* 网络/请求失败：一键重试（重新生成该回复） */}
+            {}
             {message.status === 'error' ? (
               <>
                 {' '}
@@ -241,8 +238,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               </>
             ) : null}
           </span>
-          {/* v1.22.1：服务商原始报文（如内容风控拒绝原文）—— 灰色小字保真展示。
-              真相永远可见、可复制，但不喧宾夺主（诚实的次要层级）。 */}
+          {}
           {notice.detail ? (
             <span className={styles.noticeDetail}>{notice.detail}</span>
           ) : null}
@@ -353,7 +349,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               {t('continueGenerating')}
             </Button>
           ) : null}
-          {/* v9.5.1 Session Resume：存在可恢复检查点时，从最后现场继续（不重复已完成步骤） */}
+          {}
           {isLast && !busy && (message.status === 'stopped' || message.status === 'error') && hasResumableTask(sessionId) ? (
             <Button
               variant="primary"

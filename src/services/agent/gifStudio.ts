@@ -1,21 +1,3 @@
-/**
- * GIF Studio（v9.7.0 · gif_generate 的真实动画渲染器，浏览器 canvas）：
- * 由结构化动画规格（preset + 参数）逐帧绘制 canvas —— 产出真实逐帧 RGBA，
- * 交给 gifEngine.encodeGif 编码成真 GIF89a 动画（不是静态图改名）。
- *
- * 预设（每个都是真实的参数化逐帧绘制）：
- * - bounce：落地反弹的小球（重力轨迹 + 挤压变形）
- * - pulse：呼吸脉冲的圆环
- * - orbit：轨道环绕的点阵
- * - wave：正弦波带
- * - typing：逐字打字机文本
- * - spinner：加载旋转弧
- * - countdown：倒计时数字（n..1）
- * - progress：进度条推进
- * - particles：粒子漂浮
- * - marquee：循环滚动的文字带
- */
-
 import { frameFromCanvas, type GifEncodeFrame } from './gifEngine.js'
 
 export type AnimationSpec = {
@@ -33,11 +15,9 @@ export type AnimationSpec = {
   width?: number
   height?: number
   fps?: number
-  /** 总时长（毫秒） */
   durationMs?: number
   text?: string
   colors?: { background?: string; primary?: string; secondary?: string; text?: string }
-  /** 预设参数（粒子数 / 字号 / 半径…），各预设自行取用 */
   options?: Record<string, number>
 }
 
@@ -55,7 +35,6 @@ export type RenderedAnimation = {
   frameCount: number
 }
 
-/** 渲染动画规格 → 编码帧（真实逐帧 canvas 绘制） */
 export const renderAnimation = (spec: AnimationSpec): RenderedAnimation => {
   if (typeof document === 'undefined') {
     throw new Error('canvas unavailable')
@@ -85,7 +64,7 @@ export const renderAnimation = (spec: AnimationSpec): RenderedAnimation => {
 
   const frames: GifEncodeFrame[] = []
   for (let index = 0; index < frameCount; index += 1) {
-    const t = index / frameCount // 0..1（循环动画用）
+    const t = index / frameCount
     clear()
     switch (spec.preset) {
       case 'bounce': {

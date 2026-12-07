@@ -12,12 +12,10 @@ import type {
   SessionIndexEntry,
 } from './format.js'
 
-/** 返回图片原件在 ZIP 里的条目名；无原件或非图片附件返回 null，仅导出元数据。 */
 export type ExportImage = (file: { id: string; name: string; isImage: boolean }) => string | null
 
 const iso = (ms: number) => new Date(ms).toISOString()
 
-/** 来源日期可能是任意格式的原始字符串，无法解析时不导出。 */
 const isoOrNull = (value: string | null) => {
   const ms = value === null ? NaN : Date.parse(value)
   return Number.isFinite(ms) ? iso(ms) : null
@@ -115,11 +113,6 @@ const toolFragment = (tool: ServerToolUseBlock, result: ReplyBlock | undefined):
   ]
 }
 
-/**
- * 内容块按顺序转换为片段：相邻同类正文合并，服务端模板保留 TEMPLATE_RESPONSE；
- * 引用改由正文外的来源表示，不写入标记；
- * 本轮调用过联网能力时，剥除模型原样输出的 [citation:N]。
- */
 const assistantFragments = (message: AssistantMessage): Fragment[] => {
   const { blocks } = message
   const results = new Map<string, ReplyBlock>()
@@ -193,7 +186,6 @@ const replyStatus = ({ status, stopReason }: AssistantMessage): ChatMessageStatu
   }
 }
 
-/** 最近一次请求的输入（含缓存）与输出之和，即这一条结束时的上下文 token。 */
 const contextTokens = ({ usage }: AssistantMessage) =>
   usage
     ? usage.input_tokens +
@@ -202,7 +194,6 @@ const contextTokens = ({ usage }: AssistantMessage) =>
       usage.output_tokens
     : 0
 
-/** 消息按父节点优先重新编号为 1…n，保证 parent_id 小于 id。 */
 const numberMessages = (messages: Message[]) => {
   const byId = new Map(messages.map((message) => [message.id, message]))
   const ids = new Map<string, number>()

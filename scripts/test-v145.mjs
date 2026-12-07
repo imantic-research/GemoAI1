@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.45.0 — acceptance gate (source-level + dynamic import of pure fns):
- *   Theme (user command «تبع Theme رجعها وين كانت في تبع general»):
- *     1. Theme exported from AppearanceSettings + mounted FIRST in General section
- *     2. Appearance no longer owns Theme (Motion/Typography/Sounds stay)
- *   Session header (user command «اسم جلسه خليها فقط تضهر في سايد بار»):
- *     3. No session title next to the model selector; title stays in the sidebar
- *   ChatGPT Images experience (user spec 1-14):
- *     4. ImageCard full-state pass-through (queued/generating/completed/failed/cancelled)
- *     5. Placeholder: glow blur + shimmer + animated dots + Creating/May-take-a-moment
- *     6. Completed: fade-in reveal + View/Save/Regenerate/Copy-link (lucide only)
- *     7. Timeline header + activity row suppressed during image-only turns
- *     8. Image regeneration: store module + same-prompt in-place re-run, persisted
- *     9. stream.ts queued block (no startedAt) flushed before the API call
- *   Image intent (user bug «Creat photo cat 🐈 → I'm a text-only AI»):
- *    10. Broadened IMAGE_INTENT_RE (dynamic: verb stems, 24-char window, Arabic forms)
- *    11. SYSTEM capability notice when an image model exists but the turn didn't route
- *   Streaming tail (Claude-style progressive blur):
- *    12. mask gradient + masked backdrop-filter blur on the LAST block only
- *    13. dir=auto on ds-markdown + :dir(rtl) variant + motion kills
- *    14. Thinking/Narration rows use ds-streaming-tail (no cursor)
- *   Interactive cards (Claude AskUserQuestion):
- *    15. Something-else pencil row + Or-reply-directly input + nav hint
- *    16. Recommended preselect (never for permission/plan) + pure direct-reply compose
- *   Text chips (user spec «مثل صوره هذه»):
- *    17. Unified tokenizer: mention/url/email; zero-drift mirror; rich chips in bubbles
- *    18. Sent tool chips snapshot on UserMessage.tools
- * Run: node scripts/test-v145.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -46,8 +17,6 @@ const check = (name, ok, detail = '') => {
 }
 const read = (p) => readFileSync(resolve(root, p), 'utf8')
 
-// ---------- Version ----------
-// v1.48.1: release train = 1.48.1 (precision & context pass)
 check('package.json version is 1.48.1', JSON.parse(read('package.json')).version === '1.48.1')
 
 // ---------- Theme back to General ----------
@@ -55,8 +24,6 @@ const dialog = read('src/components/settings/SettingsDialog.tsx')
 const appearance = read('src/components/settings/AppearanceSettings.tsx')
 check('theme: exported from AppearanceSettings',
   /export const Theme = \(\)/.test(appearance))
-// v1.48.1（用户命令 «صف Dark Mode نظيف»）：theme control in General = the clean
-// DarkModeRow / FollowSystemRow rows (the 3-option Theme card retired from General)
 check('theme: mounted FIRST in General as clean Dark mode rows (user command)',
   /<DarkModeRow \/>/.test(dialog) &&
   dialog.indexOf('<DarkModeRow />') < dialog.indexOf('<LocaleSetting />') &&
@@ -97,7 +64,6 @@ check('images: «Creating image» + «May take a moment» labels',
   /imageCreatingHint/.test(replyArea) && /imageCreatingHint/.test(read('src/i18n/en.ts')))
 check('images: completed fade-in reveal (blur 6→0)',
   /image-reveal 0\.5s/.test(replyAreaCss) && /blur\(6px\)/.test(replyAreaCss))
-// v1.47.0（用户命令 «ازيلهم … تيقونه تحميل فقط + اقتراحات ديناميكي مثل meta ai»）：
 check('images: completed card = viewer shell, action row REMOVED',
   /imageRevealButton/.test(replyArea) && !/<ExternalLink/.test(replyArea) && !/<Link2/.test(replyArea))
 check('images: viewer = download icon + dynamic suggestion chips',

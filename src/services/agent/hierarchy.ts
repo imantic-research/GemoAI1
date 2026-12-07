@@ -1,22 +1,5 @@
 import { childBudget, MAX_LEAF_TASKS, type TaskGraph } from '../core/taskGraph.js'
 
-/**
- * Hierarchy（v1.23.0 · سياسة التفويض الموحدة — مصدر حقيقة واحد）:
- *
- * الجذور المُصلَحة (تدقيق v1.23.0):
- *  1. كان decideDelegation يُستدعى برسم مُصطنع من عقدة واحدة (stream.ts) —
- *     تتبع العمق/الأوراق كان شكليًا؛ الآن DelegationLedger يتتبع الشجرة الحقيقية
- *     لكل جلسة (عمق فعلي، أوراق فعلية، حالة كل تفويض، ملفات كُتبت فعلاً)؛
- *  2. كانت القاعدة الهرمية توعد الوكلاء بتفويض العمق 2 بينما الواجهة التنفيذية
- *     تسلبهم delegate_task — الآن العمقان حقيقيان: وكيل العمق 1 يستطيع تفويض
- *     أحفاد بأدوات القراءة/التنفيذ فقط (DEPTH2_ALLOWED_TOOLS)، ووكيل العمق 2
- *     لا يملك delegate_task إطلاقًا (القاعدة النصية تطابق الواجهة حرفيًا)؛
- *  3. الميزانية كانت تُحسب من ثابت — الآن من الخطوات المتبقية الفعلية للفارد.
- *
- * قاعدة واحدة تحكم كل شيء: beginDelegation (قرار) → settleDelegation (تصفية).
- * لا حدود متناقضة في ملفات منفصلة — هذه هي السياسة الوحيدة.
- */
-
 /** عمق التفويض الأقصى (0 = الجذر؛ يسمح لسلسلة جذر → ابن → حفيد) */
 export const DELEGATION_DEPTH_LIMIT = 2
 
@@ -57,7 +40,6 @@ export type HierarchyVerdict =
 export const filterToolsForDepth2 = (requested: readonly string[]): string[] =>
   requested.filter((t) => DEPTH2_ALLOWED_TOOLS.includes(t) && !DEPTH1_DENIED_FOR_DEPTH2.has(t))
 
-
 type LedgerNode = {
   id: string
   sessionId: string
@@ -91,12 +73,6 @@ export const resetDelegationLedger = (sessionId: string): void => {
   ledgerSeq.delete(sessionId)
 }
 
-/**
- * قرار التفويض الموحد — يُستدعى من نقطة تنفيذ delegate_task الوحيدة:
- * - parentDepth: عمق الفارد الحقيقي (0 = القائد، 1 = وكيل يفوّض حفيدًا)؛
- * - parentRemainingSteps: الخطوات المتبقية الفعلية (الميزانية موروثة نصفها)؛
- * - الحدود: عمق ≤ 2، أوراق ≤ MAX_LEAF_TASKS على مستوى الجلسة، ميزانية ≥ 1.
- */
 export const beginDelegation = (
   sessionId: string,
   input: {
@@ -160,10 +136,6 @@ export const settleDelegation = (
 export const hasRunningDelegations = (sessionId: string): boolean =>
   [...ledgerOf(sessionId).values()].some((node) => node.status === 'running')
 
-/**
- * كشف تعارض الملفات بين أشقاء الدفعة المتوازية: وكيلان كتبا نفس الملف —
- * القائد يُبلَّغ صراحة ليحكم (آخر كتابة تفوز عمليًا لكن الحكم يُعلن).
- */
 export const detectFileConflicts = (
   results: readonly { role: string; files: readonly string[] }[]
 ): { file: string; roles: string[] }[] => {

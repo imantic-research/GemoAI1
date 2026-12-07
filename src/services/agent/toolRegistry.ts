@@ -1,22 +1,8 @@
-/**
- * Tool Registry（v9.7.0 · 统一工具注册表 —— 用户规格的中心化实现）：
- * 每个内置工具拥有完整声明：id / name / description / category / inputSchema /
- * outputSchema / execute / validate / permissions / timeout / errorHandling / metadata。
- *
- * 单一事实源原则（不重复既有系统）：
- * - name / description / inputSchema 直接取自 tools.ts 的 TOOL_SPECS（声明即 schema）；
- * - execute 委托 executeAgentTool（唯一执行路径 —— 内置 13 + 扩展 26 都走它）；
- * - validate 委托 toolSchema.ts 的 validateToolInput（与引擎执行前校验同一实现）；
- * - Registry 在此之上补齐 category / permissions / timeout / errorHandling / metadata，
- *   并提供注册、发现、检索、分类、启停、兼容性与权限的统一 API。
- */
-
 import { AGENT_TOOL_ORDER, TOOL_SPECS } from './tools.js'
 import { EXTENDED_TOOL_NAMES } from './toolExecutors.js'
 import { READONLY_TOOLS } from './permissions.js'
 import { type ToolPermission } from '../integrations/store.js'
 import type { BuiltinToolName } from './types.js'
-
 
 export type ToolCategory =
   | 'research'
@@ -43,7 +29,6 @@ export const TOOL_CATEGORIES: readonly ToolCategory[] = [
   'delegation',
 ]
 
-
 export type ToolRisk = 'readonly' | 'write' | 'generate' | 'destructive' | 'external'
 
 export type ToolDefinition = {
@@ -51,35 +36,24 @@ export type ToolDefinition = {
   name: string
   description: string
   category: ToolCategory
-  /** 输入 JSON Schema（与 OpenAI 声明同源） */
   inputSchema: Record<string, unknown>
-  /** 输出结构说明（人读 + 机器可解析的形状约定） */
   outputSchema: { type: string; fields: Record<string, string> }
-  /** 权限：默认策略 + 风险级别 + 是否只读 */
   permissions: {
     defaultPolicy: ToolPermission
     risk: ToolRisk
     readonly: boolean
   }
-  /** 超时（毫秒；引擎层的软约束参考） */
   timeout: number
-  /** 错误处理策略 */
   errorHandling: {
-    /** 失败是否可重试（幂等只读 = 可；写入/生成 = 由模型决定新参数） */
     retryable: boolean
-    /** 超时行为 */
     onTimeout: 'fail' | 'abort'
-    /** 结果回传模型前是否包装统一契约（toolResult.ts） */
     unifiedResult: boolean
   }
   metadata: {
     version: string
     since: string
-    /** 是否支持流式（执行中的步骤卡即流式呈现） */
     streaming: boolean
-    /** MCP 兼容性：以 function schema 暴露给 MCP 客户端的可行性 */
     mcpCompatible: boolean
-    /** 浏览器沙箱内执行（无服务器依赖） */
     sandboxOnly: boolean
   }
 }
@@ -126,7 +100,6 @@ const CATEGORY_OF: Record<string, ToolCategory> = {
   memory_search: 'memory',
   compact_context: 'context',
   api_request: 'network',
-  // ---------- v9.7.2 ----------
   preview_run: 'execution',
   semantic_search: 'context',
   skill_save: 'context',
@@ -175,7 +148,6 @@ const RISK_OF: Record<string, { defaultPolicy: ToolPermission; risk: ToolRisk }>
   memory_search: { defaultPolicy: 'auto', risk: 'readonly' },
   compact_context: { defaultPolicy: 'auto', risk: 'readonly' },
   api_request: { defaultPolicy: 'ask', risk: 'external' },
-  // ---------- v9.7.2 ----------
   preview_run: { defaultPolicy: 'auto', risk: 'generate' },
   semantic_search: { defaultPolicy: 'auto', risk: 'readonly' },
   skill_save: { defaultPolicy: 'allow', risk: 'write' },
@@ -292,7 +264,6 @@ const buildDefinition = (name: BuiltinToolName): ToolDefinition => {
   }
 }
 
-
 const registry = new Map<string, ToolDefinition>()
 
 const syncRegistry = () => {
@@ -315,18 +286,7 @@ syncRegistry()
 
 // searchToolDefinitions / toolsByCategory / toolCount / toMcpToolDescriptor /
 
-/** 按名取定义（围栏超时档位读取的唯一真实消费）— v1.18: موحدة (مدمجة ثم ديناميكية) */
 export const getToolDefinition = (name: string): ToolDefinition | undefined => registry.get(name) ?? dynamicRegistry.get(name)
-
-/**
- * v1.6.0 حذف registerTool بوصفه واجهة ميتة (بدون مستهلك) — v1.18.0 يعيد إحياءها
- * بعقد حقيقي ومستهلكين فعليين: toolBuilder (أدوات مبنية) وmcpClient (أدوات MCP)،
- * وكلاهما يمر إجباريًا عبر toolHarness قبل التسجيل. الالتزامات:
- * 1. الأدوات المدمجة (syncRegistry) لا تُمس — الأدوات الديناميكية تعيش في خريطة
- *    منفصلة وتظهر عبر كل واجهات القراءة موحدةً معها (المصدر موثق في metadata.since='v1.18-dynamic').
- * 2. كل أداة ديناميكية تلزم بحقول source + runtimeRegistered (عقد ToolDefinitionV2).
- * 3. الاسم النظيف إلزامي، واصطدام مع مدمجة = رفض صريح (لا استبدال صامت).
- */
 
 export type DynamicToolSource = 'mcp' | 'built'
 
@@ -412,5 +372,4 @@ export const listAllToolDefinitions = (): ToolDefinition[] => {
   }
   return [...merged.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
-
 

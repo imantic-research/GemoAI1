@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.3.0 screenshot backend — mock OpenAI provider + static dist/ server.
- * Browser driving is done separately via agent-browser CLI.
- * Scenario state machine is content-based (no fragile global counter):
- *  - plan schema request (non-stream / '"goal": string' marker) → JSON plan
- *  - main agent request (messages contain '@agent') → round 1 tool calls
- *  - subagent request (system contains the delegation marker sentence) → run_js
- *  - anything containing the subagent's final-report marker in trail → report
- *  - otherwise → main final answer
- */
 import http from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -56,7 +46,6 @@ const mockApp = http.createServer((req, res) => {
       let parsed = {}
       try { parsed = JSON.parse(body) } catch { }
       const all = JSON.stringify(parsed)
-      // 1) Plan Mode 规划请求 → 真实 JSON 计划（引擎解析出 plan_step draft）
       if (all.includes('"goal": string')) {
         res.writeHead(200, { 'content-type': 'application/json', ...CORS })
         res.end(JSON.stringify({
@@ -80,12 +69,10 @@ const mockApp = http.createServer((req, res) => {
         }))
         return
       }
-      // 2) 子智能体收尾：trail 已含子智能体工具结果 → 交报告
       if (all.includes('"f(0)="')) {
         sendSSE(res, [{ role: 'assistant', content: SUB_REPORT }])
         return
       }
-      // 3) 子智能体第一轮：run_js（请求里带委派目标句）
       if (all.includes(DELEGATE_GOAL)) {
         sendSSE(res, [
           { role: 'assistant', content: '' },
@@ -93,7 +80,6 @@ const mockApp = http.createServer((req, res) => {
         ])
         return
       }
-      // 4) 主智能体第一轮（@agent 标记）→ run_js + delegate_task 并行批次
       if (all.includes('@agent')) {
         sendSSE(res, [
           { role: 'assistant', content: '' },
@@ -102,7 +88,6 @@ const mockApp = http.createServer((req, res) => {
         ])
         return
       }
-      // 5) 主智能体收尾
       sendSSE(res, [
         { role: 'assistant', content: 'حسبت fib(12) = 144 عبر run_js، ووكلت مهمة الاختبار لوكيل فرعي أكّد صحة الحالات الثلاث. الخلاصة: الخوارزمية تعمل كما هو متوقع.' },
       ], { prompt_tokens: 220, completion_tokens: 48, total_tokens: 268 })

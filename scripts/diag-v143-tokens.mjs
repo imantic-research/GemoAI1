@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.43.0 — Phase 1 Diagnostic: REAL token measurement against the live
- * MiMo endpoint (same upstream Gemo Cloud proxies). Replicates the exact
- * message assembly the app performs (engine.ts buildOpenAIRequest + stream.ts
- * injections) for four turn archetypes and reports usage.prompt_tokens.
- *
- * Run: node scripts/diag-v143-tokens.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'

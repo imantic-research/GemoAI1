@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.22.0 — Root-repair suite (real-user production defects, browser-verified roots).
- *
- * F1  Artifact intent: edit/continue/fix requests (EN/AR/ZH) are artifact tasks —
- *     "عدّل العنوان الرئيسي من الأحمر إلى الأخضر" (the exact live-test request) now
- *     crosses the confidence threshold.
- * F2  Unexecuted-claim defense: the exact fabricated reply from the live test
- *     ("تمت التعديلات الثلاثة ... RUN CLEAN ... Marhaba") is detected with ZERO tools
- *     executed; completionVerdict refuses to pass it as 'complete'.
- * F3  claim gating: conversational replies without delivery claims stay conversational-ok.
- * F4  humanToolAction: raw tool names never surface ("api_request" → human label).
- * F5  Queued sends: enqueue/discard state transitions.
- * F6  syncLiveProjectFile: preview syncs written files per session (isolation).
- * F7  i18n: showEarlierSteps placeholder actually interpolates.
- *
- * Run: node scripts/test-v1220-root-repairs.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {
@@ -192,9 +175,6 @@ const { toolContract, activity } = u
   ok(typeof toolContract.detectUnexecutedClaim === 'function', 'F8: toolContract exports detectUnexecutedClaim')
 }
 
-// ---------- F9: isChatCapableModel — ASR/TTS families never poison the default model ----------
-// Live-test root: /models returns mimo-v2.5-asr first → defaultModel dropdown + getActiveModelId
-// resolved to a speech-recognition model that cannot chat (every request hit ASR).
 {
   const { isChatCapableModel } = u.modelModality
   ok(isChatCapableModel({ id: 'mimo-v2.6-flash' }) === true, 'F9: mimo chat model is chat-capable')
@@ -204,7 +184,6 @@ const { toolContract, activity } = u
   ok(isChatCapableModel({ id: 'mimo-v2.5-tts-voicedesign' }) === false, 'F9: voice-design family is NOT chat-capable')
   ok(isChatCapableModel({ id: 'text-embedding-3-large' }) === false, 'F9: embedding family is NOT chat-capable')
   ok(isChatCapableModel({ id: 'gpt-4o-mini' }) === true, 'F9: unknown family (no evidence) is NOT excluded — no over-filtering for other providers')
-  // the exact poisoned install: persisted defaultModel = mimo-v2.5-asr must fall through to the first chat model
   const providerModels = [
     { id: 'mimo-v2.5-asr' },
     { id: 'mimo-v2.5-tts' },
@@ -215,9 +194,6 @@ const { toolContract, activity } = u
   ok(chatFallback === 'mimo-v2.6-flash', `F9: chat-capable fallback picks the first chat model → ${chatFallback}`)
 }
 
-// ---------- F10: chat capability receipts — provider-rejected models never bite twice ----------
-// Live-test root: MiMo /models lists mimo-v2.6-pro-ultraspeed, but /chat/completions
-// answers 400 "Unsupported model". Old behavior: the picker stayed selectable forever.
 {
   const reg = u.operationRegistry
   ok(reg.classifyChatErrorKind('Unsupported model mimo-v2.6-pro-ultraspeed') === 'model', 'F10: exact live 400 message classifies as model-level')

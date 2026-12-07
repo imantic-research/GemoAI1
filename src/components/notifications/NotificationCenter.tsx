@@ -27,13 +27,6 @@ import { Modal } from '../base/Modal.js'
 import { Switch } from '../base/Switch.js'
 import styles from './NotificationCenter.module.css'
 
-/**
- * 通知中心（v1.40.0 重建）：标题 + All / Unread 分段切换 + 全部已读。
- * 列表按天分组（今天 / 昨天 / 更早），行内时间为相对时间，未读带圆点标识；
- * 长正文单行省略，点击展开。审批类通知内联批准 / 拒绝。
- * 侧边栏铃铛打开（store 控制开合）；未读数仍由 store.unread 提供铃铛角标。
- */
-
 const typeIcon = (type: NotificationType) => {
   switch (type) {
     case 'task':
@@ -73,7 +66,6 @@ const TABS: { value: NotificationTab; labelKey: TranslationKey }[] = [
 
 type Translate = ReturnType<typeof useTranslate>
 
-/** 相对时间：刚刚 / N 分钟前 / N 小时前，昨天只显示时间，更早回落到具体日期 */
 const formatRelativeTime = (at: number, now: number, t: Translate): string => {
   const target = new Date(at)
   const current = new Date(now)
@@ -104,7 +96,6 @@ const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
 type NotificationGroup = { key: string; label: string; items: AppNotification[] }
 
-/** 按自然日分组：今天 / 昨天 / 更早（具体日期） */
 const groupByDay = (items: AppNotification[], t: Translate): NotificationGroup[] => {
   const now = new Date()
   const yesterday = new Date(now)
@@ -134,7 +125,6 @@ const groupByDay = (items: AppNotification[], t: Translate): NotificationGroup[]
   return groups
 }
 
-/** 打开期间每 30 秒刷新一次相对时间 */
 const useNowTicker = (active: boolean) => {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -147,7 +137,6 @@ const useNowTicker = (active: boolean) => {
   return now
 }
 
-/** 交错入场上限：条目再多，最后一行也在 ~180ms 内落定 */
 const STAGGER_MAX = 12
 
 export const NotificationCenter = () => {

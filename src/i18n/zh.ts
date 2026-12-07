@@ -573,7 +573,6 @@ export const zh = {
   usageFeedbackUp: '有帮助的回答',
   usageFeedbackDown: '待改进的回答',
 
-
   artifactPanelTitle: '预览',
   artifactPreviewButton: '预览',
   artifactDownload: '下载',
@@ -676,7 +675,6 @@ export const zh = {
   modelPinAction: '置顶 {name}',
   modelUnpinAction: '取消置顶 {name}',
 
-
   paletteTitle: '命令面板',
   paletteSearchPlaceholder: '搜索命令与提示词…',
   paletteEmpty: '没有匹配的命令。',
@@ -705,7 +703,6 @@ export const zh = {
   paletteFooterSelect: '执行',
   paletteFooterClose: '关闭',
 
-
   modelEffortLabel: '推理力度',
   modelEffortAuto: '自动',
   modelEffortMinimal: '极低',
@@ -716,7 +713,6 @@ export const zh = {
   thinkingReasonChat: '正在理清你的问题',
   notificationEffortDisabled: '该模型不支持推理力度设置：已隐藏力度选择，并自动去掉参数重试请求。',
 
-  // ---------- Artifacts 2.0 ----------
   artifactTabPreview: '预览',
   artifactTabCode: '代码',
   artifactOpenNew: '在新标签页打开',
@@ -975,11 +971,8 @@ export const zh = {
   connStatusUntested: '待测试',
   connUpdateToken: '更换令牌',
 
-
-
   usageByModelExpand: '展开全部 {count} 个模型',
   usageByModelCollapse: '收起',
-
 
   providerCapVision: '{count} 视觉',
   providerCapImage: '{count} 图像',
@@ -989,7 +982,6 @@ export const zh = {
   providerCatalogStaleHint: '模型列表是一周多前发现的，可能已过时。用「测试 / 刷新模型」更新。',
   providerCapStream: '{count} 流式',
   providerErrorTooLarge: '请求体过大，超出服务商限制。',
-
 
   agentPhaseIdle: '就绪',
   agentPhasePlanning: '思考中',
@@ -1110,7 +1102,6 @@ export const zh = {
   agentDescCreative: '团队的艺术家：差异化视觉方向、生成作品图，设计交付物全是真实文件。',
   agentDescPlanner: '执行规划师：先出编号计划等你批准，然后逐步执行实时勾选，直到收尾总结。',
 
-
   artifactTabEdit: '编辑',
   artifactVersionSave: '存为新版本',
   artifactDraftHint: '草稿有未保存的修改',
@@ -1126,7 +1117,6 @@ export const zh = {
   navMain: '主导航',
   navMore: '更多…',
   navSkillsCenter: '技能中心',
-
 
   notifyTabAll: '全部',
   notifyTabUnread: '未读',
@@ -1247,10 +1237,8 @@ export const zh = {
   followUpsLabel: '建议的后续问题',
   chatInputPlaceholderUnified: '随便问点什么',
 
-  /* v1.22.0 Queued Sends */
   queuedSendChip: '消息已排队 —— 当前回复完成后自动发送',
   queuedSendCancel: '取消',
-
 
   pluginsChip: '插件',
   pluginsChipHint: '本会话中 Chat 与 Agent 可调用的已连接工具',
@@ -1408,8 +1396,6 @@ export const zh = {
   devServerReadyToast: '开发服务器已就绪 —— 应用正在本机运行',
   devServerOpenLink: '打开预览 ↗',
 
-
-  // ---------- v9.5.1 Recovery / Resume / Memory / Engine ----------
   replyRiskRejected: '服务商的安全风控引擎将该请求判定为高风险并拒绝处理 —— 这是服务商的内容风控，不是 Gemo 或网络的故障。请改写措辞或拆成更小的步骤后重试，或切换模型/服务商。',
   riskNoticeSwitchModel: '切换模型',
   errorQuotaExceeded: '服务商配额已耗尽 —— 当前 API Key 没有剩余额度。请在「服务商中心」更换 Key，或切换到其它已配置的服务商。',
@@ -1467,7 +1453,6 @@ export const zh = {
   engineContextCompactionHint: '长工具任务接近上下文上限时，把较早的工具输出收敛为摘要 —— 配对结构与最近结果保持完整。',
   engineDynamicStepBudget: '动态步数预算',
   engineDynamicStepBudgetHint: '按任务复杂度伸缩步数预算（16–64），替代固定上限。',
-  // v9.7.3 Quality Gate / Skill Evolution
   engineQualityGate: '质量闸门（评审官）',
   engineQualityGateHint: '最终回答展示前由独立评审官对照你的请求评审；发现实质问题会先自动整改。',
   engineMaxAutoFixRounds: '评审自动整改轮数',
@@ -1478,7 +1463,6 @@ export const zh = {
   memoryRejectedSensitive: '这看起来是敏感信息（API Key / 令牌 / 密码）—— 出于安全考虑不会存储。',
   memoryRejectedInvalid: '记忆内容需要 8–600 个字符。',
   pluginsOfflineTokenHint: '官方 OAuth 需要本地授权服务（当前未运行）—— 可以在下方高级区用个人访问令牌连接，或按 Plugin Center 顶部的指引启动授权服务。',
-  // ---------- v9.7.0 Tools Expansion ----------
   integrationToolEditFile: '编辑文件',
   integrationToolEditFileDescription: '对已有工作区文件做精确匹配的查找替换（原子写入）。',
   integrationToolDeleteFile: '删除文件',
@@ -1531,7 +1515,6 @@ export const zh = {
   integrationToolCompactContextDescription: '收敛较早的工具结果以释放上下文预算（近期结果保留）。',
   integrationToolApiRequest: 'API 请求',
   integrationToolApiRequestDescription: 'GET/POST 一个 URL 并返回状态与响应体（受 CORS 限制、不带鉴权头）。',
-  // ---------- v9.7.2 ----------
   integrationToolPreviewRun: '运行预览',
   integrationToolPreviewRunDescription: 'Build→Run→Fix：在真实沙盒浏览器里运行交付的 Web 项目，回收 console 错误、页面统计与截图。',
   integrationToolSemanticSearch: '语义检索',

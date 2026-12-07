@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.9.0 UI-audit screenshots: Claude-style card (unanswered/answered, light+dark),
- * shine title closeup, My Gemo 3D page both themes, chat welcome — for visual QA.
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'

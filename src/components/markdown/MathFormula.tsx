@@ -1,7 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { ensureKatex, type Katex } from '../../services/markdown/katex.js'
 
-/** renderToString 外层包裹的标签，组件自己渲染外层，这里切掉 */
 const KATEX_WRAPPER = {
   inline: ['<span class="katex">', '</span>'],
   display: ['<span class="katex-display"><span class="katex">', '</span></span>'],
@@ -14,7 +13,6 @@ type MathHtmlResult = {
 
 const noop = () => {}
 
-/** KaTeX 渲染公式；出错时保留上次成功的结果（流式中公式未写完），没有则展示原文 */
 const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
   const previousResultRef = useRef<MathHtmlResult | null>(null)
   const katexRef = useRef(ensureKatex())

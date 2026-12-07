@@ -1,11 +1,6 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 
-/**
- * 提示词库：内置常用提示词 + 用户自定义提示词，支持搜索与一键插入输入框。
- * 内置项不可删除；自定义项可编辑、删除。存 localStorage（最多 MAX 条）。
- */
-
 export type PromptItem = {
   id: string
   name: string
@@ -166,7 +161,6 @@ const replaceItems = (items: PromptItem[]) => {
   usePrompts.setState({ items })
 }
 
-/** 新建自定义提示词；名称或内容为空返回 false */
 export const addPrompt = (name: string, content: string): boolean => {
   const trimmedName = name.trim()
   const trimmedContent = content.trim()
@@ -184,7 +178,6 @@ export const addPrompt = (name: string, content: string): boolean => {
   return true
 }
 
-/** 编辑提示词（内置项也可改内容与名称）；内容为空返回 false */
 export const updatePrompt = (id: string, name: string, content: string): boolean => {
   const trimmedName = name.trim()
   const trimmedContent = content.trim()
@@ -205,12 +198,10 @@ export const updatePrompt = (id: string, name: string, content: string): boolean
   return true
 }
 
-/** 删除自定义提示词；内置项不可删除 */
 export const removePrompt = (id: string) => {
   replaceItems(usePrompts.getState().items.filter((item) => item.id !== id || item.builtIn))
 }
 
-/** 简单的关键词过滤：名称与正文不区分大小写匹配 */
 export const filterPrompts = (items: PromptItem[], query: string): PromptItem[] => {
   const keyword = query.trim().toLowerCase()
   if (!keyword) {

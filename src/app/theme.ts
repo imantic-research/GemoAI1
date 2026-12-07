@@ -15,7 +15,6 @@ const getOsTheme = (): Theme => (query.matches ? 'dark' : 'light')
 const resolveTheme = (preference: ThemePreference, osTheme: Theme): Theme =>
   preference === 'system' ? osTheme : preference
 
-/** 当前实际生效的深浅色：手动选择优先，「跟随系统」时取系统设置 */
 export const useTheme = (): Theme => {
   const preference = useSettings((state) => state.themePreference)
   const osTheme = useSyncExternalStore(subscribeOsTheme, getOsTheme)
@@ -28,7 +27,6 @@ const syncPageBackground = () => {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', backgroundColor)
 }
 
-/** 同步页面主题、根画布背景和支持 theme-color 的浏览器栏。 */
 const applyTheme = (theme: Theme) => {
   const body = document.body
   body.classList.add('change-theme')
@@ -58,7 +56,6 @@ const syncTheme = () => {
   }
 }
 
-/** 首屏渲染前同步应用一次，之后随主题设置与系统深浅色变化更新 */
 export const setupTheme = () => {
   syncTheme()
   if (document.readyState !== 'complete') {

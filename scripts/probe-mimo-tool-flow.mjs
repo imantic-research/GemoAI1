@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * بروكب حي لسلوك بوابة MiMo مع استدعاءات الأدوات النصية — يشخّص من يصدر ماذا:
- *  A) هل تعيد البوابة استدعاء <tool_call> النصي كمحتوى عادي؟
- *  B) هل تفشل في JSON غير المرقأ وتحقن «Invalid input for tool … JSON parsing failed»؟
- *  C) هل تعيد tool_calls منظمة أصلًا في بعض الحالات؟
- * التشغيل: node scripts/probe-mimo-tool-flow.mjs
- */
 import { writeFileSync } from 'node:fs'
 
 const BASE = 'https://token-plan-sgp.xiaomimimo.com/v1'

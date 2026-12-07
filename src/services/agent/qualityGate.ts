@@ -3,50 +3,22 @@ import type { OpenAIChatMessage, OpenAIChatRequest } from '../api/openai.js'
 import type { ProviderContext } from '../providers/types.js'
 import type { FileCheck } from './selfCheck.js'
 
-/**
- * Quality Gate（v9.7.3 · Harness 式 Guard / Judge 双闸）：
- * 智能体产出「最终回答」之前，由独立的 Judge（评审官）对照用户原始请求
- * 评审交付质量 —— 不是走过场，是真实的小模型调用，输出结构化裁决：
- *
- * - Guard（守门人，本地真实证据）：已交付文件的自检结果（AST/解析/编译）、
- *   预览运行证据、工具步骤统计 —— 全部是引擎真实记录，不是编造；
- * - Judge（评审官，模型裁决）：拿 Guard 证据 + 原始请求 + 最终回答节选，
- *   按评分表（完整性 / 正确性 / 诚实性 / 可用性）输出 JSON 裁决；
- * - 裁决 fail → 把问题清单注入回智能体循环自动整改（auto-fix），
- *   整改后重新评审，直到 pass 或达到用户设置的上限（默认 2 轮）。
- *
- * 诚实性红线：Judge 的任何失败都按「跳过闸门」处理（绝不阻塞回答），
- * 且裁决详情会如实写进 evaluation 阶段的细节里。
- */
-
 export type JudgeVerdict = {
   verdict: 'pass' | 'fail'
-  /** 0-100 总分 */
   score: number
-  /** fail 时的具体问题（注入回循环整改） */
   issues: string[]
-  /** 一句话评语（展示用） */
   note: string
 }
 
 export type JudgeEvidence = {
-  /** 用户原始请求（截断注入） */
   request: string
-  /** 已交付文件名列表 */
   files: string[]
-  /** 自检结果（真实方法与结论） */
   checks: FileCheck[]
-  /** 预览运行证据（Build→Run→Fix 沙盒结论；无则 null） */
   preview: string | null
-  /** 工具步骤数 */
   toolSteps: number
-  /** 最终回答节选 */
   answerExcerpt: string
-  /** v1.0.7 Image Router：用户本轮是否要求真实图片 / 动图（hasImageIntent 或显式开关） */
   imageRequested?: boolean
-  /** v1.0.7：本轮真实生成的图片数（image_* / gif_* 工具产出的内联图卡） */
   imagesGenerated?: number
-  /** v1.0.7：本轮写盘的 SVG 文件数（代码绘图 —— 不是真图） */
   svgFilesWritten?: number
 }
 
@@ -61,7 +33,6 @@ const JUDGE_SYSTEM = [
   'Rules: verdict must be "fail" when any issue is material (broken file, missing requested deliverable, claimed-but-unverified work, preview errors unfixed). issues may be empty on pass. note is at most 120 characters.',
 ].join('\n')
 
-/** 从模型文本里解析裁决 JSON（容错：剥离围栏 / 找首个对象） */
 const parseVerdict = (text: string): JudgeVerdict | null => {
   const cleaned = text.replace(/```(?:json)?/g, '').trim()
   const start = cleaned.indexOf('{')
@@ -86,7 +57,6 @@ const parseVerdict = (text: string): JudgeVerdict | null => {
   }
 }
 
-/** 单次纯文本补全（无工具声明；Judge 不需要动手，只需要裁决） */
 const completeText = async (
   context: ProviderContext,
   model: string,
@@ -103,7 +73,6 @@ const completeText = async (
   return text
 }
 
-/** 评审证据拼装（Guard 的产出 —— 只含真实事实） */
 export const buildJudgeEvidenceBlock = (evidence: JudgeEvidence): string => {
   const lines = [
     `USER REQUEST: ${evidence.request.slice(0, 700)}`,
@@ -134,10 +103,6 @@ export const buildJudgeEvidenceBlock = (evidence: JudgeEvidence): string => {
   return lines.join('\n')
 }
 
-/**
- * 运行 Judge：真实模型调用 + 结构化裁决。
- * 任何异常（网络 / 解析失败 / 中止）→ null（调用方按「跳过闸门」处理，绝不阻塞回答）。
- */
 export const runJudge = async (options: {
   context: ProviderContext
   model: string
@@ -160,7 +125,6 @@ export const runJudge = async (options: {
   }
 }
 
-/** 裁决 → 注入回循环的整改指令（auto-fix 轮的 user 消息） */
 export const buildFixInstruction = (verdict: JudgeVerdict, round: number, maxRounds: number): string => {
   const issues = verdict.issues.length > 0 ? verdict.issues.map((issue, index) => `${index + 1}. ${issue}`).join('\n') : '(judge flagged quality without a specific issue — re-verify your deliverables against the request)'
   return [

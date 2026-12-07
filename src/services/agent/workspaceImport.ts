@@ -1,40 +1,12 @@
-/**
- * Workspace ZIP Import（v1.14.0 · 用户命令根治：用户发 ZIP，智能体必须在自己的
- * 环境里打开并探索它）：
- *
- * 旧实现（v9.7 zipExtract.ts）把 ZIP 拆成扁平附件卡：目录结构被 `split('/').pop()`
- * 整个丢掉、50 张附件卡上限、每张卡单独走 Files API —— 一个真实项目压缩包
- * （几百个文件、嵌套目录）既装不下也读不出，智能体的 list_project_files /
- * read_project_file / search_files 永远看不到它。
- *
- * 新实现（本文件）：
- *  - ZIP 作为【一个】附件进输入框（不再拆卡）；
- *  - 发送时（stream.ts 调 runZipImports）解包进该会话的真实工作区（OPFS），
- *    完整保留目录结构（zip-slip / 绝对路径 / 控制字符一律拒收并如实计数）；
- *  - 真实限额：单文件 8MB（WORKSPACE_LIMITS.maxFileBytes 同源）、总量 256MB、
- *    条目 2000 个 —— 超限跳过并在结果里说明，绝不静默丢弃；
- *  - 幂等：同一附件 id 只导入一次（重试 / 重新生成交付不重复落盘）；
- *  - 结果（写入数 / 跳过原因 / 目录树）由 stream.ts 注入系统上下文 ——
- *    模型据此用真实工具路径去探索，绝不伪造「已经看过代码」。
- *
- * 解压用 fflate（既有依赖，无新增包）。
- */
-
 import { unzip } from 'fflate'
 import { WORKSPACE_LIMITS } from './workspaceFs.js'
 import { listWorkspaceTree, readWorkspaceEntry, sessionRoot } from './workspaceFsTools.js'
 
-/** 判断文件名是否是 ZIP 压缩包（附件 / 草稿 / 校验共用单一判定） */
 export const isZipName = (name: string) => /\.zip$/i.test(name ?? '')
 
-
-/** 单个 ZIP 展开后的总量上限；字节 */
 const ZIP_TOTAL_BYTES = 256_000_000
-/** 单个 ZIP 的条目上限 */
 const ZIP_MAX_ENTRIES = 2000
-/** 嵌套目录深度上限（node_modules 真实项目常超 12 层 —— 导入路径独立校验，放宽到 24） */
 const ZIP_MAX_DEPTH = 24
-/** 系统上下文里展示的目录树条数 */
 export const ZIP_TREE_PREVIEW = 40
 
 export type ZipImportSkipped = {
@@ -44,20 +16,15 @@ export type ZipImportSkipped = {
 
 export type ZipImportResult = {
   ok: boolean
-  /** 工作区里的根目录（相对路径，直接可给 read_project_file 用） */
   root: string
-  /** 压缩包原始文件名 */
   archive: string
   written: number
   bytes: number
   skipped: ZipImportSkipped[]
-  /** 目录树预览（相对 root 的路径，排序后前 ZIP_TREE_PREVIEW 条） */
   tree: string[]
-  /** 全部树条目数（tree 只是预览） */
   treeTotal: number
   error?: 'corrupt' | 'unavailable'
 }
-
 
 const sanitizeEntryPath = (raw: string): string | null => {
   if (!raw || raw.endsWith('/')) {
@@ -90,13 +57,11 @@ const sanitizeEntryPath = (raw: string): string | null => {
   return clean.join('/')
 }
 
-/** 压缩包文件名 → 安全的工作区根目录名（`gemo-v1.13.0.zip` → `gemo-v1.13.0`） */
 export const zipRootFolder = (archiveName: string): string => {
   const base = archiveName.replace(/\.zip$/i, '')
   const safe = base.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim()
   return (safe || 'archive').slice(0, 80)
 }
-
 
 const writeEntryBytes = async (
   root: FileSystemDirectoryHandle,
@@ -131,10 +96,6 @@ const readZipEntries = (bytes: Uint8Array): Promise<Record<string, Uint8Array>> 
     })
   })
 
-/**
- * 把一个 ZIP 解包进会话工作区（保留目录结构）。失败时如实返回 error，
- * 绝不返回半真半假的「成功」。
- */
 export const importZipIntoWorkspace = async (
   sessionId: string,
   archiveName: string,
@@ -201,11 +162,8 @@ export const importZipIntoWorkspace = async (
   return base
 }
 
-
-/** 已导入的附件 id（按会话）：重试 / 重新生成不重复落盘 */
 const imported = new Map<string, Set<string>>()
 
-/** 本会话是否导入过 ZIP（普通聊天的环境注需要在后续轮保持在场 —— 持续诚实） */
 export const hasZipImports = (sessionId: string): boolean =>
   (imported.get(sessionId)?.size ?? 0) > 0
 
@@ -217,11 +175,9 @@ export type ZipImportSummary = {
   bytes: number
   tree: string[]
   treeTotal: number
-  /** 解包失败（损坏 / 工作区不可用）—— 注入与提示都按失败如实表述 */
   error?: 'corrupt' | 'unavailable'
 }
 
-/** 发送前把本轮提问里的全部 ZIP 附件导入工作区；返回真实摘要（无 ZIP 时为空数组） */
 export const runZipImports = async (
   sessionId: string,
   files: { id: string; name: string }[],
@@ -261,14 +217,10 @@ export const runZipImports = async (
   return summaries
 }
 
-/** 会话删除时清掉导入记录（工作区 OPFS 目录随会话生命周期另行清理） */
 export const forgetZipImports = (sessionId: string) => {
   imported.delete(sessionId)
 }
 
-/** 附件时快速探测：ZIP 头签名（PK\x03\x04 本地条目 / PK\x05\x06 空包）。
- *  只读前 4 字节 —— 不解析整个包（64MB 在主线程全量解压会卡输入框），
- *  真正的完整性校验在发送时的解包里做（corrupt 如实上报）。 */
 export const probeZipSignature = async (file: File): Promise<boolean> => {
   try {
     const head = new Uint8Array(await file.slice(0, 4).arrayBuffer())
@@ -284,22 +236,15 @@ export const probeZipSignature = async (file: File): Promise<boolean> => {
   }
 }
 
-
 const INLINE_TEXT_RE =
    /\.(md|markdown|txt|text|json|jsonc|csv|tsv|yml|yaml|toml|ini|cfg|xml|html?|css|scss|js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|kts|swift|c|h|cpp|hpp|cs|php|sh|bash|sql|vue|svelte|svg|gitignore|env|log)$/i
 const INLINE_SKIP_RE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i
-/** 内联预算（字符）：总量 / 单文件 / 文件数 —— 全部如实声明，绝不假装完整读入 */
 const INLINE_TOTAL_CHARS = 96_000
 const INLINE_FILE_CHARS = 24_000
 const INLINE_MAX_FILES = 8
 
 export type InlineTextFile = { name: string; text: string; truncated: boolean }
 
-/**
- * 普通聊天没有文件工具：从工作区里挑小的文本文件（优先 README / package.json /
- * 文档 / 配置），在预算内把真实内容注入上下文 —— 大项目照样如实说明局限。
- * 只读真实工作区内容，绝不为了「让模型有话说」而编造。
- */
 export const collectZipTextInline = async (sessionId: string): Promise<InlineTextFile[]> => {
   const files = await listWorkspaceTree(sessionId)
   const priority = (path: string): number => {
@@ -337,7 +282,6 @@ export const collectZipTextInline = async (sessionId: string): Promise<InlineTex
   return picked
 }
 
-
 const formatBytes = (bytes: number): string => {
   if (bytes >= 1_000_000) {
     return `${(bytes / 1_000_000).toFixed(1)} MB`
@@ -350,8 +294,6 @@ const formatBytes = (bytes: number): string => {
 
 const TOP_LEVEL_PREVIEW = 12
 
-
-/** 顶部清单：项目指纹文件 → 栈名（探测表 —— 全部是业界通用清单文件名） */
 const STACK_MARKERS: { file: string; stack: string; language?: string }[] = [
   { file: 'package.json', stack: 'Node.js' },
   { file: 'tsconfig.json', stack: 'TypeScript' },
@@ -369,7 +311,6 @@ const STACK_MARKERS: { file: string; stack: string; language?: string }[] = [
   { file: 'index.html', stack: 'Static web (HTML)' },
 ]
 
-/** package.json 内容里的框架指纹（只在真实读到内容时报告） */
 const FRAMEWORK_MARKERS: { key: string; frameworks: string[] }[] = [
   { key: '"next"', frameworks: ['Next.js'] },
   { key: '"react"', frameworks: ['React'] },
@@ -382,17 +323,10 @@ const FRAMEWORK_MARKERS: { key: string; frameworks: string[] }[] = [
 ]
 
 export type WorkspaceProfile = {
-  /** 检出的栈名列表（如 Node.js / TypeScript / React）—— 空数组 = 未知栈（空工作区或无指纹） */
   stack: string[]
-  /** 依据（真实存在的清单文件，如 package.json）—— 与 stack 一一对应程度由调用方组合 */
   evidence: string[]
 }
 
-/**
- * 从工作区文件清单（+ 可选的 package.json 内容）推出真实栈画像。
- * 纯函数（内容探测部分独立为 detectStackFromPackageJson）—— 单元测试直接覆盖。
- * 诚实边界：没有任何指纹时返回空（注入 «unknown stack»，绝不编造）。
- */
 export const detectWorkspaceProfile = (paths: string[], packageJsonContent?: string): WorkspaceProfile => {
   const names = new Set(paths.map((path) => path.split('/').pop() ?? path))
   const stack: string[] = []
@@ -415,7 +349,6 @@ export const detectWorkspaceProfile = (paths: string[], packageJsonContent?: str
   return { stack, evidence }
 }
 
-/** package.json 原文 → 框架名列表（纯字符串匹配，解析失败安全返回空） */
 export const detectStackFromPackageJson = (content: string): string[] => {
   if (!content) {
     return []
@@ -429,12 +362,6 @@ export const detectStackFromPackageJson = (content: string): string[] => {
   return found
 }
 
-/**
- * WORKSPACE ENVIRONMENT 注入（全部来自真实状态，空工作区且无 ZIP 时返回 undefined）：
- *  - 智能体会话：工作区文件统计 + ZIP 导入结果 + 顶层条目 + 路径树预览 ——
- *    模型先 list/read 再开口，绝不向用户索要压缩包里已有的信息；
- *  - 普通会话：只注入 ZIP 摘要 + 诚实的局限说明（普通聊天没有文件工具）。
- */
 export const buildWorkspaceEnvironmentPrompt = async (
   sessionId: string,
   options: { agent: boolean; zipSummaries: ZipImportSummary[]; inline?: InlineTextFile[] }

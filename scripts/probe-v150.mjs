@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.5.0 — probe script (Playwright direct, same harness family as screenshots-v130).
- * Verifies the user-ordered root fixes on the production build:
- *  (1) Settings→Appearance Motion is ONE ON/OFF switch wired to everything:
- *      ON → body has no motion-off; OFF → body.motion-off + Square/Diamond pixels steady.
- *  (2) Agent flow done state shows the honest summary (Completed · N steps · M tool calls · T),
- *      NO «Thought for Ns»; «why thinking» only as live subtitle (absent when done).
- *  (3) Multi-round execution renders as ONE continuous timeline (Round markers, no collapsible
- *      round boxes); thinking/narration rows aligned on the icon column; star on the divider.
- *  (4) 0 page errors / console errors.
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
@@ -170,7 +159,6 @@ await page.evaluate((mockPort) => {
   }]))
   localStorage.setItem('chat-demo:active-provider', 'p1')
   localStorage.setItem('chat-demo:locale', 'en')
-  // v1.5.0 迁移路径：写入一个旧五档值，启动时应被迁到 'on'
   localStorage.setItem('chat-demo:motion', 'normal')
 }, MOCK_PORT)
 await page.reload({ waitUntil: 'domcontentloaded' })
@@ -194,10 +182,8 @@ if (await appearanceEntry.count() > 0) {
   await page.waitForTimeout(900)
 }
 await shot('v150-motion-on.png')
-// 五档 segmented control 必须已消失
 const segCount = await page.getByRole('radio', { name: /^Full$/i }).count()
 console.log(`${segCount === 0 ? 'PASS' : 'FAIL'}  old 5-level segmented control removed (radios named Full: ${segCount})`)
-// 开关存在且为 ON
 const motionSwitch = page.getByRole('switch', { name: /motion/i }).first()
 if (await motionSwitch.count() === 0) {
   console.log('FAIL  motion switch not found')
@@ -206,19 +192,16 @@ if (await motionSwitch.count() === 0) {
 const onState = await motionSwitch.getAttribute('aria-checked')
 console.log(`${onState === 'true' ? 'PASS' : 'FAIL'}  motion switch aria-checked=${onState}`)
 
-// 关掉开关 → body.motion-off 立即挂载 + 状态行变化
 await motionSwitch.click()
 await page.waitForTimeout(600)
 const offClass = await page.evaluate(() => document.body.classList.contains('motion-off'))
 const offState = await motionSwitch.getAttribute('aria-checked')
 console.log(`${offClass && offState === 'false' ? 'PASS' : 'FAIL'}  OFF → body.motion-off=${offClass}, aria-checked=${offState}`)
 await shot('v150-motion-off.png')
-// 重新打开 → 类移除
 await motionSwitch.click()
 await page.waitForTimeout(600)
 const backOn = await page.evaluate(() => !document.body.classList.contains('motion-off'))
 console.log(`${backOn ? 'PASS' : 'FAIL'}  ON again → body.motion-off removed`)
-// Escape 关设置
 await page.keyboard.press('Escape')
 await page.waitForTimeout(600)
 
@@ -243,7 +226,6 @@ try {
 }
 await page.waitForTimeout(2200)
 await shot('v150-flow-live-thinking.png')
-// 等旁白行出现（preamble text）→ 截「旁白 + 具体标题」态
 try {
   await page.waitForSelector('text=Let me build it well', { timeout: 20000 })
   await page.waitForTimeout(400)
@@ -259,7 +241,6 @@ try {
 }
 await page.waitForTimeout(4500)
 await shot('v150-flow-done.png')
-// 诚实摘要断言：必须有 Completed，禁止 Thought for
 const doneText = await page.evaluate(() => {
   const el = document.querySelector('[class*="area"]')
   return el ? el.innerText : '(no area)'
@@ -269,7 +250,6 @@ const hasThoughtFor = /Thought for/.test(doneText)
 const hasStaleReason = /Deciding which tools/.test(doneText)
 console.log(`${hasCompleted && !hasThoughtFor ? 'PASS' : 'FAIL'}  done summary honest (Completed=${hasCompleted}, Thought-for=${hasThoughtFor}, stale-reason=${hasStaleReason})`)
 console.log(`[done-text] ${doneText.replaceAll('\n', ' | ').slice(0, 400)}`)
-// 展开完整时间线 → 断言连续时间线（Round 标记 + 阶段行 + 不再有折叠 Round 盒）
 try {
   const summary = page.locator('[data-slot="trace-collapsible-trigger"]').first()
   await summary.click({ timeout: 5000 })

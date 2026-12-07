@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * End-to-end pipeline test (item: E2E — «اختبار سيناريوهات الاستخدام الحقيقية»).
- *
- * It drives the *real* production modules, in order, over a real HTTP socket —
- * no browser mocking of the parts under test:
- *
- *   1. request  → the real OpenAI-compatible client (api/openai.ts) against a
- *      local SSE server, including the Authorization header it sends;
- *   2. stream   → the real SSE parser + event adapter (api/sse.ts, openai.ts):
- *      text deltas and the assembled tool call;
- *   3. tools    → the real tool executor (agent/tools.ts): write_file runs for
- *      real and returns a delivery block;
- *   4. reply    → the tool result is sent back to the provider, the final stream
- *      is folded through the real reply reducer (chat/reply.ts) and settles with
- *      renderable text.
- *
- * This is the conversation lifecycle without the React shell: chat → streaming
- * → tool execution → final answer.
- *
- * Run: npm run test:e2e
- */
 import http from 'node:http'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

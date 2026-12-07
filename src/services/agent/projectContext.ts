@@ -1,24 +1,11 @@
 import { create } from 'zustand'
 import type { Session } from '../chat/types.js'
 
-/**
- * Project Context File（项目上下文文件，2026 Agent 记忆层）：
- * 每个智能体会话自动维护一份「项目档案」—— 首个需求、交付过的文件、关键决策（回复标题）、
- * 任务计数，随每轮任务完成自动更新。下一轮请求时注入 system prompt，
- * 用户不必重复解释项目背景（Kimi/ChatGPT 没有的会话级项目记忆）。
- * 数据存 localStorage（轻量元数据，不含文件正文），会话删除时可清理。
- */
-
 export type ProjectContextFile = {
-  /** 项目名（会话标题） */
   name: string
-  /** 核心目标：首条用户消息 + 后续关键提问（去重，最多 5 条） */
   goals: string[]
-  /** 已交付文件（write_file 的产物名 + 完成时间） */
   files: { name: string; at: number }[]
-  /** 关键决策/结论：助手回复中的一级标题（最多 6 条，每条截断 90 字） */
   decisions: string[]
-  /** 已完成的任务（用户消息）数 */
   taskCount: number
   updatedAt: number
 }
@@ -83,7 +70,6 @@ const extractHeadings = (session: Session): string[] => {
   return decisions.slice(0, 6)
 }
 
-/** 从会话消息重建上下文文件（每轮智能体任务完成后调用；是否为智能体轮由调用方决定） */
 export const updateProjectContext = (sessionId: string, session: Session) => {
   if (session.mode === 'chat') {
     return
@@ -124,7 +110,6 @@ export const updateProjectContext = (sessionId: string, session: Session) => {
   persist(useProjectContext.getState().contexts)
 }
 
-/** v1.13.0：字符串归档合并 —— 新条目在前，旧条目去重垫底，封顶 max */
 const mergeCapped = (previous: string[] | undefined, fresh: string[], max: number): string[] => {
   const merged: string[] = []
   for (const item of [...fresh, ...(previous ?? [])]) {
@@ -138,7 +123,6 @@ const mergeCapped = (previous: string[] | undefined, fresh: string[], max: numbe
   return merged
 }
 
-/** v1.13.0：已交付文件合并 —— 按文件名去重，新时间戳优先，封顶 max */
 const mergeFiles = (
   previous: { name: string; at: number }[] | undefined,
   fresh: { name: string; at: number }[],
@@ -156,9 +140,6 @@ const mergeFiles = (
   return merged
 }
 
-/** v1.13.0 Project Row：把既有项目档案真实挂载到新会话 —— 引擎下一轮注入
- *  （toContextPrompt），updateProjectContext 的合并规则保留其历史。
- *  来源档案原样保留（原会话不受影响），新会话得到一份继续工作的副本。 */
 export const attachProjectContext = (sessionId: string, sourceId: string): boolean => {
   const source = useProjectContext.getState().contexts[sourceId]
   if (!source) {
@@ -174,7 +155,6 @@ export const attachProjectContext = (sessionId: string, sourceId: string): boole
   return true
 }
 
-/** 会话删除时清理对应档案 */
 export const clearProjectContext = (sessionId: string) => {
   useProjectContext.setState((state) => {
     if (!Object.hasOwn(state.contexts, sessionId)) {
@@ -187,7 +167,6 @@ export const clearProjectContext = (sessionId: string) => {
   })
 }
 
-/** v9.5.1：只删除某项目的一条已学决策（此前单条「forget」会清空整个项目档案 —— 修复） */
 export const removeProjectDecision = (sessionId: string, decision: string) => {
   useProjectContext.setState((state) => {
     const context = state.contexts[sessionId]
@@ -206,7 +185,6 @@ export const removeProjectDecision = (sessionId: string, decision: string) => {
 export const getProjectContext = (sessionId: string): ProjectContextFile | undefined =>
   useProjectContext.getState().contexts[sessionId]
 
-/** 注入 system prompt 的紧凑文本（只在已有多轮任务时注入，避免首轮噪音） */
 export const toContextPrompt = (context: ProjectContextFile): string | null => {
   if (context.taskCount < 1 && context.files.length === 0) {
     return null

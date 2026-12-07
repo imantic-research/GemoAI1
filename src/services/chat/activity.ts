@@ -3,27 +3,6 @@ import { translate } from '../../i18n/index.js'
 import type { AgentReason, AgentStageId, AgentStepPart } from '../agent/types.js'
 import type { Step } from './view.js'
 
-/**
- * v1.21.0 — GemoActivityTimeline event contract (user spec Parts 3/5/6/7/9).
- *
- * طبقة العرض الوحيدة بين أحداث المحرك الحقيقية وواجهة النشاط. المحرك لا يتغيّر:
- * الأحداث تُشتق حصراً من البلوكات المكتوبة عند حدثٍ حقيقي (agent_step / agent_stage /
- * server_tool_use / thinking / research / plan) — لا نصّ يُستنتج منه إنجاز، لا توقيت
- * مزيّف، لا خطوات وهمية. هذه الطبقة تُطبّع العقد التالي ثم تُنتج عقد العرض:
- *
- *  - event contract: eventId / toolCallId / eventType / operation / resource /
- *    status / timestamp / duration / result / error (Part 5)؛
- *  - خريطة العملية → تسمية إنسانية مع المورد الحقيقي (اسم ملف/استعلام/موقع)؛
- *  - فلتر العرض: Chat = عمليات خارجية ملموسة فقط؛ Agent = الخط الزمني الكامل —
- *    والاكتشاف الداخلي (tool_search / tool_list_available / tool_describe) ومراحل
- *    الأنابيب الميكانيكية (tool_selection / observation / evaluation / judgment /
- *    final_response / tool_execution) تُحجب في النمطين معاً (Part 2)؛
- *  - تجميع ذكي لعمليات الملفات المتتالية المكتملة (Part 7) — الفشل لا يُخفى أبداً؛
- *  - ملخص إنجاز يُحسب من أحداث حقيقية فقط؛
- *  - حالات موحّدة: pending / active / completed / failed / cancelled / skipped (Part 3).
- */
-
-
 export type ActivityStatus = 'pending' | 'active' | 'completed' | 'failed' | 'cancelled' | 'skipped'
 
 export type ActivityOperation =
@@ -96,7 +75,6 @@ export type ActivityEvent = {
   internal?: boolean
 }
 
-
 export type ActivityIcon =
   | 'thinking'
   | 'plan'
@@ -124,7 +102,6 @@ export type ActivityIcon =
   | 'compress'
   | 'sparkles'
   | 'puzzle'
-
 
 /** أدوات الاكتشاف الداخلي: تنسيق أنابيب الوكيل — لا قيمة مستخدم مواجهة */
 export const DISCOVERY_TOOLS: ReadonlySet<string> = new Set([
@@ -174,8 +151,6 @@ export const fileIcon = (path: string): ActivityIcon => {
 type ToolMapping = { operation: ActivityOperation; icon: ActivityIcon; label: ActivityLabel }
 
 /** خريطة الأداة → عملية + أيقونة + تسمية ديناميكية من المورد الحقيقي (Part 5/6) */
-/** v1.22.0: اسم أداة خام → تسمية إنسانية مترجمة (صفوف الموافقة والإشعارات —
- *  Part 2: لا أسماء أدوات خام في الواجهة). أداة غير مصنّفة → نص محايد من الاسم. */
 export const humanToolAction = (rawTool: string): string => {
   const mapped = toolActivity(rawTool, { input: {}, status: 'running' })
   return mapped.label.kind === 'key'
@@ -303,7 +278,6 @@ export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | '
   }
 }
 
-
 const stepStatus = (status: AgentStepPart['status'], streaming: boolean): ActivityStatus => {
   if (status === 'running') {
     return streaming ? 'active' : 'failed'
@@ -327,7 +301,6 @@ const stageStatus = (status: 'active' | 'done' | 'failed', streaming: boolean): 
   }
   return status === 'done' ? 'completed' : 'failed'
 }
-
 
 const eventFromAgentStep = (step: AgentStepPart, streaming: boolean): ActivityEvent => {
   const status = stepStatus(step.status, streaming)
@@ -393,7 +366,6 @@ const eventFromStage = (block: StageBlock, streaming: boolean): ActivityEvent | 
     error: status === 'failed' ? block.detail : undefined,
   }
 }
-
 
 export type ActivityItem = {
   /** معرّف مستقر — أحداث مكرّرة لا تُنشئ صفوفاً جديدة (Part 9) */
@@ -620,11 +592,6 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
   }
 }
 
-/**
- * الاشتقاق الرئيسي: خطوات حقيقية → خط زمني عرض.
- * كل عنصر يولد من حدث حقيقي بمعرّف مستقر؛ العناصر الداخلية (اكتشاف/مراحل
- * ميكانيكية) تُحجب؛ الفشل لا يُخفى أبداً؛ لا حاوية فارغة.
- */
 export const deriveActivityTimeline = (
   steps: Step[],
   options: { streaming: boolean; variant: 'chat' | 'agent' }

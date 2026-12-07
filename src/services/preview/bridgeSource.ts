@@ -1,14 +1,3 @@
-/**
- * Preview Bridge Source（v1.23.0 · shared bridge module）:
- * وحدة الجسر المشتركة — نص سكربت الالتقاط يُحقن في صفحات المعاينة عبر مسارين:
- *  - srcdoc（webPreview.ts · WebKit/file:// fallback）؛
- *  - Service Worker（sw.ts · خادم المعاينة الحقيقي — يحقنه في HTML المُقدَّم）.
- * البروتوكول واحد (postMessage → parent, source:'gemo-preview') فيكون
- * runPreviewOnce / لوحة المشروع / شريط الكونسول مستهلكين بلا تعديل.
- *
- * المعاملات تُدرج قيمًا حرفية (JSON.stringify) — لا تنسيق سلاسل خام.
- */
-
 export type BridgeOptions = {
   runId: string
   maxMessageText?: number

@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.45.0 — LIVE UI + provider E2E (dist build + real MiMo key, zero mocks):
- *   E0  App boots from dist with zero main-frame errors (v1.45.0 markers in bundle)
- *   E1  Settings → General owns the Theme control (first item, 3 options)
- *       — user command «تبع Theme رجعها وين كانت في تبع general»
- *   E2  Session top bar has NO session title next to the model selector
- *       — user command «اسم جلسه خليها فقط تضهر في سايد بار»
- *   E3  Composer mirror paints URL/email as colored link tokens (zero-drift chips)
- *   E4  Sent bubble re-renders url/email as rich translucent chips
- *   E5  Image intent: «Creat photo cat 🐈» with NO image model configured →
- *       honest "needs an image model" notice — NEVER "I'm a text-only AI"
- *       (the exact user-reported bug, inverted into its correct behavior)
- *   E6  Direct MiMo API checks: /models + chat + streaming SSE with the live key
- * Run: npm run build && node scripts/e2e-v145-ui-live.mjs
- * Requires network access to https://token-plan-sgp.xiaomimimo.com
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -198,8 +182,6 @@ const send = async (text) => {
   await textarea.press('Enter')
 }
 
-// v1.40.0 Auth Gate：发送前必须登录 —— E2E 用一次性 Firebase 邮箱账号真实登录
-//（先 Sign in，账号不存在时切 Sign up 建号）。绝对不 mock —— 与线上行为一致。
 const E2E_EMAIL = 'e2e-v145@gemo-test.dev'
 const E2E_PASSWORD = 'Gemo-e2e-145!'
 const ensureSignedInViaUI = async () => {
@@ -208,13 +190,12 @@ const ensureSignedInViaUI = async () => {
     await sleep(500)
   }
   if (!(await overlay.isVisible().catch(() => false))) {
-    return true // 已登录 / 无闸
+    return true
   }
   await page.locator('[role="dialog"] input[type="email"]').first().fill(E2E_EMAIL)
   await page.locator('[role="dialog"] input[type="password"]').first().fill(E2E_PASSWORD)
   await page.locator('[role="dialog"] button[type="submit"]').first().click()
   await sleep(2500)
-  // 账号不存在 → 切 Sign up 再来一次
   if (await page.locator('[role="dialog"] [role="alert"]').first().isVisible().catch(() => false)) {
     await page.locator('button:has-text("Create account")').first().click()
     await sleep(700)
@@ -248,8 +229,6 @@ const settleReply = async (maxMs, minStableMs = 6000) => {
   return lastText
 }
 
-// ---------- E1: Settings → General owns Theme ----------
-// Ctrl+K → «Open settings: General»（CommandPalette 实测路径 —— 访客态无 Account 菜单）
 await page.keyboard.press('Control+k')
 await sleep(700)
 const paletteCommand = page.locator('button:has-text("Open settings: General")').first()
@@ -277,7 +256,6 @@ await assertNoMainErrors('E1: zero page errors after settings')
 const textarea = page.locator('textarea[data-chat-input]').first()
 await send('hello from v1.45 e2e')
 await sleep(1200)
-// v1.40.0 Auth Gate：未登录的第一次发送会打开登录弹层 —— 真实登录后重发
 await ensureSignedInViaUI()
 if (!(await page.locator('[role="dialog"] input[type="email"]').first().isVisible().catch(() => false))) {
   await textarea.click()
@@ -308,7 +286,6 @@ ok('E3: composer mirror paints 2 colored link tokens (url + email)',
   mirrorChips.linkTokens >= 2 && mirrorChips.mirror >= 1, JSON.stringify(mirrorChips))
 await page.screenshot({ path: resolve(OUT, 'composer-chips.png'), fullPage: false })
 await textarea.press('Enter')
-// v1.22.0 Queued Sends：回合还在流式时发送进入排队 —— 轮询等待气泡芯片出现（≤90s）
 let bubbleChips = { richChips: 0, translucent: 0 }
 for (let i = 0; i < 36; i += 1) {
   await sleep(2500)

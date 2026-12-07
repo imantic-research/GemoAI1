@@ -8,10 +8,6 @@ export type TooltipPlacement = 'top' | 'bottom'
 
 const ENTER_DELAY = 100
 
-/**
- * 悬停 100ms 后出现，离开立即消失，移动端不显示。
- * 触发元素外包一层 display: contents，不影响布局。
- */
 export const Tooltip = ({
   content,
   placement = 'top',

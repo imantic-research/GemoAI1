@@ -1,27 +1,14 @@
-/**
- * 录音并编码为 ASR 接受的 WAV（单声道、16-bit PCM、16kHz）。
- *
- * AudioContext 以 16kHz 创建，浏览器负责重采样；ScriptProcessorNode 采集 PCM 样本。
- * 录音处理在页面内完成。
- */
 export const SAMPLE_RATE = 16000
-/** v1.49.0：兜底上限 600 秒 —— 120 秒的自作主张自动结束已移除
- *  （用户命令 «خلي المستخدم هو اللي يسكره»）：正常使用中只有用户能结束录音，
- *  这个上限只是防止无限内存增长的安全阀。 */
 export const MAX_SECONDS = 600
 
 const BUFFER_SIZE = 4096
 
 export type Recording = {
-  /** 停止录音并返回 WAV；没有采到声音时返回 null */
   stop: () => Promise<Blob | null>
-  /** 放弃录音，释放麦克风 */
   cancel: () => void
-  /** 频谱分析节点，只读；采样率与录音一致 */
   analyser: AnalyserNode
 }
 
-/** 开始录音；到达时长上限时调用 onLimit，由调用方决定何时 stop */
 export const startRecording = async (onLimit: () => void): Promise<Recording> => {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -101,18 +88,10 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
   }
 }
 
-
-/** 静音检测窗口：30ms（480 样本 @16kHz） */
 const FRAME = 480
-/** 帧能量阈值（RMS）：低于此值视为静音帧 —— 保守取值，轻声说话仍是语音 */
 const SILENCE_RMS = 0.004
-/** 首尾缓冲：各 150ms */
 const PAD = Math.round(SAMPLE_RATE * 0.15)
 
-/**
- * 从已采集的 PCM 中提取语音段（去 DC → 首尾静音裁剪 → 峰值归一 0.85）。
- * 全程低于阈帧（几乎无声）返回空数组 —— 调用方按「没录到声音」如实处理。
- */
 const extractSpeech = (chunks: Float32Array[], totalLength: number): { samples: Float32Array; length: number } => {
   const total = Math.min(totalLength, MAX_SECONDS * SAMPLE_RATE)
   const flat = new Float32Array(total)
@@ -199,7 +178,7 @@ const encodeWav = (chunks: Float32Array[], length: number) => {
   writeString(12, 'fmt ')
   view.setUint32(16, 16, true)
   view.setUint16(20, 1, true) // PCM
-  view.setUint16(22, 1, true) // 单声道
+  view.setUint16(22, 1, true)
   view.setUint32(24, SAMPLE_RATE, true)
   view.setUint32(28, SAMPLE_RATE * 2, true)
   view.setUint16(32, 2, true)

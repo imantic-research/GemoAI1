@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.7.0 — dark-theme live status captures (Playwright direct).
- * تلتقط حالات الحالة الحية في الثيم الداكن (المرجع الأصلي لـ btn-shine):
- *  D1 首帧 shine 状态（暗色）
- *  D2 轮间间隙状态（暗色）
- *  D3 执行中状态（暗色，若时机抓得到）
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -114,7 +107,6 @@ const run = async () => {
   await page.waitForTimeout(2400)
 
   const box = page.locator('textarea').first()
-  // D1: 首帧 shine（暗色）—— 发送后立即截图
   await box.fill('مرحبا')
   await box.press('Enter')
   try {
@@ -130,7 +122,6 @@ const run = async () => {
     await shot('D1-dark-first-frame-shine.png')
   } catch { console.log('D1 capture missed') }
   await page.waitForFunction(() => document.body.innerText.length > 60, { timeout: 15000 }).catch(() => {})
-  // 停止本轮，切 Agent 模式做执行/间隙捕获
   await page.getByRole('button', { name: 'Stop generating' }).click().catch(() => {})
   await page.waitForTimeout(800)
   await page.locator('button:has-text("New chat")').first().click().catch(() => {})

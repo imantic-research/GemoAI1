@@ -1,15 +1,3 @@
-/**
- * Request Compatibility Layer（纯函数，可 Node 测试）。
- *
- * 当服务商拒绝某个可选参数时：
- *  1. 从错误中识别被拒参数；
- *  2. 仅移除/调整该参数；
- *  3. 有界重试；
- *  4. 缓存结果，避免重复失败。
- *
- * 不触碰用户消息、系统指令、必需工具与安全约束。
- */
-
 export type CompatParam =
   | 'stream_options'
   | 'reasoning_effort'
@@ -19,11 +7,8 @@ export type CompatParam =
   | 'max_tokens'
 
 export type CompatDecision = {
-  /** 被拒绝的参数（若能识别） */
   param: CompatParam | null
-  /** 是否应重试 */
   shouldRetry: boolean
-  /** 是否为兼容性错误（而非鉴权/配额/服务端） */
   isCompatibilityError: boolean
 }
 
@@ -99,7 +84,6 @@ export const classifyCompatibilityError = (input: CompatErrorInput): CompatDecis
   return { param, shouldRetry: true, isCompatibilityError: true }
 }
 
-/** 从请求体中移除指定可选参数（返回新对象，不修改原对象） */
 export const stripCompatParam = (
   body: Record<string, unknown>,
   param: CompatParam
@@ -128,7 +112,6 @@ export const stripCompatParam = (
   return next
 }
 
-/** 有界兼容性重试追踪器 */
 export class CompatRetryTracker {
   private attempted = new Set<CompatParam>()
   constructor(private readonly maxAttempts: number = 3) {}

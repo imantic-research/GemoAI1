@@ -1,10 +1,4 @@
 {
-  // Gemo AI — single-origin deployment on Cloudflare Workers.
-  // SPA assets (dist/) served by Workers Static Assets; /v1/* always hits the
-  // Worker (auth + MiMo proxy + D1 quota + Composio + feature flags + Browser Run).
-  // Secrets MIMO_API_KEY (graceful-degradation upstream), OPENROUTER_API_KEY
-  // (v1.48.7 — live upstream for Gemo Free / Super Gemo), COMPOSIO_API_KEY,
-  // BROWSER_RUN_API_TOKEN and ADMIN_TOKEN stay as Worker secrets (never here).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gemo-ai",
   "build": {
@@ -23,11 +17,6 @@
     // would answer with the SPA shell before the Worker ever runs.
     "run_worker_first": ["/v1/*", "/healthz", "/version"]
   },
-  // v1.52.1 — Workers AI is OPTIONAL: the Worker activates the binding when it is
-  // present (Gemo Lite + built-in image generation) and answers an honest 503 when
-  // it is not. It is commented out because Freebuff Sites does not provide a
-  // Workers AI binding and refuses to publish a Worker that declares one. Uncomment
-  // on a deployment that has Workers AI enabled.
   "d1_databases": [
     {
       "binding": "DB",
@@ -40,7 +29,6 @@
     "FIREBASE_PROJECT_ID": "gemo-e647e",
     "MIMO_BASE_URL": "https://token-plan-sgp.xiaomimimo.com/v1",
     "DAILY_TOKEN_LIMIT": "1000000",
-    // v1.48.5 — Browser Run proxy target account (REST API path segment).
     "CF_ACCOUNT_ID": "6778bba84f19a93209f036fc9d7c5baf"
   }
 }

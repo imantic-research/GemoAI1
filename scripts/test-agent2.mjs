@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — autonomous agent（الوكيل المستقل）单元测试：
- * background（طابور المهام الخلفية: سقف تزامن 2 + ميزانية خطوات + جدار زمني +
- * إلغاء بروتوكولي + استئناف برمز نقطة تفتيش）· hierarchy（عمق 2 مضبوط: قائمة
- * الطبقة الثانية المقصوصة + الميزانية الموروثة + منع العمق الثالث）· planCore
- * revisePlanSteps（إعادة تخطيط جزئي بعد الفشل — المنجز لا يُمس والحد 5).
- * 运行：node scripts/test-agent2.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
@@ -90,10 +82,6 @@ const check = (name, ok, detail = '') => {
   const plan = pc.parseStructuredPlan(JSON.stringify({ goal: 'بناء الميزة', steps: [{ title: 'تحليل الملفات' }, { title: 'كتابة الكود' }, { title: 'اختبار النتيجة' }] }))
   check('هرمية: خطة صالحة ثلاث خطوات للرسم', plan !== null && plan.steps.length === 3)
 
-  // v1.24.0 (إصلاح اختبار عتیق): decideDelegation أُزيل في v1.23.0 لصالح السجل
-  // الحقيقي (beginDelegation/settleDelegation) — الاختبار كان ما زال يستدعي الدالة
-  // القديمة (baseline test:all أحمر). الآن نفس العقود تُختبر على القرار الفعلي:
-  // عمق ≤ 2، ميزانية = min(8, نصف المتبقي)، أوراق ≤ 8 على مستوى الجلسة.
   hz.resetDelegationLedger('sess-a2')
   const rootDelegation = hz.beginDelegation('sess-a2', { role: 'researcher', parentDepth: 0, parentRemainingSteps: 40 })
   check('هرمية: تفويض من الجذر مسموح والميزانية مقصوصة عند 8', rootDelegation.ok && rootDelegation.budget === 8 && rootDelegation.depth === 1 && rootDelegation.tools.length >= 10)
@@ -128,8 +116,6 @@ const check = (name, ok, detail = '') => {
   }
   check('هرمية: الورقة التاسعة فوق السقف (8) مرفوضة leaf_limit', leafVerdict.ok === false && leafVerdict.reason === 'leaf_limit')
 
-  // v1.24.0: نص القاعدة تغيّر في v1.23.0 — العقد الآن «max 8 concurrent session-wide»
-  // (MAX_LEAF_TASKS) و«depth 2 — no file writes»، والنص يطابق الواجهة التنفيذية حرفيًا.
   check(
     'هرمية: قاعدة البرومبت تصف العمق والسقف والميزانية',
     hz.HIERARCHY_PROMPT_RULE.includes('depth 2') && hz.HIERARCHY_PROMPT_RULE.includes('max 8 concurrent session-wide') && hz.HIERARCHY_PROMPT_RULE.includes('half its remaining budget')

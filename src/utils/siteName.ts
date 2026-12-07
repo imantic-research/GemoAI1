@@ -1,10 +1,3 @@
-/**
- * v1.46.0 · Site Identity（用户规格 «لازم تضهر فقط ايقون موقع و اسمه مش لينك»）：
- * من رابط خام إلى هوية موقع مقروءة — اسم ودّي (Firebase Console / GitHub / YouTube…)
- * + أيقونة favicon. الوظائف نقية (Node قابلة للاختبار) بلا أي شبكة هنا؛
- * جلب الأيقونة يحدث في الطبقة المرئية (SiteChip) عبر FallbackImage.
- */
-
 const FAVICON_ENDPOINT = 'https://www.google.com/s2/favicons?sz=64&domain='
 
 /** خريطة مضيفات معروفة → اسم عرض ودّي (الأدق يغلب العام؛ المطابقة على المضيف كاملاً ثم اللاحقة) */
@@ -54,10 +47,6 @@ const prettifyDomain = (brand: string): string =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ')
 
-/**
- * اسم الموقع من رابط: خريطة المضيفين المعروفين أولاً، ثم اسم العلامة (SLD)
- * منسّق. لا يرمي — رابط غير قابل للتحليل يعيد نص الإدخال مقصوصاً.
- */
 export const siteNameFromUrl = (raw: string): string => {
   const text = (raw ?? '').trim()
   let host = ''

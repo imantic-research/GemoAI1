@@ -1,14 +1,3 @@
-/**
- * Streaming Observability（v1.18.4 · PHASE C · Streaming Reliability）:
- * قياسات حقيقية لدورة البث كاملة — TTFB/TTFT/بين الرموز/الإجمالي/الشبكة/
- * تسليم الأدوات/زمن الإلغاء/معدل الأخطاء/عدد المحاولات/الاستخدام النهائي.
- *
- * حدود الأمان:
- * - لا محتوى نصّي يُخزّن (لا نص المستخدم ولا أسماء ملفاته) — عدّادات وأزمنة فقط؛
- * - نافذة محدودة (آخر 200 حدث) — لا نموّ غير محدود؛
- * - صفر اعتماديات، لا يبطّئ المحرك (تحديث O(1) لكل حدث).
- */
-
 export type StreamingPhase =
   | 'request_built'
   | 'request_sent'
@@ -160,7 +149,6 @@ export class StreamingTracker {
   }
 }
 
-
 const WINDOW = 200
 const recentMetrics: StreamMetrics[] = []
 
@@ -216,7 +204,6 @@ export const resetStreamingMetricsWindow = (): void => {
   recentMetrics.length = 0
 }
 
-
 export type RetryDecisionReason =
   | 'no-content-yet' // آمن: لم يظهر أي output بعد — يمكن إعادة المحاولة كاملة
   | 'content-received' // خطر تكرار النص — لا إعادة كاملة (Continue فقط يدويًا)
@@ -224,12 +211,6 @@ export type RetryDecisionReason =
   | 'aborted' // المستخدم أوقف — لا شيء يُعاد تلقائيًا
   | 'non-retryable' // خطأ غير قابل للاستعادة (quota/auth/400 دائم)
 
-/**
- * سياسة إعادة المحاولة الموحّدة (v1.18.4 · PHASE C):
- * - POST streaming ليس قابلًا للاستئناف من موضع يقطع أجزاء — إعادة كاملة فقط قبل ظهور أي output؛
- * - أداة نُفذت بأثر جانبي لا تُكرر إلا عبر Checkpoint/Idempotency key؛
- * - النص المستلم سابقًا يظل محفوظًا عند الفشل (أبدًا لا يُحذف) — الإعادة يدوية Continue.
- */
 export const evaluateRetrySafety = (state: {
   receivedContent: boolean
   aborted: boolean
@@ -251,11 +232,6 @@ export const evaluateRetrySafety = (state: {
   return { allow: true, mode: 'full-retry', reason: 'no-content-yet' }
 }
 
-
-/**
- * تحقق جودة الإلغاء: بعد noteCancellationRequested، أي أحداث تصل متأخرة
- * يجب ألا تعدّل رسالة منتهية. يُستخدم في الاختبارات (Assertion) والتشخيص.
- */
 export const cancellationAudit = (metrics: StreamMetrics): { clean: boolean; latencyMs: number | null } => ({
   clean: metrics.outcome === 'cancelled' && (metrics.cancellationLatencyMs !== null ? metrics.cancellationLatencyMs >= 0 : true),
   latencyMs: metrics.cancellationLatencyMs,

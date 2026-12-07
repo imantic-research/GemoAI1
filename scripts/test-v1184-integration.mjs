@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4 — Stage 6 · Unified Permissions & Observability Gate:
- *   S1  أدوات التنفيذ لا تظهر في READONLY_TOOLS أبدًا (تدقيق ثابت)؛
- *       Read Only يرفض remote_terminal/python/node/git عبر resolver الموحّد؛
- *       Standard مع deny يرفض؛ Full لا يرفع deny أبدًا؛
- *   S2  التشخيص الموحّد: أزمنة/عدّادات فقط — لا مفاتيح ولا محتوى؛
- *       أحداث التنفيذ (local/remote) + صحة البث + أسوأ الأدوات؛
- *   S3  استرجاع الذاكرة بعزل الجلسات (options.sessionId) — working layer لا يعبر؛
- *   S4  مخطط البيانات: AssistantMessage بلا requestSnapshot (بيانات 1.18.3)
- *       يُقرأ كما هو — deriveSnapshot بلا انفجار؛ Checkpoint القديم كذلك.
- * Run: node scripts/test-v1184-integration.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {
@@ -47,8 +35,6 @@ console.log('\n── S1. الصلاحيات الموحّدة على أدوات 
   perms.setPermissionMode('standard')
   const denied = perms.resolvePermission('remote_terminal', { enabled: true, permission: 'deny' })
   check('S1: Standard مع deny يرفض', denied.action === 'block')
-  // Full: الأرضية الصلبة (v1.25.0) تبقي أنظمة التنفيذ البعيدة موافقةً حتى مع
-  // allow (نظام خارجي) — وdeny يظل مرفوضًا (الحاجز الصلب لا يسقط)
   perms.setPermissionMode('full')
   const fullDenied = perms.resolvePermission('remote_terminal', { enabled: true, permission: 'deny' })
   check('S1: Full لا يرفع deny أبدًا', fullDenied.action === 'block')
@@ -106,9 +92,6 @@ console.log('\n── S3. عزل الجلسات في استرجاع الذاكر
 
 console.log('\n── S4. مخطط البيانات القديم (توافق 1.18.3) ──')
 {
-  // رسالة قديمة بلا requestSnapshot → derive بلا انفجار
-  // (v1.44.0:Intern AI تُوقفت كمزوّد مدمج — الموديل المسجّل الدائم هو gemo-max لدى Gemo Cloud؛
-  //  العقد نفسه: موديل مسجّل → مالك موجود legacy=false — سلوك صحيح)
   const derived = snapshotModule.deriveSnapshotFromMessage({ model: 'gemo-max', thinking: true, createdAt: 1000 })
   check('S4: رسالة 1.18.3 بموديل مسجّل → مالك يملك التفسير', derived.snapshot.modelId === 'gemo-max' && derived.legacy === false)
   const unknownDerived = snapshotModule.deriveSnapshotFromMessage({ model: 'legacy-unknown-model', thinking: false, createdAt: 999 })

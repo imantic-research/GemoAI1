@@ -1,12 +1,3 @@
-/**
- * Gemo unit tests (items 60–62).
- *
- * Run: npm run test:unit   (node --test tests/)
- *
- * These cover the pure decision points that used to be verified only by a
- * hand-written per-release script: CORS resolution, the burst limiter, JSON
- * repair and the token estimator. No network, no browser, no keys.
- */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadUnit } from './unit-build.mjs'
@@ -114,8 +105,6 @@ test('tokenEstimate: grows with text and is denser for CJK', () => {
   assert.ok(cjk >= latin)
 })
 
-// ---------- v1.53.0: one engine — the request decides chat or agent ----------
-
 const engine = await loadUnit('src/services/chat/engineRouting')
 
 test('engine: a plain question stays a conversation', () => {
@@ -140,9 +129,6 @@ test('engine: session pin and explicit override win over the classifier', () => 
   assert.equal(engine.resolveEngineForTurn('agent', 'chat', 'build a page'), 'chat')
   // typed @agent is a user action, not a guess
   assert.equal(engine.resolveEngineForTurn('auto', 'auto', '@agent رتب الملفات'), 'agent')
-  // v1.57.3 root fix («بالرغم أني اخترت وضع الشات استخدم حركة الأجينت»): a session
-  // the user pinned to Chat stays Chat — the pill and the engine obey the same
-  // choice. The classifier decides only for 'auto'/unset sessions.
   assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'create index.html'), 'chat')
   assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'build me a landing page website'), 'chat')
   // …but a typed @agent command still wins over the pinned Chat session
@@ -151,7 +137,6 @@ test('engine: session pin and explicit override win over the classifier', () => 
   assert.equal(engine.resolveEngineForTurn('auto', 'auto', 'what is a monad?'), 'chat')
 })
 
-// ---------- v1.58.0: fence formats D/E/F — production leak root fix ----------
 const textToolCall = await loadUnit('src/services/agent/textToolCall')
 
 test('fence D: ```write_file with path/content becomes a real call and leaves the visible text', () => {
@@ -468,13 +453,11 @@ test('capabilityCache: secrets not persisted (only entries)', () => {
   assert.ok(!raw.includes('Authorization'))
 })
 
-// ---------- v0.6.0 (Issue 1 root fix): sanitizeTrailForResume pairing contract ----------
 const compact = await loadUnit('src/services/agent/contextCompact')
 
 test('sanitizeTrailForResume: orphan tool result (assistant dropped) is removed', () => {
   const trail = [
     { role: 'user', content: 'hi' },
-    //孤儿 tool 结果：前面没有携带 tool_calls 的 assistant —— 严格服务商 400 的根源
     { role: 'tool', tool_call_id: 'orphan_1', content: 'stale result' },
     { role: 'assistant', content: 'final answer' },
   ]
@@ -492,7 +475,6 @@ test('sanitizeTrailForResume: missing tool result is filled with a placeholder',
       content: null,
       tool_calls: [{ id: 'call_a', type: 'function', function: { name: 'web_search', arguments: '{}' } }],
     },
-    // call_a 的结果在 compact/trim/cancel 竞态中丢失 —— 必须占位补齐而非悬空
   ]
   const safe = compact.sanitizeTrailForResume(trail)
   const assistant = safe.find((m) => m.role === 'assistant')
@@ -525,7 +507,6 @@ test('sanitizeTrailForResume: complete pairs pass through unchanged (order + ids
   )
 })
 
-// ---------- v0.6.0 (Issue 3 root fix): artifact intent drives chat write tools ----------
 const toolContract = await loadUnit('src/services/agent/toolContract')
 
 test('artifactIntent: "create a 3D ocean scene" is an artifact request (user-reported case)', () => {

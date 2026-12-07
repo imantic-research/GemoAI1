@@ -12,13 +12,8 @@ export type MenuOption = {
   onSelect: () => void
 }
 
-/** 出场动画时长（ms）：与 menu-pop-out 一致 */
 const MENU_EXIT_MS = 120
 
-/** 点击触发，向下展开；点外部或 Esc 关闭。
- *  v1.6.0 a11y：menuitem 用真按钮（可 Tab 聚焦 / Enter·Space 激活），
- *  菜单打开时焦点进入首项，↑↓ 循环，Esc 关闭后焦点回触发器 ——
- *  旧实现 role="menuitem" 挂在无 tabindex 的 div 上：键盘完全不可达。 */
 export const Menu = ({
   options,
   children,

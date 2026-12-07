@@ -21,7 +21,6 @@ import { isPluginEnabled, useIntegrations } from '../../services/integrations/st
 import { openArtifact, openLiveArtifact, settleLiveArtifact, type ArtifactKind } from '../artifacts/artifactsPanelState.js'
 import styles from './CodeBlock.module.css'
 
-/** 可在 Artifacts 面板实时预览的语言 */
 const previewKind = (infostring: string): ArtifactKind | null => {
   const lang = infostring.trim().toLowerCase()
   if (lang === 'html' || lang === 'htm') {
@@ -63,7 +62,6 @@ const previewKind = (infostring: string): ArtifactKind | null => {
   return null
 }
 
-/** ```diff 专属渲染：不再走 Prism 着色 —— 逐行符号解析（+ 新增 / − 删除 / @@ 变更域） */
 const isDiffBlock = (infostring: string) => /^diff\b/i.test(infostring.trim())
 
 type DiffLineKind = 'add' | 'del' | 'meta' | 'ctx'
@@ -98,7 +96,6 @@ const diffStats = (code: string): { added: number; removed: number } => {
   return { added, removed }
 }
 
-/** Diff 视图：符号槽（+/−）+ 行背景（与 Artifacts 面板的 diff 同语言） */
 const DiffView = ({ code }: { code: string }) => {
   const lines = useMemo(() => code.split('\n'), [code])
   return (
@@ -120,14 +117,6 @@ const DiffView = ({ code }: { code: string }) => {
   )
 }
 
-
-
-
-/**
- * 代码块（v1.58.0 ChatGPT-2026 语义）：圆角 muted 面 + 头部（文件名/语言 +
- * **Run + Copy** 两枚动作）+ Prism 着色正文，长行横向滚动（LTR 盒 —— RTL 页面
- * 也不得从右端截断）；语言包按需加载；Mermaid 插件关闭时按普通代码展示。
- */
 export const CodeBlock = memo(function CodeBlock({
   code,
   infostring,
@@ -240,7 +229,7 @@ export const CodeBlock = memo(function CodeBlock({
             ) : null}
           </CodeBlockTitle>
         )}
-        {/* v1.58.0：Run + Copy 两枚 —— 下载/换行/AI编辑从根部移除（用户命令） */}
+        {}
         <CodeBlockActions>
           {kind && artifactsEnabled ? (
             <Button

@@ -1,33 +1,3 @@
-/**
- * v1.46.0 · Deck Runtime（用户命令 «جيب مكتبات تصميم دعم عمل Create a slide deck
- * او pdf … في preview، مسار عمل موحد» — 根修统一路径）：
- *
- * 模型按 GEMO_RENDER_CAPABILITY 契约产出单文件 HTML 幻灯片（每个 slide 是
- * <section class="slide">）。本运行时**注入**到既有预览路径（Artifacts canvas
- * 的 srcdoc 组装 —— 不新增任何面板/系统）：幻灯片自动获得
- *   - 方向键 / 点击翻页 / 触屏滑动（RTL 感知）；
- *   - 底部圆点导航 + 右下页码（3 / 12）；
- *   - 全屏按钮 + 打印导出 PDF（@media print：一页一张，1280×720 缩放）；
- *   - 深浅主题自动适配（prefers-color-scheme）。
- *
- * v1.48.0（用户命令 «ادعم مكتبات تبع slides»）—— 幻灯片库支持（同一运行时、
- * 零新系统）：
- *   - 原生 .slide 分节（默认，离线必成）；
- *   - reveal.js 结构（.reveal > .slides > section / .slides > section）；
- *   - swiper 结构（.swiper-slide）—— 三种标记同享导航/全屏/打印（适配层在
- *     运行时内部归一化，不改动文档 DOM 结构）；
- *   - 显式链接 CDN 幻灯片库（reveal.js / impress.js / swiper …）的 deck：
- *     运行时只注入打印分页 CSS，导航交给库本身 —— 绝不与库打架。
- *
- * 设计铁律：模型自己的样式优先 —— 注入的样式只做布局基座（.slide 可见性/
- * 打印分页），绝不覆盖用户配色；无 slide 迹象的 HTML 一字节不动。
- */
-
-/** HTML 是否是幻灯片（≥2 张幻灯片才值得启用运行时；1 张就是普通页面）。
- *  v1.48.0：reveal.js / swiper 结构同样识别（库适配的门槛）。
- *  v1.49.0（P5 — 误伤白页根修）：类名匹配从「包含 slide 子串」收紧为「精确
- *  class token」—— 旧正则把 slideshow / slide-in / slides-wrapper 等动画类
- *  全部当成幻灯片 → 注入 .slide{display:none} 把普通页面整页藏成黑/白屏。 */
 const DECK_SLIDE_TOKENS = new Set(['slide', 'swiper-slide'])
 
 export const hasSlides = (code: string): boolean => {
@@ -58,15 +28,10 @@ export const hasSlides = (code: string): boolean => {
   return swiperCount >= 2
 }
 
-/**
- * v1.48.0：deck 是否显式挂载了外部幻灯片库（CDN script）——
- * 命中时运行时让位：只注入打印分页 CSS，导航归库管。
- */
 const EXTERNAL_DECK_LIB = /<script[^>]+src\s*=\s*["'][^"']*(reveal|impress|swiper|shower|slidev|deck\.js)[^"']*["']/i
 
 const hasExternalDeckLib = (code: string): boolean => EXTERNAL_DECK_LIB.test(code)
 
-/** 打印分页 CSS（库 deck 也注入 —— Print-to-PDF 与运行时无关，恒可用） */
 const DECK_PRINT_CSS = `
 /* Gemo Deck Runtime print base (injected) */
 @media print {
@@ -173,8 +138,6 @@ const DECK_SCRIPT = `
 })();
 `
 
-/** 给含幻灯片的 HTML 注入 Gemo Deck Runtime；其它 HTML 原样返回。
- *  v1.48.0：显式挂了 CDN 幻灯片库的 deck —— 只注入打印 CSS，导航归库。 */
 export const injectDeckRuntime = (code: string): string => {
   if (!hasSlides(code)) {
     return code

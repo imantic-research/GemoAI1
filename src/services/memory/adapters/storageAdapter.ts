@@ -1,15 +1,3 @@
-/**
- * Memory Storage Adapters（v1.18.0 · تجريد تخزين الذاكرة فوقية）:
- * واجهة موحدة MemoryStorageAdapter بثلاثة تنفيذات — LocalStorageAdapter (المسار
- * القائم gemocode:memory-bank، متوافق بايت ببايت مع store.ts للترحيل العكسي)،
- * InMemoryAdapter (الاختبارات)، IdbMemoryAdapter (المسار الجديد فوق IndexedDB عبر
- * idb — يستورد ديناميكيًا لأن idb واجهة متصفح).
- *
- * عقد التوافق الصارم (المحمي 2 في البرومبت): الحاكمية القائمة (pinned / newer-wins /
- * decay / السقف) تبقى في store.ts حصرًا — المحولات لا تعرف شيئًا عنها؛ هي نقل أعمى
- * متسلسل للإدخالات بنفس تنسيق JSON القائم، والترحيل يقرأ القديم ويكتب الجديد دون فقد.
- */
-
 export type StoredMemoryEntry = {
   id: string
   content: string
@@ -29,7 +17,6 @@ export type StoredMemoryEntry = {
 }
 
 export type MemoryBankSnapshot = {
-  /** صيغة البنك: 'v1.17-localstorage' | 'v1.18-idb' — للترحيل والتشخيص */
   format: string
   entries: StoredMemoryEntry[]
 }
@@ -62,10 +49,6 @@ export const createInMemoryAdapter = (): MemoryStorageAdapter => {
   }
 }
 
-/**
- * المحول المحلي القائم: يقرأ ويكتب 'gemocode:memory-bank' بنفس صيغة store.ts
- * (مصفوفة إدخالات JSON). المسار التراجعي الكامل — صفر تغيير في الشكل.
- */
 export const createLocalStorageAdapter = (storage: Pick<Storage, 'getItem' | 'setItem'> = globalThis.localStorage): MemoryStorageAdapter => ({
   id: 'localstorage-legacy',
   load: async () => {
@@ -94,10 +77,6 @@ export type IdbLike = {
   put: (store: string, value: unknown, key?: string) => Promise<unknown>
 }
 
-/**
- * محول IndexedDB: مخزن memoryEntries داخل قاعدة chat-demo القائمة (ترقية مخطط
- * من الإصدار 11 إلى 12 تُدار في db.ts عند التوصيل) — هنا التعامل الخام مع المخزن.
- */
 export const createIdbAdapter = (db: IdbLike): MemoryStorageAdapter => ({
   id: 'idb-v1.18',
   load: async () => {
@@ -120,13 +99,6 @@ export const createIdbAdapter = (db: IdbLike): MemoryStorageAdapter => ({
   },
 })
 
-/**
- * دمج بنكين بالمعرّف فقط (v1.18.0 · نقل أعمى بلا حاكمية): يُستخدم عند الترطيب —
- * وصل بنك الأساس (IndexedDB) بينما كتبت المرآة المتزامنة إدخالات قبل اكتماله.
- * قاعدة الدمج المحايدة: التصادم بالمعرّف → الأحدث (lastUsedAt) فوزًا، الأساس يفوز
- * بالتساوي، والمثبت (pinned) يفوز دائمًا على غير المثبت من الطرفين. النتيجة
- * مرتبة بالأحدث استخدامًا. لا تعرف شيئًا عن السقف أو التلاشي — حاكمية store.ts.
- */
 export const mergeBankEntries = <T extends { id: string; lastUsedAt?: number; pinned?: boolean }>(
   primary: readonly T[],
   shadow: readonly T[]
@@ -154,10 +126,6 @@ export const mergeBankEntries = <T extends { id: string; lastUsedAt?: number; pi
   return [...byId.values()].sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0)) as T[]
 }
 
-/**
- * الترحيل الآلي: يقرأ المصدر، وإن وُجد بنك قديم ينقله للمقصد ثم يكتب المصدر أيضًا
- * (المصدر يبقى مقروءًا للتراجع). يعيد عدد الإدخالات المنقولة — 0 يعني لا شيء للنقل.
- */
 export const migrateBank = async (
   from: MemoryStorageAdapter,
   to: MemoryStorageAdapter

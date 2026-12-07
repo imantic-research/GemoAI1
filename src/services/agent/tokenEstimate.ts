@@ -1,27 +1,3 @@
-/**
- * Unified Multilingual Token Estimator（v1.1.0 Adaptive Context Engine）
- *
- * 根因修复：旧估算器把所有字符按 /3 或 /4 计 —— 阿拉伯语与中日韩在现代 BPE
- * 分词器下每字符消耗约 2–3 倍 token，导致预算低估 2–3 倍：
- *  - 上下文裁剪窗口算错（长会话 400）
- *  - trail 压缩触发过晚（垃圾输出堆积）
- *
- * 本模块是全应用唯一的 token 估算口径（chat 预算 / agent trail 压缩全部走这里；
- * v1.15.0：ContextMeter 已按用户命令从输入框移除）：
- *  - ASCII      ≈ 4 chars/token（代码、英文）
- *  - 阿拉伯语系  ≈ 0.45 token/char（2.2 chars/token，现代分词器实测区间）
- *  - 中日韩      ≈ 0.9 token/char（CJK 基本一字一 token）
- *  - 其他非 ASCII ≈ 0.6 token/char（西里尔 / 希腊 / 符号等保守值）
- * 宁可略高估（预算更早收缩、压缩更早触发），绝不低估。
- *
- * v1.1.0 密度感知（根因修复「token estimation 不专业」）：
- * JSON / 代码的标点与结构字符密度远高于自然语言 —— 实测 JSON schema 约
- * 2.8–3.2 chars/token，旧口径 /4 系统性低估工具 schema 与 tool_call 参数
- * 最多 25%。dense 通道（/3）专用于：工具 schema 序列化、tool_call 参数、
- * 围栏代码块等结构化文本；自然语言仍走 /4。
- */
-
-/** 单段文本的 token 估算（纯函数，零依赖）；dense=true 按结构化文本（JSON/代码）密度计 */
 export const estimateTextTokens = (text: string, options?: { dense?: boolean }): number => {
   if (!text) {
     return 0
@@ -73,15 +49,13 @@ export const estimateTextTokens = (text: string, options?: { dense?: boolean }):
   return Math.ceil(asciiTokens + arabic * 0.45 + cjk * 0.9 + other * 0.6)
 }
 
-/** OpenAI 兼容消息数组的 token 估算（字符串内容 + tool_calls 参数 + 多模态零件）
- *  v1.1.0：tool_call 参数是 JSON —— 走 dense 通道（旧 /4 口径低估最多 25%） */
 export const estimateMessageTokens = (
   message: {
     content?: unknown
     tool_calls?: { function: { arguments: string } }[] | null
   }
 ): number => {
-  let total = 8 // 每条消息的角色 / 格式开销
+  let total = 8
   const content = message.content
   if (typeof content === 'string') {
     total += estimateTextTokens(content)
@@ -102,7 +76,6 @@ export const estimateMessageTokens = (
   return total
 }
 
-/** 消息列表总 token（用于上下文预算与 trail 压缩） */
 export const estimateMessagesTokens = (
   messages: { content?: unknown; tool_calls?: { function: { arguments: string } }[] | null }[]
 ): number => {
@@ -113,9 +86,6 @@ export const estimateMessagesTokens = (
   return total
 }
 
-/** 工具声明集（OpenAI function schema 数组）的序列化 token 估算
- *  v1.1.0：name / parameters 是 JSON（dense 口径），description 是自然语言（/4）——
- *  旧 /4 全量口径对 schema 系统性低估 ~25%，预算完整性被破。 */
 export const estimateToolSpecsTokens = (
   tools: { function?: { name?: string; description?: string; parameters?: unknown } }[]
 ): number => {
@@ -126,7 +96,7 @@ export const estimateToolSpecsTokens = (
     if (!fn) {
       continue
     }
-    denseChars += (fn.name?.length ?? 0) + JSON.stringify(fn.parameters ?? {}).length + 48 // schema 骨架
+    denseChars += (fn.name?.length ?? 0) + JSON.stringify(fn.parameters ?? {}).length + 48
     proseChars += fn.description?.length ?? 0
   }
   const structural = Math.ceil(denseChars * 0.45)

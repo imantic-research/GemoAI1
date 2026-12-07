@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4 — PHASE B · Provider Intelligence Gate:
- *   B1  سجل القدرات الثلاثي: supported/unsupported/unknown — لا تحويل unknown
- *       إلى supported بمجرد الاسم؛
- *   B2  اللهجات (Dialects): DeepSeek thinking on/off؛ OpenAI-compatible
- *       reasoning_effort؛ مزوّد مجهول → صفر معاملات (محافظ)؛
- *   B3  اكتشاف الموديلات: تمييز فشل الشبكة/المصادقة/غير مدعوم/طلب خاطئ؛
- *       usable مقابل display-only؛ القائمة اليدوية لا تُستبدل؛
- *   B4  التشخيص: لا يعلن مزوّدًا سليمًا لمجرد نجاح HTTP — يفحص فعليًا
- *       اكتشاف/توفر/تسجيل الموديل الافتراضي؛
- *   B5  مصفوفة التوافق: God's-eye على dialects المزوّدين الحقيقيين في
- *       المشروع (openai/deepseek) + fixtures SSE لكل لهجة.
- * Run: node scripts/test-v1184-providers.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {
@@ -35,7 +21,6 @@ const check = (name, ok, detail = '') => {
 
 console.log('\n── B1. سجل القدرات الثلاثي (مثلث الحقيقة) ──')
 {
-  // glm-5.3: مصفوفة مجربة → supported مع الجهود الأربعة
   const glm = reg.getModelCapabilities(
     { id: 'p1', kind: 'openai' },
     { id: 'glm-5.3', outputModalities: ['text'], inputModalities: ['text'] }

@@ -1,31 +1,8 @@
-/**
- * Independent Verification Layer（v1.20.1 · 用户规格 3/4 —— 与模型无关的确定性验证）：
- *
- * 规格要求（4 · Independent Verification Layer）：
- *   实现不依赖模型或服务商的确定性验证 —— 文件系统检查、工具执行结果、工件检查、
- *   任务特定断言。缺失 Judge（qualityGate 的模型评审开关）绝不意味着缺失交付验证。
- *
- * 设计边界（诚实优先）：
- * - 本模块是纯函数层：所有事实（磁盘读回字节、工具结果、交付块内容）由调用方
- *   显式传入 —— 它不猜测、不访问全局、不依赖任何模型输出作为「通过」依据；
- * - 每条检查都是确定性断言（存在 / 非空 / 大小合理 / 名称匹配 / 扩展名一致），
- *   结果只有 ok / !ok，绝无「模型自己说成功」；
- * - 验证独立于 Judge：runJudge（qualityGate）关掉或失败时，本层照常给出结论 ——
- *   「Missing Judge support must never mean missing delivery verification」；
- * - 检查失败的真实细节回传给调用方（引擎喂给模型纠偏 / 完成行如实标注）。
- */
-
-/** 交付工件的验证输入（调用方从工作区读回 + 交付块内容汇总） */
 export type ArtifactVerificationEntry = {
-  /** 文件名（write_file 的 path 末段或交付块名） */
   name: string
-  /** 交付块/工具参数里声明的内容（模型声称写入的） */
   declaredContent: string | null
-  /** 工作区读回：文件是否存在 */
   existsOnDisk: boolean
-  /** 工作区读回：磁盘字节数（不存在时 0） */
   bytesOnDisk: number
-  /** 工作区读回：磁盘内容前缀（存在时读回的文本，用于内容一致性；可空） */
   diskPreview: string | null
 }
 
@@ -38,13 +15,10 @@ export type ArtifactVerificationCheck = {
 export type ArtifactVerificationReport = {
   ok: boolean
   checks: ArtifactVerificationCheck[]
-  /** 未通过检查数（诊断） */
   failed: number
 }
 
-/** 单文件磁盘大小上限（结构合理性 —— 明显异常的巨块多半是误写） */
 const MAX_SANE_BYTES = 8 * 1024 * 1024
-/** 名义内容与磁盘内容一致性预览比较长度 */
 const CONSISTENCY_PREVIEW = 400
 
 const extensionOf = (name: string): string => {
@@ -52,7 +26,6 @@ const extensionOf = (name: string): string => {
   return dot > 0 && dot < name.length - 1 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
-/** 声明内容的语言标签与扩展名一致性（少量常见映射 —— 不一致只是提醒不是失败） */
 const EXT_LANGUAGE_HINTS: Record<string, readonly string[]> = {
   py: ['python'],
   js: ['javascript', 'js'],
@@ -66,12 +39,6 @@ const EXT_LANGUAGE_HINTS: Record<string, readonly string[]> = {
   sh: ['bash', 'shell', 'sh'],
 }
 
-/**
- * 用户请求里点名的具体文件名（task-specific assertion 的目标集）：
- * - 显式扩展名（app.html / report.md）；
- * - 中文「名为 X 的文件」/「X 文件」；阿拉伯语「ملف اسمه X / ملف X」。
- * 返回小写文件名候选列表（可空）。
- */
 export const requestedFileNames = (question: string): string[] => {
   const wanted = new Set<string>()
   for (const match of question.matchAll(
@@ -94,11 +61,6 @@ export const requestedFileNames = (question: string): string[] => {
   return [...wanted]
 }
 
-/**
- * 确定性交付验证（与模型/Judge 无关）：
- * 逐工件跑 6 条断言；报告 ok = 全部通过。任务特定断言（名称匹配）只在用户
- * 点名了具体文件名时启用 —— 没点名就不猜测期望文件名（绝不误伤合法交付）。
- */
 export const verifyArtifactDeliveries = (
   question: string,
   entries: readonly ArtifactVerificationEntry[]
@@ -176,12 +138,6 @@ export const verifyArtifactDeliveries = (
   return { ok: failed === 0, checks, failed }
 }
 
-/**
- * 判定本轮是否是「合法的工具型执行、无需正文」（用户规格 Phase 5B 的区分要求）：
- * 工具时间线（agent 阶段/步骤/研究/计划）或交付块存在 → 合法；纯零内容 → 不合法。
- * 与 reply.hasRenderableContent 同一口径的独立实现（避免循环依赖 —— 本模块只接
- * 收布尔事实），两处由同一测试套件锁定一致性。
- */
 export const isLegitimateToolOnlyExecution = (facts: {
   hasAgentTimeline: boolean
   hasDeliverableBlocks: boolean

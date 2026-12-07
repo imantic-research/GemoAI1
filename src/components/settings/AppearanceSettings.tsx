@@ -35,7 +35,6 @@ import {
 import settingsStyles from './Settings.module.css'
 import styles from './AppearanceSettings.module.css'
 
-/** 卡片预览用的字体栈（与 appearance.ts 保持一致；中文回退交给系统字体） */
 const CN_SANS = "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif"
 
 const PREVIEW_STACKS: Record<FontFamilyChoice, string> = {
@@ -69,14 +68,12 @@ const CODE_FONTS: CodeFontChoice[] = ['mono', 'jetbrains-mono', 'geist-mono']
 
 type FontRole = 'interface' | 'chat' | 'code'
 
-/** Font Size 三档（用户命令 «صغير، متوسط، كبير»）—— 映射基准字号 14/16/18 */
 const FONT_SIZE_STOPS = [
   { value: 14, labelKey: 'fontSizeSmall' as const },
   { value: 16, labelKey: 'fontSizeMedium' as const },
   { value: 18, labelKey: 'fontSizeLarge' as const },
 ]
 
-/** Accent color 受控枚举 + 圆点色值（blue = 默认原生蓝） */
 const ACCENT_SWATCHES: { value: AccentColor; color: string; labelKey: 'accentBlue' | 'accentPurple' | 'accentGreen' | 'accentRed' }[] = [
   { value: 'blue', color: '#3964fe', labelKey: 'accentBlue' },
   { value: 'purple', color: '#8b5cf6', labelKey: 'accentPurple' },
@@ -84,7 +81,6 @@ const ACCENT_SWATCHES: { value: AccentColor; color: string; labelKey: 'accentBlu
   { value: 'red', color: '#ef4444', labelKey: 'accentRed' },
 ]
 
-/** Background style 三选 + 预览小样渐变（与 theme.css 的真实叠层同色系） */
 const BACKGROUND_OPTIONS: { value: BackgroundStyle; labelKey: 'backgroundSolid' | 'backgroundGradient' | 'backgroundGlow' }[] = [
   { value: 'solid', labelKey: 'backgroundSolid' },
   { value: 'gradient', labelKey: 'backgroundGradient' },
@@ -103,7 +99,6 @@ export const AppearanceSettings = () => {
   )
 }
 
-/** 统一的卡片段骨架：图标盒 + 标题（+ 描述）+ 右端控件 */
 const SectionShell = ({
   Icon,
   title,
@@ -132,7 +127,6 @@ const SectionShell = ({
   </div>
 )
 
-/** 主题（v1.45.0 从「外观」迁回「通用」· 用户命令）：浅色 / 深色 / 跟随系统三个选块。 */
 const THEME_OPTIONS: { value: ThemePreference; labelKey: string; Icon: typeof Sun }[] = [
   { value: 'light', labelKey: 'avatarMenuSettingsDialogThemeSelectLightOption', Icon: Sun },
   { value: 'dark', labelKey: 'avatarMenuSettingsDialogThemeSelectDarkOption', Icon: Moon },
@@ -172,9 +166,6 @@ export const Theme = () => {
   )
 }
 
-/** Motion（v1.48.1 用户命令 «خيار Motion مكتوب تحته Animations on بدون تنسيق —
- *  يبدو مكسوراً»）：干净标题行 —— 图标 + 标题 + 小灰描述 + 右端开关对齐；
- *  错位的「Animations on」状态行从根删除（描述行承担同义职责且不换行错位）。 */
 const Motion = () => {
   const t = useTranslate()
   const motion = useSettings((state) => state.motion)
@@ -196,8 +187,6 @@ const Motion = () => {
   )
 }
 
-/** Typography（v1.48.1）：三路字体保持不变 + 新增 Font Size 小/中/大三档
- *  （映射基准字号 14/16/18，滑杆保留精调）+ 预览盒更长、底色更深一档。 */
 const Typography = () => {
   const t = useTranslate()
   const [role, setRole] = useState<FontRole>('interface')
@@ -211,7 +200,6 @@ const Typography = () => {
     value,
     label: t(`fontOption_${value}`),
   }))
-  /** 会话字体多一个「跟随界面字体」选项，用哨兵值区分 */
   type ChatFontChoice = FontFamilyChoice | '__follow__'
   const chatFontOptions: SelectOption<ChatFontChoice>[] = [
     { value: '__follow__', label: t('typographyFollowInterface') },
@@ -338,8 +326,6 @@ const Typography = () => {
   )
 }
 
-/** Interface Density（v1.48.1 新增）：Comfortable / Compact 两档 ——
- *  消息间距即时切换（--gemo-msg-gap 由 appearance.ts 写入 body）。 */
 const Density = () => {
   const t = useTranslate()
   const density = useSettings((state) => state.density)
@@ -372,8 +358,6 @@ const Density = () => {
   )
 }
 
-/** Background（v1.48.1 新增）：Solid / Gradient / Soft glow 三档画布风格 ——
- *  都是同一暗底上的极淡叠层（无 blur 滤镜、不动前景对比度）。 */
 const Background = () => {
   const t = useTranslate()
   const backgroundStyle = useSettings((state) => state.backgroundStyle)
@@ -405,8 +389,6 @@ const Background = () => {
   )
 }
 
-/** Accent color（v1.48.1 新增）：蓝 / 紫 / 绿 / 红 圆点行 —— 主色即时换装
- *  （theme.css 的 body[data-accent] 覆盖层整组替换品牌变量）。 */
 const AccentColor = () => {
   const t = useTranslate()
   const accent = useSettings((state) => state.accent)

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Gemo local authorization server (backend/plugin_server.py) — v1.1.1
-
+Gemo local authorization server (backend/plugin_server.py)
 This is the OAuth component that the Gemo frontend already implements against
 (PluginCenter probes GET /health, opens /oauth/start?app=..., and polls the
 token vault; services/agent/pluginTools.ts posts authenticated calls to
@@ -314,13 +313,11 @@ class OAuthHTTPHandler(BaseHTTPRequestHandler):
     # ---- helpers -------------------------------------------------------
 
     def _cors_headers(self):
-        """v1.6.0（根修）：浏览器跨源可读 —— 浏览器扩展/前端应用跑在任意本地端口，
-        fetch /health 与 /proxy 都属跨源请求；此前无 ACAO，浏览器永远读不到响应，
-        OAuth 金库路径整体不可用（serverProxyAvailable() 恒 false）。
-        本服务只监听 127.0.0.1，且 /proxy 有严格 host 白名单 —— 允许任意本地源
-        不引入新攻击面（远端网站仍无法读取，因其不是本服务可达的源判定 ——
-        ACAO 反射的是请求 Origin；跨源凭据不被允许）。
-        """
+        """Reflect the request Origin so browsers on any local port can read
+        /health and /proxy responses. The service binds 127.0.0.1 only and /proxy
+        enforces a strict host allowlist, so reflecting arbitrary local origins
+        adds no attack surface (remote sites are never a reachable origin and
+        cross-origin credentials are not allowed)."""
         origin = self.headers.get("Origin")
         self.send_header("Access-Control-Allow-Origin", origin or "*")
         self.send_header("Vary", "Origin")
@@ -328,7 +325,7 @@ class OAuthHTTPHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
     def do_OPTIONS(self):
-        """预检：JSON POST /proxy 必经 —— 此前缺失（501），浏览器直接拒绝跨源 POST。"""
+        """CORS preflight for JSON POST /proxy."""
         self.send_response(204)
         self._cors_headers()
         self.send_header("Access-Control-Max-Age", "86400")
@@ -337,8 +334,8 @@ class OAuthHTTPHandler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _escape_html(text):
-        """v1.6.0：反射点 HTML 转义 —— oauth 回调把 provider 的 error 参数原样
-        嵌进 HTML（本地反射 XSS）。数字实体转义尖括号与引号。"""
+        """HTML-escape reflected provider error text before embedding it in the
+        OAuth callback page (local reflected XSS guard)."""
         return (
             str(text)
             .replace("&", "&amp;")
@@ -382,7 +379,6 @@ class OAuthHTTPHandler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         route = parsed.path
         if route == "/health":
-            # v1.6.0：过期 OAuth state 的定期清扫（此前只在 /oauth/start 内机会性清理）
             now_ts = time.time()
             for key in [k for k, v in PENDING.items() if v["expires_at"] < now_ts]:
                 PENDING.pop(key, None)
@@ -455,7 +451,6 @@ class OAuthHTTPHandler(BaseHTTPRequestHandler):
         spec = PROVIDERS[app]
         creds = CLIENTS.get(app) or {}
         if "error" in query:
-            # v1.6.0：provider 回传的 error 文本反射前转义（此前是本地反射 XSS）
             return self._html(200, f"<h1>Authorization declined</h1><p>{self._escape_html(query.get('error', [''])[0])}</p>")
         code = (query.get("code") or [""])[0]
         if not code:
