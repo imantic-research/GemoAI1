@@ -56,7 +56,6 @@ const readErrorResponse = async (
 ): Promise<ApiError> => {
   const text = await response.text().catch(() => '')
   let message = text || fallback
-  // v1.48.4（401 根修）：捕获机器可读的 error.type（Gemo Worker 鉴权拒绝 = auth_session）
   let serverType: string | undefined
   try {
     const body: unknown = JSON.parse(text)
@@ -65,10 +64,7 @@ const readErrorResponse = async (
       serverType = typeof body.error.type === 'string' && body.error.type ? body.error.type : undefined
     }
   } catch {
-    // 非 JSON 响应体直接展示原文
   }
-  // v9.5.1：携带 Retry-After 头（秒数或 HTTP 日期）供限流恢复读取
-  // + JSON 体 / 文本里的 retry_after / retryAfter / retry_after_ms / 文本秒数
   let parsedBody: unknown = null
   try {
     parsedBody = JSON.parse(text)
@@ -91,10 +87,6 @@ export const request = async (url: string, init: RequestInit): Promise<Response>
     if (init.signal?.aborted) {
       throw error
     }
-    // v1.20.1（用户规格 7 · Failed to fetch 精确诊断）：浏览器把 CORS / DNS / TLS /
-    // 连接拒绝 / 断网全部折叠成一个不可辨认的 TypeError("Failed to fetch")。
-    // 这里按环境信号做诚实的二分：明确离线 → offline；其余 → 「请求未到达服务端
-    // （跨域拦截 / DNS / TLS / 连接拒绝）」，绝不笼统报「服务商离线」，绝不泄露 Key。
     throw classifyNetworkFailure(error)
   }
   if (!response.ok) {
@@ -114,7 +106,6 @@ export const classifyNetworkFailure = (error: unknown): ApiError => {
     return error
   }
   if (error instanceof DOMException || (error instanceof Error && error.name === 'AbortError')) {
-    // 主动取消（调用方 signal）—— 由上层按取消语义处理，这里只包装不判性
     return new ApiError('network', error instanceof Error ? error.message : String(error))
   }
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false

@@ -130,11 +130,9 @@ export const bindAuth = (): Promise<void> =>
         },
       )
     } catch {
-      // Firebase غير متاح (شبكة محجوبة مثلاً): التطبيق يعمل بوضع غير مسجّل
       setState({ status: 'signedOut', user: null, token: '' })
       resolve()
     }
-    // شبكة بطيئة جداً: لا نحجب الواجهة أكثر من 6 ثوانٍ
     setTimeout(() => {
       if (!settled) {
         settled = true
@@ -164,7 +162,6 @@ export const ensureFreshToken = async (maxAgeMs = 50 * 60 * 1000): Promise<strin
   const cached = getState().token
   if (cached && tokenAt > 0 && Date.now() - tokenAt < maxAgeMs) return cached
   try {
-    // getIdToken() 自带「过期即换新」的语义 —— 不强制走网络往返
     const token = await user.getIdToken()
     if (token) {
       setState({ token })
@@ -172,7 +169,6 @@ export const ensureFreshToken = async (maxAgeMs = 50 * 60 * 1000): Promise<strin
     }
     return getState().token
   } catch {
-    // 保守回退：强制刷新一次，仍失败则如实交空（由 401 恢复分支接手）
     try {
       const token = await user.getIdToken(true)
       setState({ token })
@@ -354,9 +350,6 @@ const takeoverIdentityFromOtherAccount = async (
     return 'already-used'
   }
   if (owner.uid === current.uid) {
-    // 同一账户 —— 理论上 linkWithPopup 本就该成功；按成功处理并刷新资料
-    // v1.50.0：用 live currentUser 刷新（旧快照可能缺 providerData → UI 显示
-    // 「未链接」的错位对正是从这里开始的）
     syncUserFrom(auth, owner)
     return 'linked'
   }
@@ -371,7 +364,6 @@ const takeoverIdentityFromOtherAccount = async (
   try {
     await current.getIdToken(true)
     await linkWithCredential(current, credential)
-    // v1.50.0：live currentUser 刷新（linkWithCredential 后 current 引用可能陈旧）
     syncUserFrom(auth, null)
     return 'moved'
   } catch (error) {
@@ -420,7 +412,6 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
   const current = auth.currentUser
   const provider = oauthProviderOf(providerId)
   if (!current || !provider) return 'failed'
-  // 陈旧 token 是「弹窗成功却关联失败」的头号根因 —— 先强制刷新一次
   try {
     await current.getIdToken(true)
   } catch {
@@ -428,19 +419,14 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
   }
   try {
     const cred = await linkWithPopup(current, provider)
-    // v1.50.0：用返回的新 User（含新 providerData）+ live currentUser 刷新
     syncUserFrom(auth, cred.user)
     return 'linked'
   } catch (error) {
     const first = linkFailureOf(errorCodeOf(error))
-    // v1.50.0：provider-already-linked = 身份已在本账户上 —— 刷新状态如实返回
-    // 成功（旧行为报「已链接」错误 toast，而 row 还显示未链接 —— 状态错位对）。
     if (first === 'already-linked') {
       syncUserFrom(auth, null)
       return 'linked'
     }
-    // v1.48.4：身份挂在用户另一个 Gemo 账户上 —— 走接管迁移（见 takeover 注释），
-    // 不再把「属于你自己的身份」当成死路报错。
     if (first === 'already-used') {
       const credential = credentialFromError(error)
       if (credential) {
@@ -454,7 +440,6 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
       }
       return first
     }
-    // 服务端拒绝（token 陈旧 / 需要重登）：刷新后自动再试一次 —— 多数立即成功
     try {
       await current.getIdToken(true)
       const retryCred = await linkWithPopup(current, provider)
@@ -463,12 +448,10 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
     } catch (retryError) {
       const code = errorCodeOf(retryError)
       const result = linkFailureOf(code)
-      // v1.50.0：重试路径的 already-linked 同样按成功处理（状态错位修复一致）
       if (result === 'already-linked') {
         syncUserFrom(auth, null)
         return 'linked'
       }
-      // v1.48.4：重试路径同样可能撞上「身份已被另一账户占用」—— 同样接管迁移
       if (result === 'already-used') {
         const credential = credentialFromError(retryError)
         if (credential) {
@@ -496,7 +479,6 @@ export const unlinkProvider = async (providerId: string): Promise<UnlinkResult> 
   if (current.providerData.length <= 1) return 'last-provider'
   try {
     await unlink(current, providerId)
-    // v1.50.0：live currentUser 刷新（与链接路径同一状态真源纪律）
     syncUserFrom(auth, null)
     return 'unlinked'
   } catch (error) {
@@ -542,13 +524,6 @@ export const signOutFromGemo: AuthAction = async () => {
   try {
     await firebaseSignOut(getGemoAuth())
     showToast({ key: 'authSignedOut' })
-    // v1.48.5（用户命令 «لما اخرج من حساب اول يحذف اي بينات بقات في متصفح»）：
-    // 全量本机身份清理 —— 退出即清空浏览器里这个账号留下的所有数据
-    // （Firebase 会话、会话/设置/服务商记录、IndexedDB 数据库、Cache Storage），
-    // 然后整页重载。旧缺陷：firebaseSignOut 只清 Firebase 自己的会话，
-    // chat-demo:* 的会话/身份镜像与 IndexedDB 里的会话数据原样残留 ——
-    // 下一个账号（GitHub 退出 → 新 Gmail 登录）读到旧账号的本地状态就报错。
-    // 现在退出 = 一台干净的浏览器，账号切换从零开始。
     await wipeLocalAccountData()
     window.setTimeout(() => window.location.replace('/'), 350)
   } catch {
@@ -567,7 +542,6 @@ export const signOutFromGemo: AuthAction = async () => {
  * 每一步独立 try/catch —— 单个存储失败绝不阻止其余清理。
  */
 export const wipeLocalAccountData = async (): Promise<void> => {
-  // 1) localStorage —— Gemo 应用键 + Firebase 会话镜像键
   try {
     const doomed: string[] = []
     for (let index = 0; index < localStorage.length; index += 1) {
@@ -586,14 +560,12 @@ export const wipeLocalAccountData = async (): Promise<void> => {
     /* 硬化隐私模式：localStorage 属性访问即抛错 —— 跳过，不阻塞其余清理 */
   }
 
-  // 2) sessionStorage —— 草稿与临时状态
   try {
     sessionStorage.clear()
   } catch {
     /* 同上 */
   }
 
-  // 3) IndexedDB —— 应用数据库 + Firebase 会话库
   if (typeof indexedDB !== 'undefined') {
     const databases = ['chat-demo', 'gemo-preview-server', 'firebaseLocalStorageDb', 'firebaseLocalStorageDb-lock']
     for (const name of databases) {
@@ -605,7 +577,6 @@ export const wipeLocalAccountData = async (): Promise<void> => {
     }
   }
 
-  // 4) Cache Storage —— 预览桥与静态缓存（重载自动重建）
   try {
     if (typeof caches !== 'undefined') {
       const names = await caches.keys()
@@ -655,11 +626,8 @@ export const deleteGemoAccount = async (): Promise<DeleteAccountResult> => {
   if (!current) return 'failed'
   try {
     await deleteUser(current)
-    // 本机镜像清空 —— 头像与名字不残留（设置 store 同源清理）
     setLocalDisplayName(null)
     setLocalAvatar(null)
-    // v1.48.5：删除账号 = 退出登录 —— 全量本机数据一并清空（与退出同一契约），
-    // 删除后重载，浏览器回到出厂态，绝不留下旧账号的任何残余。
     await wipeLocalAccountData()
     window.setTimeout(() => window.location.replace('/'), 350)
     return 'deleted'
@@ -680,8 +648,6 @@ const authErrorKey = async (error: unknown): Promise<TranslationKey> => {
   if (code.includes('weak-password')) return 'authErrWeakPassword'
   if (code.includes('email-already-in-use')) return 'authErrEmailInUse'
   if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'authErrInvalidCredentials'
-  // مزوّد لم يُفعَّل بعد في مشروع Firebase، أو نطاق غير مصرّح: رسالة واضحة
-  // بدل الخطأ العام — والمستخدم يبقى قادراً على الدخول بالبريد.
   if (code.includes('operation-not-allowed') || code.includes('unauthorized-domain') || code.includes('configuration-not-found')) return 'authErrProviderDisabled'
   if (code.includes('too-many-requests')) return 'authErrTooManyRequests'
   if (code.includes('network')) return 'authErrNetwork'

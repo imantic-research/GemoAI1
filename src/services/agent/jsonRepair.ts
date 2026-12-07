@@ -32,13 +32,11 @@ export const repairModelJson = (raw: string): unknown | undefined => {
   for (const [smart, straight] of SMART_QUOTES) {
     text = text.split(smart).join(straight)
   }
-  // 1) المحاولة المباشرة (قد يكون الإصلاح اكتمل بالاقتباسات الذكية فقط)
   try {
     return JSON.parse(text) as unknown
   } catch {
     /* يتابع الإصلاحات البنيوية */
   }
-  // 2) الفوالدات/الأقواس الزائدة قبل نهاية الكائن أو المصفوفة
   const deduped = text
     .replace(/,(\s*[}\]])/g, '$1')
     .replace(/([{[])\s*,/g, '$1')
@@ -47,10 +45,6 @@ export const repairModelJson = (raw: string): unknown | undefined => {
   } catch {
     /* يتابع إلى إصلاح الاقتباسات الداخلية */
   }
-  // 3) الاقتباسات الداخلية غير المرقأة داخل قيم السلاسل:
-  //    نمرّ حرفًا حرفًا؛ داخل سلسلة نصية نمرّ على كل " ونجيب: إغلاق حقيقي
-  //    (ما بعده بعد المسافات واحد من , : ] } أو نهاية النص) أم اقتباس داخلي
-  //    (يُرقَّأ بـ\") — هي نفسها التي تُبقي lang="en" سليمًا داخل القيمة.
   let out = ''
   let inString = false
   let escaped = false
@@ -82,7 +76,6 @@ export const repairModelJson = (raw: string): unknown | undefined => {
           inString = false
           out += char
         } else {
-          // اقتباس داخلي غير مرقأ — نرقأه فيبقى جزءًا من القيمة
           out += '\\"'
         }
         continue

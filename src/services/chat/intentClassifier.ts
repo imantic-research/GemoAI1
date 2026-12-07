@@ -63,8 +63,6 @@ const RULES: DomainRule[] = [
     ],
   },
   {
-    // v1.48.7 — 时效数据双词共现（实时数据词 × 时间词）：普通聊天不开研究也
-    // 能自己联网 —— 一次轻搜索（快）注入来源（准），远比整场研究轻。
     domain: 'web',
     confidence: 0.75,
     patterns: [
@@ -77,24 +75,15 @@ const RULES: DomainRule[] = [
     ],
   },
   {
-    // v1.49.0（用户截图实锤 «Search about chat pgt. New model 2026» → 模型回答
-    // «I'll search…» 后毫无动作 根修）：裸搜索动词层。旧 web 规则要求
-    // «ابحث + الإنترنت» 或 «search + web/online» 共现 —— 用户最常见的说法
-    // （«ابحث عن X» / «Search about X» / «google X»）一条都不命中 → 普通聊天
-    // 不声明 web_search → 模型叙述搜索却无法执行。本层只锚定「明确的搜索动词
-    // + 宾语」，金标集 23 条负样本（纯知识问答，无搜索动词）零命中。
     domain: 'web',
     confidence: 0.7,
     patterns: [
-      // عربي: ابحث/أبحث/ابحثي/دوّر + أي مفعول (بدون شرط كلمة «الإنترنت»)
       /[اأإ]بحث(?:ي|وا|واي)?\s+(?:عن|على|في|مع|فيها|عنه)?\s*\S/u,
       /دور\s+ع(?:ن|لى)\s+\S/u,
       // English: bare search verb + any object
       /\b(?:search|google|look\s?up|find\s+out)\b\s+(?:about|for|on|up)?\s*\S/iu,
-      // 时效产品/版本问句（新模型/新版本/最新发布）
       /\b(?:new|newest|latest|current)\b[^.\n]{0,40}\b(?:models?|versions?|releases?|updates?|chatbots?|phones?|gpt|gemini|claude|llm)\b/iu,
       /أحدث\s+(?:موديل|موديلات|نسخة|إصدار|تحديث)|آخر\s+(?:تحديث|إصدار)/u,
-      // 结果类问句（谁赢了/比分/选举结果）
       /\bwho\s+won\b|\bwhat\s+was\s+the\s+score\b|\bresult\s+of\s+(?:the\s+)?(?:match|game|election|fight)/iu,
       /من\s+فاز|فائز\s+ب|نتيجة\s+(?:المباراة|الانتخابات|التصويت)/u,
     ],

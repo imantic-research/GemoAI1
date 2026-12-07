@@ -1,6 +1,5 @@
 import { ApiError, request } from './client.js'
 import { getActiveProvider, getProviderContext } from '../providers/store.js'
-// v1.20.1：结构化模态分类（MiMo 官方家族 + 通用命名）—— 语音选择器的判定真源
 import { classifyModelModality } from '../providers/modelModality.js'
 import { OPENAI_VOICES, type TtsVoice } from './voices.js'
 import type { Provider } from '../providers/types.js'
@@ -21,7 +20,6 @@ export const TTS_SAMPLE_RATE = 24000
 export const FALLBACK_ASR_MODEL = 'whisper-1'
 export const FALLBACK_TTS_MODEL = 'tts-1'
 
-// ---------- 音频模型自动发现（同一 API Key 的 /models 列表） ----------
 
 export type AudioModels = { asr: string | null; tts: string | null; /** v1.20.1：voice-design 家族模型（如 mimo-v2.5-tts-voicedesign）—— 有则如实上报 */ voiceDesign: string | null }
 
@@ -44,11 +42,6 @@ export const detectAudioModels = (provider: Provider | null): AudioModels => {
       tts = model.id
     }
   }
-  // v1.20.1（用户规格 3 · 语音选择器）：结构化模态分类接管识别 ——
-  // MiMo 官方家族表（mimo-v2.5-tts-voicedesign → voice_design，voiceclone →
-  // voice_cloning，mimo-v2.5-asr → speech-recognition）与通用命名规则统一判定。
-  // 语音合成选择器如实支持 voice-design / voice-cloning 能力标注；
-  // 绝不把图像/文本模型推进语音选择器（跨模态禁令同一铁律）。
   for (const model of provider.models) {
     const profile = classifyModelModality(model)
     if (!tts && profile.outputs.includes('speech-synthesis')) {
@@ -60,7 +53,6 @@ export const detectAudioModels = (provider: Provider | null): AudioModels => {
     if (!voiceDesign && profile.outputs.includes('voice-design')) {
       voiceDesign = model.id
     }
-    // 防御式读取：本地存的旧模型记录可能缺 modalities 字段
     if (!asr && model.inputModalities?.includes('audio')) {
       asr = model.id
     }
@@ -94,14 +86,12 @@ export const getSpeechStatus = () => {
 export const resolveVoice = (voice: TtsVoice): TtsVoice =>
   OPENAI_VOICES.includes(voice) ? voice : 'alloy'
 
-// ---------- 语音识别（ASR） ----------
 
 /** 语音识别：audio 为 WAV（单声道 16-bit PCM），时长不超过 120 秒、大小不超过 8 MiB。
  *  v1.48.0：可选 language 提示（'ar' / 'en' / 'zh'）—— 录音面板的语言徽章随行，
  *  阿拉伯语等非英语语音的转写精度根修；auto（undefined）= 服务端自检。 */
 export const transcribe = async (audio: Blob, signal?: AbortSignal, language?: string): Promise<string> => {
   const context = getProviderContext()
-  // OpenAI 兼容：/audio/transcriptions，模型自动发现
   const models = detectAudioModels(getActiveProvider())
   const form = new FormData()
   form.append('file', audio, 'recording.wav')
@@ -136,7 +126,6 @@ const readTextResponse = (raw: string): string => {
   return body.text
 }
 
-// ---------- 语音合成（TTS，裸 PCM 流） ----------
 
 /** 语音合成：返回裸 PCM 字节流（24kHz s16le 单声道）；服务端默认过滤代码块等标记 */
 export const synthesize = async (
@@ -145,7 +134,6 @@ export const synthesize = async (
   signal: AbortSignal
 ): Promise<ReadableStream<Uint8Array>> => {
   const context = getProviderContext()
-  // OpenAI 兼容：/audio/speech（response_format: pcm 与播放器约定一致）
   const models = detectAudioModels(getActiveProvider())
   const response = await request(`${context.baseUrl}/audio/speech`, {
     method: 'POST',

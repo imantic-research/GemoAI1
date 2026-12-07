@@ -82,7 +82,6 @@ const writeJson = (key: string, value: unknown): void => {
   try {
     localStorage.setItem(key, JSON.stringify(value))
   } catch {
-    // التخزين غير متاح — الحالة في الذاكرة فقط
   }
 }
 
@@ -116,7 +115,6 @@ export const recordOrchestrationEvidence = (input: {
       depth: input.depth,
       ok: input.ok,
       steps: Math.max(0, Math.round(input.steps)),
-      // إزالة التكرار — الملف مرصود مرة (قياس صادق للتنسيق)
       filesWritten: [...new Set(input.filesWritten)].slice(0, 12),
       ...(input.conflicts && input.conflicts.length > 0 ? { conflicts: input.conflicts.slice(0, 4) } : {}),
     }
@@ -125,7 +123,6 @@ export const recordOrchestrationEvidence = (input: {
     }))
     persist()
   } catch {
-    // توثيق التطور لا يعطل التنفيذ أبدًا
   }
 }
 
@@ -149,7 +146,6 @@ export const recordBenchmarkRun = (report: BenchmarkReport, conditions?: { brows
     }))
     persist()
   } catch {
-    // توثيق القياس لا يعطل التشغيل
   }
 }
 
@@ -173,7 +169,6 @@ export const compareBenchmarkRuns = (
   return out
 }
 
-// ---------- لقطات مشتقة (من المخازن الرسمية — تُحسب وقت العرض لا تخزَّن) ----------
 
 export type SkillEvidence = {
   id: string

@@ -60,7 +60,6 @@ export const startBrowserDictation = (handlers: {
   }
   const recognition = new Ctor()
   recognition.lang = handlers.lang
-  // v1.49.0：continuous = true —— 一次会话里持续收音，句间停顿不再触发 onend
   recognition.continuous = true
   recognition.interimResults = true
   recognition.maxAlternatives = 1
@@ -83,7 +82,6 @@ export const startBrowserDictation = (handlers: {
       recognition.onerror = null
       recognition.onend = null
     } catch {
-      // 已释放
     }
     handlers.onEnd()
     const text = `${finalText}${interimText}`.replace(/\s+/g, ' ').trim()
@@ -104,7 +102,6 @@ export const startBrowserDictation = (handlers: {
       try {
         recognition.start()
       } catch {
-        // 已在运行 / 引擎异常 —— 下一个 onend 再试
       }
     }, 140)
   }
@@ -127,11 +124,9 @@ export const startBrowserDictation = (handlers: {
   }
   recognition.onerror = (event) => {
     const detail = event?.error ?? 'unknown'
-    // no-speech / aborted：静音或引擎抢占 —— 静默重启，不惊扰用户
     if (detail === 'no-speech' || detail === 'aborted') {
       return
     }
-    // 其余（not-allowed / service-not-allowed / network / audio-capture）才是真错误
     manualStop = true
     handlers.onError(detail)
     finish()
@@ -169,7 +164,6 @@ export const startBrowserDictation = (handlers: {
   }
 }
 
-// ---------- 浏览器朗读（speechSynthesis） ----------
 
 export const isBrowserTtsAvailable = (): boolean =>
   typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
@@ -198,7 +192,6 @@ export const splitForSpeaking = (text: string, maxChars = 220): string[] => {
   let rest = text.trim()
   while (rest.length > maxChars) {
     const window = rest.slice(0, maxChars)
-    // 优先在句末标点断，其次逗号/分号，最后才硬切
     let cut = Math.max(
       window.lastIndexOf('. '),
       window.lastIndexOf('。'),
@@ -238,8 +231,6 @@ export const speakWithBrowserVoice = (text: string, lang: string, onDone?: (comp
   }
   const clean = text.replace(/```[\s\S]*?```/g, ' ').replace(/`([^`]+)`/g, '$1').replace(/[*_#>|]/g, ' ').replace(/\s+/g, ' ').trim()
   if (!clean) {
-    // 空文本：完成回调异步触发（调用方需要先拿到句柄完成注册 —— 同步回调会在
-    // 注册前就 teardown，把状态机翻回 playing）；stop 幂等防重入。
     let emptyDone = false
     queueMicrotask(() => {
       if (!emptyDone) {
@@ -287,10 +278,6 @@ export const speakWithBrowserVoice = (text: string, lang: string, onDone?: (comp
   speakNext()
   return {
     stop: () => {
-      // v1.1.0 修复：stop 幂等 —— 调用方（readAloud.finish / stopReadAloud）在置空句柄
-      // 之前就调用 stop()，旧实现每次 stop 都同步回调 onDone(false)，回调又进
-      // finish() → 再 stop() → 无界互递归（栈溢出，朗读状态永久卡在 playing）。
-      // 现在 stop 只生效一次，done 回调至多触发一回。
       if (stopped) {
         return
       }

@@ -75,7 +75,6 @@ export function ShineText({
   // A canceled/paused CSSAnimation can vanish from getAnimations() entirely, so
   // the only honest check is "no RUNNING shine animation exists". The revival
   // then restarts the stylesheet animation from scratch (inline animation
-  // toggle + forced reflow) — covers cancel(), finish, pause and any browser
   // state that dropped it. When the sweep IS running nothing happens, so
   // streaming re-renders never restart a healthy animation. With Motion OFF
   // the restart is a no-op (the rule still says animation: none).

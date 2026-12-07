@@ -58,7 +58,6 @@ export const captureRequestSnapshot = (options?: {
   const modelId = getActiveModelId()
   const modelInfo = getModelInfoIn(provider, modelId)
   const thinking = options?.thinking === true
-  // الجهد: يُقصّ على ما يدعمه الموديل نفسه (لا الموديل النشط لاحقًا)؛ OFF = لا جهد إطلاقًا
   const effort = thinking
     ? resolveSnapshotEffort(provider.id, modelId, options?.effort ?? getActiveModelEffort())
     : undefined
@@ -92,7 +91,6 @@ export const resolveSnapshotEffort = (
   return supported.includes(effort) ? effort : undefined
 }
 
-// ---------- سياسة التوافق: رسائل قديمة بلا snapshot ----------
 
 /**
  * v1.18.4 سياسة صريحة للرسائل القديمة (لا تخمين):
@@ -116,7 +114,6 @@ export const deriveSnapshotFromMessage = (message: {
   const legacyThinking = message.thinking === true
   const legacyModelId = message.model ?? getActiveModelId()
   const activeProvider = getActiveProvider()
-  // الموديل مسجل في مزوّد آخر؟ التفسير يتبعه؛ وإلا يظل على النشط (سلوك 1.18.3).
   const owner = findProviderOwningModel(legacyModelId)
   const provider = owner ?? activeProvider
   const snapshot: RequestSnapshot = {
@@ -201,17 +198,7 @@ export const snapshotFromCheckpoint = (checkpoint: {
   effort?: string
 }): ResolvedRequestTarget => {
   const thinking = checkpoint.thinking === true
-  // v1.19.0: سجل المزوّد يُحل بـ providerId الدقيق أولاً (resolveSnapshotProvider) —
-  // تكرار اسم الموديل لدى مزوّدين لم يعد يعيد التفسير إلى مزوّد آخر غير مزوّد المهمة.
   const provider = resolveSnapshotProvider({ providerId: checkpoint.providerId, modelId: checkpoint.modelId })
-  // v1.18.4.1 (إصلاح جهد الاستئناف): جهد المهمة الأصلية من Checkpoint نفسها —
-  // لا getActiveModelEffort() الحي. الجذر: الاستئناف كان يقرأ جهد الإعداد الحالي،
-  // فمهمة بدأت بجهد low تُستأنف بعد رفع الجهد إلى high فتذهب بجهد مختلف عن
-  // مهمتها الأصلية (request configuration drift). سياسة التوافق صريحة:
-  // - checkpoint بلا effort (بيانات 1.18.4): legacy:true ولا جهد مُرسل —
-  //   القيمة التاريخية غير متوفرة، ولا يُخمَّن جهد حي مكانها؛
-  // - effort موجود: يُقصّ على ما يدعمه موديل المهمة الحالي في السجل (clamp
-  //   واحد) — الموديل نفسه لكن بيانات قدراته قد تحدّثت؛ غير مدعوم → لا جهد.
   const checkpointEffort = checkpoint.effort
   const clampedEffort =
     thinking && checkpointEffort
@@ -233,9 +220,6 @@ export const snapshotFromCheckpoint = (checkpoint: {
       },
       createdAt: checkpoint.savedAt,
     },
-    // v1.18.4.1 دلالة legacy الدقيقة: legacy الحقيقي = بيانات ما قبل عقد الاستئناف
-    // (thinking غير موثق). أما thinking موثق بلا effort (بيانات 1.18.4 قبل إصلاح
-    // الجهد) فليست legacy كاملة — الجهد التاريخي غير متوفر فحسب (لا يُخمَّن).
     legacy: checkpoint.thinking === undefined,
   }
 }

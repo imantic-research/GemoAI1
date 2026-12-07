@@ -73,7 +73,6 @@ export const createCognitiveBus = (opts: BusOptions = {}): CognitiveBus => {
       try {
         entry.handler(stamped)
       } catch (err) {
-        // عزل المشترك: استثناء المعالج لا يوقف النشر ولا بقية المشتركين
         try {
           opts.onError?.(err, stamped)
         } catch {

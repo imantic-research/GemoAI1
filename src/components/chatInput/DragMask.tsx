@@ -14,7 +14,6 @@ export const useFileDrop = (onDrop: (files: File[]) => void) => {
   const onDropRef = useRef(onDrop)
   onDropRef.current = onDrop
   useEffect(() => {
-    // dragenter / dragleave 会在子元素间反复触发，用计数判断是否真正离开页面
     let depth = 0
     const enter = (event: DragEvent) => {
       if (hasFiles(event)) {

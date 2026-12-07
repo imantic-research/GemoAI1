@@ -141,7 +141,6 @@ export const createBackgroundQueue = (): BackgroundQueue => {
       const task = find(id)
       if (!task) return { ok: false, error: 'unknown_task' }
       if (task.status !== 'paused') return { ok: false, error: 'not_running' }
-      // رمز الاستئناف إلزامي — لا استئناف بلا نقطة تفتيش صالحة
       if (!token || token.length < 4) {
         return { ok: false, error: 'not_running' }
       }

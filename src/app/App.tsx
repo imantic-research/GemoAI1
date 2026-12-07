@@ -21,14 +21,12 @@ import { Welcome } from '../components/session/Welcome.js'
 import { AlphaWelcome } from '../components/session/AlphaWelcome.js'
 import { usePageNav } from '../services/nav.js'
 import { PluginCenter } from '../components/plugins/PluginCenter.js'
-// v1.40.0：MyGemo 页面与导航已整体移除（用户命令）—— 不再引入
 import { SignInCard } from '../components/auth/SignInCard.js'
 import { SettingsDialog } from '../components/settings/SettingsDialog.js'
 import { NotificationCenter } from '../components/notifications/NotificationCenter.js'
 import { FilePreviewModal } from '../components/files/FilePreview.js'
 import { FilesPanel } from '../components/files/FilesPanel.js'
 import { closeFilesPanel } from '../components/files/filesPanelState.js'
-// v1.48.7：搜索结果唯一面板 = Qwen 风格 SearchPanel —— 旧 ResearchPanel 已退役
 import { CommandPalette } from '../components/palette/CommandPalette.js'
 import { Toast } from '../components/base/Toast.js'
 import { showToast } from '../components/base/toastState.js'
@@ -50,8 +48,6 @@ import styles from './App.module.css'
 const SIDER_RAIL_W = 66
 
 const AnimatedSiderRail = ({ collapsed }: { collapsed: boolean }) => {
-  // v1.22.5：纯 CSS 过渡 —— 图标轨常挂（opacity/pointer-events 切换）；
-  // 首帧即是收起态时 CSS 不播过渡（元素以终态创建），无闪烁。
   return (
     <div
       className={clsx(styles.siderRail, collapsed && styles.siderRailClosed)}
@@ -77,7 +73,6 @@ export const App = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const locale = useSettings((state) => state.locale)
-  // 移动端侧边栏以独立抽屉管理开合状态
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
   const ready = useChatStore((state) => state.ready)
   const initError = useChatStore((state) => state.initError)
@@ -96,13 +91,7 @@ export const App = () => {
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
   const activeId = useChatStore((state) => state.activeId)
-  // v1.48.1 Background style：画布背景层（Settings → Appearance）
-  // v1.48.2（用户命令 «صلح تبع Background صلح و تصير انميشين يعني و صلح طريقه
-  // عرض تبع انواع Background في شات بي دقه»）：叠加层从整个 frame（连侧栏一起被
-  // 洗色的旧画法）移进聊天画布本体 —— 侧栏保持主题原色不再被罩住，渐变/光晕
-  // 在会话里真正可见；两层 span 通过 opacity 交叉淡入淡出 —— 切换即动画。
   const backgroundStyle = useSettings((state) => state.backgroundStyle)
-  // v9.0 页面导航：chat（统一会话空间）/ plugins / my-gemo（v1.6.0：3D 并入 @3d）
   const page = usePageNav((state) => state.page)
 
   usePreventPageScroll(isMobile)
@@ -111,25 +100,17 @@ export const App = () => {
     document.documentElement.lang = locale
   }, [locale])
 
-  // 文件数、存储空间达到上限时，附件上只显示「上传失败」，原因用 toast 说明
   useEffect(() => onUploadNotice(showToast), [])
   useEffect(bindChatPersistence, [])
 
-  // 搜索结果与 Artifacts 面板只属于当前会话
   useEffect(closeSearchPanel, [activeId])
   useEffect(closeArtifacts, [activeId])
-  // v1.0.3：Files 面板同样只属于当前会话
   useEffect(closeFilesPanel, [activeId])
-  // 切换会话时停止朗读
   useEffect(stopReadAloud, [activeId])
-  // 移动端选中会话、切换布局后收起抽屉
   useEffect(closeMobileSider, [activeId, isMobile])
 
   useEffect(() => {
     void initChat()
-    // v1.0.5：首次打开不再自动弹出设置弹窗（用户反馈「一进站点就弹设置」）——
-    // API Key 的引导保留在真正需要它的动作上：发送 / 上传 / 语音时 ensureApiKey
-    // 自然打开「服务商」分组，首次体验直达干净的欢迎页。
   }, [])
 
   return (
@@ -219,8 +200,6 @@ export const App = () => {
             ) : page === 'plugins' ? (
               <PluginCenter />
             ) : session ? (
-              // v1.43.0: siderCollapsed prop 已随「选择器移至头部左缘」移除 ——
-              // 标题不再需要让位逻辑（旧 withCollapsedSider 类退役，CSS 保留兼容）
               <SessionView session={session} streaming={streaming} />
             ) : (
               <Welcome />

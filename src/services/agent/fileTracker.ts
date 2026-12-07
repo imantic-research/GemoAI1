@@ -52,7 +52,6 @@ const upsert = (sessionId: string, file: TrackedFile, revision?: { at: number; s
     const list = [...(state.bySession[sessionId] ?? [])]
     const index = list.findIndex((item) => item.name === file.name)
     if (index >= 0) {
-      // v1.53.0: التعديلات تُلحق ولا تُستبدل (الملف الحيّ يحتفظ بتاريخه)
       const revisions = revision
         ? [...(list[index].revisions ?? []), revision].slice(-MAX_REVISIONS)
         : list[index].revisions
@@ -132,11 +131,6 @@ export const mergeWorkspaceListing = (
         list.push(tracked)
         byName.set(file.name, tracked)
       } else if (existing.op !== 'deleted') {
-        // v1.1.0 不可变性修复：原地改写字段会穿透到旧的 zustand 快照（引用共享），
-        // 任何基于引用相等的选择器 / memo 全部失效 —— 换新对象。
-        // v1.1.0 修复：磁盘大小/时间如实覆盖内存估计值（本函数自己的契约如此声明；
-        // 旧 `at: existing.at || file.modifiedAt` 只在内存缺失时才用磁盘时间，
-        // 刷新后面板的新近排序一直吃着陈旧的事件时间戳）。
         const index = list.indexOf(existing)
         list[index] = {
           ...existing,
@@ -145,7 +139,6 @@ export const mergeWorkspaceListing = (
         }
       }
     }
-    // 磁盘上已不存在的文件：追踪里若还挂着非 deleted 态，如实标记 deleted
     const diskNames = new Set(files.map((file) => file.name))
     for (let index = 0; index < list.length; index += 1) {
       const item = list[index]!

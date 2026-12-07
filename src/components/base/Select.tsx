@@ -47,7 +47,6 @@ export const Select = <T extends string>({
     if (!open) {
       return
     }
-    // 焦点进当前选中项（无选中则首项）
     const items = listRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')
     const selected = items?.[options.findIndex((option) => option.value === value)]
     ;(selected ?? items?.[0])?.focus()
@@ -68,12 +67,10 @@ export const Select = <T extends string>({
         : items[(idx - 1 + items.length) % items.length]
     next?.focus()
   }
-  // 菜单贴右侧展开，最多 320px 高，超出在菜单内滚动
   const { anchorRef, floatingRef, position } = useAnchoredPosition<
     HTMLButtonElement,
     HTMLDivElement
   >(open, { align: 'end', maxHeight: 320, minSpace: 160 })
-  // Esc 只关菜单，不让外层弹窗一起关闭
   useDismiss(open, [anchorRef, floatingRef], () => setOpen(false), { captureEscape: true })
 
   return (

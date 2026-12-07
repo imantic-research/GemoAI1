@@ -14,7 +14,6 @@ import { useAuth } from '../../services/auth/store.js'
 import { openSignIn } from '../auth/signInDialogState.js'
 import { AccountMenu } from '../auth/AccountMenu.js'
 import { Tooltip } from '../base/Tooltip.js'
-// v1.22.5：主导航图标原样复用展开侧栏的同一枚图形（用户命令：不造新图标、不动原有图形）
 import { PluginsNavIcon } from './Sider.js'
 import styles from './Sider.module.css'
 
@@ -42,9 +41,6 @@ export const CollapsedSider = () => {
   const authUser = useAuth((state) => state.user)
   const accountAnchor = useRef<HTMLButtonElement | null>(null)
   const [accountOpen, setAccountOpen] = useState(false)
-  // v1.42.0：AccountMenu 单实例（用户圈红的重复弹层根修）—— 图标轨只在收起态渲染
-  // 菜单（展开态实例归 Sider）。收起位与 App 同源：useSettings.siderCollapsed；
-  // 展开瞬间若菜单开着先关闭，避免切回收起态时残留悬空浮层。
   const siderCollapsed = useSettings((state) => state.siderCollapsed)
   useEffect(() => {
     if (!siderCollapsed && accountOpen) {

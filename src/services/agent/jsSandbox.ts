@@ -34,7 +34,6 @@ self.console = {
   error: (...args) => post('error', args),
 }
 function post(level, args) {
-  // v1.1.0：日志消息带上当前调用的 id（并发的 run_js 互不串台）
   if (self.__currentId !== undefined) {
     self.postMessage({ type: 'log', id: self.__currentId, level, text: args.map(fmt).join(' ').slice(0, 2000) })
   }
@@ -91,7 +90,6 @@ export const runJsSandboxed = (code: string, signal?: AbortSignal): Promise<JsRu
       }
     }
     const onAbort = () => {
-      // 同步死循环没有软中断：终止该调用的 Worker 是唯一可靠的取消方式（独占 Worker，不影响并发中的其他调用）
       teardown()
       finish({ ok: false, kind: 'cancelled', error: 'cancelled by user' })
     }
@@ -119,10 +117,6 @@ export const runJsSandboxed = (code: string, signal?: AbortSignal): Promise<JsRu
         return
       }
       const kind = /syntaxerror/i.test(data.name ?? '') ? 'syntax' : 'runtime'
-      // v1.26.0（用户实测「document is not defined」）：Worker 天然无 DOM ——
-      // 模型因工具名含 browser 字样或常识假设而尝试 document/window 时，
-      // 裸 ReferenceError 不给任何出路，模型常在原地把同样的代码再撞一次。
-      // 错误信息就地补上真实环境事实与两条真实出路（写文件交付 UI / python_run）。
       const DOM_REFERENCE_ERROR_RE =
         /\b(document|window|localStorage|sessionStorage|navigator|alert|HTMLElement|querySelector)\b\s+is not defined/i
       const rawMessage = `${data.name ?? 'Error'}: ${data.message ?? 'unknown error'}`
@@ -137,11 +131,9 @@ export const runJsSandboxed = (code: string, signal?: AbortSignal): Promise<JsRu
       })
     })
     worker.addEventListener('error', () => {
-      // Worker 崩溃（无法解析的源码 / 引擎异常）：本调用按 crash 收尾（并发中的其他调用各有各的 Worker）
       finish({ ok: false, kind: 'crash', error: 'sandbox worker crashed before completing' })
     })
     timer = window.setTimeout(() => {
-      // 同步死循环 / 长阻塞：终止本调用的 Worker（唯一可靠的停止方式）
       teardown()
       finish({
         ok: false,

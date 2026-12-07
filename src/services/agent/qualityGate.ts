@@ -125,7 +125,6 @@ export const buildJudgeEvidenceBlock = (evidence: JudgeEvidence): string => {
   if (evidence.preview) {
     lines.push(`SANDBOX PREVIEW EVIDENCE: ${evidence.preview.slice(0, 500)}`)
   }
-  // v1.0.7 Image Router：图像诚实性证据（真实生成数 vs 代码绘图数）
   if (evidence.imageRequested || (evidence.imagesGenerated ?? 0) > 0 || (evidence.svgFilesWritten ?? 0) > 0) {
     lines.push(
       `IMAGE EVIDENCE: requested=${evidence.imageRequested ? 'yes (user asked for a real image)' : 'no'}; real images generated=${evidence.imagesGenerated ?? 0}; svg/code-drawn files written=${evidence.svgFilesWritten ?? 0}`

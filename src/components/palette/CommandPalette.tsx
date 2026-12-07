@@ -33,7 +33,6 @@ import { openNotifications } from '../../services/notifications/store.js'
 import { showToast } from '../base/toastState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closePalette, togglePalette, useCommandPalette } from './paletteState.js'
-// v1.57.0：贴齐发送框 —— 面板打开时读取 Composer 真实矩形（同宽同缘、贴其上缘）
 import { getComposerRect } from '../chatInput/composerAnchor.js'
 import styles from './CommandPalette.module.css'
 
@@ -63,7 +62,6 @@ export const CommandPalette = () => {
   const [activeIndex, setActiveIndex] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
 
-  // 全局快捷键：Ctrl/⌘+K 开关面板
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -75,7 +73,6 @@ export const CommandPalette = () => {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  // 打开时重置搜索；Esc 关闭
   useEffect(() => {
     if (!open) {
       return
@@ -163,8 +160,6 @@ export const CommandPalette = () => {
         label: t('paletteSwitchProvider', { name: provider.name }),
         run: () => {
           setActiveProvider(provider.id)
-          // v1.1.1 通知事件化：切换服务商是普通 UI 操作，不是有意义的系统事件 ——
-          // 不再写入通知中心（旧实现在每次切换后推送 notificationProviderSwitched）。
         },
       })
     }
@@ -193,12 +188,10 @@ export const CommandPalette = () => {
       )
     : actions
 
-  // 过滤结果变化后回到首项
   useEffect(() => {
     setActiveIndex(0)
   }, [keyword])
 
-  // 活动项保持在可视区域内
   useEffect(() => {
     listRef.current
       ?.querySelector(`[data-index='${activeIndex}']`)
@@ -219,10 +212,6 @@ export const CommandPalette = () => {
 
   let lastGroup: TranslationKey | null = null
 
-  // v1.57.0（用户规格 «تفتح على صندوق نفس مقاس صندوق ارسال»）：命令面板与 @ 工具
-  // 面板同一锚定语言 —— 贴在发送框正上方、与发送框同宽同缘（固定定位，视口内
-  // 夹紧）；没有 Composer 的界面回退旧的居中浮层（零破坏）。锚定后不设
-  // margin-top，动画从自身位置升起。
   const composerBox = getComposerRect()
   const anchored =
     composerBox !== null &&

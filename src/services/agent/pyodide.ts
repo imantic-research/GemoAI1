@@ -15,9 +15,6 @@ const PYODIDE_INDEXES = [
   `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`,
   `https://unpkg.com/pyodide@${PYODIDE_VERSION}/`,
 ]
-// v1.26.0：10s → 30s —— matplotlib/pandas 等发行内包首次 loadPackagesFromImports
-// 实测需 5~20s（用户实测「No module named 'matplotlib'」冤案的直接背景）：
-// 旧超时把「还在加载包」判成失败，模型据此误信包不存在而绕路。
 const RUN_TIMEOUT = 30_000
 
 export type PythonRunResult = {
@@ -46,20 +43,12 @@ self.onmessage = async (event) => {
     pyodide.setStderr({ batched: (text) => chunks.push(text) })
     let result
     try {
-      // v1.26.0 根因修复（用户实测「No module named 'matplotlib'」）：发行内包
-      // （numpy / pandas / matplotlib / scipy / sympy / PIL / sklearn…）在 Pyodide
-      // 里要先按 imports 预载才能 import —— 旧实现直接 runPythonAsync，首次
-      // import 必然 ModuleNotFoundError，模型据此误判「环境没有这个包」而绕路。
-      // loadPackagesFromImports 只加载发行内可用的包，加载进度走 stderr 通道
-      // 之外的独立回调（不污染 stdout）。加载失败不致命 —— 照常运行，让真实
-      // 的 Python 错误说话。
       try {
         await pyodide.loadPackagesFromImports(code, {
           messageCallback: () => {},
           errorCallback: () => {},
         })
       } catch (loadError) {
-        // 个别包预载失败（非发行内包）：运行代码，由真实 import 错误如实报告
       }
       result = await pyodide.runPythonAsync(code)
     } catch (error) {
@@ -117,11 +106,7 @@ const buildWorker = (index: string): WorkerState => {
       }
     }
     worker.addEventListener('message', onFirst)
-    // v1.1.0 根因修复：CDN 不可达时 importScripts 抛错触发 Worker error 事件 ——
-    // 旧实现只靠 30s 超时兜底（每个候选源白等 30s，两个源 = 60s 挂死才报
-    // unavailable，「自动换源」名存实亡）。error 事件现在直接判定该源失败。
     worker.addEventListener('error', () => settle(false), { once: true })
-    // 探测：空代码一次调用即知加载是否成功
     worker.postMessage({ id: probe, code: 'None' })
     setTimeout(() => settle(false), 30_000)
   })
@@ -142,7 +127,6 @@ const buildWorker = (index: string): WorkerState => {
     }
   })
   worker.addEventListener('error', () => {
-    // Worker 崩溃：所有等待中的调用按不可用收尾
     failAllPending('worker crashed')
   })
   return state
@@ -173,7 +157,6 @@ const ensureWorker = async (): Promise<WorkerState | null> => {
   }
   for (const index of PYODIDE_INDEXES) {
     const candidate = buildWorker(index)
-    // 就绪即采用；未就绪则销毁试下一个源
     if (await candidate.ready) {
       shared = candidate
       return candidate
@@ -190,10 +173,6 @@ const ensureWorker = async (): Promise<WorkerState | null> => {
 /** v9.6：Pyodide 是否已真实加载完成（UI 与工具管线据此判断，而非 Worker 是否存在） */
 export const isPythonReady = (): boolean => shared?.readyValue === true
 
-// v1.1.0 串行化：python_run 是「安全并行」工具，但共享 Worker 里每个 run 都会
-// 重设全局 setStdout —— 并发跑时后到者劫走先到者的输出（stdout 串台），且
-// 每个的 10s 超时从排队起算（排队者被无辜烧掉）。现在所有 run 排队执行：
-// 超时从真正开跑那一刻起算，stdout 归属不变。
 let runChain: Promise<void> = Promise.resolve()
 const enqueueRun = <T>(task: () => Promise<T>): Promise<T> => {
   const result = runChain.then(task)
@@ -244,16 +223,12 @@ export const runPython = async (
         }
         pending.delete(id)
         clearTimeout(task.timer)
-        // 同步 Python 无法软中断：终止 Worker 是唯一可靠的取消方式（下次调用重建）
         destroyWorker()
         finish({ ok: false, stdout: '', error: 'cancelled by user' })
       }
-      // v1.1.0：超时从「真正开始执行」起算（排队等待不计入 —— 旧实现从 postMessage
-      // 起算，前面的 run 跑多久，后面的就被预扣多久，无辜超时）。
       const timer = window.setTimeout(() => {
         pending.delete(id)
         signal?.removeEventListener('abort', onAbort)
-        // 超时：终止并丢弃 Worker（可能陷入死循环），下次调用自动重建
         destroyWorker()
         finish({ ok: false, stdout: '', error: 'timed out' })
       }, RUN_TIMEOUT)

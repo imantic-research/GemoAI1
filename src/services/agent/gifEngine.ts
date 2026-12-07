@@ -9,7 +9,6 @@
  * - 全部在内存与 canvas 中完成，不引入任何 npm 依赖。
  */
 
-// ---------- 类型 ----------
 
 export type GifEncodeFrame = {
   width: number
@@ -39,7 +38,6 @@ export type GifDecodeFrame = {
   disposal: number
 }
 
-// ---------- Median-Cut 量化 ----------
 
 type ColorBox = { pixels: number[][]; rMin: number; rMax: number; gMin: number; gMax: number; bMin: number; bMax: number }
 
@@ -137,7 +135,6 @@ const nearestIndex = (palette: number[][], r: number, g: number, b: number): num
   return best
 }
 
-// ---------- 字节写出 ----------
 
 class ByteWriter {
   private bytes: number[] = []
@@ -151,7 +148,6 @@ class ByteWriter {
   }
 }
 
-// ---------- LZW 编码（GIF 变体） ----------
 
 /** LZW 压缩索引数据；变长码规则与 Weiner/GIFCOMPR 经典实现对齐（单测往返验证） */
 export const lzwEncodeIndices = (indices: Uint8Array, minCodeSize: number): Uint8Array => {
@@ -205,7 +201,6 @@ export const lzwEncodeIndices = (indices: Uint8Array, minCodeSize: number): Uint
       dict.set(key, nextCode)
       nextCode += 1
       if (nextCode > 4095) {
-        // 码表满（已到 4095）：发 Clear 重建，后续码回到初始位宽
         writeCode(clearCode)
         resetDict()
       }
@@ -234,7 +229,6 @@ const toSubBlocks = (data: Uint8Array): number[] => {
   return out
 }
 
-// ---------- 编码主流程 ----------
 
 const bytesToBase64 = (bytes: Uint8Array): string => {
   let binary = ''
@@ -264,9 +258,6 @@ export const encodeGif = (frames: GifEncodeFrame[], options: GifEncodeOptions = 
   }
   const loop = Math.max(0, Math.min(0xffff, options.loop ?? 0))
   const alphaThreshold = options.alphaThreshold ?? 128
-  // v1.1.0 修复：透明索引预留在调色板里 —— 旧实现事后 push（仅当 <256），
-  // maxColors=256 且颜色饱满时透明槽不存在，transparentIndex=255 别名到真实颜色
-  // （GCE 声明该色透明，画面被随机“掏空”）。先决定透明性，再从目标色数里预留一格。
   const useTransparency = frames.some((frame) => frame.transparent)
   const palette = buildPalette(frames, Math.max(2, (options.maxColors ?? 256) - (useTransparency ? 1 : 0)))
   if (useTransparency) {
@@ -292,13 +283,11 @@ export const encodeGif = (frames: GifEncodeFrame[], options: GifEncodeOptions = 
     const [r, g, b] = palette[i] ?? [0, 0, 0]
     w.push(r!, g!, b!)
   }
-  // NETSCAPE2.0 循环扩展
   w.push(0x21, 0xff, 0x0b)
   for (const ch of 'NETSCAPE2.0') {
     w.push(ch.charCodeAt(0))
   }
   w.push(0x03, 0x01, loop & 0xff, (loop >> 8) & 0xff, 0)
-  // 帧
   for (const frame of frames) {
     const delay = Math.max(0, Math.round(frame.delayMs / 10))
     w.push(0x21, 0xf9, 0x04)
@@ -319,9 +308,6 @@ export const encodeGif = (frames: GifEncodeFrame[], options: GifEncodeOptions = 
       }
     }
     w.push(minCodeSize)
-    // v1.1.0 修复：逐字节写入，不再 `w.push(...toSubBlocks(...))` —— LZW 输出约等于
-    // 像素数（图像帧 1024×1024 ≈ 百万字节），展开进函数实参超过 V8 的 ~65,535
-    // 参数上限直接 RangeError（图像 GIF 一发即崩）；toSubBlocks 返回平面字节序列。
     for (const byte of toSubBlocks(lzwEncodeIndices(indices, minCodeSize))) {
       w.push(byte)
     }
@@ -330,7 +316,6 @@ export const encodeGif = (frames: GifEncodeFrame[], options: GifEncodeOptions = 
   return w.toUint8Array()
 }
 
-// ---------- 解码（gif_extract_frames + 单测往返） ----------
 
 class ByteReader {
   private pos = 0
@@ -522,7 +507,6 @@ export const decodeGif = (bytes: Uint8Array): { width: number; height: number; f
         throw new Error('GIF has no color table')
       }
       const indices = lzwDecodeIndices(data, minCodeSize, frameWidth * frameHeight)
-      // 帧像素 → RGBA
       const frameRgba = new Uint8ClampedArray(frameWidth * frameHeight * 4)
       const paintRow = (row: number) => {
         for (let x = 0; x < frameWidth; x += 1) {
@@ -553,7 +537,6 @@ export const decodeGif = (bytes: Uint8Array): { width: number; height: number; f
           paintRow(y)
         }
       }
-      // 画布合成：把帧贴到画布上（裁到画布边界内）
       const snapshot = pendingDisposal === 3 ? new Uint8ClampedArray(canvas) : null
       for (let y = 0; y < frameHeight; y += 1) {
         const canvasY = top + y
@@ -590,7 +573,6 @@ export const decodeGif = (bytes: Uint8Array): { width: number; height: number; f
         delayMs: pendingDelay * 10,
         disposal: pendingDisposal,
       })
-      // disposal 2：帧区域清背景（透明）；3：还原上一画布（少见表项，如实支持）
       if (pendingDisposal === 2) {
         for (let y = 0; y < frameHeight; y += 1) {
           const canvasY = top + y
@@ -617,7 +599,6 @@ export const decodeGif = (bytes: Uint8Array): { width: number; height: number; f
       pendingDisposal = 0
       continue
     }
-    // 未知块：防御性停止
     break
   }
   if (frames.length === 0) {
@@ -626,7 +607,6 @@ export const decodeGif = (bytes: Uint8Array): { width: number; height: number; f
   return { width, height, frames }
 }
 
-// ---------- canvas 帧渲染（浏览器专用） ----------
 
 /** canvas → 编码帧（读取真实像素） */
 export const frameFromCanvas = (canvas: HTMLCanvasElement, delayMs: number, transparent = false): GifEncodeFrame => ({

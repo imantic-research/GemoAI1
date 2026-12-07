@@ -89,7 +89,6 @@ const readAll = (): Record<string, TaskCheckpoint> => {
   try {
     const raw = localStorage.getItem(KEY)
     const all = raw ? (JSON.parse(raw) as Record<string, TaskCheckpoint>) : {}
-    // v9.6 TTL：过期项在读路径即清理（不等到下一次写入）
     const now = Date.now()
     let pruned = false
     for (const [id, checkpoint] of Object.entries(all)) {
@@ -114,8 +113,6 @@ const readAll = (): Record<string, TaskCheckpoint> => {
 
 const writeAll = (all: Record<string, TaskCheckpoint>) => {
   try {
-    // 只保留最近的 MAX_CHECKPOINTS 份；过期项一并清理；
-    // v1.1.0：字节预算下允许超额 —— 8 份小检查点（远小于 512KB）时不再丢弃可恢复现场。
     const now = Date.now()
     let entries = Object.values(all)
       .filter(
@@ -146,7 +143,6 @@ const writeAll = (all: Record<string, TaskCheckpoint>) => {
       JSON.stringify(Object.fromEntries(entries.map((item) => [item.sessionId, item])))
     )
   } catch {
-    // 存储满 / 不可用时静默放弃（检查点是尽力而为的恢复层）
   }
 }
 
@@ -160,8 +156,6 @@ const writeAll = (all: Record<string, TaskCheckpoint>) => {
 const sanitizeTrail = (trail: OpenAIChatMessage[]): OpenAIChatMessage[] =>
   trimTrailToSafeBoundary(trail, TRAIL_MESSAGE_LIMIT).map((message) => {
     if (message.role === 'tool' && typeof message.content === 'string' && message.content.length > TRAIL_TOOL_OUTPUT_LIMIT) {
-      // v1.1.0 修复：截断标记的算术 —— 保留 head (LIMIT-300) + tail (200)，实际丢弃
-      // length − (LIMIT-100)；旧标记多报 200 字符（持久化数据里的不实陈述）。
       const head = message.content.slice(0, TRAIL_TOOL_OUTPUT_LIMIT - 300)
       const tail = message.content.slice(-200)
       const dropped = message.content.length - (TRAIL_TOOL_OUTPUT_LIMIT - 300) - 200
@@ -180,15 +174,8 @@ export const saveCheckpoint = (checkpoint: TaskCheckpoint) => {
   writeAll(all)
 }
 
-// ---------- v1.0.9 防抖写入（根因修复：主线程卡顿） ----------
 //
-// 旧实现：智能体循环每落一个工具结果就 saveCheckpoint —— readAll（全量 JSON.parse，
-// 最多 8 份 × 80 条 trail × 6K 字符 ≈ 数百 KB~4MB）+ writeAll（全量 JSON.stringify）
-// 同步跑在主线程上，且 agentTrail 随步数线性膨胀 → 长任务的每一步都肉眼可见地顿一下。
 //
-// 现行契约：running 状态的中间落点走 saveCheckpointDebounced（≤ 每 2.5s 一次，
-// 尾随型定时器）；终态（stopped / failed / resumable / done / superseded）与
-// 页面隐藏时立即落盘 —— 恢复语义零损失，主线程不再被序列化风暴阻塞。
 
 let checkpointDebounceTimer: ReturnType<typeof setTimeout> | null = null
 let pendingCheckpoint: TaskCheckpoint | null = null
@@ -234,11 +221,6 @@ export const hasResumableCheckpoint = (sessionId: string): boolean => {
   const checkpoint = readAll()[sessionId]
   return (
     !!checkpoint &&
-    // v1.9.0：'running' 也可恢复 —— 页面在任务中途被关闭时，pagehide 兜底冲刷的
-    // 检查点就是 'running' 状态（streamReply 的 finally 永远没机会跑）。此时运行
-    // 已随页面死亡，这份现场就是最后真实状态，sanitizeTrailForResume 会把停在
-    // 半路的工具调用收口。活流场景不受影响：Resume 按钮 !busy 才显示，自动续跑
-    // 由 autoResume 标记单独把关。
     (checkpoint.status === 'resumable' ||
       checkpoint.status === 'running' ||
       checkpoint.status === 'stopped' ||

@@ -18,7 +18,6 @@
 
 import type { UserMessage } from '../types.js'
 
-// ---------- v1.48.1 Auto-Continue（نفس ثوابت stream.ts — مصدر واحد） ----------
 /** سلسلة续写 depth limit (نفس القيمة في stream.ts — لا تكرار مغلوط) */
 export const MAX_AUTO_CONTINUE_ROUNDS = 5
 /** مؤخّرة إطلاق续写 بعد触顶 (نفس القيمة) */
@@ -56,7 +55,6 @@ export const deriveStepBudget = ({ settings, question, agentEffort }: StepBudget
   return Math.max(16, Math.min(128, budget))
 }
 
-// ---------- v1.57.0 Turn Watchdog (تعليق الجذور — الطبقة الخالصة) ----------
 
 /** عتبات القرار (نفس القيم المطبَّقة في stream.ts) */
 export const WATCHDOG_TICK_MS = 1_000

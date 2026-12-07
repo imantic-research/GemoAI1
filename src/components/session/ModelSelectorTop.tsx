@@ -18,10 +18,6 @@ import {
   getActiveModelInfo,
   GEMO_CLOUD_PROVIDER_ID,
 } from '../../services/providers/store.js'
-// v1.43.0（用户命令：مسارات Search/DeepThink/Thinking توحّدت في قائمة واحدة）：
-// DeepThink（التفكير）+ Effort（القوة）كانا يعيشان في محدد النماذج القديم
-// （components/settings/ModelSelector — أُزيل من الجذور هذا الإصدار）。
-// الآن يُبنيان داخل قائمة المحدد العلوي الواحد — نظام واحد بلا مسارات مكررة.
 import { supportsThinking, getSupportedEfforts, type EffortLevel } from '../../services/providers/capabilities.js'
 import { setThinking, useSettings } from '../../services/settings.js'
 import {
@@ -78,13 +74,6 @@ export const ModelSelectorTop = () => {
   const thinking = useSettings((state) => state.thinking)
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
-  // v1.48.3（用户命令 «تبع Reasoning effort تلك غير تصميمه و طريقه فتحها من جذور
-  // تكون خارج صندوق افضل و انميشين فتح و حدث مسار نضامها»）：档位选择从根重做 ——
-  // 不再是菜单内嵌展开小卡，而是真正的二级浮层（submenu）：点击 Reasoning effort
-  // 行，档位卡以独立锚定浮层出现在菜单盒【外侧】（右侧挂载，空间不足自动翻左侧），
-  // 带自己的开启动画（fade+scale）与独立键盘回路（↑↓ 选择 / Enter 提交 / Esc
-  // 先关浮层再关菜单）。系统路径同步更新：独立的 anchored 定位 + 独立 dismiss，
-  // 与 anchored.ts 的 submenu 侧挂语义（horizontalFrom=父菜单右缘）一致。
   const [effortOpen, setEffortOpen] = useState(false)
   const [effortHighlight, setEffortHighlight] = useState(0)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
@@ -92,13 +81,10 @@ export const ModelSelectorTop = () => {
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
     anchor: anchorRef,
     side: 'bottom' as Side,
-    // v1.43.0: الكبسولة صارت على اليسار — البطاقة تنفتح محاذاة البداية
-    // (تحت الكبسولة، لا تنقلب للجهة المقابلة عند حواف الشاشة).
     align: 'start' as Align,
     offset: 6,
     maxHeight: 440,
   })
-  // 档位二级浮层：锚定在 effort 行右侧（horizontalFrom=菜单右缘，不压父菜单内容）
   const {
     floatingRef: effortFloatingRef,
     position: effortPosition,
@@ -108,7 +94,6 @@ export const ModelSelectorTop = () => {
     horizontalFrom: floatingRef,
     offset: 6,
   })
-  // 菜单 dismiss 容忍档位浮层内的点击/按键；Esc 两级语义：先关浮层，再关菜单
   const effortOpenRef = useRef(false)
   effortOpenRef.current = effortOpen
   useDismiss(open, [anchorRef, floatingRef, effortFloatingRef], () => {
@@ -122,15 +107,8 @@ export const ModelSelectorTop = () => {
   if (!active) return null
 
   const isCloud = active.id === GEMO_CLOUD_PROVIDER_ID
-  // v1.48.0（用户命令 «نضيف موديل كلاود فلار آخر @cf/mistralai/mistral-small-3.1-24b-instruct
-  // يشتغل آخرين و يكون lite ضيفه معهم موحد»）: Gemo Lite 加入云端家族 —— 同一行设计、
-  // 同一档位徽章语言（MAX 靛蓝 / Flash 琥珀 / Lite 青绿），排在列表最后（工作链末位）。
-  // 服务端 /v1/models 同步返回该模型（worker models.ts 双保险），目录刷新不会抹掉。
   const models = isCloud
     ? [
-        // v1.48.7（用户命令 «غير تسميه Gemo Max = Super Gemo and Gemo flash to
-        // Gemo Free»）：canonical ids 改为 super-gemo / gemo-free；旧会话里
-        // 持久的 gemo-max / gemo-flash 仍被 Worker 别名接受，目录刷新后统一。
         {
           id: 'super-gemo',
           name: t('modelGemoMaxName'),
@@ -155,14 +133,10 @@ export const ModelSelectorTop = () => {
         .slice(0, 8)
         .map((model) => ({ id: model.id, name: model.name, tag: '', desc: '' }))
   const currentId = getActiveModelId()
-  // v1.48.7 改名兼容：旧持久 id（gemo-max / gemo-flash）映射到新 canonical
-  // id 显示 —— Worker 端本就把旧 id 路由到同一 OpenRouter 链（models.ts 别名）。
   const displayId =
     currentId === 'gemo-max' ? 'super-gemo' : currentId === 'gemo-flash' ? 'gemo-free' : currentId
   const current = models.find((model) => model.id === displayId)
 
-  // v1.43.0: قدرات التفكير/القوة للنموذج الحالي (المصدر نفسه الذي كان يقرأه
-  // المحدد القديم — useModelCapabilities يتكفل بتحديث الرفض من الخادم).
   const currentModelMeta = getActiveModelInfo(currentId) ?? undefined
   const thinkingSupported = supportsThinking(active, currentModelMeta)
   const supportedEfforts = active && currentModelMeta ? getSupportedEfforts(active.id, currentModelMeta) : []
@@ -205,8 +179,6 @@ export const ModelSelectorTop = () => {
     }
   }
 
-  // v1.43.0: تنقّل موحّد على مستوى كل الصفوف (↑↓ / Enter / Esc) —
-  // Enter على DeepThink يقلب المفتاح، وعلى القوة يفتح/يغلق الامتداد.
   const onMenuKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -225,7 +197,6 @@ export const ModelSelectorTop = () => {
     }
   }
 
-  // v1.48.3：二级浮层自己的键盘回路（↑↓ 选择 / Enter 提交 / Esc 只关浮层）
   const onEffortKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -250,12 +221,10 @@ export const ModelSelectorTop = () => {
     }
   }, [open])
 
-  // 打开档位浮层时高亮起点 = 当前选中档（无选择 = Auto）
   useEffect(() => {
     if (effortOpen) {
       setEffortHighlight(Math.max(0, effortChoices.indexOf(activeLevel)))
     }
-    // effortChoices / activeLevel 随开随取 —— 只在开合时重置
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [effortOpen])
 
@@ -374,8 +343,6 @@ export const ModelSelectorTop = () => {
                       </span>
                     )
                   }
-                  // effort row (kind === 'effort') — v1.48.3 二级浮层触发行：
-                  // 行本身保持纯文本当前档 + 右箭头；点击在菜单盒【外侧】开档位浮层。
                   return (
                     <span key="effort-wrap">
                       <button
@@ -422,7 +389,6 @@ export const ModelSelectorTop = () => {
             <div
               ref={(node) => {
                 effortFloatingRef.current = node
-                // v1.48.3：打开即聚焦 —— 二级浮层键盘回路（↑↓ / Enter / Esc）立即生效
                 if (node && !node.contains(document.activeElement)) {
                   node.focus()
                 }

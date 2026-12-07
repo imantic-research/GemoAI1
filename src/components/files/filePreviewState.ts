@@ -46,12 +46,10 @@ export const openFilePreview = (source: FilePreviewSource) =>
 /** 关闭预览并回到会话 */
 export const closeFilePreview = () => useFilePreview.setState({ source: null })
 
-// ---------- 类型判定（真实内容行为依据，不用假数据） ----------
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|ico)$/i
 const SVG_EXT = /\.svg$/i
 const PDF_EXT = /\.pdf$/i
-// v9.7.1：真实 3D 模型格式（GLB/GLTF + Draco/KTX2 压缩、OBJ、STL —— ModelViewer3D 渲染）
 const MODEL3D_EXT = /\.(glb|gltf|obj|stl)$/i
 
 const TEXT_MIME = /^(text\/|application\/(json|xml|javascript|ecmascript|x-yaml|x-sh|toml\+json))/i
@@ -63,7 +61,6 @@ export type PreviewKind = 'image' | 'svg' | 'pdf' | 'html' | 'markdown' | 'code'
 /** 由名字 + MIME 判定预览类型（与真实读取行为一致） */
 export const detectPreviewKind = (name: string, mime?: string): PreviewKind => {
   const lower = name.toLowerCase()
-  // v9.7.1：3D 模型优先于通用二进制判定 —— 打开即进真查看器（非假装支持）
   if (MODEL3D_EXT.test(lower)) {
     return 'model3d'
   }
@@ -83,7 +80,6 @@ export const detectPreviewKind = (name: string, mime?: string): PreviewKind => {
     return 'image'
   }
   if ((mime && TEXT_MIME.test(mime)) || TEXT_EXT.test(lower)) {
-    // 文本里再细分：已知代码扩展 → code（Prism 高亮）；纯 txt/log → text
     if (/\.(txt|log|ini|cfg|conf|env|properties)$/i.test(lower)) {
       return 'text'
     }
@@ -101,7 +97,6 @@ export const PREVIEW_TEXT_LIMIT = 2_000_000
 /** v9.7.1：3D 模型的字节上限（64MB —— 超大模型直接如实提示，不卡死渲染） */
 export const PREVIEW_MODEL_LIMIT = 64 * 1024 * 1024
 
-// ---------- v9.7.4：眼睛统一入口（恢复原版打开方式） ----------
 
 /**
  * v9.7.4 · 用户指令：按下「眼睛」不再进新做的弹窗预览系统，恢复原版打开方式 ——
@@ -122,7 +117,6 @@ export const openFileView = async (source: FilePreviewSource & { entry?: string 
     isPluginEnabled('plugin-artifacts') &&
     bytes <= PREVIEW_TEXT_LIMIT
   ) {
-    // 解析真实文本：text 直取；本地 File 按字节读取；blobUrl 拉取原件
     let code: string | null = source.text ?? null
     if (code === null && source.file) {
       code = await source.file.slice(0, PREVIEW_TEXT_LIMIT).text().catch(() => null)

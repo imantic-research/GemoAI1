@@ -1,7 +1,4 @@
 import clsx from 'clsx'
-// v1.43.0（用户命令 «جيب ايقونات من مواقع او ايقونات مكتبات ما تعمل انت او ترسمها»）：
-// 技能图标一律来自 lucide-react 图标库 —— 手绘 24 网格路径（SKILL_STYLE 旧表）
-// 从根移除。同一图标语义映射（code-review→Code2 等），瓦片视觉语言不变。
 import {
   Code2,
   Layers,
@@ -59,7 +56,6 @@ export const AppIconTile = ({ app, size = 38 }: { app: ConnectionApp; size?: Til
   </span>
 )
 
-// ---------- MCP 服务器品牌瓦片（目录 + 自定义） ----------
 
 /** MCP 服务品牌简绘（官方形状的细线重绘，保留品牌色） */
 const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
@@ -68,7 +64,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
     return <ConnectionAppIcon app="github" />
   }
   if (key.includes('context7')) {
-    // Context7 官方标识：粗「7」+ 青色短划（渐变描边简化为单色 + 辅色，保持识别度）
     return (
       <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
         <path
@@ -83,7 +78,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
     )
   }
   if (key.includes('deepwiki')) {
-    // DeepWiki：摊开的书页（Wiki 气质的清晰线译）
     return (
       <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
         <path
@@ -97,7 +91,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
     )
   }
   if (key.includes('microsoft') || key.includes('learn')) {
-    // Microsoft Learn：官方四格改为描线（与细线家族统一，四色保留）
     return (
       <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
         <rect x="3.5" y="3.5" width="7.6" height="7.6" rx="1.7" stroke="#F25022" strokeWidth="1.5" />
@@ -108,7 +101,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
     )
   }
   if (key.includes('cloudflare')) {
-    // Cloudflare：官方橙色云 + 双横划（简化保真）
     return (
       <svg viewBox="0 0 24 24" width={19} height={19} fill="none" aria-hidden>
         <path
@@ -122,7 +114,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
     )
   }
   if (key.includes('zapier')) {
-    // Zapier：官方八角星芒（asterisk 的线译）
     return (
       <svg viewBox="0 0 24 24" width={19} height={19} fill="none" aria-hidden>
         <path
@@ -138,7 +129,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
     return <ConnectionAppIcon app="huggingface" />
   }
   if (key.includes('firecrawl')) {
-    // Firecrawl：火苗 + 内焰（克制的单色线译）
     return (
       <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
         <path
@@ -151,7 +141,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
       </svg>
     )
   }
-  // 未识别的自定义 MCP 服务器：中性的「服务器栈」徽记（品牌蓝）
   return (
     <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
       <rect x="3.4" y="4.3" width="17.2" height="6.3" rx="2" stroke="currentColor" strokeWidth="1.5" />
@@ -215,7 +204,6 @@ export const McpIconTile = ({
   </span>
 )
 
-// ---------- 技能瓦片（v1.43.0：图标全部来自 lucide-react，不再手绘） ----------
 
 export type SkillGlyphId =
   | 'code-review'

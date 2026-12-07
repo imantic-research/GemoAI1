@@ -7,11 +7,8 @@ import type { OpenAIToolSpec } from '../../api/openai.js'
 import { cancelUpload } from '../../attachments.js'
 import { getActiveModelInfo, getProviderContext } from '../../providers/store.js'
 import { type EffortLevel } from '../../providers/capabilities.js'
-// v1.22.2：vision 证据瀑布（元数据 → 官方家族 → live-probe）—— 用户实测图片被拒的根修
 import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
-// v1.43.0: listEnabledSkillNames لم تعد مستخدمة — الطور LEAN يحقن حزمة مهارات
-// مضغوطة (getSkillPromptCompact) بدل مجرد قائمة أسماء (إصلاح تفعيل المهارات).
 import { getSkillPrompt, getSkillPromptCompact, getToolPolicy } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
 import { executeAgentTool, type ToolContext } from '../../agent/tools.js'
@@ -235,13 +232,6 @@ export const getSystemPrompt = (
   persona?: AgentPersona,
   opts?: { developmentLoop?: boolean; lean?: boolean; responseShape?: ResponseShape; slides?: boolean }
 ) => {
-  // v1.42.0 LEAN 档：闲聊/短问题轮 —— 压缩核心（~230）+ LEAN 政策（~105）+
-  // RESPONSE SHAPE 自适应档（~35）≈ 370 tokens。
-  // v1.43.0（用户命令「صلح اي مشكله سكيلز تفعل مثل نمط」根修）：LEAN 轮不再只报名单 ——
-  // 只列名字 = 模型拿不到技能内容，风格/模式类技能（如 «نمط كلاود»）在短消息轮
-  // 实际上从未生效。现在 LEAN 也注入压缩技能包（getSkillPromptCompact：每条
-  // ≤400 字符、总量 ≤2400 字符 ≈ 900 tokens 上限）—— 短技能全文随行，长技能
-  // 如实截断；未启用技能时 LEAN 核心仍守住 <400 tokens 验收线。
   if (opts?.lean === true && !persona) {
     const leanSections: string[] = [GEMO_CORE_LEAN_EN, RESPONSE_POLICY_LEAN_EN]
     const custom = getCustomInstructionsPrompt()
@@ -252,13 +242,10 @@ export const getSystemPrompt = (
     if (compactSkills) {
       leanSections.push(compactSkills)
     }
-    // v1.42.0：RESPONSE SHAPE 按「本轮问题类型」自适应注入（simple/detailed/technical）
     leanSections.push(RESPONSE_SHAPE_EN[opts?.responseShape ?? 'simple'])
     return leanSections.join('\n\n')
   }
   const sections = [GEMO_CORE_EN]
-  // v1.15.1 Response Policy Layer：机制沉默契约紧跟核心提示（最高优先级之一）——
-  // 绝不在回复里提记忆 / 存储 / 工具名 / 系统提示；身份与纠错一句自然话直答。
   sections.push(RESPONSE_POLICY_EN)
   if (persona) {
     sections.push(personaPromptText(persona))
@@ -266,22 +253,11 @@ export const getSystemPrompt = (
     sections.push(GEMO_KNOWLEDGE_BOUNDARY_EN)
   }
   sections.push(GEMO_RENDER_CAPABILITY_EN)
-  // v1.49.0：Slide Deck 契约只在幻灯片意图轮注入（平时零成本）
   if (opts?.slides === true) {
     sections.push(GEMO_SLIDE_DECK_EN)
   }
   sections.push(GEMO_DESIGN_STANDARDS_EN)
   sections.push(GEMO_INTERACTIVE_EN)
-  // v1.49.0（Claude 式动态化）：RESPONSE SHAPE 不再进静态系统提示 —— 它随每轮问题
-  // 类型变化，混在静态段里会让服务商端 prefix cache 从这里开始全 miss。
-  // 现在它移入 buildOpenAIRequest 的动态 system 注入通道（静态段字节稳定可缓存）。
-  // v1.19.0 (P5 — Agent Development Loop): عقد حلقة التطوير للمشاريع متعددة
-  // الملفات — الوكيل ينفّذ الخطوات اللازمة للمهمة فقط، ولا يتخطى التحقق اللازم.
-  // v1.24.0 (PHASE 6 prompt isolation 根修)：DEV_LOOP 只属于「真实客户端工具循环」
-  // （OpenAI 兼容 agent 轮）。旧实现无条件注入 —— 普通聊天与 DeepSeek 服务端工具
-  // 路径收到一串它们根本声明不了的 agent 工具名（project_analyze / browser_verify…），
-  // 是 Work-only 指令泄漏进 Chat 的实根。现在由调用方按 isAgentSession && toolsEnabled
-  // 显式开启；默认关闭（fail-closed —— 不声明就不许诺）。
   if (opts?.developmentLoop === true) {
     sections.push(GEMO_DEV_LOOP_EN)
   }
@@ -289,9 +265,6 @@ export const getSystemPrompt = (
   if (custom) {
     sections.push(custom)
   }
-  // v1.43.0（12K/条 根修 — 技能预算分级）：Agent 任务轮保持引擎设置预算
-  // （skillPromptBudget，默认 12000 字符）；普通聊天 FULL 轮收紧到 6000 字符 ——
-  // 几十条长技能不该让每条聊天消息背上 Agent 级的技能账单。
   const skills = getSkillPrompt(opts?.developmentLoop === true ? undefined : { maxTotalChars: CHAT_SKILL_PROMPT_BUDGET })
   if (skills) {
     sections.push(skills)
@@ -421,7 +394,6 @@ export const notifyReplySettled = (sessionId: string, reply: AssistantMessage) =
   if (!isAgentSession && !hasAgentWork && durationMs < NOTIFY_MIN_DURATION_MS) {
     return
   }
-  // 标题可能仍在异步生成中：回退到首个提问的摘要
   const firstQuestion = session?.messages.find((message) => message.role === 'user')
   const fallbackTitle =
     (firstQuestion?.role === 'user' ? firstQuestion.content : '') ||
@@ -429,7 +401,6 @@ export const notifyReplySettled = (sessionId: string, reply: AssistantMessage) =
     reply.latestReminder ||
     ''
   const title = session?.title || fallbackTitle.slice(0, 30)
-  // 摘要只取模型正文：模板与文件交付块（完整文件内容）不进入通知文案
   const summary = reply.blocks
     .filter(
       (block) =>
@@ -445,11 +416,7 @@ export const notifyReplySettled = (sessionId: string, reply: AssistantMessage) =
       key: summary ? 'notificationTaskDoneBody' : 'notificationTaskDoneBodyEmpty',
       params: summary ? { title, summary } : { title },
     },
-    // v1.1.1 重复抑制：同一回复（重试/重复落定）不产生重复的完成通知；
-    // 不同任务（不同 reply id）各自独立通知。
     `task-done:${reply.id}`,
-    // v1.1.1 事件资格：智能体任务（会话或含智能体工作块）前后台都推送 ——
-    // 普通长对话仅后台提醒，几秒小问答永不提醒。
     isAgentSession || hasAgentWork
   )
 }
@@ -477,31 +444,10 @@ export const notifyReplyError = (reply: AssistantMessage) => {
       key: 'notificationProviderErrorBody',
       params: { message: reply.error.message || String(status ?? '') },
     },
-    // v1.1.1 重复抑制：同一服务商同一错误类型（如同一 Key 的 401）在去重窗口内
-    // 只通知一次 —— 连续失败的消息不再刷屏。
     `provider:${status ?? 'network'}`
   )
 }
 
-// ---------- v9.7.1 Tool Execution 加固层 ----------
-// 1. 注册表超时强制（toolRegistry 的 timeout × 1.5 宽限）：超时的调用按 timed_out
-//    落定，不再无限挂住智能体循环（此前超时只是「软参考」，从未真正生效）；
-//    v1.2.4（用户规格 · 根因修复）：围栏现在持有并下发自己的 AbortSignal（会话
-//    signal 的子信号）—— 超时或会话取消时真正 abort 底层执行（fetch / 流式 /
-//    轮询类工具随之停止），不再「结果丢弃但进程继续在后台烧」。不支持强制取消
-//    的工具（纯内存计算等）保持「结果丢弃」语义 —— 安全兑底不变。
-//    v1.2.6（用户规格 · Phase 3）：围栏本体抽到 toolFence.ts 纯函数层（与
-//    recovery.ts 同一架构取向，零运行时依赖，Node 经 unit-build 转译直测）——
-//    v1.2.4 的超时契约（结果文本 / 子信号联动 / 主动路径透传）此前零测试，
-//    现在由 scripts/test-v126-fence.mjs 用生产代码本体锁定。审计曾假设竞速
-//    落败方的迟到 rejection 会成为 unhandled rejection，诊断证实 Promise.race
-//    对全部输入挂观察者、该假设不成立 —— 竞速语义未做任何改动。
-// 2. 瞬态失败自动重试：只读 / 网络类工具遇 network_error 退避 900ms 重试一次
-//    （幂等安全 —— 写入/生成类绝不自动重试，由模型决定新参数）；
-//    v1.2.4：退避等待本身可被取消（取消后不再干等 900ms）；
-//    v1.2.6：等待实现与 recovery.ts 的 waitWithAbort 统一（逐项核对过语义
-//    相同：计时器就绪 true / 取消 false / 计时器与监听都清理）—— 不再内联
-//    复制同一逻辑。
 
 const TRANSIENT_RETRY_TOOLS: ReadonlySet<string> = new Set(['web_search', 'read_link', 'api_request'])
 
@@ -524,8 +470,6 @@ export const executeHardened = async (
     TRANSIENT_RETRY_TOOLS.has(name) &&
     !context.signal.aborted
   ) {
-    // v1.2.4：退避等待可被取消 —— 取消后立即返回，不再干等 900ms。
-    // v1.2.6：与 recovery.ts 的 waitWithAbort 统一（语义核对一致）。
     const survived = await waitWithAbort(900, context.signal)
     if (!survived || context.signal.aborted) {
       return first
@@ -558,9 +502,6 @@ export const generateOpenAITitle = async (
   question: UserMessage
 ) => {
   const fallback = (question.content || question.files[0]?.name || '').trim().slice(0, 24)
-  // v1.0.1：指令固定英文（与界面语言无关）；标题本身跟随用户消息的语言。
-  // 修复：原始提问直接作为 user 消息时，模型会「回答提问」（如 Who are you? → 自曝模型身份）
-  // 而不是起标题 —— 明示这是会话首条消息、只许输出标题、禁止回答/自曝身份。
   const instruction =
     'You title conversations. The text below is the OPENING MESSAGE of a conversation. Give the conversation a short title (3-6 words; for Chinese, at most 12 characters). Write the title in the same language as the opening message. Do NOT answer or continue the message, do NOT introduce yourself, and never mention any model, company or identity - output ONLY the title text, no quotes.'
   let title = fallback
@@ -576,8 +517,6 @@ export const generateOpenAITitle = async (
             content: `Opening message:\n${(question.content || '').slice(0, 400)}`,
           },
         ],
-        // v9.7.0：推理模型（reasoning_content 计入 completion）需要更大预算，否则标题为空
-        // v1.42.0：1500 → 3000（验收标准：正文生成类请求一律 ≥ 3000）
         max_tokens: 3000,
         temperature: 0.7,
       },
@@ -591,7 +530,6 @@ export const generateOpenAITitle = async (
       title = cleaned
     }
   } catch {
-    // 生成失败沿用提问摘要
   }
   if (title) {
     updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
@@ -671,7 +609,6 @@ const TASK_VERB_RE = new RegExp(
   [
     // English task/creation/analysis cues
     '\\b(write|build|creat|made|make|design|generat|draft|code|implement|refactor|debug|fix|analyz|analyse|summar|translat|explain|report|plan|essay|article|table|diagram|chart|logo|website|app|document|presentation|research|compare|review|convert|calculate|script|function|component|landing|dashboard|slide)\\w*',
-    // Arabic task cues（写/设计/分析/总结/解释/计划/报告/表/网站/编程/创建/做/解决方案）
     '(اكتب|صمم|حلل|تحليل|لخص|تلخيص|اشرح|أشرح|خطه|خطة|خطط|تقرير|جدول|موقع|برمج|أنشئ|انشئ|انشئي|اعمل|سوي|حل|الحل|شرح|ملخص|رسم|مخطط|عرض|ملف|كود|برنامج|تطبيق)',
     // Markup / code / link presence
     '(```|<\\/?[a-z][\\w-]*>|https?://|\\b(?:html|css|javascript|typescript|python|sql|svg|json|react|node)\\b)',
@@ -719,7 +656,6 @@ const summarizeEarlierRounds = (
       continue
     }
     const intent = text.length > 72 ? `${text.slice(0, 72)}…` : text
-    // 回答侧画像：围栏文件名/语言 + 代码块计数 + 首句（不抄代码本体 —— 当前代码另有 Pinned Context）
     const replyText = (reply.blocks || [])
       .map((block) => (block.type === 'text' && !block.isTemplate ? block.text : ''))
       .join('\n')
@@ -811,43 +747,26 @@ export const buildOpenAIRequest = async (
   injections: RequestInjections
 ) => {
   const modelInfo = getActiveModelInfo(model)
-  // v1.22.2（用户实测根修「图片说模型不支持」）：vision 走证据瀑布 ——
-  // 元数据 → MiMo 官方家族（零延迟）→ live-probe 回执；三者皆无且本轮真的带了图
-  // 时才发一次探测（懒触发，平时零成本，回执缓存后永不再探）。
-  // 旧实现只信 /models 的 input_modalities —— 新 MiMo 端点对全部模型都不返回
-  // 模态元数据 → vision=false → 图片根本不发，模型被引导说「我看不到图」，
-  // 而服务器实际支持（实测 image_tokens>0）。这就是用户投诉的根源。
   const providerContextForVision = getProviderContext()
   const questionHasImages = question.files.some((file) => file.isImage)
   let visionEvidence = visionEvidenceOf(providerContextForVision, modelInfo ?? { id: model })
   if (!visionEvidence.active && questionHasImages && (visionEvidence.source === 'none' || visionEvidence.status === 'unknown')) {
-    // 无任何静态证据 + 用户本轮带图：真实探测一次（结果缓存，同模型不重探）
     const probeVerdict = await probeModelVision(providerContextForVision, model)
     if (probeVerdict === 'supported') {
       visionEvidence = { active: true, source: 'server-receipt', status: 'supported' }
     } else if (probeVerdict === 'unsupported') {
       visionEvidence = { active: false, source: 'server-receipt', status: 'unsupported' }
     }
-    // inconclusive（网络/风控/配额等无关失败）：不冤枉 —— 保持 unknown，
-    // 图片仍按「未证实支持」处理（不发图 + 诚实告知），但不缓存任何反证
   }
   const vision = visionEvidence.active
   const visionUnsupportedByEvidence =
     !vision && visionEvidence.source === 'server-receipt'
-  // v1.24.1：窗口 = 目录册值 × 溢出收缩档位；未编目模型回落 131072（不再压到
-  // 32K —— 能力被默默限死）。contextWindowScale 由 stream.ts 的 overflow 恢复
-  // 路径递减（0.5 / 0.25，有界）：服务商回 context-length 400 时按收缩后的窗口
-  // 重新裁剪历史并重发，任务不丢、小窗口模型同样安全。
   const contextLength = Math.floor(
     (modelInfo?.contextLength && modelInfo.contextLength > 0
       ? modelInfo.contextLength
       : UNKNOWN_CONTEXT_WINDOW_TOKENS) *
       Math.max(0.05, Math.min(1, injections.contextWindowScale ?? 1))
   )
-  // v1.42.0（用户验收标准：闲聊轮总请求 < 1200 tokens）：LEAN 档历史硬上限从
-  // 16 条消息收紧到 8 条（≈ 4 轮，阿拉伯语实测 ~300 tokens）。被裁掉的更早轮次
-  // 以抽取式摘要（earlierContext，~40 tokens）注入 —— 连续性保留，成本可忽略。
-  // 任务档行为不变（预算裁剪仍由 selectContextRounds 按窗口执行）。
   const lean = needsFullPrompt(question, {
     persona: injections.persona !== undefined,
     developmentLoop: injections.developmentLoop === true,
@@ -863,32 +782,17 @@ export const buildOpenAIRequest = async (
         (injections.toolsReserveTokens ?? 0) > 0
     ),
   })
-  // v1.43.0（用户实测 «توكن يستهلك في رساله واحده 12k» 根修）→ v1.48.1 动态化
-  // （用户命令 «لا تضع حداً للشات — اربط حد الشات بـ Context Window الخاص بالموديل؛
-  // اجعل الشات قادراً على استهلاك السعة الكاملة للنموذج»）：历史消息条数上限从
-  // 硬编码常量（LEAN 8 / 普通聊天 10 / Agent 24）改为窗口推导：
-  // - 消息条数上限 = clamp(窗口 / 1800, 16, 200) —— 128K 窗口 ≈ 71 条消息（≈35 轮），
-  //   32K ≈ 17 条；真正的约束永远是 token 预算（selectContextRounds：窗口 70% −
-  //   系统 − 提问 − 注入预留），条数上限只是防异常爆炸的保险丝，不再是能力墙；
-  // - 被裁掉的轮次全部进入抽取式摘要 + Pinned code context（下方注入）——
-  //   长会话不再「失忆」也不再「代码从零开始」；
-  // - LEAN 闲聊轮（纯打招呼 ≤200 字符、无任务动词）仍保留 8 条 —— 闲聊轮
-  //   不需要长历史，省下的每 token 都是真的。
   const LEAN_HISTORY_MESSAGES = 8
   const windowHistoryCap = Math.max(16, Math.min(200, Math.floor(contextLength / 1800)))
   const historyCap = lean ? LEAN_HISTORY_MESSAGES : windowHistoryCap
   const leanHistory = history.length > historyCap ? history.slice(-historyCap) : history
-  // v1.42.0：本轮 RESPONSE SHAPE（问题类型 → 表达档位指令）
   const responseShape = detectResponseShape(question.content)
   const systemPrompt = getSystemPrompt(injections.persona, {
     developmentLoop: injections.developmentLoop === true,
     lean,
     responseShape,
-    // v1.49.0：Slide Deck 契约只在幻灯片意图轮注入（平时零成本、缓存零污染）
     slides: SLIDE_INTENT_RE.test(question.content),
   })
-  // v1.0.9 预算完整性 + v1.1.0 trail 预留：全部后置注入与工具 schema、trail
-  // 预算统一计入 reserve 后再裁剪历史轮次。
   const contextReserve =
     [
       injections.projectContext,
@@ -906,14 +810,10 @@ export const buildOpenAIRequest = async (
     ].reduce((sum, part) => sum + (part ? estimateTextTokens(part) : 0), 0) +
     (injections.toolsReserveTokens ?? 0) +
     (injections.trailReserveTokens ?? 0)
-  // v1.1.0 预选轮次：同一预算口径先算出保留集，附件只加载这些轮次（含本轮提问）
   const keptRounds = selectContextRounds(leanHistory, question, contextLength, {
     reserveTokens: contextReserve,
     systemPromptTokens: estimateTextTokens(systemPrompt),
   })
-  // v1.42.0：被裁掉的轮次（LEAN 硬上限之外 + 预算裁剪之外）→ 抽取式摘要注入，
-  // 连续性保留；v1.48.1：被裁轮次里的最后一块真代码 → Pinned code context
-  // （系统级注入，历史被压缩也绝不丢当前代码）。
   const totalRounds = getContextRounds(leanHistory).length
   const budgetOmittedRounds =
     keptRounds.length < totalRounds
@@ -925,10 +825,6 @@ export const buildOpenAIRequest = async (
   const pinnedCodeContext = extractPinnedCodeContext(omittedRounds)
   const scopedFiles = [...question.files, ...keptRounds.flatMap(([user]) => user.files)]
   const images = vision ? await loadImageDataUrls(scopedFiles) : new Map<string, string>()
-  // v1.22.0（用户投诉 #8 根修）：图片附件 + 无视觉模型 → 诚实告知（旧实现静默丢弃 ——
-  // 用户发截图/设计稿，模型根本没看到，还自信作答 —— 「它不看我的图」的信任 bug）。
-  // 告知走与 imageNotice 同一条 system 注入通道：要求模型首轮就明确说明该图未发到
-  // 模型，并给出可执行替代路径（文字描述 / 切换视觉模型），绝不装作看过。
   const questionImages = question.files.filter((file) => file.isImage)
   const visionHonestyNotice =
     !vision && questionImages.length > 0
@@ -939,8 +835,6 @@ export const buildOpenAIRequest = async (
           'In your reply: (1) tell the user clearly, in their language and in the first lines, that the image(s) could not be viewed because the current model has no (verified) vision; (2) never describe, guess or invent the image content; (3) offer the real alternatives: paste the relevant content as text/code, or pick a vision-capable model in Settings → Providers (a model whose capabilities include image input); (4) if the message text alone is answerable, answer it normally.',
         ].join('\n')
       : undefined
-  // v9.7.5：文本附件（html/css/js/md…）读取后注入用户消息 —— 修复普通对话里
-  // 「发了文件模型却完全看不见」的空白问题（文本不需要 vision 能力，所有模型可读）
   const texts = await loadTextAttachments(scopedFiles)
   const messages = toOpenAIMessages(
     systemPrompt,
@@ -952,13 +846,8 @@ export const buildOpenAIRequest = async (
     texts,
     contextReserve
   )
-  // v1.1.0 单遍注入（语义序：被裁轮次摘要 → 用户规则 → 项目上下文 → 长期记忆 →
-  // 语义检索 → 技能 → 本轮搜索结果 → 执行契约 → 图像诚实告知）—— messages[0] 恒为 system。
   const injectedSystem = [
-    // v1.42.0：更早轮次的抽取式摘要（连续性）；v1.48.1：轮次画像（意图 + 代码产出）
     earlierContext,
-    // v1.48.1 Code Context Passing：被裁轮次里最后一块真代码 → 固定注入
-    // （Pinned Context —— 历史被压缩，当前代码永远在场，模型不从零重写）
     pinnedCodeContext,
     injections.projectRules,
     injections.workspaceContext,
@@ -970,12 +859,8 @@ export const buildOpenAIRequest = async (
     injections.autonomyPrompt,
     injections.threeDContext,
     injections.imageNotice,
-    // v1.22.0：图片附件诚实告知（无视觉模型时不静默丢图）
     visionHonestyNotice,
     injections.searchNotice,
-    // v1.49.0（Claude 式动态尾注，追加在最后 —— 静态前缀字节稳定可缓存）：
-    // ① RESPONSE SHAPE（仅完整档 —— LEAN 档的 shape 仍随压缩核心内联）；
-    // ② 本轮运行时能力清单（执行诚实契约：清单内 = 真的能调工具，清单外 = 绝不许诺）。
     ...(lean ? [] : [RESPONSE_SHAPE_EN[responseShape]]),
     ...(injections.capabilityNote ? [injections.capabilityNote] : []),
   ]
@@ -985,19 +870,7 @@ export const buildOpenAIRequest = async (
     injectedSystem.length > 0
       ? [messages[0]!, ...injectedSystem, ...messages.slice(1)]
       : messages
-  // v1.18.0 توحيد التفكير: القوة الوحيدة تأتي من stream.ts (مبوّبة بمفتاح thinking
-  // الواحد ومُقصّة على ما يدعمه النموذج فعليًا). الـfallback القديم (getActiveModelEffort)
-  // كان جذر التعارض: يُعيد إرسال قوةٍ أفرغها القصّ بعد أن قرر النموذج رفضها —
-  // فيعود التفكير من الخادم رغم أن المستخدم أطفأه. لا fallback بعد اليوم.
   const effort = injections.agentEffort
-  // v1.42.0：主请求携带输出上限（旧实现完全不发 → 服务端默认值截断长答案）。
-  // v1.48.1（用户命令 «ربط حد الشات بـ Context Window — الشات يستهلك السعة الكاملة»）：
-  // 输出上限从硬编码 8192 改为动态分配 —— 直接挂钩模型真实窗口：
-  // - 基线 = 窗口的 25%（128K → 32K 输出；32K → 8K）；
-  // - 上限 = 模型目录册声明的 maxOutputTokens（有则服从）；全局封顶 32768；
-  // - 下限 4096（保持 v1.42.0 用户验收标准 ≥4000）。
-  // 长答案、长代码不再被一刀切截断；若仍触顶，stream.ts 的 Auto-Continue
-  // 自动续写合并（同一条回复无缝接续，不重开不重复）。
   const declaredMaxOutput =
     modelInfo?.maxOutputTokens && modelInfo.maxOutputTokens > 0 ? modelInfo.maxOutputTokens : null
   const MAX_OUTPUT_TOKENS = Math.max(
@@ -1047,7 +920,6 @@ export const isMaxTokensRejected = (error: unknown): boolean => {
   return regexHit || (decision.isCompatibilityError && (decision.param === 'max_tokens' || decision.param === null))
 }
 
-// ---------- 智能体交付整理：未交付代码检测 + 内容级去重 ----------
 
 const CODE_FENCE_RE = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/g
 
@@ -1114,10 +986,7 @@ export const prepareFiles = async (
   sessionId: string,
   request: Request
 ) => {
-  // 服务端判定 file_id 失效时会清掉会话里的 serverId，先用最新消息替换请求快照，
-  // 否则快照里仍是旧 id，补传会直接复用它。
   request = refreshRequest(sessionId, request)
-  // OpenAI 兼容服务无需 serverId；仍用最新会话快照
   const session = getSession(sessionId)
   const resolve = <T extends Message>(message: T): T =>
     (session?.messages.find((m) => m.id === message.id) as T | undefined) ?? message
@@ -1155,7 +1024,6 @@ export const reuploadInvalidatedFiles = (sessionId: string, request: Request, er
     return false
   }
   const mentioned = extractFileIds(error.message)
-  // 重试时原始快照里还是上一轮已被清掉的 serverId，先换成会话里的最新消息
   const targets =
     mentioned.length > 0
       ? new Set(mentioned)
@@ -1184,7 +1052,6 @@ export const reuploadInvalidatedFiles = (sessionId: string, request: Request, er
     return false
   }
   updateSession(sessionId, (current) => ({ ...current, messages }))
-  // 上传任务里可能还留着同一个失效的 serverId，清掉后 ensureServerId 才会重新上传
   localIds.forEach(cancelUpload)
   persist(sessionId)
   return true

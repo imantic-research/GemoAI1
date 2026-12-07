@@ -18,9 +18,7 @@ import { getImageGenTarget, getActiveProvider, getActiveModelId, getProviderCont
 import { generateImage, classifyImageError } from '../../api/imageGen.js'
 import { ApiError } from '../../api/client.js'
 import { rememberGeneratedImage } from '../../agent/imageOps.js'
-// v1.49.0 Image Prompt Studio：再生成同样过意图重写层（编辑指令 + 原意图 → 结构化画面）
 import { enhanceImagePrompt } from '../../agent/imagePrompt.js'
-// v1.47.0：每日图像配额（5 张/天）—— 再生成同样受额度约束；真实成功计数
 import { canGenerateImage, recordImageGenerated } from '../imageQuota.js'
 import { showToast } from '../../../components/base/toastState.js'
 
@@ -71,7 +69,6 @@ export const regenerateImage = async (
   if (!message) {
     return
   }
-  // blockKey 形如 `image-<blockIndex>`（view.ts buildReplyView 的唯一命名）
   const blockIndex = Number(blockKey.slice('image-'.length))
   const block = message.blocks[blockIndex]
   if (!block || block.type !== 'image' || !block.image.prompt) {
@@ -82,7 +79,6 @@ export const regenerateImage = async (
     showToast({ key: 'imageFailed', type: 'error' })
     return
   }
-  // v1.47.0：每日图像配额（5 张/天）—— 第 6 张再生成同样在本地拦截（无网络请求）
   if (!canGenerateImage()) {
     showToast({ key: 'imageDailyLimitReached', type: 'error' })
     return
@@ -91,9 +87,6 @@ export const regenerateImage = async (
   const composedPrompt = editInstruction?.trim()
     ? `${basePrompt}. Edit instruction: ${editInstruction.trim()}`
     : basePrompt
-  // v1.49.0：编辑指令往往是英文风格词，但基础意图可能是阿拉伯语短句 ——
-  // 同样走重写层（失败回退组合提示，绝不挡生成）。声明在外层 —— catch
-  // 分支也要用到同一提示词。
   let prompt = composedPrompt
   markRunning(compositeKey, true)
   try {
@@ -103,7 +96,6 @@ export const regenerateImage = async (
       composedPrompt
     )
     prompt = enhanced ?? composedPrompt
-    // 1) 占位回到 queued → generating（与主路径同一块形状）
     const queued: ReplyBlock = { type: 'image', image: { url: '', prompt } }
     const latest = readMessage(sessionId, messageId)
     if (!latest) {
@@ -126,7 +118,6 @@ export const regenerateImage = async (
     )
     updateReply(sessionId, { ...generating, blocks: blocksGenerating })
     persist(sessionId)
-    // 2) 真实再生成（同一服务商解析层，绝不静默换家）
     const result = await generateImage(target.context, target.modelId, prompt)
     rememberGeneratedImage(result.src, prompt)
     const done = readMessage(sessionId, messageId)
@@ -145,7 +136,6 @@ export const regenerateImage = async (
     )
     updateReply(sessionId, { ...done, status: 'done', error: undefined, blocks: blocksDone })
     persist(sessionId)
-    // v1.47.0：真实成功 → 每日图像配额计数 +1
     recordImageGenerated()
   } catch (error) {
     const apiError =

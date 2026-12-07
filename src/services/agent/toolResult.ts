@@ -11,22 +11,10 @@ import { getEngineSettings } from './engineSettings.js'
  * 绝不改插件的既有返回形状（零破坏原则）。
  */
 
-// ---------- v1.0.9 Tool Output Budget（回传模型的输出预算契约） ----------
 //
-// 根因修复：此前 trail 里的工具输出不做任何上限（子智能体有 8K 截断，主循环没有）——
-// 一个话痨脚本的 console 日志、一次 12K 字符的文件读取、整个工作区的文件清单
-// 全部原文回传，并且每一轮都重发 → token 随轮数二次方增长。
 //
-// 预算契约（现代 agent 引擎通行做法）：
-//  - 每工具一个字符预算（超出部分诚实标注「truncated」+ 指引模型如何取余下部分）；
-//  - 执行类工具（console / 测试）保尾部 —— 错误与总结在末尾，价值密度最高；
-//  - 读取类工具保头部 —— 文件结构与 import 在顶部；
-//  - 标注必须可操作：告诉模型改用什么参数（更窄的路径 / 行号范围 / 更精确的查询）。
 
 /** 每工具回传模型的字符预算（未列出的工具用 DEFAULT_OUTPUT_BUDGET） */
-// v1.24.3（قيود أدوات أخف）：السقوف تُضاعَف — كانت تضيّق مخرجات القراءة والبحث
-// التي يبني عليها النموذج عمله (ملف 8KB كان يُقصّ إلى 6KB!)، وضغط السياق
-// (compaction) يظل خط الحماية الفعلي ضد أي انفجار نافذة.
 const TOOL_OUTPUT_BUDGET: Record<string, number> = {
   read_project_file: 14000,
   read_link: 16000,
@@ -70,7 +58,6 @@ const TAIL_PRIORITY_TOOLS = new Set([
  */
 export const capToolOutput = (tool: string, content: string): string => {
   const settingsBudget = getEngineSettings().toolOutputBudget
-  // 0 = القص معطّل من الإعدادات — أعد النص كما هو (compaction يتكفل بالنافذة)
   if (settingsBudget === 0) {
     return content
   }

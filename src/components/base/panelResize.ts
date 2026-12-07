@@ -26,7 +26,6 @@ const readStoredWidth = (storageKey: string, fallback: number, min: number, max:
 export const usePanelResize = (storageKey: string, fallbackWidth: number, min = 300, max = 560) => {
   const [width, setWidth] = useState(() => readStoredWidth(storageKey, fallbackWidth, min, max))
   const [dragging, setDragging] = useState(false)
-  // 拖拽期间读取最新约束走 ref（避免闭包过期）；持久化只在松手后做一次
   const stateRef = useRef({ width, min, max })
   stateRef.current.width = width
   stateRef.current.min = min
@@ -74,7 +73,6 @@ export const usePanelResize = (storageKey: string, fallbackWidth: number, min = 
       try {
         localStorage.setItem(storageKey, String(Math.round(width)))
       } catch {
-        // 存储不可用时只在内存中生效
       }
     }
   }, [width, dragging, storageKey])

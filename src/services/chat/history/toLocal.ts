@@ -39,7 +39,6 @@ const toFile = (file: FileEntry): FileAttachment => ({
   name: file.file_name,
   size: file.file_size,
   isImage: file.is_image,
-  // 图片身份来自归档；原件随后从 ZIP 读取后补充具体 MIME。
   mimeType: '',
 })
 
@@ -229,7 +228,6 @@ const toAssistant = (message: ChatMessage): AssistantMessage => {
     search: message.search_enabled,
     prefix: false,
     status: replyStatus[message.status],
-    // 拒绝回复丢弃模型正文和思考，保留模板提示与工具步骤。
     ...(refused ? { stopReason: 'refusal' as const } : {}),
     blocks: refused
       ? blocks.filter(
@@ -268,7 +266,6 @@ const buildTree = (file: SessionFile): Pick<Session, 'messages' | 'rootMessageId
     return { messages, rootMessageId: null }
   }
   let current = byId.get(file.current_message_id) ?? fail('backupInvalidBranches')
-  // 当前消息就是用户停留的位置，后面即使还有消息也不继续展开。
   current.selectedChildId = undefined
   while (current.parentId) {
     const parent = byId.get(Number(current.parentId)) ?? fail('backupInvalidBranches')
@@ -282,7 +279,6 @@ const buildTree = (file: SessionFile): Pick<Session, 'messages' | 'rootMessageId
 export const toLocalSession = (file: SessionFile): LocalSession => {
   const session: Session = {
     id: file.id,
-    // 空标题按「新对话」显示，导出时还原为 null。
     title: file.title ?? '',
     createdAt: time(file.inserted_at),
     updatedAt: time(file.updated_at),
@@ -298,12 +294,10 @@ export const toLocalSession = (file: SessionFile): LocalSession => {
         if (!entry.is_image) {
           continue
         }
-        // 读取端把条目名规范为 NFC，引用也按同样规则比较。
         const path = entry.export_path?.normalize('NFC')
         if (path === undefined) {
           continue
         }
-        // 图片只能在本会话目录下，同一条目不能对应不同文件。
         if (
           !path.startsWith(sessionFilesDir(file.id)) ||
           (images.get(path) ?? entry.id) !== entry.id

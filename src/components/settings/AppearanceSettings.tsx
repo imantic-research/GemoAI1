@@ -1,14 +1,4 @@
 import clsx from 'clsx'
-// v1.44.0（用户命令重组织 + «انت ماتعود نرسم ايقونات بل استعمل مكتبات رتقيه»）：
-// lucide-react 全程 —— 不手绘 SVG。
-// v1.48.1（用户命令 «إصلاح Motion المكسور + حجم الخط + مستوى الصوت يظهر فقط عند
-// التفعيل + كثافة الواجهة + نمط الخلفية + لون التطبيق الأساسي — بنفس الهوية
-// الداكنة وبلا بلور عشوائي وبتباعد 4/8/16/24»）：六卡统一骨架从根重排：
-// Motion（干净标题行：图标+标题+描述+右端开关，删掉错位的 «Animations on» 状态行）
-// → Typography（三路字体 + Font Size 小/中/大 + 精调滑杆 + 更深更长的预览盒）
-// → （v1.50.0：Sounds 面板退役 —— 唯一开关移居输入行喇叭钮）
-// → Density（Comfortable / Compact）→ Background（Solid / Gradient / Soft glow）
-// → Accent color（蓝/紫/绿/红 圆点行）—— 全部即时生效并持久化。
 import { useState } from 'react'
 import {
   Monitor,

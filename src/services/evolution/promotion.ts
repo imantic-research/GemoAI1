@@ -58,7 +58,6 @@ export const createPromotionLedger = (): PromotionLedger => {
     entries,
     promote: (_experiment, target, promotedValue, metrics, opts = {}) => {
       const policy = opts.policy ?? DEFAULT_PROMOTION_POLICY
-      // الانحدار أولاً: أي مؤشر فرعي تحت سقف التراجع يرفض فورًا (بوابة الأداء)
       const worst = metrics.subScores.length > 0 ? Math.min(...metrics.subScores.map((s) => s.delta)) : 0
       if (worst < policy.maxRegression) {
         const decision: PromotionDecision = {

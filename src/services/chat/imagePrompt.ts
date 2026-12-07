@@ -33,7 +33,6 @@ const POLITE_TAIL_RE = /[\s,،.]*(?:شكراً|شكرا|مشكور|thanks|thank\
 const METAPHOR_WORDS_RE = /^\s*(?:صور[هة]\s*(?:فقط)?|فقط\s+صور[هة]|a\s+photo\s*only|image\s+only)\s*(?:من|لـ|of|for)?\s*/iu
 
 const stripEmojisOnlyForPrompt = (text: string): string => {
-  // 图像 prompt 保留 emoji 作为语义提示（🐈 = cat）—— 只删纯装饰符号（重复掌声/星）。
   return text
     .replace(/(?:[\u2700-\u27BF]\uFE0F?){2,}/g, ' ')
     .replace(/\s{2,}/g, ' ')
@@ -44,7 +43,6 @@ const stripEmojisOnlyForPrompt = (text: string): string => {
 export const cleanImagePrompt = (text: string, referenceImageCount = 0): string => {
   let cleaned = (text ?? '').trim()
   let previous = ''
-  // 剥到稳定（嵌套前缀 «ممكن تعمل لي صورة من» 两层以内）
   for (let pass = 0; pass < 3 && cleaned !== previous; pass += 1) {
     previous = cleaned
     cleaned = cleaned.replace(COMMAND_PREFIX_RE, '')
@@ -125,13 +123,11 @@ export const refineImagePrompt = async (
     if (!raw) {
       return null
     }
-    // 模型偶发把 prompt 包进引号/围栏 —— 剥离后再交回
     const refined = raw
       .replace(/^```[a-z]*\s*/i, '')
       .replace(/```\s*$/, '')
       .replace(/^["“”«»\s]+|["“”«»\s]+$/g, '')
       .trim()
-    // 语义护栏：精炼结果为空或异常膨胀（>6 倍）都视为失败 —— 回落清洗文本
     if (!refined || refined.length > Math.max(600, cleanedPrompt.length * 6)) {
       return null
     }

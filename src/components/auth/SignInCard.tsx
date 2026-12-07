@@ -5,7 +5,6 @@ import { useAuth, signInWithGoogle, signInWithApple, signInWithEmail } from '../
 import { useSignInDialog } from './signInDialogState.js'
 import { Modal } from '../base/Modal.js'
 import { Button } from '../base/Button.js'
-// v1.48.3：提供方徽标统一出自 providerMarks（与 Account → 关联账户卡同一真源）
 import { GoogleMark, AppleMark } from './providerMarks.js'
 import styles from './SignInCard.module.css'
 
@@ -20,7 +19,6 @@ import styles from './SignInCard.module.css'
 
 const CLOUD_ORANGE = new URL('../../assets/brand/cloud-orange.png', import.meta.url).href
 const CLOUD_BLUE = new URL('../../assets/brand/cloud-blue.png', import.meta.url).href
-// v1.48.4：右侧点阵花园艺术图（参照用户参考图的 dithered 园林风格）
 const SIGNIN_ART = new URL('../../assets/brand/signin-garden.png', import.meta.url).href
 
 export const SignInCard = () => {
@@ -28,7 +26,6 @@ export const SignInCard = () => {
   const theme = useSettings((state) => state.themePreference)
   const open = useSignInDialog((state) => state.open)
   const mode = useSignInDialog((state) => state.mode)
-  // v1.48.4：注册表单不再有 Name 输入 —— 订阅与 setName 一并移除（状态仍存在，别处可用）
   const email = useSignInDialog((state) => state.email)
   const password = useSignInDialog((state) => state.password)
   const busy = useSignInDialog((state) => state.busy)

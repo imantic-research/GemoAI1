@@ -40,9 +40,6 @@ const LOW_HIGH: EffortLevel[] = ['low', 'high']
  * 精确匹配（小写全等）优先于家族规则，杜绝「菜单显示服务端必拒的档位」的假支持。
  */
 const MODEL_EFFORT_OVERRIDES: Record<string, EffortLevel[] | null> = {
-  // v1.48.0 — Gemo Lite（@cf/mistralai/mistral-small-3.1-24b-instruct）:
-  // Mistral Small 3.1 没有可用的 reasoning_effort 档 —— 显式声明 null，
-  // 选择器对它隐藏、请求绝不携带该参数（honest-by-contract，非事后纠正）。
   'gemo-lite': null,
   'agents-a1': MINIMAL_LOW_MEDIUM_HIGH,
   'atria-dawn': MINIMAL_LOW_MEDIUM_HIGH,
@@ -62,39 +59,26 @@ const MODEL_EFFORT_OVERRIDES: Record<string, EffortLevel[] | null> = {
  * null 表示该家族明确不支持 reasoning_effort（不显示选择器、不携带参数）。
  */
 const EFFORT_RULES: { re: RegExp; levels: EffortLevel[] | null }[] = [
-  // OpenAI 推理家族
   { re: /^(o[134](-|$)|o1-preview|o1-mini)/, levels: LOW_MEDIUM_HIGH },
   { re: /^(gpt-5|gpt-6)/, levels: MINIMAL_LOW_MEDIUM_HIGH },
   { re: /^gpt(-4(\.5)?|-4o|-4\.1)?(-mini|-turbo)?(-preview)?$/, levels: null },
   { re: /^gpt-oss/, levels: LOW_MEDIUM_HIGH },
-  // 通义千问 Qwen3 系列（思考预算）
   { re: /^(qwen3|qwen-?3)/, levels: LOW_MEDIUM_HIGH },
   { re: /^qwen(2|-2)/, levels: null },
-  // 智谱 GLM 4.5+ / 5 系
   { re: /^(glm-[4-9](\.[5-9])?|glm-?5)/, levels: LOW_MEDIUM_HIGH },
   { re: /^glm(-3|-4)?($|-chat|-4(-air|-flash|-plus|-x)?$)/, levels: null },
-  // Moonshot Kimi（K2 / K3 系支持思考预算）
   { re: /^kimi/, levels: LOW_MEDIUM_HIGH },
-  // Anthropic-ish 家族名（Agents-A1 等 tokenplan 推理家族）
   { re: /^agents-/i, levels: LOW_MEDIUM_HIGH },
-  // Atria Dawn：长上下文推理家族
   { re: /^atria/i, levels: LOW_MEDIUM_HIGH },
-  // Sage A1.5：推理家族
   { re: /^sage-/i, levels: LOW_MEDIUM_HIGH },
-  // Intern 系列（书生）：思考预算
   { re: /^intern-?s/, levels: LOW_MEDIUM_HIGH },
-  // DeepSeek：R1 / reasoner 自主思考，不带力度参数
   { re: /^(deepseek-)?r1/, levels: null },
   { re: /-reasoner$/, levels: null },
   { re: /^deepseek-(chat|v[23](\.[0-9])?|pro)/, levels: null },
-  // xAI Grok 3+ 支持 low/high
   { re: /^grok-[34]/, levels: ['low', 'high'] },
   { re: /^grok(-2|$)/, levels: null },
-  // Anthropic Claude：走 thinking budget，不映射 reasoning_effort
   { re: /^claude/, levels: null },
-  // Google Gemini：接口参数不同
   { re: /^gemini/, levels: null },
-  // Meta Llama / Mistral 非推理
   { re: /^(llama|mistral|mixtral)/, levels: null },
 ]
 
@@ -135,7 +119,6 @@ const inferEfforts = (modelId: string): EffortLevel[] => {
   return LOW_MEDIUM_HIGH
 }
 
-// ---------- 服务端实测回执：记录「确认不支持」的模型 ----------
 
 const UNSUPPORTED_KEY = 'chat-demo:effort-unsupported'
 
@@ -156,7 +139,6 @@ const writeUnsupported = (map: Record<string, true>) => {
   try {
     localStorage.setItem(UNSUPPORTED_KEY, JSON.stringify(map))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -209,7 +191,6 @@ export const getSupportedEfforts = (
   if (isEffortUnsupported(providerId, model.id)) {
     return []
   }
-  // 输出含图片的模型（纯图像生成）无推理档位
   if ((model.outputModalities ?? []).includes('image')) {
     return []
   }

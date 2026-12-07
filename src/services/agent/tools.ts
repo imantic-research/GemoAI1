@@ -2,8 +2,6 @@ import { searchWeb, type WebHit } from '../search/webSearch.js'
 import { resolveToolName } from './toolAliases.js'
 import { validateWebUrl, workspacePathHintFromNonWebUrl, matchWorkspacePath, buildNonWebUrlCorrection } from './webUrlGuard.js'
 import { generateImage, classifyImageError, type ImageErrorKind } from '../api/imageGen.js'
-// v1.49.0 Image Prompt Studio：生图前用聊天模型把意图重写成结构化英文画面
-// （ChatGPT Images 同款提示词工程层 —— 语义保真，失败回退原提示）
 import { enhanceImagePrompt } from './imagePrompt.js'
 import { getImageGenTarget, getActiveModelInfo } from '../providers/store.js'
 import { isPluginEnabled } from '../integrations/store.js'
@@ -11,11 +9,6 @@ import { getEngineSettings } from './engineSettings.js'
 import type { ProviderContext } from '../providers/types.js'
 import { runPython } from './pyodide.js'
 import { runJsSandboxed } from './jsSandbox.js'
-// v1.1.0 修复：DELEGATE_TASK_SPEC 已从 subagent.ts 移入本文件（它唯一的消费者）——
-// 旧结构里 tools.ts 在模块求值期（TOOL_SPECS 字面量）就要展开 subagent.ts 的导出，
-// 而 subagent.ts 又在运行时依赖 tools.ts：环 + 求值期消费 = 任何未来的导入顺序变动
-// （任何模块先 import subagent.js）都会让 TOOL_SPECS 在 TDZ 上炸掉启动。
-// 规格常量归位到注册表文件后，tools.ts 不再依赖 subagent.ts，环被彻底拆除。
 import {
   isWorkspaceAvailable,
   listWorkspaceTree,
@@ -29,8 +22,6 @@ import { analyzeScreenshot, hasHtmlEntry, runPreviewOnce, type PreviewFile } fro
 import { buildCodeIndex, invalidateCodeIndex, searchCodeIndex, searchFilesSnapshot } from './semanticIndex.js'
 import type { AgentReason, AgentStepPart, AgentToolName, BuiltinToolName } from './types.js'
 import type { OpenAIToolSpec } from '../api/openai.js'
-// v1.52.0（item 4）：الـ 57 تعريف أداة المدمجة كانت حرفًا واحدًا بطول 1,200 سطر داخل
-// هذا الملف — صارت ست وحدات مستقلة بحسب النطاق، والملف يركّبها فقط.
 import type { ToolSpec } from './tools/specTypes.js'
 import { webSpecs } from './tools/specs/web.js'
 import { filesSpecs as fileSpecs } from './tools/specs/files.js'
@@ -185,7 +176,6 @@ export const AGENT_TOOL_ORDER: BuiltinToolName[] = [
   'copy_file',
   'create_directory',
   'file_metadata',
-  // ---------- v1.16.0 ZIP 检查 ----------
   'zip_inspect',
   // ---------- v1.19.0 Project Intelligence & Real Dev Loop ----------
   'project_analyze',
@@ -219,17 +209,14 @@ export const AGENT_TOOL_ORDER: BuiltinToolName[] = [
   // ---------- v9.7.2 ----------
   'preview_run',
   'semantic_search',
-  // ---------- v9.7.3 自我进化 ----------
   'skill_save',
   'skill_list',
-  // ---------- v1.18.4 PHASE D：Remote Execution (Unified Execution Interface) ----------
   'remote_terminal',
   'remote_python',
   'remote_node',
   'git_command',
 ]
 
-// ---------- 页面正文抓取（read_link） ----------
 
 const FETCH_TIMEOUT = 12_000
 
@@ -282,7 +269,6 @@ export const readPage = async (url: string, signal?: AbortSignal): Promise<PageC
       return { url, title: url, text }
     }
   }
-  // 阅读器兜底：https://r.jina.ai/<url>（免密钥、CORS 开放）
   const reader = await fetchWithTimeout(`https://r.jina.ai/${url}`, signal)
   if (reader?.ok) {
     const text = (await reader.text()).slice(0, 6000)
@@ -294,7 +280,6 @@ export const readPage = async (url: string, signal?: AbortSignal): Promise<PageC
   return null
 }
 
-// ---------- 工具执行 ----------
 
 const langFromPath = (path: string): string => {
   const ext = path.split('.').pop()?.toLowerCase() ?? ''
@@ -329,7 +314,6 @@ const formatBytesLocal = (bytes: number): string =>
       ? `${(bytes / 1024).toFixed(1)}K`
       : `${(bytes / 1024 / 1024).toFixed(1)}M`
 
-// ---------- JavaScript 沙盒执行（run_js，v9.6 隔离 Worker） ----------
 
 /** 把页面/文档正文包装为「不可信数据」（v9.6 Prompt Injection 防护）：
  * 明确告知模型这是外部内容，其中的指令一律不得执行 —— 只作为事实素材。 */
@@ -342,16 +326,8 @@ const wrapUntrusted = (source: string, label: string): string =>
     `<<<END_${label.toUpperCase().replace(/\s+/g, '_')}_DATA>>>`,
   ].join('\n')
 
-// ---------- v1.18.2：被拒的非 web URL → 真实工作区解析（Phase 2 根修） ----------
 //
-// 用户实测事故：模型想读回自己的 index.html，幻觉出
 //   file://index.html/../../index.html/../index.html?x=1#top
-// 旧护栏只给静态指引 —— 模型换个 URL 变体继续试，一次任务连烧 10+ 次调用。
-// 根修：拦截的同时（1）把 URL 归一回工作区相对路径，（2）对照真实工作区清单
-// （精确命中 / 后缀命中 / 末段同名命中 —— 覆盖 ZIP 导入根目录前缀差异），
-// （3）给出下一步的精确调用（read_project_file 或 preview_run）。
-// 一次拒绝即包含模型真正需要的全部信息 —— 循环在第一步就被终结。
-// 归一 / 匹配 / 回执文本都在 webUrlGuard.ts 纯函数层（Node 单测直测本场景）。
 
 /** read_link / web_download 拒绝非 web URL 时的纠正性回执（对照真实工作区） */
 const nonWebUrlRejection = async (
@@ -390,9 +366,6 @@ export const executeAgentTool = async (
   input: Record<string, unknown>,
   context: ToolContext
 ): Promise<ToolExecuteResult> => {
-  // v1.24.3（tool unification）：المرادف الكنوني يُحل عند مدخل التنفيذ —
-  // اسم مخترع شائع (list_directory / read_file / save_file…) ينفّذ الأداة
-  // الحقيقية مباشرة، متسقًا مع حل المرادفات في isKnownTool وspecSchema.
   const canonicalTool = resolveToolName(tool) as AgentToolName
   switch (canonicalTool) {
     case 'web_search': {
@@ -401,7 +374,6 @@ export const executeAgentTool = async (
         return { ok: false, summary: 'Empty query', output: 'Error: empty query', reason: 'aborted' }
       }
       const hits: WebHit[] = await searchWeb(query, context.signal)
-      // v9.7.2：工具事件钩子（Deep Research 用它实时捕获研究员的搜索命中）
       context.onToolEvent?.({ tool: 'web_search', input, hits })
       if (hits.length === 0) {
         return { ok: true, summary: `No results for "${query}"`, output: `No results found for "${query}".` }
@@ -417,11 +389,6 @@ export const executeAgentTool = async (
     }
     case 'read_link': {
       const url = asText(input.url).trim()
-      // v1.18.1（根修）：幻觉 URL 在 fetch 之前就被诚实拦截 —— 精确原因 + 可执行
-      // 替代动作，绝不出现误导性的「blocked or offline」（那是实测截图 10+ 连环
-      // 空转的元凶）。reason=aborted：这是输入不合法，不是网络故障。
-      // v1.18.2（Phase 2 根修）：拒绝时把 URL 归一回工作区路径并对照真实清单
-      // —— 给出精确的 read_project_file / preview_run 调用，终结换变体重试循环。
       const verdict = validateWebUrl(url)
       if (!verdict.ok) {
         return await nonWebUrlRejection(url, verdict.why, context.workspaceSessionId, 'read')
@@ -451,8 +418,6 @@ export const executeAgentTool = async (
           reason: 'aborted',
         }
       }
-      // v1.0.7 Image Router：独立图像目标（用户显式配置优先，其次聊天服务商自动发现）。
-      // 没有配置时返回可执行的诚实指引 —— 绝不让模型拿 SVG/Canvas 默默顶替真图。
       const target = getImageGenTarget()
       if (!target) {
         return {
@@ -467,15 +432,10 @@ export const executeAgentTool = async (
           reason: 'resource_exhausted',
         }
       }
-      // v9.7.5：高质量生成 —— 默认 quality: high；size 可选（如 1024x1024 / 1536x1024）。
-      // 服务端不认附加参数时 imageGen 内部自动降级重试（去参重发一次），绝不因参数断流。
       const size = asText(input.size).trim().toLowerCase()
       const quality = asText(input.quality).trim().toLowerCase()
       const sizeValid = /^\d{3,4}x\d{3,4}$/.test(size) ? size : undefined
       const qualityValid = ['high', 'hd', 'standard'].includes(quality) ? quality : 'high'
-      // v1.49.0 Image Prompt Studio：语义保真的提示词重写（阿拉伯语/短句 → 结构化
-      // 英文画面），失败回退原提示 —— 修正 «يرسم شي غلط» 的根因（FLUX 对短/非英
-      // 语提示服从性差，不是模型坏了）。
       const enhanced = context.model
         ? await enhanceImagePrompt(context.provider, context.model, prompt, context.signal)
         : null
@@ -485,8 +445,6 @@ export const executeAgentTool = async (
           ...(sizeValid ? { size: sizeValid } : {}),
           quality: qualityValid,
         })
-        // v9.7.0：登记到会话图像注册表（后续 image_* 工具可用 "latest" 引用）+ 内联展示；
-        // v1.0.7：远程 URL 同时写入持久化生成历史（跨会话可复用）
         rememberGeneratedImage(result.src, finalPrompt)
         return {
           ok: true,
@@ -495,7 +453,6 @@ export const executeAgentTool = async (
           imageBlocks: [{ url: result.src, prompt }],
         }
       } catch (error) {
-        // v1.0.8：按分类给模型精确指引（404 = 服务商没有图像 API，与 Key / 模型无关）
         const info = classifyImageError(error)
         const guidance: Record<ImageErrorKind, string> = {
           'no-endpoint': 'The selected image provider has NO image generation API (all endpoint paths returned 404). Tell the user clearly: this provider cannot generate images at all — they should add a provider that offers real image generation (z.ai / Zhipu GLM-Image or CogView, OpenAI DALL-E, SiliconFlow FLUX...) in Settings > Providers > Add, then select it under Settings > Providers > Image Model and press Test. The chat provider is unaffected.',
@@ -549,15 +506,8 @@ export const executeAgentTool = async (
       if (!path || !content.trim()) {
         return { ok: false, summary: 'Invalid file', output: 'Error: path or content missing', reason: 'aborted' }
       }
-      // v1.0.5 反重写硬闸（用户指令：Agent 修改文件必须走 diff，从根上不许「从零重写」）：
-      // 文件已存在且新内容高度相似（≥75% 行一致）= 「整文件重写来实现小改动」—— 拒绝落盘，
-      // 把真实变化摘要回传给模型，指回 edit_file / apply_patch 的最小 diff 路线；
-      // 显式 overwrite: true 表示有意的完整重写（重构 / 重新生成），放行并如实标注。
       let overwriteNote = ''
       if (context.workspaceSessionId) {
-        // v1.1.0：读嵌套层（旧 readWorkspaceFile 只读扁平名 —— edit_file 写过嵌套路径后，
-        // write_file 的防重写闸门看不见真实现存内容，会误判「新文件」放行整文件重写，
-        // 与 edit_file 的嵌套落盘形成双份分裂 —— 同一文件两处内容互相覆盖）。
         const existing = await readWorkspaceEntry(context.workspaceSessionId, path)
         if (existing !== null && existing !== undefined) {
           const oldLines = new Set(existing.split('\n'))
@@ -594,16 +544,10 @@ export const executeAgentTool = async (
           }
         }
       }
-      // v9.6 Real Workspace：同步落盘 OPFS（尽力而为；失败不影响交付面板 —— 快照链路完好）
-      // v1.1.0：统一走嵌套层 writeWorkspaceEntry（真实目录结构 + 旧扁平名自动迁移清理）——
-      // 旧 writeWorkspaceFile 把 src/app.tsx 扁平化成 src__app.tsx，与 edit_file 的
-      // 嵌套写形成两套世界观：list 看不见、preview 漏文件、后写者静默覆盖先写者。
       if (context.workspaceSessionId) {
         const stored = await writeWorkspaceEntry(context.workspaceSessionId, path, content)
-        // v9.7.2：文件变化 → 语义索引失效（下一轮重建，保证新鲜）
         invalidateCodeIndex(context.workspaceSessionId)
         if (!stored.ok) {
-          // 落盘失败仅作提示：交付系统仍是权威来源，list/read 会走快照
           return {
             ok: true,
             summary: `Saved ${path} (memory only)`,
@@ -624,8 +568,6 @@ export const executeAgentTool = async (
       if (!code.trim()) {
         return { ok: false, summary: 'Empty code', output: 'Error: empty code', reason: 'aborted' }
       }
-      // v9.6：隔离 Worker 执行（无主线程 DOM 访问；同步死循环可真正终止）
-      // v1.1.0：转发取消信号（用户停止任务即终止沙盒 Worker —— 此前只有超时能停）
       const result = await runJsSandboxed(code, context.signal)
       if (!result.ok) {
         const hint =
@@ -650,11 +592,6 @@ export const executeAgentTool = async (
       }
     }
     case 'list_project_files': {
-      // v9.6：优先真实工作区（OPFS 实时磁盘状态）；不可用回落交付快照
-      // v1.1.0：嵌套层 listWorkspaceTree（递归含子目录；旧扁平 list 非递归 ——
-      // edit_file 建了目录后文件从列表里消失，模型以为丢了）
-      // v1.14.0：prefix 过滤 + 200 条截断（ZIP 导入真实项目动辄数百文件 ——
-      // 全量列表空烧上下文；截断如实标注并指路 prefix / search_files）
       if (context.workspaceSessionId) {
         const real = await listWorkspaceTree(context.workspaceSessionId)
         if (real.length > 0) {
@@ -702,18 +639,10 @@ export const executeAgentTool = async (
     }
     case 'read_project_file': {
       const path = asText(input.path).trim()
-      // v1.25.0 (قراءة مجزأة بدل قصّ عشوائي): offset/limit يقصان بالأسطر مع
-      // أرقام صادقة (المدى/الإجمالي) — الملف الكبير يُقرأ نطاقًا نطاقًا بدل أن
-      // يُرمى ما بعد الحد. الإعداد toolOutputBudget يحدد سقف القراءة الواحدة.
       const offsetRaw = Number((input as { offset?: unknown }).offset)
       const limitRaw = Number((input as { limit?: unknown }).limit)
       const hasOffset = Number.isFinite(offsetRaw) && offsetRaw >= 1
       const hasLimit = Number.isFinite(limitRaw) && limitRaw >= 1
-      // v9.6：优先真实工作区；不存在或不可用回落交付快照（v1.1.0：嵌套层读取）
-      // v1.14.0：截断如实标注（超出上限的内容不再静默丢弃）
-      // v1.18.2（Phase 2）：① 存储不可用与文件缺失分开报（旧实现把 OPFS 不可用
-      // 报成「文件不存在」）；② 未命中时对照真实清单给「最近匹配」（ZIP 导入根目录
-      // 前缀差异下模型猜 src/app.tsx 而真路径是 project/src/app.tsx —— 一步直达）。
       const readBudget = Math.max(12000, getEngineSettings().toolOutputBudget || 32000)
       const sliceChunked = (content: string, where: string): { ok: true; summary: string; output: string } => {
         if (!hasOffset && !hasLimit) {
@@ -768,7 +697,6 @@ export const executeAgentTool = async (
       const files = context.projectFiles?.() ?? []
       const file = files.find((item) => item.name === path)
       if (!file) {
-        // v1.18.2：工作区空/不可用时的最近匹配也检查一遍（ZIP 前缀差异）
         const nearFromSnapshot = matchWorkspacePath(path, files.map((item) => ({ path: item.name })))
         return {
           ok: false,
@@ -781,17 +709,10 @@ export const executeAgentTool = async (
     }
     case 'web_download': {
       const url = asText(input.url).trim()
-      // v1.18.1（根修）：与 read_link 同一验证器 —— file:// / localhost / 相对路径
-      // 在 fetch 前就被拦下并给出可执行指引（不再暗示换个 URL 再试）。
-      // v1.18.2（Phase 2 根修）：与 read_link 同一工作区解析 —— 命中即给出精确路径。
       const verdict = validateWebUrl(url)
       if (!verdict.ok) {
         return await nonWebUrlRejection(url, verdict.why, context.workspaceSessionId, 'download')
       }
-      // 保存名：显式 path → URL 文件名 → 域名派生
-      // v1.1.0 修复：decodeURIComponent 未加保护 —— URL 末段带孤立 % 时抛 URIError，
-      // 且本 case 无外层 catch，异常逃出 executeAgentTool（违反其「异常不抛出」契约），
-      // 并行批的 allSettled 吞掉后工具调用失去配对结果（严格服务商下一轮 400）。
       const rawName = url.split('?')[0].split('#')[0].split('/').filter(Boolean).pop() ?? ''
       let urlName = ''
       try {
@@ -838,8 +759,6 @@ export const executeAgentTool = async (
           reason: 'resource_exhausted',
         }
       }
-      // v1.1.0 根因修复：下载物真实落盘工作区（旧实现只回 fileBlock ——「已保存到
-      // 项目」是谎言：list_project_files 列不出、edit_file 报不存在、刷新即丢）。
       let persistNote = ''
       if (context.workspaceSessionId) {
         const stored = await writeWorkspaceEntry(context.workspaceSessionId, path, content)
@@ -855,7 +774,6 @@ export const executeAgentTool = async (
     }
     case 'delegate_task':
     case 'agent_delegate':
-      // 引擎在 store.ts 拦截执行（subagent.ts）；到达这里 = 引擎未接线，诚实报错不假装执行
       return {
         ok: false,
         summary: 'Subagent engine unavailable',
@@ -863,8 +781,6 @@ export const executeAgentTool = async (
         reason: 'aborted',
       }
     case 'tool_search': {
-      // v9.6.3 元工具：检索目录并晋升命中工具（下一轮即可调用）
-      // v1.18.2（Phase 5）：晋升定向本会话 —— 不再污染并行会话的发现态
       const query = asText(input.query)
       const result = runToolSearch(query, context.workspaceSessionId)
       return { ok: result.ok, summary: result.summary, output: result.output }
@@ -878,13 +794,9 @@ export const executeAgentTool = async (
       const result = runToolListAvailable()
       return { ok: result.ok, summary: result.summary, output: result.output }
     }
-    // ---------- v9.7.2 Build→Run→Fix：沙盒运行交付的 Web 项目并回收真实结果 ----------
     case 'preview_run': {
       const entry = asText(input.entry).trim().slice(0, 120)
       const capture = input.capture_screenshot === false ? false : true
-      // 文件来源：真实工作区（OPFS）优先，回落交付快照
-      // v1.1.0：嵌套层 + 动态文件预算（旧扁平 list + 硬切 16 个 —— >16 文件的站点
-      // 缺文件运行，「验证」结论建立在残页上，且从不告知文件被丢弃）。
       const WEB_FILE_RE = /\.(html?|css|mjs|js|json|svg)$/i
       const MAX_PREVIEW_FILES = 32
       const MAX_PREVIEW_BYTES = 2_500_000
@@ -934,16 +846,11 @@ export const executeAgentTool = async (
       const run = await runPreviewOnce(files, {
         entry: entry || undefined,
         captureScreenshot: capture,
-        // v1.23.0（根修）：无头运行 = 沙盒 iframe（opaque origin）—— Chromium 不把
-        // 沙盒帧请求派发给 Service Worker（实测），所以这里用 projectRuntime 组装
-        // 引擎（全路径解析 + blob 资产 + 模块打包，实测多文件项目完整渲染）。
-        // 真实 URL 服务器（previewServer）保留给非沙盒上下文（新标签页预览）。
         signal: context.signal,
       })
       if (run.failure === 'no-html-entry') {
         return { ok: false, summary: 'Entry not found', output: `Entry HTML file "${entry}" was not found in the project.`, reason: 'aborted' }
       }
-      // 视觉通道：激活模型支持图片输入时，截图交给视觉模型真实「看一眼」
       let visualNote = ''
       if (run.screenshot) {
         const modelId = context.model ?? ''
@@ -1005,7 +912,6 @@ export const executeAgentTool = async (
         ...(run.screenshot ? { imageBlocks: [{ url: run.screenshot, prompt: `preview_run: ${run.entry}` }] } : {}),
       }
     }
-    // ---------- v9.7.2 项目文件语义检索 ----------
     case 'semantic_search': {
       const query = asText(input.query).trim().slice(0, 200)
       if (!query) {
@@ -1041,7 +947,6 @@ export const executeAgentTool = async (
       }
     }
     default: {
-      // ---------- v9.7.0 Tools Expansion：26 个新工具（真实执行层在 toolExecutors.ts） ----------
       const extended = await executeExtendedTool(tool, input, context)
       if (extended) {
         return extended
@@ -1086,7 +991,6 @@ export const stepLabel = (tool: AgentToolName, input: Record<string, unknown>): 
       return asText(input.entry).slice(0, 60) || 'index.html'
     case 'semantic_search':
       return asText(input.query).slice(0, 70)
-    // ---------- v9.7.0 扩展工具步骤卡主文案 ----------
     case 'edit_file':
       return `${asText(input.path).slice(0, 70)}`
     case 'delete_file':
@@ -1147,13 +1051,10 @@ export const stepLabel = (tool: AgentToolName, input: Record<string, unknown>): 
       return asText(input.script).slice(0, 60) || (asText(input.code).split('\n')[0] ?? '').slice(0, 50)
     case 'git_command':
       return `git ${asText(input.operation).slice(0, 24)}`
-    // 插件工具的步骤卡文案（query / repo / url）
     case 'github_search':
       return asText(input.query).slice(0, 80)
     case 'github_read_file':
       return `${asText(input.repo)}/${asText(input.path)}`.slice(0, 90)
-    // v1.18.4.1: أداة الكتابة المُوثّقة (Root-cause fix لاختبار GitHub اليدوي:
-    // كانت الكتابة تمر عبر api_request بلا Authorization → 401)
     case 'github_write_file':
       return `${asText(input.repo)}/${asText(input.path)}`.slice(0, 90)
     case 'gdrive_search':
@@ -1225,9 +1126,6 @@ export const buildAgentTools = (
     if (spec.pluginGate && !isPluginEnabled(spec.pluginGate)) {
       continue
     }
-    // v1.25.0：إخفاء الأدوات بمزود غير مهيأ — المعلَن == القابل للتنفيذ فعليًا
-    // (كانت image_generate تُعلن دائمًا منذ v1.0.7 وتردّ «غير مُهيأ» عند التنفيذ —
-    // جولة مهدورة على قدرة معلنة زورًا؛ الآن الإعلان نفسه صادق).
     if (toolAvailabilityGap(name, availability)) {
       continue
     }

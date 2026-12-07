@@ -53,7 +53,6 @@ const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
     'read_project_file',
     'search_files',
     'run_tests',
-    // v9.7.2：编码域核心补语义检索与沙盒预览（Build→Run→Fix 闭环）
     'semantic_search',
     'preview_run',
   ],
@@ -85,7 +84,6 @@ const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
     'gif_preview',
     'web_search',
   ],
-  // general：轻量全集（兜底，避免分类失手时能力缺失；长尾工具仍走元工具）
   general: ['web_search', 'read_link', 'python_run', 'write_file', 'list_project_files', 'memory_search', 'semantic_search'],
 }
 
@@ -150,8 +148,6 @@ const enabledBuiltinTools = (): BuiltinToolName[] => {
     if (spec.pluginGate && !isPluginEnabled(spec.pluginGate)) {
       continue
     }
-    // v1.0.7：image_generate 永不因「暂无图像模型」隐藏 —— 未配置时执行器返回
-    // 诚实指引（见 tools.ts），让模型如实告知用户而不是拿 SVG 顶替真图。
     const policy = getToolPolicy(name)
     if (!policy.enabled || policy.permission === 'deny') {
       continue
@@ -180,13 +176,7 @@ export const buildToolCatalog = (): CatalogEntry[] => {
   return catalog
 }
 
-// ---------- 渐进式声明集（本轮会话内存态） ----------
 //
-// v1.18.2（Phase 5 根修 · 会话隔离）：旧实现是模块级全局 Set —— 两个并行 Agent
-// 会话（A 在流式中、用户切到 B 发消息；流控制器按会话隔离，完全合法）共享同一份
-// promoted / used：B 的 resetToolDiscovery() 一上来就抹掉 A 正在用的已用集 ——
-// A 的后续轮声明集骤缩，刚用过的工具「失手」；A 的晋升又会泄进 B 的声明。
-// 修复：状态按会话键隔离（LRU 上限 32 —— 防无界增长），会话删除时可显式清理。
 
 type DiscoveryState = {
   /** 晋升：元工具检索命中（或模型点名）的工具 —— 下一轮声明集加入它们 */
@@ -202,7 +192,6 @@ const discoveryBySession = new Map<string, DiscoveryState>()
 const discoveryOf = (sessionKey: string): DiscoveryState => {
   let state = discoveryBySession.get(sessionKey)
   if (!state) {
-    // LRU：超过上限时淘汰最早的会话态（旧会话的重进会重新累积 —— 语义无损）
     if (discoveryBySession.size >= DISCOVERY_SESSION_LIMIT) {
       const oldest = discoveryBySession.keys().next().value
       if (oldest !== undefined) {
@@ -300,11 +289,9 @@ export const buildProgressiveTools = (
     if (!spec) {
       return
     }
-    // 插件门控 —— 与 buildAgentTools 同一
     if (spec.pluginGate && !isPluginEnabled(spec.pluginGate)) {
       return
     }
-    // v1.25.0：同一 توفر البوابة — المعلَن == القابل للتنفيذ (مزود غير مهيأ لا يُعلن)
     if (toolAvailabilityGap(name, availability)) {
       return
     }
@@ -315,33 +302,25 @@ export const buildProgressiveTools = (
     specs.push(spec.spec)
     declared.add(name)
   }
-  // 1) 基础层：chat 轻量核心 或 任务域核心（相关性最高的 schema 排最前）
   for (const name of chatMode ? CHAT_CORE_TOOLS : DOMAIN_CORE[domain]) {
     pushBuiltin(name)
   }
-  // 2) 使用层：本任务实际调用过的工具（单调追加，保证模型不「失手」）
   for (const name of discovery.used) {
     if (name in TOOL_SPECS) {
       pushBuiltin(name as BuiltinToolName)
     }
   }
-  // 3) 晋升层：元工具检索命中的工具
   for (const name of discovery.promoted) {
     if (name in TOOL_SPECS) {
       pushBuiltin(name as BuiltinToolName)
     }
   }
-  // 4) 插件层：已连接的插件工具（用户显式接入的集成，保持声明）
   for (const plugin of pluginTools) {
     if (!declared.has(plugin.function.name)) {
       specs.push(plugin)
       declared.add(plugin.function.name)
     }
   }
-  // 5) 动态层（v1.18.2）：MCP 等运行时注册工具 —— 已注册且可执行的才进来
-  //    （provider 侧已过滤权限；未注册 / 已注销的绝不出现）。
-  //    仅 Agent 会话：CHAT 模式保持轻量对话管线（Phase 10 —— 不给普通聊天
-  //    预付外部工具 schema；用户要重度工作流时切 Agent 模式）。
   if (!chatMode && dynamicToolSpecsProvider) {
     for (const dynamic of dynamicToolSpecsProvider()) {
       if (!declared.has(dynamic.function.name)) {
@@ -350,14 +329,6 @@ export const buildProgressiveTools = (
       }
     }
   }
-  // 6) 元工具：长尾工具的检索入口（自适应声明下永远有意义）。
-  //    v1.20.0 根因修复（"400 Param Incorrect: tools contains duplicate names:
-  //    tool_search"）：元工具必须过同一 declared 集合去重 —— 旧实现在此无条件
-  //    push，而模型调用过 tool_search 后 noteToolUsage 会把它记进 used 集（第 2
-  //    层已声明过），tool_search 命中检索结果时还会进 promoted 集（第 3 层也声明
-  //    过）→ 同名声明出现两次 → 严格服务商 400 → 旧恢复层误判「服务商不支持
-  //    工具」剥掉全部工具声明 → 模型只能口头回答的假完成链条。现在：声明集里
-  //    任何名字（含元工具）最多出现一次；最终防线在 toolContract.dedupeToolSpecs。
   for (const meta of getMetaToolSpecs()) {
     if (!declared.has(meta.function.name)) {
       specs.push(meta)
@@ -367,7 +338,6 @@ export const buildProgressiveTools = (
   return specs
 }
 
-// ---------- 元工具执行 ----------
 
 const scoreEntry = (entry: CatalogEntry, query: string): number => {
   const q = query.toLowerCase().trim()

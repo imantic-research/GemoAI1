@@ -15,12 +15,7 @@ import type {
   UserMessage,
 } from './types.js'
 import { estimateTextTokens } from '../agent/tokenEstimate.js'
-// v1.1.0 修复：DeepSeek 路径的预算裁剪收敛到 openaiRequest.ts 的共享单一实现
-// （selectContextRounds）—— 旧实现在此内联复制了一套漂移的口径：只减问题成本，
-// 不减系统提示 / latest_reminder / 续写前缀；轮次成本估算也与共享版不一致（所有附件
-// 一律 900 vs 只按图片 tile 1100）。两套真相源必然漂移，收敛为一套。
 import { selectContextRounds } from './openaiRequest.js'
-// v1.15.1 Response Policy Layer：正文落定前的确定性筛查（机制沉默最后一道闸）
 import { screenReplyText } from '../policy/responsePolicy.js'
 
 /**
@@ -90,18 +85,7 @@ export const applyEvent = (
   now: number,
   blockIndexes: Map<number, number>
 ): AssistantMessage => {
-  // v1.20.0 执行完整性：已落定的回复绝不被迟到事件复活（terminal-once）。
-  // 内容事件属于流式期；对终态回复它们要么是重复投递要么是协议残渣 —— 原样返回，
-  // 不翻状态、不追加块、不更新用量。只有 settleReply / 引擎显式改判能变更终态。
   //
-  // v1.20.1（"هلا" 空白屏幕的真正根因修复）：v1.20.0 的守卫把「pending」也一并
-  // 封死了 —— 普通聊天的 OpenAI 路径在首事件到达前没有任何显式的 pending →
-  // streaming 翻转（DeepSeek / 研究 / 计划 / 图像分支各有显式翻转，普通聊天没有），
-  // 于是 applyEvent 对 status:'pending' 的回复原样返回，【所有内容事件被丢弃】，
-  // 回复以零内容块落成 done → 旧版没有空响应检测 → describeReply 返回 null →
-  // 界面什么都不画。这正是 v1.20.0 生产截图（发送 "هلا" 只剩孤零零的加载行 +
-  // 大片空白）的完整因果链。修复：pending 是合法的流前状态 —— 首个内容事件把
-  // 回复显式推进到 streaming（幂等），终态（done/stopped/error）依旧封闭。
   if (reply.status !== 'streaming' && reply.status !== 'pending') {
     return reply
   }
@@ -113,7 +97,6 @@ export const applyEvent = (
       blockIndexes.delete(event.index)
       const block = toReplyBlock(event.content_block, now)
       if (!block) {
-        // 客户端工具内容不保存；未完成的工具往返也不能作为续写前缀。
         return event.content_block.type === 'tool_use' ? { ...next, prefix: false } : next
       }
       blockIndexes.set(event.index, next.blocks.length)
@@ -186,7 +169,6 @@ export const settleReply = (
   now: number,
   error?: AssistantMessage['error']
 ): AssistantMessage => {
-  // v1.20.0：terminal-once —— 已落定的回复对重复 settle 幂等（真实单终局）
   if (isTerminalStatus(reply.status)) {
     return reply
   }
@@ -198,9 +180,6 @@ export const settleReply = (
       if (reply.stopReason === 'refusal' && (block.type === 'thinking' || block.type === 'text')) {
         return []
       }
-      // v1.15.1 Response Policy：正文文本块在落定前过确定性筛查（围栏代码零接触）——
-      // 「من المعلومات المخزّنة عندي / based on what I remember」这类自我机制指涉
-      // 从句被剥离、内部标识行被剔除；事实本体与代码交付原样保留。
       if (block.type === 'text') {
         return [{ ...block, text: screenReplyText(block.text).text }]
       }
@@ -323,7 +302,6 @@ const toAssistantParam = (
   thinking = false
 ): Extract<MessageParam, { role: 'assistant' }> => {
   const content: AssistantBlockParam[] = []
-  // 成功阅读的网页靠签名恢复正文；缺少有效签名时，调用与结果都不回传。
   const unsignedReadLinks = new Set(
     blocks.flatMap((block) =>
       block.type === 'web_fetch_tool_result' &&
@@ -337,7 +315,6 @@ const toAssistantParam = (
   /** 正在拼接的文本块；遇到任何非文本块（含不回传的思考块）就结束 */
   let text: TextBlockParam | null = null
   for (const block of blocks) {
-    // 空思考不改变续写位置，也不应把两段正文隔开，导致后端额外插入空行。
     if (prefix && block.type === 'thinking' && !block.thinking.trim()) {
       continue
     }
@@ -356,7 +333,6 @@ const toAssistantParam = (
     }
     text = null
     if (prefix && thinking && block.type === 'thinking') {
-      // 续写保留本轮思考，历史轮次的思考省略。
       const { type, thinking, signature } = block
       content.push({ type, thinking, signature: signature ?? '' })
     } else if (
@@ -415,14 +391,11 @@ export const toRequestMessages = (
   const messages: MessageParam[] = []
   let previousReminder: string | undefined
   const appendReminder = (reminder: string | undefined) => {
-    // 仅在当前分支首次出现或内容变化时插入快照；缺少快照的消息保持原有内容。
     if (reminder && reminder !== previousReminder) {
       messages.push({ role: 'latest_reminder', content: reminder })
       previousReminder = reminder
     }
   }
-  // v1.1.0：预算内从最新往回收轮次（丢弃最旧）；未知窗口不裁剪（保持旧行为的保守面）。
-  // 续写前缀成本并入预留（共享实现内预算口径一致）。
   const allRounds = getContextRounds(history)
   let rounds: [UserMessage, AssistantMessage][]
   if (contextTokens && contextTokens > 0) {
@@ -435,7 +408,6 @@ export const toRequestMessages = (
     rounds = allRounds
   }
   for (const [user, reply] of rounds) {
-    // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
     if (!user.content && toFileBlocks(user.files).length === 0) {
       continue
     }
@@ -446,7 +418,6 @@ export const toRequestMessages = (
   messages.push(toUserParam(question))
   if (prefix?.prefix) {
     const assistant = toAssistantParam(prefix, true, thinking)
-    // 没有非空白正文或有效思考时直接重发原问题，避免服务端拒绝空 Prefill。
     if (
       assistant.content.some(
         (block) =>

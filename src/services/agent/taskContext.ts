@@ -46,7 +46,6 @@ export const extractTargetPathsFromText = (
   graph: ProjectGraph,
 ): string[] => {
   const targets = new Set<string>()
-  // مسارات صريحة (src/foo.ts أو foo.tsx أو backend/x.py)
   for (const m of text.matchAll(/(?:^|[\s'"`(])([\w./-]+\.(?:tsx?|jsx?|mjs|vue|py|go|rs|css|scss|html))/g)) {
     const raw = m[1].replace(/^[./]+/, '')
     for (const candidate of [raw, normalizeWithExtensions(graph, raw)]) {
@@ -56,7 +55,6 @@ export const extractTargetPathsFromText = (
       }
     }
   }
-  // أسماء ملفات مجردة (Button.tsx / app.py) تُطابق بأسماء base فريدة
   for (const m of text.matchAll(/\b([A-Za-z_][\w-]*\.(?:tsx?|jsx?|vue|py|go|rs))\b/g)) {
     const base = m[1]
     const hits = [...graph.nodes.keys()].filter((p) => p.split('/').pop() === base)
@@ -112,7 +110,6 @@ export const buildTaskContext = (
   const priority: { path: string; reason: TaskContextEntry['reason'] }[] = [
     ...targets.map((path) => ({ path, reason: 'target' as const })),
     ...deps.direct.map((path) => ({ path, reason: 'dependency' as const })),
-    // الاختبارات قبل المعتمدين العامّين — ملف الاختبار يظهر كاختبار لا كمعتمد
     ...tests.map((path) => ({ path, reason: 'test' as const })),
     ...dependents.direct.map((path) => ({ path, reason: 'dependent' as const })),
     ...deps.indirect.map((path) => ({ path, reason: 'dependency' as const })),

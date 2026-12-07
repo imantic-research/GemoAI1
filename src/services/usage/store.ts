@@ -47,7 +47,6 @@ const writeFeedback = (feedback: UsageFeedback) => {
   try {
     localStorage.setItem(FEEDBACK_KEY, JSON.stringify(feedback))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -68,7 +67,6 @@ const writeStored = (records: UsageRecord[]) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records.slice(0, MAX_RECORDS)))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -143,7 +141,6 @@ export const recordFeedback = (kind: 'up' | 'down') => {
   })
 }
 
-// ---------- 聚合统计 ----------
 
 export type UsageTotals = {
   requests: number
@@ -220,9 +217,6 @@ export const getUsageByDay = (records: UsageRecord[], days: number): DayUsage[] 
   const buckets = new Map<number, DayUsage>()
   for (let i = days - 1; i >= 0; i -= 1) {
     const start = startOfToday - i * dayMs
-    // v1.1.0 修复：桶键与标签都用本地时区 —— 桶边界是本地零点（setHours(0,0,0,0)），
-    // 旧标签用 toISOString()（UTC）输出：非 UTC 时区里今天的用量被标成昨天（悬停
-    // title 与 chart key 整体偏一天）。本地 ISO 年-月-日与桶边界一致。
     const date = new Date(start)
     const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
       date.getDate()

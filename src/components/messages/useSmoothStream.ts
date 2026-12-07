@@ -11,8 +11,6 @@ import { useSettings } from '../../services/settings.js'
  * - 历史消息（active=false）直接返回原文，零开销。
  */
 export const useSmoothStream = (text: string, active: boolean): { display: string; catching: boolean } => {
-  // v1.5.0：动效门二元化 —— 订阅 Motion 总开关（设置里一关，逐字释出即刻对齐
-  // 目标文本；不再读系统 Reduce Motion）。响应式订阅保证开关实时翻转。
   const motionOff = useSettings((state) => state.motion === 'off')
   const enabled = active && !motionOff
   const [display, setDisplay] = useState(enabled ? '' : text)
@@ -34,18 +32,11 @@ export const useSmoothStream = (text: string, active: boolean): { display: strin
       state.raf = 0
       const target = state.target
       if (state.shown > target.length) {
-        // 分支切换等场景目标变短：直接对齐
         state.shown = target.length
         setDisplay(target)
         return
       }
       if (state.shown < target.length) {
-        // 30fps 节流；v9.7.3 匀速释出（Kimi/Claude 质感）：
-        // 常规文本每帧 3–10 字（约 90–300 字符/秒）—— 不再随积压正比加速，
-        // 服务端的整句/整行批次被均匀铺开，消除「成句跳变」；
-        // v1.48.7（用户命令 «انميشين دقيق لي نماذج تبع فلاش و اخر»）：Gemo Free
-        // 等快模型出字很快 —— 基线提至 3–10 字/帧，追平阈值 480→360（÷14），
-        // 快模型流式跟手不拖沓，慢模型依然被均匀铺开、不跳变。
         if (now - state.last >= 33) {
           state.last = now
           const backlog = target.length - state.shown
@@ -59,8 +50,6 @@ export const useSmoothStream = (text: string, active: boolean): { display: strin
         state.raf = requestAnimationFrame(step)
       }
     }
-    // v1.1.0：目标变短也要调度（旧条件 shown < length 在缩短时永不排帧 ——
-    // 对齐分支成了死代码，display 拖着旧的长文本不放）
     if (state.shown !== text.length && !state.raf) {
       state.raf = requestAnimationFrame(step)
     }

@@ -25,7 +25,6 @@ const pathExists = (candidate: string, known: ReadonlySet<string>): boolean => {
   if (known.has(clean)) {
     return true
   }
-  // 末段匹配（模型常省略 ZIP 导入根目录前缀，如把 archive/src/app.tsx 说成 src/app.tsx）
   const base = clean.split('/').slice(-2).join('/')
   if (known.has(base)) {
     return true
@@ -46,8 +45,6 @@ export const verifyClaimedPaths = (
   knownPaths: string[],
   delivered: string[]
 ): PathVerification => {
-  // 函数内声明（无 g 标志残留状态）；扩展名交替把长名放前（jsonc? 先于 jsx?，
-  // 否则 "package.json" 会被截成 "package.js"）
   const claimVerb = /\b(?:created|wrote|updated|modified|edited|deleted|removed|fixed|delivered|saved|rewrote)\b/i
   const claimVerbAr = /(?:أنشأت|انشأت|كتبت|عدّلت|حدّثت|حذفت|أزلت|أصلحت|سلّمت)/
   const pathToken = /(?:\.?\/)?[\w][\w\-.]*\/(?:[\w\-.]+\/)*[\w\-.]+\.(?:tsx?|jsonc?|jsx?|mjs|cjs|py|html?|css|scss|less|md|svg|txt|vue|svelte|go|rs|java|kt|php|rb|toml|ya?ml|sql|sh|env)/g

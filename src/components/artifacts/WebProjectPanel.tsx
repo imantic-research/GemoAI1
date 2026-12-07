@@ -16,7 +16,6 @@ import { usePanelResize } from '../base/panelResize.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { formatBytes } from '../../services/chat/fileDelivery.js'
 import { assembleProjectDocument, releaseProjectBlobs } from '../../services/preview/webPreview.js'
-// v1.56.0：نفس سطح المعاينة الموحّد المستخدم في لوحة الـArtifact — مسار واحد.
 import { PreviewSurface } from './PreviewSurface.js'
 import {
   appendConsoleLine,
@@ -76,14 +75,10 @@ export const WebProjectPanel = () => {
   const reloadKey = useWebProject((state) => state.reloadKey)
   const consoleLines = useWebProject((state) => state.consoleLines)
   const consoleOpen = useWebProject((state) => state.consoleOpen)
-  // v1.46.0（用户命令 «لما يكون يكتب كود ... بعد ما يكمل تختفي بيي انميشين احترافي
-  // سكيلتون و يصهر تصميم او صفحه»）：智能体写入中 → 骨架屏常驻，不渲染半截文档；
-  // 写入收敛（静默窗 / 回合结束）→ 提交最终文档 + 揭幕动画（fade + scale + blur）。
   const building = useWebProject((state) => state.building)
   const [view, setView] = useState<'preview' | 'edit'>('preview')
   const [editorDraft, setEditorDraft] = useState<string | null>(null)
   const linesRef = useRef<HTMLDivElement | null>(null)
-  // 钩子序稳定：面板关闭时也保持同一顺序
   const isMobile = useIsMobile()
   const { width, dragging, onHandlePointerDown, resetWidth, nudgeWidth } = usePanelResize(
     'gemocode:panel-width-webproject',
@@ -91,29 +86,17 @@ export const WebProjectPanel = () => {
   )
 
   const activeFile = project?.files.find((file) => file.name === project.activeFile) ?? project?.files[0]
-  // v1.46.0：构建序号 —— 每次收敛提交新文档 +1（iframe key 组成部分）
   const [buildSeq, setBuildSeq] = useState(0)
   const runId = `panel-${reloadKey}-b${buildSeq}`
-  // v1.23.0（根修）：真实服务器模式 —— iframe 用真实 URL（相对路径 / ES modules /
-  // 图片 / 字体 / 多页导航全原生解析）；serverBase 为空时回落 srcdoc 组装。
   const serverBase = project?.serverBase ?? null
   const serverSrc =
     serverBase && project
       ? `${serverBase}${serverBase.includes('?') ? '&' : '?'}gemoRun=${encodeURIComponent(runId)}`
       : ''
 
-  // v1.46.0（黑白裸页根修）：文档只按「收敛快照」装配 —— building 期间文件持续
-  // 变化但绝不进 iframe（半截 HTML 正是黑白裸页的来源）；收敛时取当前文件
-  // 全量装配 + buildSeq+1 → iframe 重载 → 揭幕动画。非 building 期间的文件
-  // 变化（面板内编辑 / 手动刷新）照旧即时装配。
   const files = project?.files
   const [settledDoc, setSettledDoc] = useState('')
-  // v1.49.0（P6 — 卡死骨架根修）：装配产物为空（项目还没有可预览的 HTML）时
-  // 如实呈现空态提示 —— 旧实现 settledDoc 恒为空 → iframe 永不渲染 → 骨架屏
-  // 永久停留（用户报告 «preview شوف كيف مخرب» 的一条实根）。
   const [assembleEmpty, setAssembleEmpty] = useState(false)
-  // v1.49.0（P7 — blob 泄漏根修）：每次成功装配释放上一份 runId 的 blob URL
-  // （registerProjectBlobs 单调增长 → 长会话内存泄漏）。
   const previousRunRef = useRef('')
   useEffect(() => {
     if (!files || files.length === 0) {
@@ -136,11 +119,8 @@ export const WebProjectPanel = () => {
     } else if (!doc) {
       setAssembleEmpty(true)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runId 只随 reloadKey/buildSeq 变化；settledDoc 只在此处写入
   }, [files, building, reloadKey])
 
-  // console 桥：面板 iframe 的 postMessage → 底栏（runId 随重载更换，监听跟随）
-  // v1.23.0：服务器模式的 runId 由 Service Worker 注入进 HTML —— 同一协议。
   useEffect(() => {
     if (!project || !settledDoc) {
       return
@@ -159,7 +139,6 @@ export const WebProjectPanel = () => {
     return () => window.removeEventListener('message', onMessage)
   }, [project, settledDoc, runId])
 
-  // 编辑草稿：700ms 防抖提交到项目 → 触发预览重载
   useEffect(() => {
     if (editorDraft === null || !activeFile) {
       return
@@ -173,12 +152,10 @@ export const WebProjectPanel = () => {
     return () => clearTimeout(timer)
   }, [editorDraft, activeFile])
 
-  // 切换文件 / 项目时重置草稿
   useEffect(() => {
     setEditorDraft(null)
   }, [project?.entry, activeFile?.name])
 
-  // console 打开时滚到底
   useEffect(() => {
     if (consoleOpen && linesRef.current) {
       linesRef.current.scrollTop = linesRef.current.scrollHeight
@@ -193,8 +170,6 @@ export const WebProjectPanel = () => {
   const warnCount = consoleLines.filter((line) => line.level === 'warn').length
 
   const openInNewTab = () => {
-    // v1.23.0（根修）：服务器模式 → 真实项目 URL（可刷新、相对路径全对、
-    // 就是项目本身的地址）；回落路径保留 blob 组装文档。
     if (serverSrc) {
       window.open(serverSrc, '_blank', 'noopener,noreferrer')
       return

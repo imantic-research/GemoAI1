@@ -2,7 +2,6 @@ import type { OpenAIChatMessage, OpenAIContentPart } from '../api/openai.js'
 import type { FileAttachment, AssistantMessage, Message, UserMessage } from './types.js'
 import { getContextRounds, getReplyText } from './reply.js'
 import { estimateTextTokens } from '../agent/tokenEstimate.js'
-// v1.46.0（用户实测 «عربي مع انجليزي او حركه يخرب الرد» 根修）：出站用户文本清洗
 import { normalizeOutgoingText } from './textNormalize.js'
 import * as db from './db.js'
 
@@ -40,7 +39,6 @@ export const loadImageDataUrls = async (files: FileAttachment[]): Promise<Map<st
     }
     const cached = dataUrlCache.get(file.id)
     if (cached) {
-      // LRU 触碰：删掉重插（Map 保持插入序 = LRU 序）
       dataUrlCache.delete(file.id)
       dataUrlCache.set(file.id, cached)
       images.set(file.id, cached)
@@ -60,13 +58,11 @@ export const loadImageDataUrls = async (files: FileAttachment[]): Promise<Map<st
         }
       }
     } catch {
-      // 本地原件缺失的附件不进入请求
     }
   }
   return images
 }
 
-// ---------- v9.7.5 文本附件（普通对话可见性修复） ----------
 
 /** 视为文本读入的扩展名（代码 / 标记 / 数据类文件 —— 与项目工具链对齐） */
 const TEXTUAL_EXT_RE =
@@ -106,7 +102,6 @@ export const loadTextAttachments = async (
         truncated: raw.length > TEXT_ATTACHMENT_MAX_CHARS,
       })
     } catch {
-      // 读取失败的原件不进入请求
     }
   }
   return texts
@@ -255,14 +250,12 @@ export const selectContextRounds = (
     }
     const replyTokens = estimateTokens(getReplyText(reply))
     const roundTokens = roundCost(user) + replyTokens
-    // ① skip-too-big：放不下 → 跳过继续尝试更旧的（不再 break 饿死廉价旧轮次）
     if (roundTokens > remaining) {
       continue
     }
     remaining -= roundTokens
     kept.unshift([user, reply])
   }
-  // ② origin anchor：第一轮定义了任务 —— 能塞下就永远在场
   const origin = rounds[0]
   if (origin && (kept.length === 0 || kept[0]![0] !== origin[0])) {
     const originTokens = roundCost(origin[0]) + estimateTokens(getReplyText(origin[1]))
@@ -296,29 +289,22 @@ export const toOpenAIMessages = (
 ): OpenAIChatMessage[] => {
   const safeTexts = texts ?? new Map<string, TextAttachment>()
   const messages: OpenAIChatMessage[] = [{ role: 'system', content: systemPrompt }]
-  // v1.1.0：轮次选取共享 selectContextRounds（预选与精确同源，不再各写一套预算逻辑）
   const rounds = selectContextRounds(history, question, contextTokens, {
     reserveTokens,
     systemPromptTokens: estimateTokens(systemPrompt),
   })
   const prefixText = prefix?.prefix ? getReplyText(prefix).trim() : ''
-  // v1.1.0：预算裁剪统一在 selectContextRounds 完成（含续写前缀成本）——
-  // 此处只负责装配；轮次成本按实际内容重估一次（图片 tile + 文本附件加载后的正文）
   const kept: OpenAIChatMessage[] = []
   let remaining =
     contextBudgetFor(contextTokens, estimateTokens(systemPrompt), question, reserveTokens) -
     (prefixText ? estimateTokens(prefixText) : 0)
   for (const [user, reply] of rounds) {
     const userMessage = toUserMessage(user, images, safeTexts)
-    // 没有文字也没有可内联图片的轮次连同回答一起省略
     if (!userMessage) {
       continue
     }
-    // v1.0.9 修复：多模态轮次此前按 question.content 估成本（图片轮一律算错）——
-    // 现在按该轮自己的内容估（文本零件 + 图片 tile）。
     const roundTokens =
       estimateContentTokens(userMessage.content) + estimateTokens(getReplyText(reply))
-    // v1.47.0：与 selectContextRounds 同口径 —— 放不下 → 跳过（不 break）
     if (roundTokens > remaining) {
       continue
     }

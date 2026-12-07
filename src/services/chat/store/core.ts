@@ -6,12 +6,10 @@ import type { ChatModel } from '../../api/types.js'
 import { getActiveModelId } from '../../providers/store.js'
 import { useSettings } from '../../settings.js'
 import { flushCheckpoints } from '../../agent/checkpoints.js'
-// v1.18.4 Request Integrity: اللقطة الموحّدة تُلتقط لحظة إنشاء الطلب
 import { captureRequestSnapshot } from '../requestSnapshot.js'
 /** 默认模型：跟随当前激活服务商的选择 */
 export const getModel = (): ChatModel => getActiveModelId()
 
-// 防抖检查点的兜底冲刷：页面隐藏 / 卸载前把 running 现场落盘（恢复语义零损失）
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
@@ -327,18 +325,7 @@ export const bindChatPersistence = () => {
 }
 /** 创建回复：深度思考跟随设置；联网研究只随显式请求（v1.2.2：意图检测入口已整体移除）。 */
 export const createReply = (): AssistantMessage => {
-  // v1.2.1：全局 zombie 开关已删；v1.2.2（根因修复·用户拍板）：关键词意图检测入口
-  // 也整体移除 —— Agent 会话里「search / news / أخبار / اليوم」这类词曾自动点燃
-  // 整场 Deep Research（3 个并行研究员 + 多阶段时间线），用户没要求搜索也被跑
-  // —— 模式「自己变」违背预期，与 Engine Routing 的按钮锁定原则同一精神。
-  // 联网研究的唯一合法入口：显式选择 —— @ 面板的 Deep Research 芯片 /
-  // 手打 @deepresearch / @research / @web（searchRequested）。普通聊天
-  // （含 Agent 会话）绝无自动联网研究；需要联网时由模型显式调用 web_search
-  // 工具（工具块，非整场研究），或用户显式给指令。
   const { thinking } = useSettings.getState()
-  // v1.18.4 Request Snapshot: تُلتقط مرة واحدة هنا — مصدر الحقيقة الوحيد
-  // لدورة حياة الطلب (New/Continue/Retry/Resume). الرسالة تحمل العقد الكامل:
-  // مزوّدها/موديلها/حالة تفكيرها/جهد الموديل نفسه، فلا يُقرأ إعداد حي بعدها.
   const requestSnapshot = captureRequestSnapshot({ thinking })
   return {
     id: createId(),
@@ -415,7 +402,6 @@ export const replyWaiters = new Map<string, (status: AssistantMessage['status'])
 export const waitForReply = (replyId: string): Promise<AssistantMessage['status']> =>
   new Promise((resolve) => {
     const existing = get().sessionCache
-    // 已经结束的回复直接返回当前状态
     for (const session of Object.values(existing)) {
       const found = session.messages.find((message) => message.id === replyId)
       if (found?.role === 'assistant' && found.status !== 'pending' && found.status !== 'streaming') {

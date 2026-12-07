@@ -59,8 +59,6 @@ export const VoiceRecorder = ({
   const recording = status === 'recording'
   const liveText = recording ? (interim ?? '').trim() : ''
 
-  // 波形驱动：录音态每帧读取 AnalyserNode 真实电平（无节点时走平滑装饰波）。
-  // rAF 循环直接写 DOM 高度 —— 一帧一次、零 React 重渲。
   useEffect(() => {
     if (!recording) {
       return
@@ -100,7 +98,6 @@ export const VoiceRecorder = ({
     return () => cancelAnimationFrame(frame)
   }, [recording, getAnalyser])
 
-  // 防御守门（hooks 之后）：正常调用永不发生 —— ChatInput 只在非 idle 挂载
   if (status === 'idle') {
     return null
   }

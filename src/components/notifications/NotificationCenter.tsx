@@ -89,7 +89,6 @@ const formatRelativeTime = (at: number, now: number, t: Translate): string => {
   if (target.toDateString() === current.toDateString()) {
     return t('notificationHoursAgo', { count: Math.floor(minutes / 60) })
   }
-  // 昨天只显示时间，避免与分组标题「昨天」重复
   if (target.toDateString() === yesterday.toDateString()) {
     return target.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
   }
@@ -163,7 +162,6 @@ export const NotificationCenter = () => {
   }
   const visible = tab === 'unread' ? items.filter((item) => !item.read) : items
   const groups = groupByDay(visible, t)
-  // 每个条目的入场地板：15ms 步进（index 封顶），切页（key=tab）时重新播入
   const staggerById = new Map<string, number>()
   visible.forEach((item, index) => staggerById.set(item.id, Math.min(index, STAGGER_MAX)))
 
@@ -278,7 +276,6 @@ const NotificationRow = ({
   const bodyText = notification.body
     ? t(notification.body.key as TranslationKey, notification.body.params)
     : null
-  // 长正文单行省略：点击行展开 / 收起（短正文不提供展开，避免无意义的 aria-expanded）
   const bodyRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState(false)
   const [clipped, setClipped] = useState(false)

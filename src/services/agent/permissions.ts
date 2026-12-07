@@ -14,7 +14,6 @@ import { create } from 'zustand'
  * الوضع الموحد يعلوها ولا يخفضها أبداً (الأشد يفوز دائماً).
  */
 
-// ---------- الأدوات حسب التصنيف (مصدر واحد للحقيقة) ----------
 
 /** أدوات القراءة فقط (وضع Read Only يسمح بها وحدها؛ آمنة للتوازي) */
 export const READONLY_TOOLS: ReadonlySet<string> = new Set([
@@ -24,7 +23,6 @@ export const READONLY_TOOLS: ReadonlySet<string> = new Set([
   'read_project_file',
   'search_files',
   'file_metadata',
-  // v1.16.0：ZIP 检查（只读盘点，无副作用）
   'zip_inspect',
   'code_analysis',
   'image_analyze',
@@ -34,30 +32,16 @@ export const READONLY_TOOLS: ReadonlySet<string> = new Set([
   'tool_search',
   'tool_describe',
   'tool_list_available',
-  // v1.19.0 (P0-P2/P6): فهم المشروع وسياق المهمة وأثر التغيير والتحقق الهيكلي
-  // وقائمة العمليات — كلها قراءة صافية (رسم اعتماديات وتحليل نصوص فقط)
   'project_analyze',
   'task_context',
   'change_impact',
   'verify_edit',
   'process_list',
-  // v1.18.4.1 (P0 أمني — إصلاح تصنيف أدوات التنفيذ): python_run / run_js /
-  // run_tests / preview_run / compact_context أُزيلت من قائمة القراءة فقط.
-  // الجذر: كود الموديل داخل Web Worker يملك fetch() غير مقيد (شبكة خارجية =
-  // أثر جانبي خارجي)، وPython/Pyodide يملك FS داخلي قابل للكتابة — كلها
-  // «تنفيذ كود» لا «قراءة». تعريف Read Only عند المستخدم: أدوات تُنتج آثارًا
-  // خارجية ممنوعة — تشغيل الكود أثر خارجي (تنفيذ) حتى لو كان داخل sandbox.
-  // الأنظمة السابقة صنّفتها «قراءة» لأنها لا تكتب ملفات مساحة العمل — تصنيف
-  // خاطئ للحد الأمني (الشبكة/الآثار أهم من الفيزياء المحلية للـ sandbox).
   'compact_context',
-  // v9.7.2：语义检索（只读、无副作用）。preview_run أُزيلت (v1.18.4.1):
-  // تنفيذ كود HTML/JS داخل إطار المعاينة = تنفيذ (=أثر خارجي محتمل)، لا قراءة.
   'semantic_search',
-  // v1.1.0：技能库读取（纯本地读；旧缺失 = Read Only 模式下整个技能库被封）
   'skill_list',
 ])
 
-// ---------- v1.25.0 الأرضية الصلبة (Full Access الحقيقي) ----------
 
 /**
  * أدوات لا يجوز لـFull Access تخطي موافقتها — مبرر تقني صريح (ليست «حدًا
@@ -79,7 +63,6 @@ export const HARD_CONFIRM_EVEN_IN_FULL: ReadonlySet<string> = new Set([
   'remote_execute', // تنفيذ عام على نظام خارجي
 ])
 
-// ---------- سلم الأوضاع الموحد ----------
 
 /**
  * readonly : قراءة فقط —— كل أداة كتابة/توليد/إرسال تُرفض.
@@ -105,8 +88,6 @@ export const migratePermissionMode = (
     if (savedMode === 'readonly' || savedMode === 'standard' || savedMode === 'full') {
       return savedMode
     }
-    // v1.1.1：旧五档收敛到最终三档（不丢安全语义：只读→只读；全权→全权；
-    // 中间档→Standard，逐工具策略仍在 Standard 下生效）。
     if (savedMode === 'ask_all' || savedMode === 'guarded') {
       return 'standard'
     }
@@ -123,14 +104,9 @@ export const migratePermissionMode = (
   if (saved.agentMode === 'supervised') {
     return 'standard'
   }
-  // v1.49.0（«توحدي مسار صلاحيات» P1 — افتراض واحد لا اثنان）：سقوط الهجرة يعود
-  // إلى DEFAULT_MODE نفسه بدل قيمة نصية ثانية ('full') — كان المستخدم الذي حفظ
-  // إعدادات المحرك يومًا (نفس المفتاح بلا permissionMode) يحصل صامتًا على Full
-  // بينما التثبيت النظيف يحصل على Standard. الافتراض الآمن الواحد لكل المسارات.
   return DEFAULT_MODE
 }
 
-// ---------- الحالة ----------
 
 type PermissionState = {
   permissionMode: PermissionMode
@@ -161,18 +137,15 @@ export const setPermissionMode = (mode: PermissionMode) => {
     const raw = localStorage.getItem(KEY)
     const state = raw ? (JSON.parse(raw) as Record<string, unknown>) : {}
     state.permissionMode = mode
-    // تنظيف المفاتيح القديمة بعد أول هجرة ناجحة (لا يعودان يقرآن)
     delete state.agentMode
     delete state.permissionLevel
     localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
-    // التخزين غير متاح: يبقى الوضع سارياً في الذاكرة لهذه الجلسة
   }
 }
 
 export const getPermissionMode = (): PermissionMode => usePermissionMode.getState().permissionMode
 
-// ---------- Resolver الموحد (القرار الوحيد الذي يقرأه المحرك) ----------
 
 export type ToolPolicy = { enabled: boolean; permission: string; /** v1.25.0: قدرة حساسة (أرضية صلبة حتى في Full) */ hardAsk?: boolean }
 /** أصل الأداة (v1.25.0): builtin / plugin / mcp / subagent — يوحّد سلوك الأرضية الصلبة على كل المسارات */
@@ -211,7 +184,6 @@ export const resolvePermission = (
     return { action: policy.permission === 'ask' ? 'approve' : 'run', reason: 'read-only tool allowed' }
   }
   if (mode === 'full') {
-    // الأرضية الصلبة: أثر خارجي / غير قابل للاسترجاع / أصل غير مصنف → موافقة تبقى قائمة
     if (origin === 'mcp') {
       return { action: 'approve', reason: 'MCP tools are external by origin — approval kept even in Full Access' }
     }
@@ -226,12 +198,6 @@ export const resolvePermission = (
     }
     return { action: 'run', reason: 'Full Access runs configured tools directly (hard floor still applies)' }
   }
-  // v1.49.0（«توحيد مسار صلاحيات» P0 — الأرضية الصلبة مستقلة عن الوضع）：كانت
-  // حماية الأدوات غير القابلة للاسترجاع/الخارجية تعيش داخل فرع full فقط — أي أن
-  // الوضع الافتراضي الآمن (Standard) هو الوحيد الذي كان يتخطاها بصمت عندما تكون
-  // السياسة التفصيلية allow (والأدوات اليتيمة كانت fail-open allow!). الآن القرار
-  // واحد في كل الأوضاع غير readonly: MCP / الأرضية الصلبة / hardAsk → موافقة.
-  // إعفاء GET/HEAD لـapi_request يبقى عند المستدعي (منذ v1.22.0) قبل هذا القرار.
   if (origin === 'mcp') {
     return { action: 'approve', reason: 'MCP tools are external by origin — approval kept (mode-independent hard floor)' }
   }
@@ -244,14 +210,12 @@ export const resolvePermission = (
   if (policy.hardAsk) {
     return { action: 'approve', reason: 'sensitive plugin capability — approval kept (mode-independent hard floor)' }
   }
-  // standard: السياسة التفصيلية تحكم（工作区写入遵循逐工具策略与既有审批策略）
   if (policy.permission === 'ask') {
     return { action: 'approve', reason: 'per-tool policy is ask' }
   }
   return { action: 'run', reason: 'per-tool policy allows direct execution' }
 }
 
-// ---------- v1.18.4 (PHASE D/E): أدوات التنفيذ البعيد — غير قرائية بالطبيعة ----------
 
 /** أدوات التنفيذ الحقيقية (v1.18.4) — لا يجوز إدراجها في READONLY_TOOLS أبدًا */
 export const EXECUTION_TOOLS: ReadonlySet<string> = new Set([

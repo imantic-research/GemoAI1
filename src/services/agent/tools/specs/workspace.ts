@@ -203,5 +203,4 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       },
     },
   },
-  // ---------- v9.7.3 自我进化：技能沉淀 ----------
 }

@@ -27,7 +27,6 @@ import { resolvePermission, type ToolPolicy } from '../../agent/permissions.js'
  *   معالجة خطأ واضحة، ودعم AbortSignal.
  */
 
-// ---------- العقد الموحّد ----------
 
 export type ExecutionKind = 'terminal' | 'python' | 'node' | 'git' | 'file'
 
@@ -70,7 +69,6 @@ export type ExecutionEnvironment = {
   git?: { version: string | null }
 }
 
-// ---------- الواجهة (العقد الذي ينفذه كل Executor) ----------
 
 export type Executor = {
   readonly kind: 'local' | 'remote'
@@ -90,7 +88,6 @@ export type Executor = {
   cancelAll(reason: string): void
 }
 
-// ---------- حدود الأمان الموحّدة ----------
 
 export const EXECUTION_LIMITS = {
   /** حد stdout+stderr مجتمعة (حرف) — الفائض يُقرّ بصراحة في المخرجات */
@@ -134,7 +131,6 @@ export const capExecutionOutput = (stdout: string, stderr: string): { stdout: st
   }
 }
 
-// ---------- قرار الصلاحية الموحّد (نفس Permission System الموجود) ----------
 
 export type ExecutionPermission = 'allowed' | 'refused'
 
@@ -149,10 +145,6 @@ export const checkExecutionPermission = (
   toolName: string,
   policy: ToolPolicy = { enabled: true, permission: 'ask' }
 ): { decision: ExecutionPermission; reason: string } => {
-  // v1.49.0（«توحيد مسار صلاحيات» P2 — قبوح البوابة الثانية）：كانت تعامل
-  // «approve» (= يحتاج موافقة بشرية) كأنه مسموح — إسقاط أضعف للقرار الواحد.
-  // الآن: block → رفض، approve → رفض أيضاً (لا مسار تنفيذ يتخطى بوابة الموافقة
-  // الرئيسية في stream.ts)، run → مسموح.
   const unified = resolvePermission(toolName, policy, 'builtin')
   if (unified.action === 'block') {
     return { decision: 'refused', reason: unified.reason }
@@ -163,12 +155,9 @@ export const checkExecutionPermission = (
       reason: `${unified.reason} — human approval is required; run it through the main engine approval gate, not here`,
     }
   }
-  // أدوات التنفيذ كلها غير قرائية بطبيعتها (تنفيذ أوامر/كود) —
-  // Read Only يمنعها من الأصل (READONLY_TOOLS لا تضم أي أداة تنفيذ).
   return { decision: 'allowed', reason: unified.reason }
 }
 
-// ---------- Local Executor (طبقة الإحاطة بالقدرات المحلية الموجودة) ----------
 
 /**
  * المنفّذ المحلي: يغلّف القدرات الموجودة فعليًا في المتصفح (Pyodide / run_js /
@@ -198,9 +187,6 @@ export const createLocalExecutor = (options?: {
       git: undefined,
     }),
     execute: async (request) => {
-      // v1.49.0：权限门只对真正的执行类（python/node）生效 —— terminal/git 在
-      // 本地执行器里本来就会被「诚实拒绝」（无真实运行时），不该先被 run_js 的
-      // 逐工具策略盖一层误导性的拒绝理由（category error：terminal ≠ run_js）。
       const permission =
         request.kind === 'python'
           ? checkExecutionPermission('python_run')
@@ -394,7 +380,6 @@ export const createRemoteExecutor = (config: RemoteSandboxConfig | null): Execut
   }
 }
 
-// ---------- توجيه الاختيار (Local vs Remote) ----------
 
 export type ExecutorChoice = {
   executor: Executor

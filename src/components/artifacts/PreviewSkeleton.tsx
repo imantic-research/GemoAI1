@@ -1,8 +1,6 @@
 import { memo } from 'react'
 import clsx from 'clsx'
 import { useTranslate } from '../../i18n/index.js'
-// v1.46.0（用户命令 «مع سكيلتون ضيف هذه»）：Pegtop Loader（用户提供的组件）进驻骨架中心
-// （旧 IconEyeOutline16 标签图标由 Pegtop Loader 取代）
 import { PegtopLoader } from '../ui/PegtopLoader.js'
 import styles from './PreviewSkeleton.module.css'
 

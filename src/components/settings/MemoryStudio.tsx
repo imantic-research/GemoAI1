@@ -84,7 +84,6 @@ const EMPHASIS_SPLIT = /(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g
 
 const renderInline = (text: string): ReactNode[] =>
   text.split(EMPHASIS_SPLIT).map((part, index) => {
-    // split 带捕获组：奇数下标是命中的强调片段
     if (index % 2 === 0) {
       return part
     }
@@ -189,7 +188,6 @@ export const MemoryStudio = () => {
       showToast({ key: 'memoryRejectedInvalid', type: 'error' })
       return
     }
-    // added / duplicate-refreshed / merged / conflict-*：均已落库，如实反馈
     if (result === 'conflict-replaced') {
       showToast({ key: 'memoryConflictReplaced' })
     } else if (result === 'conflict-kept-pinned') {

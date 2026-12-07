@@ -90,9 +90,7 @@ export const AgentTracePlan = memo(function AgentTracePlan({
   const t = useTranslate()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
-  // v1.57.0：逐项勾选审批 —— 默认全选；勾选集合是「Done 会执行哪些步骤」的真源。
   const [selected, setSelected] = useState<Set<number>>(() => new Set(step.items.map((_, index) => index)))
-  // 完成步骤自动折叠：运行中只保留「进行中 + 待办」；整单完成后折叠为摘要行。
   const [expanded, setExpanded] = useState(false)
   const doneCount = step.items.filter((item) => item.status === 'done').length
   const progress = step.items.length > 0 ? Math.round((doneCount / step.items.length) * 100) : 0
@@ -101,7 +99,6 @@ export const AgentTracePlan = memo(function AgentTracePlan({
   const cancelled = step.state === 'cancelled'
   const draftState = step.state === 'draft'
   const live = running || draftState
-  // 开合语义：draft/running 展开，done/cancelled 折叠；用户点过之后以用户为准。
   const [userOpen, setUserOpen] = useState<boolean | null>(null)
   const open = userOpen ?? live
   const collapsedDone = running && !expanded ? doneCount : finished && !expanded ? step.items.length : 0
@@ -170,7 +167,6 @@ export const AgentTracePlan = memo(function AgentTracePlan({
     </ol>
   )
 
-  // ---------- v1.57.0 draft：截图同款「勾选清单 + Unselect all / Done」 ----------
   if (draftState) {
     const toggleRow = (index: number) => {
       setSelected((prev) => {
@@ -192,8 +188,6 @@ export const AgentTracePlan = memo(function AgentTracePlan({
       if (selectedItems.length === 0) {
         return
       }
-      // 系统审批链：计划批准与工具审批同一审计基础设施 —— 通知中心落一条
-      // 真实记录（执行什么、几步），时间线可回溯（不阻塞、不伪装）。
       notifySystem(
         { key: 'planApprovedTitle' },
         { key: 'planApprovedBody', params: { count: String(selectedItems.length) } }
@@ -222,7 +216,6 @@ export const AgentTracePlan = memo(function AgentTracePlan({
                 <Button
                   size="sm"
                   onClick={() => {
-                    // 逐字迁移：行首编号剥离 + 短行过滤；编辑后默认全选新清单
                     const items = draft
                       .split('\n')
                       .map((line) => line.replace(/^\s*\d+[.)]\s*/, '').trim())

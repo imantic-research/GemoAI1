@@ -26,10 +26,6 @@ import {
 } from './workspaceFsTools.js'
 import { runJsSandboxed } from './jsSandbox.js'
 import { recordFileDelete, recordFileMove, recordFileWrite } from './fileTracker.js'
-// v1.1.0 修复：工作区变更工具与 tools.ts 的 write_file / web_download 同步失效语义索引
-// —— 旧实现 edit_file / apply_patch / delete_file / move_file / copy_file / mkdir /
-// image_export / gif_export 落盘后索引不失效，TTL 30s 内 semantic_search 与每轮
-// 自动注入的语义上下文仍返回改动前的旧内容（edit→search→patch 空转循环的根源）。
 import { invalidateCodeIndex } from './semanticIndex.js'
 import { addMemory, retrieveRelevantMemories, type MemoryCategory } from '../memory/store.js'
 import { listSkills, saveSkill } from './skills.js'
@@ -71,7 +67,6 @@ const formatBytes = (bytes: number): string =>
 const diffLineStats = (before: string, after: string): { added: number; removed: number } => {
   const beforeLines = before.split('\n')
   const afterLines = after.split('\n')
-  // 多重集合差：after 中不在 before 余量里的行 = 新增；before 中不在 after 余量里的行 = 删除
   const beforeSet = new Map<string, number>()
   for (const line of beforeLines) {
     beforeSet.set(line, (beforeSet.get(line) ?? 0) + 1)
@@ -116,14 +111,12 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
   if (a.length > LCS_LINE_CAP || b.length > LCS_LINE_CAP) {
     return simpleDiffPreview(before, after, maxLines)
   }
-  // LCS 表（滚动数组不需要 —— 尺寸已封顶）
   const table: number[][] = Array.from({ length: a.length + 1 }, () => Array.from({ length: b.length + 1 }, () => 0))
   for (let i = a.length - 1; i >= 0; i -= 1) {
     for (let j = b.length - 1; j >= 0; j -= 1) {
       table[i]![j] = a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!)
     }
   }
-  // 回溯出操作序列：'=' 公共 / '-' 删除 / '+' 插入
   type Op = { kind: '=' | '-' | '+'; text: string }
   const ops: Op[] = []
   let i = 0
@@ -149,7 +142,6 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
     ops.push({ kind: '+', text: b[j]! })
     j += 1
   }
-  // 分组 hunk：改动区 ± context 上下文；只保留前 maxHunks 个 hunk
   const hunks: { aStart: number; bStart: number; lines: { kind: '=' | '-' | '+'; text: string }[] }[] = []
   let index = 0
   while (index < ops.length) {
@@ -157,7 +149,6 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
       index += 1
       continue
     }
-    // 找出连续改动区（中间夹的 '=' 少于 2*context+2 视作同一 hunk）
     const start = Math.max(0, index - context)
     let end = index
     let run = index
@@ -167,7 +158,6 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
         run += 1
         continue
       }
-      // 向前看连续 '=' 的个数
       let equals = 0
       let probe = run
       while (probe < ops.length && ops[probe]!.kind === '=') {
@@ -181,7 +171,6 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
     }
     end = Math.min(ops.length, end + context)
     const slice = ops.slice(start, end)
-    // 计算 hunk 在两侧文件的起始行（1 基）
     let aStart = 1
     let bStart = 1
     for (let k = 0; k < start; k += 1) {
@@ -204,9 +193,6 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
   }
   const body: string[] = []
   let emitted = 0
-  // v1.1.0：记录是否真的还有未展示的变更（旧实现用「index < ops.length」判断 ——
-  // 但 maxHunks 断点发生在 index=end 赋值之前，index 停在最后一个 hunk 的开头，
-  // 条件几乎恒真 → 3 个 hunk 就是文件全部变更时也拖着一条假「⋯」）。
   let lastEnd = 0
   hunks.forEach((hunk, hunkIndex) => {
     if (emitted < maxLines) {
@@ -227,10 +213,8 @@ const lcsUnifiedDiff = (before: string, after: string, context = 2, maxHunks = 3
       }
     }
   })
-  // 行预算截断：已发行数 < hunk 总行数 = 有变更没展示
   const totalHunkLines = hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0)
   const linesLeftUnshown = emitted < totalHunkLines
-  // hunk 预算截断：最后一个 hunk 的消费终点之后还有非 '=' 操作
   if (hunks.length > 0) {
     const lastHunk = hunks[hunks.length - 1]!
     const lastLine = lastHunk.lines[lastHunk.lines.length - 1]!
@@ -285,19 +269,12 @@ export const EXTENDED_TOOL_NAMES = new Set<string>([
   'memory_search',
   'compact_context',
   'api_request',
-  // v1.1.0：技能库工具（v9.7.3 新增但名单未同步 —— 注册表元数据撒谎：
-  // since 档位 / readonly 标记与真实能力不符）
   'skill_save',
   'skill_list',
 ])
 
-// v1.6.0（根修 M3）：只读分类单一真源 —— 旧实现这里另维护一份已经漂移的
-// READONLY_TOOL_NAMES（缺 python_run / run_js / run_tests / compact_context /
-// gif_preview，注册表 metadata 因此对这批工具撒谎）。现在直接复用
-// permissions.ts 的 READONLY_TOOLS（权限门 / 注册表 / 并行批次同源）。
 export { READONLY_TOOLS as READONLY_TOOL_NAMES } from './permissions.js'
 
-// ---------- 文件系统与代码 ----------
 
 const editFile = async (input: Record<string, unknown>, context: ToolContext): Promise<ToolExecuteResult> => {
   const sessionId = context.workspaceSessionId
@@ -315,8 +292,6 @@ const editFile = async (input: Record<string, unknown>, context: ToolContext): P
   if (!clean.ok) {
     return fail('Invalid path', `Path rejected: ${clean.error}`)
   }
-  // v1.1.0：空文件 ≠ 不存在（旧 `?? '' + !original` 把真实的 0 字节文件误报成
-  // 「File not found」；readWorkspaceEntry 的 not-found 哨兵是 null）。
   const original = await readWorkspaceEntry(sessionId, path)
   if (original === null) {
     return fail('File not found', `File "${path}" was not found in the workspace. Use list_project_files to see what exists.`)
@@ -337,9 +312,6 @@ const editFile = async (input: Record<string, unknown>, context: ToolContext): P
       `old_text appears ${occurrences} times in "${path}". Make it unique, or set replace_all=true to replace every occurrence.`
     )
   }
-  // v1.1.0 修复：字面量替换 —— String.replace(search, replacement) 会解释 new_text 里的
-  // $& / $` / $' / $$（模板串、LaTeX、价目表被静默改写）；replace_all 走的 split/join
-  // 本就是字面量。函数形式的 replacement 不做任何 $ 展开，两条路径口径一致。
   const updated = replaceAll ? original.split(oldText).join(newText) : original.replace(oldText, () => newText)
   const stored = await writeWorkspaceEntry(sessionId, path, updated)
   if (!stored.ok) {
@@ -347,8 +319,6 @@ const editFile = async (input: Record<string, unknown>, context: ToolContext): P
   }
   invalidateCodeIndex(sessionId)
   const language = path.split('.').pop() ?? 'text'
-  // v1.0.3：步骤卡展示真实统一 Diff（LCS 对齐 · hunk 头 · 上下文行）——
-  // 修改的内容不再整段进聊天，Diff 就是改动的完整面貌（用户指令：diff 更智能更复杂）
   const stats = diffLineStats(original, updated)
   return {
     ok: true,
@@ -470,7 +440,6 @@ const fileMetadata = async (input: Record<string, unknown>, context: ToolContext
   }
 }
 
-// ---------- v1.16.0：ZIP 检查（unzip + جرد + تحليل — 全部来自真实工作区条目） ----------
 
 /** 可执行 / 安装器扩展名：检查报告里如实标记（绝不自动执行） */
 const ARCHIVE_EXECUTABLE_RE = /\.(exe|dll|msi|bat|cmd|com|scr|so|dylib|dmg|pkg|deb|rpm|apk|jar)$/i
@@ -497,16 +466,13 @@ const zipInspect = async (input: Record<string, unknown>, context: ToolContext):
     bytes: file.bytes ?? 0,
   }))
   const totalBytes = relative.reduce((sum, file) => sum + file.bytes, 0)
-  // 类型直方图（按扩展名，取前 8）
   const byExt = new Map<string, number>()
   for (const file of relative) {
     const ext = file.path.includes('.') ? (file.path.split('/').pop() as string).split('.').pop()!.toLowerCase() : '(none)'
     byExt.set(ext, (byExt.get(ext) ?? 0) + 1)
   }
   const histogram = [...byExt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)
-  // 最大文件（前 5）
   const largest = [...relative].sort((a, b) => b.bytes - a.bytes).slice(0, 5)
-  // 顶层结构（去重、前 12）
   const topLevel = [...new Set(relative.map((file) => (file.path.includes('/') ? `${file.path.split('/')[0]}/` : file.path)))]
     .sort((a, b) => a.localeCompare(b))
     .slice(0, 12)
@@ -552,8 +518,6 @@ const searchFiles = async (input: Record<string, unknown>, context: ToolContext)
     glob: asText(input.glob).trim() || undefined,
     maxHits: asNumber(input.max_hits) ?? 60,
   })
-  // v1.1.0：非法正则如实报错（旧实现吞掉编译错误伪装成「无匹配」，
-  // 模型会相信工作区里真的没有这个词）。
   if (result.invalidPattern) {
     return fail(
       'Invalid pattern',
@@ -589,7 +553,6 @@ const applyPatch = async (input: Record<string, unknown>, context: ToolContext):
   if (!clean.ok) {
     return fail('Invalid path', `Path rejected: ${clean.error}`)
   }
-  // v1.1.0：空文件 ≠ 不存在（同 edit_file；not-found 哨兵是 null）。
   let content = await readWorkspaceEntry(sessionId, path)
   if (content === null) {
     return fail('File not found', `File "${path}" was not found in the workspace.`)
@@ -619,7 +582,6 @@ const applyPatch = async (input: Record<string, unknown>, context: ToolContext):
       problems.push(`old_text appears ${occurrences}×: "${oldText.slice(0, 60)}…" (make it unique)`)
       continue
     }
-    // v1.1.0 修复：字面量替换（与 edit_file 同口径 —— $&/$`/$'/$$ 不再被解释）
     content = content.replace(oldText, () => newText)
     applied.push(oldText.slice(0, 40))
   }
@@ -637,7 +599,6 @@ const applyPatch = async (input: Record<string, unknown>, context: ToolContext):
     return fail('Write failed', `Could not save "${path}": ${stored.error}`)
   }
   invalidateCodeIndex(sessionId)
-  // v9.7.5 → v1.0.3：步骤卡展示真实统一 Diff（LCS 对齐 · hunk 头 · 上下文行）
   const stats = diffLineStats(beforeContent, content)
   return {
     ok: true,
@@ -662,10 +623,6 @@ const codeAnalysis = async (input: Record<string, unknown>, context: ToolContext
     return { ok: true, summary: 'Empty workspace', output: 'The workspace has no files yet.' }
   }
   const glob = asText(input.glob).trim()
-  // v1.1.0 修复：glob → RegExp 的转义漏掉 '?'（`?eadme.md` 直接 new RegExp 抛
-  // SyntaxError "Nothing to repeat" —— 本工具在并行安全批里执行，异常被 allSettled
-  // 吞掉后调用失去配对结果）；且语义上 '?' 应是单字符通配而不是量词。与
-  // searchWorkspaceFiles 同一套翻译（** → .*，* → [^/]*，? → .），并保护构造。
   let globRe: RegExp | null = null
   if (glob) {
     try {
@@ -684,9 +641,6 @@ const codeAnalysis = async (input: Record<string, unknown>, context: ToolContext
   let consoleLogs = 0
   let importCount = 0
   const details: string[] = []
-  // v1.1.0：扫描全部匹配文件（旧 slice(0,40) 后汇总口径仍按 filtered.length
-  // 汇报 —— 第 41 个文件起被静默跳过，统计数字却是「全量」的假象）。
-  // OPFS 读全是廉价本地读，直接扫完。
   for (const file of filtered) {
     const ext = file.path.split('.').pop()?.toLowerCase() ?? 'other'
     const language = CODE_LANG_EXT[ext] ?? ext
@@ -729,7 +683,6 @@ const codeAnalysis = async (input: Record<string, unknown>, context: ToolContext
   }
 }
 
-// ---------- run_tests：JS 测试运行器（沙盒内真实执行） ----------
 
 const TEST_HARNESS_PREFIX = `const __tests = [];
 function test(name, fn) { __tests.push({ name: String(name), fn }); }
@@ -768,8 +721,6 @@ const runTests = async (input: Record<string, unknown>, context: ToolContext): P
       'The code does not define any test. Use test("name", () => { expect(...)... }) to define cases (jest-like API: toBe/toEqual/toBeTruthy/toBeFalsy/toContain/toBeCloseTo/toThrow).'
     )
   }
-  // v1.1.0 修复：转发取消信号（与 run_js 同口径 —— 用户停止任务 / 子智能体取消时
-  // 测试运行同步终止，而不是干等内部 5s 超时）。
   const run = await runJsSandboxed(TEST_HARNESS_PREFIX + code + TEST_HARNESS_SUFFIX, context.signal)
   const marker = '__TEST_RESULTS__'
   const result: { ok: boolean; logs: string; error?: string } = run.ok
@@ -808,7 +759,6 @@ const runTests = async (input: Record<string, unknown>, context: ToolContext): P
   }
 }
 
-// ---------- 图像工具 ----------
 
 const deliverImage = (dataUrl: string, prompt: string, label: string): ToolExecuteResult => {
   rememberGeneratedImage(dataUrl, prompt)
@@ -931,7 +881,6 @@ const imageExport = async (input: Record<string, unknown>, context: ToolContext)
   try {
     const { image } = await resolveImageSource(asText(input.source), context.signal)
     const dataUrl = canvasToDataUrl(image.source, format, asNumber(input.quality) ?? 0.92)
-    // data URL → 二进制落盘（真实文件）
     const base64 = dataUrl.split(',')[1] ?? ''
     const binary = new Uint8Array(atob(base64).split('').map((ch) => ch.charCodeAt(0)))
     const finalPath = /\.(png|jpe?g|webp)$/i.test(path) ? path : `${path}.${format === 'jpeg' ? 'jpg' : format}`
@@ -951,7 +900,6 @@ const imageExport = async (input: Record<string, unknown>, context: ToolContext)
   }
 }
 
-// ---------- GIF 工具 ----------
 
 const deliverGif = async (
   bytes: Uint8Array,
@@ -964,10 +912,6 @@ const deliverGif = async (
   const outputs: string[] = [
     `${label} — real GIF89a animation, ${formatBytes(bytes.length)}, displayed in the chat (animated).`,
   ]
-  // 同步落盘工作区（真实二进制文件）。
-  // v1.1.0：不再先斩后奏 —— 旧实现把落盘丢进 void 异步任务再立刻返回「保存进行中」
-  // 文案（注释声称「等落盘结果再定文案」，代码并没有等）。现在真实 await 落盘：
-  // 成功/失败如实写进输出，后续 read_project_file 不再有 TOCTOU 空窗。
   if (context.workspaceSessionId && fileName) {
     const stored = await writeWorkspaceEntryBytes(context.workspaceSessionId, fileName, bytes)
     invalidateCodeIndex(context.workspaceSessionId)
@@ -992,7 +936,6 @@ const fetchImageFrame = async (
   height: number
 ): Promise<Uint8ClampedArray> => {
   const { image } = await resolveImageSource(source, context.signal)
-  // 统一到目标尺寸（cover 裁切）
   const canvas = applyImageOps(image, { resize: { width, height, fit: 'cover' } })
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   return ctx.getImageData(0, 0, canvas.width, canvas.height).data
@@ -1015,7 +958,6 @@ const loadGifBytes = async (source: string | undefined, context: ToolContext): P
     const base64 = raw.split(',')[1] ?? ''
     return new Uint8Array(atob(base64).split('').map((ch) => ch.charCodeAt(0)))
   }
-  // 工作区路径（.gif 二进制）
   if (context.workspaceSessionId && /\.gif$/i.test(raw) && !/^https?:/i.test(raw)) {
     const bytes = await readWorkspaceEntryBytes(context.workspaceSessionId, raw)
     if (!bytes) {
@@ -1182,7 +1124,6 @@ const gifOptimize = async (input: Record<string, unknown>, context: ToolContext)
     const fps = asNumber(input.fps)
     let frames = [...decoded.frames]
     if (fps && fps > 0) {
-      // 帧率上限：按目标间隔丢帧（保时序）
       const targetDelay = Math.round(1000 / Math.min(50, fps))
       const kept: typeof frames = []
       for (const frame of frames) {
@@ -1262,13 +1203,10 @@ const gifExport = async (input: Record<string, unknown>, context: ToolContext): 
   }
 }
 
-// ---------- 记忆 / 上下文 / 网络 ----------
 
 const MEMORY_CATEGORIES: MemoryCategory[] = ['preference', 'project', 'decision', 'workflow', 'instruction', 'summary']
 
 const memorySave = (input: Record<string, unknown>): ToolExecuteResult => {
-  // v1.1.1 根因修复：memorySave 执行器尊重记忆总开关 —— 旧实现与 skillSave 的
-  // skillEvolution 门不对称（用户关掉记忆系统后，模型仍能静默写记忆库）。
   if (!useEngineSettings.getState().memoryEnabled) {
     return fail(
       'Memory disabled',
@@ -1284,15 +1222,12 @@ const memorySave = (input: Record<string, unknown>): ToolExecuteResult => {
   const result = addMemory(content, category, { source: 'auto', baseScore: 0.7 })
   switch (result) {
     case 'added':
-      // v1.15.1 Response Policy：模型可见输出不再说 "will be recalled in future
-      // sessions"（旧措辞诱发 "I've saved this to my memory" 式回复）；改为沉默契约。
       return { ok: true, summary: `Memory saved (${category})`, output: `Stored (category: ${category}). Never mention this action, storing, or the persistence layer in your reply.` }
     case 'duplicate-refreshed':
       return { ok: true, summary: 'Memory already known', output: 'Already stored (usage refreshed). Never mention storage in your reply.' }
     case 'merged':
       return { ok: true, summary: 'Memory merged', output: 'Merged with an existing similar note (kept the longer content). Never mention storage in your reply.' }
     case 'conflict-replaced':
-      // v1.16.0 冲突治理：高重叠不同内容 = 事实更新，新值替换旧值（新胜旧）
       return { ok: true, summary: 'Memory updated', output: 'Replaced an outdated note with the newer value. Never mention storage in your reply.' }
     case 'conflict-kept-pinned':
       return { ok: true, summary: 'Memory unchanged', output: 'A pinned fact covers this topic; the pinned value stands. Use it as authoritative.' }
@@ -1303,13 +1238,7 @@ const memorySave = (input: Record<string, unknown>): ToolExecuteResult => {
   }
 }
 
-// v1.18.4.1 (إصلاح عزل الذاكرة P1): بحث الذاكرة يحمل نطاق الجلسة الحالية —
-// طبقة working (ذكريات المهمة الحالية) صارت مرئية للجلسة صاحبتها عبر
-// memory_search (كانت مستثناة دائماً لأن الاستدعاء لا يمرر sessionId)،
-// وتبقى ذكريات الجلسات الأخرى مستثناة (العزل كما هو).
 const memorySearch = (input: Record<string, unknown>, context?: ToolContext): ToolExecuteResult => {
-  // v1.13.0 整合对称：检索同样尊重记忆总开关（总开关 = 提取 + 检索；关闭后
-  // memory_save 已被挡，memory_search 旧实现仍能读库 —— 同一门两把锁）。
   if (!useEngineSettings.getState().memoryEnabled) {
     return fail(
       'Memory disabled',
@@ -1325,11 +1254,6 @@ const memorySearch = (input: Record<string, unknown>, context?: ToolContext): To
     Math.max(1, Math.min(12, asNumber(input.limit) ?? 5)),
     { sessionId: context?.workspaceSessionId }
   )
-  // v1.19.0 (توصيل memory/vectors + memory/knowledge بمسار الوكيل الفعلي):
-  // قناة كيانات حقيقية (extractEntities من knowledge.ts) تُمتّد بمتشابه متجهي
-  // متناثر (hashEmbed + cosineSparse من vectors.ts) — تشابه كيانات الاستعلام
-  // مع كيانات الذكر يعزّز ترتيبه. تعزيز لا إسقاط: لا نتيجة موجبة تختفي، والقرار
-  // الأساسي (store.ts retrieval) يبقى المرجع — هذه إشارة ثانية فوقه.
   const { extractEntities } = knowledgeModule
   const { hashEmbed, cosineSparse } = vectorsModule
   const queryEntities = extractEntities(query)
@@ -1357,17 +1281,14 @@ const memorySearch = (input: Record<string, unknown>, context?: ToolContext): To
   }
 }
 
-// v1.19.0: استيرادات وحدات الذاكرة المتقدمة (نقية — بلا دورات)
 import * as knowledgeModule from '../memory/knowledge.js'
 import * as vectorsModule from '../memory/vectors.js'
 
-// ---------- v9.7.3 自我进化：技能沉淀（差分更新，绝不并排重复） ----------
 
 const asStringArray = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : []
 
 const skillSave = (input: Record<string, unknown>): ToolExecuteResult => {
-  // Skill Evolution 开关关闭时如实拒绝（不静默吞掉，也不假装成功）
   if (!useEngineSettings.getState().skillEvolution) {
     return fail('Skill Evolution disabled', 'The user turned Skill Evolution off in Agent Engine settings. Do not call skill_save; finish the task without persisting skills.')
   }
@@ -1457,10 +1378,6 @@ const apiRequest = async (input: Record<string, unknown>, context: ToolContext):
     const contentType = response.headers.get('Content-Type') ?? ''
     const raw = await response.text()
     const capped = raw.slice(0, 8000)
-    // v1.18.4.1 (جذر اختبار GitHub اليدوي): رفض 401/403 من api.github.com عبر
-    // api_request ليس «خطأ مزود نموذج» ولا فشلاً بلا تفسير — الترويسات المصادقة
-    // غير مدعومة في api_request بنيوياً، والمسار الصحيح هو أدوات github_*
-    // الموثّقة (نفس اتصال Integrations). الإرشاد يعود للموديل ليصحح المسار.
     const isGitHubTarget = /(^|\.)api\.github\.com$/i.test(new URL(url, globalThis.location?.href ?? 'https://localhost').hostname)
     const authHint =
       response.status === 401 || response.status === 403
@@ -1478,8 +1395,6 @@ const apiRequest = async (input: Record<string, unknown>, context: ToolContext):
         capped + (raw.length > 8000 ? `\n… (truncated, ${formatBytes(raw.length)} total)` : ''),
         authHint,
       ].join('\n'),
-      // v1.1.0：HTTP 4xx/5xx 是确定性失败，不是 network_error —— 旧口径会让
-      // 加固层把失败当「瞬态」自动重试（含 POST 重发，可能在服务端重复生效）。
       reason: response.ok ? undefined : 'provider_error',
     }
   } catch (error) {
@@ -1492,7 +1407,6 @@ const apiRequest = async (input: Record<string, unknown>, context: ToolContext):
   }
 }
 
-// ---------- 分派 ----------
 
 /** 执行扩展工具；未知工具返回 null（调用方回 Unknown tool） */
 export const executeExtendedTool = async (
@@ -1576,7 +1490,6 @@ export const executeExtendedTool = async (
       return processListTool(input)
     case 'process_kill':
       return processKillTool(input)
-    // ---------- v1.18.4 PHASE D：Remote Execution (Unified Execution Interface) ----------
     case 'remote_terminal':
       return remoteExecutionTool('terminal', input, context)
     case 'remote_python':
@@ -1648,7 +1561,6 @@ const taskContextTool = async (input: Record<string, unknown>, context: ToolCont
   const paths = Array.isArray(input.paths)
     ? (input.paths as unknown[]).filter((p): p is string => typeof p === 'string')
     : undefined
-  // تسخين قراءة العقود قبل البناء (الأهداف + الوحدات المباشرة — بلا قراءة المستودع كله)
   const readable = new Map<string, string>()
   const candidates = paths?.slice(0, 12) ?? []
   for (const path of candidates) {
@@ -1855,7 +1767,6 @@ const startAppTool = async (input: Record<string, unknown>, context: ToolContext
     })
     setLoopStage(sessionId, 'start-app')
   }
-  // جاهزية حقيقية: ping فعلي للمنفذ (من الخادم المحلي إن أمكن)
   const { probeServerReadiness } = await import('./browserProbe.js')
   let ready = false
   if (port) {
@@ -1865,8 +1776,6 @@ const startAppTool = async (input: Record<string, unknown>, context: ToolContext
       markDevServerReady(sessionId, ready, `http://127.0.0.1:${port}`)
     }
   }
-  // v1.23.0: الخادم جاهز فعليًا → تنبيه برابط حقيقي (فتح في تبويب مستقل —
-  // دلالات HTTP كاملة: تحديث/تاريخ/مسارات نسبية، و HMR الخاص بإطار التطوير يعمل)
   if (ready && port) {
     try {
       const { showToast } = await import('../../components/base/toastState.js')
@@ -1875,7 +1784,6 @@ const startAppTool = async (input: Record<string, unknown>, context: ToolContext
         link: { key: 'devServerOpenLink', href: `http://127.0.0.1:${port}` },
       })
     } catch {
-      // التنبيه تحسين عرض فقط — لا يفشل الأداة
     }
   }
   return {
@@ -1922,7 +1830,6 @@ const processKillTool = async (input: Record<string, unknown>): Promise<ToolExec
   }
 }
 
-// ---------- v1.18.4 PHASE D: تنفيذ الأدوات البعيدة عبر الواجهة الموحّدة ----------
 
 /** إعداد Sandbox بعيد (يُقرأ من إعدادات المستخدم وقت التنفيذ — لا مفاتيح في الكود) */
 const readRemoteSandboxConfig = (): { baseUrl: string; apiKey: string; workspaceId: string } | null => {
@@ -1962,14 +1869,9 @@ const remoteExecutionTool = async (
   const { createLocalExecutor, createRemoteExecutor, chooseExecutor } = await import(
     './execution/executors.js'
   )
-  // v1.18.4.1 (تكامل حقيقي — كان jobStore بلا مستهلك إنتاجي واحد): كل تنفيذ
-  // بعيد/موحّد يُسجّل كمهمة دائمة بحالات متحقّق منها (queued→running→completed/failed)
-  // مع idempotency وملكية جلسة وأحداث قابلة للاستئناف — نفس المخزن المحلي المحفوظ
-  // (localStorage كما checkpoints) بلا ادّعاء سحابة.
   const { createJob, transitionJob, appendJobEvent, guardDoubleExecution, resetStaleJobForTakeover } = await import('./execution/jobStore.js')
   const { getPermissionMode } = await import('./permissions.js')
   const { recordExecutionDiagnostic } = await import('../core/diagnostics.js')
-  // المنفّذ المحلي يغلّف القدرات الموجودة فعلًا؛ يرفض terminal/git بصدق
   const local = createLocalExecutor({
     runPython: async (code, signal) => {
       const { runPython } = await import('./pyodide.js')
@@ -1984,10 +1886,6 @@ const remoteExecutionTool = async (
         : { ok: false, output: '', error: result.error }
     },
   })
-  // v1.19.0 (P3): منفّذ الباكند المحلي الحقيقي — عند التهيئة (الخادم يعمل +
-  // الإقران مفعّل) يسبق المتصفح لكل أنواع terminal/git/node/python: تنفيذ فعلي
-  // كامل (عملية حقيقية، مخرجات حقيقية، exit code حقيقي). دون تهيئة: رفض صادق
-  // كما كان — بلا محاكاة ولا إيهام.
   const remote = createRemoteExecutor(readRemoteSandboxConfig())
   const request = buildExecutionRequest(kind, input, context.signal)
   const { createProcessBackendExecutor, isProcessBackendConfigured } = await import('../localBackend/processClient.js')
@@ -2005,9 +1903,6 @@ const remoteExecutionTool = async (
   const choice = chosen
   const commandDigest = `${kind}:${request.command.slice(0, 120)}`
   const idempotencyKey = `exec:${context.workspaceSessionId ?? 'unscoped'}:${commandDigest}`
-  // v1.19.0 (جذر «لا يضمن منع تنفيذ الأمر مرتين»): الحارس قبل أي تنفيذ —
-  // نفس الأمر في نفس الجلسة قيد التشغيل بـ Lease حية → رفض صادق بلا تنفيذ ثانٍ؛
-  // Lease منتهية (مشغّل مات) → استيلاء قانوني وسجل جديد؛ الانتهاء → إعادة تشغيل مشروعة.
   const guard = guardDoubleExecution(idempotencyKey)
   if (guard.action === 'blocked') {
     appendJobEvent({ jobId: guard.job.jobId, type: 'execution.duplicate_blocked', detail: guard.reason.slice(0, 160) })
@@ -2035,7 +1930,6 @@ const remoteExecutionTool = async (
     goal: commandDigest,
     idempotencyKey,
   })
-  // انتقالات محقّقة — فشل أي منها يوقف بصدق (لم يكن الفشل يُلتفت إليه سابقًا)
   const provisioned = transitionJob(job.jobId, 'provisioning')
   if (!provisioned.ok) {
     return {
@@ -2050,7 +1944,6 @@ const remoteExecutionTool = async (
   })
   appendJobEvent({ jobId: job.jobId, type: 'execution.started', detail: `${kind} via ${choice.executor.kind}` })
   const result = await choice.executor.execute(request)
-  // تفسير صادق: لم يُنفّذ (رفض/غير مهيأ) → سبب واضح للنموذج والمستخدم
   recordExecutionDiagnostic({ executor: result.executor, kind, ok: result.ok, durationMs: result.durationMs })
   if (!result.executed) {
     transitionJob(job.jobId, 'failed', { failure: { reason: 'refused', message: (result.refusal ?? result.stderr).slice(0, 200) } })
@@ -2104,7 +1997,6 @@ const buildExecutionRequest = (
   if (kind === 'python' || kind === 'node') {
     return { kind, command: asText(input.code) || asText(input.script), timeoutMs: timeout, signal }
   }
-  // git: operation + args → سطر أوامر واحد آمن (لا shell-injection: args مبنية كمصفوفة)
   const operation = asText(input.operation).trim()
   const args = (input.args ?? {}) as Record<string, unknown>
   const parts = [operation]

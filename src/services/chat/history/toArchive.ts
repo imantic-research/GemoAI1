@@ -75,7 +75,6 @@ const toolFragment = (tool: ServerToolUseBlock, result: ReplyBlock | undefined):
       },
     ]
   }
-  // 成功结果的 URL / 标题用于展示，加密页面签名原样保存供后续请求恢复上下文。
   if (input.action === 'read_link') {
     return result?.type === 'web_fetch_tool_result' &&
       result.kind === 'read_link' &&
@@ -165,9 +164,6 @@ const assistantFragments = (message: AssistantMessage): Fragment[] => {
       response = undefined
     }
   }
-  // 错误、拒绝提示作为模板保存，导入后仍不进上下文。
-  // 正常空回复不补造提示。
-  // 已有的模板直接沿用，避免反复导入导出时重复追加提示。
   const hasTemplate = blocks.some((block) => block.type === 'text' && block.isTemplate)
   if (
     (message.status === 'error' && message.error) ||
@@ -217,7 +213,6 @@ const numberMessages = (messages: Message[]) => {
     }
     if (message.parentId) {
       const parent = byId.get(message.parentId)
-      // 父节点缺失或成环时数据已损坏。
       visit(parent && depth < messages.length ? parent : fail('backupInvalidBranches'), depth + 1)
     }
     ids.set(message.id, ordered.push(message))
@@ -230,7 +225,6 @@ export const toSessionFile = (original: Session, exportImage: ExportImage): Sess
   const session = normalizeSession(original)
   const { ordered, ids } = numberMessages(session.messages)
   const id = (message: Message) => ids.get(message.id) ?? fail('backupInvalidBranches')
-  // 提问的开关取首个回答的请求设置。
   const firstReply = new Map<string, AssistantMessage>()
   for (const message of ordered) {
     if (message.role === 'assistant' && message.parentId && !firstReply.has(message.parentId)) {
@@ -260,7 +254,6 @@ export const toSessionFile = (original: Session, exportImage: ExportImage): Sess
     id: session.id,
     title: session.title || null,
     pinned: false,
-    // 格式要求非空；空会话没有消息可指向，写 0。
     current_message_id: current ? id(current) : 0,
     inserted_at: iso(session.createdAt),
     updated_at: iso(session.updatedAt),

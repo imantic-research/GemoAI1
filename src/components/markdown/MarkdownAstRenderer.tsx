@@ -61,14 +61,11 @@ const List = memo(function List({ node, loading }: { node: ListNode; loading: bo
   return (
     <ListTag start={node.ordered ? node.start || undefined : undefined}>
       {node.children.map((child, index) => {
-        // GFM: task item 的 checked 为 boolean；普通 listItem 为 null
         const checked = child.checked
         const isTaskItem = typeof checked === 'boolean'
         return (
           <li key={index} className={isTaskItem ? 'ds-markdown-task-list-item' : undefined}>
             {isTaskItem ? (
-              // v1.24.3：مربع مهام مرسوم CSS (بلا رموز نصية ☑/□) — يحترم الوضع
-              // الليلي عبر متغيرات النظام، والحالة تُمرر للتنسيق عبر data-checked
               <span
                 className="ds-markdown-task-checkbox"
                 data-checked={checked ? 'true' : 'false'}
@@ -152,7 +149,6 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
   const mathEnabled = isPluginEnabled('plugin-math')
   switch (node.type) {
     case 'inlineMath':
-      // 公式插件关闭时按原文展示
       return mathEnabled ? <InlineMath value={node.value} /> : <code>{`$${node.value}$`}</code>
     case 'break':
       return <br />
@@ -185,12 +181,10 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'citation':
       return <CitationLink source={node.source} />
     default:
-      // 删除线、脚注、引用式链接已在解析时换成文本
       return null
   }
 })
 
-// 按 \n 拆行插 <br>：源文每个换行（含软换行）都渲染为视觉换行
 const TextContent = memo(function TextContent({ children }: { children: string }) {
   const result: ReactNode[] = []
   children.split(/\r?\n/).forEach((line, index) => {
@@ -243,12 +237,6 @@ const MarkdownBlockContentOrDefinitionContent = memo(
             </p>
           )
         case 'code':
-          // v1.0.8 Interactive Response Engine：gemo-interactive 围栏 → 原生交互卡片。
-          // 流式中 JSON 未闭合时先给极轻的生成占位，闭合且合法即出卡（Streaming Card
-          // Generation）；无消息上下文（预览等场景）或非法 JSON 回退普通代码块。
-          // v1.58.0：卡片协议不再锁死单一围栏名 —— gemo_interactive / json / text /
-          // 无语言围栏里的合法卡片 JSON 都出原生卡（生产实测：模型包 ```json →
-          // 旧实现把 Question UI 降级成裸 JSON 代码块）。
           {
             const lang = node.lang ?? ''
             const interactiveEligible = isInteractiveFenceLang(lang) || INTERACTIVE_FALLBACK_LANGS.has(lang)
@@ -279,7 +267,6 @@ const MarkdownBlockContentOrDefinitionContent = memo(
         case 'list':
           return <List key={index} node={node} loading={loading} />
         default:
-          // 脚注与定义已在解析时换成段落
           return null
       }
     })
@@ -308,8 +295,6 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
 
   return useMemo(
     () => (
-      // v1.45.0：dir="auto" —— 阿语回复整段 RTL（Claude/ChatGPT 同款），英语保持 LTR；
-      // 供尾部模糊遮罩的 :dir(rtl) 方向变体取真实方向。
       <div className={clsx('ds-markdown', className)} dir="auto">
         {/* 解析器在根节点下产出块级内容。 */}
         <MarkdownBlockContentOrDefinitionContent

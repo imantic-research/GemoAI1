@@ -66,13 +66,11 @@ export const SearchPanel = () => {
   const t = useTranslate()
   const entry = useSearchPanel((state) => state.entry)
   const sources = useSearchPanel((state) => state.sources)
-  // v9.6.1 Resizable Panels：与 Artifacts 面板同款左缘把手
   const isMobile = useIsMobile()
   const { width, dragging, onHandlePointerDown, resetWidth, nudgeWidth } = usePanelResize(
     'gemocode:panel-width-search',
     390
   )
-  // v1.46.0：滑轨翻页 —— scroll-snap 容器按卡宽步进
   const trackRef = useRef<HTMLDivElement | null>(null)
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)

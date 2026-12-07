@@ -1,7 +1,5 @@
 import { create } from 'zustand'
 import type { AgentPhase, AgentReason } from './types.js'
-// v1.20.0 Execution State Machine（用户规格 Phase 6）：终局守卫的判定取自纯转移表
-// （executionState.ts —— 显式合法转移 / terminal-once / 迟到事件拒绝，Node 可测）
 import { canSettleRuntimePhase } from './executionState.js'
 
 /**
@@ -32,7 +30,6 @@ type AgentRuntimeState = {
 
 export const useAgentRuntime = create<AgentRuntimeState>(() => ({ sessions: {} }))
 
-// ---------- v9.6 状态机转移表 ----------
 
 /** 过程阶段（可自由互转；waiting 也在其中 —— 审批后回到工作流） */
 const LIVE_PHASES: ReadonlySet<AgentPhase> = new Set(['planning', 'working', 'streaming', 'waiting'])
@@ -55,7 +52,6 @@ const isLegalTransition = (from: AgentPhase | undefined, to: AgentPhase): boolea
     return true
   }
   if (TERMINAL_PHASES.has(from)) {
-    // done ↔ blocked 修正合法；回到过程阶段一律非法
     return to === 'done' || to === 'blocked'
   }
   return false
@@ -106,7 +102,6 @@ export const settleAgentPhase = (
 ) => {
   useAgentRuntime.setState((state) => {
     const current = state.sessions[sessionId]
-    // v1.20.0：终局守卫（原 v1.1.0 的不可达守卫已由纯函数判定取代 —— 见上）
     if (current && !canSettleRuntimePhase(current.phase, phase, reason)) {
       return state
     }

@@ -41,7 +41,6 @@ export const FileCard = ({
     icon = <span className={styles.spinner} />
     description = t('uploadFileStatusUploading')
   } else if (status === 'error') {
-    // 不可重试（过大、格式不支持）时保留文件图标并显示原因
     if (onRetry) {
       icon = <IconRefreshOutline16 />
     }

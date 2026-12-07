@@ -34,11 +34,6 @@ import styles from './MessageList.module.css'
 const STICKY_THRESHOLD = 40
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
-// ---------- v1.17.0 渐进渲染窗口（性能：长会话只挂载可见切片） ----------
-// 旧实现一次性渲染会话全部消息（数百条 = 数千个 DOM 子树，切会话/流式更新时
-// 全量 reconcile）。现在默认只挂载最近 WINDOW_INITIAL 条；向上滚动触顶哨兵
-// 时按 WINDOW_STEP 扩窗，并锚定阅读位置（scrollTop 差值补偿）。全部消息仍
-// 可达（一直滚到头），分支切换 / 版本选择 / 上传重试不受影响。
 const WINDOW_INITIAL = 60
 const WINDOW_STEP = 40
 
@@ -59,16 +54,13 @@ export const MessageList = ({
   const scrollTopRef = useRef(0)
   const restoreScrollRef = useRef<{ messageId: string; top: number } | null>(null)
   const messages = getVisibleMessages(session)
-  // 渐进窗口：切会话重置为最近 60 条（历史进入不丢 —— 顶部哨兵按需扩窗）
   const [windowSize, setWindowSize] = useState(WINDOW_INITIAL)
-  // v1.48.3：顶部毛玻璃幕布 —— 是否滚离会话顶部（滚动监听里翻转，同值 bail-out）
   const [atTop, setAtTop] = useState(true)
   useEffect(() => {
     setWindowSize(WINDOW_INITIAL)
   }, [session.id])
   const hiddenCount = Math.max(0, messages.length - windowSize)
   const visibleMessages = hiddenCount > 0 ? messages.slice(hiddenCount) : messages
-  // 顶部扩窗：先记锚（scrollTop / scrollHeight），扩窗后按高度差恢复阅读位置
   const expandWindow = useCallback(() => {
     const el = scrollRef.current
     if (!el || messages.length <= visibleMessages.length) {
@@ -85,7 +77,6 @@ export const MessageList = ({
       }
     })
   }, [messages.length, visibleMessages.length])
-  // 触顶哨兵：进入视口即扩窗（root = 会话滚动层）
   useEffect(() => {
     const sentinel = sentinelRef.current
     const scroll = scrollRef.current
@@ -114,8 +105,6 @@ export const MessageList = ({
     setPreviousVersions(versions)
   }
   const lastMessageId = messages.at(-1)?.id
-  // 入场动画只作用于「本次视图期间新到达」的消息：挂载时间戳在会话切换时重置，
-  // 历史消息（createdAt 更早）不重播动画，翻会话不闪烁。
   const mountTimeRef = useRef(Date.now())
   useEffect(() => {
     mountTimeRef.current = Date.now()
@@ -129,7 +118,6 @@ export const MessageList = ({
     }
   }, [])
 
-  // 内容、键盘和输入框高度变化时，继续遵循当前跟随状态。
   useLayoutEffect(() => {
     const content = contentRef.current
     const scroll = scrollRef.current
@@ -142,7 +130,6 @@ export const MessageList = ({
     return () => observer.disconnect()
   }, [isMobile, scrollToBottom])
 
-  // 切换版本后将选择器留在原位置，避免回答长短变化导致操作区跳出视口。
   useLayoutEffect(() => {
     const anchor = restoreScrollRef.current
     const scroll = scrollRef.current
@@ -175,7 +162,6 @@ export const MessageList = ({
     [session.id, streaming]
   )
 
-  // 跨移动端断点时切换滚动层，并保持输入框及当前阅读位置。
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) {
@@ -188,16 +174,12 @@ export const MessageList = ({
     }
     const onScroll = () => {
       const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < STICKY_THRESHOLD
-      // 仅在用户向上滚动时停止跟随底部，布局或内容增高时保持跟随状态。
       if (nearBottom) {
         stickyRef.current = true
       } else if (el.scrollTop < scrollTopRef.current) {
         stickyRef.current = false
       }
       scrollTopRef.current = el.scrollTop
-      // v1.48.3（用户命令 «في شات شوف كيف علوي كيف مخرب اعمله يا ضبابي خفيف»）：
-      // 消息滚过会话顶部时给一条毛玻璃幕布（与输入区底部幕布对称）—— 内容从
-      // 顶部边缘淡出而不是被硬裁。值相同 setState 直接 bail-out，不产生多余渲染。
       const atTop = el.scrollTop <= 24
       setAtTop((previous) => (previous === atTop ? previous : atTop))
     }

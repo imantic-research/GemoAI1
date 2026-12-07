@@ -74,7 +74,6 @@ export const selectFallback = (
       excluded.push({ id: c.id, reason: 'cooldown' })
       continue
     }
-    // 能力检查
     const caps = c.capabilities
     if (requirements.needsStreaming && caps?.streaming === false) {
       excluded.push({ id: c.id, reason: 'no streaming' })
@@ -111,10 +110,8 @@ export const selectFallback = (
   if (eligible.length === 0) {
     return { selected: null, reason: 'no eligible candidate', considered, excluded }
   }
-  // 优先 healthy，其次 degraded；cooldown 已过滤
   const healthy = eligible.filter((c) => c.health === 'healthy' || c.health === undefined)
   const pool = healthy.length > 0 ? healthy : eligible
-  // 稳定选择：保持候选输入顺序（与 pickFallbackCandidate 一致），避免无谓的行为漂移
   return { selected: pool[0], reason: 'selected', considered, excluded }
 }
 

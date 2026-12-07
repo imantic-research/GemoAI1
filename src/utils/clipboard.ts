@@ -5,10 +5,8 @@ export const copyText = async (text: string): Promise<boolean> => {
       return true
     }
   } catch {
-    // 剪贴板权限受限时尝试兼容方式。
   }
 
-  // 兼容手机通过局域网 HTTP 访问的情况。
   const textarea = document.createElement('textarea')
   textarea.value = text
   textarea.readOnly = true

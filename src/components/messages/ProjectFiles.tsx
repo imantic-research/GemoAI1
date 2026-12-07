@@ -2,7 +2,6 @@ import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useEffect, useState } from 'react'
 import { IconDownloadOutline16, IconEyeOutline16, IconPlayMediaOutline16 } from '../base/icons.js'
-// v1.54.0（参考图 «Open»）：文件卡右侧主动作
 import { ChevronRight } from 'lucide-react'
 import { Tooltip } from '../base/Tooltip.js'
 import type { DeliveryFile } from '../../services/chat/fileDelivery.js'
@@ -130,24 +129,17 @@ export const ProjectFiles = memo(function ProjectFiles({
   if (files.length === 0) {
     return null
   }
-  // v9.7.2 多文件 Web 项目（HTML 入口 + CSS/JS）→ 「打开实时项目」入口；
-  // 文件源：真实工作区优先（与会话内全部交付并集 —— 后写覆盖先写），
-  // OPFS 不可用时回落本消息组快照（如实降级）。
   const webProject = isWebProject(files)
   const openLive = async () => {
     setOpeningLive(true)
     try {
       const byName = new Map<string, { name: string; language: string; content: string }>()
       const webExt = /\.(html?|css|mjs|js|json|svg)$/i
-      // 本消息组快照打底（含语言信息）
       for (const file of files) {
         if (webExt.test(file.name)) {
           byName.set(file.name, { name: file.name, language: file.language, content: file.code })
         }
       }
-      // 真实工作区覆盖 + 补全（会话全量交付 —— 最新状态）
-      // v1.1.0 修复：嵌套层（与 write_file / read_project_file 同一真源）—— 旧扁平
-      // list 不递归、read 只认扁平名，src/… 下的 web 文件对实时项目预览不可见。
       if (sessionId) {
         try {
           const listed = (await listWorkspaceTree(sessionId)).filter((file) => webExt.test(file.path))
@@ -158,15 +150,11 @@ export const ProjectFiles = memo(function ProjectFiles({
             }
           }
         } catch {
-          // OPFS 不可用：快照已打底，如实继续
         }
       }
       const liveFiles = [...byName.values()]
       const totalBytes = liveFiles.reduce((sum, file) => sum + file.content.length, 0)
       const entry = `proj-${liveFiles.map((file) => file.name).sort().join('|')}-${totalBytes}`
-      // v1.23.0（根修）：真实预览服务器优先 —— 项目发布到 Service-Worker HTTP
-      // 服务器，面板以真实 URL 加载（相对路径/ES modules/图片/字体全原生）。
-      // 服务器不可用（file:// / 老浏览器）→ serverBase=null，回落 srcdoc 组装。
       let server: { base: string; entry: string } | undefined
       if (sessionId) {
         try {

@@ -1,7 +1,6 @@
 import { patchReplyBlock, sendPlainMessage, waitForReply } from '../chat/store/index.js'
 import { useChatStore } from '../chat/store/index.js'
 import type { PlanStepPart } from './types.js'
-// 编号计划解析在 planCore.ts（纯函数，避免与 chat/store 的循环依赖）
 
 /**
  * Plan Mode（Claude Code 风格，v9.7.0 升级为真实规划系统）：
@@ -46,7 +45,6 @@ export const approvePlan = async (sessionId: string, planId: string, editedItems
   }
   const block = found.block
   const items = (editedItems ?? block.items.map((item) => item.text)).slice(0, 10)
-  // 编辑路径只改文案：保留模型规划的工具建议（同序对齐；多出的步骤没有建议工具）
   const toolsByIndex = block.items.map((item) => item.tools)
   patchReplyBlock(sessionId, found.messageId, planId, {
     items: items.map((text, index) => ({
@@ -99,7 +97,6 @@ const stepInstruction = (
   items: string[],
   tools: string[] | undefined
 ): string => {
-  // v9.7.0：注入该步建议工具（模型规划产物）—— 模型知道该用什么，但仍可自主选择
   const toolHint =
     tools && tools.length > 0
       ? `Suggested tools for this step: ${tools.join(', ')}. `
@@ -122,7 +119,6 @@ const runPlanSteps = async (
 ) => {
   for (let index = 0; index < items.length; index += 1) {
     const text = items[index]
-    // 标记当前步骤 active
     const current = findPlanMessage(sessionId, planId)
     if (!current || current.block.state !== 'running') {
       return // 用户取消
@@ -133,8 +129,6 @@ const runPlanSteps = async (
       ),
     })
     let status = await runStepRound(sessionId, stepInstruction(index, text, items, toolsByIndex[index]))
-    // v1.1.0：用户按停止 ≠ 步骤失败 —— 旧 while 循环把 'stopped' 当可重试状态，
-    // 立即对同一步骤自动重发指令（违背用户意图）。停止即退出重试，步骤回 pending。
     if (status === 'stopped') {
       const stoppedPlan = findPlanMessage(sessionId, planId)
       if (stoppedPlan) {
@@ -146,7 +140,6 @@ const runPlanSteps = async (
       }
       return
     }
-    // ---------- v9.7.0 失败重规划：失败步注入一次纠偏指令重试（换方法再试） ----------
     let retries = 0
     while (status !== 'done' && status !== 'stopped' && retries < MAX_STEP_RETRIES) {
       const retrying = findPlanMessage(sessionId, planId)

@@ -175,7 +175,6 @@ const parseToolFenceArgs = (body: string): Record<string, unknown> | null => {
     const rest = match[2] ?? ''
     index += 1
     const trimmedRest = rest.trim()
-    // block scalar «|» / «>» — الأسطر المزاحة أعمق حتى أول سطر غير مزاح
     if (/^[|>][-+]?$/.test(trimmedRest)) {
       const parts: string[] = []
       while (index < lines.length && (/^\s+\S/.test(lines[index] ?? '') || (lines[index] ?? '') === '')) {
@@ -228,8 +227,6 @@ const parseLabeledFenceCall = (lang: string, body: string): AgentToolCall | null
   if (!language) {
     return null
   }
-  // صيغة F أولًا — ترويسة filename:/path: في أول سطر الجسم (نموذج gemodoc الحي)
-  // تسبق كل شيء: حتى سور «md» عادي بترويسة filename هو نية تسليم ملف لا توثيق.
   const firstLineEnd = body.indexOf('\n')
   const firstLine = firstLineEnd === -1 ? body : body.slice(0, firstLineEnd)
   const headerMatch = FILENAME_HEADER_RE.exec(firstLine)
@@ -245,7 +242,6 @@ const parseLabeledFenceCall = (lang: string, body: string): AgentToolCall | null
       }
     }
   }
-  // صيغة D — لغة السور اسم أداة snake_case، الجسم وسائط key: value
   if (TOOL_LANG_RE.test(language)) {
     const args = parseToolFenceArgs(body)
     if (args !== null) {
@@ -253,7 +249,6 @@ const parseLabeledFenceCall = (lang: string, body: string): AgentToolCall | null
     }
     return null
   }
-  // صيغة E — غلاف استدعاء داخل سور نص/JSON: {"name":…,"arguments":…} أو name:/arguments:
   if (ENVELOPE_LANGS.has(language)) {
     const openIndex = body.indexOf('{')
     if (openIndex !== -1) {
@@ -284,8 +279,6 @@ const parseLabeledFenceCall = (lang: string, body: string): AgentToolCall | null
       const { name, ...rest } = args
       return buildFenceCall(String(name).trim(), Object.keys(rest).length > 0 ? rest : {})
     }
-    // لقطة الإنتاج: ```text / ```function يحمل path:/content: بلا ظرف name —
-    // نية write_file صريحة (سطرا path و content معًا) → استدعاء حقيقي بدل تسرب خام.
     if (
       args !== null &&
       language !== 'json' &&
@@ -338,7 +331,6 @@ const coerceParameterValue = (raw: string): unknown => {
     try {
       return JSON.parse(value) as unknown
     } catch {
-      // v1.24.3: JSON معطوب بنمط النموذج (اقتباسات داخلية غير مرقأة) — إصلاح متسامح
       const repaired = repairModelJson(value)
       if (repaired !== undefined && typeof repaired === 'object' && repaired !== null) {
         return repaired
@@ -414,10 +406,6 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
   const calls: AgentToolCall[] = []
   const regions: [number, number][] = []
   for (const segment of splitByFences(text)) {
-    // v1.58.0: السور المُعلَّم لم يعد محصَّنًا بلا شروط — صيغ D/E/F تفحصه أولًا:
-    // لغة اسم أداة / غلاف استدعاء / ترويسة filename → استدعاء حقيقي يُزال سوره
-    // بالكامل من الردّ الظاهر (لقطة الإنتاج: ```write_file و```gemodoc خامًا).
-    // ما لم يتحوّل إلى استدعاء يبقى توثيقًا محصَّنًا كما كان.
     if (segment.code && !segment.bareFence) {
       if (fenceTools) {
         const fenceBody = segment.text.replace(/^(```|~~~)[^\n]*\n/, '').replace(/(?:```|~~~)\s*$/, '')
@@ -430,7 +418,6 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
       continue
     }
     const callsBeforeSegment = calls.length
-    // الصيغة B أولًا (JSON) — ثم الصيغة A (function=/parameter=) على المتبقي
     const consumed = new Set<[number, number]>()
     for (const match of segment.text.matchAll(/\s*(?=\{)/gi)) {
       const openIndex = (match.index ?? 0) + match[0].length
@@ -438,8 +425,6 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
       if (!json) {
         continue
       }
-      // v1.24.3: JSON معطوب بنمط النموذج (اقتباسات داخلية غير مرقأة في محتوى
-      // write_file) — الإصلاح المتسامح يكسر حلقة الرفض/الصدى من جذرها
       let parsed: { name?: unknown; arguments?: unknown } | undefined
       try {
         parsed = JSON.parse(json) as { name?: unknown; arguments?: unknown }
@@ -457,8 +442,6 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
       if (!name) {
         continue
       }
-      // v1.24.3: حارس التكرار — مطابقة عرض صفري لنفس القوس (أو JSON متداخل
-      // سبق استخراجه) لا تدفع الاستدعاء مرتين: التداخل مع أي منطقة مكتشفة يُتخطى
       const startHere = match.index ?? 0
       const endHere = openIndex + json.length
       if (regions.some(([rStart, rEnd]) => startHere < rEnd && rStart < endHere)) {
@@ -494,7 +477,6 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
       consumed.add([start, end])
       regions.push([segment.start + start, segment.start + end])
     }
-    // الصيغة C: <function=NAME> عارية بلا غلاف — آخر أولوية (كل ما استهلكته A/B يُستثنى)
     for (const match of segment.text.matchAll(BARE_FUNC_RE)) {
       const start = match.index ?? 0
       const end = start + match[0].length
@@ -503,8 +485,6 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
         continue
       }
       const name = (match[1] ?? '').trim()
-      // إثبات استدعاء حقيقي: وجود وسوم معاملات — نثر عادي يذكر <function=x> بلا
-      // معاملات يُترك كما هو (لا تنفيذ، لا إزالة نص المستخدم)
       if (!looksLikeToolName(name) || !/<parameter=/i.test(match[2] ?? '')) {
         continue
       }
@@ -516,13 +496,10 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
       })
       regions.push([segment.start + start, segment.start + end])
     }
-    // v1.24.3: سور عاري أفرَد استدعاءات حقيقية = اقتباس تسريب كامل — يُزال
-    // بأسواره (لا يبقى قشرة سور فارغة في الردّ الظاهر)
     if (segment.code && segment.bareFence && calls.length > callsBeforeSegment) {
       regions.push([segment.start, segment.start + segment.text.length])
     }
   }
-  // التنظيف: إزالة المناطق المكتشفة فقط (نثر الاستدعاء) — كل ما عداه يبقى حرفيًا
   let cleaned = text
   if (regions.length > 0) {
     let result = ''
@@ -535,7 +512,6 @@ export const scanTextToolCalls = (text: string, options?: ScanOptions): TextTool
       cursor = end
     }
     result += text.slice(cursor)
-    // فواصل ذيل متسربة بعد الإزالة (مسافات/أسطر فارغة قبل نهاية الردّ)
     cleaned = result.replace(/\n{3,}$/, '\n\n')
   }
   return { calls, cleaned }

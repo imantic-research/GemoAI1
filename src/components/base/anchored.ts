@@ -137,15 +137,11 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     widthFrom,
   }: AnchoredOptions = {}
 ) => {
-  // v1.22.3：外部锚点优先 —— 触发元素 ref 由调用方持有（+ 按钮 / 模式胶囊），
-  // 内部 ref 仅在没有外部锚点时兜底；两者类型一致，getAnchor 逻辑不变。
   const internalRef = useRef<T | null>(null) as MutableRefObject<T | null>
   const anchorRef = (externalAnchor ?? internalRef) as MutableRefObject<T | null>
   const floatingRef = useRef<F | null>(null) as MutableRefObject<F | null>
   const [position, setPosition] = useState<AnchoredPosition | null>(null)
 
-  // v1.22.4：自引用安全网 —— 0×0 锚点推迟一帧重测时，经稳定 ref 调用最新闭包，
-  // 避免 useCallback 自引用造成的陈旧闭包 / 依赖数组死结。
   const updateRef = useRef<() => void>(() => {})
 
   /** 位置没有实际变化时不更新状态，避免重新测量引起多余渲染 */
@@ -170,7 +166,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     [anchorRef, measureFirstChild]
   )
 
-  // 测量只在浮层打开且已挂载后进行，ref 对象稳定，回调不随渲染重建
   const update = useCallback(() => {
     const anchor = getAnchor()
     const floating = floatingRef.current
@@ -178,8 +173,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       return
     }
     const rect = anchor.getBoundingClientRect()
-    // v1.22.4 精度防线：锚点尚未产生盒子（隐藏/未布局，0×0）时按 (0,0) 定位
-    // 是「开错位置」的另一个来源 —— 推迟一帧重测，等真实盒子出现。
     if (rect.width === 0 && rect.height === 0) {
       requestAnimationFrame(() => {
         if (floatingRef.current?.isConnected) {
@@ -188,8 +181,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       })
       return
     }
-    // v1.55.0：宽度基准（默认锚点）—— 宽度对齐必须在读取浮层尺寸之前落定，
-    // 否则测量到的是 CSS 里的旧宽度，水平收口会把浮层推离输入框。
     let box = rect
     const widthAnchor = widthFrom?.current
     if (widthAnchor) {
@@ -204,8 +195,6 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     const spaceAbove = rect.top - offset - VIEWPORT_PADDING
     const spaceBelow = window.innerHeight - rect.bottom - offset - VIEWPORT_PADDING
 
-    // 子菜单式侧挂：出现在锚点右侧（放不下翻到左侧），纵向与锚点对齐并按视口收口；
-    // 给出 horizontalFrom 时水平基准改为该元素边缘（子菜单完全脱离父菜单，不再压住其行）
     if (placement === 'right' || placement === 'left') {
       const { width, height } = floating.getBoundingClientRect()
       const gap = Math.max(offset, 6)
@@ -247,17 +236,10 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       return
     }
 
-    // 内容实际需要的高度（不超过 maxHeight 上限）：决定放哪一侧时按真实高度算，
-    // 高菜单在优先侧放不下时自动翻到更宽敞的一侧（如欢迎页输入框下方空间不足时翻到上方）
     const needed = Math.min(floating.scrollHeight + 2, maxHeight)
     const resolved = resolveSide(spaceAbove, spaceBelow, side, Math.max(minSpace, needed))
     const available = Math.max(0, resolved === 'top' ? spaceAbove : spaceBelow)
-    // 内容比可用空间小时按内容收口，避免浮层留出多余空白
     const height = Math.max(40, Math.min(maxHeight, available, floating.scrollHeight + 2))
-    // v1.22.3 根修：水平方向统一走 alignLeft（与无 maxHeight 分支同一语义）——
-    // 旧实现这里只返回 right（锚点右缘内贴），消费方若按 left 渲染（+ Popover、
-    // 侧栏模式菜单）就完全没有水平定位，浮层掉到 body 静态位置（开错位置根因之二）。
-    // align='end' 的语义由 alignLeft 原样保留（anchor.right - width，并按视口收口）。
     const width = floating.getBoundingClientRect().width
     applyPosition({
       top:
@@ -283,10 +265,8 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     widthFrom,
   ])
 
-  // v1.22.4：同步最新测量闭包到 ref（0×0 重试路径用）
   updateRef.current = update
 
-  // 打开时与内容变化时同步测量，必须在绘制前完成
   useLayoutEffect(() => {
     if (open) {
       update()

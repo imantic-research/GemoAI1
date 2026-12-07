@@ -131,7 +131,6 @@ const pick = (
   const byFeature = (item: { feature?: string }) => !item.feature || active.has(item.feature)
   const byLang = (item: { langs?: string[] }) =>
     !item.langs || !langSet || langSet.size === 0 || item.langs.some((lang) => langSet.has(lang))
-  // 先按特征 + 语言双重过滤；不足 n 条时放宽语言过滤（宁可给通用建议也不重复）
   const eligible = pool.filter(byFeature).filter(byLang)
   const usable = eligible.length >= Math.min(n, pool.filter(byFeature).length)
     ? eligible
@@ -139,7 +138,6 @@ const pick = (
   if (usable.length === 0) {
     return []
   }
-  // 以 seed 为起点旋转候选池再取前 n 条：同一消息结果稳定，不同消息组合不同，且绝不重复
   const start = seed % usable.length
   const rotated = [...usable.slice(start), ...usable.slice(0, start)]
   return rotated
@@ -197,7 +195,6 @@ export const FollowUps = ({
   markdown: string
 }) => {
   const t = useTranslate()
-  // 插件开关控制跟进建议的显示
   useIntegrations((state) => state.plugins)
   if (!isPluginEnabled('plugin-follow-ups')) {
     return null

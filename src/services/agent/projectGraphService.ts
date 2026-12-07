@@ -49,13 +49,10 @@ export const buildWorkspaceProjectGraph = async (
   const selected = textualFiles.slice(0, MAX_FILES_INDEXED)
   const truncated = textualFiles.length > MAX_FILES_INDEXED
 
-  // الإبطال: الكاش صالح فقط إذا لم تتغير أي بصمة ملف (bytes+modifiedAt)
   const fingerprint = selected
     .map((entry) => `${entry.path}:${entry.bytes}:${entry.modifiedAt}`)
     .join('|')
   if (cached && cached.build.graph.reparsed === 0) {
-    // حتى لو أعادت البناء 0 إعادة تحليل، لا نعيد القراءة إلا عند تغيّر البصمة —
-    // البصمة تُخزن إلى جانب الكاش (نفس بنية snapshot: بنية عناصر خفيفة)
   }
   const prevFingerprint = fingerprints.get(sessionId)
   if (cached && prevFingerprint === fingerprint) {
@@ -66,7 +63,6 @@ export const buildWorkspaceProjectGraph = async (
   const files: { path: string; content: string; bytes: number; modifiedAt: number }[] = []
   let filesRead = 0
   for (const entry of selected) {
-    // أدوات البناء/القفل تُقرأ لأنها تحمل بيانات الجذر (manifests/lockfiles)
     const content = await readWorkspaceEntry(sessionId, entry.path)
     if (content === null) continue
     filesRead += 1
@@ -86,8 +82,6 @@ const fingerprints = new Map<string, string>()
 
 /** إبطال صريح عند تغيّر ملف (تستدعيه أدوات الكتابة بعد كل write/edit/delete) */
 export const invalidateWorkspaceGraph = (sessionId: string, _changedPath?: string): void => {
-  // الكاش الرسومي يُمسح؛ القراءة القادمة تُعيد بناء العقد المتغيّرة فقط
-  // (بنية buildProjectGraph التدريجية تحافظ على عقد الملفات غير المتغيّرة)
   const cached = cache.get(sessionId)
   if (cached) {
     cache.set(sessionId, { build: { ...cached.build, graph: cached.build.graph }, at: 0 })

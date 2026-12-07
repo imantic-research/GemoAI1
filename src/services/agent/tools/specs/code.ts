@@ -11,8 +11,6 @@ import type { ToolSpec } from '../specTypes.js'
 export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
   python_run: {
     name: 'python_run',
-    // v1.1.0：接通插件门 —— Integrations 关闭 Python Agent 插件后不再声明
-    // （旧实现永远声明，调用才报「disabled」，白烧智能体步数）。
     pluginGate: 'plugin-python-agent',
     spec: {
       type: 'function',

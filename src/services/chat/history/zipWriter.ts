@@ -1,6 +1,5 @@
 import { Zip, ZipPassThrough } from 'fflate'
 
-// ZIP32 字段中的哨兵值表示需要 ZIP64；当前格式不支持 ZIP64。
 const ZIP64_SIZE = 0xffffffff
 const ZIP64_COUNT = 0xffff
 
@@ -31,7 +30,6 @@ const entryName = (name: string) => {
   if (bytes.length > 0xffff) {
     throw new ArchiveLimitError()
   }
-  // 拒绝孤立代理项，避免编码时替换成 U+FFFD 后改变附件的关联路径。
   if (new TextDecoder().decode(bytes) !== normalized) {
     invalid()
   }

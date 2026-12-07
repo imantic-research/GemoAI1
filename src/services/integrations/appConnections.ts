@@ -361,7 +361,6 @@ export const APP_DEFINITIONS: AppDefinition[] = [
           headers: {
             'x-api-key': token,
             'anthropic-version': '2023-06-01',
-            // Anthropic 官方允许的浏览器直连标记
             'anthropic-dangerous-direct-browser-access': 'true',
           },
         })
@@ -400,7 +399,6 @@ export const APP_DEFINITIONS: AppDefinition[] = [
         const login = json.username
         return typeof login === 'string' ? `@${login}` : null
       },
-      // GitLab 个人访问令牌专用头
       'PRIVATE-TOKEN'
     ),
   },
@@ -417,7 +415,6 @@ export const APP_DEFINITIONS: AppDefinition[] = [
         const handle = json.handle ?? json.email
         return typeof handle === 'string' ? handle : null
       },
-      // Figma 令牌专用头；同时保留 Bearer 以兼容 OAuth 访问令牌
       'X-Figma-Token'
     ),
   },

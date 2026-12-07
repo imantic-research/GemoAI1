@@ -33,7 +33,6 @@ export type EngineSettingsState = {
   dynamicStepBudget: boolean
   /** v1.0.7：长任务墙钟上限（分钟，5–240；默认 30 —— 不再人为限死长任务） */
   loopDeadlineMinutes: number
-  // ---------- v1.25.0 استقلالية حقيقية: ميزانية ديناميكية بلا سقف خطوات ثابت ----------
   /** v1.25.0: امتداد الميزانية عند التقدم الحقيقي (عصور امتداد بلا حد؛ جدار الزمن هو الحد الموردي الوحيد) */
   progressBudgetExtension: boolean
   /** v1.25.0: سقف مخرجات الأدوات بالحروف (8000–131072؛ 0 = تعطيل القص — الضغط التكيفي هو الحارس) */
@@ -53,18 +52,12 @@ export type EngineSettingsState = {
    *  - 'speech' كلام فقط：只显示自然语言摘要（2-4 行，来自真实步骤数据，绝不编造），
    *    工具明细行折叠隐藏（完成元信息 Done · N steps · M tools 保留）。 */
   traceDisplay: 'speech' | 'full'
-  // ---------- v1.18.0 الذكاء الفائق: أربعة إعدادات جديدة (إضافية — الـ16 القائمة لا تُلمس) ----------
   /** سياسة توجيه النماذج (modelRouter): 'quality' | 'balanced' | 'cheap' — وضع المراقبة يبقى القرار الفعلي */
   routingPolicy: 'quality' | 'balanced' | 'cheap'
   /** أدوات الشات التكيفية: النية الواثقة (≥0.6) تفتح نواة الأدوات الخفيفة (الغياب يبقى الافتراضي كما في v1.17) */
   adaptiveChatTools: boolean
-  // v1.24.0：autonomyLevel 字段已删 —— 从创建起零消费者（引擎契约由
-  // stream.ts 的 AGENT EXECUTION CONTRACT 按 isAgentSession 决定，从不读它），
-  // 设置面板也未暴露。死设置按 PHASE 12/13 规则移除；旧存档里残留的键无害
-  // （Partial 读取 + 显式护栏只认列出的字段）。
   /** المهام الخلفية: طابور موظف مستقل (سقف تزامن 2 + جدار زمني مستقل) */
   backgroundTasks: boolean
-  // ---------- v1.19.0 (P7): إعدادات حقيقية مُستهلكة — لا ديكورية ----------
   /** P0: فهرسة فهم المشروع (project_analyze/task_context/change_impact/verify_edit تعمل عند التشغيل) */
   projectIndexing: boolean
   /** P1/P2: تحليل الاعتماديات (سياق المهمة + أثر التغيير) */
@@ -73,8 +66,6 @@ export type EngineSettingsState = {
   contextRetrievalLimit: number
   /** P4/P5: تحقق المتصفح الحقيقي بعد التحرير (browser_verify) */
   browserVerification: boolean
-  // v1.1.0：stale 镜像 permissionMode 已删 —— 权限唯一真源是 permissions.ts 的
-  // usePermissionMode（本字段从创建起就没有写入方同步、没有读取方，纯误导）。
 }
 
 const KEY = 'gemocode:agent-engine'
@@ -86,14 +77,10 @@ const DEFAULTS: EngineSettingsState = {
   networkMaxRetries: 3,
   backoffMaxMs: 60_000,
   backoffBaseMs: 1_200,
-  // v1.44.0（用户命令 «كله علي اعلي إعداد كلهم مفعلين مخفيه»）：默认全启用 ——
-  //  引擎 UI 已从设置移除，所有能力以最高可用配置静默常开。
   allowProviderFallback: true,
   taskCheckpoints: true,
   contextCompaction: true,
   dynamicStepBudget: true,
-  // v1.25.0: الاستقلالية — امتداد الميزانية عند التقدم مفعّل، مخرجات الأدوات
-  // بميزانية سخية (كانت 16000)، والمهارات بميزانية موسعة (كانت 8000 ثابتة)
   progressBudgetExtension: true,
   toolOutputBudget: 32_000,
   skillPromptBudget: 24_000,
@@ -103,15 +90,9 @@ const DEFAULTS: EngineSettingsState = {
   maxAutoFixRounds: 2,
   skillEvolution: true,
   traceDisplay: 'full',
-  // v1.18.0: الافتراضات المحافظة — مراقبة التوجيه بلا تبديل، الشات كما v1.17،
-  // الاستقلالية بقيادة المالك، المهام الخلفية معطلة حتى جاهزية mركز المهام
   routingPolicy: 'quality',
-  // v1.18.0（用户命令）：默认开 —— 普通聊天静默用工具（ChatGPT/Claude 风格），
-  // 活动行直播过程，模型契约禁止播报机制
   adaptiveChatTools: true,
   backgroundTasks: false,
-  // v1.19.0 (P7): الافتراضات — الفهم والتحقق مفعّلان (القدرة الجوهرية)،
-  // والحدود محافظة
   projectIndexing: true,
   dependencyAnalysis: true,
   contextRetrievalLimit: 8_000,
@@ -128,9 +109,6 @@ const read = (): EngineSettingsState => {
   } catch {
     saved = {}
   }
-  // v9.7.1：权限统一迁移（agentMode + permissionLevel → permissionMode）。
-  // v1.1.0：布尔字段逐个类型护栏（旧 `...saved` 直接展开 —— 损坏的 "false" 字符串
-  // / 0 会静默带病存活，开关语义随机翻转）；数值范围护栏不变。
   const bool = (key: keyof EngineSettingsState, fallback: boolean): boolean =>
     typeof saved[key] === 'boolean' ? (saved[key] as boolean) : fallback
   return {
@@ -142,9 +120,7 @@ const read = (): EngineSettingsState => {
     taskCheckpoints: bool('taskCheckpoints', DEFAULTS.taskCheckpoints),
     contextCompaction: bool('contextCompaction', DEFAULTS.contextCompaction),
     dynamicStepBudget: bool('dynamicStepBudget', DEFAULTS.dynamicStepBudget),
-    // ---------- v1.25.0: حرّاس الاستقلالية ----------
     progressBudgetExtension: bool('progressBudgetExtension', DEFAULTS.progressBudgetExtension),
-    // 0 = تعطيل القص كليًا (الضغط التكيفي هو الحارس)؛ غير ذلك 8000–131072
     toolOutputBudget:
       Number(saved.toolOutputBudget) === 0
         ? 0
@@ -153,41 +129,28 @@ const read = (): EngineSettingsState => {
     memoryEnabled: bool('memoryEnabled', DEFAULTS.memoryEnabled),
     qualityGate: bool('qualityGate', DEFAULTS.qualityGate),
     skillEvolution: bool('skillEvolution', DEFAULTS.skillEvolution),
-    // v1.16.0：显示模式护栏（旧值 / 损坏值回落 'full' 完整模式）
     traceDisplay: saved.traceDisplay === 'speech' ? 'speech' : 'full',
-    // ---------- v1.18.0：新设置护栏（损坏值一律回落保守默认） ----------
     routingPolicy:
       saved.routingPolicy === 'balanced' || saved.routingPolicy === 'cheap' || saved.routingPolicy === 'quality'
         ? saved.routingPolicy
         : DEFAULTS.routingPolicy,
     adaptiveChatTools: bool('adaptiveChatTools', DEFAULTS.adaptiveChatTools),
     backgroundTasks: bool('backgroundTasks', DEFAULTS.backgroundTasks),
-    // ---------- v1.19.0 (P7): حرّاس الإعدادات الجديدة ----------
     projectIndexing: bool('projectIndexing', DEFAULTS.projectIndexing),
     dependencyAnalysis: bool('dependencyAnalysis', DEFAULTS.dependencyAnalysis),
     browserVerification: bool('browserVerification', DEFAULTS.browserVerification),
     contextRetrievalLimit: Math.max(2_000, Math.min(24_000, Number(saved.contextRetrievalLimit ?? 8_000))),
-    // 数值范围护栏：v9.6.1 限流重试不再设上限（动态策略由退避窗口控制），下限 1
     rateLimitMaxRetries: Math.max(1, Number(saved.rateLimitMaxRetries ?? 3)),
-    // v9.7.5：断网重连 0-6（0 = 关闭自动重连；默认 3）
     networkMaxRetries: Math.max(0, Math.min(6, Number(saved.networkMaxRetries ?? 3))),
     backoffMaxMs: Math.max(10_000, Math.min(300_000, Number(saved.backoffMaxMs ?? 60_000))),
     backoffBaseMs: Math.max(400, Math.min(10_000, Number(saved.backoffBaseMs ?? 1_200))),
-    // v9.7.3：Judge 整改轮数 0-10（0 = 只评审；默认 2）
     maxAutoFixRounds: Math.max(0, Math.min(10, Number(saved.maxAutoFixRounds ?? 2))),
-    // v1.0.7：墙钟上限 5-240 分钟（默认 30）
     loopDeadlineMinutes: Math.max(5, Math.min(240, Number(saved.loopDeadlineMinutes ?? 30))),
   }
 }
 
 const write = (state: EngineSettingsState) => {
   try {
-    // v1.1.0 修复：同键共存字段的保留性写入 —— permissions.ts 的 permissionMode
-    // 与本模块共用 'gemocode:agent-engine' 这一把钥匙（它写时做 merge，读时做迁移）。
-    // 旧 write 直接整串覆盖：用户先设权限模式（readonly / ask_all），再改任何引擎
-    // 设置（重试 / 压缩 / 记忆…）就会把 permissionMode 从盘上抹掉，重载后静默回到
-    // 默认 standard（比用户选择更宽的权限）。现在读-改-写：引擎字段全量覆盖、
-    // 外来字段（permissionMode）原样保留 —— 与 setPermissionMode 同一口径。
     let existing: Record<string, unknown> = {}
     try {
       const raw = localStorage.getItem(KEY)
@@ -199,7 +162,6 @@ const write = (state: EngineSettingsState) => {
     }
     localStorage.setItem(KEY, JSON.stringify({ ...existing, ...state }))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -222,7 +184,6 @@ export const resetEngineSettings = () => {
   write(DEFAULTS)
 }
 
-// ---------- v9.7.1 权限统一：兼容再导出（旧导入处不改也能编译） ----------
 
 export {
   READONLY_TOOLS,

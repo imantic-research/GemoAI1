@@ -57,8 +57,6 @@ const importedNamesIn = (path: string, graph: ProjectGraph): Set<string> => {
   const node = graph.nodes.get(path)
   if (!node) return new Set()
   const names = new Set<string>()
-  // لا نعيد تحليل النص هنا (يُحفظ في importSpecifiers فقط) — نستخدم أسماء
-  // الصادرات الخاصة بالوحدات المستوردة (استهلاك محتمل) — نهج محافظ لا يفوّت كسرًا.
   for (const dep of node.resolvedImports) {
     for (const exp of graph.nodes.get(dep)?.exports ?? []) {
       names.add(exp)
@@ -81,8 +79,6 @@ export const analyzeChangeImpact = (
   const afterExports = extractExports(language, input.afterContent)
   const diff = diffExports(beforeExports, afterExports)
   const closureAll = dependentsClosure(graph, [input.path])
-  // المعتمدون الإنتاجيون وحدهم في القائمة (ملفات الاختبارات تُبلَّغ في relatedTestPaths
-  // الخاصة بها — لا تختلط الأدوار)
   const closure = {
     direct: closureAll.direct.filter((p) => !isTestPath(p)),
     indirect: closureAll.indirect.filter((p) => !isTestPath(p)),
@@ -97,7 +93,6 @@ export const analyzeChangeImpact = (
     const consumers = importers.filter((dep) => importedNamesIn(dep, graph).has(removed))
     breakingRisks.push({ exportName: removed, importers: consumers.length > 0 ? consumers : importers })
   }
-  // تغيّر ملف مشترك بلا كسر صادرات يبقى خطرًا سلوكيًا (≥2 مستورد)
   if (sharedInterface && breakingRisks.length === 0 && input.beforeContent !== null) {
     breakingRisks.push({ exportName: '(behavior)', importers })
   }
@@ -153,7 +148,6 @@ export const quickSyntaxCheck = (language: string, content: string): boolean => 
   if (language === 'css' || language === 'scss' || language === 'html' || language === 'md') {
     return content.trim().length > 0
   }
-  // إزالة السلاسل والتعليقات قبل عدّ الأقواس (تقدير صادق، ليس محلّلًا كاملًا)
   const stripped = content
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/\/\/[^\n]*/g, '')
@@ -167,7 +161,6 @@ export const quickSyntaxCheck = (language: string, content: string): boolean => 
     else if (ch === '}' || ch === ')' || ch === ']') balance -= 1
     if (balance < -2) return false
   }
-  // كود سليم = توازن تام (0) — نص منشور ناقص يبقى غير متوازن
   return balance === 0
 }
 
@@ -197,7 +190,6 @@ export const verifyAfterEdit = (
   const file = files.find((f) => f.path === changedPath)
   const parses = file ? quickSyntaxCheck(node.language, file.content) : true
   const broken: string[] = []
-  // كسر فعلي: spec نسبي لا يحلّ إلى أي ملف موجود
   const filePaths = new Set(files.map((f) => f.path))
   for (const spec of node.importSpecifiers) {
     if (spec.startsWith('.')) {

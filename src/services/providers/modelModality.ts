@@ -33,7 +33,6 @@ import type { OperationId } from './operationRegistry.js'
  *    （preserveMiMoRegion 是「连接测试与推理同区域」的校验器，不改写）。
  */
 
-// ---------- 1. 模态画像 ----------
 
 export type ModelModality =
   | 'text-generation'
@@ -121,20 +120,16 @@ const STRUCTURAL_RULES: ReadonlyArray<{
   outputs: ModelModality[]
   inputs?: ModelModality[]
 }> = [
-  // 语音合成家族（TTS / voice design / voice clone）
   { re: /(^|[^a-z])tts([^a-z]|$)/i, outputs: ['speech-synthesis', 'audio-output'] },
   { re: /text[-_]?to[-_]?speech/i, outputs: ['speech-synthesis', 'audio-output'] },
   { re: /voice[-_]?design/i, outputs: ['voice-design', 'speech-synthesis', 'audio-output'] },
   { re: /voice[-_]?clone/i, outputs: ['voice-cloning', 'speech-synthesis', 'audio-output'] },
   { re: /^(cosyvoice|chattts|fish-?speech|orpheus|parler-tts|speecht5)/i, outputs: ['speech-synthesis', 'audio-output'] },
-  // 语音识别家族（ASR / STT）
   { re: /^(whisper|sensevoice|paraformer|funasr|moss-?asr)/i, outputs: ['speech-recognition', 'text-generation'] },
   { re: /(^|[^a-z])asr([^a-z]|$)/i, outputs: ['speech-recognition', 'text-generation'] },
   { re: /speech[-_]?to[-_]?text|transcri/i, outputs: ['speech-recognition', 'text-generation'] },
-  // 向量嵌入家族
   { re: /embed/i, outputs: ['embeddings'] },
   { re: /^(bge|gte-|e5-|jina-embeddings|voyage|nomic-embed)/i, outputs: ['embeddings'] },
-  // 视频生成家族
   { re: /^(cogvideo|kling|sora|veo-|hunyuan-video|wan[-_]?2|runway|pika|luma)/i, outputs: ['video-generation'] },
   { re: /video[-_]?gen/i, outputs: ['video-generation'] },
 ]
@@ -159,7 +154,6 @@ export const classifyModelModality = (model: {
   const outputs: ModelModality[] = []
   let evidence: ModalityEvidence = 'none'
   let family: string | undefined
-  // 1) MiMo 官方家族（文档证据，最具体 —— 命中即整表采用）
   for (const rule of MIMO_OFFICIAL_FAMILIES) {
     if (rule.re.test(modelId)) {
       outputs.push(...rule.outputs)
@@ -169,7 +163,6 @@ export const classifyModelModality = (model: {
       break
     }
   }
-  // 2) 通用结构化命名
   if (evidence === 'none') {
     for (const rule of STRUCTURAL_RULES) {
       if (rule.re.test(modelId)) {
@@ -180,7 +173,6 @@ export const classifyModelModality = (model: {
       }
     }
   }
-  // 3) /models 元数据（服务商声明）
   const declaredInputs = model.inputModalities ?? []
   const declaredOutputs = model.outputModalities ?? []
   if (declaredInputs.length > 0 || declaredOutputs.length > 0) {
@@ -304,7 +296,6 @@ export const imageIncompatibilityReason = (model: {
   return null
 }
 
-// ---------- 2. 操作预检（发请求前，规格 6） ----------
 
 /** 请求预检输入：provider/model/operation/protocol/endpoint 的最小契约 */
 export type OperationValidationInput = {
@@ -354,9 +345,6 @@ export const canonicalOperationEndpoint = (
     case 'image.edit':
       return `${base}/images/generations`
     case 'speech.synthesis':
-      // MiMo TTS 家族官方走 chat/completions + audio 参数（对话式 TTS）；
-      // 标准 OpenAI 兼容 TTS（tts-1 等）走 /audio/speech。两类都是语音合成的
-      // 合法协议形状 —— 由调用方按模型家族选择（这里给家族感知的规范端点）。
       return /(^|[^a-z])tts([^a-z]|$)/i.test(modelId) && /^mimo-v/i.test(modelId)
         ? `${base}/chat/completions`
         : `${base}/audio/speech`
@@ -396,7 +384,6 @@ const OPERATION_FORBIDDEN_OUTPUTS: Partial<Record<OperationId, readonly ModelMod
  */
 export const validateOperation = (input: OperationValidationInput): OperationValidation => {
   const { operation, baseUrl, modelId, modelModalities } = input
-  // 1) 模态门：结构化证据（官方家族 / 命名 / 元数据）证明的冲突 → 硬拒绝
   const profile = classifyModelModality({ id: modelId, ...modelModalities })
   const forbidden = OPERATION_FORBIDDEN_OUTPUTS[operation] ?? []
   const conflict = profile.outputs.find((modality) => forbidden.includes(modality))
@@ -412,7 +399,6 @@ export const validateOperation = (input: OperationValidationInput): OperationVal
       endpoint: canonicalOperationEndpoint(operation, baseUrl, modelId) ?? undefined,
     }
   }
-  // 3) 端点门：规范端点必须可推导
   const endpoint = canonicalOperationEndpoint(operation, baseUrl, modelId)
   if (!endpoint) {
     return {
@@ -422,8 +408,6 @@ export const validateOperation = (input: OperationValidationInput): OperationVal
       recommendation: 'Check the provider base URL (it must point at the API root, e.g. https://host/v1).',
     }
   }
-  // 需要特定输出的操作：无任何证据时不拒绝（unverified —— 真实请求与回执说话），
-  // 但有明确反证（incompatible）时已经在上面拦下 —— unknown 绝不升级为 supported。
   const required = OPERATION_REQUIRED_OUTPUTS[operation]
   const declared = required ? profile.outputs.some((modality) => required.includes(modality)) : true
   return {
@@ -443,7 +427,6 @@ const RECOMMENDATION_BY_OPERATION: Partial<Record<OperationId, string>> = {
   embeddings: 'Select an embedding model (e.g. bge / text-embedding family) for embeddings.',
 }
 
-// ---------- 3. Xiaomi MiMo Token Plan 区域契约（规格 5） ----------
 
 /** 官方区域端点（用户规格 5 原文）；区域唯一真源永远是用户配置的 baseUrl */
 export const MIMO_TOKEN_PLAN_REGIONS: ReadonlyArray<{ id: string; label: string; baseUrl: string }> = [

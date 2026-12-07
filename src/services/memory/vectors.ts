@@ -37,7 +37,6 @@ export const hashEmbed = (text: string): SparseVector => {
   for (const token of tokenize(text)) {
     const idx = fnv1a(token) % DIM
     weights.set(idx, (weights.get(idx) ?? 0) + 1)
-    // ثنائي الكلمات الخفيف: زوج متجاور يزيد التمييز دون تكلفة معتبرة
     const bigram = fnv1a(token.slice(0, Math.min(4, token.length)))
     weights.set(bigram % DIM, (weights.get(bigram % DIM) ?? 0) + 0.5)
   }
@@ -122,7 +121,6 @@ export const createProviderApiEmbeddings = (opts: ProviderApiOptions): Embedding
       for (const item of data.data) {
         const emb = item.embedding
         if (!Array.isArray(emb) || emb.length === 0) return null
-        // كثيف → متناثر بالتطبيع (القيم تدخل بوزنها المطلق)
         const weights = new Map<number, number>()
         let norm = 0
         emb.forEach((v, i) => {
@@ -163,7 +161,6 @@ export const createProviderApiEmbeddings = (opts: ProviderApiOptions): Embedding
           })
         }
         if (apiVecs === null) {
-          // تراجع صادق: الناقل المحلي يغطي الكل، والمعلنة تُرى في used
           const fb = await hashFallback.embed(texts)
           return { vectors: fb.vectors, used: 'hash-sparse' }
         }

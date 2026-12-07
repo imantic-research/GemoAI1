@@ -35,7 +35,6 @@ const useMathHtml = (input: string, isInline: boolean): MathHtmlResult => {
     try {
       const [prefix, suffix] = KATEX_WRAPPER[isInline ? 'inline' : 'display']
       const html = katex
-        // v1.51.0 (item 41): trust is explicitly off — KaTeX renders user input,
         // so \htmlClass / \includegraphics style commands must never pass through.
         .renderToString(input, {
           throwOnError: true,

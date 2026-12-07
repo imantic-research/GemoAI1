@@ -13,7 +13,6 @@ type ErrorBoundaryState = {
 }
 
 const RECOVERABLE_CACHE_KEYS = [
-  // v1.10.0：任务队列已整体移除（用户命令）—— 旧版本遗留的队列缓存键仍在此清理
   'chat-demo:task-queue',
   'gemocode:task-queue',
   'gemocode:project-context',
@@ -27,7 +26,6 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBo
   }
 
   override componentDidCatch(error: Error, info: ErrorInfo) {
-    // 控制台保留完整堆栈便于排查；不向任何外部服务上报
     console.error('[AppErrorBoundary]', error, info.componentStack)
   }
 
@@ -40,7 +38,6 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBo
       try {
         localStorage.removeItem(key)
       } catch {
-        // 忽略
       }
     }
     window.location.reload()

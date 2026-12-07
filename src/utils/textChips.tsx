@@ -28,13 +28,9 @@ export type TextChipSegment = {
 
 const CHIP_TOKEN_RE = new RegExp(
   [
-    // email：user@host.tld（@ 两侧无空白）
     '[^\\s@<>“”«»\\[\\]{}（）《》]+@[^\\s@<>“”«»\\[\\]{}（）《》]+\\.[A-Za-z]{2,}',
-    // mention：独立 @token（前邻必须是行首或空白 —— 绝不命中 email 的 @ 段）
     '(?<=^|[\\s（）《》“”«»])@[A-Za-z]+',
-    // URL：协议或 www
     'https?://[^\\s<>“”«»\\[\\]{}（）《》]+|www\\.[^\\s<>“”«»\\[\\]{}（）《》]+',
-    // URL：保守 TLD 白名单（裸域名 —— 永不误伤 readme.md / app.tsx 这类文件名）
     '(?:[a-z0-9][a-z0-9-]*\\.)+(?:com|net|org|io|dev|ai|app|co|me|edu|gov|info|xyz|online|site|tech|store|shop|cloud|news|page|art|design|media|blog|us|uk|eg|sa|fm|tv|gg|so|sh)(?:/[^\\s<>“”«»\\[\\]{}（）《》]*)?',
   ].join('|'),
   'gi'
@@ -62,7 +58,6 @@ export const parseTextChips = (text: string): TextChipSegment[] => {
     segments.push({ kind, text: raw })
     cursor = match.index + raw.length
     if (raw.length === 0) {
-      // 防御：空匹配会让 exec 原地打转
       CHIP_TOKEN_RE.lastIndex += 1
     }
   }

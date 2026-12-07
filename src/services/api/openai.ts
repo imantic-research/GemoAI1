@@ -62,7 +62,6 @@ export type OpenAIChatRequest = {
  */
 export type ThinkingMode = 'keep' | 'block'
 
-// ---------- 模型发现 ----------
 
 type RawPricing = { type?: string; unit?: string; cost_usd?: string }[] | undefined
 
@@ -221,7 +220,6 @@ export const verifyOpenAIKey = async (
     if (error instanceof ApiError && error.kind !== 'network') {
       return error
     }
-    // 浏览器直连 /models 被预检拦截：用 chat/completions 探测鉴权结果
     try {
       await request(`${context.baseUrl}/chat/completions`, {
         method: 'POST',
@@ -242,13 +240,11 @@ export const verifyOpenAIKey = async (
       if (probeError instanceof ApiError && probeError.status === 401) {
         return probeError
       }
-      // 404 model_not_available / 400 等都说明鉴权已通过
       return probeError instanceof ApiError && probeError.kind === 'network' ? probeError : null
     }
   }
 }
 
-// ---------- v1.48.6 — CORS-free provider test proxy (Gemo Cloud server-side) ----------
 
 /**
  * Root fix for «Add Provider → Test → Network Error. Please check your network status»:
@@ -314,7 +310,6 @@ export const providerProxyCall = async (
         : undefined,
     }
   } catch (error) {
-    // Session rejections must not be swallowed — the signed-in user deserves the
     // real auth_session error, not a silent downgrade to a CORS-blocked direct call.
     if (error instanceof ApiError && error.serverType === 'auth_session') {
       throw error
@@ -323,7 +318,6 @@ export const providerProxyCall = async (
   }
 }
 
-// ---------- 非流式补全（标题生成、测试等轻量请求） ----------
 
 type CompletionChoice = {
   message?: { content?: string | null; reasoning_content?: string | null }
@@ -351,7 +345,6 @@ const extractJsonObject = (text: string): string => {
       }
     }
   }
-  // 没有合法 JSON：原样返回（调用方的编号清单解析还能兜底）
   return cleaned.trim()
 }
 
@@ -379,7 +372,6 @@ export const completeText = async (
   return reasoning.trim() ? extractJsonObject(reasoning) : ''
 }
 
-// ---------- 流式对话：chunk → 内部事件 ----------
 
 type StreamDelta = {
   role?: string
@@ -435,9 +427,6 @@ const toUsage = (usage: StreamUsage | null | undefined): MessageUsage | undefine
   if (!usage || typeof usage.prompt_tokens !== 'number') {
     return undefined
   }
-  // v1.1.0：input_tokens 口径对齐 Anthropic 语义（未缓存部分）—— OpenAI 的
-  // prompt_tokens 含 cached_tokens，旧实现直接透传导致「promptTokens 双计缓存」、
-  // 与 DeepSeek 路径的统计不可比。
   const cached = usage.prompt_tokens_details?.cached_tokens ?? 0
   return {
     input_tokens: Math.max(0, usage.prompt_tokens - cached),
@@ -473,8 +462,6 @@ export async function* streamOpenAIMessage(
 ): AsyncGenerator<MessageStreamEvent> {
   const blockThinking = options.thinking === 'block'
   const effectiveConnectTimeoutMs = Math.max(250, options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS)
-  // 连接建立看门狗：独立内部控制器 —— 触发时只中止这一次 fetch，绝不污染
-  // 外层 signal（用户 Stop 语义不受影响）；外层取消同样透传给内部控制器。
   const connectController = new AbortController()
   const onOuterAbort = () => connectController.abort(signal.reason)
   if (signal.aborted) {
@@ -492,9 +479,6 @@ export async function* streamOpenAIMessage(
   }, effectiveConnectTimeoutMs)
   let response: Response
   try {
-    // v1.42.0：Anthropic 兼容端点（api.anthropic.com/v1）—— Provider Center 的
-    // Claude 预设直连。官方 OpenAI 兼容层：鉴权走 x-api-key（Bearer 同时保留），
-    // 且不接受 stream_options（未知参数 400 会直接断流，必须按主机剥离）。
     const isAnthropicHost = /api\.anthropic\.com/i.test(context.baseUrl)
     const requestHeaders: Record<string, string> = {
       Authorization: `Bearer ${context.apiKey}`,
@@ -529,8 +513,6 @@ export async function* streamOpenAIMessage(
       signal: connectController.signal,
     })
   } catch (error) {
-    // 看门狗中止时 fetch 以注入的 ApiError 拒绝 —— request 在 signal.aborted 时原样上抛。
-    // 外层取消保持原始 AbortError 语义（上层按 stopped 收尾）。
     if (signal.aborted) {
       throw error
     }
@@ -546,8 +528,6 @@ export async function* streamOpenAIMessage(
   if (!response.body) {
     throw new ApiError('protocol', '')
   }
-  // v9.5.1：HTTP 200 但正文是普通 JSON 错误体（Intern AI 的 quota_exceeded 即如此）——
-  // 不能当 SSE 读（会静默产出 0 个事件、得到空回复），先识别并抛出真实错误。
   if (!contentType.includes('text/event-stream')) {
     const text = await response.text().catch(() => '')
     try {
@@ -569,9 +549,7 @@ export async function* streamOpenAIMessage(
   let usage: MessageUsage | undefined
   /** Agent：按 index 聚合的 tool_calls 增量 */
   const toolCallAcc = createAggregationState()
-  // v1.20.1：首响应与流空闲的阶段区分（SSE idle timeout 触发时报错文案按此分流）
   let sawStreamBytes = false
-  // v1.6.0（根修 M5）：内联 <think> 标签路由 —— Qwen/R1 网关把推理内联进 content
   const thinkFilter = new ThinkTagFilter()
   /** 已打开的内容块：思考与正文各占一块，切换时先关闭旧块；用对象包裹避免闭包赋值的流分析误判 */
   const state: { open: { index: number; kind: 'thinking' | 'text' } | null } = { open: null }
@@ -637,13 +615,6 @@ export async function* streamOpenAIMessage(
           delta: { type: 'thinking_delta', thinking: reasoning },
         }
       }
-      // Agent：聚合 tool_calls 增量（id/name 首帧到达，arguments 逐段拼接）
-      // v1.24.1（根修）：部分网关（OpenAI 兼容代理 / 部分混合推理端点）的
-      // tool_call 增量不带 index —— 旧实现 `continue` 直接丢弃整个调用：
-      // 模型明明请求了工具，引擎却什么都没执行，工具结果永远到不了模型
-      // （「我有工具却用不了」的生产链条之一）。改为分级定位槽位：
-      // 显式 index → 按 id 匹配 → 按函数名匹配 → 纯 arguments 续帧（归属最近
-      // 一个槽）→ 新槽位。绝不因缺 index 丢调用。
       for (const call of choice?.delta?.tool_calls ?? []) {
         applyToolCallDelta(toolCallAcc, {
           index: typeof call.index === 'number' ? call.index : undefined,
@@ -656,10 +627,6 @@ export async function* streamOpenAIMessage(
       }
       const content = choice?.delta?.content
       if (content) {
-        // v1.6.0（根修 M5）：内联 mdand…replicate 路由进 thinking 块，正文只留净文本。
-        // v1.18.3：请求级 OFF（blockThinking）时 think 区间整体丢弃 —— 过滤器照常
-        // 运行（跨 chunk 切开的标签依旧被扣住识别），但其 thinking 输出不再成块，
-        // 也绝不漏进正文；visible 部分照常流式输出。
         const routed = thinkFilter.feed(content)
         if (routed.thinking && !blockThinking) {
           let block = state.open
@@ -714,11 +681,6 @@ export async function* streamOpenAIMessage(
     if (error instanceof ApiError) {
       throw error
     }
-    // v1.20.1：SSE 空闲超时（readServerSentEvents 抛出）按阶段如实区分 ——
-    // 未收到任何字节 → 「首响应」超时；收到过字节 → 「流中空闲」超时。
-    // 绝不笼统报「网络错误 / 服务商离线」。
-    // v1.57.0：事件层僵死（keep-alive 字节仍在流动但没有任何真实 SSE 事件）——
-    // 同样归入可恢复 timeout（与字节层同一恢复路径：自动重发/如实报错）。
     const message = error instanceof Error ? error.message : String(error)
     if (/SSE stream idle/i.test(message)) {
       throw new ApiError(
@@ -737,13 +699,10 @@ export async function* streamOpenAIMessage(
     throw classifyNetworkFailure(error)
   }
   if (!started) {
-    // 服务端没有返回任何数据帧
     throw new ApiError('interrupted', '')
   }
-  // v1.6.0：流结束冲刷扣住的尾巴（未闭合 <think> 区间并入思考，其余按模式落定）
   {
     const flushed = thinkFilter.end()
-    // v1.18.3：OFF 请求的未闭合 think 尾巴同样丢弃（不落正文、不成思考块）。
     if (flushed.thinking && !blockThinking) {
       let block = state.open
       if (block?.kind !== 'thinking') {
@@ -786,7 +745,6 @@ export async function* streamOpenAIMessage(
   if (state.open) {
     yield { type: 'content_block_stop', index: state.open.index }
   }
-  // Agent：完整的 tool_calls 在 message_delta 之前一次性产出（applyEvent 会忽略本事件）
   const calls = finalizeToolCalls(toolCallAcc)
   if (calls.length > 0) {
     yield { type: 'agent_tool_calls', calls }
@@ -808,7 +766,6 @@ export const estimateCost = (
   model: DiscoveredModel | null,
   usage: { input_tokens: number; cache_read_input_tokens: number; output_tokens: number }
 ): number | null => {
-  // 防御式读取：旧本地记录可能缺 pricing 字段
   if (!model || !model.pricing || model.pricing.prompt === null || model.pricing.completion === null) {
     return null
   }

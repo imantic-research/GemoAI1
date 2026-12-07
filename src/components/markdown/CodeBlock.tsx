@@ -30,16 +30,9 @@ const previewKind = (infostring: string): ArtifactKind | null => {
   if (lang === 'svg') {
     return 'svg'
   }
-  // v1.46.0（统一画布）：markdown 也进预览 —— 模型写文档 / README / 报告时
-  // 画布直接渲染成品，而不是让用户盯源码。
   if (lang === 'md' || lang === 'markdown' || lang === 'mdown' || lang === 'mkd') {
     return 'markdown'
   }
-  // v1.47.0（统一画布 · 用户命令 «اي ملف يعمله داما لازم يضهر في preview»）：
-  // infostring 里带文件名的块（```json data.json / ```py app.py …）按扩展名路由：
-  // html/svg/md 照旧；其余真实文本扩展名 → code kind（高亮代码预览，同一路径）。
-  // 这正是系统提示 FILE DELIVERY 契约的渲染端：模型交付的每个命名文件
-  // 都会自动打开 Preview，绝不再「内容贴给你自己保存」。
   const infoParts = lang.split(/\s+/)
   const nameToken = infoParts.find(
     (token) =>
@@ -79,7 +72,6 @@ const diffLineKind = (line: string): DiffLineKind => {
   if (line.startsWith('@@')) {
     return 'meta'
   }
-  // +++ / --- 是文件头，不算增删行
   if (line.startsWith('+++') || line.startsWith('---')) {
     return 'meta'
   }
@@ -128,12 +120,8 @@ const DiffView = ({ code }: { code: string }) => {
   )
 }
 
-// v1.58.0: guessFilename / EXT_BY_LANG 已随下载按钮退役 —— 头部标题来自
-// headerTitle（文件名或语言名），下载职责归 Preview 面板。
 
-// v1.58.0: stripFences 已随 AI 编辑入口退役（那唯一消费方已删除）
 
-// v1.1.0：本文件内的 diffLines 副本已删除 —— 单一实现在 utils/format.ts
 
 /**
  * 代码块（v1.58.0 ChatGPT-2026 语义）：圆角 muted 面 + 头部（文件名/语言 +
@@ -153,20 +141,15 @@ export const CodeBlock = memo(function CodeBlock({
   const isMermaid = infostring.toLowerCase() === 'mermaid'
   const isDiff = isDiffBlock(infostring)
   const [showDiagram, setShowDiagram] = useState(true)
-  // v1.58.0：长行默认横向滚动（ChatGPT 同款）；Wrap 切换按钮已退役 ——
-  // wrap 恒为 false（CodeBlockContent 的 wrap 通道保留给内嵌调用方）。
   const kind = previewKind(infostring)
-  // diff 增删统计：+N −M 胶囊（仅 diff 语言显示）
   const diffSummary = useMemo(
     () => (isDiff ? diffStats(code) : null),
     [isDiff, code]
   )
-  // 插件开关控制 Mermaid 图表渲染与工件预览
   useIntegrations((state) => state.plugins)
   const mermaidEnabled = isPluginEnabled('plugin-mermaid')
   const mermaidActive = isMermaid && mermaidEnabled
   const artifactsEnabled = isPluginEnabled('plugin-artifacts')
-  // 语言包注册在全局 Prism 上，每次渲染直接判断；加载完成后触发一次重渲染
   const rerender = useReducer((n: number) => n + 1, 0)[1]
   const lang = getHighlightLang(infostring)
   const loaded = lang !== null && isHighlightLoaded(lang)
@@ -185,13 +168,6 @@ export const CodeBlock = memo(function CodeBlock({
     }
   }, [lang, loaded, rerender])
 
-  // Live Canvas（v9.4）：模型正在流式写 html/svg 时自动打开画布；
-  // v1.6.0 根修：entry 稳定 —— 旧实现把 code.length >> 10 拼进 entry，每 1KB
-  // 换一次 entry → 整流期反复换 artifact / 重挂 iframe（半截文档 + 骨架闪跳）。
-  // v1.49.0（P9）：entry 取前 24 字符且与激活门槛（code.length ≥ 24）对齐 ——
-  // 旧实现 entry 用前 48 字符、门槛 24：第 24~48 字符之间 entry 每 delta 都在
-  // 变 → 面板开头几次 openLiveArtifact 重初始化（v1.49.0 P1 骨架门虽遮住了
-  // 视觉，但身份对齐后连状态抖动也消除）。门槛一过 entry 逐字节冻结。
   const liveEntry = useMemo(
     () => (kind ? `live-${kind}-${code.slice(0, 24).replace(/\s+/g, ' ')}` : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,7 +183,6 @@ export const CodeBlock = memo(function CodeBlock({
       code,
     })
   }, [loading, liveEntry, kind, artifactsEnabled, code, infostring])
-  // 流结束 → 320ms 后收尾（面板从 skeleton 切完整渲染）
   useEffect(() => {
     if (loading || !liveEntry) {
       return
@@ -215,9 +190,6 @@ export const CodeBlock = memo(function CodeBlock({
     settleLiveArtifact(liveEntry)
   }, [loading, liveEntry, code])
 
-  // ---------- v1.58.0（用户命令 «خلي تبع تشغيل و نسخ فقط»）：AI 编辑栏整体退役 ——
-  // 代码块的职责 = 展示 + 运行 + 复制；修改代码走对话本身与 Agent 的 edit_file/apply_patch
-  // diff 工具体系（步骤卡已有真实 +/− 预览），不再有两套并行编辑入口。
   const headerTitle = useMemo(() => {
     const raw = infostring.trim()
     if (!raw) {

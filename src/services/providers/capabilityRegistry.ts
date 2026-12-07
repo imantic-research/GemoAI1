@@ -7,7 +7,6 @@ import {
 } from './capabilities.js'
 import { getActiveProvider, getModelInfoIn, useProviders } from './store.js'
 import { classifyModelModality, isChatCapableModel } from './modelModality.js'
-// v1.22.2：vision 证据瀑布的第三层（live-probe 回执）
 import { cachedVisionVerdict } from './visionProbe.js'
 import type { DiscoveredModel, ProviderContext } from './types.js'
 import { listModels } from '../api/openai.js'
@@ -63,7 +62,6 @@ export type CapabilitySource =
 
 export type ModelDiagnostics = { sources: Partial<Record<keyof ModelCapabilityReport, CapabilitySource>> }
 
-// ---------- استدلال عائلي محافظ (مُعلن كمصدر family-inference لا كحقيقة) ----------
 
 const FAMILY_RULES: { re: RegExp; family: string; reasoning: CapabilityStatus }[] = [
   { re: /^(glm-?5|glm-[4-9](\.[5-9])?)/i, family: 'glm', reasoning: 'supported' },
@@ -84,7 +82,6 @@ const familyOf = (modelId: string): { family: string; reasoning: CapabilityStatu
   return null
 }
 
-// ---------- السجل الموحّد ----------
 
 /** تقرير قدرات موحّد لموديل داخل مزوّد محدد (مثلث الحقيقة مع مصدر كل قدرة) */
 export const getModelCapabilities = (
@@ -97,11 +94,6 @@ export const getModelCapabilities = (
   const family = familyOf(modelId)
   const inputs = model.inputModalities ?? []
   const outputs = model.outputModalities ?? []
-  // مثلث الحقيقة الصارم (v1.18.4):
-  // - جهود مثبتة (مصفوفة/بيانات) → supported؛
-  // - رد خادم مؤكد بالرفض أو تصريح المصفوفة برفض كل الجهود → unsupported؛
-  // - DeepSeek dialect (kind معروف) → supported (لهجته الحقيقية thinking param)؛
-  // - أي شيء آخر (استدلال الاسم وحده) → unknown — لا يُرقّى لـ supported بمجرد الاسم.
   const declared = exactEffortOverride(modelId)
   const reasoning: CapabilityStatus =
     declared !== undefined || isEffortUnsupported(provider?.id ?? '', modelId)
@@ -115,11 +107,6 @@ export const getModelCapabilities = (
     }
   }
   note('reasoning', efforts.length > 0 ? 'effort-matrix' : 'family-inference')
-  // v1.22.2：vision 的证据瀑布（用户规格「图片说模型不支持」根修）——
-  // 1) models-endpoint 元数据（原逻辑）；
-  // 2) MiMo 官方家族表（classifyModelModality 的 official-docs 证据：mimo pro/flash
-  //    本来就是多模态家族 —— 新端点 /models 不返回模态元数据时零延迟补齐）；
-  // 3) live-probe 回执（visionProbe 缓存的真实服务器证据，懒触发）。
   const metadataVision = inputs.includes('image')
   const familyProfile = classifyModelModality(model)
   const familyVision = familyProfile.inputs.includes('vision-input')
@@ -211,7 +198,6 @@ const modelSupportsTools = (modelId: string): boolean | null => {
   return null // unknown — لا دليل
 }
 
-// ---------- Provider Dialect Adapter (كل مزوّد له لهجته الحقيقية) ----------
 
 export type ProviderDialect = {
   /** كيف يُفعّل التفكير */
@@ -243,7 +229,6 @@ export const dialectFor = (kind: string): ProviderDialect => {
         usageFromStream: 'stream_options.include_usage',
       }
     default:
-      // مزوّد مجهول النوع: محافظ — لا نرسل أي معامل غير معروف
       return {
         thinkingOn: () => ({}),
         thinkingOff: () => ({}),
@@ -253,7 +238,6 @@ export const dialectFor = (kind: string): ProviderDialect => {
   }
 }
 
-// ---------- Model Discovery (تحصين v1.18.4) ----------
 
 export type DiscoveryOutcome = {
   ok: boolean
@@ -318,7 +302,6 @@ export const discoverModels = async (
   }
 }
 
-// ---------- Provider Diagnostics (قياس حقيقي، لا مجرد نجاح HTTP) ----------
 
 export type DiagnosticCheck = {
   name: string
@@ -341,7 +324,6 @@ export const runProviderDiagnostics = async (
   options?: { signal?: AbortSignal }
 ): Promise<ProviderDiagnosticsReport> => {
   const checks: DiagnosticCheck[] = []
-  // 1) اكتشاف الموديلات (يدمج الاتصال + المصادقة + البنية)
   const discovery = await discoverModels(context, options?.signal)
   if (discovery.ok) {
     checks.push({
@@ -368,7 +350,6 @@ export const runProviderDiagnostics = async (
       detail: reasonLabels[discovery.reason ?? 'network'] ?? 'unknown failure',
     })
   }
-  // 2) سجل المزوّد: الموديل الافتراضي موجود؟
   const provider = useProviders.getState().providers.find((p) => p.id === context.id)
   const defaultModel = provider?.defaultModel ?? null
   if (provider && defaultModel) {
@@ -389,11 +370,9 @@ export const runProviderDiagnostics = async (
   }
 }
 
-// ---------- سجل القدرات للموديل النشط (واجهة موحّدة أعلى capabilities) ----------
 
 export const getActiveModelCapabilities = (): ModelCapabilityReport | null => {
   const provider = getActiveProvider()
-  // v1.22.0：回退取第一个可对话模型（models[0] 可能是 ASR/TTS 家族）
   const modelId = provider.defaultModel ?? provider.models.find((m) => isChatCapableModel(m))?.id
   if (!modelId) return null
   const info = getModelInfoIn(provider, modelId)

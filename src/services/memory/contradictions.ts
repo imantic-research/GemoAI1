@@ -89,11 +89,9 @@ export const detectContradictions = (
       continue
     }
     const oldKeys = subjectKeys(old.content)
-    // موضوع مشترك مطلوب (مفتاحان أو 40% تقاطع) — لا تناقض بين موضوعين مختلفين
     if (overlap(newKeys, oldKeys) < 2 && overlap(newKeys, oldKeys) / Math.max(1, oldKeys.size) < 0.4) {
       continue
     }
-    // 1) نفي مباشر
     for (const [pos, neg] of NEGATION_PAIRS) {
       if ((pos.test(newer.content) && neg.test(old.content)) || (neg.test(newer.content) && pos.test(old.content))) {
         out.push({
@@ -108,7 +106,6 @@ export const detectContradictions = (
     if (out.some((c) => c.olderId === old.id)) {
       continue
     }
-    // 2) صراع قيمة رقمية على نفس الموضوع
     const nNew = firstNumber(newer.content)
     const nOld = firstNumber(old.content)
     if (nNew !== null && nOld !== null && Math.abs(nNew - nOld) > 1e-9) {
@@ -120,7 +117,6 @@ export const detectContradictions = (
       })
       continue
     }
-    // 3) انقلاب تفضيل (قديم يفضل A / جديد يرفض A أو العكس) — يغطيه النفي غالبًا
     for (const [pos, neg] of NEGATION_PAIRS) {
       if (pos.test(old.content) && neg.test(newer.content) && overlap(newKeys, oldKeys) >= 2) {
         out.push({

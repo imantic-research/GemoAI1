@@ -35,14 +35,12 @@ export const TOOL_NAME_KEY: Partial<Record<AgentToolName, TranslationKey>> = {
   tool_search: 'agentToolSearchTools',
   tool_describe: 'agentToolDescribeTool',
   tool_list_available: 'agentToolListTools',
-  // ---------- v9.7.0 扩展工具（复用集成中心 label key） ----------
   edit_file: 'integrationToolEditFile',
   delete_file: 'integrationToolDeleteFile',
   move_file: 'integrationToolMoveFile',
   copy_file: 'integrationToolCopyFile',
   create_directory: 'integrationToolCreateDirectory',
   file_metadata: 'integrationToolFileMetadata',
-  // ---------- v1.16.0 ZIP 检查 ----------
   zip_inspect: 'toolZipInspect',
   search_files: 'integrationToolSearchFiles',
   apply_patch: 'integrationToolApplyPatch',
@@ -67,7 +65,6 @@ export const TOOL_NAME_KEY: Partial<Record<AgentToolName, TranslationKey>> = {
   // ---------- v9.7.2 ----------
   preview_run: 'integrationToolPreviewRun',
   semantic_search: 'integrationToolSemanticSearch',
-  // ---------- v9.7.3 自我进化 ----------
   skill_save: 'agentToolSkillSave',
   skill_list: 'agentToolSkillList',
   github_search: 'agentToolGithubSearch',
@@ -148,7 +145,6 @@ export const FlowDoneDot = () => (
   />
 )
 
-// ---------- 彩色统一 Diff（逐字迁移自旧 DiffDetail，配色改走 Tailwind 令牌） ----------
 
 export const looksLikeDiff = (text: string): boolean => {
   const lines = text.split('\n').filter((line) => line.length > 0)

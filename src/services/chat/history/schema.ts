@@ -42,7 +42,6 @@ const time: Read<string> = (value) => {
   if (!match) {
     return invalid()
   }
-  // Date 只保留毫秒；校验时补齐/截断精度，返回时保留原文，避免丢失微秒或纳秒。
   const milliseconds = `${match[1]}.${(match[2] ?? '').padEnd(3, '0').slice(0, 3)}Z`
   const parsed = new Date(milliseconds)
   return Number.isFinite(parsed.getTime()) && parsed.toISOString() === milliseconds

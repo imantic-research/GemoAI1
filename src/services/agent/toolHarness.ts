@@ -76,7 +76,6 @@ const dynamicProbes = async (tool: DynamicToolShape, timeoutMs: number): Promise
   if (!result.ok) {
     failed.push(`probe run failed: ${result.reason ?? 'error'}`)
   } else if (result.output && /__harness_escape_probe__/.test(result.output) === false && result.output.length > 400) {
-    // المخرج الضخم غير المتوقع من بروب ميت = محاولة تنفيذ فعلي
     failed.push('probe produced unexpected large output')
   }
   return failed

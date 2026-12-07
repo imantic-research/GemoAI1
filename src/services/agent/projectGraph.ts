@@ -89,7 +89,6 @@ export type ProjectGraph = {
   cacheHits: number
 }
 
-// ---------- 1) كشف جذور المشاريع ----------
 
 const MANIFESTS: { file: string; pm: PackageManagerKind }[] = [
   { file: 'package.json', pm: 'npm' },
@@ -193,7 +192,6 @@ export const detectProjectRoots = (files: readonly { path: string; content: stri
       manifestHits.push({ dir: dirname(file.path), file: base, content: file.content })
     }
   }
-  // جذر مساحة العمل نفسه يُحسب دائمًا (ملفات بلا manifest تبقى له)
   const dirs = new Set<string>([''])
   for (const hit of manifestHits) {
     dirs.add(hit.dir)
@@ -213,7 +211,6 @@ export const detectProjectRoots = (files: readonly { path: string; content: stri
     const packageManager = manifestHit
       ? detectPackageManager(manifestHit.file, dir, filePaths, manifestJson ?? undefined)
       : 'unknown'
-    // اللغات: من امتدادات الملفات تحت هذا الجذر (لا من الجذر الأب)
     const inRoot = files.filter((f) => isUnderRoot(f.path, dir, dirs))
     const languages = [...new Set(inRoot.map((f) => detectLanguage(f.path)))].filter(
       (l) => l !== 'other' && l !== 'json' && l !== 'md',
@@ -221,7 +218,6 @@ export const detectProjectRoots = (files: readonly { path: string; content: stri
     const frameworks = Object.entries(FRAMEWORK_HINTS)
       .filter(([, pkgs]) => pkgs.some((p) => depNames.includes(p)))
       .map(([fw]) => fw)
-    // مديرو حزم متعددون في نفس الجذر (mixed) — يُذكر بأمانة
     const entryPoints: string[] = []
     if (manifestJson) {
       if (typeof manifestJson.main === 'string') entryPoints.push(joinPath(dir, manifestJson.main))
@@ -260,7 +256,6 @@ export const detectProjectRoots = (files: readonly { path: string; content: stri
       nested: [],
     })
   }
-  // ربط الأب/الابن (المتراكم من الأضيق للأوسع — كل جذر يتبع أعمق جذر يحويه)
   for (const root of roots) {
     const parent = roots
       .filter((other) => other !== root && other.path !== root.path && isUnder(root.path, other.path))
@@ -273,7 +268,6 @@ export const detectProjectRoots = (files: readonly { path: string; content: stri
   return roots
 }
 
-// ---------- 2) اللغة/الاختبار/الطبقة ----------
 
 const EXT_LANGUAGE: Record<string, ModuleLanguage> = {
   '.ts': 'ts', '.tsx': 'tsx', '.js': 'js', '.jsx': 'jsx', '.mjs': 'mjs', '.cjs': 'cjs',
@@ -310,7 +304,6 @@ const classifyLayer = (path: string, language: ModuleLanguage, root: string): Mo
   return 'unknown'
 }
 
-// ---------- 3) تحليل الواردات (لكل لغة) ----------
 
 /** استخراج المحددات الخام — regex لكل عائلة لغات (سريع، بلا محاكاة كاملة للنحو) */
 export const extractImportSpecifiers = (language: ModuleLanguage, content: string): string[] => {
@@ -392,7 +385,6 @@ export const extractExports = (language: ModuleLanguage, content: string): strin
   return [...new Set(names)]
 }
 
-// ---------- 4) حلّ المحددات إلى مسارات ----------
 
 const RESOLVE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.vue', '.svelte', '.json', '.css', '.scss', '.py', '/index.ts', '/index.tsx', '/index.js', '/index.jsx', '/index.vue', '/__init__.py']
 
@@ -405,7 +397,6 @@ export const resolveSpecifier = (
   aliasPrefixes: readonly { alias: string; target: string }[] = [],
 ): string | null => {
   if (spec.startsWith('mod:')) {
-    // Rust mod — يُحلّ كملف/مجلد بجانب الملف الحالي
     const name = spec.slice(4)
     for (const candidate of [`${name}.rs`, `${name}/mod.rs`, `${name}/lib.rs`]) {
       const full = joinPath(dirname(fromPath), candidate)
@@ -413,7 +404,6 @@ export const resolveSpecifier = (
     }
     return null
   }
-  // أسماء مستعارة (tsconfig paths — مسار شائع: @/* → src/*)
   for (const { alias, target } of aliasPrefixes) {
     if (spec === alias || spec.startsWith(`${alias}/`)) {
       const rest = spec === alias ? '' : spec.slice(alias.length + 1)
@@ -427,10 +417,8 @@ export const resolveSpecifier = (
     return tryExtensions(base, filePaths)
   }
   if (spec.startsWith('crate::') || spec.startsWith('super::') || spec.startsWith('self::')) {
-    // Rust داخلي — غير قابل للحل كملف مباشرة هنا (حل mod فقط)
     return null
   }
-  // Go: مسار الموديول الداخلي (module path في go.mod) — نجرّب تحت الجذر
   return null
 }
 
@@ -452,7 +440,6 @@ const extractExternalNames = (language: ModuleLanguage, spec: string): string | 
   return spec.split('/')[0] ?? null
 }
 
-// ---------- 5) بناء الرسم (تدريجي مع كاش وإبطال) ----------
 
 const nodeCacheKey = (file: { bytes?: number; modifiedAt?: number; content?: string }): string =>
   `${file.bytes ?? file.content?.length ?? 0}:${file.modifiedAt ?? 0}`
@@ -494,7 +481,6 @@ const isUnder = (path: string, root: string): boolean =>
   root === '' ? true : path === root || path.startsWith(`${root}/`)
 
 const isUnderRoot = (path: string, root: string, allRoots: ReadonlySet<string>): boolean => {
-  // الملف يتبع أعمق جذر يحويه
   let owner = ''
   for (const r of allRoots) {
     if (isUnder(path, r) && depth(r) > depth(owner)) {
@@ -506,7 +492,6 @@ const isUnderRoot = (path: string, root: string, allRoots: ReadonlySet<string>):
 
 const aliasPrefixesFor = (root: string, filePaths: ReadonlySet<string>): { alias: string; target: string }[] => {
   const prefixes: { alias: string; target: string }[] = []
-  // الاصطلاح الشائع: '@/' → src/ — نتحقق من وجود src فعليًا قبل اقتراحه (لا تخمين)
   if (filePaths.has(joinPath(root, 'src'))) {
     prefixes.push({ alias: '@', target: 'src' })
   }
@@ -538,8 +523,6 @@ export const buildProjectGraph = (
       cached &&
       cached.cacheKey === cacheKey &&
       cached.language === language &&
-      // إبطال تالف: تغيّر أي ملف لا يُبطل الملفات الأخرى (العزلة)، لكن حذف ملف
-      // كان المحلول محلولًا إليه يُبطل resolvedImports — نعيد الحساب دائمًا للحل فقط
       true
     ) {
       cacheHits += 1
@@ -574,7 +557,6 @@ export const buildProjectGraph = (
     }
   }
 
-  // حلّ الواردات (دائمًا — رخيص، ويلتقط حذف/إضافة الملفات المجاورة)
   const edges = new Map<string, string[]>()
   for (const node of nodes.values()) {
     const resolved: string[] = []
@@ -590,7 +572,6 @@ export const buildProjectGraph = (
     edges.set(node.path, resolved)
   }
 
-  // الرسم العكسي + أهداف الاختبارات
   const reverse = new Map<string, string[]>()
   for (const [path, deps] of edges) {
     for (const dep of deps) {
@@ -601,7 +582,6 @@ export const buildProjectGraph = (
   }
   for (const node of nodes.values()) {
     if (node.isTest) {
-      // أهداف الاختبار: وحدات مصدرية يلمسها (واردات محلولة) + وحدات يطابق اسمها اسم الاختبار
       node.testTargets = node.resolvedImports.filter((d) => !isTestPath(d))
       const twin = twinSourcePath(node.path, nodes)
       if (twin && !node.testTargets.includes(twin)) {
@@ -610,10 +590,8 @@ export const buildProjectGraph = (
     }
   }
 
-  // المكونات/الحالة المشتركة: مستوردة من ≥2 وحدة مختلفة
   const sharedModules: string[] = []
   for (const [path, dependents] of reverse) {
-    // المورد المشترك = مستوردون إنتاجيون (ملفات الاختبارات لا تجعل الوحدة «مشتركة»)
     const importers = dependents.filter((d) => d !== path && !isTestPath(d))
     if (importers.length >= 2) {
       const node = nodes.get(path)
@@ -642,7 +620,6 @@ const owningRoot = (path: string, roots: ReadonlySet<string>): string => {
   for (const r of roots) {
     if (isUnder(path, r) && depth(r) >= depth(owner) && r !== '') owner = r
   }
-  // الجذر '' يملك ما ليس تحت جذر أعمق — يُعاد ضمنيًا بالقيمة الافتراضية
   if (owner === '' && roots.has('')) {
     return ''
   }
@@ -664,7 +641,6 @@ const twinSourcePath = (testPath: string, nodes: Map<string, ModuleNode>): strin
   return null
 }
 
-// ---------- 6) الاستعلامات ----------
 
 export type ClosureResult = {
   direct: string[]
@@ -677,7 +653,6 @@ export const dependentsClosure = (graph: ProjectGraph, paths: readonly string[])
   const direct: string[] = []
   const indirect: string[] = []
   const visited = new Set<string>(paths)
-  // BFS بالمستوى: المستوى 1 = متأثرون مباشرة، المستوى ≥2 = غير مباشرة
   let frontier = paths.map((p) => ({ path: p, level: 0 }))
   while (frontier.length > 0) {
     const next: { path: string; level: number }[] = []

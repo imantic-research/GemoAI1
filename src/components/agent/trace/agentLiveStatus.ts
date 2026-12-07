@@ -43,7 +43,6 @@ export const useAgentLiveStatus = (
   const t = useTranslate()
   const runtimePhase = useAgentRuntime((state) => state.sessions[sessionId]?.phase)
   const runtimeSince = useAgentRuntime((state) => state.sessions[sessionId]?.since)
-  // v1.18.0 توحيد التفكير: بطاقة القوة في سطر الحالة تظهر فقط والمفتاح ON فعلًا
   const thinkingOn = useSettings((state) => state.thinking)
   const effort = thinkingOn ? getActiveModelEffort() : undefined
   const effortLabel = effort
@@ -60,31 +59,24 @@ export const useAgentLiveStatus = (
 
   const withEffort = (title: string): string => (effortLabel ? `${title} · ${effortLabel}` : title)
 
-  // العقد الموحّد: نفس دالة اشتقاق الخط الزمني — الحالة لا تخترع شيئاً
   const model = useMemo(
     () => deriveActivityTimeline(steps, { streaming, variant: 'agent' }),
     [steps, streaming]
   )
 
   const title = useMemo(() => {
-    // 1) بانتظار موافقة المستخدم — تعلو على كل شيء (حالة حقيقية)
     if (runtimePhase === 'waiting') {
       return t('statusWaitingYou')
     }
-    // 2) المحرك يخطط (طور محرك حقيقي؛ بلوكات الخطة تُظهر «Planning» تفصيلياً في الرأس)
     if (runtimePhase === 'planning' && !model.active) {
       return withEffort(t('statusPlanning'))
     }
-    // 3) عملية ملموسة نشطة من أحداث حقيقية — ملصق الرأس نفسه (لا أسماء خام)
     if (model.active) {
       const label =
         model.active.label.kind === 'text' ? model.active.label.text : t(model.active.label.key)
       return withEffort(label)
     }
-    // 4) البث مستمر بلا عملية ملموسة — مؤشر واحد هادئ وصادق (يحل محل
-    //    «Continuing» / «Working» / «Analyzing» المتناثرة سابقاً)
     return withEffort(t('actGeneratingResponse'))
-    // model.active داخل الاعتماديات: العنوان يتغير مع كل عملية جديدة
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, runtimePhase, effortLabel, t])
 

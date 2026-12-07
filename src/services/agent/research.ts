@@ -24,15 +24,8 @@ import type { ProviderContext } from '../providers/types.js'
  */
 
 const MAX_QUERIES = 8
-// v1.49.0 提速（用户命令 «بحث مره بطيئ و فيه خطوات طول»）：整页阅读 12→8、
-// 并发阅读 4→6 —— 读正文阶段墙钟时间约减半；研究员步数 6→5（见下）。
 const MAX_PAGES = 8
 const PAGE_CONCURRENCY = 6
-// v1.42.0：500 → 4000（验收标准：正文生成类请求一律 ≥ 3000；规划输出是长 JSON）
-// v1.48.7（token 效率，用户命令 «حسن كمان طريقه و كفائه إستهلاك توكن اكثر ذكاء»）：
-// 规划器输出是 ≤ 8 条短查询的 JSON 数组（≈ 200 token），4000 的上限让推理型
-// 模型把额度烧在无用的长思考上 —— 2500 依然覆盖「推理 + 200 token 输出」，
-// 且预算越紧模型思考越收敛，实测更快更准。
 const PLANNER_MAX_TOKENS = 2500
 const MAX_RESEARCHERS = 3
 /** v1.49.0：研究员预算 6→5 —— 与 METHOD 指令对齐（每子问题 1 次 web_search
@@ -41,12 +34,7 @@ const MAX_RESEARCHERS = 3
 const RESEARCHER_STEPS = 5
 const MAX_RESEARCHER_REPORTS = 3
 const MAX_SOURCE_MAP = 12
-// v1.42.0：700 → 3000；v1.48.7：3000 → 2200（验证器输出是 ≤ 8+5+5 条短句的 JSON，
-// 2200 覆盖推理余量绰绰有余 —— 又一处「按真实输出形状配预算」的效率修正）
 const VERIFIER_MAX_TOKENS = 2200
-// v1.48.7：来源包里编号来源的条数上限 —— 全部命中（可达 30+ 条 × 摘要 300 字符）
-// 注进写作上下文是最大的无谓 token 开销；Top 14（覆盖全部整页阅读来源 + 高被引）
-// 已满足交叉验证与引用所需，其余长尾来源只留在搜索结果面板展示，不进模型上下文。
 const MAX_SOURCE_PACK = 14
 
 export type ResearchInput = {
@@ -72,7 +60,6 @@ export type ResearchOutput =
 
 const parsePlannerOutput = (text: string): string[] => {
   const trimmed = text.trim()
-  // 优先：JSON 数组
   const jsonMatch = trimmed.match(/\[[\s\S]*\]/)
   if (jsonMatch) {
     try {
@@ -86,10 +73,8 @@ const parsePlannerOutput = (text: string): string[] => {
         }
       }
     } catch {
-      // 落到行解析
     }
   }
-  // 回退：逐行（去编号前缀）
   const lines = trimmed
     .split('\n')
     .map((line) => line.replace(/^\s*(?:\d+[.)]|[-*•])\s*/, '').trim())
@@ -161,7 +146,6 @@ const parseVerification = (raw: string): NonNullable<ResearchStepPart['verificat
         return { corroborated, conflicts, gaps }
       }
     } catch {
-      // 尝试下一个候选片段
     }
   }
   return null
@@ -170,12 +154,7 @@ const parseVerification = (raw: string): NonNullable<ResearchStepPart['verificat
 export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOutput> => {
   const { question, context, model, signal, onProgress, onSearchStep } = input
 
-  // ---------- 1. 规划子查询 ----------
   const today = new Date().toISOString().slice(0, 10)
-  // v1.0.1：指令固定英文（与界面语言无关）；查询词跟随研究问题的语言
-  // v1.48.7（hook/guide 更新，用户命令 «حدث hook and guide and prompt»）：
-  // 学术/科学问题显式规划一条「论文取向」查询 —— Crossref/OpenAlex 双论文
-  // 通道按词命中，带 paper/study/review 的查询直接拉高论文命中率。
   const instruction = `Today is ${today}. Break the research question below into up to ${MAX_QUERIES} complementary search queries covering different aspects (definition, data, comparison, recent developments). For time-sensitive topics include the current year or words like "latest" so the results are fresh. For scientific, medical or technical questions include ONE query phrased for academic papers (e.g. adding "study", "review" or "journal"). Write the queries in the same language as the research question. Output ONLY a JSON array of strings.`
   let queries: string[] = []
   try {
@@ -196,17 +175,12 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
   } catch {
     queries = []
   }
-  // 规划失败（离线 / 服务端异常）：退化为原问题单查询，研究仍可继续
   if (queries.length === 0) {
     queries = [question.slice(0, 90)]
   }
-  // v9.7.2 规划器弱输出兜底：解析出的查询不足 3 条时，补原问题与角度变体 ——
-  // 保证多角度覆盖（研究员并行需要 ≥3 条才会启用；单查询研究太浅）。
-  // 变体用更短的 base（60 字符）—— 90 字符上限下后缀才能保留、变体才不会退化成同一串。
   if (queries.length < 3) {
     const raw = question.trim().slice(0, 90)
     const base = question.trim().slice(0, 60)
-    // v1.1.0：动态年份（旧硬缩 2026 —— 过了这一年，变体把搜索引向错误时段）
     const year = new Date().getFullYear()
     const variants = [raw, `${base} latest ${year} news`, `${base} comparison milestones`]
     for (const variant of variants) {
@@ -225,7 +199,6 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
   }
   onProgress({ phase: 'searching', queries })
 
-  // ---------- 2. 并行研究员（子智能体）搜索 ----------
   const hitRecords = new Map<string, HitRecord>()
   const researcherReports: string[] = []
   const recordHits = (hits: WebHit[], weight = 1) => {
@@ -255,12 +228,10 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     }
   }
 
-  // v1.1.0：恒真子句移除（queries.length ≥ 3 时 ceil(≥3/上限) 必 ≥ 1）
   const useResearchers = queries.length >= 3
   let researchersState: NonNullable<ResearchStepPart['researchers']> = []
 
   if (useResearchers) {
-    // 分组：轮转分配保证各研究员覆盖不同角度
     const groups: string[][] = Array.from({ length: MAX_RESEARCHERS }, () => [])
     queries.forEach((query, index) => {
       groups[index % MAX_RESEARCHERS]!.push(query)
@@ -274,8 +245,6 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     }))
     input.onResearchers?.(researchersState)
 
-    // v1.2.1 真实进度直播：跨研究员共享的已执行查询计数（并发累加；web_search
-    // 每完成一次 +1，封顶 queries.length），以及研究员 steps 实时刷新。
     let liveSearched = 0
     const bumpResearcher = (index: number) => {
       const current = researchersState[index]
@@ -286,14 +255,10 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
       input.onResearchers?.(researchersState)
     }
 
-    // 研究员工具集：web_search + read_link —— v1.1.0 统一权限口径：
-    // 旧实现硬传 permission 'allow'，绕过 ask_all / 逐工具 ask（用户要求的审批
-    // 对深度研究完全不生效）。现在声明层走 resolvePermission 同一决策点。
     const searchPolicy = getToolPolicy('web_search')
     const readPolicy = getToolPolicy('read_link')
     const researcherSpecs = buildAgentTools((tool) => {
       const policy = getToolPolicy(tool)
-      // v1.49.0（P2）：与执行门同一签名（origin 显式传入）
       const unified = resolvePermission(tool, policy, 'builtin')
       return unified.action === 'block'
         ? { enabled: false, permission: policy.permission }
@@ -312,11 +277,8 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
         'Answer these specific sub-questions with web evidence:',
         ...group.map((query, position) => `${position + 1}. ${query}`),
         '',
-        // v1.49.0 与 RESEARCHER_STEPS=5 对齐：每子问题恰好 1 次 web_search，
-        // 全程至多 1 次 read_link，然后立刻写报告 —— 步数保证收尾，绝不跑空。
         'METHOD: run web_search ONCE for each sub-question (use precise phrasing); read_link AT MOST ONE page (the single most promising result across all your sub-questions). Then immediately write your final report — do not spend more steps searching.',
         'REPORT FORMAT: for each sub-question, 2-4 sentences of key findings with concrete facts (numbers, dates, names) and the source URL in parentheses. End with a "SOURCES:" line listing every URL you actually used.',
-        // v1.48.7（guide 更新）：科学论断优先读一手来源 —— 与论文通道同一纪律
         'For scientific or medical claims prefer reading a .edu/.gov, journal or publisher page over aggregator blogs.',
       ].join('\n')
       try {
@@ -330,16 +292,11 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
             signal,
             model,
             subagentToolSpecs: researcherSpecs,
-            // 研究员的搜索命中实时回传：来源面板 + 计数同步更新
             onToolEvent: (event) => {
               const query =
                 typeof (event.input as { query?: unknown }).query === 'string'
                   ? (event.input as { query: string }).query
                   : group[0] ?? ''
-              // v1.2.1 真实进度直播：每一次 web_search 完成（无论命中与否）都立即
-              // 推进 searched 计数与该研究员的 steps —— 旧实现 searched 在整个
-              // 研究员阶段恒 0（结束后才跳满），进度卡像死机一样冻在
-              // "0/5 queries · 0 sources"，用户看到的正是这个假死画面。
               if (event.tool === 'web_search') {
                 liveSearched += 1
                 bumpResearcher(researcherIndex)
@@ -387,12 +344,10 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     })
     input.onResearchers?.(researchersState)
     onProgress({ searched: queries.length, sources: hitRecords.size })
-    // 全灭且零命中 → 直接并行搜索兜底（研究绝不中断）
     if (!anyOk && hitRecords.size === 0) {
       await directSearchAll()
     }
   } else {
-    // 查询太少：直接并行搜索（无需子智能体开销）
     await directSearchAll()
   }
 
@@ -404,7 +359,6 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     return { ok: false, reason: 'network_error' }
   }
 
-  // 来源地图（被引优先，Top N）
   const sourceMap = allHits
     .slice(0, MAX_SOURCE_MAP)
     .map(({ hit, citedBy }) => ({
@@ -416,7 +370,6 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
   input.onSourceMap?.(sourceMap)
   onProgress({ sources: hitRecords.size })
 
-  // ---------- 3. 阅读正文（被引优先，取前 MAX_PAGES 个页面） ----------
   onProgress({ phase: 'reading' })
   const readTargets = allHits.slice(0, MAX_PAGES).map((record) => record.hit.url)
   const pages = await readPagesPooled(readTargets, signal)
@@ -424,10 +377,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     return { ok: false, reason: 'user_cancelled' }
   }
   onProgress({ read: pages.length, sources: hitRecords.size })
-  // v1.1.0：恒假分支移除（allHits.length === 0 已在上方返回 network_error；
-  // 零页面时继续用摘要写作是既有设计 —— read 全灭不等于研究失败）
 
-  // ---------- 4. 交叉验证（analyzing：模型比对多来源） ----------
   let verification: NonNullable<ResearchStepPart['verification']> | null = null
   if (pages.length >= 2) {
     onProgress({ phase: 'analyzing' })
@@ -468,12 +418,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     }
   }
 
-  // ---------- 5. 汇总上下文（编号来源 + 研究员发现 + 验证结论） ----------
   const pageByUrl = new Map(pages.map((page) => [page.url, page]))
-  // v1.17.0 反幻觉：来源分级 —— 全页读过的来源与「仅摘要」来源明确区分标注，
-  // 引用摘要级来源做重要论断前必须先 read_link 读原文（researcher 人设纪律的运行时版）。
-  // v1.48.7（token 效率）：source pack 截到 Top 14 —— 低被引且未整页阅读的
-  // 长尾来源不再整段注入写作上下文（它们仍完整出现在搜索结果面板里）。
   const sourceRecords = allHits.slice(0, MAX_SOURCE_PACK)
   const sourceBlocks = sourceRecords.map((record, index) => {
     const page = pageByUrl.get(record.hit.url)
@@ -514,7 +459,6 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     '- Start with a short executive summary (2-4 sentences) of the key answer.',
     '- Use markdown headings, organized sections and a conclusion.',
     '- Cite sources inline as [1], [2] wherever their information is used.',
-    // v1.17.0 反幻觉纪律：摘要级来源不背书重要论断
     '- "snippet only" sources are leads, not evidence: before resting any important claim on one, read the underlying page (read_link) and cite the read source instead. Numbers, versions, dates and quotes only from full-page reads or corroborated facts.',
     '- Prefer facts from the sources; where sources disagree, state the disagreement openly instead of silently picking one.',
     '- If some aspect is not covered by the sources, say so explicitly. Never present a source as read when its Depth line says snippet only.',

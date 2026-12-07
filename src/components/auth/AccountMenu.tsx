@@ -1,8 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-// v1.48.2（用户命令 «صلح ايقوناتها جيب مكتبه حديثه»）：账户弹层行图标全部换成
-// lucide-react 现代图标库 —— 手绘 SVG 全部退役（与设置弹窗 / 欢迎页同一家族）。
 import {
   UserRound,
   Settings as SettingsIcon,
@@ -12,7 +10,6 @@ import {
 } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useAuth, signOutFromGemo } from '../../services/auth/store.js'
-// v1.47.0：每日图像额度行（5 张/天）—— 与 Usage / 管线同一真源
 import { imageQuotaView, useImageQuota } from '../../services/chat/imageQuota.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import {
@@ -103,16 +100,8 @@ export const AccountMenu = ({
   })
   useDismiss(open, [anchorRef, floatingRef], () => onOpenChange(false))
   // Today's real usage from the Worker (GET /v1/quota with the Firebase token).
-  // v1.48.3（用户命令 «في سلايدر لما انقر علي تبع حسابي كيف تخرب لما تفتح شوفها
-  // و صلح بي دقه»）：打开即破的根因修复 —— quota 是异步取回的，旧版菜单先按
-  // 「无 quota」渲染，数据 300ms 后到达时整块 usage 突然插入，菜单高度跳变、
-  // ResizeObserver 重测导致整个浮层再定位 —— 视觉上「一打开就散架」。
-  // 修复：打开即渲染同高度的骨架占位（ shimmer 标题 + 底条），数据到达后原位
-  // 原高度替换 —— 菜单高度从第一帧起就是最终高度，零跳移；仅当 fetch 失败时
-  // 占位块才平滑塌缩（grid-rows 过渡），不再无声跳变。
   const [quota, setQuota] = useState<Quota | null>(null)
   const [quotaState, setQuotaState] = useState<'loading' | 'ready' | 'hidden'>('loading')
-  // v1.47.0：每日图像额度 —— 本地真源（生成成功后自动刷新）
   const imageQuota = useImageQuota(imageQuotaView)
   useEffect(() => {
     if (!open) {

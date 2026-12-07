@@ -59,7 +59,6 @@ const launch = async (id: string) => {
       completions.set(id, { ok: false, summary: 'could not start a session (app busy or importing)' })
       return
     }
-    // متابعة الانتهاء: استطلاع حالة الرد الجديد حتى settle (خطوات حقيقية تُنفق من الميزانية)
     void (async () => {
       const { get } = await import('../chat/store/core.js')
       let settled = false

@@ -107,7 +107,6 @@ const writeStored = (state: CustomInstructionsState) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -147,7 +146,6 @@ export const getCustomInstructionsPrompt = (): string | null => {
   if (!enabled) {
     return null
   }
-  // 昵称取个人资料卡的显示名
   const nickname = useSettings.getState().displayName?.trim()
   const parts: string[] = []
   if (nickname) {

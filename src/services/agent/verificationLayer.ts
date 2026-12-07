@@ -74,20 +74,17 @@ const EXT_LANGUAGE_HINTS: Record<string, readonly string[]> = {
  */
 export const requestedFileNames = (question: string): string[] => {
   const wanted = new Set<string>()
-  // 显式文件名（词边界 + 常见扩展）
   for (const match of question.matchAll(
     /\b[\w][\w.-]*\.(?:html?|css|js|jsx|ts|tsx|py|java|go|rs|c|cpp|cs|rb|php|swift|kt|sh|sql|md|json|ya?ml|xml|csv|txt)\b/gi
   )) {
     wanted.add(match[0].toLowerCase())
   }
-  // 中文：名为 X 的文件 / 「X」文件（X 为含扩展名的词）
   for (const match of question.matchAll(/(?:名为|叫|叫做)\s*([\w.-]+\.[\w]+)|([\w.-]+\.[\w]+)文件/g)) {
     const name = match[1] ?? match[2]
     if (name) {
       wanted.add(name.toLowerCase())
     }
   }
-  // 阿拉伯语：ملف اسمه X / ملف X
   for (const match of question.matchAll(/ملف\s+(?:اسمه|باسم)\s+(\S+)|ملف\s+(\S+\.\w+)/g)) {
     const name = match[1] ?? match[2]
     if (name) {
@@ -110,7 +107,6 @@ export const verifyArtifactDeliveries = (
   const wanted = requestedFileNames(question)
   for (const entry of entries) {
     const label = entry.name || '(unnamed)'
-    // 1) exists：文件必须真实存在于工作区
     checks.push({
       name: 'exists',
       ok: entry.existsOnDisk,
@@ -118,7 +114,6 @@ export const verifyArtifactDeliveries = (
         ? `"${label}" exists in the workspace`
         : `"${label}" was NOT found in the workspace after the write`,
     })
-    // 2) non-empty：磁盘上非空（0 字节的交付不是交付）
     checks.push({
       name: 'non-empty',
       ok: entry.existsOnDisk && entry.bytesOnDisk > 0,
@@ -127,7 +122,6 @@ export const verifyArtifactDeliveries = (
           ? `"${label}" is ${entry.bytesOnDisk} byte(s)`
           : `"${label}" is empty on disk`,
     })
-    // 3) size-sane：大小在结构合理范围内
     checks.push({
       name: 'size-sane',
       ok: entry.bytesOnDisk <= MAX_SANE_BYTES,
@@ -136,7 +130,6 @@ export const verifyArtifactDeliveries = (
           ? `"${label}" size is within sane bounds`
           : `"${label}" is ${entry.bytesOnDisk} bytes — abnormally large, likely a mistaken write`,
     })
-    // 4) content-consistent：磁盘前缀与声明内容前缀一致（模型声称写的 = 真实写进去的）
     if (entry.declaredContent && entry.diskPreview) {
       const declared = entry.declaredContent.trimStart().slice(0, CONSISTENCY_PREVIEW)
       const disk = entry.diskPreview.trimStart().slice(0, CONSISTENCY_PREVIEW)
@@ -153,7 +146,6 @@ export const verifyArtifactDeliveries = (
           : `"${label}" on-disk content differs from the declared write (prefix mismatch)`,
       })
     }
-    // 5) extension-consistent：声明语言与扩展名一致（提醒级 —— 仅声明内容存在时判）
     const ext = extensionOf(entry.name)
     if (entry.declaredContent && ext && EXT_LANGUAGE_HINTS[ext]) {
       const head = entry.declaredContent.slice(0, 200).toLowerCase()
@@ -168,7 +160,6 @@ export const verifyArtifactDeliveries = (
       })
     }
   }
-  // 6) name-match：用户点名了具体文件名时，交付里必须出现（任务特定断言）
   if (wanted.length > 0) {
     const deliveredNames = new Set(entries.map((entry) => entry.name.toLowerCase()))
     const missing = wanted.filter((name) => !deliveredNames.has(name))

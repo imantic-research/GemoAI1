@@ -44,8 +44,6 @@ const withTimeout = (signal?: AbortSignal): { signal: AbortSignal; done: () => v
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT)
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort, { once: true })
-  // v1.1.0：调用方信号已中止时立即联动（旧实现只挂监听 —— 已触发的事件不会
-  // 再来，请求照样跑满 12s 超时，取消形同虚设）。
   if (signal?.aborted) {
     controller.abort()
   }
@@ -118,10 +116,6 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
   try {
     const lite = `https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`
     let html: string | null = null
-    // v1.1.0 根因修复：CORS 拦截的 fetch 是「拒绝」而非「非 2xx」—— 旧实现的
-    // else 分支（r.jina.ai 代理）只在直连返回 4xx/5xx 时才走，浏览器里直连
-    // lite.duckduckgo.com 恒拒绝 → 外层 catch 直接空手而归，代理代码从未活过。
-    // 现在直连失败（拒绝或非 2xx）都回落代理。
     try {
       const direct = await fetch(lite, { signal: timed })
       if (direct?.ok) {
@@ -131,7 +125,6 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
       /* CORS 拒绝 / 网络失败 → 走阅读器代理 */
     }
     if (html === null) {
-      // CORS 被拦时走阅读器代理（返回 Markdown，含链接与标题）
       try {
         const reader = await fetch(`https://r.jina.ai/${lite}`, { signal: timed })
         if (reader?.ok) {
@@ -145,10 +138,6 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
       return []
     }
     const hits: WebHit[] = []
-    // HTML 版：<a rel="nofollow" href="URL" class='result-link'>TITLE</a>
-    // v1.1.0 修复：属性序无关匹配 —— 旧正则硬性要求 class 在 href 之前，而真实
-    // DDG Lite 标记（与本行注释记录的形态一致）是 href 在前 → HTML 路径 0 命中，
-    // 直接抓取成功时引擎形同虚设。先匹配整个 <a …> 开标签再独立提取两个属性。
     const anchorRe = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi
     let match: RegExpExecArray | null
     while ((match = anchorRe.exec(html)) !== null && hits.length < 8) {
@@ -166,7 +155,6 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
     if (hits.length > 0) {
       return hits
     }
-    // Markdown 阅读器版：[TITLE](URL) 行序列
     const mdRe = /\[([^\]\n]{3,120})\]\((https?:\/\/[^)\s]+)\)/g // eslint-disable-next-line no-useless-escape
     const seen = new Set<string>()
     while ((match = mdRe.exec(html)) !== null && hits.length < 8) {
@@ -509,7 +497,6 @@ const QUERY_STOPWORDS = new Set([
   'when', 'where', 'does', 'do', 'did', 'can', 'could', 'should', 'would', 'and', 'or', 'best', 'about',
   'ماهو', 'ماهي', 'ما', 'هو', 'هي', 'في', 'من', 'على', 'عن', 'هل', 'كيف', 'ليش', 'لماذا', 'وين', 'شلون',
   'افضل', 'أفضل', 'احسن', 'ما', 'هو', 'شو', 'ايش', 'اكون', 'يعني', 'لكن', 'مع',
-  // v1.46.0（用户命令 «صلح مشكلة دقة بححث»）：阿语停用词补全（冠词/代词/系词/泛称）
   'الى', 'إلى', 'التي', 'الذي', 'الذين', 'هذه', 'هذا', 'ذلك', 'تلك', 'كان', 'كانت', 'يكون', 'تحت',
   'بين', 'كل', 'بعض', 'غير', 'حول', 'اثناء', 'أثناء', 'لم', 'لن', 'لا', 'أن', 'ان', 'إن', 'اذا', 'إذا',
   'عند', 'عندما', 'قد', 'هناك', 'اليوم', 'بشكل', 'جدا', 'أو', 'او', 'ثم', 'بحث', 'ابحث',
@@ -568,8 +555,6 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
     return []
   }
   const runAll = async (searchQuery: string) => {
-    // 十一路并发（各自带超时与静默失败，慢引擎不拖整体）—— v9.7.1 加入 Crossref
-    // 学术通道；v1.48.7 加入 OpenAlex 论文通道（Claude/ChatGPT 式「带论文」）
     const [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] = await Promise.all([
       searchWikipedia(searchQuery, signal),
       searchDuckDuckGo(searchQuery, signal),
@@ -586,7 +571,6 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
     return [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] as WebHit[][]
   }
   let pools = await runAll(trimmed)
-  // v9.7.1 结果过少时的精简重试：去问句修饰再战一轮（只补齐，不覆盖已有）
   let merged = mergePools(pools, trimmed)
   if (merged.length < 4) {
     const simplified = simplifyQuery(trimmed)
@@ -612,7 +596,6 @@ const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
     }
   }
   const terms = significantTerms(query)
-  // v9.7.1：每池先按相关度排序（标题命中优先）—— 轮转出场的是各池最优，不再只是引擎默认序
   const ordered = pools.map((pool) =>
     pool
       .filter((hit) => byUrl.has(hit.url))
@@ -662,17 +645,10 @@ export const buildSearchContext = (query: string, hits: WebHit[]): string => {
     ...lines,
     `Today is ${today}. Prefer the most recent information in these results; if a result is clearly outdated, note it and rely on newer ones.`,
     'Use these results to answer. Cite sources inline as [1], [2] where used. If the results are insufficient, say so.',
-    // v1.17.0 反幻觉纪律（用户铁律）：只写来源里真实存在的事实；检索不到就说不知道
     'GROUNDING RULES: every specific fact, number, name, version, date, API, or code line you state must come from these results, from files actually attached or present in the workspace, or from reliable prior knowledge - never from guesses. If none of these contains the answer, say plainly that you do not know and (when useful) suggest how to find out. Never fabricate citations: cite a [n] number only after actually using that source.',
   ].join('\n')
 }
 
-// ---------- 意图识别：生成图片路由 ----------
-// v1.2.2（根因修复·用户拍板）：搜索意图检测（hasSearchIntent / SEARCH_INTENT_RE /
-// GREETING_ONLY_RE）已整体删除 —— 它是「Deep Research 自己跑起来」的根因
-// （Agent 会话里命中 search / news / أخبار / اليوم 等词就自动点燃整场研究，
-// 用户没要求也被跑）。联网研究的唯一合法入口：显式 @ 面板芯片 / 手打
-// @deepresearch / @research / @web（见 chat/store.ts searchRequested）。
 
 /**
  * 生成图片意图关键词（中英阿）：命中且当前模型非图像模型时自动路由到图像模型。

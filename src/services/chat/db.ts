@@ -3,7 +3,6 @@ import { toSessionSummary, type Session, type SessionSummary } from './types.js'
 import type { IdbLike } from '../memory/adapters/storageAdapter.js'
 
 /** IndexedDB 存储结构版本；新增或调整存储、索引时递增。 */
-// v1.18.0: 11 → 12 — إضافة مخزن memoryEntries (بنك الذاكرة الأساسي فوق IdbAdapter)
 const DB_VERSION = 12
 
 /** 文件原件按附件的本地 id 存储，所有引用同一 id 的消息共用一份；用于缩略图、打开查看，以及没有 serverId 时补传。 */
@@ -55,15 +54,12 @@ const abortTransaction = (tx: { abort(): void }) => {
   try {
     tx.abort()
   } catch {
-    // 事务已因请求失败中止。
   }
 }
 
-// 每个操作拿到连接后立即创建事务；IndexedDB 按创建顺序执行范围重叠的事务，读取总能看到之前发起的写入。
 const getDB = () =>
   (dbPromise ??= openDB<ChatDB>('chat-demo', DB_VERSION, {
     upgrade(db, _oldVersion, _newVersion, tx) {
-      // 初始化当前格式需要的存储与索引，不迁移旧消息。
       for (const name of ['sessions', 'files', 'sessionsStaging', 'filesStaging'] as const) {
         if (!db.objectStoreNames.contains(name)) {
           db.createObjectStore(name, { keyPath: 'id' })
@@ -75,13 +71,11 @@ const getDB = () =>
       if (!summaries.indexNames.contains('fileIds')) {
         summaries.createIndex('fileIds', 'fileIds', { multiEntry: true })
       }
-      // v1.18.0：بنك الذاكرة — مفتاح خارجي ('bank')، يُنشأ للقواعد الجديدة والترقيات معًا
       if (!db.objectStoreNames.contains('memoryEntries')) {
         db.createObjectStore('memoryEntries')
       }
     },
   }).catch((error: unknown) => {
-    // 打开失败后允许界面重试，避免一直复用已拒绝的 Promise。
     dbPromise = null
     throw error
   }))
@@ -256,13 +250,11 @@ export const commitStaging = async (): Promise<SessionSummary[]> => {
       }
       await tx.objectStore(from).clear()
     } catch (error) {
-      // 同步抛出的错误不会让事务自动回滚，需显式中止，避免只提交清空和部分移入。
       abortTransaction(tx)
       throw error
     }
   }
   await Promise.all([move('sessionsStaging', 'sessions'), move('filesStaging', 'files'), tx.done])
-  // 直接返回本次提交的列表，调用方无需在替换成功后再发起可能失败的读取。
   return summaries
 }
 

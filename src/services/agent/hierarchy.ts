@@ -57,7 +57,6 @@ export type HierarchyVerdict =
 export const filterToolsForDepth2 = (requested: readonly string[]): string[] =>
   requested.filter((t) => DEPTH2_ALLOWED_TOOLS.includes(t) && !DEPTH1_DENIED_FOR_DEPTH2.has(t))
 
-// ---------- سجل التفويض الحقيقي (لكل جلسة — شجرة فعليّة لا رسم مُصطنع) ----------
 
 type LedgerNode = {
   id: string
@@ -110,7 +109,6 @@ export const beginDelegation = (
   if (input.parentDepth + 1 > DELEGATION_DEPTH_LIMIT) {
     return { ok: false, reason: 'depth_limit' }
   }
-  // سقف الأوراق على مستوى الجلسة — كان حبرًا في الرسم المُصطنع
   const leaves = [...ledger.values()].filter((node) => node.status === 'running' || node.status === 'done').length
   if (leaves + 1 > MAX_LEAF_TASKS) {
     return { ok: false, reason: 'leaf_limit' }
@@ -136,7 +134,6 @@ export const beginDelegation = (
     depth: (input.parentDepth + 1) as 1 | 2,
     budget,
     delegationId: id,
-    // أدوات الطبقة الثانية للعمق 2 فقط؛ العمق 1 يحصل على القائمة الكاملة للوكلاء
     tools: input.parentDepth + 1 === 2 ? filterToolsForDepth2(DEPTH2_ALLOWED_TOOLS) : DEPTH2_ALLOWED_TOOLS,
   }
 }
@@ -155,7 +152,6 @@ export const settleDelegation = (
   node.status = status
   node.settledAt = Date.now()
   if (filesWritten) {
-    // إزالة التكرار — الملف مرصود مرة واحدة (التنسيق والتعارض يقرآن هنا)
     node.filesWritten = [...new Set(filesWritten)].slice(0, 24)
   }
 }

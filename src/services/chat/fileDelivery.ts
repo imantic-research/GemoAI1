@@ -71,7 +71,6 @@ const parseInfostring = (info: string): { language: string; filename: string | n
   }
   const tokens = raw.split(/\s+/)
   const language = tokens[0]?.toLowerCase() ?? ''
-  // 第二个 token 若形如路径/文件名则作为文件名
   const maybeFile = tokens[1]
   if (maybeFile && /[.\\/]/.test(maybeFile) && !maybeFile.includes('=')) {
     return { language, filename: maybeFile.replace(/^\.?\//, '') }
@@ -88,7 +87,6 @@ const matchFilenameLine = (before: string): string | null => {
   let match: RegExpExecArray | null
   while ((match = FILENAME_LINE.exec(before)) !== null) {
     const name = match[1].trim()
-    // 排除句子里的普通单词（如 "e.g."）与过长文本
     if (name.length > 80 || /\s{2,}/.test(name)) {
       continue
     }
@@ -113,12 +111,10 @@ export const extractDeliveryFiles = (markdown: string): DeliveryFile[] => {
     if (!code.trim()) {
       continue
     }
-    // 图表代码块（mermaid）不进入文件交付面板
     if (info.trim().toLowerCase() === 'mermaid') {
       continue
     }
     const { language, filename } = parseInfostring(info)
-    // 没有文件名时看围栏前的最后一行是否是文件名标注
     const name =
       filename ?? matchFilenameLine(markdown.slice(0, match.index)) ?? null
     const ext =
@@ -167,7 +163,6 @@ export const downloadFile = (file: DeliveryFile) => {
   link.href = url
   link.download = file.name
   link.click()
-  // v1.1.0：Safari 在同步 revoke 下会中断下载导航 —— 延迟回收对象 URL
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
@@ -185,7 +180,6 @@ export const downloadProjectZip = (files: DeliveryFile[], projectName: string) =
   const safeName = (projectName || 'gemocode-project').replace(/[\\/:*?"<>|]/g, '-')
   link.download = `${safeName}.zip`
   link.click()
-  // v1.1.0：Safari 在同步 revoke 下会中断下载导航 —— 延迟回收对象 URL
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 

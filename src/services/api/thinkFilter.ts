@@ -58,7 +58,6 @@ export class ThinkTagFilter {
         this.mode = 'think'
         continue
       }
-      // think 模式：找闭标签
       const end = this.pending.indexOf(CLOSE_TAG)
       if (end === -1) {
         const { emit, hold } = splitAtPartialTag(this.pending, CLOSE_TAG)

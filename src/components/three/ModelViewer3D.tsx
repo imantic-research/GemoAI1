@@ -98,7 +98,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
 
   const ext = getExtension(source.name).toLowerCase()
 
-  // ---------- 主加载效果（three 懒加载 + 场景装配 + 清理） ----------
   useEffect(() => {
     let disposed = false
     let cleanupScene: (() => void) | null = null
@@ -112,7 +111,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
     setProgress(null)
 
     const boot = async () => {
-      // three 全家桶动态加载（异步 chunk —— 不进主包）
       const [THREE, controlsMod, gltfMod, dracoMod, ktx2Mod, objMod, stlMod, meshoptMod] = await Promise.all([
         import('three'),
         import('three/examples/jsm/controls/OrbitControls.js'),
@@ -134,7 +132,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
       const { STLLoader } = stlMod
       const { MeshoptDecoder } = meshoptMod
 
-      // ---- 渲染器 / 场景 / 相机 ----
       const width = Math.max(1, host.clientWidth)
       const height = Math.max(1, host.clientHeight)
       const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -150,7 +147,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
       controls.enableDamping = true
       controls.dampingFactor = 0.08
 
-      // ---- 灯光（三档预设，可切换） ----
       const lightRig = new THREE.Group()
       const ambient = new THREE.AmbientLight(0xffffff, 1.0)
       const keyLight = new THREE.DirectionalLight(0xffffff, 2.2)
@@ -186,10 +182,8 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
       }
       applyLights(lightPreset)
 
-      // ---- 地面网格（比例尺随模型尺寸） ----
       let grid: ThreeNS.GridHelper | null = null
 
-      // ---- 模型加载 ----
       const dracoLoader = new DRACOLoader()
       dracoLoader.setDecoderPath(`${decoderBase()}draco/`)
       const ktx2Loader = new KTX2Loader()
@@ -198,8 +192,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
 
       const buffer = await sourceToBuffer(source)
       if (disposed) {
-        // v1.6.0（根修 M1）：早退同样释放半成品 —— 旧实现直接 return，渲染器 /
-        // 画布 / 控制器成了孤儿（快速切换两个模型文件时每次泄漏一个 WebGL 上下文）
         renderer.dispose()
         renderer.domElement.remove()
         controls.dispose()
@@ -238,7 +230,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
 
       const model = await parse()
       if (disposed) {
-        // v1.6.0（根修 M1）：同上 —— 解析完成才被卸载的路径也必须清理
         renderer.dispose()
         renderer.domElement.remove()
         controls.dispose()
@@ -247,7 +238,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
         return
       }
 
-      // ---- 统计 + 取景 ----
       const collectStats = (root: ThreeNS.Object3D): ViewerStats => {
         let vertices = 0
         let triangles = 0
@@ -301,12 +291,8 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
       }
       frame()
 
-      // ---- 渲染模式（原始 / 线框 / 法线） ----
       const normalMaterial = new THREE.MeshNormalMaterial({ flatShading: false })
       const materialBackup = new Map<ThreeNS.Mesh, ThreeNS.Material | ThreeNS.Material[]>()
-      // v1.6.0（根修）：线框克隆缓存 —— 旧实现每次切到 wireframe 都对每个网格
-      // clone 一份 MeshStandardMaterial 且从不释放（反复切换 = GPU 材质泄漏）。
-      // 现在每个网格只克隆一次，cleanupScene 统一释放。
       const wireframeCache = new Map<ThreeNS.Mesh, ThreeNS.MeshStandardMaterial>()
       const applyRenderMode = (mode: RenderMode) => {
         model.traverse((child: ThreeNS.Object3D) => {
@@ -345,7 +331,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
       }
       applyRenderMode(renderMode)
 
-      // ---- 控制句柄 ----
       apiRef.current = {
         setRenderMode: (mode) => applyRenderMode(mode),
         setLightPreset: (preset) => applyLights(preset),
@@ -361,7 +346,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
         resetView: frame,
       }
 
-      // ---- 渲染循环 + 自适应尺寸 ----
       let raf = 0
       const tick = () => {
         controls.update()
@@ -386,7 +370,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
         cancelAnimationFrame(raf)
         observer.disconnect()
         controls.dispose()
-        // 几何 / 材质 / 纹理逐个释放（防内存泄漏）
         scene.traverse((child: ThreeNS.Object3D) => {
           const mesh = child as ThreeNS.Mesh
           if (mesh.isMesh) {
@@ -414,7 +397,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
         return
       }
       const message = error instanceof Error ? error.message : String(error)
-      // .gltf 引用外部 .bin / 纹理时的典型失败 —— 给出诚实可行的修复提示
       const hint = /\.bin|external|fetch|undefined/i.test(message)
         ? ` ${t('viewer3dExternalHint')}`
         : /\.draco|DRACO/i.test(message)
@@ -429,7 +411,6 @@ export const ModelViewer3D = memo(function ModelViewer3D({ source }: { source: F
       apiRef.current = null
       cleanupScene?.()
     }
-    // 每个源只装配一次；模式切换走 apiRef 句柄（不重建场景）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source])
 

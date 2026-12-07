@@ -89,14 +89,12 @@ export const planContextBudget = (
   const totalNeeded = measured.reduce((sum, m) => sum + m.tokens, 0)
   const allocations: BudgetPlan['allocations'] = []
   let compactionReason: string | undefined
-  // ضمن الميزانية: كل شيء يُحفظ كاملًا
   if (totalNeeded <= available) {
     for (const m of measured) {
       allocations.push({ kind: m.element.kind, tokens: m.tokens, kept: true, truncated: false, keptChars: m.element.content.length })
     }
     return { modelContextWindow: window, outputReserveTokens: reserve, availableTokens: available, allocations, totalAllocated: totalNeeded }
   }
-  // تجاوز: قصّ بالترتيب العكسي للحماية (الأعلى رتبة أولًا) حتى الدخول في الميزانية
   compactionReason = `context budget exceeded: needed ${totalNeeded} tokens > available ${available} (window ${window}, output reserve ${reserve}) — trimming lowest-protection elements first`
   const sorted = [...measured].sort((a, b) => b.element.protectRank - a.element.protectRank)
   let running = totalNeeded
@@ -115,7 +113,6 @@ export const planContextBudget = (
         continue
       }
     }
-    // بلا أرضية حماية → إسقاط العنصر كاملًا (مع تسجيل السبب)
     running -= m.tokens
     allocations.push({ kind: m.element.kind, tokens: 0, kept: false, truncated: true, keptChars: 0 })
     const idx = measured.indexOf(m)
@@ -137,7 +134,6 @@ export const planContextBudget = (
   }
 }
 
-// ---------- Agent Trail Budget (الجزء الذي يحكم trail الأدوات) ----------
 
 export type TrailBudgetDecision = {
   budgetTokens: number
@@ -167,7 +163,6 @@ export const evaluateTrailBudget = (
   }
 }
 
-// ---------- Recovery Failure Classifier (تصنيف الفشل الصريح) ----------
 
 export type FailureCategory =
   | 'network_failure' // الشبكة: طلب لم يصل — إعادة محاولة مفيدة

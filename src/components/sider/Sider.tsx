@@ -12,8 +12,6 @@ import {
 } from '../base/icons.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { openPage, usePageNav } from '../../services/nav.js'
-// v1.40.0：账户区重建 —— 登录态来自 Firebase（services/auth），未登录时
-// 底部槽位显示「Sign in」，登录后显示头像 + 名称并弹出 Manus 风格账户卡
 import { useAuth } from '../../services/auth/store.js'
 import { openSignIn } from '../auth/signInDialogState.js'
 import { AccountMenu } from '../auth/AccountMenu.js'
@@ -23,7 +21,6 @@ import { newChat, removeSession, removeSessions, useChatStore } from '../../serv
 import { SkeletonSessionList } from '../base/Skeleton.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { IconButton } from '../base/IconButton.js'
-// v1.2.0：shadcn/ui AlertDialog（base）—— 删除确认弹层
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,7 +34,6 @@ import {
 import { showToast } from '../base/toastState.js'
 import { openNotifications, useNotifications } from '../../services/notifications/store.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
-// v1.54.0（用户规格 · 参考图 ChatGPT 侧栏）：顶排搜索图标 → 命令面板
 import { togglePalette } from '../palette/paletteState.js'
 import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
@@ -67,22 +63,15 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const t = useTranslate()
   const sessions = useChatStore((state) => state.sessions)
   const activeId = useChatStore((state) => state.activeId)
-  // v9.6 Skeleton：IndexedDB 初始化期间显示与真实列表同构的骨架，不再闪空白
   const storeReady = useChatStore((state) => state.ready)
   const unread = useNotifications((state) => state.unread)
-  // v1.10.0：任务队列整体移除（用户命令）—— 铃铛徽标只统计真实未读通知
   const bellBadge = unread
-  // v1.40.0：账户区 —— Firebase 登录态与本地显示偏好合并
   const authStatus = useAuth((state) => state.status)
   const authUser = useAuth((state) => state.user)
   const localAvatar = useSettings((state) => state.avatar)
   const localName = useSettings((state) => state.displayName)
   const accountAnchor = useRef<HTMLButtonElement | null>(null)
   const [accountOpen, setAccountOpen] = useReactState(false)
-  // v1.42.0：AccountMenu 单实例（用户圈红的重复弹层根修）—— App 把展开/收起两套
-  // 侧栏常挂（CSS 透明度切换），此前两边都挂菜单。展开侧栏只在展开态（或移动端
-  // 抽屉）渲染；收起态实例归 CollapsedSider。折叠瞬间若菜单开着先关闭，
-  // 避免重新展开时菜单凭空复现。折叠位与 App 同源：useSettings.siderCollapsed。
   const siderCollapsed = useSettings((state) => state.siderCollapsed)
   useEffect(() => {
     if (!mobile && siderCollapsed && accountOpen) {
@@ -96,20 +85,12 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
     'Gemo'
   const accountPhoto = authUser?.photoURL || localAvatar
   const accountInitials = (accountName.slice(0, 2) || 'G').toUpperCase()
-  // v1.22.4：主导航激活态跟随当前页面（Skills Center 高亮）
   const page = usePageNav((state) => state.page)
-  // v1.15.0（用户命令「زيل Chat history — 只留 Today + 会话」）：分区头与折叠态整体移除，
-  // 会话列表直接平铺在主导航之下 —— 打开侧栏即见 «Today» 与其下会话（回到旧版形状）；
-  // 分组仍由 groupSessions 真实时间生成（Today / Yesterday / 7 天内 / 按月）。
   const [now, setNow] = useState(Date.now)
-  // v9.0：统一会话列表 —— 不再按模式过滤，chat/agent/auto 混排
   const groups = useMemo(() => groupSessions(sessions, now, t), [sessions, now, t])
-  // v1.54.0（用户规格）：参考图是「Recents」一段平铺 —— 分组顺序保留，分组标题
-  // 合并为一个 Recents 头（ChatGPT 侧栏同款），不再逐组插日期标题。
   const recentSessions = useMemo(() => groups.flatMap((group) => group.sessions), [groups])
   const [deleting, setDeleting] = useState<SessionSummary | null>(null)
   const [deletePending, setDeletePending] = useState(false)
-  // 批量选择模式：勾选 → 全选 → 批量删除（2026 批量管理）
   const [selecting, setSelecting] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [bulkPending, setBulkPending] = useState(false)

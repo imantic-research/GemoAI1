@@ -63,16 +63,11 @@ import {
 
 import { Diamond } from '@/components/ui/diamond.js'
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
-// v1.48.4（用户命令 «تراه سيئه ما تشتغل و زيل كوده من نضام رجع قدليم تصميم و لكن حسن
-// اكثر»）：MetalForge LED 胶囊已整个从系统移除（组件与样式文件一并删除）——生成指示器
-// 回到 Gemo 本体设计：SquaresLoader 九宫格 + ShineText 流光标题；保留的增强是
-// Gemo 式的：入场淡入上浮 + 暗色主题下流光带一点 Accent 色温（见 module.css .header/.shine）。
 import { ShineText } from '@/components/ui/ShineText.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
 import { Markdown } from '../../markdown/Markdown.js'
 import { useSmoothStream } from '../../messages/useSmoothStream.js'
 import { toggleSearchPanel, useSearchPanel } from '../../search/searchPanelState.js'
-// v1.48.7：研究行点击打开唯一的 Qwen 风格搜索结果面板 —— 旧 ResearchPanel 已退役
 import { SiteThumbnails } from '../../search/SiteLogo.js'
 import { copyText } from '../../../utils/clipboard.js'
 import { showToast } from '../../base/toastState.js'
@@ -94,7 +89,6 @@ const DONE_VISIBLE_ROWS = 8
 
 type Translate = ReturnType<typeof useTranslate>
 
-// ---------- أيقونات العمليات (Part 4: أيقونة ملموسة لكل عملية) ----------
 
 const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
   thinking: SparklesIcon,
@@ -131,7 +125,6 @@ const OpIcon = ({ icon, className }: { icon: ActivityIcon; className?: string })
   return <Component className={className} />
 }
 
-// ---------- أدوات عرض صغيرة ----------
 
 /** interpolate('Created {file}', {file:'index.html'}) — بلا أي HTML */
 const interpolate = (template: string, params?: Record<string, string>): string =>
@@ -160,7 +153,6 @@ const useNowTick = (active: boolean): number => {
   return now
 }
 
-// ---------- شارات الحالة (Part 3/4) ----------
 
 /** checkmark مرسوم: مسار SVG يُرسم مرة واحدة عند الإنجاز — لا حركة مستمرة */
 const CheckDraw = () => (
@@ -205,7 +197,6 @@ const StatusBadge = ({
   </span>
 )
 
-// ---------- تفاصيل قابلة للفتح (Part 10: تفكيك تدريجي — بلا وسيطات خام افتراضياً) ----------
 
 const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) => {
   const t = useTranslate()
@@ -253,7 +244,6 @@ const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) =
   )
 }
 
-// ---------- الصف الأساسي (الحالة + التسمية + المدة + تفاصيل) ----------
 
 const ActivityRow = ({
   item,
@@ -327,7 +317,6 @@ const ActivityRow = ({
   )
 }
 
-// ---------- مجموعة ملفات (Part 6/7): «Updated 5 files» + قائمة قابلة للفتح ----------
 
 const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const t = useTranslate()
@@ -369,7 +358,6 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   )
 }
 
-// ---------- الصفوف الغنية (وظائف حقيقية محفوظة — تفاعل البحث/الصفحات/الخطة) ----------
 
 /** رابط صفحة: فشل = رمادي + tooltip؛ نجاح = رابط حقيقي */
 const PageLink = ({
@@ -437,13 +425,11 @@ const ThinkingRow = ({
       if (block.startedAt === undefined) {
         return total
       }
-      // v1.49.0: now الحي يُغذّي المدة أثناء العمل (بدل تجمّد العداد حتى النهاية)
       return total + Math.max(0, (block.endedAt ?? now) - block.startedAt)
     }, 0) / 1000
   )
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
   const smooth = useSmoothStream(rawContent, active)
-  // v1.50.0: الطور المعروض — تفكير حيّ / توليد (التفكير انتهى والبث مستمر)
   const generatingPhase = carryPhase && !active && streaming
   const phaseLabel = generatingPhase ? t('actGeneratingResponse') : t('messageThinking')
   const phaseKey = generatingPhase ? 'generating' : 'thinking'
@@ -714,8 +700,6 @@ const ResearchRow = ({
     }
   })()
   const title = `${t('researchCardTitle')} — ${phaseLabel}`
-  // v1.48.7：来源图（被引排序）转成 Qwen 风格搜索结果面板的 Source —— 点行
-  // 即滑出唯一搜索结果面板，与普通联网搜索同一 UI（不再有第二块来源列表）。
   const researchSources = (block.sourceMap ?? []).map((entry, index) => ({
     url: entry.url,
     title: entry.title,
@@ -842,7 +826,6 @@ const PlanRow = ({ item, streaming }: { item: ActivityItem; streaming: boolean }
   )
 }
 
-// ---------- صف الأداة الغني: وكلاء فرعيون حيّون + إلغاء (وظائف محفوظة) ----------
 
 const SubagentRow = ({
   item,
@@ -936,7 +919,6 @@ const SubagentRow = ({
   )
 }
 
-// ---------- صف الموافقة المضمّن (v1.22.0) ----------
 
 /**
  * v1.22.0（生产实测死锁修复）：旧实现里「Waiting for your approval」只有一个铃铛
@@ -990,7 +972,6 @@ const InlineApproval = ({ sessionId }: { sessionId?: string }) => {
   )
 }
 
-// ---------- المكوّن الرئيسي ----------
 
 export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   steps,
@@ -1030,14 +1011,10 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   const isPassThrough = (step: Step) =>
     step.type === 'plugin_auth' ||
     (step.type === 'plan' && step.block.state === 'draft') ||
-    // v1.45.0（ChatGPT Images 体验）：图片块全部走 pass-through —— ImageCard 自己
-    // 承担 queued / generating / completed / failed / cancelled 全套状态（占位画布
-    // 是唯一指示器），时间线不再重复画「Creating image」活动行。
     step.type === 'image'
 
   const passThroughSteps = steps.filter(isPassThrough)
 
-  // ---------- وضع «كلام فقط»: سطر الحالة + ملخص العدّادات الحقيقية ----------
   if (speechMode) {
     const counters = speechCountersOf(steps)
     const lines: string[] = []
@@ -1067,13 +1044,8 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
     )
   }
 
-  // ---------- الرأس: العملية الحية أو «Generating response…» (Part 3/8) ----------
   const active = model.active
   const headerLabel = active ? labelOf(active, t) : streaming ? liveTitle : undefined
-  // v1.57.0（用户命令 «وقف بقي طول و بعدين فرد وقت ضهرت ورا بعض» — 活性计数）：
-  // 无活跃操作时的静默窗口也要诚实可感 —— 计时起点 = 最后一个真实事件的时刻
-  // （不是伪造进度，是真实的「距上一步已过 Ns」）。旧实现静默窗口头部只有静态
-  // 文案、无计时 —— 用户分不清「在工作」和「挂死了」（18s 冻结就是这类）。
   const lastEventAt = useMemo(() => {
     let latest = 0
     for (const item of model.items) {
@@ -1091,20 +1063,11 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
     return latest > 0 ? latest : undefined
   }, [model.items])
   const headerSince = active?.startedAt ?? (streaming ? lastEventAt : undefined)
-  // v1.45.0（用户规格 7 «لا تستخدم مؤشر الكتابة العادي أثناء توليد الصورة»）：
-  // 本轮唯一活动 = 进行中的图片块 → 头部 SquaresLoader/标题整体隐藏，
-  // 占位画布（ImageCard）是唯一指示器 —— ChatGPT Images 同款静默。
   const imageOnlyInFlight =
     streaming &&
     steps.length === 1 &&
     steps[0].type === 'image' &&
     !steps[0].block.image.url
-  // v1.50.0（دمج الصفّين — لقطة المستخدم: «Generating response…» فوق «Thinking»):
-  // الجذر: deriveActivityTimeline يستثني thinking من الحقل active → الرأس يسقط
-  // دائمًا على التسمية العامة «Generating response…» بينما ThinkingRow حيّ تحته —
-  // صفا حالة مكدسان. الآن: التسمية العامة تُبتلع نهائيًا حين يوجد سطر تفكير،
-  // وسطر التفكير نفسه يحمل الطور (Thinking ↔ Generating response… بانتقال
-  // متبادل ناعم) ويبقى قابلًا للنقر في الطورين (فتح محتوى التفكير متسقًا).
   const lastThinkingItemId = [...model.items].reverse().find((item) => item.operation === 'thinking')?.id
   const thinkingCarriesPhase =
     !active && streaming && !imageOnlyInFlight && headerLabel === t('actGeneratingResponse') && lastThinkingItemId !== undefined
@@ -1113,12 +1076,7 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
       ? formatActivityDuration(headerSince, now)
       : undefined
 
-  // ---------- صفوف الخط الزمني بترتيبها الزمني الحقيقي ----------
   const rows = model.items.map((item) => {
-    // v1.58.0（لقطة الإنتاج «Recovering from an error … delivery rescue» صفوف ميكانيكية
-    // تتراكم في الشات）: صفوف الاسترجاع تظهر **فقط أثناء نشاطها الحيّ** — عند
-    // الاستقرار (done/failed) تختفي من الخط تمامًا؛ هي آليات محرك لا خطوات عمل،
-    // وسبب الفشل يظهر أصلاً في حالة الرسالة. مثلها كوصف الإنجليزية الخام يُخفى.
     if (item.operation === 'recovery' && item.status !== 'active') {
       return null
     }
@@ -1133,7 +1091,6 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
             reason={thinkingReason}
             messageId={messageId}
             now={now}
-            // v1.50.0: آخر سطر تفكير يحمل طور الحالة العام («Generating response…»)
             carryPhase={thinkingCarriesPhase && item.id === lastThinkingItemId}
           />
         ) : null
@@ -1142,11 +1099,6 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
           <NarrationRow key={item.id} step={step} streaming={streaming} messageId={messageId} />
         ) : null
       case 'web.search':
-        // v1.22.0（生产实测修复）：agent_tool 的 web_search / read_link 步骤卡
-        // （客户端函数工具，与 server_tool 块不同）此前映射到 web.search / web.read
-        // 后被专用行组件以「step.type 不匹配」返回 null —— 整条时间线空掉
-        // （搜索完成 4 步却一行不显示）。现在：server_tool 步骤走专用行，
-        // agent_tool 步骤回退通用行（同一诚实标签，不丢任何真实步骤）。
         return step?.type === 'search' ? (
           <SearchRow key={item.id} item={item} messageId={messageId} />
         ) : (
@@ -1166,8 +1118,6 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
       case 'subagent.delegate':
         return <SubagentRow key={item.id} item={item} streaming={streaming} now={now} />
       case 'image.generate':
-        // v1.45.0：图片行整体退役 —— 占位画布（ImageCard pass-through）是唯一指示器，
-        // 「لا تستخدم مؤشر الكتابة العادي أثناء توليد الصورة」；无对应块时兜底通用行。
         return step?.type === 'image' ? null : (
           <ActivityRow key={item.id} item={item} now={now} rail={variant === 'agent'} />
         )
@@ -1180,11 +1130,7 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
     }
   }).filter((row) => row !== null)
 
-  // ---------- الطي الصادق بعد الانتهاء (الرأس خارج الطي، وسطة، آخر الصفوف) ----------
   const foldedCount = rows.length - DONE_VISIBLE_ROWS
-  // v1.58.0: ملخص الإنجاز «Completed · N actions · Xs» أُزيل من الجذور — صف ميكانيكي
-  // محاط بالدائرة الحمراء في لقطة المستخدم؛ العمل الحقيقي يظهر في صفوف الخط
-  // وبطاقات التسليم نفسها (لا عدّادات مكرّرة بعد الختام).
   const visible =
     streaming || foldedCount <= 0 || showAll
       ? rows
@@ -1217,7 +1163,6 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   )
 })
 
-// ---------- مساعدات ختامية ----------
 
 /** وسطة الطي: «Show N earlier steps» */
 const FoldRow = ({ count, onShow }: { count: number; onShow: () => void }) => {

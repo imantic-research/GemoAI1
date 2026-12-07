@@ -85,7 +85,6 @@ const loadPersisted = (): Record<string, WorkspaceSnapshot> => {
 
 const persist = (bySession: Record<string, WorkspaceSnapshot>) => {
   try {
-    // سقف: 8 جلسات أحدث فقط
     const entries = Object.values(bySession).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8)
     const trimmed: Record<string, WorkspaceSnapshot> = {}
     for (const entry of entries) trimmed[entry.sessionId] = entry

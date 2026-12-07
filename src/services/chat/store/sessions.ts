@@ -7,9 +7,7 @@ import { forgetInteractiveCardsForMessages } from '../interactive.js'
 import { hasResumableCheckpoint } from '../../agent/checkpoints.js'
 import { maybeAutoResume } from './autoResume.js'
 import { clearAgentSession } from '../../agent/runtime.js'
-// v1.18.2（Phase 5）：会话删除时同步释放其工具发现态（不再依赖 LRU 兑底）
 import { clearToolDiscoverySession } from '../../agent/toolDiscovery.js'
-// v1.22.0 Queued Sends：会话删除时清掉排队态（不发不残留）
 import { discardQueuedSend } from './sendQueue.js'
 import { clearSessionTrackedFiles } from '../../agent/fileTracker.js'
 import { clearProjectContext } from '../../agent/projectContext.js'
@@ -119,7 +117,6 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
         throw new Error(`Session ${id} is missing from local storage`)
       }
       const settled = settleInterrupted(normalizeSession(stored))
-      // 读取期间可能已在列表重命名，保留最新元数据，不能让旧读取覆盖它。
       const session = sameSummary(settled, summary) ? settled : { ...settled, ...summary }
       touchSession(id)
       set((state) => ({ sessionCache: { ...state.sessionCache, [id]: session } }))
@@ -127,8 +124,6 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
         persist(id)
       }
       trimSessionCache()
-      // v1.9.0：打开「曾在工作中被打断」的会话 → 引擎自动续跑（检查点恢复 /
-      // 前缀续写），替代原来的「Network Error / 已停止」死路。见 autoResume.ts。
       maybeAutoResume(id)
     } catch (error) {
       if (epoch === historyEpoch && sessionLoads.get(id) === load) {
@@ -156,7 +151,6 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     for (const controller of Object.values(get().streaming)) {
       controller.abort()
     }
-    // 已开始的单条删除先同步到内存，避免本次替换失败后列表残留已被删除的记录。
     await Promise.all(deletionTasks)
     bumpHistoryEpoch()
     resetInitTask()
@@ -189,7 +183,6 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     set({ importingHistory: false })
     retrySaveSessions()
     const { activeId, ready } = get()
-    // 替换失败时恢复被取消的详情读取，原有记录继续可用。
     if (activeId !== null) {
       void ensureSessionLoaded(activeId)
     } else if (!ready) {
@@ -202,7 +195,6 @@ export const newChat = () => {
     set({ activeId: null })
     trimSessionCache()
   }
-  // 统一空间：新建会话回到聊天页
   backToChat()
 }
 
@@ -212,7 +204,6 @@ export const selectSession = (id: string) => {
     set({ activeId: id })
     void ensureSessionLoaded(id)
     trimSessionCache()
-    // 选中会话回到聊天页（从 Plugins / My Gemo / 3D Work 返回）
     backToChat()
   }
 }
@@ -274,7 +265,6 @@ const removeSessionData = async (id: string): Promise<boolean> => {
   deletingSessions.add(id)
   try {
     getStreamController(id)?.abort()
-    // 等本会话的流收尾，避免删除之后又被收尾保存写回来。
     await waitForIdle(id)
     if (epoch !== historyEpoch) {
       return false
@@ -289,20 +279,13 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     pendingFiles.delete(id)
     clearDraft(id)
     clearProjectContext(id)
-    // v1.14.0：ZIP 导入记录随会话删除释放（重发同 id 附件时重新导入而非跳过）
     forgetZipImports(id)
-    // v1.14.0 根修（审查发现）：会话的 OPFS 工作区目录随会话一起真删 ——
-    // 旧实现只删 IndexedDB 记录，write_file / ZIP 导入的文件（现在可达 256MB 预算）
-    // 永久滞留为孤儿目录。尽力而为：不阻塞会话删除主流程。
     void deleteWorkspaceSession(id)
-    // v1.1.0 内存生命周期修复：删除会话同时释放其运行时 / 文件追踪 / 交互卡状态
-    //（旧实现三处都只增不减 —— 每个碰过的会话永久残留）。交互卡按消息 id 精确丢弃。
     const sessionRecord = getSession(id)
     if (sessionRecord) {
       forgetInteractiveCardsForMessages(sessionRecord.messages.map((message) => message.id))
     }
     clearAgentSession(id)
-    // v1.18.2（Phase 5）：本会话的晋升 / 已用发现态一并释放（旧实现只在全局 Set 时代无此概念）
     clearToolDiscoverySession(id)
     clearSessionTrackedFiles(id)
     set((state) => ({
@@ -324,7 +307,6 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     return false
   } finally {
     deletingSessions.delete(id)
-    // 删除失败时保留会话，并保存停止生成后的最新状态。
     if (getSession(id)) {
       if (get().importingHistory) {
         unsavedSessions.add(id)
@@ -343,10 +325,6 @@ export const setSessionEngineMode = (sessionId: string, mode: 'chat' | 'agent' |
   if (deletingSessions.has(sessionId) || !getSession(sessionId)) {
     return
   }
-  // v1.0.7：Agent 开关 = 队长 Gemo 本人（带机组、能委派）；关 = 回 chat 并清掉会话人设。
-  // 旧实现只改 mode —— 会话 agentId 留空时引擎回退「工作区专家」，一旦在专家机组里选过
-  // 任何专家，之后所有 Agent 会话都被该专家人设劫持（专家提示词没有委派指令，
-  // delegate_task 从此不被调用 —— 用户反馈「Leader Agent 消失了」的根源）。
   updateSession(sessionId, (session) => {
     if (session.mode === mode) {
       return session

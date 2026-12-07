@@ -9,9 +9,6 @@ import { useIsMobile } from '../../app/viewport.js'
 import { closeFilesPanel, useFilesPanel } from './filesPanelState.js'
 import { revisionCount, useFileTracker, type TrackedFile } from '../../services/agent/fileTracker.js'
 import { mergeWorkspaceListing } from '../../services/agent/fileTracker.js'
-// v1.1.0 修复：改用嵌套层（与 write_file / edit_file / read_project_file 同一真源）。
-// 旧扁平 list 不递归且 read 只认扁平名：嵌套路径写入的文件在 Files 面板要么
-// 从列表里缺席，要么点击/下载读回 null（磁盘上明明存在）。
 import { listWorkspaceTree, readWorkspaceEntry } from '../../services/agent/workspaceFsTools.js'
 import { useChatStore } from '../../services/chat/store/index.js'
 import { openFileView } from './filePreviewState.js'
@@ -94,11 +91,6 @@ const FileRow = memo(function FileRow({ file, sessionId }: FileRowProps) {
       size: file.size ?? text.length,
       text,
       language: file.language || ext,
-      // v1.22.0：稳定入口（去掉每次写入都变的 file.at）—— 同一文件 = 同一画布
-      // 实例；智能体后续写入以 `tracker-${sessionId}/${name}` 实时推版本进来
-      // （syncArtifactFileVersion），画布不再是打开时刻的冻结快照。
-      // v1.58.0：分隔符从 `-` 改为 `/` —— 画布标题按 basename 取真实文件名，
-      // 不再把 sessionId 拼进显示名。
       entry: `tracker-${sessionId}/${file.name}`,
     })
   }
@@ -184,15 +176,10 @@ export const FilesPanel = () => {
   )
   const sessionId = panelSessionId
 
-  // 打开 / 追踪变化时与 OPFS 真实列表合并（刷新后内存事件丢失，磁盘仍在 —— 以磁盘校准）
-  // v1.1.0：嵌套层递归清单（含子目录）—— 旧扁平清单非递归，嵌套文件缺席合并后
-  // 被 fileTracker 误标 deleted（面板一打开就“删掉”真实存在的文件）。
   useEffect(() => {
     if (!sessionId) {
       return
     }
-    // v1.6.0：过期守卫 —— 慢 OPFS 读返回时面板可能已切到另一会话，
-    // 旧实现无条件合并（会话 A 的清单写进会话 B 的视图）。
     let cancelled = false
     void listWorkspaceTree(sessionId).then((entries) => {
       if (cancelled) {
@@ -211,7 +198,6 @@ export const FilesPanel = () => {
   const active = useMemo(() => tracked.filter((file) => file.op !== 'deleted'), [tracked])
   const totalBytes = active.reduce((sum, file) => sum + (file.size ?? 0), 0)
   const isWebProject = active.some((file) => /\.html?$/i.test(file.name))
-  // v1.53.0 Living document: ملف كُتب أكثر من مرة = مستند حيّ يتطور بين الجولات
   const livingDocCount = active.filter((file) => revisionCount(file) > 1).length
 
   if (!sessionId) {

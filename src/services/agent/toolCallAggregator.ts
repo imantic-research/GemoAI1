@@ -37,7 +37,6 @@ export const applyToolCallDelta = (
   state: AggregationState,
   delta: ToolCallDelta
 ): void => {
-  // 1. 定位槽位
   let slot: number | undefined
   if (typeof delta.index === 'number' && Number.isFinite(delta.index)) {
     slot = delta.index
@@ -60,7 +59,6 @@ export const applyToolCallDelta = (
   }
   if (slot === undefined) {
     if (!delta.id && !delta.function?.name && state.slots.size > 0) {
-      // 纯 arguments 续帧：归属最近创建的槽位
       slot = state.order[state.order.length - 1]
     } else {
       const maxKey = state.slots.size > 0 ? Math.max(...state.slots.keys()) : -1

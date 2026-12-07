@@ -21,7 +21,6 @@ export const monthKey = (value: string | number | Date): string | null => {
   return date ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}` : null
 }
 
-// ---------- 行级 LCS diff（单一权威实现） ----------
 
 export type DiffLine = { kind: 'same' | 'add' | 'del'; text: string }
 
@@ -41,14 +40,12 @@ export const diffLines = (before: string, after: string): DiffLine[] => {
       ...b.map((text) => ({ kind: 'add' as const, text })),
     ]
   }
-  // LCS 表（尺寸已封顶）
   const table: number[][] = Array.from({ length: a.length + 1 }, () => Array.from({ length: b.length + 1 }, () => 0))
   for (let i = a.length - 1; i >= 0; i -= 1) {
     for (let j = b.length - 1; j >= 0; j -= 1) {
       table[i]![j] = a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!)
     }
   }
-  // 回溯出操作序列：'=' 公共 / '-' 删除 / '+' 插入
   const result: DiffLine[] = []
   let i = 0
   let j = 0

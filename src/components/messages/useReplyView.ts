@@ -19,7 +19,6 @@ export const useReplyView = (message: AssistantMessage, streaming: boolean) => {
   const view = useMemo(() => buildReplyView(message, streaming), [message, streaming])
   const [sources, setSources] = useState(view.sources)
 
-  // 仅来源编号、顺序或元数据变化时更新状态，普通文本增量沿用已有数组。
   if (
     sources !== view.sources &&
     (sources.length !== view.sources.length ||

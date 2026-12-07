@@ -6,7 +6,6 @@
 
 export type ChatModel = string
 
-// ---------- 响应：内容块 ----------
 
 /** 正文引用：服务端把模型的引用标记还原为来源，挂在对应文本块上 */
 export type TextCitation = {
@@ -121,7 +120,6 @@ export type ServerToolBlock =
 /** 用于识别客户端工具调用的内容块类型 */
 export type ToolUseBlock = { type: 'tool_use'; id: string; name: string; input: unknown }
 
-// ---------- 请求 ----------
 
 export type TextBlockParam = { type: 'text'; text: string }
 
@@ -182,7 +180,6 @@ export type CreateMessageRequest = {
   title?: { enabled: boolean }
 }
 
-// ---------- 响应：流式事件 ----------
 
 export type StopReason = 'end_turn' | 'max_tokens' | 'tool_use' | 'refusal'
 

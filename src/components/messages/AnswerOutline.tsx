@@ -41,9 +41,6 @@ export const AnswerOutline = memo(function AnswerOutline({
     if (!root) {
       return
     }
-    // v1.1.0：提交帧后再收集标题 —— 流式收尾时平滑渲染器还没把最终全文 snap 进
-    // DOM（兄弟组件的 effect 顺序更晚），直接 query 会漏掉末尾标题（大纲缺章 /
-    // <4 条时整块不出现且不再重算）。双 rAF：等布局与平滑渲染的 snap 全部落定。
     let cancelled = false
     const frame = requestAnimationFrame(() => {
       requestAnimationFrame(() => {

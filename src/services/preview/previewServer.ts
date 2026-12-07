@@ -66,7 +66,6 @@ export const ensurePreviewServer = async (): Promise<ServiceWorkerRegistration |
           scope: SW_SCOPE,
           updateViaCache: 'none',
         }))
-      // انتظار العامل النشط (أول تشغيل: install → activate)
       if (registration.active && registration.active.state === 'activated') {
         await navigator.serviceWorker.ready
         return registration
@@ -83,7 +82,6 @@ export const ensurePreviewServer = async (): Promise<ServiceWorkerRegistration |
               resolve()
             }
           })
-          // مهلة حماية (ثانيتان) — فشل التنشيط لا يعلّق الواجهة
           setTimeout(resolve, 2000)
         })
       }
@@ -111,8 +109,6 @@ const pingServer = async (timeoutMs = 2500): Promise<boolean> => {
       navigator.serviceWorker.removeEventListener('message', onPong)
       resolve(false)
     }, timeoutMs)
-    // رد الـSW يصل صفحة العميل عبر navigator.serviceWorker 'message'
-    // (event.source في الـSW هو العميل نفسه) — لا قناة MessageChannel هنا.
     const onPong = (event: MessageEvent) => {
       const data = event.data as { source?: string; type?: string } | null
       if (data?.source === 'gemo-preview-server' && data.type === 'pong') {
@@ -164,7 +160,6 @@ export const publishPreviewProject = async (
   if (!projectId) {
     return { ok: false, error: 'empty project id' }
   }
-  // تطبيع المسارات + كشف مدخل HTML (نفس أسبقية محرك srcdoc)
   const normalized: { path: string; content: string; contentType: string }[] = []
   for (const file of files) {
     const path = normalizePreviewPath(file.name)
@@ -195,7 +190,6 @@ export const publishPreviewProject = async (
     const version = await new Promise<number>((resolve, reject) => {
       const tx = db.transaction([STORE_FILES, STORE_META], 'readwrite')
       const filesStore = tx.objectStore(STORE_FILES)
-      // حذف ملفات المشروع القديمة أولاً (الملفات المحذوفة من المشروع تختفي فعلاً)
       const range = IDBKeyRange.bound(`${projectId}${FILE_KEY_SEP}`, `${projectId}${FILE_KEY_SEP}\uffff`)
       filesStore.delete(range)
       for (const file of normalized) {
@@ -242,7 +236,6 @@ export const upsertPreviewFile = async (
       previous.onsuccess = () => {
         const meta = previous.result as PreviewMeta | undefined
         if (!meta) {
-          // مشروع غير منشور — لا تحديث صامت؛ المتصل يرى ok:false (version 0)
           return
         }
         tx.objectStore(STORE_FILES).put(
@@ -312,7 +305,6 @@ export const initPreviewServer = async (): Promise<boolean> => {
     serverReady = false
     return false
   }
-  // العامل الخدمي الجديد يصبح controller بعد claim — انتظار قصير ثم ping
   await new Promise((resolve) => setTimeout(resolve, 120))
   serverReady = await pingServer()
   return serverReady

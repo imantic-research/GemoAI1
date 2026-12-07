@@ -34,7 +34,6 @@ type PluginToolDef = {
   run: (input: Record<string, unknown>, context: PluginToolContext) => Promise<ToolExecuteResult>
 }
 
-// ---------- 凭据（Authentication Handler） ----------
 
 /** 本机保存的连接令牌（PAT）；无连接返回 null */
 const localToken = (app: ConnectionApp): string | null => {
@@ -45,9 +44,6 @@ const localToken = (app: ConnectionApp): string | null => {
 /** 本地插件服务器（backend/plugin_server.py）的 OAuth 令牌代理：优先本机 PAT，其次服务器 */
 const PLUGIN_SERVER = 'http://127.0.0.1:8765'
 
-// v1.6.0（L5）：健康探测缓存 —— 旧实现每个未认证插件调用都发一次 900ms 超时的
-// /health 探测（同一轮多个插件工具 = 重复等待）。60s TTL：失败快速可重试，
-// 成功则在窗口内零延迟。
 let proxyAvailableCache: { value: boolean; at: number } | null = null
 const PROXY_PROBE_TTL_MS = 60_000
 
@@ -85,8 +81,6 @@ const proxyJson = async (
   const envelope = (await response.json().catch(() => null)) as
     | { status?: number; json?: unknown; text?: unknown }
     | null
-  // v1.6.0（根修 M3 收尾）：代理对非 JSON 目标（text/plain 等）在后端 envelope.text
-  // 里回传原文 —— 旧实现只取 .json（null），Drive 文本文件经代理路径同样误报「二进制」。
   const inner =
     envelope?.json ??
     (typeof envelope?.text === 'string' && envelope.text.length > 0 ? envelope.text : null)
@@ -105,9 +99,6 @@ const requestJson = async (
   signal.addEventListener('abort', onAbort, { once: true })
   try {
     const response = await fetch(url, { ...init, signal: controller.signal, mode: 'cors' })
-    // v1.6.0（根修 M3）：text/plain 回落 —— Drive ?alt=media 对普通文本文件返回
-    // text/plain，旧实现 response.json() 解析失败落 null → 上层误报「二进制文件」。
-    // 现在先读文本再尝试 JSON 解析（失败时保留原文）。
     const raw = await response.text().catch(() => '')
     let json: unknown | null = null
     try {
@@ -122,7 +113,6 @@ const requestJson = async (
   }
 }
 
-// ---------- 错误与授权请求（Error Handling） ----------
 
 const APP_LABEL: Record<ConnectionApp, string> = {
   gmail: 'Gmail',
@@ -175,7 +165,6 @@ const networkError = (app: ConnectionApp): ToolExecuteResult => ({
 
 const asText = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-// ---------- Connector Adapters（真实 API 调用） ----------
 
 /** 带凭据的 JSON 请求：本机 PAT 直连；无 PAT 但本地服务器在线时走代理 */
 const callWithAuth = async (
@@ -283,11 +272,6 @@ const githubReadFile = async (
   }
 }
 
-// ---------- v1.18.4.1 (GitHub root-cause repair): الكتابة المُوثّقة ----------
-// الجذر المُثبت من الاختبار اليدوي: الموديل حاول إنشاء git tree عبر
-// api_request (لا يدعم أي ترويسة Authorization) → GitHub ردّ 401، ثم سقط
-// التعافي إلى أوامر Terminal اليدوية. المسار الصحيح: نفس اتصال GitHub
-// الموثّق (callWithAuth) — بلا نظام اعتماد ثانٍ وبلا مفاتيح في الكود.
 const githubWriteFile = async (
   input: Record<string, unknown>,
   context: PluginToolContext
@@ -305,8 +289,6 @@ const githubWriteFile = async (
       reason: 'aborted',
     }
   }
-  // sha الملف الحقيقي مطلوب للتحديث (GitHub Contents API)؛ الإنشاء الجديد بلا sha.
-  // جلب sha بطلب قراءة عبر نفس المسار الموثّق — لا مسار اعتماد موازٍ.
   let sha: string | undefined
   const existing = await callWithAuth('github', `https://api.github.com/repos/${repo}/contents/${encodeURI(path)}${branch ? `?ref=${encodeURIComponent(branch)}` : ''}`, {}, context.signal)
   if (existing && existing.status < 400) {
@@ -323,7 +305,6 @@ const githubWriteFile = async (
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         message,
-        // UTF-8 → base64 صحيح (بدون unescape المهجور): TextEncoder ثم ثنائي نصّي
         content: (() => {
           const bytes = new TextEncoder().encode(content)
           let binary = ''
@@ -400,7 +381,6 @@ const gdriveReadFile = async (
   if (!fileId) {
     return { ok: false, summary: 'Missing file id', output: 'Error: file_id is required.', reason: 'aborted' }
   }
-  // 纯文本直接取内容；Google Docs 导出为纯文本
   const direct = await callWithAuth(
     'gdrive',
     `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
@@ -906,18 +886,6 @@ export const PLUGIN_TOOLS: PluginToolDef[] = [
 
 const PLUGIN_TOOL_MAP = new Map(PLUGIN_TOOLS.map((tool) => [tool.name, tool]))
 
-// ---------- v1.24.0（PHASE 4 · 逐动作能力分级 —— 取代「插件一律 allow」的旧根因） ----------
-// 旧根因：stream.ts 曾对每个插件工具硬编码 { enabled:true, permission:'allow' }，
-// 导致 github_write_file（真实外仓提交）在 Standard 模式下静默执行，与内置工具
-// 的逐工具策略不对称。现在按动作后果显式分级（可测试的单一真源）：
-// - read            ：纯读（搜索 / 读取）—— Standard 下直接执行（与旧行为一致）；
-// - external_write  ：对外可见的写操作（提交到外部仓库）—— Standard 下必须审批；
-// - messaging_send  ：发送消息（外发可见）—— 审批；
-// - destructive     ：删除 / 不可逆 —— 审批；
-// - admin           ：账号级管理操作 —— 审批。
-// 统一权限阶梯仍在上层裁决：Read Only 阻断全部插件工具（不在 READONLY_TOOLS），
-// Full Access 自动放行 ask（deny 永远仍被拒绝）。断开 / 停用的连接 → enabled=false
-// （权限层如实阻断，而不是注定失败的 HTTP 调用）。
 export type PluginToolCapability = 'read' | 'external_write' | 'messaging_send' | 'destructive' | 'admin'
 
 export const PLUGIN_TOOL_CAPABILITY: Record<PluginToolName, PluginToolCapability> = {

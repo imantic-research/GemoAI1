@@ -25,16 +25,13 @@ const SECOND = 1000
 /** 解析 Retry-After 头：秒数或 HTTP 日期 */
 /** 从 ApiError 里识别限流信息（各 provider 的元数据格式尽量覆盖） */
 export const readRateLimitInfo = (error: ApiError): RateLimitInfo => {
-  // 优先使用 ApiError 上已规范化的 retryAfterMs（来自 HTTP 头 / JSON 体 / 文本）
   if (typeof error.retryAfterMs === 'number' && error.retryAfterMs >= 0) {
     return { retryAfterMs: error.retryAfterMs }
   }
   const message = error.message ?? ''
-  // Intern AI / OpenAI 风格：error.code === 'quota_exceeded' 表示配额耗尽（不可恢复）
   if (/quota[_ ]?exceeded/i.test(message) && !/rate/i.test(message)) {
     return { meta: { quotaExceeded: true } }
   }
-  // DeepSeek / OpenAI 文案里的秒数（"retry after 12 seconds"）
   const secondsMatch = /retry[^.\d]{0,24}(\d{1,4})\s*(s|sec|second)/i.exec(message)
   if (secondsMatch) {
     return { retryAfterMs: Number(secondsMatch[1]) * SECOND }
@@ -44,8 +41,6 @@ export const readRateLimitInfo = (error: ApiError): RateLimitInfo => {
 
 /** 是否为可通过等待恢复的限流 / 繁忙错误（不含配额耗尽） */
 export const isRecoverableRateLimit = (error: unknown): boolean => {
-  // v1.6.0 (根修 «Too many requests»): provider/Cloudflare 有时返回纯文本 429 或
-  // 消息里含 "too many requests" 而非结构化 ApiError —— 也应视为可恢复限流。
   const message = (error as { message?: string } | null)?.message ?? ''
   if (/too many requests|rate.?limit|429/i.test(message) && !/quota[_ ]?exceeded/i.test(message)) {
     return true
@@ -70,7 +65,6 @@ export const computeBackoff = (attempt: number, retryAfterMs?: number): number =
   if (retryAfterMs === undefined) {
     return computed
   }
-  // Retry-After 优先，但也封顶（防止服务端给出一小时）
   return Math.min(Math.max(retryAfterMs, computed), Math.max(backoffMaxMs, 30 * SECOND))
 }
 
@@ -91,7 +85,6 @@ export const waitWithAbort = async (ms: number, signal: AbortSignal): Promise<bo
   return !signal.aborted
 }
 
-// ---------- v9.7.5 断网重连（Network Error 自动恢复） ----------
 
 /**
  * 是否为可通过重连恢复的网络层错误（v9.7.5）：

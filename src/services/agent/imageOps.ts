@@ -40,12 +40,8 @@ export const loadImageFromUrl = (url: string, signal?: AbortSignal): Promise<Loa
     }
     const image = new Image()
     image.crossOrigin = 'anonymous'
-    // v1.1.0 修复：取消即时生效 —— 旧实现只在 load 完成后才检查 signal.aborted，
-    // 没有监听 abort 事件：中止后挂起的 URL 要等浏览器加载（可能永远）才落定，
-    // 取消的任务形同未取消。abort 即刻断开加载并拒绝。
     const onAbort = () => {
       cleanup()
-      // 断开正在进行的网络加载（src='' 触发资源释放）
       image.src = ''
       reject(new Error('aborted'))
     }
@@ -81,7 +77,6 @@ export const loadImageFromUrl = (url: string, signal?: AbortSignal): Promise<Loa
     image.src = url
   })
 
-// ---------- 会话图像注册表（"latest" / 序号 引用） ----------
 
 /** v1.0.7：生成历史同时落 localStorage（仅远程 URL —— data URL 体积大，防配额爆）
  *  跨会话可复用：刷新 / 重开后 image_* 工具仍可用 "latest" / 序号 引用最近产物。 */
@@ -114,7 +109,6 @@ const writePersistedHistory = (items: GeneratedImageRecord[]) => {
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, HISTORY_PERSISTED)))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -162,7 +156,6 @@ export const resolveImageSource = async (
   return { image: await loadImageFromUrl(raw, signal), url: raw }
 }
 
-// ---------- 变换 ----------
 
 export type ImageOps = {
   resize?: { width?: number; height?: number; fit?: 'cover' | 'contain' | 'stretch' }
@@ -204,7 +197,6 @@ export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElem
   let width = image.width
   let height = image.height
 
-  // 1. 裁切（先于其他变换）
   if (ops.crop) {
     const cx = clamp(Math.round(ops.crop.x), 0, Math.max(0, width - 1))
     const cy = clamp(Math.round(ops.crop.y), 0, Math.max(0, height - 1))
@@ -217,7 +209,6 @@ export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElem
     height = ch
   }
 
-  // 2. 旋转（90 的倍数做精确旋转；其他角度扩展画布）
   if (ops.rotate) {
     const deg = ((ops.rotate % 360) + 360) % 360
     if (deg !== 0) {
@@ -233,7 +224,6 @@ export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElem
     }
   }
 
-  // 3. 缩放
   if (ops.resize && (ops.resize.width || ops.resize.height)) {
     const targetW = Math.round(clamp(ops.resize.width || (ops.resize.height! * width) / height, 1, 4096))
     const targetH = Math.round(clamp(ops.resize.height || (ops.resize.width! * height) / width, 1, 4096))
@@ -268,7 +258,6 @@ export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElem
     height = finalH
   }
 
-  // 4. 镜像
   if (ops.flipH || ops.flipV) {
     const flipped = canvasOf(width, height)
     const ctx = flipped.getContext('2d', { willReadFrequently: true })!
@@ -278,7 +267,6 @@ export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElem
     working = flipped
   }
 
-  // 5. 滤镜（CSS filter —— 浏览器原生像素处理）
   if (ops.filters) {
     const filter = filterString(ops.filters)
     if (filter) {
@@ -293,7 +281,6 @@ export const applyImageOps = (image: LoadedImage, ops: ImageOps): HTMLCanvasElem
   return working
 }
 
-// ---------- 分析 ----------
 
 export type ImageAnalysis = {
   width: number
@@ -320,7 +307,6 @@ export const analyzeImage = (image: LoadedImage): ImageAnalysis => {
       transparent += 1
       continue
     }
-    // 4-bit/通道 桶（16³ = 4096 桶，够分辨主色）
     const r = data[i]!
     const g = data[i + 1]!
     const b = data[i + 2]!
@@ -354,7 +340,6 @@ export const analyzeImage = (image: LoadedImage): ImageAnalysis => {
   }
 }
 
-// ---------- 放大（高质量多级重采样） ----------
 
 /** 高质量放大：逐级 ×2 重采样（最后一级到目标尺寸），平滑质量 high。
  *  如实描述：这是重采样放大，不是 AI 超分辨率 —— 不补造假细节。 */
@@ -383,7 +368,6 @@ export const upscaleImage = (image: LoadedImage, factor: number): HTMLCanvasElem
   return final
 }
 
-// ---------- 变体（确定性参数抖动 → 真实新图） ----------
 
 const hashString = (text: string): number => {
   let hash = 2166136261
@@ -418,7 +402,6 @@ export const varyImage = (image: LoadedImage, seed: string): HTMLCanvasElement =
   })
 }
 
-// ---------- 导出 ----------
 
 export type ImageExportFormat = 'png' | 'jpeg' | 'webp'
 
@@ -430,7 +413,6 @@ export const canvasToDataUrl = (
   const mime = `image/${format}`
   const url = canvas.toDataURL(mime, quality)
   if (!url.startsWith(`data:${mime}`)) {
-    // 格式不支持时浏览器回落 PNG —— 如实返回（不做假声明）
     return canvas.toDataURL('image/png')
   }
   return url
