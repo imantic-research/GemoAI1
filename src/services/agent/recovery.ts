@@ -23,12 +23,21 @@ export type RateLimitInfo = {
 const SECOND = 1000
 
 /** 解析 Retry-After 头：秒数或 HTTP 日期 */
-/** 从 ApiError 里识别限流信息（各 provider 的元数据格式尽量覆盖） */
-export const readRateLimitInfo = (error: ApiError): RateLimitInfo => {
-  if (typeof error.retryAfterMs === 'number' && error.retryAfterMs >= 0) {
-    return { retryAfterMs: error.retryAfterMs }
+/** Read rate-limit info from any error shape (provider metadata best effort).
+ *  v0.6.0 (Issue 4 root fix): signature widened from ApiError to unknown
+ *  (structural read) - provider proxies / gateways / stream wrappers sometimes
+ *  throw a plain Error (message "Too many requests. Please try again later.")
+ *  with no ApiError wrapper; those were judged recoverable by
+ *  isRecoverableRateLimit but could not reach retryAfterMs metadata. Now any
+ *  error carrying a numeric retryAfterMs or rate-limit wording is parsed. */
+export const readRateLimitInfo = (error: unknown): RateLimitInfo => {
+  const candidate = (error ?? null) as { retryAfterMs?: unknown; message?: string } | null
+  // normalized retryAfterMs first (from HTTP header / JSON body / text)
+  if (candidate && typeof candidate.retryAfterMs === 'number' && candidate.retryAfterMs >= 0) {
+    return { retryAfterMs: candidate.retryAfterMs }
   }
-  const message = error.message ?? ''
+  const message = candidate?.message ?? ''
+  // Intern AI / OpenAI 风格：error.code === 'quota_exceeded' 表示配额耗尽（不可恢复）
   if (/quota[_ ]?exceeded/i.test(message) && !/rate/i.test(message)) {
     return { meta: { quotaExceeded: true } }
   }

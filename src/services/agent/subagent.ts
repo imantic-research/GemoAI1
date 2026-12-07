@@ -8,7 +8,10 @@ import { validateToolInput } from './toolSchema.js'
 import { scanTextToolCalls } from './textToolCall.js'
 import { dedupeToolSpecs } from './toolContract.js'
 import { capToolOutput } from './toolResult.js'
-import { compactAgentTrail, estimateTokens } from './contextCompact.js'
+// v0.6.0 (Issue 1 root fix): subagents join the same sanitizeTrailForResume
+// contract - pairing safety net before every provider request (drop orphan
+// tool results, fill missing ones with placeholders).
+import { compactAgentTrail, estimateTokens, sanitizeTrailForResume } from './contextCompact.js'
 import { getActiveModelInfo } from '../providers/store.js'
 import { subagentDelegationRule, filterToolsForDepth2 } from './hierarchy.js'
 
@@ -378,11 +381,17 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
       }
       let text = ''
       let calls: SubToolCall[] = []
+      // v0.6.0 (Issue 1 root fix): every outbound request passes
+      // sanitizeTrailForResume - the main engine already does this (stream.ts);
+      // this was the last unsanitized send path. Even if a future path breaks
+      // pairing (batch trim / compaction / cancel-receipt races), the strict
+      // provider 400 "answers tool call ... assistant did not make" can no
+      // longer happen.
       for await (const event of streamOpenAIMessage(
         ctx.provider,
         {
           model: ctx.model ?? '',
-          messages,
+          messages: sanitizeTrailForResume(messages),
           ...(toolSpecs.length > 0 ? { tools: toolSpecs, tool_choice: 'auto' as const } : {}),
         },
         effective.signal
