@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * Phase 1 continued — prove the 12K-per-message theory:
- * simulate a realistic Chat FULL turn (long history, enabled skills, memory)
- * exactly as engine.ts builds it, and measure live prompt_tokens on MiMo.
- * Run: node scripts/diag-v143-long.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'

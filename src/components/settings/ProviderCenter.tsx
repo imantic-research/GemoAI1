@@ -43,28 +43,10 @@ import { Select } from '../base/Select.js'
 import settingsStyles from './Settings.module.css'
 import styles from './ProviderCenter.module.css'
 
-/**
- * Provider Center（极简版）：一行一卡的服务商列表（激活圆点 / 名称 / 端点 host /
- * 状态徽标 / 测试·编辑·删除），激活项的默认模型选择，添加弹窗只有
- * 「Anthropic Claude」「Custom」两张预设卡加三个字段。
- * 测试结果在行下以一行浅色文字展示并自动消失；完整结果照旧走通知中心。
- */
-
 type EditState = { mode: 'closed' } | { mode: 'add' } | { mode: 'edit'; provider: Provider }
 
-/**
- * v1.49.0 — مسارَان فقط (أمر المستخدم «عيده تصميم كامل من جذور في واجه و نضام
- * اعمل فيه فقط custom provider and catalog»):
- * - custom  : أي端 OpenAI متوافق — الاسم + العنوان + المفتاح + (اختياري) معرّف
- *   موديل يُثبَّت كافتراضي فور الحفظ؛
- * - catalog : دليل 100+ مزوّد حقيقي — اختيار سريع يملأ الحقول ويحمل لقطة الموديلات.
- * كل الحقول في المسارَين قابلة للتعديل بالكامل، والتبديل بين المسارين لا يفقِد
- * ما كتبه المستخدم. بُنيت المسارات القديمة الخمسة (OpenRouter/Claude/Intern/…)
- * وأُزيلت من الجذور — الدليل نفسه يغطيها.
- */
 type PresetId = 'catalog' | 'custom'
 
-/** 测试失败的友好原因（按 HTTP 状态分类，与回答错误同一套文案） */
 const friendlyTestError = (
   error: unknown
 ): { key: TranslationKey; params?: Record<string, string | number> } => {
@@ -93,7 +75,6 @@ const friendlyTestError = (
   }
 }
 
-/** 行副标题只显示端点 host（相对地址原样展示，如 Gemo Cloud 的 /v1） */
 const hostOf = (baseUrl: string): string => {
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(baseUrl)) {
     return baseUrl
@@ -105,9 +86,6 @@ const hostOf = (baseUrl: string): string => {
   }
 }
 
-/** v1.48.7 — 认证风格自动识别（与 Worker providerTest 同一判定）：
- *  Anthropic 官方端点用 x-api-key + anthropic-version，其余 OpenAI 兼容端点
- *  用 Authorization: Bearer。芯片在表单里明示，路径永远诚实可读。 */
 const authStyleOf = (baseUrl: string): 'anthropic' | 'bearer' => {
   try {
     const host = new URL(baseUrl).hostname
@@ -326,17 +304,6 @@ const ProviderRow = ({
   )
 }
 
-/**
- * v1.50.0（用户实测 «مفيش موديل لتوليد الصور شغال حالياً» 根修 · 指南要真实存在）：
- * Settings → Providers → Image Model 区块回归 —— 诚实告知里的路径（选 provider
- * + 模型 + Test 按钮）第一次真正可操作：
- * - Provider 下拉：跟随聊天服务商 / 指定任意已配置 provider（v1.50.0 自动发现
- *   已扫描全部 provider，但显式钉选仍然最稳）；
- * - Model 下拉：所选 provider 里 id 签名 / 模态声明为图像输出的模型（Auto =
- *   第一个候选）；
- * - Test：真实生成一张 1px 测试图 —— 成功写入 server-receipt confirmed（之后
- *   自动层优先选它），失败写入实测拒绝记录（自动层排除）。
- */
 const ImageModelSection = () => {
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
@@ -437,7 +404,6 @@ const ImageModelSection = () => {
   )
 }
 
-/** 激活服务商的默认模型：紧凑下拉（只含可对话模型）+ 模型刷新 */
 const DefaultModelSection = () => {
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
@@ -507,17 +473,6 @@ const DefaultModelSection = () => {
   )
 }
 
-/**
- * 新增 / 编辑服务商弹窗 —— v1.49.0 从根重设（用户命令 «عيده تصميم كامل من جذور
- * في واجه و نضام اعمل فيه فقط custom provider and catalog»）：
- * - 双步精确路径流：第一步「选择路径」= 两张路径卡（Custom provider / Catalog）；
- *   第二步「填写信息」= Name / Base URL / API Key（/ Custom 路径多一个可选的
- *   Model ID 字段，保存即固定为默认对话模型）—— 字段在任何路径下都完全可编辑；
- * - 目录路径：可搜索的 100+ 服务商列表 —— 点条目即预填并落到字段步；
- * - 认证风格芯片：按端点自动识别（Anthropic → x-api-key，其余 → Bearer），
- *   明示而非让用户猜；「Get API key」链接跟随所选路径（目录条目自带 keyUrl）；
- * - 「更换路径」随时回到第一步 —— 路径切换不丢已输入的字段。
- * 编辑既有服务商 = 直接落在字段步同一组字段。Key 只存本地，保存即激活。 */
 const ProviderEditDialog = ({
   edit,
   onClose,
@@ -548,7 +503,6 @@ const ProviderEditDialog = ({
     }
   }
 
-  /** 目录条目点击 → 精确填充表单（名称 + 端点 + keyUrl + 模型快照随保存写入） */
   const applyCatalogEntry = (entry: ProviderCatalogEntry) => {
     setError(null)
     setPickedEntry(entry)
@@ -785,9 +739,6 @@ const ProviderEditDialog = ({
   )
 }
 
-/** v1.48.5 — 目录浏览器（老设计回归 · 整理版）：搜索 + 五个分类片 +
- *  紧凑网格（名称 / host / 区域）；点击条目即填充表单。零依赖新组件，
- *  全部复用 ProviderCenter 的样式 token —— 与现有对话框同一视觉语言。 */
 const CatalogBrowser = ({
   items,
   query,

@@ -5,12 +5,6 @@ import { useFileTracker } from '../../services/agent/fileTracker.js'
 import { toggleFilesPanel, useFilesPanel } from '../files/filesPanelState.js'
 import styles from './FilesHeaderButton.module.css'
 
-/**
- * 会话头行 Files 按钮（v1.0.3）：文件实时追踪的入口。
- * - 徽标 = 会话现存文件数（fileTracker 折叠态，非 deleted）；
- * - 智能体执行期间新文件事件 → 徽标脉冲一次（思考追踪的可见反馈）；
- * - 无文件且从未有过文件时安静隐藏（不占头行空间）。
- */
 export const FilesHeaderButton = memo(function FilesHeaderButton({ sessionId }: { sessionId: string }) {
   const t = useTranslate()
   const files = useFileTracker((state) => state.bySession[sessionId] ?? [])

@@ -7,14 +7,6 @@ import {
   type ConnectionApp,
 } from './appConnections.js'
 
-/**
- * 集成中心：MCP Servers、插件、技能、工具、连接与权限的本地注册表。
- * - 插件开关直接控制应用内真实功能（语音输入、朗读、Mermaid、公式）；
- * - 技能是启用后附加到系统提示词的能力包；
- * - 工具与服务端工具声明对应，权限为 allow / ask / deny，ask 时发送前经通知中心审批；
- * - MCP Servers 与连接为端点注册表，测试结果写入通知中心。
- */
-
 export type McpTransport = 'http' | 'sse'
 
 export type McpServer = {
@@ -23,18 +15,15 @@ export type McpServer = {
   url: string
   transport: McpTransport
   enabled: boolean
-  /** 工具数量为登记值，实际以服务端为准 */
   tools: number
   createdAt: number
 }
 
 export type Plugin = {
   id: string
-  /** 展示名（i18n key） */
   labelKey: string
   descriptionKey: string
   enabled: boolean
-  /** 系统插件不可删除，只能开关 */
   builtIn: boolean
   createdAt: number
 }
@@ -42,11 +31,9 @@ export type Plugin = {
 export type Skill = {
   id: string
   name: string
-  /** 附加到系统提示词的内容 */
   prompt: string
   enabled: boolean
   builtIn: boolean
-  /** 技能分类（内置技能用于分组展示）：dev / writing / analysis / learning / custom */
   category: 'dev' | 'writing' | 'analysis' | 'learning' | 'custom'
   createdAt: number
 }
@@ -64,7 +51,6 @@ export type ToolKey =
   | 'read_project_file'
   | 'web_download'
   | 'delegate_task'
-  /** v9.7.1：delegate_task 的官方别名（同一执行路径；策略与 delegate_task 联动显示） */
   | 'agent_delegate'
   | 'deep_research'
   | 'tool_search'
@@ -97,7 +83,6 @@ export type ToolKey =
   | 'memory_search'
   | 'compact_context'
   | 'api_request'
-  // ---------- v9.7.2 ----------
   | 'preview_run'
   | 'semantic_search'
   | 'skill_save'
@@ -107,7 +92,6 @@ export type ToolKey =
   | 'remote_node'
   | 'git_command'
   | 'remote_execute'
-  // ---------- v1.19.0 Project Intelligence & Real Dev Loop ----------
   | 'project_analyze'
   | 'task_context'
   | 'change_impact'
@@ -119,7 +103,6 @@ export type ToolKey =
 
 export type ToolEntry = {
   id: string
-  /** 工具标识（服务端工具 + Agent 工具 + Deep Research） */
   key: ToolKey
   labelKey: string
   descriptionKey: string
@@ -141,19 +124,14 @@ export type Connection = {
   createdAt: number
 }
 
-/** 应用连接（Gmail / Drive / GitHub 等）：真实令牌 + 真实 API 测试（结构见 appConnections.ts） */
-
 const STORAGE_KEY = 'chat-demo:integrations'
 
-/** 热门 MCP 服务器目录（GitHub 生态，一键登记） */
 export type FeaturedMcp = {
   id: string
   name: string
-  /** GitHub 仓库（展示用） */
   repo: string
   url: string
   transport: McpTransport
-  /** 工具数量为登记值，实际以服务端为准 */
   tools: number
   descriptionKey: string
 }
@@ -233,7 +211,6 @@ export const FEATURED_MCP: FeaturedMcp[] = [
   },
 ]
 
-/** 内置插件：对应应用内已有功能，开关即时生效 */
 const builtinPlugins = (): Plugin[] => [
   {
     id: 'plugin-voice-input',
@@ -293,8 +270,6 @@ const builtinPlugins = (): Plugin[] => [
   },
 ]
 
-/** 内置工具：DeepSeek 服务端工具 + Agent 浏览器工具 + Deep Research。
- * 权限四级：auto（静默执行）/ allow（执行并展示）/ ask（通知中心审批）/ deny（不声明）。 */
 const builtinTools = (): ToolEntry[] => [
   {
     id: 'tool-web-search',
@@ -848,7 +823,6 @@ const builtinTools = (): ToolEntry[] => [
   },
 ]
 
-/** 内置技能：社区热门能力包（awesome-chatgpt-prompts / Anthropic Skills 精选），按分类分组，可停用与修改 */
 const builtinSkills = (): Skill[] => [
   {
     id: 'skill-code-review',
@@ -1018,9 +992,7 @@ type IntegrationsState = {
   skills: Skill[]
   tools: ToolEntry[]
   connections: Connection[]
-  /** 应用连接：Gmail / Drive / GitHub 等 */
   appConnections: AppConnection[]
-  /** 已连接但在会话中停用工具的应用（Plugin Center / 输入框插件芯片控制） */
   pluginAppsDisabled: ConnectionApp[]
 }
 
@@ -1071,17 +1043,6 @@ const mergeBuiltin = <T extends { id: string; builtIn: boolean }>(
 
 const stored = readStored()
 
-/**
- * 一次性权限迁移（v1.0.1 · 修订 9.7.5 的调整）：
- * - image_generate：ask → auto（沿用 9.7.5 —— 启用高质量画图，标准模式直接执行）
- * - v1.0.1：edit_file / apply_patch：ask → allow（修正 9.7.5 的过度收紧 ——
- *   编辑与 write_file/move/copy/create 同为工作区写操作、同一风险等级；
- *   而 FILE DELIVERY 契约要求「修改既有文件必须走 edit_file/apply_patch 最小 diff」，
- *   默认 ask 造成实测故障：Agent 创建成功、编辑被拒、任务残缺还要用户补救。
- *   delete_file / api_request 等真正危险面保持 ask 不变。）
- * 已保存的旧默认会盖住新默认（mergeBuiltin 里 local 优先），这里在首次升级时强制对齐一次；
- * 此后用户再改的任何值都不受影响。
- */
 const POLICY_MIGRATION_KEY = 'gemocode:policy-migration-101'
 const POLICY_MIGRATION: Record<string, ToolPermission> = {
   image_generate: 'auto',
@@ -1163,42 +1124,19 @@ if (policyMigration.migrated) {
   persist()
 }
 
-/** 插件是否启用（无记录视为启用） */
 export const isPluginEnabled = (pluginId: string): boolean =>
   getState().plugins.find((plugin) => plugin.id === pluginId)?.enabled ?? true
 
-/** 工具是否允许使用：deny 或停用时不可用；auto / allow 直接执行，ask 需要审批 */
 export const getToolPolicy = (key: ToolEntry['key']): { enabled: boolean; permission: ToolPermission } => {
   const tool = getState().tools.find((entry) => entry.key === key)
   return { enabled: tool?.enabled ?? true, permission: tool?.permission ?? 'allow' }
 }
 
-/**
- * 拼接启用的技能提示词（v9.2：带标题的技能段 —— 模型识别为已启用指令，遵循率更高）。
- * v1.24.0 (PHASE 6 token budget 根修)：此前所有启用技能原文无上限拼接、每轮注入
- * （chat/agent/DeepSeek 全模式），几十条长技能会吃掉整段上下文预算。现在每条
- * 封顶 + 总量封顶（诚实截断标记 —— 剩余技能列表仍完整可读，用户在 Plugin
- * Center 里管理，模型不丢「哪些技能存在」的知情权）。
- * v1.25.0 (سقف واعٍ بدل ثابت): السقفان من إعدادات المحرك (skillPromptBudget،
- * افتراضي 24000 إجماليًا و4000 لكل مهارة — كانت 8000/2000 ثابتة). القصّ عند
- * السقف ليس عشوائيًا: لكل مهارة علامة صادقة، وقائمة الأسماء الكاملة تبقى قراءة.
- */
-/** v1.41.0（LEAN 提示档）：启用技能的名字清单 —— 保留给诊断/统计使用。
- * v1.43.0：LEAN 轮的实际注入已升级为 getSkillPromptCompact（压缩技能包）——
- * 只报名单的旧路径让风格/模式类技能在短消息轮从未真正生效。 */
 export const listEnabledSkillNames = (): string[] =>
   getState()
     .skills.filter((skill) => skill.enabled && skill.prompt.trim())
     .map((skill) => skill.name)
 
-/**
- * v1.43.0（用户命令 «صلح اي مشكله سكيلز تفعل مثل نمط» 根修）：LEAN 闲聊轮的压缩技能包。
- * 旧行为：LEAN 轮只注入技能名字清单 —— 模型拿不到内容，风格类技能
- * （«نمط كلاود»、语气/格式规则）在短消息轮实际上从未被遵循。
- * 现在：每条技能前 400 字符随行（短技能全文，长技能头部 + 省略号），
- * 总量封顶 2400 字符 —— 未启用技能时返回空串，LEAN 核心仍 <400 tokens。
- * 与 getSkillPrompt 同一真实状态源（enabled + prompt.trim()）。
- */
 export const getSkillPromptCompact = (): string => {
   const PER_SKILL_CHARS = 400
   const TOTAL_CHARS = 2_400
@@ -1226,7 +1164,6 @@ export const getSkillPromptCompact = (): string => {
   ].join('\n')
 }
 
-/** v1.43.0：技能注入预算参数 —— maxTotalChars 覆盖引擎默认（普通聊天 FULL 轮收紧） */
 export const getSkillPrompt = (options?: { maxTotalChars?: number }): string => {
   const MAX_PER_SKILL = 4_000
   const MAX_TOTAL = options?.maxTotalChars ?? getEngineSettings().skillPromptBudget
@@ -1298,14 +1235,12 @@ export const removeMcpServer = (id: string) => {
 
 export const toggleMcpServer = (id: string, enabled: boolean) => updateMcpServer(id, { enabled })
 
-
 export const togglePlugin = (id: string, enabled: boolean) => {
   setState((state) => ({
     plugins: state.plugins.map((plugin) => (plugin.id === id ? { ...plugin, enabled } : plugin)),
   }))
   persist()
 }
-
 
 export const addSkill = (input: { name: string; prompt: string }) => {
   const skill: Skill = {
@@ -1349,7 +1284,6 @@ export const toggleSkill = (id: string, enabled: boolean) => {
   persist()
 }
 
-
 export const setToolConfig = (
   key: ToolEntry['key'],
   config: { enabled?: boolean; permission?: ToolPermission }
@@ -1360,8 +1294,6 @@ export const setToolConfig = (
   persist()
 }
 
-
-/** MCP 服务器对应的连接记录（登记 / 测试状态） */
 export const upsertConnection = (
   connection: Omit<Connection, 'id' | 'createdAt'> & { id?: string }
 ) => {
@@ -1384,8 +1316,6 @@ export const removeConnection = (id: string) => {
   persist()
 }
 
-
-/** 保存应用令牌（仅本机），可立即测试 */
 export const saveAppConnection = (app: ConnectionApp, token: string): AppConnection => {
   const trimmed = token.trim()
   setState((state) => {
@@ -1411,7 +1341,6 @@ export const saveAppConnection = (app: ConnectionApp, token: string): AppConnect
   return getState().appConnections.find((entry) => entry.app === app) as AppConnection
 }
 
-/** OAuth 授权完成（本地插件服务器）：本机不存令牌，只登记「已授权」状态 */
 export const saveServerConnection = (app: ConnectionApp, account: string | null): void => {
   setState((state) => {
     const existing = state.appConnections.find((entry) => entry.app === app)
@@ -1435,7 +1364,6 @@ export const saveServerConnection = (app: ConnectionApp, account: string | null)
   persist()
 }
 
-/** 真实测试应用连接：调用该服务官方 API，成功取回账号信息 */
 export const testAppConnection = async (
   app: ConnectionApp
 ): Promise<{ ok: boolean; account: string | null; detail: string | null }> => {
@@ -1471,8 +1399,6 @@ export const removeAppConnection = (app: ConnectionApp) => {
   persist()
 }
 
-
-/** 启用 / 停用某个已连接应用的会话工具（断开连接时同步清理） */
 export const setPluginAppDisabled = (app: ConnectionApp, disabled: boolean) => {
   setState((state) => ({
     pluginAppsDisabled: disabled
@@ -1484,7 +1410,6 @@ export const setPluginAppDisabled = (app: ConnectionApp, disabled: boolean) => {
   persist()
 }
 
-/** 测试 MCP / HTTP 端点连通性：8 秒超时；结果写入通知中心由调用方处理 */
 export const testConnection = async (url: string): Promise<{ ok: boolean; message: string }> => {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), 8000)

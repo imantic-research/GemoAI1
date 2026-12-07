@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4.1 — Live Provider Validation (z.ai / GLM · OpenAI-compatible):
- * اختبار حقيقي بمفتاح المستخدم المُقدَّم عبر متغير البيئة GEMO_LIVE_KEY فقط
- * (لا يُطبع المفتاح ولا يدخل أي ملف/سجل/كود — قاعدة السرية المطلقة).
- * المصفوفة (مُعدّة/غير مُعدّة + مصادقة/استدلال/بث/أدوات/تفكير + أخطاء مُصنّفة):
- *   L1  الصحة: GET /models بقفل مصادقة (401 صحيح بمفتاح خاطئ)؛
- *   L2  استدلال صغير: chat completion غير بثي، مخرجات ≤ 64 token؛
- *   L3  البث SSE: streaming مع عدّ أحداث delta الحقيقية (TTFB/TTFT)؛
- *   L4  كشف الموديلات: قائمة الموديلات الحية (ids فقط — لا مفاتيح)؛
- *   L5  أخطاء: 400/401/404 مصنّفة عبر classifyStatus (عقد v1.18.4.1)؛
- *   L6  unicode: عربي/صيني في سلسلة البث (سلامة UTF-8 عبر حدود chunk).
- * الحد الأقصى للكلفة: 4 استدلالات صغيرة فقط (L2 مرتين: عادي+unicode، L5 مرتان
- * بمفتاح خاطئ/موديل وهمي = لا كلفة استدلال فعلية غالبًا، L3 بث واحد 64 token).
- * Run: GEMO_LIVE_KEY=… node scripts/live-provider-test.mjs
- */
 const KEY = process.env.GEMO_LIVE_KEY
 if (!KEY) {
   console.log('LIVE: NOT CONFIGURED — GEMO_LIVE_KEY missing (provider remains NOT CONFIGURED)')

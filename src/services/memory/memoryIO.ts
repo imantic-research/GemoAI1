@@ -1,13 +1,3 @@
-/**
- * Memory IO（v1.18.0 · تصدير واستيراد بنك الذاكرة）:
- * حاوية محمولة بنسخة صريحة + تحقق صارم قبل الإدخال (نفس فلسفة history/schema.ts
- * القائمة: الوجود لا يساوي صحة). التصدير في الواجهة يغلف هذا الحمولة بZIP عبر
- * fflate (نمط history/toArchive.ts) — هنا العقد النقي القابل للاختبار في Node.
- *
- * عقد الصدق: الاستيراد إما ينظف وينجح بحالات مرفوضة معدودة، أو يفشل كاملًا برسالة
- * واضحة — لا استيراد جزئي صامت يبتلع ذكريات.
- */
-
 import type { StoredMemoryEntry } from './adapters/storageAdapter.js'
 
 export const MEMORY_IO_VERSION = 'v1.18.0'
@@ -87,11 +77,6 @@ export const buildExportPayload = (entries: readonly StoredMemoryEntry[]): Memor
   entries: entries.map((e) => ({ ...e })),
 })
 
-/**
- * الاستيراد الصارم: magic + version مطلوبان (قبول إصدارات v1.18 فقط — أقدم يعني
- * بنكًا بصيغة أخرى)، الإدخالات تُنظف واحدة واحدة والمرفوضة تعدّ في تحذيرات،
- * المعرفات المكررة تُزال (الأول يفوز — ترتيب التصدير ثابت).
- */
 export const parseImportPayload = (raw: string): ImportVerdict => {
   let parsed: unknown
   try {

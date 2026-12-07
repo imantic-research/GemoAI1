@@ -19,26 +19,6 @@ import { sendMessage, useChatStore } from '../../services/chat/store/index.js'
 import { Button } from '../base/Button.js'
 import styles from './InteractiveCards.module.css'
 
-/**
- * Interactive Response Engine 渲染层（v1.0.8 → v1.9.0 Claude 问询卡 →
- * v1.45.0 从根重设为 Claude AskUserQuestion 同款 · 用户命令
- * «اعمله دقيق مثل تصميم كلاود نفس في صوره من جذور»）：
- * - 卡头：问题为主标题（15px/600），description 弱化第二行；permission/plan
- *   徽章 + 多选提示收进右上元信息行；
- * - 选项：整行列表 + 单选圆点 / 多选方框；selected = 品牌描边 + 6% 底；
- *   行尾 1-9 数字键提示（键盘直达保留）；
- * - «Something else»：铅笔图标行（Claude 同款）—— 点击展开无框输入行，
- *   × 可收起清空；不再是常驻输入框；
- * - 底部：«Or reply directly…» 直答输入行 + «1–9 select · Enter send ·
- *   or type below» 键位提示（Claude 同款静默提示）；
- * - 推荐（recommended）选项进场即预选（Claude 高亮首项行为）—— permission /
- *   plan 审批卡绝不预选（审批必须显式）；
- * - Enter：全局（非输入焦点时）发送；1-9 直选；
- * 保留既有全部语义：Inline / Touch-first（≥44px）/ One-Tap Send /
- * Persistent Selection / Smart Card Dismissal。
- */
-
-/** 消息上下文：AssistantMessage 提供会话与消息 id（其它渲染位置无卡片能力） */
 export const InteractiveContext = createContext<{ sessionId: string; messageId: string } | null>(null)
 
 export const InteractiveProvider = ({
@@ -54,7 +34,6 @@ export const InteractiveProvider = ({
   return <InteractiveContext.Provider value={value}>{children}</InteractiveContext.Provider>
 }
 
-/** 稳定 key：同一消息重生成后内容变化也不串卡（问题文本参与散列） */
 const cardKey = (messageId: string, spec: InteractiveSpec): string => {
   let hash = 0
   const seed = `${spec.kind}:${spec.question}:${spec.options.map((option) => option.id).join(',')}`
@@ -77,7 +56,6 @@ export const InteractiveCards = memo(function InteractiveCards({
   loading,
 }: {
   spec: InteractiveSpec
-  /** 消息仍在流式生成：卡片先呈现但不可提交（生成完即可点） */
   loading: boolean
 }) {
   const t = useTranslate()
@@ -342,8 +320,7 @@ export const InteractiveCards = memo(function InteractiveCards({
               style={{ animationDelay: `${Math.min(index, 6) * 50}ms` }}
               onClick={() => toggle(option.id)}
             >
-              {/* v1.50.0：编号圆点 = 键盘直达提示本体（1-9）；选中 = 品牌实心，
-                  多选选中显示 ✓（单选/多选语义不变） */}
+              {}
               <span className={clsx(styles.optionIndex, isSelected && styles.optionIndexOn)} aria-hidden>
                 {isSelected && spec.multi ? '✓' : index + 1}
               </span>
@@ -364,8 +341,7 @@ export const InteractiveCards = memo(function InteractiveCards({
             </button>
           )
         })}
-        {/* v1.45.0（Claude 同款）：«Something else» 行 —— 点击展开直输；有内容时
-            保持展开；× 收起并清空 */}
+        {}
         {spec.allowCustom ? (
           customOpen || state.custom.trim() ? (
             <div className={clsx(styles.option, styles.customRow)}>
@@ -417,9 +393,7 @@ export const InteractiveCards = memo(function InteractiveCards({
           )
         ) : null}
       </div>
-      {/* v1.50.0：页脚一行（参考图同款）—— Skip 安静钮 + 主按钮；独立的
-          «Or reply directly…» 行与键位提示行退役（直答走 Something else，
-          键位提示即编号圆点 —— 版面少两层噪音） */}
+      {}
       <div className={styles.footer}>
         {spec.skippable ? (
           <button type="button" className={styles.secondaryAction} disabled={disabled} onClick={() => send(true)}>

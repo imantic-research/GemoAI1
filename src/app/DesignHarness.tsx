@@ -1,13 +1,3 @@
-/**
- * v1.57.0 — Design Harness（设计验收台 · 仅 hash 入口）：
- *
- * 入口：URL 带 #design-harness 才渲染。普通用户永远不会进入 —— 零影响；
- * 用途：对重构后的组件（计划草稿审批卡 / 命令面板锚定 / @ 工具面板 /
- * 预览面板白色设计）做像素级验收截图 —— 组件用真实实现 + 真实样式渲染，
- * 只喂演示数据，绝不伪装生产状态。
- *
- * 本文件无业务副作用：不注册全局监听、不改 store 之外的任何状态。
- */
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CommandPalette } from '../components/palette/CommandPalette.js'
@@ -20,7 +10,6 @@ import { ArtifactsPanel } from '../components/artifacts/ArtifactsPanel.js'
 import { openArtifact } from '../components/artifacts/artifactsPanelState.js'
 import type { PlanStepPart } from '../services/agent/types.js'
 
-/** 计划卡演示数据：用户截图同款（13 步 hero/auth/docs…）截取前 5 步 + 进度态 */
 const draftPlan: PlanStepPart = {
   type: 'plan_step',
   id: 'plan_demo_draft',
@@ -89,7 +78,7 @@ const Harness = () => {
 
       <section>
         <h2 style={{ font: '600 13px/18px sans-serif', color: '#888', margin: '16px 0 8px' }}>3 · @ Tools Palette（贴发送框 · 同宽）</h2>
-        {/* 演示 Composer：与真实发送框同构 */}
+        {}
         <div
           ref={composerRefCb}
           style={{

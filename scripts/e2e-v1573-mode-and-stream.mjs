@@ -1,22 +1,3 @@
-/**
- * v1.57.3 E2E — the two user-reported roots, proven in a real browser:
- *
- *   Scenario A («بالرغم أني اخترت وضع الشات استخدم حركة الأجينت»):
- *     explicit Chat pick on a NEW conversation + an agent-sounding request
- *     ("Build me a modern, responsive landing page website") must stay a clean
- *     chat turn: the upstream receives a request WITHOUT tools (toolCount=0),
- *     the reply is the chat-path text, the pill still shows Chat, and no agent
- *     machinery (no "Task complete … write_file" answer) appears.
- *
- *   Scenario C («Stream hung … nothing actionable for 25s» screenshot):
- *     Work mode turn where the FIRST upstream request streams keep-alive pings
- *     for 28s with zero real events (MOCK_SLOW_FIRST). Under the old
- *     pre-first-event window (25s) this exact shape was cut with the event-stall
- *     card; now the turn must complete normally with NO "Stream hung" text ever
- *     appearing, and the agent loop (write_file → final answer) must finish.
- *
- * Run: node scripts/e2e-v1573-mode-and-stream.mjs
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'

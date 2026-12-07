@@ -1,11 +1,3 @@
-/**
- * 客户端联网搜索（静态站点、无密钥、CORS 友好）：
- * - DuckDuckGo Instant Answer API（access-control-allow-origin: *，免密钥）
- * - Wikipedia 全文搜索 API（origin=* 显式开 CORS，按查询语言自动选 ar/en 站点）
- * 两路并行、合并去重、按相关度截断；任一路失败静默降级到另一路。
- * 用于 OpenAI 兼容服务商的「联网搜索」：搜索结果注入请求上下文，来源展示在消息时间线。
- */
-
 export type WebHit = {
   title: string
   url: string
@@ -19,7 +11,6 @@ const MAX_PER_DOMAIN = 3
 
 const isArabic = (text: string) => /[\u0600-\u06FF]/.test(text)
 
-/** 去掉 HTML 标签与实体（Wikipedia 摘要带 <span class="searchmatch">） */
 const stripHtml = (text: string) =>
   text
     .replace(/<[^>]*>/g, '')
@@ -56,7 +47,6 @@ const withTimeout = (signal?: AbortSignal): { signal: AbortSignal; done: () => v
   }
 }
 
-/** DuckDuckGo Instant Answer：Abstract + RelatedTopics 取有链接的结果 */
 const searchDuckDuckGo = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -108,9 +98,6 @@ const searchDuckDuckGo = async (query: string, signal?: AbortSignal): Promise<We
   }
 }
 
-/** DuckDuckGo Lite（HTML 版）：Instant Answer 只有摘要级结果时的主结果列表补充。
- *  lite.duckduckgo.com 返回极简 HTML（CORS 由 r.jina.ai 阅读器代理兜底），
- *  解析 <a class='result-link'> 拿到真实搜索结果序列 —— 覆盖 IA API 覆盖不到的长尾查询。 */
 const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -122,7 +109,6 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
         html = await direct.text()
       }
     } catch {
-      /* CORS 拒绝 / 网络失败 → 走阅读器代理 */
     }
     if (html === null) {
       try {
@@ -131,7 +117,6 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
           html = await reader.text()
         }
       } catch {
-        /* 代理也不可达：如实空手而归 */
       }
     }
     if (!html) {
@@ -174,7 +159,6 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
   }
 }
 
-/** Wikipedia 全文搜索：阿拉伯语查询走 ar 站点，其余走 en 站点 */
 const searchWikipedia = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   const lang = isArabic(query) ? 'ar' : 'en'
@@ -210,7 +194,6 @@ const searchWikipedia = async (query: string, signal?: AbortSignal): Promise<Web
   }
 }
 
-/** Hacker News（Algolia API，无需密钥）：技术 / 产品 / 讨论类查询的高质量补充 */
 const searchHackerNews = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -243,7 +226,6 @@ const searchHackerNews = async (query: string, signal?: AbortSignal): Promise<We
   }
 }
 
-/** Stack Exchange（官方 API，无需密钥）：编程 / 技术问答 */
 const searchStackExchange = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -276,7 +258,6 @@ const searchStackExchange = async (query: string, signal?: AbortSignal): Promise
   }
 }
 
-/** Reddit（公开 .json 搜索）：真实讨论 / 经验 / 评测 */
 const searchReddit = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -309,7 +290,6 @@ const searchReddit = async (query: string, signal?: AbortSignal): Promise<WebHit
   }
 }
 
-/** GitHub（公开仓库搜索）：代码 / 库 / 项目类查询 */
 const searchGitHub = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -339,10 +319,6 @@ const searchGitHub = async (query: string, signal?: AbortSignal): Promise<WebHit
   }
 }
 
-/** 合并多引擎结果（Wikipedia / DDG / HN / StackOverflow / Reddit / GitHub + Wikidata / Openlibrary）：
- *  轮转交错 + 单域名限额，保证来源多样性（不被单一站点刷屏） */
-
-/** Wikidata（开放知识图谱：实体与事实，CORS 开放）—— 补足百科之外的结构化事实 */
 const searchWikidata = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -376,7 +352,6 @@ const searchWikidata = async (query: string, signal?: AbortSignal): Promise<WebH
   }
 }
 
-/** Open Library（开放书籍目录，CORS 开放）—— 书籍 / 作者 / 出版信息 */
 const searchOpenLibrary = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -409,7 +384,6 @@ const searchOpenLibrary = async (query: string, signal?: AbortSignal): Promise<W
   }
 }
 
-/** Crossref（学术文献元数据，官方 API，CORS 开放已验证）：论文 / 研究 / 引文类查询 */
 const searchCrossref = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -445,10 +419,6 @@ const searchCrossref = async (query: string, signal?: AbortSignal): Promise<WebH
   }
 }
 
-/** v1.48.7 OpenAlex（2.5 亿篇学术文献，CORS 完全开放 *——用户命令 «استعمل نفس
- *  نظام لي مستعمل عند كلاود و شات جيبتي جيب اوراق بحثيه»）：论文通道第二路 ——
- *  与 Crossref 并行，被引数入摘要帮研究员挑选高影响力论文；无 Key 的共享
- *  预算可能在高峰限流 —— 失败静默降级（Crossref 兜底），绝不伪造论文。 */
 const searchOpenAlex = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
   try {
@@ -491,7 +461,6 @@ const searchOpenAlex = async (query: string, signal?: AbortSignal): Promise<WebH
   }
 }
 
-/** 查询词 → 有效词集合（评分用；去停用词/问句词） */
 const QUERY_STOPWORDS = new Set([
   'the', 'a', 'an', 'of', 'in', 'on', 'for', 'to', 'is', 'are', 'what', 'which', 'who', 'how', 'why',
   'when', 'where', 'does', 'do', 'did', 'can', 'could', 'should', 'would', 'and', 'or', 'best', 'about',
@@ -502,13 +471,6 @@ const QUERY_STOPWORDS = new Set([
   'عند', 'عندما', 'قد', 'هناك', 'اليوم', 'بشكل', 'جدا', 'أو', 'او', 'ثم', 'بحث', 'ابحث',
 ])
 
-/**
- * v1.46.0（用户命令 «صلح مشكلة دقة بححث علي مصادر»）：阿语匹配归一化 ——
- * 只用于相关性匹配，不改写查询原文：
- * - 删 harakat/tatweel（\u064B-\u0652、\u0670、\u0640）；
- * - 统一 alef 变体（أ إ آ → ا）、ة → ه、ى → ي、ئ/ء 保留。
- * 「أسعار」与 «اسعار»、同名带/不带 تشكيل 的命中从此等价。
- */
 const normalizeArabicForMatch = (text: string): string =>
   text
     .toLowerCase()
@@ -526,8 +488,6 @@ const significantTerms = (query: string): string[] =>
     .split(/\s+/)
     .filter((term) => term.length > 1 && !QUERY_STOPWORDS.has(term))
 
-/** 相关度评分（0–1）：标题命中加权高于摘要命中 —— 轮转前先在池内排序。
- *  v1.46.0：阿语归一化后匹配（تشكيل / alef 变体不再漏配）。 */
 const relevanceScore = (hit: WebHit, terms: string[]): number => {
   if (terms.length === 0) {
     return 0
@@ -545,7 +505,6 @@ const relevanceScore = (hit: WebHit, terms: string[]): number => {
   return score / (terms.length * 2)
 }
 
-/** 精简重试查询：首战结果太少时去掉问句修饰、只留核心词（≤6 个） */
 const simplifyQuery = (query: string): string =>
   significantTerms(query).slice(0, 6).join(' ').trim()
 
@@ -582,7 +541,6 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
   return merged
 }
 
-/** 合并多引擎结果（轮转交错 + 单域名限额 + v9.7.1 池内相关度预排序） */
 const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
   const byUrl = new Map<string, WebHit>()
   for (const pool of pools) {
@@ -630,7 +588,6 @@ const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
   return merged
 }
 
-/** 把搜索结果拼成注入上下文的文本块（模型可引用 [n] 标号） */
 export const buildSearchContext = (query: string, hits: WebHit[]): string => {
   if (hits.length === 0) {
     return ''
@@ -649,33 +606,15 @@ export const buildSearchContext = (query: string, hits: WebHit[]): string => {
   ].join('\n')
 }
 
-
-/**
- * 生成图片意图关键词（中英阿）：命中且当前模型非图像模型时自动路由到图像模型。
- * v1.6.0（根修 M8）：负向护栏 —— 旧正则 24 字符窗口把「create an image gallery
- * website / generate an image carousel component」这类网页/组件请求整个劫到
- * 生图管线（正文模型根本收不到）。现在：请求含网页 / 应用 / 组件 / 代码上下文
- * 词时绝不路由生图；画图动词必须紧邻图片名词。
- * v1.45.0（用户实测 «Creat photo cat 🐈 得到 I'm a text-only AI» 而同类阿语请求
- * 却成功 —— 从根上修死三处漏检）：
- *  ① 动词词形放宽：creat\\w*（create/creates/creating/created/creat 拼写容错）、
- *     generat\\w*、mak\\w* 等词干匹配，不再死磕 \bcreate\b 全词；
- *  ② 动词→名词窗口 12 → 24 字符（"creat photo cat" 中间隔了空格+定语也不脱靶）；
- *  ③ 新增「名词 + of/for/with/showing」之外的裸名词变体（photos/pics/pfp…）
- *     与阿语 صمم / صورة فقط 等口语形态；emoji 不影响命中。
- */
 const IMAGE_INTENT_RE =
   /\b(?:draw|paint|generat|creat|mak|render|sketch|design)\w*\b[^.?!]{0,24}\b(?:an?\s+|some\s+|the\s+|this\s+|that\s+)?(?:image|picture|photo|photograph|illustration|artwork|logo|icon|wallpaper|poster|drawing|painting|portrait|avatar|sticker|banner|thumbnail|pfp)s?\b|\b(?:image|picture|photo|photograph|pics?|pfp)s?\s+(?:of|for|showing|featuring|with|about)\b|\b(?:a|an|the)?\s*(?:image|picture|photo|pics?)s?\s+(?:gen(?:erate|eration)?|making)\b|(?:أنشئ|انشئ|اعمل|سوي|صمم|ارسم)\s+(?:لي\s+)?(?:صور[هة]|صورة)|صور[هة]\s+(?:فقط|من|لـ|لى)|صمم\s+(?:لوجو|لوغو|شعار|صورة)|(?:صور[هة]|صورة|ارسم|رسم|رسمة|لوحة)/i
 
-/** v1.6.0：网页 / 应用 / 代码交付上下文 —— 这类请求要的是工程产物，不是位图 */
 const NON_IMAGE_CONTEXT_RE =
   /\b(website|webpage|web\s?app|landing\s?page|component|gallery|slider|carousel|hero\s?section|html|css|javascript|react|vue|svelte|site|page|dashboard|ui|layout|browser|iframe|canvas\s+animation|svg)\b|موقع|صفحة|واجهة|مكون|تطبيق/i
 
-/** 消息是否明确要求生成图片（工程上下文请求绝不路由生图） */
 export const hasImageIntent = (text: string): boolean =>
   text.trim().length > 2 && !NON_IMAGE_CONTEXT_RE.test(text) && IMAGE_INTENT_RE.test(text)
 
-/** 从消息提炼搜索词：去掉祈使前缀（"帮我搜索/搜一下…"），截断到 120 字符（v9.7.1：90 → 120） */
 export const extractSearchQuery = (text: string): string => {
   let query = text.trim()
   query = query.replace(

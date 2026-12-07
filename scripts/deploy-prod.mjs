@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * Deploy the Gemo Worker + SPA to the owner's Cloudflare account (the
- * `gemo-ai.<subdomain>.workers.dev` origin).
- *
- * Why this exists: `wrangler.jsonc` deliberately does NOT declare the Workers AI
- * binding, because Freebuff Sites refuses to publish a Worker that declares one.
- * The owner's own Cloudflare account *does* have Workers AI, and the Gemo Lite
- * tier + built-in image generation depend on it — so the deploy needs the same
- * configuration plus `"ai": { "binding": "AI" }`.
- *
- * This script writes that variant to a temporary `.wrangler-prod.jsonc` (never
- * committed), deploys it, and removes it. One source of truth stays in
- * `wrangler.jsonc`.
- *
- * Auth: CLOUDFLARE_API_TOKEN must be present in the environment (store it as a
- * project secret — never in a file, never in the repo). The token needs
- * "Workers Scripts: Edit" (plus D1 read for the binding check).
- *
- * Usage:
- *   npm run deploy            # build the SPA, then deploy
- *   npm run deploy:dry        # build the config and bundle without deploying
- */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'

@@ -1,19 +1,3 @@
-// Gemo Worker — CORS (item 38/98).
-//
-// The old router answered every preflight with `Access-Control-Allow-Origin: *`
-// while the real responses carried no CORS header at all: a cross-origin call
-// passed preflight and then failed with an opaque browser error. This module
-// makes the two halves agree and keeps the surface explicit:
-//
-//   ALLOWED_ORIGINS (optional Worker var)  comma-separated exact origins, e.g.
-//                                          "https://gemo.example,https://app.example"
-//   unset                                  same-origin only (the normal
-//                                          single-origin deployment: the SPA is
-//                                          served from this very Worker)
-//
-// Unknown origins get no CORS header at all (never `*`), and every response
-// carries `Vary: Origin` so caches cannot mix the two answers.
-
 export const parseAllowedOrigins = (raw: string | undefined | null): string[] =>
   (raw ?? '')
     .split(',')
@@ -29,12 +13,6 @@ const normalizedOrigin = (value: string | null): string | null => {
   }
 };
 
-/**
- * Resolve the CORS origin for a request.
- * Returns the echoable origin, or null when the caller is not allowed.
- * `null` is also returned for same-origin requests that send no Origin header —
- * browsers do not need the header there.
- */
 export const resolveCorsOrigin = (
   request: Request,
   allowedOrigins: readonly string[],

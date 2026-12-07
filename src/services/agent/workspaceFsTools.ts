@@ -1,19 +1,3 @@
-/**
- * Workspace FS Tools（v9.7.0 · 真实路径式工作区文件系统）：
- * 在 workspaceFs（OPFS）之上提供嵌套目录 + 完整文件操作（编辑 / 删除 / 移动 /
- * 复制 / 建目录 / 元数据 / 内容检索 / 遍历），供扩展工具（edit_file / delete_file /
- * move_file / copy_file / create_directory / file_metadata / search_files /
- * code_analysis / apply_patch）使用。
- *
- * 安全（用户规格）：
- * - 所有路径先过 sanitizeWorkspacePath：去掉前导 /、拒绝 ".."、"."、空段、
- *   反斜杠与控制字符 —— Path Traversal 一律被拒（返回错误而不是静默改写）；
- * - 每会话独立目录（与既有 workspaceFs 相同边界）；体积 / 数量限额沿旧层。
- *
- * 兼容：旧层把 "src/app.tsx" 扁平化成 "src__app.tsx"。本层读写嵌套真实路径，
- * 读取时回落旧扁平名（既有会话数据不丢），写入嵌套路径时顺手清掉旧扁平残留。
- */
-
 import { WORKSPACE_LIMITS } from './workspaceFs.js'
 
 const ROOT_DIR = 'gemocode-workspaces'
@@ -50,13 +34,8 @@ const sessionRoot = async (sessionId: string): Promise<FileSystemDirectoryHandle
   }
 }
 
-/** v1.14.0：会话根目录句柄（workspaceImport.ts 的 ZIP 导入用同一安全边界 ——
- *  同一 OPFS 根、同一会话目录名清洗规则，绝不另开一套路径世界） */
 export { sessionRoot }
 
-/** v1.14.0：会话删除时递归清掉该会话的整个 OPFS 工作区目录 ——
- *  旧实现只删 IndexedDB 会话记录：write_file 写过的文件、ZIP 导入的项目
- *  （单个会话现在可达 256MB 预算）永久滞留为孤儿目录。删除即真删。 */
 export const deleteWorkspaceSession = async (sessionId: string): Promise<boolean> => {
   const root = await getRoot()
   if (!root) {
@@ -74,10 +53,8 @@ export const deleteWorkspaceSession = async (sessionId: string): Promise<boolean
   }
 }
 
-
 export type SanitizedPath = { ok: true; segments: string[]; clean: string } | { ok: false; error: string }
 
-/** 清洗相对路径：拒绝遍历（..）、绝对路径、反斜杠、控制字符、空段与过长段 */
 export const sanitizeWorkspacePath = (raw: string): SanitizedPath => {
   const input = (raw ?? '').toString()
   if (!input.trim()) {
@@ -116,17 +93,12 @@ export const sanitizeWorkspacePath = (raw: string): SanitizedPath => {
   return { ok: true, segments, clean: segments.join('/') }
 }
 
-/** 旧层扁平名（读写回落用） */
 const legacyFlatName = (segments: string[]) => segments.join('__')
 
-//
-
-/** 工作区存储是否可用（OPFS 根可打开；不可用 = 读写一律拒绝的运行时边界） */
 export const isWorkspaceAvailable = async (): Promise<boolean> => {
   const root = await getRoot()
   return root !== null
 }
-
 
 type Resolved =
   | { ok: true; parent: FileSystemDirectoryHandle; name: string }
@@ -158,14 +130,12 @@ const fileText = async (handle: FileSystemFileHandle): Promise<string> => {
   return file.text()
 }
 
-
 export type WorkspaceEntry = {
   path: string
   bytes: number
   modifiedAt: number
 }
 
-/** 读取文件（文本）；不存在时回落旧扁平名 —— 都没有返回 null */
 export const readWorkspaceEntry = async (sessionId: string, path: string): Promise<string | null> => {
   const clean = sanitizeWorkspacePath(path)
   if (!clean.ok) {
@@ -178,7 +148,6 @@ export const readWorkspaceEntry = async (sessionId: string, path: string): Promi
   try {
     return await fileText(await resolved.parent.getFileHandle(resolved.name))
   } catch {
-    /* 试旧扁平名 */
   }
   if (clean.segments.length > 1) {
     try {
@@ -187,13 +156,11 @@ export const readWorkspaceEntry = async (sessionId: string, path: string): Promi
         return await fileText(await root.getFileHandle(legacyFlatName(clean.segments)))
       }
     } catch {
-      /* 旧名也不存在 */
     }
   }
   return null
 }
 
-/** 读取文件（二进制） */
 export const readWorkspaceEntryBytes = async (sessionId: string, path: string): Promise<Uint8Array | null> => {
   const clean = sanitizeWorkspacePath(path)
   if (!clean.ok) {
@@ -213,7 +180,6 @@ export const readWorkspaceEntryBytes = async (sessionId: string, path: string): 
 
 export type WriteResult = { ok: true; bytes: number; migrated: boolean } | { ok: false; error: string }
 
-/** 写入文件（文本）；嵌套路径落盘 + 清理旧扁平残留（迁移） */
 export const writeWorkspaceEntry = async (
   sessionId: string,
   path: string,
@@ -248,13 +214,11 @@ export const writeWorkspaceEntry = async (
         migrated = true
       }
     } catch {
-      /* 无旧残留 */
     }
   }
   return { ok: true, bytes, migrated }
 }
 
-/** 写入二进制文件（gif_export 等） */
 export const writeWorkspaceEntryBytes = async (
   sessionId: string,
   path: string,
@@ -282,7 +246,6 @@ export const writeWorkspaceEntryBytes = async (
   return { ok: true, bytes: bytes.byteLength, migrated: false }
 }
 
-
 export type SimpleResult = { ok: boolean; error?: string }
 
 export const deleteWorkspaceEntry = async (sessionId: string, path: string): Promise<SimpleResult> => {
@@ -298,7 +261,6 @@ export const deleteWorkspaceEntry = async (sessionId: string, path: string): Pro
     await resolved.parent.removeEntry(resolved.name, { recursive: true })
     return { ok: true }
   } catch {
-    /* 旧扁平名回落 */
     if (clean.segments.length > 1) {
       try {
         const root = await sessionRoot(sessionId)
@@ -307,14 +269,12 @@ export const deleteWorkspaceEntry = async (sessionId: string, path: string): Pro
           return { ok: true }
         }
       } catch {
-        /* 真不存在 */
       }
     }
     return { ok: false, error: 'not found' }
   }
 }
 
-/** 内部：复制（文件或目录递归；二进制安全） */
 const copyEntry = async (from: FileSystemHandle, toDir: FileSystemDirectoryHandle, name: string): Promise<void> => {
   if (from.kind === 'file') {
     const file = await (from as FileSystemFileHandle).getFile()
@@ -348,7 +308,6 @@ const getHandleAt = async (
         try {
           return await root.getFileHandle(legacyFlatName(segments))
         } catch {
-          /* 旧名也不存在 */
         }
       }
       return null
@@ -358,7 +317,6 @@ const getHandleAt = async (
   try {
     return await dir.getFileHandle(last)
   } catch {
-    /* 不是文件 → 试目录 */
   }
   try {
     return await dir.getDirectoryHandle(last)
@@ -367,14 +325,12 @@ const getHandleAt = async (
       try {
         return await root.getFileHandle(legacyFlatName(segments))
       } catch {
-        /* 旧名也不存在 */
       }
     }
     return null
   }
 }
 
-/** 移动 / 重命名（copy + delete；二进制安全，目录递归） */
 export const moveWorkspaceEntry = async (sessionId: string, from: string, to: string): Promise<SimpleResult> => {
   const fromClean = sanitizeWorkspacePath(from)
   const toClean = sanitizeWorkspacePath(to)
@@ -402,7 +358,6 @@ export const moveWorkspaceEntry = async (sessionId: string, from: string, to: st
     await dest.parent.getFileHandle(dest.name)
     return { ok: false, error: `"${to}" already exists` }
   } catch {
-    /* 目标不存在 —— 继续 */
   }
   try {
     await copyEntry(source, dest.parent, dest.name)
@@ -413,7 +368,6 @@ export const moveWorkspaceEntry = async (sessionId: string, from: string, to: st
   }
 }
 
-/** 复制（源必须存在；目标若存在则覆盖） */
 export const copyWorkspaceEntry = async (sessionId: string, from: string, to: string): Promise<SimpleResult> => {
   const fromClean = sanitizeWorkspacePath(from)
   const toClean = sanitizeWorkspacePath(to)
@@ -439,7 +393,6 @@ export const copyWorkspaceEntry = async (sessionId: string, from: string, to: st
   }
 }
 
-/** 建目录（真实 OPFS 目录 + .gitkeep 占位使其在文件列表可见 —— 惯例非伪造） */
 export const createWorkspaceDirectory = async (sessionId: string, path: string): Promise<SimpleResult> => {
   const clean = sanitizeWorkspacePath(path)
   if (!clean.ok) {
@@ -459,7 +412,6 @@ export const createWorkspaceDirectory = async (sessionId: string, path: string):
     return { ok: false, error: 'mkdir failed' }
   }
 }
-
 
 export type EntryStat = {
   path: string
@@ -489,7 +441,6 @@ export const statWorkspaceEntry = async (sessionId: string, path: string): Promi
   return { path: clean.clean, kind: 'directory', childCount }
 }
 
-/** 递归列出全部文件（相对路径；包含旧扁平名文件） */
 export const listWorkspaceTree = async (sessionId: string): Promise<WorkspaceEntry[]> => {
   const root = await sessionRoot(sessionId)
   if (!root) {
@@ -507,7 +458,6 @@ export const listWorkspaceTree = async (sessionId: string): Promise<WorkspaceEnt
         }
       }
     } catch {
-      /* 目录读取失败跳过 */
     }
   }
   await walk(root, '')
@@ -524,14 +474,12 @@ export type SearchFilesResult = {
   filesScanned: number
   hits: SearchHit[]
   truncated: boolean
-  /** v1.1.0：非法正则如实上抛（旧实现吞掉编译错误 → 报「无匹配」的假成功） */
   invalidPattern?: string
 }
 
 const TEXT_EXT_RE = /\.(txt|md|markdown|json|jsonc|csv|tsv|log|yml|yaml|toml|ini|cfg|conf|env|xml|html?|css|scss|less|js|jsx|mjs|cjs|ts|tsx|py|rb|rs|go|java|kt|kts|swift|c|h|cpp|hpp|cs|php|sh|bash|zsh|sql|lua|dart|vue|svelte|r|m|svg|gitkeep)$/i
 const SKIP_FILE_RE = /(^|\/)\.gitkeep$/i
 
-/** 内容检索（真实逐行匹配；正则或字面量；大小写可选） */
 export const searchWorkspaceFiles = async (
   sessionId: string,
   options: { pattern: string; isRegex?: boolean; caseSensitive?: boolean; glob?: string; maxHits?: number }

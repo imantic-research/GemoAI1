@@ -121,7 +121,6 @@ const box = page.locator('textarea').first()
 await box.fill('Build a dashboard')
 await page.waitForTimeout(400)
 await box.press('Enter')
-// 抓思考阶段：副标题出现即截
 try {
   await page.waitForSelector('text=Deciding which tools', { timeout: 15000 })
   await page.waitForTimeout(500)

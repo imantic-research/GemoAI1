@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.49.0 — acceptance gate (source-level contract checks):
- * كل أمر صادر من المستخدم له فحص مصدر واحد على الأقل هنا — بوابة الجودة
- * لهذه الإصدار (تعمل ضمن npm run test:all). تشغيل مباشر: node scripts/test-v149.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -25,10 +20,8 @@ const check = (label, ok) => {
 
 // ---------- 0 Release ----------
 const pkg = JSON.parse(read('package.json'))
-// v1.48.1: release train = 1.48.1 (precision & context pass)
 check('package.json version is 1.48.1', pkg.version === '1.48.1')
 
-// ---------- 1 Effort segmented control (v1.48.1 user order «استبدل الـ Slider بأزرار Segmented») ----------
 const selector = read('src/components/session/ModelSelectorTop.tsx')
 const selectorCss = read('src/components/session/ModelSelectorTop.module.css')
 check('Effort slider: dot-card grid removed from roots', !selector.includes('effortOption') && !selectorCss.includes('.effortOption'))
@@ -43,7 +36,6 @@ check('Effort: dynamic per-tier hints present in both locales', read('src/i18n/e
 // ---------- 2 Tool approvals icons + color root-fix ----------
 const approvals = read('src/components/chatInput/ApprovalSelector.tsx')
 const approvalsCss = read('src/components/chatInput/ApprovalSelector.module.css')
-// v1.48.1（用户命令 «Full access لا يجب أن يكون أخضر»）：Book/Hand/LockOpen + risk colors
 check('Approvals: each mode has its own lucide icon (Book/Hand/LockOpen)', approvals.includes('BookOpenIcon') && approvals.includes('HandIcon') && approvals.includes('LockOpenIcon') && approvals.includes('icon: LucideIcon'))
 check('Approvals: trigger icon follows the active mode', approvals.includes('<current.icon'))
 check('Approvals: full access is DANGER RED (never green)', /id: 'full'[\s\S]*?color: '#ef4444'/.test(approvals))

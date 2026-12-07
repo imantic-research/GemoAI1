@@ -4,32 +4,8 @@ import { AGENT_TOOL_ORDER, TOOL_SPECS, toolAvailabilityGap, type ToolAvailabilit
 import { getPluginToolSpecs } from './pluginTools.js'
 import { getToolPolicy, isPluginEnabled } from '../integrations/store.js'
 
-/**
- * Tool Discovery & Context Efficiency（v1.0.9 Adaptive Tool Declaration）
- *
- * 根因修复（用户实测：模型响应慢、token 消耗不专业）：v1.0.1 起本模块名不符实 ——
- * 「渐进式声明」实际声明全部 40+ 工具 schema（≈6,300 token）且普通对话也携带，
- * 每条消息（哪怕一句问候）固定计费 ~10K prompt token，模型注意力还被 44 个无关
- * schema 稀释。现代 agent 引擎（Claude Code ToolSearch / OpenAI function-calling
- * 最佳实践）的核心做法恰恰是：声明集 = 任务域核心 + 实际用过的 + 可检索的长尾。
- *
- * v1.0.9 三层声明（全部能力仍 100% 可达，只是不再为每条消息全额预付）：
- * 1. 普通对话（chat 模式）：轻量只读核心 7 件 + 元工具 —— 聊天场景不预付
- *    写盘 / 图像 / GIF / 预览全家桶 schema；
- * 2. Agent 首轮：任务域核心（10–14 件）+ 元工具；
- * 3. Agent 后续轮：域核心 + 本任务实际调用过的工具 + 元工具晋升命中的工具
- *    —— 声明集单调增长且字节序稳定（服务商前缀缓存友好）。
- *
- * 安全边界不变：检索只覆盖「策略允许 + 插件已连接」的真实可用工具；
- * 不暴露权限为 deny 的工具；晋升 / 使用记录只影响本轮流式会话，不落盘。
- */
-
 export type TaskDomain = 'research' | 'coding' | 'files' | 'data' | 'media' | 'general'
 
-/**
- * 普通对话的轻量核心（v1.0.9）：只读 / 检索 / 随手计算 —— 聊天场景的高频能力。
- * 写盘、改文件、图像、GIF、预览全家桶不预付 schema；需要时 tool_search 一步晋升。
- */
 export const CHAT_CORE_TOOLS: readonly BuiltinToolName[] = [
   'web_search',
   'read_link',
@@ -40,20 +16,12 @@ export const CHAT_CORE_TOOLS: readonly BuiltinToolName[] = [
   'semantic_search',
 ]
 
-/** v0.6.0 (Issue 3 root fix): minimal disk-delivery set. When a chat turn
- *  detects artifact intent (the user explicitly asks to create/save a file,
- *  program, or scene), these are declared on top of the light core. Old
- *  behavior: chat never declared write_file, so the model could only paste
- *  whole files into the message body (code wall, Files panel forever empty).
- *  With the intent hit, chat can now truly deliver files - delivery blocks,
- *  the ProjectFiles panel and the delivery rescue all become effective. */
 export const CHAT_DELIVERY_TOOLS: readonly BuiltinToolName[] = [
   'write_file',
   'edit_file',
   'read_project_file',
 ]
 
-/** 各任务域的核心工具（按需加载，其余靠元工具检索晋升；v9.7.0 扩充新工具） */
 const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
   research: ['web_search', 'read_link', 'api_request'],
   coding: [
@@ -81,7 +49,6 @@ const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
     'file_metadata',
     'search_files',
     'apply_patch',
-    // v9.7.2
     'semantic_search',
     'preview_run',
   ],
@@ -100,7 +67,6 @@ const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
   general: ['web_search', 'read_link', 'python_run', 'write_file', 'list_project_files', 'memory_search', 'semantic_search'],
 }
 
-/** 分类信号词（小写子串匹配，命中计分，最高分即任务域） */
 const DOMAIN_SIGNALS: Record<TaskDomain, readonly string[]> = {
   research: [
     'search', 'find out', 'look up', 'latest', 'news', 'research', 'who is', 'what happened',
@@ -130,7 +96,6 @@ const DOMAIN_SIGNALS: Record<TaskDomain, readonly string[]> = {
   general: [],
 }
 
-/** 任务域分类：问题原文 + 近期历史的信号词计分（research 域额外 +1 权重，最常见） */
 export const classifyTaskDomain = (question: string, recentContext = ''): TaskDomain => {
   const haystack = `${question}\n${recentContext}`.toLowerCase()
   let best: TaskDomain = 'general'
@@ -150,7 +115,6 @@ export const classifyTaskDomain = (question: string, recentContext = ''): TaskDo
   return best
 }
 
-/** 当前策略允许的内置工具全名（含插件门控与图像模型检查） */
 const enabledBuiltinTools = (): BuiltinToolName[] => {
   const result: BuiltinToolName[] = []
   for (const name of AGENT_TOOL_ORDER) {
@@ -170,7 +134,6 @@ const enabledBuiltinTools = (): BuiltinToolName[] => {
   return result
 }
 
-/** 全量可用工具的（名称 + 一行描述）目录：内置 + 插件 —— 元工具检索的数据源 */
 export type CatalogEntry = { name: string; description: string; kind: 'builtin' | 'plugin' }
 
 export const buildToolCatalog = (): CatalogEntry[] => {
@@ -189,19 +152,14 @@ export const buildToolCatalog = (): CatalogEntry[] => {
   return catalog
 }
 
-//
-
 type DiscoveryState = {
-  /** 晋升：元工具检索命中（或模型点名）的工具 —— 下一轮声明集加入它们 */
   promoted: Set<string>
-  /** 本任务内模型实际调用过的工具（后续轮保持声明 —— 模型不会「失手」） */
   used: Set<string>
 }
 
 const DISCOVERY_SESSION_LIMIT = 32
 const discoveryBySession = new Map<string, DiscoveryState>()
 
-/** 内部：取（或建立）某会话的发现态 */
 const discoveryOf = (sessionKey: string): DiscoveryState => {
   let state = discoveryBySession.get(sessionKey)
   if (!state) {
@@ -217,24 +175,20 @@ const discoveryOf = (sessionKey: string): DiscoveryState => {
   return state
 }
 
-/** 会话默认键：调用方未传会话 id 时的兼容键（聊天模式单轮 —— 与旧全局行为最接近） */
 const LEGACY_SESSION_KEY = '__default__'
 const sessionKeyOf = (sessionKey: string | undefined): string =>
   sessionKey && sessionKey.trim() ? sessionKey : LEGACY_SESSION_KEY
 
-/** 每轮流式任务开始前重置本会话的晋升集与使用记录（不动其他会话的发现态） */
 export const resetToolDiscovery = (sessionKey?: string) => {
   const state = discoveryOf(sessionKeyOf(sessionKey))
   state.promoted.clear()
   state.used.clear()
 }
 
-/** 会话结束（删除）时释放发现态 —— 显式清理，不靠 LRU 兜底 */
 export const clearToolDiscoverySession = (sessionKey?: string) => {
   discoveryBySession.delete(sessionKeyOf(sessionKey))
 }
 
-/** 晋升：元工具检索命中（或模型点名）的工具加入本会话下一轮声明集 */
 const promoteTools = (names: string[], sessionKey?: string) => {
   const state = discoveryOf(sessionKeyOf(sessionKey))
   for (const name of names) {
@@ -242,41 +196,18 @@ const promoteTools = (names: string[], sessionKey?: string) => {
   }
 }
 
-/** 引擎在工具执行路径上报使用（本会话下一轮声明集保持该工具 —— 单调增长，缓存友好） */
 export const noteToolUsage = (name: string, sessionKey?: string) => {
   if (name) {
     discoveryOf(sessionKeyOf(sessionKey)).used.add(name)
   }
 }
 
-/** 三个元工具的声明 schema（定义在 TOOL_SPECS；惰性取用 —— 避免与 tools.ts 的模块初始化环） */
 export const getMetaToolSpecs = (): OpenAIToolSpec[] => [
   TOOL_SPECS.tool_search.spec,
   TOOL_SPECS.tool_describe.spec,
   TOOL_SPECS.tool_list_available.spec,
 ]
 
-/**
- * v1.0.9 自适应声明（Adaptive Declaration）—— 真正的渐进式发现回归：
- *
- * 声明集 =（chat 模式？聊天轻量核心 : 任务域核心）
- *         ∪ 本任务实际调用过的工具 ∪ 元工具晋升的工具
- *         ∪ 已连接插件工具 ∪ 动态（MCP）工具 ∪ 三个元工具。
- *
- * 与 buildAgentTools 同一权限口径 —— 策略 deny / 插件未连接的工具绝不出现。
- * 集合单调增长且顺序稳定（域核心 → 使用序 → 晋升序 → 插件序 → 动态序 → 元工具），
- * 前缀字节稳定 → 服务商自动前缀缓存（DeepSeek 等）跨轮命中。
- * 长尾能力通过 tool_search / tool_describe / tool_list_available 一步可达，
- * 晋升后下一轮即可直接调用 —— 能力零损失，schema 成本降 ~70%。
- *
- * v1.18.2（Phase 5）：状态按 sessionKey 隔离（详见上方「会话隔离」）；
- * v1.18.2（Phase 3）：动态（MCP）工具经 provider 进入声明 —— provider 由
- * mcpManager 注册（避免 toolDiscovery→toolRegistry 的静态环：toolRegistry 在
- * 模块求值期读 tools.ts，而 tools.ts 先于它求值会 TDZ 崩溃）。provider 返回的
- * 规格必须已经过权限过滤（deny / Read Only 阻断的不出现）。
- */
-
-/** 动态工具规格提供者（mcpManager 注册；返回已过滤权限的可声明规格） */
 let dynamicToolSpecsProvider: (() => OpenAIToolSpec[]) | null = null
 
 export const setDynamicToolSpecsProvider = (provider: (() => OpenAIToolSpec[]) | null) => {
@@ -291,7 +222,6 @@ export const buildProgressiveTools = (
     chatMode?: boolean
     sessionKey?: string
     availability?: ToolAvailability
-    /** v0.6.0: chat mode + artifact intent -> also declare CHAT_DELIVERY_TOOLS */
     includeWriteTools?: boolean
   }
 ): OpenAIToolSpec[] => {
@@ -325,15 +255,11 @@ export const buildProgressiveTools = (
   for (const name of chatMode ? CHAT_CORE_TOOLS : DOMAIN_CORE[domain]) {
     pushBuiltin(name)
   }
-  // v0.6.0 (Issue 3 root fix): chat mode + explicit "make something" -> add the
-  // minimal delivery set. Applies to chatMode only (the agent DOMAIN_CORE
-  // already includes these tools).
   if (chatMode && includeWriteTools) {
     for (const name of CHAT_DELIVERY_TOOLS) {
       pushBuiltin(name)
     }
   }
-  // 2) 使用层：本任务实际调用过的工具（单调追加，保证模型不「失手」）
   for (const name of discovery.used) {
     if (name in TOOL_SPECS) {
       pushBuiltin(name as BuiltinToolName)
@@ -367,7 +293,6 @@ export const buildProgressiveTools = (
   return specs
 }
 
-
 const scoreEntry = (entry: CatalogEntry, query: string): number => {
   const q = query.toLowerCase().trim()
   if (!q) {
@@ -394,7 +319,6 @@ const scoreEntry = (entry: CatalogEntry, query: string): number => {
 
 export type MetaToolResult = { ok: boolean; summary: string; output: string }
 
-/** tool_search：关键词检索目录，命中即晋升（下一轮可调用）；sessionKey 定向晋升本会话 */
 export const runToolSearch = (query: string, sessionKey?: string): MetaToolResult => {
   const catalog = buildToolCatalog()
   const q = query.trim()
@@ -427,7 +351,6 @@ export const runToolSearch = (query: string, sessionKey?: string): MetaToolResul
   }
 }
 
-/** tool_describe：返回单个工具的完整 schema 并晋升（本会话） */
 export const runToolDescribe = (name: string, sessionKey?: string): MetaToolResult => {
   const clean = name.trim()
   const catalog = buildToolCatalog()
@@ -455,7 +378,6 @@ export const runToolDescribe = (name: string, sessionKey?: string): MetaToolResu
   }
 }
 
-/** tool_list_available：按类别列出全部可用工具 */
 export const runToolListAvailable = (): MetaToolResult => {
   const catalog = buildToolCatalog()
   const builtin = catalog.filter((entry) => entry.kind === 'builtin')

@@ -1,7 +1,3 @@
-// v1.11.0 设计修复 E2E 可视化验证：
-// S1  Welcome 卡 Get started 居中（深/浅主题，文字中心 vs 按钮中心 < 8px）
-// S2  Provider 目录：名称行整宽、徽章在 URL 行、底部渐隐、右上关闭钮（深色）
-// S3  Provider 目录浅色主题 + 底部滚动可达
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, statSync, mkdirSync } from 'node:fs'
@@ -33,7 +29,6 @@ async function newPage(mode) {
   await page.goto('http://localhost:18941', { waitUntil: 'networkidle' })
   await page.evaluate(([seen, th]) => {
     if (seen) localStorage.setItem('chat-demo:alpha-welcome-1', 'seen')
-    // 应用自身的持久化格式：themePreference 是纯字符串（settings.ts read 原样比较）
     localStorage.setItem('chat-demo:theme-preference', th)
   }, [!showWelcome, theme])
   await page.reload({ waitUntil: 'networkidle' })
@@ -51,7 +46,6 @@ async function textOffset(page, selector) {
   })
 }
 
-// ---------- S1: Welcome 卡（深色） ----------
 {
   const { ctx, page } = await newPage('welcome-dark')
   const card = page.locator('[role="dialog"][aria-label="Welcome to Gemo"]')
@@ -62,7 +56,6 @@ async function textOffset(page, selector) {
   await ctx.close()
 }
 
-// ---------- S1b: Welcome 卡（浅色） ----------
 {
   const { ctx, page } = await newPage('welcome-light')
   const card = page.locator('[role="dialog"][aria-label="Welcome to Gemo"]')
@@ -73,21 +66,18 @@ async function textOffset(page, selector) {
   await ctx.close()
 }
 
-// ---------- 打开 Provider 目录 ----------
 async function openCatalog(page) {
   const welcomeBtn = page.locator('button:has-text("Get started")')
   if (await welcomeBtn.count()) await welcomeBtn.click().catch(() => {})
   await page.waitForTimeout(500)
   await page.locator('button:has-text("Settings")').first().click()
   await page.waitForTimeout(800)
-  // 设置弹窗左侧导航 → 服务商分组
   await page.locator('[role="dialog"] button:has-text("Providers"), [role="dialog"] [class*="aside"] button:has-text("Providers")').first().click()
   await page.waitForTimeout(700)
   await page.locator('button:has-text("Add provider")').first().click()
   await page.waitForTimeout(800)
 }
 
-// ---------- S2: 目录（深色） ----------
 {
   const { ctx, page } = await newPage('catalog-dark')
   await openCatalog(page)
@@ -121,7 +111,6 @@ async function openCatalog(page) {
       return after.content !== 'none' && after.backgroundImage.includes('gradient') ? 'PASS' : 'FAIL'
     })
     console.log('S2 bottom fade:', fade)
-    // 名称截断普查：所有卡片名称文字必须完整落在自身盒内（title 属性除外）
     const truncated = await dlg.evaluate((el) => {
       const names = [...el.querySelectorAll('[class*="catalogCardName"]')]
       let bad = 0
@@ -143,7 +132,6 @@ async function openCatalog(page) {
   await ctx.close()
 }
 
-// ---------- S3: 目录（浅色） ----------
 {
   const { ctx, page } = await newPage('catalog-light')
   await openCatalog(page)

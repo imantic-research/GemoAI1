@@ -1,23 +1,3 @@
-/**
- * v1.24.2（text tool-call root fix · نصي أداة استدعاء محلّل الجذر）：
- * بعض النماذج المدرَّبة على بروتوكول أدوات نصي (MiMo v2.6 وغيرها، عبر بوابات
- * لا تحوّل استدعاءاتها إلى tool_calls منظمة) تكتب الاستدعاء داخل نص الردّ نفسه:
- *
- *   <tool_call><function=list_project_files><parameter=path>.</parameter></function></tool_call>
- *   <tool_call>{"name": "list_project_files", "arguments": {"path": "."}}</tool_call>
- *
- * الحلقة القديمة كانت تتعامل مع النص كله كجواب نهائي → العلامات الخام تُعرض
- * للمستخدم حرفيًا ولا يُنفَّذ شيء (النموذج «يقول إنه سيعمل» ولا يعمل).
- * هذا المحلّل هو الجذر الوحيد للعلاج:
- * - يستخرج الاستدعاءات من نص الردّ (الصيغتان A وB أعلاه، استدعاءات متعددة،
- *   تسامح مع الاقتطاع — إغلاق مفقود للوسوم)؛
- * - يتجاهل ما داخل أسوار كود ``` تمامًا (مثال توثيقي لا يُنفَّذ أبدًا)؛
- * - يعيد النص المنظَّف (العلامات الخام تُزال من الردّ الظاهر)؛
- * - الاستدعاءات الناتجة تدخل مسار التنفيذ المنظَّم نفسه (AgentToolCall) —
- *   الأداة الصحيحة تُنفَّذ، والاسم المخترع يصطدم برسالة «unknown tool»
- *   الموجِّهة فيعيد النموذج المحاولة بالاسم الصحيح.
- */
-
 import type { AgentToolCall } from '../api/types.js'
 import { repairModelJson } from './jsonRepair.js'
 
@@ -25,41 +5,10 @@ import { repairModelJson } from './jsonRepair.js'
 /** تسامح الاقتطاع: </function> أو </tool_call> المفقود في نهاية البث يُقبَل (يُنهى بنهاية النص) */
 const FUNC_CALL_RE = /<tool_call>\s*<function=([^>]*)>([\s\S]*?)(?:<\/function>\s*(?:<\/tool_call>|(?=\S)|$)|(?=$))/gi
 const PARAM_RE = /<parameter=([^>]*)>([\s\S]*?)(?:<\/parameter>|(?=<\/function>)|$)/gi
-/**
- * صيغة C (حية من v1.24.2 E2E): <function=NAME> بلا غلاف <tool_call> — نمط
- * apply_patch الخام (<function=apply_patch><parameter=diff>*** Begin Patch…) —
- * اسم يجب أن يبدو كاسم أداة حقيقي، والمناطق المستهلكة من الصيغتين A/B تُستثنى.
- */
 const BARE_FUNC_RE = /<function=([A-Za-z][A-Za-z0-9_.-]{1,63})>([\s\S]*?)(?:<\/function>\s*(?:<\/tool_call>|(?=\S)|$)|(?=$))/gi
 
 /** هل يبدو النص اسم أداة مشروع (حارس ضد الإيجابيات الخاطئة للصيغة العارية)؟ */
 const looksLikeToolName = (name: string): boolean => /^[A-Za-z][A-Za-z0-9_.-]{1,63}$/.test(name)
-
-/**
- * v1.58.0（صيغ D/E/F — لقطة الإنتاج 2026-12-07：أسوار الأدوات المُعلَّمة تسربت خامًا）:
- * النماذج لا تكتب الاستدعاء داخل النثر فقط — تكتبه **سورًا مُعلَّمًا** باسم الأداة:
- *
- *   ```write_file
- *   path: gemo-ai.html
- *   content: "<!DOCTYPE html>\n<html …>"
- *   ```
- *
- * المحلّل القديم كان يعامل كل سور مُعلَّم كتوثيق محصَّن → الاستدعاء يظهر خامًا
- * للمستخدم («path:/content:» و«gemodoc» و«text» الفارغ)، وحلقة delivery rescue
- * تتكرر بلا نتيجة لأن صفر استدعاء يُنفَّذ فعليًا. الصيغ الثلاث الجديدة:
- *
- * D — سور لغته اسم أداة (snake_case يحوي _) → جسمه key: value (YAML-ish متسامح:
- *     اقتباس يمتد سطورًا مع تهريب JSON، JSON مضمّن، block scalar) → استدعاء حقيقي.
- * E — سور مغلَّف (text/json/tool/function) يحمل ظرف استدعاء ({name,arguments}
- *     JSON أو name:/arguments: نصي) → استدعاء.
- * F — سور أي لغة سطره الأول filename:/path: بعنوان ملف حقيقي (نموذج gemodoc الحي:
- *     ```gemodoc\nfilename: نيموترون.md …```) → استدعاء write_file حقيقي —
- *     ملف .md يسلك مسار التسليم الحقيقي (بطاقة تسليم + Files + Preview) بدل
- *     «يكتبه في الشات عادي».
- *
- * الأمان: سور لا يُنتج استدعاءً يبقى محصَّنًا كما هو (توثيق/كود عادي) — لا إزالة
- * إلا لما تحوّل فعلًا إلى استدعاء.
- */
 
 /** صيغة D: لغة السور اسم أداة (write_file / edit_file / preview_run…) */
 const TOOL_LANG_RE = /^[a-z][a-z0-9]*_[a-z0-9_]+$/
@@ -156,11 +105,6 @@ const balancedComplete = (raw: string): boolean => {
   return false
 }
 
-/**
- * محلّل وسائط YAML-ish متسامح لجسم سور الأداة:
- * `path: x` / `content: "…"` (اقتباس يمتد سطورًا مع تهريب JSON) / `arguments: {…}`
- * / block scalar `|` أو `>` (أسطر مزاحة أعمق). يعيد null عند لا وسائط على الإطلاق.
- */
 const parseToolFenceArgs = (body: string): Record<string, unknown> | null => {
   const lines = body.replace(/\r\n?/g, '\n').split('\n')
   const args: Record<string, unknown> = {}
@@ -296,12 +240,6 @@ const parseLabeledFenceCall = (lang: string, body: string): AgentToolCall | null
 /** أسوار كود: المحتوى داخل ``` أو ~~~ مثال/توثيق */
 const FENCE_RE = /(?:```|~~~)[^\n]*\n[\s\S]*?(?:(?:```|~~~)|$)/g
 
-/**
- * v1.24.3: تفرقة السور العارية عن المُعلَّمة. السور المُعلَّم (```html) توثيق —
- * محصَّن تمامًا **إلا إذا حوّله صيغة D/E/F إلى استدعاء حقيقي** (v1.58.0 — لغة
- * السور اسم أداة / غلاف استدعاء / ترويسة filename). السور العاري (``` بلا لغة)
- * الذي يحتوي علامات استدعاء أدوات هو «اقتباس تسريب» حي — يُفحص ويُنظَّف بالكامل.
- */
 type Segment = { code: boolean; bareFence: boolean; text: string; start: number; lang?: string }
 
 /** تقسيم النص إلى مقاطع (كود/نثر) مع إحداثياتها المطلقة */
@@ -393,14 +331,8 @@ export type TextToolCallScan = {
   cleaned: string
 }
 
-/** خيارات الفحص: fenceTools=false (شات بلا أدوات معروضة) يُبقي أسوار D/E/F
- *  ظاهرة كما هي — لا يُحذف محتوى المستخدم ولا يُنفَّذ شيء (سلوك ما قبل v1.58.0) */
 type ScanOptions = { fenceTools?: boolean }
 
-/**
- * الفحص الوحيد: استخراج الاستدعاءات النصية من الردّ + تنظيف الردّ من العلامات.
- * لا شيء يُنفَّذ هنا — النتيجة تُمرَّر للمستهلك (حلقة الوكيل) ليقرر التنفيذ.
- */
 export const scanTextToolCalls = (text: string, options?: ScanOptions): TextToolCallScan => {
   const fenceTools = options?.fenceTools !== false
   const calls: AgentToolCall[] = []

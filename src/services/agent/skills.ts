@@ -1,36 +1,15 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 
-/**
- * Skill Bank（v9.7.3 · Agent 自我进化系统）：
- * 代理在完成任务 / 跨过难关后，把「可复用的做法」沉淀为技能（playbook）：
- * 名字 + 适用场景 + 触发词 + 步骤 + 工具配方。后续会话按语义相关性自动注入
- * system prompt —— 代理越用越熟练（Harness 的 skill 机制，全本地）。
- *
- * 进化规则（用户要求「不造重复」）：
- * - 保存时先找既有相似技能（同名 / 高触发词重合）→ 存在即「差分更新」：
- *   保留 id / createdAt / uses，合并步骤与工具，版本 +1 —— 绝不另起一份旧的旁边；
- * - 新建才分配新 id；敏感内容（密钥等）整条拒绝（与记忆系统同一红线）；
- * - 注入时按相关性排序取前 3，命中即记一次使用（uses 驱动淘汰排序）。
- */
-
 export type Skill = {
   id: string
-  /** 技能名（唯一键；相似度匹配的第一信号） */
   name: string
-  /** 一句话：这个技能解决什么问题 */
   description: string
-  /** 触发词（匹配用户请求用，小写） */
   triggers: string[]
-  /** 可执行步骤（每条一句祈使句） */
   steps: string[]
-  /** 涉及的工具配方（如 write_file, preview_run） */
   tools: string[]
-  /** 来源：agent 自建（skill_save）或用户导入 */
   origin: 'agent' | 'user'
-  /** 差分更新次数（1 = 首建） */
   version: number
-  /** 被注入使用的次数 */
   uses: number
   createdAt: number
   updatedAt: number
@@ -237,7 +216,6 @@ export const findRelevantSkills = (contextText: string, limit = MAX_INJECT): Ski
     .map((entry) => entry.skill)
 }
 
-/** 注入 system prompt 的技能块；无相关技能返回 null（绝不占上下文） */
 export const getSkillsPrompt = (contextText: string): string | null => {
   const relevant = findRelevantSkills(contextText)
   if (relevant.length === 0) {

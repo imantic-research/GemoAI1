@@ -6,7 +6,6 @@ import { openMobileSider } from '../sider/mobileSiderState.js'
 import { FilesHeaderButton } from './FilesHeaderButton.js'
 import styles from './MobileHeader.module.css'
 
-/** 移动端顶栏：左侧菜单打开侧边栏；会话页再显示标题、Files 追踪入口与开启新对话 */
 export const MobileHeader = ({ title, sessionId }: { title?: string; sessionId?: string }) => {
   const t = useTranslate()
   return (

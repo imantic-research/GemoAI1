@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.48.2 — Firebase-bound Account + visual precision gate (Node, source-level):
- *   1. Tool approvals: Full access = user-supplied ShieldHalf icon (verbatim path) in danger red
- *   2. Reasoning effort: reverted to the FIRST-version plain option list + checkmark
- *      (no segmented pills, no per-tier icons, no dynamic hint line)
- *   3. Account bound to Firebase: read-only real email, no username field,
- *      display name → updateProfile, delete-account flow with reauth guidance
- *   4. Auth: GitHub sign-in added next to Google/Apple; provider badge on GemoUser
- *   5. Background: chat-canvas overlay with animated crossfade layers; frame-wide
- *      overlay + theme.css body[data-bg] rules removed; SessionView transparent rows
- *   6. Voice recorder: DeepSeek-style gradient panel + hint captions (i18n keys)
- *   7. Sidebar account menu: lucide-react icons, hand-drawn SVGs gone
- *   8. General: clean Dark mode / Follow system / Auto-save / Browser notifications rows kept
- * Run: node scripts/test-v1482.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'

@@ -3,34 +3,6 @@ import { previewContentType } from './previewMime.js'
 import { buildBridgeSource } from './bridgeSource.js'
 import { bundleModuleGraph } from './moduleBundler.js'
 
-/**
- * Project Runtime Assembler（v1.23.0 · محرك تشغيل المشاريع الحقيقي — العزل مصون）:
- *
- * السبب الجذري القديم: كان التجميع يبحث باسم الملف فقط (basename) — الصور والخطوط
- * وurl() داخل CSS وES modules والصفحات المتعددة لم تُقدَّم أبدًا، وسلاسل الاستعلام
- * والمسارات المتداخلة والأسماء المكررة تكسر البحث.
- *
- * هذا المحرك يحل كل مرجع بكامل مساره (نسبي لدليل الملف المُحيل، مع تجريد
- * الاستعلام/الجزء ومنع الخروج من الجذر) ثم:
- *  - CSS/JS للدخول تُضمَّن (نفس مسار v1.6.0 الآمن ضد </style>/</script>)؛
- *  - كل أصل محلي (صورة/خط/svg/وسائط) يتحول إلى blob URL بأصل MIME الصحيح؛
- *  - url(...) داخل CSS المضمَّن يُعاد كتابته إلى blob URLs؛
- *  - مخطط ES modules يُبنى كاملاً: كل مواصفِر يُعاد كتابته إلى مسار مطلق
- *    /<path> وimport map تربط المسار → blob URL — الدورات مدعومة (التحليل
- *    وقت التشغيل لا وقت البناء)، والاستيراد الديناميكي بالسلسلة الحرفية يعمل؛
- *  - المراجع المفقودة تُسجَّل missing[] وتُحقن كأخطاء console حقيقية داخل
- *    الصفحة (لا انهيار صامت) — الوكيل والمستخدم يرى سبب الفراغ بدقة.
- *
- * الحدود الصادقة (موثقة للمستخدم/الوكيل):
- *  - إطار اللوحة المعزول (sandbox بلا same-origin): Chromium لا يوجّه طلباته
- *    إلى Service Worker — لذلك التشغيل المعزول يعتمد هذا المحرك (blob/تضمين)،
- *    والخادم الحقيقي (previewServer.ts) يخدم علامة التبويب المستقلة حيث تعمل
- *    دلالات HTTP الكاملة (تحديث/تاريخ/صفحات متعددة) بلا قيود؛
- *  - import maps: Chrome 89+/Firefox 108+/Safari 16.4+ — أقدم Safari 16.0–16.3
- *    يفقد الاستيراد المعاد الكتابة (يُسجَّل تحذير، الصفحة تعمل بدون الوحدات)؛
- *  - import(متغير) ديناميكي غير حرفي لا يمكن حله ساكنًا — يُسجَّل تحذير صادق.
- */
-
 export type AssembledRuntime = {
   doc: string
   entry: string
@@ -72,7 +44,6 @@ const registerBlob = (runId: string, url: string): void => {
   }
 }
 
-
 const dirnameOf = (path: string): string => {
   const index = path.lastIndexOf('/')
   return index <= 0 ? '' : path.slice(0, index)
@@ -109,11 +80,9 @@ export const resolveProjectRef = (baseDir: string, ref: string): string | null =
   return segments.join('/') || null
 }
 
-
 const ATTR_REF_RE = /(\s(?:src|href|poster|data-src)\s*=\s*)("([^"]*)"|'([^']*)')/gi
 
 const CSS_URL_RE = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi
-
 
 type RuntimeInput = {
   files: PreviewFile[]

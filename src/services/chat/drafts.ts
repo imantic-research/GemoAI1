@@ -14,7 +14,6 @@ import {
 import type { FileAttachment } from './types.js'
 
 export type DraftAttachment = {
-  /** 本地标识，也是 IndexedDB 原件与上传任务的 key */
   id: string
   file: File
   isImage: boolean
@@ -24,15 +23,8 @@ export type DraftAttachment = {
 type Draft = {
   text: string
   attachments: DraftAttachment[]
-  /** v9.6.4 Tools Palette：本条消息激活的工具（Image / GIF / Deep Research / Plugins）。
-   *  只存在于草稿 —— 不写进正文，发送时由 store 注入对应管线令牌后清除。 */
   tool: ComposerToolId | null
-  /** v9.6.4 Plan Mode：Composer 里模型名旁的无框图标开关（独立于工具面板）。
-   *  v1.0.2：与 agent 完全独立 —— Agent+Plan 同亮 = 智能体管线先出计划待批准，
-   *  再逐步执行（用户明确要求两种模式可组合，不再互斥） */
   plan: boolean
-  /** v9.7.0 Agent Mode：Hammer 图标开关 —— 引擎选择（agent 管线 vs 干净聊天）。
-   *  v1.0.2：与 plan 独立同亮；plan 只决定「先出计划待批准」，agent 决定执行引擎 */
   agent: boolean
 }
 
@@ -44,11 +36,9 @@ export const EMPTY_DRAFT: Draft = {
   agent: false,
 }
 
-/** 草稿只保存在本次页面的内存中，独立于会话详情缓存；null 是新对话的草稿。 */
 export const useDrafts = create<{ drafts: Map<string | null, Draft> }>(() => ({
   drafts: new Map(),
 }))
-
 
 const DRAFTS_STORAGE_KEY = 'chat-demo:drafts-autosave'
 const DRAFT_SAVE_DEBOUNCE_MS = 600
@@ -77,8 +67,6 @@ const writeStoredDraftTexts = (texts: Record<string, string>) => {
 
 let draftSaveTimer = 0
 
-/** 防抖写盘：只写文本字段，从不阻塞输入。null 键（新对话草稿）同样保存 ——
- *  「在欢迎页打了一半去查资料」回来不丢（最常见场景）。 */
 const persistDraftText = (sessionId: string | null, text: string) => {
   if (!autoSaveEnabled()) {
     return
@@ -96,7 +84,6 @@ const persistDraftText = (sessionId: string | null, text: string) => {
   }, DRAFT_SAVE_DEBOUNCE_MS)
 }
 
-/** 删除会话草稿时同步清盘（null 键 = 新对话草稿，同样清理） */
 const dropStoredDraftText = (sessionId: string | null) => {
   const texts = readStoredDraftTexts()
   if (texts[String(sessionId)] !== undefined) {
@@ -122,13 +109,6 @@ if (autoSaveEnabled()) {
   }
 }
 
-/**
- * v1.22.3：新对话引擎模式（Chat / Work）持久化 —— 模式选择器迁居侧栏后成为全局
- * 控件（ChatGPT 同款），用户选了 Work 就该跨刷新存活，不能因为「新对话草稿只在内存」
- * 而被重置回 Chat。真实源不变：仍是 null 草稿的 agent 旗标（carryDraftFlags 把它
- * 移植进新会话的语义原样保留），这里只是给这枚旗标补一层 localStorage 同步：
- * 启动时回放进 null 草稿，setDraftAgent(null, …) 时写入。
- */
 const NEW_CHAT_AGENT_KEY = 'chat-demo:new-chat-agent'
 
 const readStoredNewChatAgent = (): boolean => {
@@ -139,16 +119,6 @@ const readStoredNewChatAgent = (): boolean => {
   }
 }
 
-/**
- * v1.57.3（جذر المشكلة الأولى · الجزء الثاني — «بالرغم أني اخترت وضع الشات…»）：
- * قراءة الاختيار الصريح المخزَّن لمحرك «المحادثة الجديدة» كما هو —
- * 'agent' | 'chat' | null (null = لم يلمس المستخدم المبدّل إطلاقًا).
- * readStoredNewChatAgent كان يطوي 'chat' إلى false — فكان send.ts ينشئ الجلسة
- * بوضع 'auto' ويترك المصنّف الحتمي يعيد فتح خطّ الوكيل لطلبات فيها فعل، رغم
- * أن الكبسولة تقول Chat. الآن الاختيار الصريح ينتقل بكامل قيمته إلى الجلسة
- * الجديدة عند أول إرسال (chat = chat، agent = agent)، والمصنّف يعمل فقط
- * لمن لم يختر (null → 'auto').
- */
 export const readStoredNewChatEngine = (): 'agent' | 'chat' | null => {
   try {
     const stored = localStorage.getItem(NEW_CHAT_AGENT_KEY)
@@ -162,7 +132,6 @@ const storeNewChatAgent = (agent: boolean) => {
   try {
     localStorage.setItem(NEW_CHAT_AGENT_KEY, agent ? 'agent' : 'chat')
   } catch {
-    /* 隐私模式等不可写场景：旗标退回单页内存行为 */
   }
 }
 
@@ -203,26 +172,18 @@ export const setDraftText = (sessionId: string | null, text: string) => {
   updateDraft(sessionId, (draft) => ({ ...draft, text }))
 }
 
-/** v9.6.4：设置 / 清除本条消息的激活工具（Tools Palette 选中即设置，× 即清除） */
 export const setDraftTool = (sessionId: string | null, tool: ComposerToolId | null) =>
   updateDraft(sessionId, (draft) => ({ ...draft, tool }))
 
-/** v9.6.4：Plan Mode 开关（Composer 模型名旁的无框图标）。
- *  v1.0.2：非互斥版 —— 开启 plan 不再清除 agent（Agent+Plan 组合态被用户明确要求） */
 export const setDraftPlan = (sessionId: string | null, plan: boolean) =>
   updateDraft(sessionId, (draft) => ({ ...draft, plan }))
 
-/** v9.7.0：Agent Mode 开关（Hammer 图标，Plan 图标旁）。
- *  v1.0.2：不再互斥 —— agent 只切换引擎，plan 保留（两者同亮 = 智能体 + 先出计划）
- *  v1.22.3：null 键（新对话）同步 localStorage —— 侧栏模式胶囊跨刷新存活 */
 export const setDraftAgent = (sessionId: string | null, agent: boolean) => {
   if (sessionId === null) {
     storeNewChatAgent(agent)
   }
   updateDraft(sessionId, (draft) => ({ ...draft, agent }))
 }
-
-/** v1.13.0 Project Row：挂载 / 卸载既有项目档案（仅新对话草稿使用）。 */
 
 const upload = (attachment: DraftAttachment, apiKey: string) => {
   void uploadAttachment(
@@ -234,7 +195,6 @@ const upload = (attachment: DraftAttachment, apiKey: string) => {
   ).catch(() => {})
 }
 
-/** 整批校验通过后才创建预览和开始上传。 */
 export const addDraftFiles = (
   sessionId: string | null,
   files: File[],
@@ -272,7 +232,6 @@ export const retryDraftAttachment = (
   }
 }
 
-/** 发送按钮和实际提交共用规则：有内容，且全部附件已上传成功。 */
 export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTask>) => {
   const text = draft.text.trim()
   if (!text && draft.attachments.length === 0) {
@@ -318,9 +277,6 @@ export const removeDraftAttachment = (sessionId: string | null, attachmentId: st
   }))
 }
 
-/** 发送成功后原件与 serverId 已交给会话，释放预览但保留上传完成态。
- * v9.7.3：Plan / Agent 是「模式」而非单条消息的修饰 —— 发送后保持点亮
- * （用户反馈：点亮后发一条消息就自动熄灭）。tool 芯片仍是单条消息的激活，照旧清除。 */
 export const clearSentDraft = (sessionId: string | null) => {
   dropStoredDraftText(sessionId)
   getDraft(sessionId).attachments.forEach((attachment) => releaseAttachment(attachment, false))
@@ -331,16 +287,12 @@ export const clearSentDraft = (sessionId: string | null) => {
   }))
 }
 
-/** 删除会话或替换历史成功后，释放尚未发送的草稿及上传任务。 */
 export const clearDraft = (sessionId: string | null) => {
   dropStoredDraftText(sessionId)
   getDraft(sessionId).attachments.forEach((attachment) => releaseAttachment(attachment, true))
   updateDraft(sessionId, () => EMPTY_DRAFT)
 }
 
-/** v1.0.2：把 Plan / Agent 模式开关移植到另一个草稿键。
- * 新对话在欢迎页点亮模式 → 首条消息创建会话后，草稿键从 null 变成 sessionId ——
- * 不移植的话按钮会读到空草稿而熄灭。plan 与 agent 独立，可同时为 true。 */
 export const carryDraftFlags = (from: string | null, to: string | null) => {
   if (from === to) {
     return

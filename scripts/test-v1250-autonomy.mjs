@@ -1,26 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.25.0 — Autonomous Capability & Runtime Overhaul (بوابة الاستقلالية):
- *
- * T1  ميزانية بلا سقف ثابت: عصور الامتداد تتوسع بلا حد عددي عند تقدم حقيقي
- *     (initBudgetEpochs / tryExtendBudget / deriveAttemptBudget).
- * T2  التوسع التكيفي: رفض صادق بلا تقدم / عند الإلغاء / بلا إعدادات / قرب جدار الزمن.
- * T3  ضغط السياق واستعادة الحالة: نقاط استئناف دائمة (goal/steps/toolHistory/trail)
- *     + sanitizeTrail يحافظ على القيمة (طول مُقترب + ذيل) + capToolOutput من
- *     الإعدادات (32000 افتراضيًا، 0 = بلا قص) بدل السقوف الثابتة القديمة.
- * T4  Full Access حقيقي في كل المسارات: يُنفّذ المعتاد مباشرة، ويُبقي الأرضية
- *     الصلبة (حذف/قتل عملية/api_request/MCP/إضافات حساسة) + Standard/Read-Only
- *     سليمان + deny يفوز دائمًا + نفس resolvePermission في كل القرارات.
- * T5  اكتشاف وتفعيل الأدوات: tool_search يفعّل (معزول بالجلسة)، buildProgressiveTools
- *     يعلن المُفعّل، الأسماء المجهولة تُصنَّف ولا تُسمح تلقائيًا، المرادفات تُحل.
- * T6  البدائل عند الفشل: TOOL_FALLBACKS تلميح قابل للتنفيذ، وكل اسم بديل أداة حقيقية.
- * T7  استمرار المهام الطويلة بعد الانقطاع: checkpoint running → resumable → استعادة
- *     goal/completedSteps/toolHistory/trail + قراءة مجزأة offset/limit بأرقام صادقة.
- * T8  لا نجاح زائف: verificationLayer يرفض «تسليمًا» بلا كتابة حقيقية ويمرّ التسليم
- *     الموثق + علامة القص الصادقة قابلة للتنفيذ (offset/limit).
- *
- * Run: node scripts/test-v1250-autonomy.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {

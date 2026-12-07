@@ -7,30 +7,11 @@ import { resolvePermission } from './permissions.js'
 import type { AgentReason, ResearchStepPart } from './types.js'
 import type { ProviderContext } from '../providers/types.js'
 
-/**
- * Deep Research v9.7.2（OpenAI Deep Research 式多阶段深度研究）：
- * 1. planning —— 轻量补全把问题拆成 4-8 个互补子查询；
- * 2. searching —— 子查询分组派给最多 3 个并行「研究员」子智能体（真实
- *    runSubagent 循环：各自 web_search 十引擎 + read_link 读原文）；研究员的
- *    搜索命中实时进入时间线与来源面板。研究员全灭或查询太少 → 直接并行
- *    searchWeb 兜底（绝不因一条路失败而放弃研究）；
- * 3. reading —— 并发阅读最有价值的页面正文（按被引优先级）；
- * 4. analyzing —— 交叉验证：模型比对多来源，产出「已印证 / 分歧 / 缺口」
- *    JSON（失败静默跳过，研究继续）；
- * 5. writing —— 汇总（来源包 + 研究员发现 + 验证结论）交给主模型流式写
- *    带编号引用的结构化报告。
- * 全程进度写入 research_step 块（researchers / verification / sourceMap 直播），
- * 停止随时生效。绝不伪造：每个计数与来源都来自真实执行。
- */
-
 const MAX_QUERIES = 8
 const MAX_PAGES = 8
 const PAGE_CONCURRENCY = 6
 const PLANNER_MAX_TOKENS = 2500
 const MAX_RESEARCHERS = 3
-/** v1.49.0：研究员预算 6→5 —— 与 METHOD 指令对齐（每子问题 1 次 web_search
- *  + 全程至多 1 次 read_link + 1 轮写报告）。旧预算 6 步却要求「每子问题都
- *  读一页」，步数永远不够 → 研究员跑满预算也没报告，用户感觉「又慢又没结果」。 */
 const RESEARCHER_STEPS = 5
 const MAX_RESEARCHER_REPORTS = 3
 const MAX_SOURCE_MAP = 12
@@ -42,15 +23,10 @@ export type ResearchInput = {
   context: ProviderContext
   model: string
   signal: AbortSignal
-  /** 进度更新（写入 research_step 块） */
   onProgress: (patch: Partial<ResearchStepPart>) => void
-  /** 每个子查询的来源（进入时间线与来源面板） */
   onSearchStep: (query: string, hits: WebHit[]) => void
-  /** v9.7.2 研究员状态直播（running → done/failed） */
   onResearchers?: (researchers: NonNullable<ResearchStepPart['researchers']>) => void
-  /** v9.7.2 交叉验证结果 */
   onVerification?: (verification: NonNullable<ResearchStepPart['verification']>) => void
-  /** v9.7.2 来源地图（按被引排序） */
   onSourceMap?: (sourceMap: NonNullable<ResearchStepPart['sourceMap']>) => void
 }
 
@@ -82,7 +58,6 @@ const parsePlannerOutput = (text: string): string[] => {
   return [...new Set(lines)].slice(0, MAX_QUERIES)
 }
 
-/** 并发池：最多 PAGE_CONCURRENCY 个同时在读 */
 const readPagesPooled = async (urls: string[], signal: AbortSignal): Promise<PageContent[]> => {
   const results: PageContent[] = []
   let cursor = 0
@@ -102,11 +77,9 @@ const readPagesPooled = async (urls: string[], signal: AbortSignal): Promise<Pag
 
 type HitRecord = {
   hit: WebHit
-  /** 引用它的研究员数（直接搜索兜底 = 1） */
   citedBy: number
 }
 
-/** 解析交叉验证 JSON（容忍围栏/杂文；失败返回 null —— 研究继续不中断） */
 const parseVerification = (raw: string): NonNullable<ResearchStepPart['verification']> | null => {
   const text = raw.trim()
   const candidates: string[] = []
@@ -212,7 +185,6 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     }
   }
 
-  /** 直接并行搜索兜底（研究员不可用 / 全灭 / 查询太少时） */
   const directSearchAll = async () => {
     const results = await Promise.all(queries.map((query) => searchWeb(query, signal)))
     let searched = 0

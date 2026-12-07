@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.42.0 — Token economy & response quality gate (Node, source-level):
- *   1. LEAN system prompt (casual chat turn) < 400 tokens (user acceptance bar)
- *   2. LEAN history hard cap = 8 messages + condensed earlier-context summary
- *   3. Main chat request carries max_tokens = 8192 (>= 4000 bar) + strip-retry
- *   4. Every content-generation side request >= 3000 tokens (probes exempt, documented)
- *   5. No "concise" wording left in prompt layers (short-answer bias removed)
- *   6. RESPONSE SHAPE adaptive tiers (simple / detailed / technical) present
- *   7. Gemo Cloud image models registered + Worker image route + AI binding
- *   8. Prose-fence markdown unwrap (## / ** no longer leak as raw text)
- *   9. Anthropic-compat headers for the featured Claude preset
- * Run: node scripts/test-v142-tokens.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -95,10 +82,6 @@ check('历史：LEAN 档硬上限 = 8 条消息', /LEAN_HISTORY_MESSAGES = 8/.te
 check('历史：被裁轮次以抽取式摘要注入', engineSrc.includes('summarizeEarlierRounds') && engineSrc.includes('[Earlier conversation, condensed]'))
 check('历史：摘要注入位于 system 通道首位（injectedSystem）', /const injectedSystem = \[\s*\n\s*\/\/ v1\.42\.0[^\n]*\n\s*earlierContext,/.test(engineSrc))
 
-// ============ 3. Main request max_tokens ============
-// v1.48.1（用户命令 «اربط حد الشات بـ Context Window»）：8192 硬编码退役 →
-// 动态分配（25% 窗口，尊重模型声明 maxOutputTokens，全局 32K 封顶，4096 地板）。
-// 本门保留原验收精神：主请求必须携带动态输出的 max_tokens（≥ 4000 地板保持）。
 check('主请求：max_tokens 动态挂钩窗口（v1.48.1 ≥ 4000 验收标准保留）', /MAX_OUTPUT_TOKENS = Math\.max\(\s*4096,/.test(engineSrc) && !/MAX_OUTPUT_TOKENS = 8192/.test(engineSrc))
 check('主请求：两个 return 路径都携带 max_tokens', (engineSrc.match(/max_tokens: MAX_OUTPUT_TOKENS/g) ?? []).length === 2)
 check('主请求：服务商拒绝 max_tokens → 剥离重发一次', streamSrc.includes('isMaxTokensRejected') && streamSrc.includes('maxTokensStripped = true'))

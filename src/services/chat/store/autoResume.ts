@@ -1,26 +1,3 @@
-/**
- * autoResume — v1.9.0 (user order: work must survive leaving the page).
- *
- * أمر المستخدم: «حتى إذا خرجت تبقى تشتغل، ولما أرجع ألاقيها شغالة» — لا
- * «Network Error. Please check your network status. Retry» كطريق مسدود.
- *
- * القيد الهندسي الصادق: حلقة المحرك تعيش داخل التبويب — إغلاق التبويب يقتل
- * الحلقة (لا يمكن لأي كود عميل أن يمنع ذلك). ما يمكن ضمانه فعلاً هو:
- *   1. لا يُفقد شيء: كل الأجزاء المتلقاة تُحفظ فوراً (streamFlushes +
- *      pagehide/visibilitychange flush في core.ts).
- *   2. الرجوع يعيد التشغيل تلقائياً: عند فتح جلسة قُطعت أثناء العمل، تُشاحن
- *      بـ autoResume=true (settleInterrupted — يضرب فقط للحالات المُحفوظة
- *      وقد كانت pending/streaming لحظة إغلاق الصفحة؛ زر Stop يدوياً يحفظ
- *      stopped قبل الإغلاق فلا يضرب أبداً)، وهنا نستأنف:
- *      - مهمة وكيل فيها خطوات → من نقطة التحقق (resumeAgentTask، v9.5.1:
- *        sanitizeTrailForResume — الخطوات المكتملة لا تتكرر).
- *      - إجابة عادية قُطعت منتصف النص → متابعة من البادئة المحفوظة
- *        (continueReply — النص المُتلقى جزءاً من الإجابة لا يضيع).
- *   3. الشبكة المقطوعة أثناء فتح التبويب تعالجها طبقة الاسترداد v9.7.5
- *      (انتظار العودة + تراجع أُسّي) — لا تدخل هنا.
- *
- * مرة واحدة لكل جلسة في حياة الصفحة (autoResumed) — لا حلقات استئناف متتالية.
- */
 import { showToast } from '../../../components/base/toastState.js'
 import { getVisibleMessages } from '../branches.js'
 import { canContinueReply } from '../reply.js'
@@ -59,11 +36,6 @@ export const isAutoResumeCandidate = (session: Session): boolean =>
   !autoResumed.has(session.id) &&
   lastInterruptedReply(session) !== null
 
-/**
- * استئناف تلقائي بعد فتح جلسة قُطعت أثناء العمل. يُستدعى من ensureSessionLoaded
- * بعد دخول الجلسة الذاكرة. ترتيب الأولويات: نقطة تحقق الوكيل أولى (أدقّ من
- * متابعة النص: تحفظ trail الأدوات)، وإلا متابعة البادئة للإجابات العادية.
- */
 export const maybeAutoResume = (sessionId: string, delayMs = 350): void => {
   const state = get()
   if (

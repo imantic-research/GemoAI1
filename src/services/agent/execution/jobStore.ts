@@ -1,23 +1,3 @@
-/**
- * Durable Job Store（v1.18.4 · PHASE D · Persistent Background Jobs）:
- * سجل مهام Agent المستمرة — تتجاوز دورة حياة الصفحة (localStorage-backed كما
- * في بقية أنظمة المشروع المحلية: checkpoints/providers/memory — نفس النمط
- * ونفس حدود الثقة؛ لا Zustand-in-memory بوصفها Queue دائمة).
- *
- * ما هذا ومايس ليس:
- * - هو: Durable Job Record مع حالات صريحة / leases-heartbeats / idempotency /
- *   TTL / ملكية الجلسة / checkpoint reference — البنية التي يديرها الخادم عند
- *   توفر Backend السحابي، وتعمل محليًا الآن (المهام تُستأنف عبر Checkpoints
- *   الموجودة عند عودة المستخدم)؛
- * - ليس: ادّعاء «خادم سحابي قائم» — التنفيذ الفعلي البعيد يتطلب Sandbox
- *   Provider خارجي (انظر executors.ts: معطّل بأمان حتى التهيئة).
- *
- * العقد (كل انتقال حالة موثق ومتحقق منه):
- *   queued → provisioning → running → (waiting_approval | paused) → completed/failed
- *   running → cancelling → cancelled
- *   أي حالة → expired (TTL)
- */
-
 export type JobStatus =
   | 'queued'
   | 'provisioning'
@@ -162,15 +142,6 @@ export const createJob = (input: {
   return job
 }
 
-/**
- * v1.19.0 (جذر «لا يضمن منع تنفيذ الأمر مرتين»): حارس التنفيذ المزدوج.
- * القرار الصريح القابل للاختبار قبل أي execute:
- * - تنفيذ جديد (لا سجل بالمفتاح، أو سجل انتهى فعلًا) → 'run'؛
- * - سجل قيد التشغيل (queued/provisioning/running/waiting_approval) بلا Lease
- *   منتهية → 'blocked' مع السجل نفسه (المشغّل يردّ رفضًا صادقًا ولا يلمس التنفيذ)؛
- * - سجل قيد التشغيل لكن Lease انتهت (مشغّل مات/تبويب أُغلق) → 'takeover'
- *   (يُسمح بإعادة التشغيل — بلا تنفيذ مزدوج حيّ).
- */
 export type DoubleExecutionGuard =
   | { action: 'run'; job: JobRecord | null }
   | { action: 'takeover'; job: JobRecord }
@@ -198,11 +169,6 @@ export const guardDoubleExecution = (idempotencyKey: string): DoubleExecutionGua
   return { action: 'takeover', job }
 }
 
-/**
- * الاستيلاء القانوني: سجل نشط بلا Lease (مشغّل ميت) يُقفل بصدق كـ failed
- * (سبب صريح) ويُحرّر مفتاحه للتاريخ (suffix)، فيُنشئ createJob سجلًا جديدًا
- * نظيفًا بنفس المفتاح — الانتقالات كلها قانونية والمفتاح لا يضيع.
- */
 export const resetStaleJobForTakeover = (idempotencyKey: string): { ok: boolean; jobId?: string } => {
   const all = readAll()
   const job = Object.values(all).find((entry) => entry.idempotencyKey === idempotencyKey)
@@ -299,7 +265,6 @@ export const bumpAttempts = (jobId: string): number => {
   writeAll(all)
   return all[jobId].attempts
 }
-
 
 export type JobEvent = {
   seq: number

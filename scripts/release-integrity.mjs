@@ -1,29 +1,9 @@
 #!/usr/bin/env node
-/**
- * Release Integrity（v1.20.1 · 用户规格 7 —— 不可变版本化发布工件）：
- *
- * 能力：
- *   1. manifest：构建产物逐文件 SHA-256 + 大小 + 版本快照（dist/manifest.json）；
- *   2. verify：只读校验 —— dist 内容与 manifest 逐字节比对，任何漂移 = 失败；
- *   3. version-consistency：package.json / manifest / CHANGELOG 顶部版本三方一致；
- *   4. protected paths：验证模式绝不写任何发布文件（只读打开）；dist 里的
- *      manifest.json 只在显式 --generate 时写入；
- *   5. source-to-dist traceability：dist/index.html 引用的每个 bundle 都在
- *      manifest 里且有哈希（无孤儿 chunk / 无未登记产物）。
- *
- * 用法：
- *   node scripts/release-integrity.mjs --generate   # 构建后生成 manifest
- *   node scripts/release-integrity.mjs --verify     # 只读验证（发布门）
- *
- * 退出码：0 = 通过；1 = 任何不一致（发布门据此阻断）。
- */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 
 const root = resolve(dirnameOf(import.meta.url), '..')
-// GEMO_RELEASE_DIST：测试注入的替代 dist 目录（默认根 dist）。验证模式对该目录
-// 仍然只读 —— 测试用它构造「被篡改的发布副本」来锁定篡改检测行为。
 const distDir = process.env.GEMO_RELEASE_DIST ? resolve(process.env.GEMO_RELEASE_DIST) : join(root, 'dist')
 const manifestPath = join(distDir, 'manifest.json')
 
@@ -45,7 +25,6 @@ const check = (name, ok, detail = '') => {
 
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex')
 
-/** 递归收集 dist 下的全部文件（相对路径，posix 风格） */
 const collectFiles = (dir, base = dir) => {
   const files = []
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -70,7 +49,6 @@ const readChangelogTopVersion = () => {
   return match?.[1] ?? null
 }
 
-// ---------- 模式分发 ----------
 const mode = process.argv.includes('--generate') ? 'generate' : process.argv.includes('--verify') ? 'verify' : null
 if (!mode) {
   console.error('Usage: node scripts/release-integrity.mjs --generate | --verify')
@@ -99,7 +77,6 @@ if (mode === 'generate') {
   process.exit(0)
 }
 
-// ---------- verify（只读 —— 绝不写任何发布文件） ----------
 const verifyBefore = statSync(distDir, { throwIfNoEntry: false })?.mtimeMs ?? null
 const snapshotBefore = collectFiles(distDir)
 
@@ -116,7 +93,6 @@ try {
 }
 check('manifest parses', true)
 
-// 1) 版本一致性：package.json ↔ manifest ↔ CHANGELOG 顶部
 const pkgVersion = readPackageVersion()
 const changelogVersion = readChangelogTopVersion()
 check(
@@ -130,7 +106,6 @@ check(
   `changelog=${changelogVersion ?? '(none)'} package=${pkgVersion}`
 )
 
-// 2) 逐文件哈希比对（manifest 里登记的每个文件必须原样存在）
 let hashMismatches = 0
 let missingFiles = 0
 for (const [file, entry] of Object.entries(manifest.files ?? {})) {
@@ -153,14 +128,11 @@ for (const [file, entry] of Object.entries(manifest.files ?? {})) {
   }
 }
 
-// 3) 无孤儿产物：dist 里的每个发布文件都必须在 manifest 里登记
-//（manifest.json 自身除外 —— 它是清单本身）
 const onDisk = snapshotBefore.filter((file) => file !== 'manifest.json')
 const listed = new Set(Object.keys(manifest.files ?? {}))
 const orphans = onDisk.filter((file) => !listed.has(file))
 check('no orphan release files', orphans.length === 0, orphans.length > 0 ? orphans.join(', ') : `${onDisk.length} file(s) all registered`)
 
-// 4) 溯源完整性：index.html 引用的 bundle 全部有哈希登记
 const indexPath = join(distDir, 'index.html')
 if (existsSync(indexPath)) {
   const html = readFileSync(indexPath, 'utf8')
@@ -169,7 +141,6 @@ if (existsSync(indexPath)) {
   check('index.html bundles traceable to manifest', untracked.length === 0, untracked.length > 0 ? untracked.join(', ') : `${refs.length} bundle ref(s) hashed`)
 }
 
-// 5) 验证模式的只读性：dist 在验证过程中绝不能被修改（mtime + 文件集不变）
 const verifyAfter = statSync(distDir, { throwIfNoEntry: false })?.mtimeMs ?? null
 const snapshotAfter = collectFiles(distDir)
 check(

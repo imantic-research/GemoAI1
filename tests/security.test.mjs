@@ -1,19 +1,3 @@
-/**
- * Security regression tests (items 38/39/40 — «CORS و CSP و Rate Limiting ما
- * يعطلوش وظائف التطبيق»).
- *
- * The point is not to restate the policy but to catch the two ways hardening
- * silently breaks a working app:
- *   1. the policy forbids something the app really loads (wasm workers, CDN
- *      scripts, blob/data frames, user-configured provider endpoints);
- *   2. the policy stops being strict (a wildcard creeps in).
- *
- * The CSP assertions are derived from the source: every remote script origin the
- * code references must be present in script-src, so adding a CDN to the code
- * without touching the policy fails here instead of in production.
- *
- * Run: npm run test:unit
- */
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -88,11 +72,6 @@ test('csp: every remote script origin the source loads is allowed', () => {
 })
 
 test('csp: firebase auth scripts (gapi + gstatic) are allowed in script-src', () => {
-  // v1.57.2 root fix — signInWithPopup loads https://apis.google.com/js/api.js
-  // (gapi) BEFORE it can open the auth window. A script-src without
-  // apis.google.com / www.gstatic.com makes the browser kill the request, no
-  // popup ever opens, and the store throws a generic failure. Removing either
-  // origin again must fail here instead of production.
   const scriptSrc = directive('script-src')
   assert.ok(scriptSrc.includes('https://apis.google.com'), 'script-src must allow https://apis.google.com (Firebase gapi loader)')
   assert.ok(scriptSrc.includes('https://www.gstatic.com'), 'script-src must allow https://www.gstatic.com (Firebase auth helpers)')

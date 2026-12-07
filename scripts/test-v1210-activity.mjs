@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.21.0 Activity Timeline — unit suite (user spec Parts 2/3/5/6/7/8/9).
- *
- * Loads the REAL production modules (tsc-transpiled via unit-build.mjs — no
- * simplified mocks): stageGate.ts + activity.ts + view.ts.
- *
- * G1  Stage gate: internal orchestration (tool_selection / observation /
- *     evaluation / judgment / final_response / tool_execution) suppressed in
- *     BOTH modes; pipeline stages agent-only; recovery/permission always on.
- * A1  Event contract: every item derives from a real block with a stable id.
- * A2  File ops first-class: Creating index.html → Created index.html (+icons).
- * A3  Status truth: running+streaming=active, running+!streaming=failed,
- *     done=completed, failed=failed, user_cancelled=cancelled — never inferred
- *     from generated text.
- * A4  Discovery hidden: tool_search/tool_list_available/tool_describe dropped
- *     unless failed (honest budget exhaustion remains visible).
- * A5  Mechanism stages hidden: Choosing tool / Reading result / Checking /
- *     Review / Final answer / Tools rows never reach the timeline.
- * A6  Duplicate events collapse by stable id (Part 9).
- * A7  Smart grouping: ≥3 consecutive completed file ops → «Created N files» /
- *     «Updated N files» with children; a failed op breaks the group (never
- *     hidden) — agent variant only.
- * A8  Summary counts only real events (actions/files/searches/duration).
- * A9  Chat variant: no grouping; meaningful ops only; no empty container.
- * A10 Sensitive absolute paths are never displayed raw.
- * S1  Late/duplicate completion cannot resurrect anything: derivation is pure
- *     over block statuses (terminal-once at the data layer).
- *
- * Run: node scripts/test-v1210-activity.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {

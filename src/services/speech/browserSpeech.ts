@@ -1,13 +1,3 @@
-/**
- * v1.0.4 浏览器原生语音（专业兜底层）：
- * - 听写（SpeechRecognition）：当前服务商没有 ASR 端点时（官方发现服务即如此，
- *   /audio/transcriptions 返回 404），回退到浏览器内置识别 —— Chrome/Edge/Safari
- *   均带高质量在线识别（支持阿拉伯语），实时出中间结果；
- * - 朗读（speechSynthesis）：服务商 TTS 端点不存在（404/405）时回退系统音色，
- *   长文按句切分逐段排队 —— 不会一口气吞掉整段长回复；
- * - 全部能力探测式启用：不支持就如实告诉上层「不可用」，绝不假装成功。
- */
-
 type SpeechRecognitionLike = {
   lang: string
   continuous: boolean
@@ -33,20 +23,11 @@ const getRecognitionCtor = (): RecognitionCtor | null => {
 
 export const isBrowserDictationAvailable = (): boolean => getRecognitionCtor() !== null
 
-/**
- * v1.49.0（用户命令 «ليش وحده يتسكر؟ صلح و خلي المستخدم هو اللي يسكره»）:
- * 听写改为 continuous + 断线自动重启 —— 识别引擎自己停（静音超时 / 服务轮换）
- * 时静默重开，面板绝不自关；只有用户按 ×（取消）或 ✓（确认转写）才收尾。
- * no-speech / aborted 静默重启；not-allowed / network 才算真错误。
- */
 export type BrowserDictation = {
-  /** 手动停止并等待最终结果（onFinal 触发后 onEnd 必到） */
   stop: () => void
-  /** 立即放弃 */
   cancel: () => void
 }
 
-/** 开始浏览器听写：中间结果走 onInterim（实时预览），最终文本走 onFinal */
 export const startBrowserDictation = (handlers: {
   lang: string
   onInterim?: (text: string) => void
@@ -89,7 +70,6 @@ export const startBrowserDictation = (handlers: {
       handlers.onFinal(text)
     }
   }
-  /** 引擎自停（静音超时 / 内部轮换）→ 静默重开 —— 用户没有收手就不算结束 */
   const scheduleRestart = () => {
     if (ended || manualStop || restartTimer) {
       return
@@ -164,11 +144,9 @@ export const startBrowserDictation = (handlers: {
   }
 }
 
-
 export const isBrowserTtsAvailable = (): boolean =>
   typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
 
-/** 挑一个贴近目标语言的系统音色（优先本地，其次任意匹配前缀） */
 const pickVoice = (lang: string): SpeechSynthesisVoice | null => {
   const voices = window.speechSynthesis.getVoices()
   if (voices.length === 0) {
@@ -186,7 +164,6 @@ const pickVoice = (lang: string): SpeechSynthesisVoice | null => {
   return voices.find((voice) => voice.lang.toLowerCase().startsWith(base)) ?? null
 }
 
-/** 把长文切成朗读友好的句子段（≤ 220 字符，句末标点优先断开） */
 export const splitForSpeaking = (text: string, maxChars = 220): string[] => {
   const chunks: string[] = []
   let rest = text.trim()
@@ -224,7 +201,6 @@ export type BrowserSpeech = {
   stop: () => void
 }
 
-/** 用系统音色朗读整段文本（内部按句排队）；stop 立即静音 */
 export const speakWithBrowserVoice = (text: string, lang: string, onDone?: (completed: boolean) => void): BrowserSpeech | null => {
   if (!isBrowserTtsAvailable()) {
     return null

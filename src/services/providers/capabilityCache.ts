@@ -1,7 +1,3 @@
-/**
- * capabilityCache.ts — unified, persistent capability cache.
- */
-
 export type CapabilityValue = 'supported' | 'unsupported' | 'unknown'
 
 export interface CapabilityCacheEntry {

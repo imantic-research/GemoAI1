@@ -1,25 +1,3 @@
-/**
- * MCP Client（v1.18.0 · عميل Model Context Protocol الحقيقي）:
- * JSON-RPC 2.0 فوق HTTP/SSE يستخدم سجل mcpServers القائم في integrations/store.ts:
- * initialize → notifications/initialized → tools/list (تسجيل كل أداة بsource:'mcp')
- * → tools/call عبر المسار الموحد (policyKeeper) — فجوة 6 تسد هنا.
- *
- * v1.18.2（Phase 4 根修 · بروتوكول صادق）— أربع عيوب بنيوية أُصلحت من الجذر:
- * 1. SSE متعدد الإطارات: القارئ القديم كان يأخذ «آخر سطر data:» فقط — أي إطار
- *    لاحق (إشعار/heartbeat) يحجب الرد الحقيقي أو يفشل بمطابقة المعرف. الآن:
- *    تُفكك كل الإطارات ويُختار الرد المطابق للمعرف؛ الإشعارات تُتجاهل بأمان.
- * 2. جلسة Streamable HTTP: خادم 2025-06-18 يعيد رأس Mcp-Session-Id في المصافحة
- *    ويتوقعه في كل طلب لاحق — القارئ القديم أسقطه فورًا. الآن يُحفظ ويُعاد إرساله.
- * 3. تفاوض إصدار البروتوكول: نسخة الخادم من رد initialize تُقيَّم وتُعتمد
- *    (الرفض الصريح عند إصدار غير مفهوم — لا استمرار كاذب على نسختنا فقط).
- * 4. الإلغاء: tools/call يقبل AbortSignal — يُجهض الطلب الجاري ويرسل
- *    notifications/cancelled بأقصى جهد، ولا يُبلع الخطأ أبدًا.
- *
- * عقد الأمان الصارم: النقل محقون (injectable transport) للاختبارات بلا شبكة؛ كل
- * أداة MCP تولد بسياسة ask افتراضية (الموافقة صريحة) ومصدر مصرح به من السجل؛
- * المهل تُدار بالسور القائم runWithTimeoutFence عبر الحزام قبل التفعيل.
- */
-
 import { runWithTimeoutFence } from '../chat/store/toolFence.js'
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18'
@@ -44,19 +22,13 @@ export type JsonRpcResponse = {
   id?: number
   result?: Record<string, unknown>
   error?: { code: number; message: string; data?: unknown }
-  /**
-   * v1.18.2: قناة خارج النطاق لمعرف الجلسة (رأس Mcp-Session-Id من الاستجابة).
-   * لا يقلق JSON-RPC — النقل يملؤه والعميل يستهلكه.
-   */
   _sessionId?: string
 }
 
-/** خيارات النقل لكل طلب (v1.18.2: إشارة الإلغاء + معرف الجلسة + الإصدار المعتمد) */
 export type McpTransportOptions = {
   signal?: AbortSignal
   /** معرف الجلسة المعتمد من المصافحة (يُرسل كرأس Mcp-Session-Id) */
   sessionId?: string
-  /** v1.18.2: الإصدار المعتمد بالتفاوض (يُرسل كرأس Mcp-Protocol-Version في كل طلب لاحق) */
   protocolVersion?: string
 }
 
@@ -69,7 +41,6 @@ export type McpTransport = (
 
 let nextId = 1
 
-/** بناء طلب JSON-RPC 2.0 حتمي المعرفات */
 export const buildRequest = (method: string, params?: Record<string, unknown>): JsonRpcRequest => {
   const req: JsonRpcRequest = { jsonrpc: '2.0', id: nextId, method }
   if (params) {
@@ -79,11 +50,6 @@ export const buildRequest = (method: string, params?: Record<string, unknown>): 
   return req
 }
 
-/**
- * إشعار JSON-RPC (بروتوكوليًا بلا معرف id — الإشعارات لا تُجاب):
- * notifications/initialized كان يُرسل سابقًا بمعرف فاعتبره الخادم طلبًا مجهولًا
- * ولن يكتمل التهيئة أبدًا — هذا هو التصحيح البروتوكولي الصحيح.
- */
 export const buildNotification = (method: string, params?: Record<string, unknown>): JsonRpcRequest => {
   const note: JsonRpcRequest = { jsonrpc: '2.0', method }
   if (params) {
@@ -92,13 +58,6 @@ export const buildNotification = (method: string, params?: Record<string, unknow
   return note
 }
 
-/**
- * v1.18.2: تفكيك استجابة HTTP إلى رسائل JSON-RPC.
- * - الجسم قد يكون JSON خالصًا (Streamable HTTP العادي) أو إطارات SSE متعددة؛
- * - كل سطر `data:` إطار مستقل — نحللها كلها ونختار الرسالة التي معرفها يطابق
- *   الطلب (الإشعارات بلا معرف تُتجاهل، ولا تُحجب الرد الحقيقي مهما جاء بعدها)؛
- * - إطار واحد بلا بادئة data: يُحلل كجسم JSON خالص (توافق خوادم JSON البسيطة).
- */
 export const parseRpcMessages = (text: string): JsonRpcResponse[] => {
   const messages: JsonRpcResponse[] = []
   const dataLines = text.split('\n').filter((line) => line.startsWith('data:'))
@@ -176,27 +135,19 @@ export const httpTransport: McpTransport = async (request, server, options) => {
 export type McpCallResult = {
   ok: boolean
   text: string
-  /** v1.18.2: محتوى صور من الخادم (base64) — يُعرض في محادثة الأداة كصور حقيقية */
   images?: { mimeType: string; data: string }[]
 }
 
 export type McpSession = {
   serverId: string
   protocolOk: boolean
-  /** v1.18.2: الإصدار المعتمد بالتفاوض + معرف جلسة Streamable HTTP */
   negotiatedVersion: string
   sessionId?: string
   listTools: () => Promise<McpToolDescriptor[]>
   call: (tool: string, args: Record<string, unknown>, signal?: AbortSignal) => Promise<McpCallResult>
-  /** v1.18.2: إشعار الإلغاء البروتوكولي (notifications/cancelled) — أقصى جهد */
   cancel: (requestId: number) => Promise<void>
 }
 
-/**
- * تقييم إصدار البروتوكول المُتفاوض عليه: نقبل إصدارنا المطلوب كما هو، أو أي سلسلة
- * إصدار صالحة يعيدها الخادم (نشتغل عليها بأحدث ما يدعمه الطرفان — البروتوكول
- * متوافق خلفيًا). الإصدار المفقود/الفاسد = رفض صريح لا استمرار كاذب.
- */
 export const negotiateProtocolVersion = (serverVersion: unknown): { ok: true; version: string } | { ok: false; error: string } => {
   if (typeof serverVersion !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(serverVersion)) {
     return { ok: false, error: `server returned an invalid protocol version (${JSON.stringify(serverVersion)})` }
@@ -204,10 +155,6 @@ export const negotiateProtocolVersion = (serverVersion: unknown): { ok: true; ve
   return { ok: true, version: serverVersion }
 }
 
-/**
- * v1.18.2: تسوية محتوى رد tools/call (المحتوى النصي/الصور/الروابط/الموارد/
- * structuredContent) — لا يُرمى أي نوع بصمت، والفشل (isError) لا يُبلع أبدًا.
- */
 export const normalizeMcpCallResult = (
   result: Record<string, unknown> | undefined
 ): { ok: boolean; text: string; images?: { mimeType: string; data: string }[] } => {
@@ -384,10 +331,6 @@ export const connectMcp = async (
   return { ok: true, session }
 }
 
-/**
- * تحويل أداة MCP إلى تعريف ToolDefinition v2 (موسع في toolRegistry): مصدر مصرح
- * به، سياسة ask افتراضية (الموافقة صريحة على كل أداة خارجية — المحمي الثالث).
- */
 export type ToolDefinitionV2Input = {
   name: string
   description: string

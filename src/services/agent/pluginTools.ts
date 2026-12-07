@@ -1,22 +1,3 @@
-/**
- * Plugin Runtime —— 插件工具运行时（v9.0 Plugin Center 的会话侧）。
- *
- * 每个已连接服务（ConnectionApp）暴露为真实工具，注入与内置工具同一条
- * Agent 工具管线：Chat 与 Agent 两个引擎都能调用同一批插件工具。
- *
- * 七件套架构（每个插件）：
- * 1. Connector Adapter —— 本文件里的 API 调用实现（真实 HTTP，CORS 友好的官方 API）；
- * 2. Authentication Handler —— 凭据来自 Integrations store（本机令牌）或本地 plugin server（OAuth 令牌）；
- * 3. Tool Definitions —— PLUGIN_TOOLS 里的 OpenAI function specs；
- * 4. Permission Scopes —— 服务真实 scope（连接前在 Plugin Center 展示，见 appConnections.ts）；
- * 5. Error Handling —— 401/403/网络阻断如实回报，不伪造成功；
- * 6. Token Refresh —— PAT 不刷新；OAuth 令牌由 backend/plugin_server.py 自动刷新（前端不接触令牌）；
- * 7. Disconnect Handling —— 断开时移除凭据并停用工具（Plugin Center 负责）。
- *
- * 安全要点：访问令牌只存在本机（或本地服务器），绝不渲染到界面；
- * 未连接时返回授权请求（authRequest），由消息流渲染「连接 {App}」卡片。
- */
-
 import type { ToolExecuteResult } from './tools.js'
 import type { OpenAIToolSpec } from '../api/openai.js'
 import type { ConnectionApp } from '../integrations/appConnections.js'
@@ -34,14 +15,11 @@ type PluginToolDef = {
   run: (input: Record<string, unknown>, context: PluginToolContext) => Promise<ToolExecuteResult>
 }
 
-
-/** 本机保存的连接令牌（PAT）；无连接返回 null */
 const localToken = (app: ConnectionApp): string | null => {
   const entry = useIntegrations.getState().appConnections.find((item) => item.app === app)
   return entry && entry.token.length > 0 ? entry.token : null
 }
 
-/** 本地插件服务器（backend/plugin_server.py）的 OAuth 令牌代理：优先本机 PAT，其次服务器 */
 const PLUGIN_SERVER = 'http://127.0.0.1:8765'
 
 let proxyAvailableCache: { value: boolean; at: number } | null = null
@@ -65,7 +43,6 @@ const serverProxyAvailable = async (): Promise<boolean> => {
   }
 }
 
-/** 经本地服务器代理调用（OAuth 令牌只留在服务器端，前端不接触） */
 const proxyJson = async (
   app: ConnectionApp,
   url: string,
@@ -113,7 +90,6 @@ const requestJson = async (
   }
 }
 
-
 const APP_LABEL: Record<ConnectionApp, string> = {
   gmail: 'Gmail',
   gdrive: 'Google Drive',
@@ -134,7 +110,6 @@ const APP_LABEL: Record<ConnectionApp, string> = {
   onedrive: 'OneDrive',
 }
 
-/** 未连接：如实返回 + 授权请求卡片（绝不假装成功） */
 const notConnected = (app: ConnectionApp, tool: string): ToolExecuteResult => ({
   ok: false,
   summary: `${APP_LABEL[app]} not connected`,
@@ -143,7 +118,6 @@ const notConnected = (app: ConnectionApp, tool: string): ToolExecuteResult => ({
   authRequest: { app, tool },
 })
 
-/** HTTP 状态 → 如实错误说明 */
 const httpError = (app: ConnectionApp, status: number): ToolExecuteResult => ({
   ok: false,
   summary: `${APP_LABEL[app]} error (HTTP ${status})`,
@@ -165,8 +139,6 @@ const networkError = (app: ConnectionApp): ToolExecuteResult => ({
 
 const asText = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-
-/** 带凭据的 JSON 请求：本机 PAT 直连；无 PAT 但本地服务器在线时走代理 */
 const callWithAuth = async (
   app: ConnectionApp,
   url: string,
@@ -902,7 +874,6 @@ export const PLUGIN_TOOL_CAPABILITY: Record<PluginToolName, PluginToolCapability
   slack_search: 'read',
 }
 
-/** 需要审批的能力集合（非 read 一律 ask —— 后果性动作不静默） */
 const CAPABILITIES_REQUIRING_APPROVAL: ReadonlySet<PluginToolCapability> = new Set([
   'external_write',
   'messaging_send',
@@ -910,13 +881,6 @@ const CAPABILITIES_REQUIRING_APPROVAL: ReadonlySet<PluginToolCapability> = new S
   'admin',
 ])
 
-/**
- * 插件工具的权威逐工具策略（统一权限决策点的输入，替代旧硬编码 allow）：
- * - 已连接且未停用：read → allow；其余能力 → ask；
- * - 未连接 / 已停用 / 未知工具名：{ enabled:false, permission:'deny' }（fail-closed）。
- * v1.25.0: القدرات الحساسة تُوسم hardAsk — أرضية صلبة تبقى موافقةً حتى في
- * Full Access (كتابة خارجية/مراسلة/مدمّرة/إدارية = أثر خارجي لا يخطّه أي وضع).
- */
 export const getPluginToolPolicy = (name: string): { enabled: boolean; permission: string; hardAsk?: boolean } => {
   const capability = isPluginToolName(name) ? PLUGIN_TOOL_CAPABILITY[name] : undefined
   if (!capability) {
@@ -933,11 +897,9 @@ export const getPluginToolPolicy = (name: string): { enabled: boolean; permissio
   }
 }
 
-/** 是否为插件工具名（类型守卫：true 时可安全走插件执行管线） */
 export const isPluginToolName = (name: string): name is PluginToolName =>
   PLUGIN_TOOL_MAP.has(name)
 
-/** 某应用的插件是否可用（本机令牌或 OAuth 服务器连接，且未被停用） */
 export const isPluginToolAppActive = (app: ConnectionApp): boolean => {
   const state = useIntegrations.getState()
   const entry = state.appConnections.find((item) => item.app === app)
@@ -945,15 +907,12 @@ export const isPluginToolAppActive = (app: ConnectionApp): boolean => {
   return connected && !state.pluginAppsDisabled.includes(app)
 }
 
-/** 当前可声明的插件工具 specs（只暴露已连接且启用的应用） */
 export const getPluginToolSpecs = (): OpenAIToolSpec[] =>
   PLUGIN_TOOLS.filter((tool) => isPluginToolAppActive(tool.app)).map((tool) => tool.spec)
 
-/** 按名称取插件工具声明（含未连接的 —— 入参校验用，声明与否不影响） */
 export const getPluginToolSpec = (name: string): OpenAIToolSpec | undefined =>
   PLUGIN_TOOL_MAP.get(name as PluginToolName)?.spec
 
-/** 执行一次插件工具调用 */
 export const executePluginTool = async (
   name: string,
   input: Record<string, unknown>,

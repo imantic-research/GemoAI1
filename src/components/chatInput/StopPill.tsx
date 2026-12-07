@@ -9,10 +9,6 @@ import { useCommandPalette } from '../palette/paletteState.js'
 import { IconStopFill16 } from '../base/icons.js'
 import styles from './StopPill.module.css'
 
-/**
- * 生成中悬浮停止胶囊：停止图标 + 文案 + 计时 + Esc 键提示（移动端隐藏键提示）。
- * 挂载即本轮生成开始，内部计时；Esc 全局停止（避让弹窗、命令面板与文本编辑）。
- */
 export const StopPill = ({ sessionId }: { sessionId: string }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
@@ -82,7 +78,6 @@ export const StopPill = ({ sessionId }: { sessionId: string }) => {
   )
 }
 
-/** 会话页专用：仅在当前会话流式生成时渲染 */
 export const SessionStopPill = ({ sessionId }: { sessionId: string }) => {
   const streaming = useChatStore((state) => Object.hasOwn(state.streaming, sessionId))
   if (!streaming) {

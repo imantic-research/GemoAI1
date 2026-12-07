@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4 — PHASE E · Memory & Agent Intelligence Gate:
- *   E1  تقييم الذاكرة الحقيقي: 8 حالات ذهبية على محرك الاسترجاع نفسه
- *       (Recall@K / Precision@K / عزل الجلسات / كبت الحساس)؛
- *   E2  Context Budget Manager: حجز مخرجات + رتب حماية + قصّ بأسباب موثقة؛
- *   E3  Trail Budget: عتبة 0.22 لكل نافذة الموديل (قياس per-model)؛
- *   E4  مصنّف فشل الاسترداد: 10 أصناف بحدود صريحة — لا حلقات لا نهائية،
- *       المحتوى المستلم / الآثار الجانبية يمنعان إعادة المحاولة الكاملة.
- * Run: node scripts/test-v1184-memory-agent.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {

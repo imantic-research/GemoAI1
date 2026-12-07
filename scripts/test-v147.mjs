@@ -1,39 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.47.0 — acceptance gate (source-level + dynamic import of pure fns):
- *   File delivery root-fix (user bug «لا أملك أدوات إنشاء ملفات مباشرة … صلح كلامه
- *   و اي ملف يعمله داما لازم يضهر في preview»):
- *     1. GEMO core (full + LEAN): FILE DELIVERY contract — never claim no file tools
- *     2. Canvas 'code' kind: named text files (.json/.py/…) auto-open in Preview
- *     3. previewKind routes filename infostrings by extension
- *   Image daily quota (user command «ليي مستخدم اعمل حد يومي لي صور 5 … في usage»):
- *     4. imageQuota store: limit 5, local-day rollover, recordImageGenerated counts only success
- *     5. stream.ts gates the image pipeline on canGenerateImage + honesty notice
- *     6. imageRegen.ts same gate + edit instruction path + success counting
- *     7. UsageIntelligence shows the 5-tick image meter; AccountMenu shows x/5 line
- *   Image card Meta-AI style (user command «ازيلهم … تيقونه تحميل فقط و اقتراحات ديناميكي»):
- *     8. Completed card has NO action row; click opens fullscreen viewer
- *     9. Viewer = download icon only + dynamic suggestion chips (subject-aware + universal)
- *    10. Suggestions apply via regenerateImage editInstruction (same pipeline)
- *   Search panel refinement («اول مشكله … صلحها»):
- *    11. Slider cards: raw URL line removed (title keeps link); generic Open verb
- *   Deep Research same design path («حدث نضام تصميم deepResearch و نفس مسار تصميم»):
- *    12. Research row: 5-phase stepper + counters chips + researcher breath dots
- *   Model selector top («ماهي دقيق و جوده و نقيه و احترافيه حديثه»):
- *    13. Brand-glyph trigger + MODELS section header + MAX/Flash tier chips
- *   Providers minimalized («فقط ضهر انه Claud Gemo IA … التغيير فقط لما يضيف من add provider»):
- *    14. Built-in named Claude Gemo IA (forced on read merge); row = manage-note, no edit/test
- *    15. removeProvider falls back to a real builtin (ghost OFFICIAL_PROVIDER_ID fixed)
- *   Sidebar separation («افصل كلمه Gemo عن اختيار Work or chat او زل الإطار»):
- *    16. Brand word standalone; mode pill carries only mode + chevron
- *   Context budget («تحسينات في نضام استهلاك سياق و ادقه فهم»):
- *    17. selectContextRounds: skip-too-big (no break starvation) + origin anchor
- *   Personality («شغل نضام Personality بي دقه»):
- *    18. PERSONALITY & VOICE contract appended to every persona
- *   Cloudflare Lite models («@cf/mistralai/mistral-small-3.1-24b-instruct في نمط Lite مع اخرين»):
- *    19. catalog snapshot includes mistral-small-3.1-24b + 4 more real @cf models
- * Run: node scripts/test-v147.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -52,8 +17,6 @@ const check = (name, ok, detail = '') => {
 }
 const read = (p) => readFileSync(resolve(root, p), 'utf8')
 
-// ---------- Version ----------
-// v1.48.1: the release train moved to 1.48.1 (precision & context pass on the same base)
 check('package.json version is 1.48.1', JSON.parse(read('package.json')).version === '1.48.1')
 
 // ---------- 1-3 File delivery ----------
@@ -120,7 +83,6 @@ check('i18n: sourceCardOpen exists (en+zh)', read('src/i18n/en.ts').includes('so
 
 // ---------- 12 Deep Research design path ----------
 const timeline = read('src/components/agent/trace/GemoActivityTimeline.tsx')
-// v1.49.0: chat keeps a compact row; the full phase stepper lives in the ResearchPanel
 check('ResearchRow: compact row opens the research panel', timeline.includes('openResearchPanel') && !timeline.includes('researchPhases'))
 check('ResearchPanel: 5-phase stepper lives in the sidebar', read('src/components/research/ResearchPanel.tsx').includes('RESEARCH_PHASE_ORDER') && read('src/components/research/ResearchPanel.tsx').includes('researchPanelTitle'))
 check('ResearchPanel: counters chips (queries/sources/read)', read('src/components/research/ResearchPanel.tsx').includes('researchQueriesCount'))
@@ -130,7 +92,6 @@ check('Research css: phase stepper + pulse animation', timelineCss.includes('.re
 
 // ---------- 13 Model selector top ----------
 const selector = read('src/components/session/ModelSelectorTop.tsx')
-// v1.48/1.49: the brand glyph was removed by user command - trigger is pure text + chevron
 check('Trigger: pure text + chevron (no brand glyph)', !selector.includes('triggerGlyph') && !selector.includes('SparklesIcon'))
 check('Menu: MODELS section header', selector.includes('menuSection') && selector.includes('modelSectionModels'))
 check('Tier chips: MAX + Flash accent classes', selector.includes('optionTagMax') && selector.includes('optionTagFlash'))

@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.19.0 — Extended Live Provider Gate (بوابة المزوّد الحيّ الموسّعة):
- * فوق بوابة v1184x (discovery/chat/streaming/tools/effort/auth) تختبر هذه
- * البوابة سلوكيات المحرك الحقيقي التي يعتمدها مسار الوكيل:
- *   L7  محادثة متعددة الجولات: الجولة الثانية تتذكر كلمة سرّية من الأولى؛
- *   L8  حلقة أدوات كاملة: tool_calls → نتيجة أداة (role:tool) → الجواب النهائي
- *       يستخدم نتيجة الأداة فعليًا (نفس مسار stream.ts)؛
- *   L9  التزام تعليمات النظام: قيد تنسيق صريح (كلمة واحدة فقط)؛
- *   L10 انضباط max_tokens: حد صارم يُحترم (completion_tokens ≤ الحد)؛
- *   L11 نداءات أدوات متوازية: مهمة تطلب بيانات عدّادين → tool_calls ≥ 2 في
- *       جولة واحدة (المحرك ينفذها كدفعة موازية)؛
- *   L12 استقرار الحمولة: طلبان متطابقان بدرجة حرارة 0 → نفس الطول تقريبًا
- *       (sanity، ليس حتمية مطلقة).
- * الانضباط: max_tokens ≤ 256، مهلة 30s، المفتاح لا يُطبع أبدًا.
- * Run: GEMO_LIVE_KEY=… GEMO_LIVE_BASE=… node scripts/live-provider-v1190.mjs
- * (أو يقرأ من work/live-secrets.local.json مباشرة إن وُجد)
- */
 import { readFileSync } from 'node:fs'
 
 const secretsPath = '/home/z/my-project/work/live-secrets.local.json'
@@ -84,10 +67,6 @@ if (!chosenModel) {
 }
 console.log(`chosen model (tools/limits): ${chosenModel}`)
 
-// موديل نصي لفحوص الأجوبة النصية: موديلات التفكير (Agents-A1 وأشباهها) تصرف
-// max_tokens الصغير على reasoning_content فيخرج content فارغًا — سلوك موثّق،
-// لذا تُختبر سلوكيات النص على موديل نصي متاح (الأفضلية: glm/deepseek ثم أي موديل
-// يجيب فعليًا بـ content). فحوص الأدوات/الحدود أعلاه تبقى على الموديل الأول.
 const TEXT_MODEL_CANDIDATES = ['glm-5.3', 'deepseek-v4.1-flash-1017', ...[]]
 let textModel = TEXT_MODEL_CANDIDATES.find((candidate) => candidate === chosenModel) ?? TEXT_MODEL_CANDIDATES[0] ?? chosenModel
 if (textModel !== chosenModel) {

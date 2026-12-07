@@ -1,9 +1,4 @@
 #!/usr/bin/env node
-/**
- * Shine close-up capture — 3 frames of the sweep at 3x scale (visual proof
- * for the user: the band visibly travels across the status title).
- * Runs against the built dist + mock provider, BOTH themes.
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -100,7 +95,6 @@ const run = async () => {
     await box.fill('فكر خطوة خطوة ثم اجمع من 1 إلى 4')
     await box.press('Enter')
     await page.waitForSelector('[class*="shine"]', { timeout: 10000 })
-    // 等一拍让扫光走到可见相位，再连拍 3 帧（间隔 600ms ≈ 20% 周期）
     await page.waitForTimeout(500)
     for (let i = 0; i < 3; i += 1) {
       const el = await page.locator('[class*="shine"]').first().boundingBox()

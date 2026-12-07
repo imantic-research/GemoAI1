@@ -1,19 +1,3 @@
-/**
- * Web Preview Engine（v9.7.2 · Build → Run → Fix 与实时项目预览的共享引擎）：
- * - assembleProjectDocument：把多文件项目（index.html + styles.css + app.js…）
- *   组装成单一 srcdoc 文档 —— CSS/JS 按文件名内联，并注入浏览器桥接脚本；
- * - 桥接脚本（BRIDGE_SOURCE）：console.log/warn/error/info、未捕获异常、
- *   Promise rejection 全部 postMessage 回父窗口；报告页面真实统计；
- *   并支持截图请求（DOM → SVG foreignObject → canvas → JPEG dataURL，纯浏览器零依赖）；
- * - runPreviewOnce：无头运行（隐藏 iframe + 沙盒），收集 console 输出、错误、
- *   页面统计与截图 —— preview_run 工具（智能体自我验证闭环）的数据源；
- * - analyzeScreenshot：截图交给视觉模型做真实「看一眼」（能力可用时），
- *   智能体由此看到自己构建的页面并迭代修复。
- *
- * 诚实边界：截图通过 foreignObject 渲染 DOM —— 外链图片/字体在快照中可能缺失
- * （SVG-as-image 限制），失败时如实返回说明，绝不伪造截图。
- */
-
 export type PreviewFile = { name: string; language?: string; content: string }
 
 export type PreviewConsoleMessage = {
@@ -32,7 +16,6 @@ export type PreviewRunStats = {
 } | null
 
 export type PreviewRunResult = {
-  /** 页面是否真实加载并运行（桥接 ready 信号） */
   ok: boolean
   entry: string
   title: string
@@ -50,30 +33,22 @@ const MAX_MESSAGES = 120
 const RUN_VIEWPORT_W = 900
 const RUN_VIEWPORT_H = 640
 
-/** 文件集合是否包含 HTML 入口 */
 export const hasHtmlEntry = (files: { name: string }[]): boolean =>
   files.some((file) => /\.html?$/i.test(file.name))
 
-/** 多文件 Web 项目（Live Project 面板的门槛：HTML 入口 + 至少两个 Web 文件） */
 export const isWebProject = (files: { name: string }[]): boolean =>
   hasHtmlEntry(files) &&
   files.filter((file) => /\.(html?|css|mjs|js)$/i.test(file.name)).length >= 2
 
-
 import { assembleProjectRuntime } from './projectRuntime.js'
-
 
 export type AssembledProject = {
   doc: string
   entry: string
   inlined: string[]
-  /** v1.23.0：解析到已发布资产的引用（诊断） */
   rewritten: string[]
-  /** v1.23.0：项目里缺失的引用（已作为真实 console.error 注入页面） */
   missing: string[]
-  /** v1.23.0：诚实警告（环境边界 / 无法静态解析的导入） */
   warnings: string[]
-  /** v1.23.0：为本项目创建的 blob 数（releaseProjectBlobs 释放） */
   blobCount: number
 }
 
@@ -87,9 +62,6 @@ export const assembleProjectDocument = (
 
 export { releaseProjectBlobs } from './projectRuntime.js'
 
-
-/** SVG 字符串 → JPEG dataURL（父窗口里完成：data: URL 方式 —— Chrome 对 blob: SVG
- *  会污染 canvas，对自包含 data: SVG 不污染（dom-to-image 同款路线）；超长 SVG 如实报错） */
 export const renderSvgToJpeg = (svg: string, width: number, height: number): Promise<{ dataUrl?: string; error?: string }> =>
   new Promise((resolve) => {
     try {
@@ -133,25 +105,15 @@ export const renderSvgToJpeg = (svg: string, width: number, height: number): Pro
     }
   })
 
-
 type RunOptions = {
   entry?: string
-  /** 加载完成后的静默观察窗（等迟到的错误） */
   settleMs?: number
   timeoutMs?: number
   captureScreenshot?: boolean
   signal?: AbortSignal
-  /**
-   * v1.23.0（根修）：真实项目服务器运行 —— 提供会话 id 时，文件先发布到
-   * previewServer（Service Worker HTTP 服务器），iframe 以真实 URL 加载：
-   * 相对路径 / ES modules / 图片 / 字体 / CSS url() / 多页导航 / 查询串
-   * 全部按浏览器原生语义解析（srcdoc 组装做不到的正是这些）。
-   * 服务器不可用（file:// 等）时自动回落 srcdoc 组装 —— 行为不丢。
-   */
   serverSessionId?: string
 }
 
-/** 单次无头运行：加载 → 静默窗 → （可选）截图 → 汇总结果。绝不抛异常。 */
 export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions = {}): Promise<PreviewRunResult> => {
   const startedAt = Date.now()
   const runId = `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
@@ -229,8 +191,6 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
       })
     }
     const onAbort = () => finish()
-    /** v9.7.5：ready（可交互）到达后，等 loaded（window.load 全资源就绪，封顶 8s）
-     *  再开静默窗 —— 修复旧实现在页面未加载完就开拍、截出「半成品」的问题。 */
     const beginSettleWindow = () => {
       if (settleStarted || finished) {
         return
@@ -354,11 +314,6 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
   })
 }
 
-
-/**
- * 截图 → 视觉模型：描述页面真实渲染状态（空白 / 布局破碎 / 可见内容）。
- * 返回 null 表示视觉通道不可用（模型不支持图片 / 请求失败）—— 调用方如实降级。
- */
 export const analyzeScreenshot = async (
   context: import('../providers/types.js').ProviderContext,
   model: string,

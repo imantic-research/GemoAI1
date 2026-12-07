@@ -1,12 +1,3 @@
-/**
- * Project Graph Service（v1.19.0 · P0 live wiring）:
- * المحوّل الحي بين مساحة العمل (OPFS عبر workspaceFsTools) وطبقة Project Graph
- * النقية — كاش لكل جلسة بإبطال mtime/bytes (الملف المتغيّر وحده يُعاد تحليله)،
- * وسقف حجم صريح (المستودعات الكبيرة تُقرأ على دفعات، لا كتلة واحدة).
- *
- * P7: الإعداد projectIndexing يتحكم في التشغيل (مستهلك حقيقي لا ديكوري).
- */
-
 import {
   buildProjectGraph,
   describeProject,

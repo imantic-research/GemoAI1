@@ -1,42 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.0.7 — Professional Beta 单元测试（Node，源码级）。
- *
- * 阶段 A · Rounds 引擎轮号（用户拍板：时间线 = 稳定的 Round 容器，无上限）：
- *   - AgentStagePart / AgentStepPart 带 round 字段（唯一真源）
- *   - emitStage 落 round: Math.max(1, engineRound)（循环前规划归入第 1 轮）
- *   - while 工具循环每迭代 engineRound += 1；工具步骤卡同轮落号
- *   - UI：partitionRounds 优先按引擎轮号分组（旧数据才退回顺序推断）；
- *     Round 头永远显示（含单轮）+ 轮号徽章 stageGroupBadge
- *
- * 阶段 B · Leader Agent 复活（用户反馈「委派消失了」的根源修复）：
- *   - setSessionEngineMode('agent') → 会话 agentId='gemo'（Agent 开关 = 队长本人）
- *   - streamReply 人设缺省 'gemo' —— 不再回退工作区专家（劫持根源）
- *   - 专家机组启动带 agentId（专家真正生效）；forceMode 硬写 gemo 的旧缺陷移除
- *   - 同轮多个 delegate_task 真正并行（delegationBatch + 上限 4）
- *
- * 阶段 C · Motion Full 全设备动效（用户实测「别人有动画、我没有」）：
- *   - MotionSpeed 含 'full'；默认 full（历史 off 迁移到 full）
- *   - appearance：body.motion-full / motion-reduced 类门 + prefersReducedMotion()
- *   - 全站 CSS 不再有裸 @media (prefers-reduced-motion: reduce)（已改为类门控）
- *   - JS 动效门（useSmoothStream / ReadingBars / AnswerOutline）统一走 appearance
- *   - viewport-fit=cover + touch-action manipulation + overscroll 全设备 + 3 处 100dvh
- *
- * 阶段 D · 模式切换提示音 + 声音系统：
- *   - SoundEvent 含 'mode'；设置 soundMode 键 + Settings → 声音里可见可试听
- *   - Agent 开关点击播放 mode 音
- *
- * 阶段 E · 图标与死代码（用户拍板：去散射）：
- *   - preview_run 播放三角（v1.0.6 误绘的竖杠+人字已移除）
- *   - SessionTimeline / plugin-timeline / data-timeline-id 彻底移除
- *
- * 阶段 F · 无人为上限（用户拍板「不加限制」）：
- *   - 步数预算上限 128；墙钟用户可调（loopDeadlineMinutes 默认 30）
- *
- * 阶段 G · 版本 = 1.0.9 Adaptive Engine
- *
- * 运行：node scripts/test-v107.mjs
- */
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,7 +19,6 @@ const check = (name, ok, detail = '') => {
   }
 }
 
-// ============ 阶段 A · Rounds 引擎轮号 ============
 {
   const types = src('src/services/agent/types.ts')
   const store = src('src/services/chat/store.ts')
@@ -80,7 +41,6 @@ const check = (name, ok, detail = '') => {
   check('i18n：思考步数标签如实（不再误称 rounds）', en.includes("messageThinkingRounds: '{count} thinking steps'"))
 }
 
-// ============ 阶段 B · Leader Agent 复活 ============
 {
   const store = src('src/services/chat/store.ts')
   const custom = src('src/components/settings/CustomInstructions.tsx')
@@ -96,7 +56,6 @@ const check = (name, ok, detail = '') => {
   check('并行批摘要计入委派', store.includes('parallelBatch.length + delegationBatch.length'))
 }
 
-// ============ 阶段 C · Motion Full 全设备动效 ============
 {
   const settings = src('src/services/settings.ts')
   const appearance = src('src/app/appearance.ts')
@@ -115,7 +74,6 @@ const check = (name, ok, detail = '') => {
   check('ReadingBars 走统一动效门', bars.includes("import { prefersReducedMotion } from '../../app/appearance.js'"))
   check('AnswerOutline 走统一动效门', outline.includes("import { prefersReducedMotion } from '../../app/appearance.js'"))
 
-  // 全站 CSS：不再有裸 prefers-reduced-motion 媒体查询（全部改为 body.motion-reduced 类门控）
   let cssHits = ''
   try {
     cssHits = execFileSync('grep', ['-rl', '@media (prefers-reduced-motion: reduce)', 'src', '--include=*.css'], {
@@ -139,7 +97,6 @@ const check = (name, ok, detail = '') => {
   check('三处弹层 100dvh（iOS 动态视口）', dvhFiles.every((path) => src(path).includes('100dvh')))
 }
 
-// ============ 阶段 D · 模式切换提示音 + 声音系统 ============
 {
   const sounds = src('src/services/sounds.ts')
   const settings = src('src/services/settings.ts')
@@ -156,7 +113,6 @@ const check = (name, ok, detail = '') => {
   check('i18n：soundEventMode（en/zh）', en.includes("soundEventMode: 'Agent mode switch'") && zh.includes("soundEventMode: 'Agent 模式切换'"))
 }
 
-// ============ 阶段 E · 图标与死代码 ============
 {
   const cards = src('src/components/agent/AgentCards.tsx')
   const integrations = src('src/services/integrations/store.ts')
@@ -171,7 +127,6 @@ const check = (name, ok, detail = '') => {
   check('死 i18n 键清理（timelineTitle / pluginTimeline）', !en.includes('timelineTitle:') && !zh.includes('timelineTitle:') && !en.includes('pluginTimeline:'))
 }
 
-// ============ 阶段 F · 无人为上限 ============
 {
   const store = src('src/services/chat/store.ts')
   const engine = src('src/services/agent/engineSettings.ts')
@@ -181,7 +136,6 @@ const check = (name, ok, detail = '') => {
   check('墙钟范围护栏 5–240', engine.includes('Math.max(5, Math.min(240,'))
 }
 
-// ============ 阶段 H · Motion Studio 设置界面（用户拍板：精确的动效开关） ============
 {
   const appearance = src('src/components/settings/AppearanceSettings.tsx')
   const css = src('src/components/settings/AppearanceSettings.module.css')
@@ -201,7 +155,6 @@ const check = (name, ok, detail = '') => {
   check('死键清理：旧 motionOption_* / themeBuilder* 已移除', !en.includes('motionOption_') && !en.includes('themeBuilderDescription') && !zh.includes('motionOption_') && !zh.includes('themeBuilderCustom'))
 }
 
-// ============ 阶段 I · Image Router（真实图片生成 vs 代码绘图 —— 根源分流） ============
 {
   const settings = src('src/services/settings.ts')
   const providers = src('src/services/providers/store.ts')
@@ -240,7 +193,6 @@ const check = (name, ok, detail = '') => {
   check('i18n：Image Model 区全套键（en/zh）', en.includes('imageModelTitle') && en.includes('imageModelTestOk') && zh.includes('imageModelTitle') && zh.includes('imageModelNone'))
 }
 
-// ============ 阶段 G · 版本 ============
 {
   const pkg = JSON.parse(src('package.json'))
   const welcome = src('src/components/session/AlphaWelcome.tsx')

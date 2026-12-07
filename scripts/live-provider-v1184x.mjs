@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4.1 — Live Provider Validation (بوابة المزوّد الحيّة):
- * اختبارات حقيقية مضبوطة التكلفة ضد مزوّد OpenAI-compatible مُهيّأ عبر متغيرات البيئة:
- *   GEMO_LIVE_BASE  (مثال: https://discovery-api.intern-ai.org.cn/v1)
- *   GEMO_LIVE_KEY   (مفتاح المستخدم — لا يُطبع أبدًا ولا يُخزّن في التقارير)
- *
- * الميزانية: ≤ 14 طلبًا صغيرًا، max_tokens ≤ 128، مهلة 30s لكل طلب، بلا إعادات لا حاجة لها.
- * الأمان: لا يطبع المفتاح؛ الأجوبة المعطلة تُطبع مع تعتيم أي sk-… بالتأكيد.
- * Run: node scripts/live-provider-v1184x.mjs
- */
 import { readFileSync } from 'node:fs'
 
 const BASE = (process.env.GEMO_LIVE_BASE ?? '').replace(/\/+$/, '')

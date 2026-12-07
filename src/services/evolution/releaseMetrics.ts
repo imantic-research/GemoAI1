@@ -5,17 +5,6 @@ import { cosineSparse, hashEmbed } from '../memory/vectors.js'
 import { toMdAst } from '../markdown/parse.js'
 import { diffLines } from '../../utils/format.js'
 
-/**
- * Analyzing（v1.22.6 · صفحة التحليل تحت My Gemo）:
- * كل رقم في هذه الوحدة مستخرج من سجل المشروع نفسه — لا رقم مُختلق:
- *  - عدّاد الإصدارات والتحسينات محسوب آليًا من بنود CHANGELOG.md (بنود المستوى الأعلى
- *    تحت كل «## v…»؛ التكراران v1.19.0.1 / v1.22.5 المكرران في الملف عُدّا مرة واحدة)؛
- *  - توزيع السياقات تصنيف نصي لنفس البنود (مطابقة كلمات القدرة) — البند قد يُحتسب
- *    لسياقين، فالمجموع عبر السياقات ≥ إجمالي البنود، وهذا مقصود وموثق؛
- *  - قياسات Benchmark حية تشغّل الخدمات النقية الحقيقية للتطبيق عبر runBenchmarks
- *    (بوابة الانحدار نفسها المستخدمة في الترويج) — لا محاكاة ولا أرقام ثابتة.
- */
-
 export type ReleaseMetric = {
   version: string
   /** عنوان الإصدار كما وثّقه سجل التغييرات */
@@ -26,11 +15,6 @@ export type ReleaseMetric = {
   cumulative: number
 }
 
-/**
- * 18 إصدارًا موثقًا (v1.22.6 الحالي + 17 سابقًا) — 258 تحسينًا موثقًا.
- * الأرقام مولدة آليًا من CHANGELOG.md (scripts/context-metrics.mjs وقت البناء) —
- * حدّثها من السكربت عند إضافة إصدار جديد، لا تعدّلها يدويًا.
- */
 export const RELEASE_METRICS: readonly ReleaseMetric[] = [
   { version: 'v1.22.6', title: 'Dark-Theme Collapsed-State Parity + Analyzing Page (Live Benchmarks)', improvements: 9, cumulative: 258 },
   { version: 'v1.22.5', title: 'Collapsed Sidebar Icon Rail (reference-image precision) + Timeline & Streaming Polish + Icon-Only Tool Chip', improvements: 10, cumulative: 249 },
@@ -60,11 +44,6 @@ export type ContextImprovement = {
   count: number
 }
 
-/**
- * السياقات التسعة بترتيب الكثافة — تصنيف نصي لبنود CHANGELOG.md
- * (التصنيف النصي نفسه في scripts/context-metrics.mjs؛ هذه لقطة موثقة منه).
- * «تصميم الشبكات/الواجهات» يقع تحت ui + vision (توليد الويب والوسائط).
- */
 export const CONTEXT_IMPROVEMENTS: readonly ContextImprovement[] = [
   { id: 'agent', label: 'Agent execution & tools', count: 113 },
   { id: 'ui', label: 'Interface & design generation', count: 98 },
@@ -118,11 +97,6 @@ const SAMPLE_BUDGET: ContextElement[] = [
 const SAMPLE_DIFF_BEFORE = Array.from({ length: 24 }, (_, i) => `const row_${i} = compute(${i})`).join('\n')
 const SAMPLE_DIFF_AFTER = SAMPLE_DIFF_BEFORE.replace('row_12', 'row_12x').replace('compute', 'computeFast')
 
-/**
- * جناح القياس الحي — كل حالة تشغّل خدمة نقية حقيقية (score = صحة، latency_ms = زمن).
- * خطوط الأساس محسوبة على جهاز مرجعي؛ التسامح واسع بما يكفي لعدم الاتهام الزائف،
- * وضيق بما يكفي ليلتقط انحدارًا حقيقيًا (×4 من الأساس على الأقل).
- */
 export const ANALYZING_BENCHMARK_CASES: readonly BenchmarkCase[] = [
   {
     label: 'Token estimator — throughput (1.1 KB doc)',
@@ -192,11 +166,6 @@ export const ANALYZING_BENCHMARK_CASES: readonly BenchmarkCase[] = [
   },
 ]
 
-/**
- * تشغيل الجناح الحي عبر بوابة الانحدار الرسمية (runBenchmarks).
- * تسخين أحادي قبل القياس: كل حالة تُشغّل مرة تُهمل (استقرار JIT — أول تشغيل بارد
- * قد يضاعف الزمن ×4 بلا انحدار حقيقي)، ثم يُقاس التشغيل الفعلي على الحالة الدافئة.
- */
 export const runAnalyzingBenchmarks = async (): Promise<BenchmarkReport> => {
   for (const c of ANALYZING_BENCHMARK_CASES) {
     try {

@@ -16,9 +16,6 @@ import { isPluginEnabled, useIntegrations } from '../../services/integrations/st
 import { INTERACTIVE_FENCE, parseInteractiveSpec, type InteractiveSpec } from '../../services/chat/interactive.js'
 import { InteractiveCards } from '../messages/InteractiveCards.js'
 
-/** v1.1.0：gemo-interactive 围栏解析缓存（原文 → spec；64 条 LRU）——
- *  旧实现每次渲染重解析 JSON 并生成新 spec 对象（memo(InteractiveCards) 恒失效，
- *  主题切换 / 每个节流流式帧都白干一遍 JSON.parse）。 */
 const interactiveSpecCache = new Map<string, InteractiveSpec | null>()
 const parseInteractiveSpecCached = (raw: string): InteractiveSpec | null => {
   const cached = interactiveSpecCache.get(raw)
@@ -36,13 +33,6 @@ const parseInteractiveSpecCached = (raw: string): InteractiveSpec | null => {
   return spec
 }
 
-/**
- * v1.58.0（لقطة الإنتاج «Question UI ما تخرجش — JSON خام بدلها»）:
- * النموذج يغلّف البطاقة بأي سور: gemo-interactive (العقد)، gemo_interactive،
- * json، text، أو حتى سور عاري. كل هذه المسارات تُقرأ الآن كبطاقة تفاعلية —
- * JSON سليم البنية لا يعود يظهر خامًا في الكود-بلوك. المسار الفعلي للنموذج
- * في الإنتاج كان ```json بJSON سليم → CodeBlock عادي.
- */
 const isInteractiveFenceLang = (lang: string | null | undefined): boolean =>
   lang === INTERACTIVE_FENCE ||
   lang?.replace(/_/g, '-') === INTERACTIVE_FENCE ||
@@ -112,7 +102,7 @@ const Table = memo(function Table({ node }: { node: TableNode }) {
                       </td>
                     )
                   })}
-                  {/* 补齐到列数 */}
+                  {}
                   {Array.from({ length: columnCount - curColumnCount }).map((_, idx) => (
                     <td key={`ptd_${idx}`} />
                   ))}
@@ -282,9 +272,6 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
   ast: Root
   className?: string
   loading?: boolean
-  /**
-   * layoutEffect 之后触发 -> 进行页面滚动
-   */
   onUpdate: () => void
 }) {
   const onUpdateRef = useRef<() => void>(() => 0)
@@ -296,7 +283,7 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
   return useMemo(
     () => (
       <div className={clsx('ds-markdown', className)} dir="auto">
-        {/* 解析器在根节点下产出块级内容。 */}
+        {}
         <MarkdownBlockContentOrDefinitionContent
           nodes={ast.children as Array<BlockContent | DefinitionContent>}
           loading={loading}

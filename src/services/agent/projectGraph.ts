@@ -1,23 +1,3 @@
-/**
- * Project Graph（v1.19.0 · P0 — Project Intelligence Layer）:
- * طبقة فهم المشروع على مستوى مساحة العمل — لا فهرسة ملفات فحسب، بل فهم العلاقات:
- *
- * 1. كشف جذور المشاريع (manifests) والمشاريع المتداخلة؛
- * 2. تحديد الأطر/اللغات/مديري الحزم/نقاط الدخول/أنظمة البناء؛
- * 3. تحليل imports/exports/references وحلّها إلى مسارات حقيقية داخل مساحة العمل؛
- * 4. بناء رسم اعتماديات (dependencies + reverse dependents)؛
- * 5. تتبع الاعتماديات المباشرة وغير المباشرة؛
- * 6. كشف المكونات/الحالة المشتركة (مستوردة من ≥2 وحدة)؛
- * 7. فهم علاقات frontend/backend/API/DB/config (تصنيف الوحدات لدى التجميع)؛
- * 8. ربط الاختبارات بالوحدات التي تلمسها؛
- * 9. تتبع تغيّر الملفات وإبطال بيانات الرسم/السياق التالفة (mtime+bytes cache key)؛
- * 10. تدريجية: الملف غير المتغيّر لا يُعاد تحليله أبدًا، والمستودع الكبير يفهرس
- *     على شكل دفعات دون تحميل كل شيء في سياق النموذج (الفهرس عناصر/حواف فقط).
- *
- * نقاء تام: دوال نقية فوق {path, content}[] — قابل للاختبار في Node بلا OPFS؛
- * المحوّل الحي (projectGraphService) يسحب من workspaceFsTools ويغذي هذه الطبقة.
- */
-
 export type ProjectFile = {
   path: string
   content: string
@@ -88,7 +68,6 @@ export type ProjectGraph = {
   reparsed: number
   cacheHits: number
 }
-
 
 const MANIFESTS: { file: string; pm: PackageManagerKind }[] = [
   { file: 'package.json', pm: 'npm' },
@@ -268,7 +247,6 @@ export const detectProjectRoots = (files: readonly { path: string; content: stri
   return roots
 }
 
-
 const EXT_LANGUAGE: Record<string, ModuleLanguage> = {
   '.ts': 'ts', '.tsx': 'tsx', '.js': 'js', '.jsx': 'jsx', '.mjs': 'mjs', '.cjs': 'cjs',
   '.vue': 'vue', '.svelte': 'svelte',
@@ -303,7 +281,6 @@ const classifyLayer = (path: string, language: ModuleLanguage, root: string): Mo
   if (/(^|\/)(config|settings|env|manifest|docker|compose|makefile)/i.test(basename(path)) || language === 'yaml' || language === 'toml') return 'config'
   return 'unknown'
 }
-
 
 /** استخراج المحددات الخام — regex لكل عائلة لغات (سريع، بلا محاكاة كاملة للنحو) */
 export const extractImportSpecifiers = (language: ModuleLanguage, content: string): string[] => {
@@ -385,7 +362,6 @@ export const extractExports = (language: ModuleLanguage, content: string): strin
   return [...new Set(names)]
 }
 
-
 const RESOLVE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.vue', '.svelte', '.json', '.css', '.scss', '.py', '/index.ts', '/index.tsx', '/index.js', '/index.jsx', '/index.vue', '/__init__.py']
 
 /** حلّ محدد واحد إلى مسار داخل مساحة العمل؛ يعيد null إن كان خارجيًا */
@@ -439,7 +415,6 @@ const extractExternalNames = (language: ModuleLanguage, spec: string): string | 
   if (spec.startsWith('@')) return spec.split('/', 2).join('/')
   return spec.split('/')[0] ?? null
 }
-
 
 const nodeCacheKey = (file: { bytes?: number; modifiedAt?: number; content?: string }): string =>
   `${file.bytes ?? file.content?.length ?? 0}:${file.modifiedAt ?? 0}`
@@ -640,7 +615,6 @@ const twinSourcePath = (testPath: string, nodes: Map<string, ModuleNode>): strin
   }
   return null
 }
-
 
 export type ClosureResult = {
   direct: string[]

@@ -1,23 +1,5 @@
-/**
- * Bus Events（v1.18.0 · بناة أحداث الناقل — مصدر الحقيقة الوحيد للنقاط الخمس）:
- * دوال نقية حتمية تبني أحداث CognitiveEvent من مخلفات المحرك الحقيقية (قرار
- * التوجيه / نتيجة الأداة / حكم Judge / قرار حاكمية الذاكرة / حالة التسوية).
- * stream.ts ينشر بهذه البناة حرفيًا عند النقاط الخمس، والاختبارات الذهبية تطابق
- * نفس البناء على آثار محادثات مرجعية — بناء واحد لا ينحرف بين الإنتاج والاختبار.
- *
- * مبادئ صارمة:
- * - صفر اعتماديات (ولا zustand ولا الناقل نفسه): يعيد أحداثًا فقط، النشر قرار stream.ts.
- * - لا حدث زائف: كتابة ذاكرة مرفوضة (rejected-*) لا تنتشر أبدًا — null يعني لا نشر.
- * - صمت آمن: كل باني دالة خالصة؛ الاستدعاء لا يعدل حالة ولا يرمي استثناء.
- */
-
 import type { CognitiveEvent } from './cognitiveBus.js'
 
-/**
- * قرار حاكمية كتابة الذاكرة — المرآة البنيوية لـ AddMemoryResult من memory/store.ts
- * (تعريف محلي بلا استيراد: هذا الوحدة تبقى بلا أي اعتمادية).
- * الاختبارات الذهبية تتحقق أن الجدول يغطي الحالات السبع كلها.
- */
 export type MemoryWriteStatus =
   | 'added'
   | 'duplicate-refreshed'
@@ -62,10 +44,6 @@ export const judgeVerdictEvent = (
   at: number = Date.now()
 ): CognitiveEvent => ({ kind: 'judge', verdict, score, sessionId, at })
 
-/**
- * ربط حالة الحاكمية بعملية الناقل: القرارات الحاكمية الحقيقية بأسمائها الأصلية —
- * المرفوض حساس/غير صالح → null (لا حدث زائف في الأثر).
- */
 export const MEMORY_OP_OF: Record<MemoryWriteStatus, 'add' | 'merge' | 'conflict' | null> = {
   added: 'add',
   'duplicate-refreshed': 'merge',
@@ -95,10 +73,6 @@ export type TurnArtifact =
   | { t: 'memory'; status: MemoryWriteStatus; layer: string; id: string }
   | { t: 'settle'; status: 'done' | 'stopped' | 'error' }
 
-/**
- * الأثر الكامل لجولة محادثة: نفس البناة الخمسة بترتيب المخلفات —
- * الساعة المحقونة تجعل الطوابع الزمنية حتمية ومتزايدة صرامة (المطابقة الذهبية).
- */
 export const buildTurnTrace = (
   sessionId: string,
   artifacts: readonly TurnArtifact[],

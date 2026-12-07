@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.24.0 — بوابة الحوكمة والأمن (unit):
- * PHASE 3/4/5/6/12 — تصنيف قدرات الإضافات (بديل allow الصامت)، إغلاق ثغرة
- * api_request (PUT/DELETE ليست قراءة)، إعادة التحقق بعد نافذة الموافقة،
- * إشارة الإلغاء للمنفّذ البعيد، fail-closed لحزام MCP، خطافات دورة الحياة
- * (ترتيب/عزل/مهلة/abort/عودية/رفض للتشديد فقط)، توصيل النية الحتمي، عزل
- * DEV_LOOP عن الشات، سقف ميزانية مهارات التكامل، حذف الإعداد الميت.
- * 运行：node scripts/test-v1240-governance.mjs
- */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
@@ -46,10 +37,6 @@ const ok = (name, cond, detail = '') => {
     process.exitCode = 1
   }
 }
-
-// ============================================================
-// G1 — Plugin per-action capability classification (PHASE 4 / P0)
-// ============================================================
 
 // بلا اتصال: fail-closed (لا تنفيذ ولا إعلان صامت)
 const disconnectedRead = pluginTools.getPluginToolPolicy('github_read_file')
@@ -94,8 +81,6 @@ permissions.setPermissionMode('readonly')
 ok('G1j readonly blocks plugin read', permissions.resolvePermission('github_read_file', readPolicy).action === 'block')
 ok('G1k readonly blocks plugin write', permissions.resolvePermission('github_write_file', writePolicy).action === 'block')
 
-// Full Access يُنفّذ المعتاد مباشرة، والأرضية الصلبة (v1.25.0) تُبقي الكتابة
-// الخارجية للإضافات موافقة (أثر خارجي لا يخطّه أي وضع) — وdeny يبقى مرفوضًا
 permissions.setPermissionMode('full')
 ok('G1l full access keeps approval for external-write plugin (hard floor)', permissions.resolvePermission('github_write_file', writePolicy).action === 'approve')
 ok('G1l2 full access auto-runs non-sensitive ask policy (plugin read)', permissions.resolvePermission('github_read_file', { enabled: true, permission: 'ask' }).action === 'run')
@@ -108,20 +93,11 @@ const disabledPolicy = pluginTools.getPluginToolPolicy('github_read_file')
 ok('G1n session-disabled app → permission-layer block', disabledPolicy.enabled === false && disabledPolicy.permission === 'deny', JSON.stringify(disabledPolicy))
 integrationsStore.setPluginAppDisabled('github', false)
 
-// ============================================================
-// G2 — api_request read-method gate (P0: PUT/DELETE are not reads)
-// ============================================================
-
 ok('G2a stream gates read-method to GET/HEAD only', streamSrc.includes("['GET', 'HEAD'].includes("))
 ok('G2b old "anything-not-POST is a read" hole is gone', !streamSrc.includes(".toUpperCase() !== 'POST'"))
 ok('G2c gate comment documents the root fix', streamSrc.includes('P0 安全根修'))
 
-// ============================================================
-// G3 — Permission re-validation after the approval window (P0)
-// ============================================================
-
 const approvalIdx = streamSrc.indexOf('await requestToolApproval(')
-// v1.49.0: revalidation uses the unified gate signature (origin passed explicitly)
 const revalidationIdx = streamSrc.indexOf("if (resolvePermission(name, policy, toolOrigin).action === 'block') {\n                  settleStage(permissionStageId, 'failed', 'permission revoked during approval window'")
 ok('G3a post-approval revalidation exists', revalidationIdx > -1)
 ok(
@@ -130,10 +106,6 @@ ok(
   `approval@${approvalIdx} reval@${revalidationIdx}`
 )
 ok('G3c revalidation pairs an honest blocked result', streamSrc.includes('was blocked after approval'))
-
-// ============================================================
-// G4 — Lifecycle hooks (PHASE 5)
-// ============================================================
 
 // G4a ترتيب حتمي: priority تصاعدي ثم seq (التعادل بترتيب التسجيل — sort مستقر)
 {
@@ -250,23 +222,11 @@ for (const point of ['onSessionStart', 'onSessionEnd', 'beforeModelRequest', 'af
 }
 ok('G4i main.tsx registers the first-party diagnostics bridge', mainSrc.includes("runtimeHooks.registerHook('afterModelResponse'") && mainSrc.includes('recordDiagnosticEvent'))
 
-// ============================================================
-// G5 — MCP harness fail-closed (P0)
-// ============================================================
-
 ok('G5a harness crash fails closed (no activation)', mcpSrc.includes('harnessOk = false') && (mcpSrc.split('harnessOk = true').length - 1) === 1, `trueCount=${mcpSrc.split('harnessOk = true').length - 1}`)
 ok('G5b crash reason recorded honestly', mcpSrc.includes('harness crashed'))
 
-// ============================================================
-// G6 — Remote executor inherits the session abort signal (P0)
-// ============================================================
-
 ok('G6a buildExecutionRequest receives context.signal', executorsSrc.includes('buildExecutionRequest(kind, input, context.signal)'))
 ok('G6b no more hardwired undefined signals', !executorsSrc.includes('undefined as AbortSignal | undefined'))
-
-// ============================================================
-// G7 — Deterministic preflight intent wired into chat routing (PHASE 2A)
-// ============================================================
 
 ok('G7a classifyMode receives the real intent (no more intent: null)', streamSrc.includes('intent: chatIntent') && !streamSrc.includes('intent: null,'))
 ok('G7b chatSilentTools requires needTools && confidence >= 0.6', streamSrc.includes('chatIntent.needTools') && streamSrc.includes('chatIntent.confidence >= 0.6'))
@@ -293,10 +253,6 @@ ok('G7b chatSilentTools requires needTools && confidence >= 0.6', streamSrc.incl
   ok('G7d4 agent session unchanged', agent.mode === 'agent_loop')
 }
 
-// ============================================================
-// G8 — Prompt isolation, budget, dead settings (PHASE 6 / 12)
-// ============================================================
-
 // G8a DEV_LOOP لا يدخل الشات ولا DeepSeek — فقط حلقة الأدوات الحقيقية
 ok('G8a getSystemPrompt gates DEV_LOOP explicitly', engineSrc.includes('if (opts?.developmentLoop === true)'))
 ok('G8b stream enables it only for agent sessions with tools', streamSrc.includes('developmentLoop: isAgentSession && toolsEnabled'))
@@ -312,8 +268,6 @@ ok('G8b stream enables it only for agent sessions with tools', streamSrc.include
   ok('G8c3 no agent-only read_project_file/preview_run in chat contract', !block.includes('read_project_file') && !block.includes('preview_run'))
 }
 
-// G8d سقف ميزانية مهارات التكامل (سلوكي) — v1.25.0: السقفان من الإعدادات
-// (4000 لكل مهارة / 24000 إجماليًا) بدل 2000/8000 الثابتة
 {
   integrationsStore.addSkill({ name: 'long-skill', prompt: 'x'.repeat(5_000) })
   const one = integrationsStore.getSkillPrompt()

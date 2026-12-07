@@ -8,42 +8,18 @@ import { validateToolInput } from './toolSchema.js'
 import { scanTextToolCalls } from './textToolCall.js'
 import { dedupeToolSpecs } from './toolContract.js'
 import { capToolOutput } from './toolResult.js'
-// v0.6.0 (Issue 1 root fix): subagents join the same sanitizeTrailForResume
-// contract - pairing safety net before every provider request (drop orphan
-// tool results, fill missing ones with placeholders).
 import { compactAgentTrail, estimateTokens, sanitizeTrailForResume } from './contextCompact.js'
 import { getActiveModelInfo } from '../providers/store.js'
 import { subagentDelegationRule, filterToolsForDepth2 } from './hierarchy.js'
 
-/**
- * Subagent Runtime（v9.7.1 强化）：
- * - 队长（Leader）通过 delegate_task / agent_delegate（别名）派出独立子智能体：
- *   自带的上下文、受限的工具集、独立步数预算；子智能体不能再派子智能体（深度 1，防失控）；
- * - 一轮多个 delegate_task 由引擎并行执行（真正的同时跑，见 store.ts 并行批次）；
- * - v9.7.1 新增专职角色 reviewer / tester（与 coder/researcher/writer/analyst/artist/planner 并列），
- *   并把项目文件清单注入子智能体系统提示（省一步 list_project_files）；
- * - 子智能体只使用内置工具（插件凭据不出 Leader 会话），文件交付回收给父级；
- * - 返回结构化结果（status / steps / toolsUsed / files），绝不编造执行。
- */
-
-
-/** 子智能体步数预算：默认 8（v9.7.1：从 6 上调 —— 实测复杂子任务常被 6 卡住）；
- *  v9.6.1 硬上限 12 → 32（动态预算，不再小常数限死复杂子任务） */
 export const SUBAGENT_DEFAULT_STEPS = 8
 export const SUBAGENT_MAX_STEPS = 32
 
-/** v1.6.0：子智能体每步输出的步内上限（capToolOutput 之后叠加，诚实截断标注） */
 const SUBAGENT_STEP_OUTPUT_LIMIT = 4000
-/** v1.6.0：子智能体 trail 压缩开关（与主引擎 contextCompaction 同一思想，恒开） */
 const SUBAGENT_TRAIL_COMPACTION = true
 
 const SAFE_PARALLEL_TOOLS: ReadonlySet<string> = READONLY_TOOLS
 
-/**
- * 子智能体可用的内置工具白名单（v1.23.0：delegate_task 在列 —— 深度 1 的代理
- * 可以真实委派深度 2；深度 2 的运行被 hierarchy.beginDelegation 收窄到
- * DEPTH2_ALLOWED_TOOLS 且脚本层再剥掉 delegate_task。插件工具仍不进 —— 凭据隔离）
- */
 const SUBAGENT_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   'delegate_task',
   'web_search',
@@ -82,55 +58,35 @@ const SUBAGENT_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   'tool_search',
   'tool_describe',
   'tool_list_available',
-  // ---------- v9.7.2 ----------
   'semantic_search',
   'preview_run',
 ])
 
 export type SubagentResult = {
   ok: boolean
-  /** 步骤卡摘要 */
   summary: string
-  /** 回传 Leader 模型的文本 */
   output: string
   reason?: AgentReason
-  /** 子智能体交付的文件（父级追加到交付面板） */
   fileBlocks?: { name: string; language: string; content: string }[]
-  /** 执行统计（时间线与用量展示） */
   steps: number
   toolsUsed: string[]
 }
 
 export type SubagentOptions = {
-  /** 角色名（Coder / Scout / Writer / Analyst / Artist / Planner 或自定义） */
   role: string
-  /** 完整自洽的任务目标 */
   goal: string
-  /**
-   * v1.23.0（根修）：代理的真实层级 —— 1 = 深度 1（队长派出，可再委派深度 2）；
-   * 2 = 深度 2（只读/执行工具集，无 delegate_task）。默认 1。
-   */
   depth?: 1 | 2
-  /** 执行上下文（provider / signal / 项目文件快照） */
   context: ToolContext
-  /** 允许的工具（默认白名单；再窄也只收紧不放宽） */
   allowedTools?: string[]
-  /** 步数预算（默认 8，上限 32） */
   maxSteps?: number
-  /** v9.7.2：实时进度事件（每个工具步骤开始/结束 —— Timeline 委派卡直播） */
   onProgress?: (event: SubagentProgressEvent) => void
-  /** v9.7.2：该子智能体专属取消信号（与会话 signal 合并 —— 单个取消不动整个会话） */
   runSignal?: AbortSignal
 }
 
-/** v9.7.2 子智能体进度事件（Leader 侧转写进 agent_step 卡的 subSteps） */
 export type SubagentProgressEvent =
   | { type: 'step_start'; tool: string; label: string }
   | { type: 'step_end'; tool: string; label: string; ok: boolean }
 
-
-
-/** 专职角色指南（v1.0.1 Imantic Canonical —— 与 UI 人设同源的英文职责文本） */
 const ROLE_GUIDES: Record<string, string> = {
   coder: [
     'You are Gemo Coder, a senior software engineering specialist. Own implementation quality from inspection through verification: understand the project architecture, conventions, and existing behavior first; read the files that control the requested feature before editing; find the root cause rather than patching symptoms.',
@@ -172,7 +128,6 @@ const ROLE_GUIDES: Record<string, string> = {
   ].join('\n'),
 }
 
-/** 子智能体系统提示（v1.0.1 Imantic Canonical 模板：角色 + 运行规则 + 工具白名单 + 项目文件） */
 const subagentSystemPrompt = (role: string, allowedTools: string[], projectFiles: string[] | undefined, depth: 1 | 2): string => [
   `You are a specialist subagent named "${role}" working for the Gemo lead agent inside the Gemo workspace, a product developed by Imantic Research.`,
   'ASSIGNMENT',
@@ -196,16 +151,10 @@ const subagentSystemPrompt = (role: string, allowedTools: string[], projectFiles
   'Return a concise structured report containing: status (completed / partially completed / blocked); work performed and important findings; files actually created or changed; verification actually performed and its result; remaining issues, assumptions, or risks. Keep the report in tight prose - at most 3 bullet points, no bullet walls.',
 ].join('\n')
 
-
 type SubToolCall = { id: string; name: string; arguments: string }
 
 export const isSafeParallelTool = (name: string): boolean => SAFE_PARALLEL_TOOLS.has(name)
 
-/**
- * 执行一批工具调用：安全（只读）工具并行；写入/生成类按声明顺序执行。
- * 每个调用的结果独立返回（含校验失败 / 权限拒绝 / 崩溃的说明文本），绝不抛异常
- * —— 单个工具的任何失败都不拖垮其余工具（v1.2.4 用户规格）。
- */
 export const executeSubagentToolCalls = async (
   calls: SubToolCall[],
   context: ToolContext,
@@ -318,8 +267,6 @@ export const executeSubagentToolCalls = async (
   return items
 }
 
-
-/** 运行一个子智能体：受限工具的独立 OpenAI 循环，返回结构化结果 */
 export const runSubagent = async (options: SubagentOptions): Promise<SubagentResult> => {
   const { role, goal, context } = options
   const budget = Math.max(1, Math.min(SUBAGENT_MAX_STEPS, options.maxSteps ?? SUBAGENT_DEFAULT_STEPS))
@@ -371,7 +318,7 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
   const fileBlocks: { name: string; language: string; content: string }[] = []
   let steps = 0
   let finalText = ''
-  let endedCleanly = false // v1.1.0：循环自然收敛（模型交出最终报告）= true；轮次耗尽 = false
+  let endedCleanly = false
   const MAX_ROUNDS = budget + 4
 
   try {
@@ -381,12 +328,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
       }
       let text = ''
       let calls: SubToolCall[] = []
-      // v0.6.0 (Issue 1 root fix): every outbound request passes
-      // sanitizeTrailForResume - the main engine already does this (stream.ts);
-      // this was the last unsanitized send path. Even if a future path breaks
-      // pairing (batch trim / compaction / cancel-receipt races), the strict
-      // provider 400 "answers tool call ... assistant did not make" can no
-      // longer happen.
       for await (const event of streamOpenAIMessage(
         ctx.provider,
         {
@@ -631,7 +572,6 @@ const cancelledResult = (
   ...(fileBlocks.length > 0 ? { fileBlocks } : {}),
 })
 
-/** Leader 侧 delegate_task 的参数解析（schema 校验后的语义整理） */
 export const parseDelegateInput = (
   input: Record<string, unknown>
 ): { role: string; goal: string; allowedTools?: string[]; maxSteps?: number } => {

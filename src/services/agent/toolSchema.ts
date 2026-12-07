@@ -5,16 +5,6 @@ import { resolveToolName } from './toolAliases.js'
 import { repairModelJson } from './jsonRepair.js'
 import type { OpenAIToolSpec } from '../api/openai.js'
 
-/**
- * Tool Schema Validation（v9.6 工具入参校验）：
- * 模型给的 arguments 在执行前按工具的 JSON Schema 做真实校验 ——
- * 缺必填字段 / 类型不符 / 未知字段，直接以结构化错误回传模型自我纠正，
- * 绝不带病执行（防「空参调用」与「字段名幻觉」）。
- *
- * 校验器为 JSON Schema 的实用子集（type/required/enum/maxLength/pattern/
- * items/properties），与 TOOL_SPECS 声明保持同源，零额外依赖。
- */
-
 type JsonSchema = {
   type?: string
   properties?: Record<string, JsonSchema>
@@ -50,7 +40,6 @@ const matchesType = (value: unknown, schemaType?: string): boolean => {
   return TYPE_NAMES[schemaType] === actual
 }
 
-/** 校验单个值（递归）；问题以「路径: 原因」返回 */
 const validateValue = (value: unknown, schema: JsonSchema, path: string, issues: string[]): void => {
   if (schema.type && !matchesType(value, schema.type)) {
     issues.push(`${path}: expected ${schema.type}, got ${typeOf(value)}`)
@@ -70,7 +59,6 @@ const validateValue = (value: unknown, schema: JsonSchema, path: string, issues:
           issues.push(`${path}: does not match required pattern`)
         }
       } catch {
-        /* 无效 pattern 跳过（工具声明的责任，不是调用方的错） */
       }
     }
   }
@@ -105,11 +93,9 @@ const validateObject = (
 export type SchemaValidation = {
   ok: boolean
   issues: string[]
-  /** 归一化后的输入（未知字段不剔除 —— 模型可能带额外上下文，执行器自行忽略） */
   input: Record<string, unknown>
 }
 
-/** 解析模型 arguments（JSON 解析失败也算校验问题，绝不抛异常） */
 export const parseToolArguments = (raw: string | undefined): Record<string, unknown> => {
   if (!raw || !raw.trim()) {
     return {}
@@ -144,7 +130,6 @@ const specSchema = (tool: string): JsonSchema | null => {
   return dynamic ? (dynamic.inputSchema as JsonSchema) : null
 }
 
-/** 按工具声明校验入参；未知工具返回「unknown tool」问题 */
 export const validateToolInput = (
   tool: string,
   rawArgs: string | undefined

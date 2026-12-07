@@ -1,34 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.0.9 — Adaptive Context Engine 单元测试（Node，源码级 + 编译级）。
- *
- * 主题：用户实测「模型工作慢、token 消耗不专业」的根源修复验证。
- *
- * 阶段 A · Unified Token Estimator（多语言统一口径）：
- *   - 阿拉伯语 0.45 token/字符（旧 /4 估算低估 2–3 倍 —— 本产品主力用户语言！）
- *   - 中日韩 ~0.9 token/字符；ASCII ~4 字符/token；tool_calls 参数计入
- *
- * 阶段 B · Tool Output Budget（回传模型输出预算契约）：
- *   - 预算内原样返回；读取类保头 + 诚实标注；执行类保尾（错误在末尾）
- *   - 标注含真实字符数与「如何取余下部分」的可操作指引
- *
- * 阶段 C · Adaptive Tool Declaration（v1.0.9 最大 token 修复）：
- *   - chat 模式：轻量核心 7 件 + 元工具（无 write_file / image / gif schema 预付）
- *   - agent 首轮：任务域核心 + 元工具；后续轮单调增长（used + promoted）
- *   - 字节序稳定（跨轮服务商前缀缓存命中）
- *   - 实测对比：chat 集与 agent 首轮集的序列化 schema 体积 vs 全量 40+ 工具
- *
- * 阶段 D · Graduated Compaction（三级阶梯压缩）：
- *   - 最近 4 条工具输出全文 → 次新 6 条 1000 字符 → 更早 240 字符
- *   - 配对结构完整（不孤立 tool_call）；完成总结注入
- *
- * 阶段 E · Checkpoint Debounce（主线程卡顿根源修复）：
- *   - running 中间落点防抖（≤2.5s）；终态立即落盘
- *
- * 阶段 F · 引擎集成源码断言（store.ts / openaiRequest / reply / semanticIndex / ContextMeter）
- *
- * 运行：node scripts/test-v109.mjs
- */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, symlinkSync, rmSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -51,7 +21,6 @@ const check = (name, ok, detail = '') => {
   }
 }
 
-// ============ 编译与全局 shim ============
 globalThis.localStorage ??= {
   store: new Map(),
   getItem(key) {
@@ -102,10 +71,8 @@ const tools = await load('services/agent/tools')
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// ============ 阶段 A · Unified Token Estimator ============
 {
   const { estimateTextTokens, estimateMessagesTokens, estimateToolSpecsTokens } = tokenEstimate
-  // 阿拉伯语样本（海湾方言问候 + 任务描述）
   const arabic = 'السلام عليكم، أريد منك تصميم موقع إلكتروني احترافي لشركتي في الرياض مع لوحة تحكم'
   const arabicTokens = estimateTextTokens(arabic)
   const oldEstimate = Math.ceil(arabic.length / 4)
@@ -132,7 +99,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   check('工具声明集估算器存在且非零', estimateToolSpecsTokens([{ function: { name: 'write_file', description: 'Write a file to the workspace', parameters: { type: 'object', properties: { path: { type: 'string' } } } } }]) > 20)
 }
 
-// ============ 阶段 B · Tool Output Budget ============
 {
   const { capToolOutput } = toolResult
   const small = 'A'.repeat(500)
@@ -153,19 +119,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   check('未列出工具走默认预算 8000（插件同受契约保护）', cappedUnknown.includes('8000') && cappedUnknown.length < 8600)
 }
 
-// ============ 阶段 C · Adaptive Tool Declaration ============
 {
   const { buildProgressiveTools, noteToolUsage, promoteTools, resetToolDiscovery, CHAT_CORE_TOOLS, runToolSearch, classifyTaskDomain } = toolDiscovery
   const { estimateToolSpecsTokens } = tokenEstimate
   const { TOOL_SPECS, AGENT_TOOL_ORDER } = tools
   const permissive = () => ({ enabled: true, permission: 'allow' })
 
-  // --- 基线：旧 v1.0.8 行为 = 全量 40+ 工具 schema ---
   const fullSet = AGENT_TOOL_ORDER.map((name) => TOOL_SPECS[name]?.spec).filter(Boolean)
   const fullJson = JSON.stringify(fullSet)
   const fullTokens = estimateToolSpecsTokens(fullSet)
 
-  // --- chat 模式：轻量核心 ---
   resetToolDiscovery()
   const chatSet = buildProgressiveTools('general', permissive, [], { chatMode: true })
   const chatJson = JSON.stringify(chatSet)
@@ -178,7 +141,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   check(`chat schema 体积 < 全量的 45%（实测 ${((chatJson.length / fullJson.length) * 100).toFixed(1)}%）`, chatJson.length < fullJson.length * 0.45, `chat=${chatJson.length}B full=${fullJson.length}B`)
   check(`chat schema token ≈ ${chatTokens}（全量 ${fullTokens}，节省 ${(((fullTokens - chatTokens) / fullTokens) * 100).toFixed(1)}%）`, chatTokens < fullTokens * 0.45)
 
-  // --- agent 首轮：任务域核心 ---
   resetToolDiscovery()
   const codingRound1 = buildProgressiveTools('coding', permissive, [])
   const codingJson = JSON.stringify(codingRound1)
@@ -188,7 +150,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   check(`agent 首轮 schema 体积 < 全量的 55%（实测 ${((codingJson.length / fullJson.length) * 100).toFixed(1)}%）`, codingJson.length < fullJson.length * 0.55, `r1=${codingJson.length}B`)
   check(`agent 首轮 token ${codingTokens} vs 全量 ${fullTokens}`, codingTokens < fullTokens * 0.55)
 
-  // --- 单调增长：used / promoted 进入后续轮 ---
   noteToolUsage('image_generate')
   promoteTools(['gif_generate'])
   const codingRound2 = buildProgressiveTools('coding', permissive, [])
@@ -199,28 +160,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   const json2 = JSON.stringify(buildProgressiveTools('coding', permissive, []))
   check('字节序稳定（同输入两次构建完全一致 → 前缀缓存友好）', json2 === JSON.stringify(buildProgressiveTools('coding', permissive, [])))
 
-  // --- 晋升流：tool_search 命中即激活 ---
   resetToolDiscovery()
   const search = runToolSearch('image upscale')
   check('tool_search 检索「image upscale」命中并激活', search.ok && search.output.includes('ACTIVE'), search.output.slice(0, 80))
   const afterSearch = buildProgressiveTools('research', permissive, [])
   check('检索命中后下一轮可直接调用（image_upscale 已声明）', afterSearch.some((s) => s.function.name === 'image_upscale'))
 
-  // --- 重置语义 ---
   resetToolDiscovery()
   const freshRound = buildProgressiveTools('coding', permissive, [])
   check('resetToolDiscovery 后使用/晋升记录清空（新任务从域核心起步）', !freshRound.some((s) => s.function.name === 'image_generate'))
 
-  // --- 任务域分类（阿拉伯语信号）---
   check('任务域分类：阿拉伯语「صورة」→ media 域', classifyTaskDomain('ارسم لي صورة احترافية للشعار') === 'media')
   check('任务域分类：阿拉伯语「كود」→ coding 域', classifyTaskDomain('اكتب لي كود برمجي') === 'coding')
 
-  // --- 汇报数字 ---
   console.log(`      [measurement] full=${fullTokens}tok chat=${chatTokens}tok agent-r1=${codingTokens}tok — chat 省 ${(((fullTokens - chatTokens) / fullTokens) * 100).toFixed(0)}%，agent 首轮省 ${(((fullTokens - codingTokens) / fullTokens) * 100).toFixed(0)}%`)
   void CHAT_CORE_TOOLS
 }
 
-// ============ 阶段 D · Graduated Compaction ============
 {
   const { estimateTokens, compactAgentTrail } = contextCompact
   const mkTrail = () => {
@@ -244,12 +200,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   check('完成总结注入为末尾 user 消息', result.trail.at(-1).role === 'user' && result.trail.at(-1).content.includes('COMPACTION NOTICE'))
   const underBudget = compactAgentTrail(mkTrail(), Number.MAX_SAFE_INTEGER)
   check('预算内零改动（不触发压缩）', !underBudget.compacted && underBudget.trail.every((m) => m.role !== 'user' || m.content.includes('file') || true))
-  // 压缩后体积显著低于原始
   const after = estimateTokens(result.trail)
   check(`压缩后体积显著下降（${total} → ${after} token）`, after < total * 0.6)
 }
 
-// ============ 阶段 E · Checkpoint Debounce ============
 {
   const { saveCheckpointDebounced, getCheckpoint, clearAllCheckpoints, flushCheckpoints } = checkpoints
   const KEY = 'v109-debounce-test'
@@ -269,50 +223,35 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
   clearAllCheckpoints()
 }
 
-// ============ 阶段 F · 引擎集成源码断言 ============
 {
   const store = src('src/services/chat/store.ts')
   const openaiRequest = src('src/services/chat/openaiRequest.ts')
   const reply = src('src/services/chat/reply.ts')
   const semanticIndex = src('src/services/agent/semanticIndex.ts')
-  // v1.15.0：ContextMeter 已按用户命令从输入框移除（组件与断言一并退役）
 
-  // trail 追加点：输出预算 + 使用上报
   check('store：trail 追加点统一走 capToolOutput（覆盖内置+插件）', store.includes('capToolOutput(name, serializeForModel(unified))'))
   check('store：工具执行后 noteToolUsage 上报（下一轮保持声明）', store.includes("noteToolUsage(name)"))
-  // 压缩阈值 22%
   check('store：trail 压缩阈值 40% → 22%（提前管理）', store.includes('* 0.22'))
-  // 预算完整性
   check('store：工具 schema 预留计入请求预算（toolsReserveTokens）', store.includes('toolsReserveTokens') && store.includes('estimateToolSpecsTokens(declaredToolsRound1)'))
   check('store：chat 模式声明走轻量核心（chatMode: !isAgentSession）', store.includes('chatMode: !isAgentSession'))
-  // 自主契约分层
   check('store：自主契约分层（agent 全量 / chat 轻量 LIGHT TOOL CONTRACT）', store.includes("'LIGHT TOOL CONTRACT'") && store.includes('AGENT EXECUTION CONTRACT'))
   check('store：ADAPTIVE TOOLS 契约文案（声明集 + tool_search 晋升）', store.includes('ADAPTIVE TOOLS: the tools declared in this request'))
-  // 检查点防抖
   check('store：检查点经 saveCheckpointDebounced（running 防抖 / 终态即时）', store.includes('saveCheckpointDebounced({'))
   check('store：页面隐藏冲刷待写检查点（恢复语义）', store.includes('flushCheckpoints()') && store.includes('pagehide'))
-  // DeepSeek 预算裁剪
   check('store：DeepSeek 路径传入 contextLength（预算裁剪生效）', store.includes('toRequestMessages(') && store.includes('getActiveModelInfo(model)?.contextLength ?? null'))
-  // 记忆提取节奏
   check('store：记忆提取节奏（双数轮 / 长消息立即）', store.includes('extractionTurnCounter'))
-  // resetToolDiscovery 每轮一次（不在 attempt 内部）
   check('store：resetToolDiscovery 每轮任务一次（attempt 重试不再丢失已用工具）', store.split('resetToolDiscovery()').length - 1 === 1)
-  // 恢复任务播种使用集
   check('store：resume 播种 used 集（恢复后声明覆盖上次会话用过的工具）', store.includes('noteToolUsage(call.function?.name'))
 
-  // openaiRequest：预算 + 缓存
   check('openaiRequest：reserveTokens 计入预算（后置注入不再「隐形超载」）', openaiRequest.includes('reserveTokens?: number') && openaiRequest.includes('(reserveTokens ?? 0)') && store.includes('contextReserve'))
   check('openaiRequest：图片 data URL LRU 缓存（fileId 单次编码）', openaiRequest.includes('dataUrlCache') && openaiRequest.includes('DATA_URL_CACHE_MAX'))
   check('openaiRequest：多模态轮次按自身内容估成本（图片 tile 修复）', openaiRequest.includes('estimateContentTokens(userMessage.content)'))
   check('openaiRequest：统一估算器（不再 /3 低估阿拉伯语）', openaiRequest.includes('estimateTextTokens'))
 
-  // reply：DeepSeek 历史裁剪
   check('reply：DeepSeek 历史按 70% 预算从最旧轮次裁剪', reply.includes('Math.floor(contextTokens * 0.7)') && reply.includes('rounds.unshift(round)'))
 
-  // semanticIndex：签名感知缓存
   check('semanticIndex：过期先比对轻量目录签名（未变不重建）', semanticIndex.includes('listingSignature') && semanticIndex.includes('current === cached.index.signature'))
 }
 
-// ============ 汇总 ============
 console.log(`\n===== v1.0.9 Adaptive Context Engine: ${passed} passed, ${failed} failed =====`)
 process.exit(failed > 0 ? 1 : 0)

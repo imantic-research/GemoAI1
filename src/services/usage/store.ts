@@ -4,11 +4,6 @@ import { estimateCost } from '../api/openai.js'
 import type { DiscoveredModel } from '../providers/types.js'
 import type { MessageUsage } from '../api/types.js'
 
-/**
- * 用量洞察：逐次记录每轮请求的 Token 用量与估算费用（依据 /models 的定价元数据）。
- * 存 localStorage（最多 MAX 条），供「用量」面板聚合展示。
- */
-
 export type UsageRecord = {
   id: string
   at: number
@@ -19,9 +14,7 @@ export type UsageRecord = {
   cachedTokens: number
   completionTokens: number
   reasoningTokens: number | null
-  /** 按模型定价估算的费用（USD）；无定价数据为 null */
   costUsd: number | null
-  /** v9.6 Cost Tracking：来源会话（逐会话账单聚合；空 = 历史记录） */
   sessionId?: string
 }
 
@@ -29,7 +22,6 @@ const STORAGE_KEY = 'chat-demo:usage'
 const FEEDBACK_KEY = 'chat-demo:usage-feedback'
 const MAX_RECORDS = 1000
 
-/** 回答反馈计数（👍/👎），随用量一起展示与清理 */
 export type UsageFeedback = { up: number; down: number }
 
 const readFeedback = (): UsageFeedback => {
@@ -79,7 +71,6 @@ export const useUsage = create<UsageState>(() => ({ records: readStored(), feedb
 
 const { setState } = useUsage
 
-/** 记录一轮请求的用量；modelInfo 为 null 时费用记为未知；sessionId 关联会话账单 */
 export const recordUsage = (
   provider: { id: string; name: string },
   modelId: string,
@@ -111,7 +102,6 @@ export const recordUsage = (
   })
 }
 
-/** v9.6：单个会话的用量账单（输入/输出/费用/请求数） */
 export const sessionUsageTotals = (
   sessionId: string
 ): { requests: number; promptTokens: number; completionTokens: number; costUsd: number } => {
@@ -132,7 +122,6 @@ export const clearUsage = () => {
   writeFeedback({ up: 0, down: 0 })
 }
 
-/** 记录一次回答评价（👍/👎），供用量洞察展示 */
 export const recordFeedback = (kind: 'up' | 'down') => {
   setState((state) => {
     const feedback = { ...state.feedback, [kind]: state.feedback[kind] + 1 }
@@ -140,7 +129,6 @@ export const recordFeedback = (kind: 'up' | 'down') => {
     return { feedback }
   })
 }
-
 
 export type UsageTotals = {
   requests: number
@@ -182,7 +170,6 @@ export type ModelUsage = {
   costKnown: boolean
 }
 
-/** 按模型聚合，Token 多的在前 */
 export const getUsageByModel = (records: UsageRecord[]): ModelUsage[] => {
   const byModel = new Map<string, ModelUsage>()
   for (const record of records) {
@@ -210,7 +197,6 @@ export const getUsageByModel = (records: UsageRecord[]): ModelUsage[] => {
 
 export type DayUsage = { day: string; label: number; tokens: number; requests: number }
 
-/** 最近 days 天逐日用量（含今天），没有记录的天为 0 */
 export const getUsageByDay = (records: UsageRecord[], days: number): DayUsage[] => {
   const dayMs = 24 * 60 * 60 * 1000
   const startOfToday = new Date().setHours(0, 0, 0, 0)

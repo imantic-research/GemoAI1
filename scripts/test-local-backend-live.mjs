@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.19.0 — Local Process Backend LIVE Gate (P3/P8/P9):
- * يبدأ الخادم الحقيقي (backend/process_server.py) على منفذ عشوائي ثم يتحقق
- * من كل عقد التنفيذ الفعلي بعمليات حقيقية (لا محاكاة):
- *   - exec حقيقي (node/python/shell/git) بمخرجات وexit code حقيقية؛
- *   - spawn + تدفق stdout/stderr جزئي (sinceSeq) + wait + exit code؛
- *   - kill حقيقي (إشارة قاتلة فعلًا)؛
- *   - مهلة صارمة (sleep 10 بمهلة 1s → قتل + رسالة)؛
- *   - حدود مساحة العمل (cwd خارج الجذر يُرفض — symlink-safe realpath)؛
- *   - فلترة أسرار البيئة (GEMO_/SECRET/TOKEN لا تصل للعملية)؛
- *   - اكتشاف منفذ حر حقيقي؛
- *   - زوج الاقتران: بلا Authorization → 401 (حماية CSRF/غير المصرح به).
- * تنظيف: يقتل الخادم وكل أبنائه في النهاية (cleanup عند الإطفاء).
- * Run: node scripts/test-local-backend-live.mjs
- */
 import { spawn } from 'node:child_process'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

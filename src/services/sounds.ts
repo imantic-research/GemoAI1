@@ -1,16 +1,5 @@
 import { useSettings } from './settings.js'
 
-/**
- * Feedback Studio 的本地声音引擎：Web Audio 实时合成，无音频文件、无网络请求。
- * v1.50.0（用户命令 «sounds حسن و ضيف ادق اخرين مريحيحني»）音色整体重调：
- * - 信封从「25% 处峰值」改为 12ms 柔和起音 + 指数释放 —— 无「咔」感，圆润进入；
- * - 每个音符可选八度泛音层（低增益）—— 单正弦太「嘟」，加一点亮度而不刺耳；
- * - 四种事件各有独立音色设计，整体更柔、更连、更安静：
- *   sent：上行双音（G5→D6）轻快而不跳；reply：C 大调上行三连铃（琶音，余音柔）；
- *   error：低音圆滑下落（正弦为主，三角只添质感）；mode：中性短点（C6，极短）。
- * 总开关与音量来自设置（默认开启），浏览器自动播放限制在首次交互后解除。
- */
-
 export type SoundEvent = 'sent' | 'reply' | 'error' | 'mode'
 
 let ctx: AudioContext | null = null
@@ -32,7 +21,6 @@ const getCtx = (): AudioContext | null => {
   return ctx
 }
 
-/** 柔和音符：12ms 线性起音 + 指数释放；harmonic = 叠加的八度泛音（0~1 相对增益） */
 const tone = (
   context: AudioContext,
   {
@@ -91,7 +79,6 @@ const tone = (
   amp.connect(context.destination)
 }
 
-/** 事件到音色的映射（v1.50.0 重调 —— 更柔更连更安静） */
 const play = (context: AudioContext, event: SoundEvent, volume: number) => {
   if (event === 'sent') {
     tone(context, { freq: 783.99, to: 1174.66, start: 0, duration: 0.16, type: 'sine', gain: 0.085, volume, harmonic: 0.25 })
@@ -111,7 +98,6 @@ const play = (context: AudioContext, event: SoundEvent, volume: number) => {
   tone(context, { freq: 220, to: 164.81, start: 0, duration: 0.26, type: 'triangle', gain: 0.03, volume })
 }
 
-/** 是否允许播放某事件的声音（设置读取，供调用方与设置面板共用） */
 export const isSoundEventEnabled = (event: SoundEvent): boolean => {
   const state = useSettings.getState()
   if (!state.soundEnabled) {
@@ -129,7 +115,6 @@ export const isSoundEventEnabled = (event: SoundEvent): boolean => {
   return state.soundError
 }
 
-/** 播放事件音；设置关闭或上下文不可用时静默跳过 */
 export const playSound = (event: SoundEvent) => {
   if (!isSoundEventEnabled(event)) {
     return
@@ -144,8 +129,6 @@ export const playSound = (event: SoundEvent) => {
   }
 }
 
-/** 设置面板试听：用户在声音控制里的显式点击 —— 与任何开关状态无关，
- *  按当前音量直接出声（关闭状态下也能先听效果再决定要不要开）。 */
 export const previewSound = (event: SoundEvent) => {
   const context = getCtx()
   if (!context) {

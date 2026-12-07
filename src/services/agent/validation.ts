@@ -1,15 +1,7 @@
 import type { AgentToolName } from './types.js'
 
-/**
- * Tool Result Validation（v9.5.1 Agent Execution Intelligence）：
- * 工具返回「有响应」≠「成功」。在每个工具结果进入 agent trail 之前做真实校验 ——
- * 执行状态、预期产物、错误信息、资源存在性（write_file 的文件块）、结果完整性。
- * 校验失败会作为问题回传给模型（自我纠正），而不是被当成成功吞掉。
- */
-
 export type ToolValidation = {
   ok: boolean
-  /** 发现的问题（空 = 通过）；回传给模型做自我纠正 */
   issues: string[]
 }
 
@@ -19,7 +11,6 @@ type ToolResultLike = {
   output: string
   reason?: string
   fileBlock?: { name: string; content: string; language: string } | null
-  /** v9.7.0：image_* / gif_* 工具的内联图片结果 */
   imageBlocks?: { url: string; prompt?: string }[] | null
   authRequest?: unknown
 }

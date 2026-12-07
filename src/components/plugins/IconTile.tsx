@@ -23,29 +23,16 @@ import type { ConnectionApp } from '../../services/integrations/appConnections.j
 import { APP_ICON_TONE, ConnectionAppIcon, type IconTone } from '../settings/connectionIcons.js'
 import styles from './IconTile.module.css'
 
-/**
- * 集成图标瓦片（v11 —— 全站统一「柔彩底 + 品牌色细线」图标语言，
- * 与输入框 @ 工具面板的 COMPOSER_TOOLS 瓦片同一家族）。
- * - App / MCP：品牌色细线徽记（见 settings/connectionIcons.tsx）；
- * - Skill：每技能一枚彩色徽记瓦片（24 网格精绘，几何对齐、语义明确）；
- * - 浅色主题 = 品牌色 13% 柔彩底 + 品牌色描线；深色主题 = 半透明色玻璃 + 提亮描线；
- * - 1px 内侧高光 + 极轻接触阴影（IconTile.module.css）；
- * - 尺寸统一（24 / 34 / 38 / 44 / 52），徽标随容器档位缩放。
- * 用于 Plugin Center、输入框插件芯片 —— 一个图标家族，绝不混搭。
- */
-
 export type TileSize = 24 | 34 | 38 | 44 | 52
 
 const DEFAULT_TONE: IconTone = { color: '#3964fe', inverted: '#94a7ff' }
 
-/** 瓦片内联样式：注入浅 / 深两个主题的品牌色调 */
 const tileVars = (tone: IconTone): React.CSSProperties =>
   ({
     '--tile-color': tone.color,
     '--tile-color-inverted': tone.inverted,
   }) as React.CSSProperties
 
-/** 应用瓦片：官方服务徽记（Gmail / GitHub / Notion …） */
 export const AppIconTile = ({ app, size = 38 }: { app: ConnectionApp; size?: TileSize }) => (
   <span
     className={clsx(styles.tile, styles[`tile_${size}`])}
@@ -56,8 +43,6 @@ export const AppIconTile = ({ app, size = 38 }: { app: ConnectionApp; size?: Til
   </span>
 )
 
-
-/** MCP 服务品牌简绘（官方形状的细线重绘，保留品牌色） */
 const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
   const key = (id ?? name).toLowerCase()
   if (key.includes('github')) {
@@ -155,7 +140,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
   )
 }
 
-/** MCP 品牌色调（与 McpGlyph 的分支一一对应） */
 const MCP_TONE = (id?: string, name?: string): IconTone => {
   const key = (id ?? name ?? '').toLowerCase()
   if (key.includes('github')) {
@@ -185,7 +169,6 @@ const MCP_TONE = (id?: string, name?: string): IconTone => {
   return DEFAULT_TONE
 }
 
-/** MCP 服务器瓦片：按名称匹配品牌简绘 */
 export const McpIconTile = ({
   id,
   name,
@@ -203,7 +186,6 @@ export const McpIconTile = ({
     <McpGlyph id={id} name={name} />
   </span>
 )
-
 
 export type SkillGlyphId =
   | 'code-review'
@@ -224,7 +206,6 @@ export type SkillGlyphId =
   | 'eli5'
   | 'generic'
 
-/** 技能徽记规格：lucide 图标组件 + 技能品牌色（瓦片柔彩底逻辑不变） */
 type SkillSpec = {
   color: string
   Icon: LucideIcon
@@ -250,7 +231,6 @@ const SKILL_STYLE: Record<SkillGlyphId, SkillSpec> = {
   generic: { color: '#94a3b8', Icon: Sparkles },
 }
 
-/** 技能瓦片：柔彩底 + lucide 图标（主题自适应；品牌色描线由 currentColor 承担） */
 export const SkillIconTile = ({ glyph, size = 38 }: { glyph: SkillGlyphId; size?: TileSize }) => {
   const spec = SKILL_STYLE[glyph] ?? SKILL_STYLE.generic
   const { Icon } = spec
@@ -265,7 +245,6 @@ export const SkillIconTile = ({ glyph, size = 38 }: { glyph: SkillGlyphId; size?
   )
 }
 
-/** 技能 id → 徽记（新技能缺省走 generic） */
 export const skillGlyphOf = (skillId: string): SkillGlyphId => {
   const map: Record<string, SkillGlyphId> = {
     'skill-code-review': 'code-review',

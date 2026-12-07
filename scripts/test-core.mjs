@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — Super Intelligence Core（نواة الذكاء الموحدة）单元测试：
- * cognitiveBus（ناقل الإدراك: عزل المشتركين + سجل حلقي）· taskGraph（رسم حي:
- * انتقالات مغلقة + إعادة تخطيط جزئي + هرمية وميزانيات）· orchestrator（تصنيف
- * النمط الرباعي الحتمي）· modelRouter（توجيه شفاف بوضع مراقبة）· policyKeeper
- * （البوابة الواحدة: صلاحية → سور زمني → تحقق نتيجي）。
- * 运行：node scripts/test-core.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'

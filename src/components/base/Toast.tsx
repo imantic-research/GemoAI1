@@ -25,7 +25,7 @@ export const Toast = () => {
           <IconToastError16 />
         </span>
       ) : null}
-      {/* v1.1.0：styles.content 死引用删除（CSS 模块无此类 —— 本就解析为 undefined） */}
+      {}
       <span>
         {t(message.key, message.params)}
         {message.link ? (

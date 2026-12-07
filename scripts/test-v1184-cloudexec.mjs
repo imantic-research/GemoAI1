@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4 — PHASE D · Cloud Execution Foundation Gate:
- *   D1  عقد الواجهة الموحّدة: local يغلف القدرات الحقيقية (Pyodide/run_js)،
- *       يرفض terminal/git بصدق؛
- *   D2  Remote Sandbox Adapter: غير مهيأ → كل استدعاء "not configured" صريح
- *       (معطّل بأمان)؛ مهيأ → HTTP حقيقي (fetch mock) مع Idempotency-Key و
- *       استجابة كاملة؛
- *   D3  توجيه الاختيار: local للقدرات المحلية؛ remote لما يتجاوز المحلية
- *       (فقط عندما مهيأ)؛
- *   D4  حدود الأمان: متغيرات بيئة ممنوعة (KEYS/TOKENS/SECRETS) لا تمر؛
- *       مخرجات مقصوصة بإقرار؛ صلاحية التنفيذ عبر النظام الموحّد (Read Only يرفض)؛
- *   D5  Durable Job Store: انتقالات الحالة المسموحة فقط؛ Idempotency (طلب
- *       مكرر = نفس السجل)؛ Lease/نبضات؛ TTL؛ ملكية الجلسة؛ أحداث تسلسلية
- *       (Last Event ID) لاستعادة التقدم بعد إعادة الفتح.
- * Run: node scripts/test-v1184-cloudexec.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {

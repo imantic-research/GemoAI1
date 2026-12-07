@@ -329,7 +329,6 @@ export const en = {
   deactivatedThinkTooltip: 'Think before responding to solve reasoning problems',
   thinkingSwitch: 'DeepThink',
   thinkingOnTooltip: 'DeepThink is on — the model reasons before answering',
-  // v1.18.0 unified thinking key (one system for all models)
   modelThinkingItem: 'Thinking',
   modelThinkingUnsupported: 'Not supported by this model',
   thinkingStateOn: 'On',
@@ -442,7 +441,6 @@ export const en = {
   imageModelBadgeVerified: 'verified image',
   imageModelBadgeUnverified: 'image capability unverified',
   imageModelBadgeRejected: 'rejected by provider (learned from a real response)',
-  // ---------- v1.20.1 Capability Modality Intelligence (user spec 2/3/6) ----------
   imageModelReasonModalityIncompatible: 'The selected model belongs to another modality family (speech synthesis / ASR / embeddings / video) — it structurally cannot generate images. Gemo blocked the request locally; no network call was made.',
   imageModelBadgeIncompatible: 'incompatible modality (not an image model)',
   imageModelHiddenIncompatible: '{count} model(s) hidden — incompatible modality for image generation:',
@@ -453,7 +451,6 @@ export const en = {
   modalityIncompatibleVoiceCloning: 'voice cloning',
   modalityIncompatibleEmbeddings: 'embeddings',
   modalityIncompatibleVideoGeneration: 'video generation',
-  // ---------- v1.20.1 visible-failure contract (user spec Phase 4/5B) ----------
   errorEmptyResponse: 'The provider completed twice without producing any usable answer content (an automatic retry was already attempted). Your message was preserved — retry, or switch model/provider if it keeps happening.',
   errorStalledEngine: 'The engine stopped producing output (no stream bytes, no tool progress for over 90s) — the stalled run was aborted so it cannot hang forever. Your message was preserved — retry to continue.',
   errorResponseInterrupted: 'The response stream was cut off before the answer finished (connection interrupted mid-stream).',
@@ -596,7 +593,6 @@ export const en = {
   usageFeedbackUp: 'Helpful replies',
   usageFeedbackDown: 'Needs improvement',
 
-
   // ---------- Artifacts preview ----------
   artifactPanelTitle: 'Preview',
   artifactPreviewButton: 'Preview',
@@ -710,7 +706,6 @@ export const en = {
   modelPinAction: 'Pin {name} to top',
   modelUnpinAction: 'Unpin {name}',
 
-
   paletteTitle: 'Command palette',
   paletteSearchPlaceholder: 'Search commands and prompts...',
   paletteEmpty: 'No matching commands.',
@@ -753,7 +748,6 @@ export const en = {
   notificationEffortDisabled:
     'This model rejected the reasoning effort setting — effort selection was hidden and the request retried without it.',
 
-  // ---------- Artifacts 2.0 ----------
   artifactTabPreview: 'Preview',
   artifactTabCode: 'Code',
   artifactOpenNew: 'Open in new tab',
@@ -1027,7 +1021,6 @@ export const en = {
   usageByModelExpand: 'Show all {count} models',
   usageByModelCollapse: 'Show less',
 
-
   providerCapVision: '{count} vision',
   providerCapImage: '{count} image',
   providerCatalogFreshToday: 'Updated today',
@@ -1036,7 +1029,6 @@ export const en = {
   providerCatalogStaleHint: 'Model list was discovered more than a week ago and may be out of date. Use Test / Refresh models to update it.',
   providerCapStream: '{count} streaming',
   providerErrorTooLarge: 'Request body too large for this provider.',
-
 
   agentPhaseIdle: 'Ready',
   agentPhasePlanning: 'Thinking',
@@ -1098,7 +1090,6 @@ export const en = {
   researchCorroboratedCount: '{count} corroborated',
   researchConflictsCount: '{count} conflicts',
   researchGapsLabel: 'Not covered by sources',
-  // v1.49.0: Research results side panel (auto-opens with Deep Research)
   researchPanelTitle: 'Search results',
   researchPanelEmptyActive: 'Searching the web — results will appear here as researchers find them',
   researchPanelEmpty: 'No sources were collected for this research run',
@@ -1158,7 +1149,6 @@ export const en = {
   agentDescCreative: 'The artist of the crew: distinct visual directions, generated artwork, and design deliverables as real files.',
   agentDescPlanner: 'An execution planner: numbered plan first, waits for your approval, then checks off each step live until done.',
 
-
   artifactTabEdit: 'Edit',
   artifactVersionSave: 'Save as new',
   artifactDraftHint: 'Unsaved changes in this draft',
@@ -1170,14 +1160,11 @@ export const en = {
   artifactAiBusy: 'Writing…',
   artifactAiFailed: 'AI edit failed. Please retry.',
 
-  // ---------- v9.0 unified space: nav / engine chip / Skills Center / 3D Work ----------
   navPlugins: 'Skills Center',
   navMain: 'Main navigation',
   navMore: 'More…',
   navSkillsCenter: 'Skills Center',
 
-
-  // ---------- v1.40.0 UI rebuild (notifications / memory / skills / model selector / settings) ----------
   notifyTabAll: 'All',
   notifyTabUnread: 'Unread',
   notifyMarkAllRead: 'Mark all read',
@@ -1233,7 +1220,6 @@ export const en = {
   settingsSectionAccount: 'Account',
   settingsSectionPersonality: 'Personality',
 
-  // ---------- v1.40.0 Auth & account ----------
   authSigninTitle: 'Welcome back!',
   authSignupTitle: 'Create your account',
   authSubtitle: 'Sign in to use Gemo Cloud models with 1M tokens per day, synced across your devices.',
@@ -1298,10 +1284,8 @@ export const en = {
   followUpsLabel: 'Suggested follow-up questions',
   chatInputPlaceholderUnified: 'Ask anything',
 
-  /* v1.22.0 Queued Sends */
   queuedSendChip: 'Message queued — it will send automatically when the current reply finishes',
   queuedSendCancel: 'Cancel',
-
 
   pluginsChip: 'Plugins',
   pluginsChipHint: 'Connected tools Chat and Agent can call in this conversation',
@@ -1338,7 +1322,6 @@ export const en = {
   pluginsMcpSection: 'MCP Servers',
   pluginsCustomHint: 'Add a Model Context Protocol server as a custom plugin; tools are probed for real.',
   pluginsMcpAdd: 'Add server',
-  // v1.18.2: real MCP connect result toasts (honest tool counts)
   pluginsMcpConnected: 'Connected — {count} tool(s) available to the Agent',
   pluginsMcpConnectFailed: 'Could not connect: the server did not complete the MCP handshake. It will be retried on the next Agent run.',
   pluginsMcpNamePlaceholder: 'Name (e.g. Context7)',
@@ -1460,9 +1443,6 @@ export const en = {
   devServerReadyToast: 'Dev server is ready — the app is running on your machine',
   devServerOpenLink: 'Open preview ↗',
 
-// (stageRoundLabel / stageToolSelection "Choosing tool" / stageObservation
-//  renders REAL operations from the activity contract, no mechanism rows.)
-  // ---------- v9.5.1 Recovery / Resume / Memory / Engine ----------
   replyRiskRejected:
     "The provider's safety/risk engine rejected this request as high-risk and it was NOT processed — this is the provider's content filter, not a Gemo or network failure. Try rewording the request or splitting it into smaller steps, then retry, or switch model/provider.",
   riskNoticeSwitchModel: 'Switch model',
@@ -1521,7 +1501,6 @@ export const en = {
   engineContextCompactionHint: 'On long tool runs, older tool outputs are compacted into summaries near the context limit — pairs and the latest results stay intact.',
   engineDynamicStepBudget: 'Dynamic step budget',
   engineDynamicStepBudgetHint: 'Scale the agent step budget (16–64) with task complexity instead of a fixed limit.',
-  // v9.7.3 Quality Gate / Skill Evolution
   engineQualityGate: 'Quality Gate (Judge)',
   engineQualityGateHint: 'An independent judge reviews the final answer against your request before it is shown; material issues are auto-fixed first.',
   engineMaxAutoFixRounds: 'Judge auto-fix rounds',
@@ -1532,7 +1511,6 @@ export const en = {
   memoryRejectedSensitive: 'This looks like a secret (API key / token / password) — for safety it was NOT stored.',
   memoryRejectedInvalid: 'Memory needs 8–600 characters.',
   pluginsOfflineTokenHint: 'Official OAuth needs the local authorization service, which is not running right now — connect instantly with a personal access token below instead.',
-  // ---------- v9.7.0 Tools Expansion ----------
   integrationToolEditFile: 'Edit file',
   integrationToolEditFileDescription: 'Search-and-replace edits inside an existing workspace file (exact match, atomic).',
   integrationToolDeleteFile: 'Delete file',
@@ -1585,7 +1563,6 @@ export const en = {
   integrationToolCompactContextDescription: 'Summarize older tool results to free context budget (recent results intact).',
   integrationToolApiRequest: 'API request',
   integrationToolApiRequestDescription: 'GET/POST a URL and return status + body (CORS applies, no auth headers).',
-  // ---------- v9.7.2 ----------
   integrationToolPreviewRun: 'Run preview',
   integrationToolPreviewRunDescription: 'Build→Run→Fix: run the delivered web project in a real sandboxed browser; collect console errors, page stats and a screenshot.',
   integrationToolSemanticSearch: 'Semantic search',
@@ -1646,7 +1623,6 @@ export const en = {
   codeAiApplied: 'Applied and saved to the session',
   codeAiAppliedView: 'Applied to this view (no persistable message found)',
 
-  // ---------- v1.13.0 Composer redesign (Codex reference): approval modes ----------
   approvalSelectorLabel: 'Tool approvals',
   approvalModeReadonly: 'Read only',
   approvalModeReadonlyDesc: 'Gemo can read and research but never writes or sends',
@@ -1671,11 +1647,9 @@ export const en = {
   projectAttached: 'Project "{name}" attached to this chat',
   projectCleared: 'Project archive forgotten',
 
-  // ---------- v1.13.0 Split flow: thinking section vs work timeline ----------
   flowThoughtRounds: '{count} rounds',
   flowThoughtRoundsOne: '1 round',
 
-  // ---------- v1.16.0 Four-layer memory / pinned anchors ----------
   memoryFilterAll: 'All',
   memorySearchEmpty: 'No memory matches "{query}".',
   memorySearchClear: 'Clear search',
@@ -1693,7 +1667,6 @@ export const en = {
   memoryConflictReplaced: 'Replaced an older memory with the updated value.',
   memoryLayerHint: 'Four layers: working = this session (24h), episodic = session summaries, semantic = durable facts, procedural = collaboration preferences and methods.',
 
-  // ---------- v1.16.0 Trace display modes (speech-only / full work) ----------
   traceDisplayTitle: 'Trace display',
   traceDisplayHint: '"Speech only" shows a short natural-language summary (built from real steps, never invented); "Full work" shows every step, tool call and log.',
   traceDisplaySpeech: 'Speech only',
@@ -1708,11 +1681,9 @@ export const en = {
   traceSpeechFixed: 'Self-check found and fixed {count} issue(s)',
   traceSpeechDoneNote: 'Details are visible in "Full work" mode.',
 
-  // ---------- v1.16.0 ZIP inspect tool ----------
   toolZipInspect: 'Inspecting archive',
   toolZipInspectDescription: 'Read-only inventory of an unpacked archive in the workspace: entries, total size, top-level structure, file-type histogram, largest files, project manifests, and flagged executables.',
 
-  // ---------- v1.17.0 Improvement suggestions (Bounded Autonomy: one channel, adopt-only) ----------
   improvementsTitle: 'Improvement suggestions',
   improvementsHint: 'After a hard task the engine honestly records what tripped it up and proposes one durable rule. Nothing changes until you adopt it.',
   improvementsEmpty: 'No suggestions yet — they only appear after genuinely difficult tasks.',

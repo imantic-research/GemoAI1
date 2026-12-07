@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 
-/** 右侧「Files」面板（v1.0.3 会话级文件追踪）：同一会话再次点击收起；切会话自动换绑 */
 type FilesPanelState = {
   sessionId: string | null
 }

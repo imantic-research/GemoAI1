@@ -1,13 +1,3 @@
-/**
- * Experiments（v1.18.0 · سجل التجارب — التحسين الذاتي المُدار）:
- * التجربة وحدة قياس لا قناة تغيير حر: تنويع محدد (قالب بحث / معامل مخطط / أوزان
- * استرجاع / وصف أداة)، وضع ظل يقارن على المجموعة الذهبية بلا أثر على المستخدم،
- * وتقرير أثر بالأرقام — الحد 20 تجربة نشطة (بند المخاطر).
- *
- * عقد الحاكمية: التجربة لا تلمس السلوك الحي أبدًا بنفسها؛ الترويج عبر promotion.ts
- * (آلي لغير السلوكي فقط عند تفوق مقاس بلا انحدار، وموافقة المالك للسلوكي).
- */
-
 export type ExperimentTarget = 'search-template' | 'planner-param' | 'retrieval-weight' | 'tool-description'
 
 export type ExperimentMode = 'shadow' | 'canary'
@@ -48,10 +38,6 @@ let seq = 0
 
 const mean = (xs: number[]): number => (xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length)
 
-/**
- * مقارنة الوضع الظل على المجموعة الذهبية: يعيد متوسطي الأساس والمتغير والفرق —
- * لا يطبق شيئًا (السلوك الحي لم يُمس؛ هذه مقارنة على بيانات).
- */
 export const shadowCompare = (
   baselineScores: number[],
   variantScores: number[]

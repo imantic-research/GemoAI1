@@ -1,12 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
-/**
- * 应用级 ErrorBoundary（2026 稳定性兜底）：
- * 任何渲染崩溃都不再让整页变黑/变红 —— 显示可恢复的错误卡：
- * - 「重试」：强制重新挂载应用（本地数据不受影响）；
- * - 「重置并刷新」：仅在重试无效时使用，清除运行时缓存（localStorage 的缓存类键）后刷新。
- */
-
 type ErrorBoundaryState = {
   error: Error | null
   attempt: number

@@ -1,20 +1,6 @@
 import type { AgentReason, AgentToolName } from './types.js'
 import { getEngineSettings } from './engineSettings.js'
 
-/**
- * Unified Tool Result Schema（v9.6 统一工具结果契约）：
- * 每个工具（内置 + 插件 + Dev Bridge）的执行结果都归一为同一结构 ——
- * status / data / error / metadata，序列化后回传模型与时间线。
- *
- * 旧调用方继续使用 ToolExecuteResult（ok/summary/output）；本模块在引擎边界
- * 做双向适配：执行器产出 → 统一结构（校验/分组/展示）→ 文本化回传模型。
- * 绝不改插件的既有返回形状（零破坏原则）。
- */
-
-//
-//
-
-/** 每工具回传模型的字符预算（未列出的工具用 DEFAULT_OUTPUT_BUDGET） */
 const TOOL_OUTPUT_BUDGET: Record<string, number> = {
   read_project_file: 14000,
   read_link: 16000,
@@ -33,10 +19,8 @@ const TOOL_OUTPUT_BUDGET: Record<string, number> = {
   memory_search: 6000,
 }
 
-/** 未列出工具的默认预算（v1.25.0: أدنى مطلق — السقف الفعلي يأتي من الإعدادات） */
 const MIN_OUTPUT_BUDGET = 16000
 
-/** 执行类工具：保尾部（错误与最终输出在末尾，价值密度最高） */
 const TAIL_PRIORITY_TOOLS = new Set([
   'python_run',
   'run_js',
@@ -45,17 +29,6 @@ const TAIL_PRIORITY_TOOLS = new Set([
   'api_request',
 ])
 
-/**
- * 回传模型前的输出预算执行点（引擎在 trail 追加处统一调用 —— 覆盖内置 + 插件）。
- * 预算内原样返回（零开销路径）；超出则按工具类型保头 / 保尾并追加诚实标注。
- *
- * v1.25.0 (استقلالية — قص تكيفي بدل قصّ عشوائي): السقف الفعلي من إعدادات
- * المحرك (toolOutputBudget، افتراضي 32000) مع أرضية لكل أداة من الجدول أعلاه
- * (الأشد يفوز = الأعلى). toolOutputBudget = 0 يعطّل القص كليًا — ضغط السياق
- * المتدرّج (contextCompact) يبقى خط الحماية الفعلي ضد انفجار النافذة، وهو
- * يلخّص ويحافظ بدل أن يرمي. القصّ هنا لم يعد «حدًا اعتباطيًا» بل صمام أمان
- * أخير بعلامة صادقة قابلة للتنفيذ (اقرأ مجزأة/ادقق البحث) بدل بيانات ناقصة.
- */
 export const capToolOutput = (tool: string, content: string): string => {
   const settingsBudget = getEngineSettings().toolOutputBudget
   if (settingsBudget === 0) {
@@ -79,50 +52,36 @@ export const capToolOutput = (tool: string, content: string): string => {
   ].join('\n')
 }
 
-/** 统一执行状态：settled（成功/失败/拒绝）或 pending（审批/排队中） */
 export type ToolStatusValue = 'success' | 'failed' | 'declined' | 'pending'
 
 export type ToolResultMeta = {
-  /** 工具名 */
   tool: AgentToolName | string
-  /** 引擎侧调用 id（OpenAI tool_call_id） */
   callId?: string
-  /** 耗时（毫秒） */
   durationMs?: number
-  /** 是否产生了文件交付 */
   fileDelivered?: boolean
-  /** 结果被截断的字符数（0 = 未截断） */
   truncatedChars?: number
-  /** 校验问题（Evaluation 阶段回填） */
   issues?: string[]
-  /** 执行环境：builtin / plugin / mcp / devbridge / subagent（v1.18.2：+ mcp 动态工具） */
   origin?: 'builtin' | 'plugin' | 'mcp' | 'devbridge' | 'subagent'
 }
 
 export type UnifiedToolResult = {
   status: ToolStatusValue
-  /** 结构化数据（工具特定的自由载荷；文件名、命中数、stdout 等） */
   data?: Record<string, unknown>
-  /** 失败/拒绝原因（人可读，回传模型） */
   error?: { message: string; reason?: AgentReason }
   meta: ToolResultMeta
-  /** 展示摘要（步骤卡与时间线用） */
   summary: string
 }
 
-/** 引擎边界已有的执行器结果（内置与插件工具的现行形状） */
 export type ExecutorResultLike = {
   ok: boolean
   summary: string
   output: string
   reason?: AgentReason | string
   fileBlock?: { name: string; language: string; content: string } | null
-  /** v9.7.0：image_* / gif_* 工具的内联图片结果（聊天图片卡） */
   imageBlocks?: { url: string; prompt?: string }[] | null
   authRequest?: { app: string; tool: string } | null
 }
 
-/** 归一化执行器结果 → 统一结构（pending 状态由审批流程单独构造） */
 export const toUnifiedResult = (
   result: ExecutorResultLike,
   meta: Omit<ToolResultMeta, 'fileDelivered'>
@@ -157,18 +116,6 @@ export const toUnifiedResult = (
   }
 }
 
-/**
- * v1.55.0（عقد نتيجة الأداة الموحّد v2）：每件工具（内置 / إضافة / MCP / فرعي）
- * يُرجع للمحرك مظروفًا واحدًا ثابت الحقول — ok / summary / artifact / ms / tokens —
- * بغضّ النظر عن شكل المخرَج الخاص بالأداة. هذا سطر JSON واحد يسبق النص الأصلي:
- *  - ok: نجاح حقيقي (status === 'success')؛ لا يُستنتج من نص.
- *  - summary: سطر العرض الزمني (نفس ما يراه المستخدم).
- *  - artifact: اسم الملف المُسلَّم إن وُجد (وإلا null).
- *  - ms: زمن التنفيذ الفعلي المقاس في المحرك (0 عندما لا يُقاس).
- *  - tokens: تقدير تكلفة ما عاد إلى النموذج (نفس وحدة تقدير السياق).
- * طبقة إضافية فقط: رأس `[tool:… status:…]` يبقى كما هو (كل المستهلكين الحاليين
- * وضغط السياق يقرأونه)، فلا يتغيّر أي عقد قائم.
- */
 export type ToolEnvelopeV2 = {
   ok: boolean
   summary: string
@@ -191,7 +138,6 @@ export const toToolEnvelopeV2 = (result: UnifiedToolResult, body = ''): ToolEnve
   }
 }
 
-/** 统一结构 → 回传模型的文本（稳定格式，便于模型解析与 Stage 09/10 消费） */
 export const serializeForModel = (result: UnifiedToolResult): string => {
   const head = `[tool:${result.meta.tool} status:${result.status}]`
   if (result.status === 'pending') {

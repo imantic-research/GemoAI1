@@ -1,16 +1,4 @@
-/**
- * 浏览器内 Python（Pyodide via WebAssembly，零后端）：
- * - Web Worker 内从 CDN 懒加载 Pyodide（不打进产物，首次调用才下载）；
- * - v9.6：版本钉死的 CDN 链按序回退（jsdelivr → unpkg），下载失败自动换源；
- * - v9.6：isPythonReady 反映 Pyodide 真实就绪（而非 Worker 是否存在）；
- * - v9.6：runPython 接受 AbortSignal —— 用户取消任务即终止 Worker
- *   （同步 Python 死循环没有别的停止方式），下次调用自动重建；
- * - 每次运行独占调用 + 30 秒超时（含发行内包按 imports 预载）；超时终止 Worker 并自动重建；
- * - stdout / stderr / 最后表达式结果（repr）返回给 Agent。
- */
-
 const PYODIDE_VERSION = '0.26.4'
-/** CDN 候选链：同一版本，按序尝试（首个成功者被记住，后续调用不再试错） */
 const PYODIDE_INDEXES = [
   `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`,
   `https://unpkg.com/pyodide@${PYODIDE_VERSION}/`,
@@ -22,11 +10,9 @@ export type PythonRunResult = {
   stdout: string
   result?: string
   error?: string
-  /** pyodide 无法加载（离线 / CDN 不可达） */
   unavailable?: boolean
 }
 
-/** Worker 源码按 index 生成（importScripts + loadPyodide 用同一 indexURL） */
 const workerSource = (index: string) => `
 importScripts('${index}pyodide.js')
 let pyodide = null
@@ -69,13 +55,11 @@ self.onmessage = async (event) => {
 type PendingRun = {
   resolve: (value: PythonRunResult) => void
   timer: number
-  /** 取消监听器（abort 后清理） */
   onAbort: () => void
 }
 
 type WorkerState = {
   worker: Worker
-  /** Pyodide 真实就绪（加载成功为 true；失败/未知为 false） */
   ready: Promise<boolean>
   readyValue: boolean
 }
@@ -150,7 +134,6 @@ const destroyWorker = () => {
   shared = null
 }
 
-/** 按候选链创建 Worker：第一个「真实就绪」的 CDN 生效；全部失败才放弃 */
 const ensureWorker = async (): Promise<WorkerState | null> => {
   if (shared) {
     return shared
@@ -170,7 +153,6 @@ const ensureWorker = async (): Promise<WorkerState | null> => {
   return null
 }
 
-/** v9.6：Pyodide 是否已真实加载完成（UI 与工具管线据此判断，而非 Worker 是否存在） */
 export const isPythonReady = (): boolean => shared?.readyValue === true
 
 let runChain: Promise<void> = Promise.resolve()
@@ -183,7 +165,6 @@ const enqueueRun = <T>(task: () => Promise<T>): Promise<T> => {
   return result
 }
 
-/** 预热：提前加载 Pyodide（空闲时调用，Agent 调用不再等下载） */
 export const warmupPython = async (): Promise<boolean> => {
   try {
     const state = await ensureWorker()
@@ -193,11 +174,6 @@ export const warmupPython = async (): Promise<boolean> => {
   }
 }
 
-/**
- * 运行一段 Python 代码：stdout + 最后表达式的 repr；10 秒超时自动终止重建。
- * v9.6：signal 触发（用户取消）→ 终止 Worker 并按取消收尾（同步 Python 没有软中断）。
- * v1.1.0：并发调用排队串行执行（共享 Worker 的 stdout / 超时语义修复，见 enqueueRun）。
- */
 export const runPython = async (
   code: string,
   signal?: AbortSignal

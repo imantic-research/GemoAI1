@@ -1,8 +1,3 @@
-/**
- * v1.42.0 Token Diagnostic — measure the REAL token cost of every prompt layer
- * using the app's own official estimator (estimateTextTokens algorithm, verbatim).
- * Extracts constants from source by parsing template literals (no transpile needed).
- */
 import { readFileSync } from 'node:fs'
 
 const ROOT = new URL('../src/', import.meta.url)

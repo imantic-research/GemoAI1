@@ -1,6 +1,5 @@
 import type { Message, Session } from './types.js'
 
-/** 将线性消息列表规范化为单分支，保留消息 ID、内容及时间。 */
 export const normalizeSession = (session: Session): Session =>
   session.rootMessageId !== undefined
     ? session
@@ -14,7 +13,6 @@ export const normalizeSession = (session: Session): Session =>
         })),
       }
 
-/** 展示内容与请求上下文共用当前选中的分支路径。 */
 export const getVisibleMessages = (session: Session): Message[] => {
   if (session.rootMessageId === undefined) {
     return session.messages
@@ -36,7 +34,6 @@ export const getVisibleMessages = (session: Session): Message[] => {
 
 export type MessageVersions = { ids: string[]; index: number }
 
-/** 一次遍历收集兄弟版本；版本列表未变化时复用旧对象与索引，避免流式正文更新重绘历史消息。 */
 export const buildMessageVersions = (
   session: Session,
   previous: ReadonlyMap<string, MessageVersions>
@@ -73,7 +70,6 @@ export const buildMessageVersions = (
   return unchanged ? previous : versions
 }
 
-/** 新消息挂在指定父节点下，并选择新分支；原节点与其后续对话保持不变。 */
 export const appendBranch = (
   original: Session,
   parentId: string | null,
@@ -100,7 +96,6 @@ export const appendBranch = (
   }
 }
 
-/** 仅允许切换当前路径上某一节点的兄弟版本，恢复该版本已选中的后续分支。 */
 export const selectVersion = (original: Session, messageId: string): Session => {
   const session = normalizeSession(original)
   const message = session.messages.find((item) => item.id === messageId)

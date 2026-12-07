@@ -1,20 +1,5 @@
 import { create } from 'zustand'
 
-/**
- * Unified Permission System（v9.7.1 · دمج نظامي الصلاحيات والتنفيذ في نظام واحد）：
- * قبل 9.7.1 كان هناك مقبضان منفصلان يتحكمان بنفس الشيء:
- * - Permission Level v9.7.0（readonly / workspace / full）
- * - Agent Execution Mode v9.6（autonomous / supervised / approval）
- * المستخدم طلب توحيدهما —— v1.1.1 收敛为最终三档（用户规格）：
- * Read Only / Standard / Full Access —— 单一决策点 resolvePermission
- * 是引擎唯一读取的权限权威（store.ts 执行门 + 声明层 + 批次分类同源）。
- *
- * العلاقة مع الصلاحيات التفصيلية (Integrations → Tools) طبقة دقيقة:
- * deny = لا يُعلن للموديل أصلاً؛ ask = موافقة إشعار؛ auto/allow = تنفيذ.
- * الوضع الموحد يعلوها ولا يخفضها أبداً (الأشد يفوز دائماً).
- */
-
-
 /** أدوات القراءة فقط (وضع Read Only يسمح بها وحدها؛ آمنة للتوازي) */
 export const READONLY_TOOLS: ReadonlySet<string> = new Set([
   'web_search',
@@ -42,16 +27,6 @@ export const READONLY_TOOLS: ReadonlySet<string> = new Set([
   'skill_list',
 ])
 
-
-/**
- * أدوات لا يجوز لـFull Access تخطي موافقتها — مبرر تقني صريح (ليست «حدًا
- * شكليًا»): كل واحدة فيها إمّا أثر خارجي على نظامٍ خارج مساحة العمل (الصندوق
- * البعيد، شبكة API بكتابة) أو عملية غير قابلة للاسترجاع (حذف ملفات حقيقية،
- * قتل عملية حقيقية). هذه هي «قيود الأمان الخاصة بالعمليات الحساسة» التي
- * لا يُسمح لأي وضعٍ بتجاوزها — البقية كلها تعمل في Full بلا موافقات.
- * استثناء واحد مضبوط في نقطة القرار: api_request بـGET/HEAD قراءة صافية
- * (لا body ولا رؤوس توثيق) ويُعفى في كل الأوضاع (المنطق عند المستدعي منذ v1.22.0).
- */
 export const HARD_CONFIRM_EVEN_IN_FULL: ReadonlySet<string> = new Set([
   'delete_file', // حذف ملف/مجلد حقيقي — غير قابل للاسترجاع
   'process_kill', // قتل عملية نظام حقيقية
@@ -63,23 +38,10 @@ export const HARD_CONFIRM_EVEN_IN_FULL: ReadonlySet<string> = new Set([
   'remote_execute', // تنفيذ عام على نظام خارجي
 ])
 
-
-/**
- * readonly : قراءة فقط —— كل أداة كتابة/توليد/إرسال تُرفض.
- * standard : قياسي (الافتراضي الآمن) —— سياسة كل أداة (auto/allow/ask) كما هي مضبوطة؛
- *            الكتابة محصورة داخل مساحة العمل المسموحة.
- * full     : وصول كامل (خطر) —— يخطف موافقات ask تلقائياً (deny يبقى مرفوضاً).
- */
 export type PermissionMode = 'readonly' | 'standard' | 'full'
 
 export const PERMISSION_MODES: readonly PermissionMode[] = ['readonly', 'standard', 'full']
 
-/**
- * هجرة تلقائية إلى الوضع الموحد ثلاثي الدرجات (v1.1.1)。
- * القيم القديمة الخمس (وما قبلها الثنائي القديم agentMode + permissionLevel) تُسقِط
- * إلى أقرب درجة نهائية: readonly > full > ask_all/guarded → standard.
- * الأشد يفوز عند التعارض: readonly > full > standard.
- */
 export const migratePermissionMode = (
   saved: { agentMode?: unknown; permissionLevel?: unknown; permissionMode?: unknown }
 ): PermissionMode => {
@@ -106,7 +68,6 @@ export const migratePermissionMode = (
   }
   return DEFAULT_MODE
 }
-
 
 type PermissionState = {
   permissionMode: PermissionMode
@@ -146,9 +107,7 @@ export const setPermissionMode = (mode: PermissionMode) => {
 
 export const getPermissionMode = (): PermissionMode => usePermissionMode.getState().permissionMode
 
-
-export type ToolPolicy = { enabled: boolean; permission: string; /** v1.25.0: قدرة حساسة (أرضية صلبة حتى في Full) */ hardAsk?: boolean }
-/** أصل الأداة (v1.25.0): builtin / plugin / mcp / subagent — يوحّد سلوك الأرضية الصلبة على كل المسارات */
+export type ToolPolicy = { enabled: boolean; permission: string; hardAsk?: boolean }
 export type ToolOrigin = 'builtin' | 'plugin' | 'mcp' | 'subagent'
 
 export type PermissionDecision = {
@@ -157,17 +116,6 @@ export type PermissionDecision = {
   reason: string
 }
 
-/**
- * قرار واحد لكل استدعاء أداة（最终三档：Read Only / Standard / Full Access）:
- * 1. الوضع الموحد أولاً (readonly يرفض غير القرائية؛ full يخطف ask للعمليات
- *    المعتادة فقط)؛
- * 2. ثم السياسة التفصيلية للأداة (deny/enabled=false حجب، ask موافقة) —— الأشد يفوز؛
- * 3. v1.25.0 الأرضية الصلبة: Full Access لا يخطط موافقة الأدوات غير القابلة
- *    للاسترجاع/الخارجية (HARD_CONFIRM_EVEN_IN_FULL) ولا أدوات MCP (أصل خارجي
- *    غير مصنف) ولا أي سياسة موسومة hardAsk (قدرات الإضافات الحساسة).
- *    الأدوات المجهولة لا تصل هنا أصلًا: بوابة isKnownTool تمنعها قبل القرار —
- *    لا «سماح تلقائي لغير المعروف» في أي وضع.
- */
 export const resolvePermission = (
   name: string,
   policy: ToolPolicy,
@@ -216,8 +164,6 @@ export const resolvePermission = (
   return { action: 'run', reason: 'per-tool policy allows direct execution' }
 }
 
-
-/** أدوات التنفيذ الحقيقية (v1.18.4) — لا يجوز إدراجها في READONLY_TOOLS أبدًا */
 export const EXECUTION_TOOLS: ReadonlySet<string> = new Set([
   'remote_terminal',
   'remote_python',
@@ -226,10 +172,6 @@ export const EXECUTION_TOOLS: ReadonlySet<string> = new Set([
   'remote_execute',
 ])
 
-/**
- * تدقيق ثابت: لا يجوز أن تتقاطع أدوات التنفيذ مع قائمة القراءة فقط.
- * يُستدعى في الاختبارات (بوابة 1.18.4) — أي إضافة مستقبلية خاطئة تكسر البوابة فورًا.
- */
 export const executionToolsAreNonReadOnly = (): boolean => {
   for (const tool of EXECUTION_TOOLS) {
     if (READONLY_TOOLS.has(tool)) {

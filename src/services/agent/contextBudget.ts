@@ -1,18 +1,4 @@
 import { estimateTextTokens } from './tokenEstimate.js'
-/**
- * Context Budget Manager（v1.18.4 · PHASE E · توحيد توزيع السياق）:
- * موزّع موحّد لميزانية سياق الطلب على عناصره العشرة (تعليمات النظام / الرسالة
- * الحالية / الذاكرة ذات الصلة / سياق المشروع / تاريخ المحادثة / Agent Trail /
- * نتائج الأدوات / الخطة النشطة / معلومات Checkpoint / حجز المخرجات).
- *
- * التصميم:
- * - قياس per-model: النافذة تأتي من موديل الطلب (RequestSnapshot.capabilitySnapshot.
- *   contextLength) — لا تقدير واحد للجميع؛ عند غياب النافذة → تقدير محافظ 32K؛
- * - ترتيب الحماية (لا يُقلَّص أولًا أبدًا): التعليمات الأساسية → الهدف/السؤال
- *   الحالي → نتائج الأدوات المهمة → الخطة النشطة → ثم التاريخ الأقدم فالأقدم؛
- * - حجز المخرجات (10% افتراضيًا) قبل أي توزيع؛
- * - كل عملية قصّ تسجّل سببها (compactReason) — لا قصّ صامت.
- */
 
 export type ContextElementKind =
   | 'system_instructions'
@@ -134,17 +120,12 @@ export const planContextBudget = (
   }
 }
 
-
 export type TrailBudgetDecision = {
   budgetTokens: number
   mustCompact: boolean
   reason: string
 }
 
-/**
- * قرار ضغط trail الأدوات (نفس عتبة 0.22 الموجودة — موحّدة هنا كمصدر واحد):
- * window من موديل الطلب؛ trail فوق 22% → mustCompact مع سبب صريح.
- */
 export const evaluateTrailBudget = (
   trailTokens: number,
   contextWindow: number | null | undefined,
@@ -162,7 +143,6 @@ export const evaluateTrailBudget = (
       : `agent trail ${trailTokens} tokens within budget (${budget})`,
   }
 }
-
 
 export type FailureCategory =
   | 'network_failure' // الشبكة: طلب لم يصل — إعادة محاولة مفيدة

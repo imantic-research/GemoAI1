@@ -3,33 +3,13 @@ import { openArtifact } from '../artifacts/artifactsPanelState.js'
 import { isPluginEnabled } from '../../services/integrations/store.js'
 import { getExtension } from '../../services/attachments.js'
 
-/**
- * File Preview（v9.7.0 · 用户规格）：
- * 输入框附件卡 / 消息附件卡 / 交付文件卡的「眼睛」预览 —— 展示文件真实内容，
- * 绝不执行其中任何代码（HTML 在 sandbox iframe 无脚本渲染，SVG 以图片方式渲染）。
- *
- * 来源三型：
- * - file：本地 File（输入框附件）—— 图片 / PDF / 文本按真实字节读取；
- * - blobUrl：消息附件从 IndexedDB 读出的对象地址；
- * - text：交付文件（write_file 产物）的文本内容 + 语言。
- *
- * v9.7.4 · 用户指令「恢复原版打开方式」：眼睛统一入口见 openFileView ——
- * HTML / SVG 回到原版 Canvas 画布（allow-scripts 沙盒，页面真正运行），
- * 其余类型走 File Preview 弹窗。
- */
-
 export type FilePreviewSource = {
-  /** 展示名（含扩展名） */
   name: string
   size?: number
   mime?: string
-  /** 本地文件对象（输入框附件） */
   file?: File
-  /** 已生成的对象地址（消息附件 / 临时 blob） */
   blobUrl?: string
-  /** 文本内容（交付文件） */
   text?: string
-  /** 代码语言（交付文件 / 已知类型） */
   language?: string
 }
 
@@ -39,13 +19,10 @@ type FilePreviewState = {
 
 export const useFilePreview = create<FilePreviewState>(() => ({ source: null }))
 
-/** 打开预览（同一来源重复打开幂等） */
 export const openFilePreview = (source: FilePreviewSource) =>
   useFilePreview.setState({ source })
 
-/** 关闭预览并回到会话 */
 export const closeFilePreview = () => useFilePreview.setState({ source: null })
-
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|ico)$/i
 const SVG_EXT = /\.svg$/i
@@ -58,7 +35,6 @@ const TEXT_EXT =
 
 export type PreviewKind = 'image' | 'svg' | 'pdf' | 'html' | 'markdown' | 'code' | 'text' | 'model3d' | 'unsupported'
 
-/** 由名字 + MIME 判定预览类型（与真实读取行为一致） */
 export const detectPreviewKind = (name: string, mime?: string): PreviewKind => {
   const lower = name.toLowerCase()
   if (MODEL3D_EXT.test(lower)) {
@@ -91,24 +67,10 @@ export const detectPreviewKind = (name: string, mime?: string): PreviewKind => {
   return 'unsupported'
 }
 
-/** 文本预览的安全上限（2MB；超出只提示，不卡界面） */
 export const PREVIEW_TEXT_LIMIT = 2_000_000
 
-/** v9.7.1：3D 模型的字节上限（64MB —— 超大模型直接如实提示，不卡死渲染） */
 export const PREVIEW_MODEL_LIMIT = 64 * 1024 * 1024
 
-
-/**
- * v9.7.4 · 用户指令：按下「眼睛」不再进新做的弹窗预览系统，恢复原版打开方式 ——
- * - HTML / SVG → 原版 Canvas 画布（ArtifactsPanel，v9.5.1 起的原版查看器）：
- *   allow-scripts 沙盒让页面真正运行（交互 / 动效 / 脚本全部活着），
- *   且带原版全套能力 —— Preview / Edit / Code 三标签、版本链、行级 Diff、AI 修订；
- * - 其余类型（图片 / PDF / 代码 / Markdown / 3D 模型）→ File Preview 弹窗
- *   （这些类型从未有过旧打开路径，弹窗即真实内容查看）；
- * - Artifacts 插件停用或内容读取失败时如实回落弹窗，绝不留死按钮。
- *
- * entry：面板入口标识（同一 entry 再次点击 = 原版收起行为，与代码块 Preview 按钮一致）。
- */
 export const openFileView = async (source: FilePreviewSource & { entry?: string }): Promise<void> => {
   const kind = detectPreviewKind(source.name, source.mime)
   const bytes = source.size ?? source.file?.size ?? source.text?.length ?? 0

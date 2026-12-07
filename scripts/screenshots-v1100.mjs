@@ -1,11 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.10.0 UI-audit screenshots + regression: the user-reported surfaces.
- * W1/W2 welcome rounded pill (light+dark) · S1/S2 Select dropdown open (dark+light,
- * the exact broken case from the user screenshot) · N1 notifications (task queue
- * gone) · P1 personalization (agent crew gone) · PC1 provider catalog browser ·
- * PC2 preset form (Claude) · R1 chat main light.
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'

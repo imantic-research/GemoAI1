@@ -1,13 +1,3 @@
-// Gemo Worker — observability + API hardening headers (items 40, 96, 97).
-//
-// * Every request gets an id (the Cloudflare ray when present) that is echoed
-//   to the client as `X-Request-Id`, so a user report can be matched to one log
-//   line without guessing a time window.
-// * One structured JSON line per API request: {requestId, route, method,
-//   status, ms, uid?}. No prompt, no token, no body — those never belong in logs.
-// * Security headers applied to every /v1 response. The SPA itself is served
-//   by Workers Static Assets and gets the same headers from dist/_headers.
-
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
 /** Non-secret build identity, surfaced by /version for deploy verification. */
@@ -37,10 +27,6 @@ export interface AccessLogEntry {
   uid?: string | null;
 }
 
-/**
- * Emit one structured line. Workers Logs indexes JSON fields, so `status` and
- * `ms` become filterable without a log parser.
- */
 export const logRequest = (entry: AccessLogEntry): void => {
   const line = {
     event: 'http_request',

@@ -1,33 +1,5 @@
 import { resolvePermission, type ToolPolicy } from '../../agent/permissions.js'
 
-/**
- * Unified Execution Interface（v1.18.4 · PHASE D · Cloud Execution Foundation）:
- * طبقة واحدة للتنفيذ يشترك فيها المحرك الحالي (Agent Runtime الواحد) —
- * لا Agent Engine ثانٍ ولا Cloud Agent منفصل:
- *
- *                Gemo Chat / Agent
- *                       |
- *                Unified Agent Runtime (الموجود — stream.ts)
- *                       |
- *              Tool Registry / Policies (الموجود)
- *                       |
- *              Execution Interface (هذا الملف)
- *                       |
- *          ┌────────────┴────────────┐
- *      Local Executor            Remote Executor
- *      (Pyodide/JS Worker)       (HTTP Sandbox Adapter)
- *      (الموجود — محفوظ)         (جديد — يتطلب مزوّد Sandbox)
- *
- * المبادئ:
- * - المحلية المحفوظة (Pyodide / run_js / workspace FS) لا تُحذف ولا تُستبدل؛
- * - Remote Executor طبقة تنفيذ يستخدمها المحرك الموجود عبر نفس أداة النظام؛
- * - دون بيانات مزوّد Sandbox خارجية: القدرة معطّلة بأمان (isConfigured=false)
- *   وكل استدعاء يردّ خطأً صريحًا "not configured" — لا أدوات وهمية ولا Dummy؛
- * - كل عملية: typed، صلاحيات (Unified Permission System)، حدود وقت/حجم،
- *   معالجة خطأ واضحة، ودعم AbortSignal.
- */
-
-
 export type ExecutionKind = 'terminal' | 'python' | 'node' | 'git' | 'file'
 
 export type ExecutionRequest = {
@@ -69,7 +41,6 @@ export type ExecutionEnvironment = {
   git?: { version: string | null }
 }
 
-
 export type Executor = {
   readonly kind: 'local' | 'remote'
   /** هل البيئة مهيأة فعلًا للتنفيذ */
@@ -87,7 +58,6 @@ export type Executor = {
   /** إلغاء كل عمليات هذه البيئة */
   cancelAll(reason: string): void
 }
-
 
 export const EXECUTION_LIMITS = {
   /** حد stdout+stderr مجتمعة (حرف) — الفائض يُقرّ بصراحة في المخرجات */
@@ -131,16 +101,8 @@ export const capExecutionOutput = (stdout: string, stderr: string): { stdout: st
   }
 }
 
-
 export type ExecutionPermission = 'allowed' | 'refused'
 
-/**
- * صلاحية التنفيذ عبر النظام الموحّد الموجود (permissions.ts):
- * - Read Only يرفض كل عمليات التنفيذ/الملفات الكتابية (الأدوات القرائية وحدها تمر)؛
- * - Standard: سياسة الأداة التفصيلية تحكم؛
- * - Full: تحذير صريح قبل العملية الخطرة (لا إسقاط كل الحواجز).
- * القرار هنا مطبّق على الطبقة (Remote كذلك) — لا الـ UI فقط.
- */
 export const checkExecutionPermission = (
   toolName: string,
   policy: ToolPolicy = { enabled: true, permission: 'ask' }
@@ -158,12 +120,6 @@ export const checkExecutionPermission = (
   return { decision: 'allowed', reason: unified.reason }
 }
 
-
-/**
- * المنفّذ المحلي: يغلّف القدرات الموجودة فعليًا في المتصفح (Pyodide / run_js /
- * workspace FS) بواجهة العقد الموحّد — بلا إعادة كتابة ولا حذف.
- * ما لا يوجد محليًا (terminal حقيقي/git/node) يُردّ بصدق: غير متاح محليًا.
- */
 export const createLocalExecutor = (options?: {
   runPython?: (code: string, signal?: AbortSignal) => Promise<{ ok: boolean; output: string; error?: string }>
   runJs?: (code: string, signal?: AbortSignal) => Promise<{ ok: boolean; output: string; error?: string }>
@@ -248,13 +204,6 @@ export type RemoteSandboxConfig = {
   workspaceId: string
 }
 
-/**
- * منفّذ Remote Sandbox عبر HTTP — Adapter حقيقي قابل للتبديل دون أي تعديل
- * على Agent Engine. الاتفاق RESTful مباشر لكل عمليات العقد.
- *
- * الحالة الافتراضية: غير مهيأ (لا baseUrl/apiKey/workspaceId) → كل استدعاء
- * يردّ "not configured" صريحًا — الميزة Disabled بأمان حتى يجهّزها المستخدم.
- */
 export const createRemoteExecutor = (config: RemoteSandboxConfig | null): Executor => {
   const isConfigured = !!config && !!config.baseUrl && !!config.apiKey
   const notConfigured = (op: string) => ({
@@ -380,17 +329,11 @@ export const createRemoteExecutor = (config: RemoteSandboxConfig | null): Execut
   }
 }
 
-
 export type ExecutorChoice = {
   executor: Executor
   reason: string
 }
 
-/**
- * اختيار المنفّذ وفق: نوع المهمة / توفر البيئة / إعداد المستخدم / الصلاحيات.
- * القاعدة الأساسية: المحلي هو الافتراضي؛ Remote فقط عندما المهمة تتجاوز
- * قدرات المحلية (terminal/git/حزم pip/npm) وهو مهيأ فعلًا.
- */
 export const chooseExecutor = (
   local: Executor,
   remote: Executor,

@@ -1,30 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.20.0 E2E (Playwright · production dist + stateful mock provider):
- * Agent Execution Integrity — the user-reported production failure, replayed
- * end-to-end on the REAL app, plus the duplicate-tools regression.
- *
- * A  ACCEPTANCE SCENARIO (user spec): "Create a creative interactive HTML page"
- *    in Agent mode with a model that behaves exactly like the production
- *    failure: round 1 calls ONLY tool_list_available (discovery), round 2
- *    answers with plain text "I'll create the page..." and stops.
- *    Expected NEW behavior:
- *      A1 the run does NOT settle as done with 0 files — the engine injects a
- *         bounded corrective round (discovery is not execution);
- *      A2 the model then really calls write_file; the artifact is verified on
- *         disk (read-back) and the delivery card renders;
- *      A3 the completion line reports real evidence ("1 file(s) delivered");
- *      A4 the Stop pill disappears after the genuine settle (no Working-after-Done).
- * B  DUPLICATE-TOOLS REGRESSION ("400 tools contains duplicate names: tool_search"):
- *    the model calls tool_search in round 1 (noteToolUsage puts it in the used
- *    set) and again in round 2. Every request's tools array must keep unique
- *    names — request 2 must contain tool_search EXACTLY ONCE (the old code sent
- *    it twice there), the mock validates uniqueness on every request, and the
- *    run settles done without any 400-stripped tool declarations.
- * H  Zero page errors.
- *
- * Run: npm run build && node scripts/e2e-v1200.mjs
- */
 import http from 'node:http'
 import { existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'

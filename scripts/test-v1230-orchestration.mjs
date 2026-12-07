@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.23.0 — بوابة تنسيق التفويض (unit):
- * سجل التفويض الحقيقي (عمق/أوراق/ميزانية/تسوية) + كشف تعارض الملفات +
- * تطابق القواعد النصية مع الواجهة التنفيذية (كان التناقض الجذري v1.22).
- * 运行：node scripts/test-v1230-orchestration.mjs
- */
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
@@ -107,7 +101,6 @@ ok('conflicts: disjoint writes = none', hierarchy.detectFileConflicts([
   { role: 'b', files: ['b.js'] },
 ]).length === 0)
 
-// ---------- 7) القواعد النصية تطابق الواجهة (التناقض الجذري v1.22) ----------
 const depth1Rule = hierarchy.subagentDelegationRule(1)
 const depth2Rule = hierarchy.subagentDelegationRule(2)
 ok('rule: depth-1 MAY delegate (matches runtime delegate_task in whitelist)', depth1Rule.includes('may call delegate_task'))

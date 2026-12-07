@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 — governed self-improvement（التحسين الذاتي المُدار）单元测试：
- * experiments（سجل التجارب: حد 20 نشطة + وضع ظل بلا أثر + مقارنة مقاسة）·
- * promotion（القناة الواحدة: آلي لغير السلوكي عند تفوق بلا انحدار، السلوكي بموافقة
- * المالك حصرًا، الانحدار يرفض فورًا، التراجع يحفظ النسخ）· benchmarks（بوابة
- * الأداء: زمن/درجة مقابل خط الأساس مع هوامش الوثيقة）.
- * 运行：node scripts/test-evolution.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'

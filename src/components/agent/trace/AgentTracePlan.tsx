@@ -1,23 +1,5 @@
 "use client"
 
-/**
- * AgentTracePlan — 执行计划卡（v1.57.0 按用户截图精确重建草稿审批态）。
- *
- * 参考图（用户实拍 + ChatGPT 同款）：头行「Plan」+ 右侧「0/13」进度计数，
- * 下面是**可勾选**的步骤清单（圆角复选框，点行即切换），底部一排操作：
- * 「Unselect all」（全部取消勾选）+「Done」（批准执行选中步骤）。
- *
- * v1.57.0 变更（逻辑向后兼容，批准路径零破坏）：
- *  - draft 态从「只读清单 + Approve/Edit/Cancel」升级为**逐项勾选**审批：
- *    默认全选；Done 只执行勾选的步骤（approvePlan 的 editedItems 契约不变 ——
- *    传入选中行的文本，执行器照旧逐项注入指令）；
- *  - 「Unselect all」/「Select all」一键切换全部勾选；
- *  - 批准走**系统审批链**：与工具审批同一通知基础设施（notifications store）
- *    落一条 plan 批准记录 —— 时间线可审计（用户规格 «fix plan with system approval tool»）；
- *  - 编辑入口保留（底部 ghost 按钮），Cancel 由输入框继续追问自然取代
- *    （ChatGPT 同款：不放 Cancel 主按钮，避免误触毁掉整个草稿）。
- *  - running / done / cancelled 态不变（v1.54.0 逐字保留）。
- */
 import { memo, useState } from 'react'
 import clsx from 'clsx'
 import { Check } from 'lucide-react'
@@ -84,7 +66,6 @@ export const AgentTracePlan = memo(function AgentTracePlan({
 }: {
   step: PlanStepPart
   sessionId: string
-  /** 兼容旧签名（卡状设计不需要） */
   isLast?: boolean
 }) {
   const t = useTranslate()

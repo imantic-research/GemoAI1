@@ -5,7 +5,6 @@ import { IconLinkOutline14 } from '../base/icons.js'
 import type { Source } from '../../services/chat/view.js'
 import styles from './SiteLogo.module.css'
 
-/** 站点图标：加载中显示骨架，没有图标或加载失败时显示链接图标 */
 export const SiteLogo = ({
   url,
   className,
@@ -27,7 +26,6 @@ export const SiteLogo = ({
   />
 )
 
-/** 搜索结果前 4 个站点的重叠缩略图 */
 export const SiteThumbnails = ({ sources }: { sources: Source[] }) => (
   <span className={styles.group}>
     {sources.slice(0, 4).map((source) => (

@@ -12,21 +12,6 @@ import type { DiscoveredModel, ProviderContext } from './types.js'
 import { listModels } from '../api/openai.js'
 import { ApiError } from '../api/client.js'
 
-/**
- * Model Capability Registry（v1.18.4 · PHASE B · Provider Intelligence）:
- * سجل موحّد لقدرات الموديلات فوق البنية القائمة (capabilities.ts المصفوفة
- * + بيانات /models المكتشفة) — لا نظام منافس، بل طبقة استعلام واحدة بمثلث
- * الحقيقة الصريح:
- *
- *   'supported'   : مصدر موثوق يثبت القدرة (مصفوفة مجربة / بيانات مزوّد /
- *                   رد فعل خادم مؤكدًا)؛
- *   'unsupported' : مصدر موثوق يثبت انعدامها (رد 400 صريح / جدول الرفض)؛
- *   'unknown'     : لا دليل بأي اتجاه — لا يُحوَّل إلى supported بمجرد الاسم.
- *
- * المصادر (تُدمج بالترتيب): جدول effort الحقيقي → effortUnsupported (رد خادم)
- * → بيانات modalities/context من /models → استدلال عائلي محافظ (صريح المصدر).
- */
-
 export type CapabilityStatus = 'supported' | 'unsupported' | 'unknown'
 
 export type ModelCapabilityReport = {
@@ -54,14 +39,13 @@ export type ModelCapabilityReport = {
 
 /** مصادر القدرة — تُخزن مع كل تقرير للتشخيص (لا ادّعاء بلا مصدر) */
 export type CapabilitySource =
-  | 'effort-matrix' // مصفوفة v1.0.4 المجربة طلبًا بطلبًا
+  | 'effort-matrix'
   | 'server-receipt' // رد خادم مؤكد (markEffortUnsupported)
   | 'models-endpoint' // بيانات /models المكتشفة (modalities/context/usage)
   | 'family-inference' // استدلال عائلي صريح (GLM/Kimi/DeepSeek معروفة بالتفكير)
   | 'none' // لا دليل — unknown
 
 export type ModelDiagnostics = { sources: Partial<Record<keyof ModelCapabilityReport, CapabilitySource>> }
-
 
 const FAMILY_RULES: { re: RegExp; family: string; reasoning: CapabilityStatus }[] = [
   { re: /^(glm-?5|glm-[4-9](\.[5-9])?)/i, family: 'glm', reasoning: 'supported' },
@@ -81,7 +65,6 @@ const familyOf = (modelId: string): { family: string; reasoning: CapabilityStatu
   }
   return null
 }
-
 
 /** تقرير قدرات موحّد لموديل داخل مزوّد محدد (مثلث الحقيقة مع مصدر كل قدرة) */
 export const getModelCapabilities = (
@@ -153,12 +136,6 @@ export const getModelCapabilities = (
   }
 }
 
-/**
- * v1.22.2：vision 的单一权威判定（引擎与 UI 共用）——
- * 返回 { active, source }：active = 该模型可以真实收到图片；source = 判定依据。
- * 这是 engine.ts 图片门与 ModelSelector 徽章的唯一真源：
- * 元数据 → MiMo 官方家族 → live-probe 回执（证据瀑布，绝不无证据断言）。
- */
 export const visionEvidenceOf = (
   provider: { id: string; kind: string } | undefined,
   model: { id: string; inputModalities?: string[]; outputModalities?: string[] }
@@ -198,7 +175,6 @@ const modelSupportsTools = (modelId: string): boolean | null => {
   return null // unknown — لا دليل
 }
 
-
 export type ProviderDialect = {
   /** كيف يُفعّل التفكير */
   thinkingOn: (effort?: EffortLevel) => Record<string, unknown>
@@ -212,12 +188,6 @@ export type ProviderDialect = {
   usageFromStream: 'stream_options.include_usage'
 }
 
-/**
- * Dialect لكل نوع مزوّد مسجّل فعليًا في المشروع ('openai')。
- * مبدأ أساسي: لا تفرض لهجة مزوّد على آخر — كل ما ليس معروفًا يبقى محافظًا
- * (لا معاملات غير مدعومة). openai-compatible هي reasoning_effort.
- * المزوّدون المجهولون: صفر معاملات إضافية.
- */
 export const dialectFor = (kind: string): ProviderDialect => {
   switch (kind) {
     case 'openai':
@@ -237,7 +207,6 @@ export const dialectFor = (kind: string): ProviderDialect => {
       }
   }
 }
-
 
 export type DiscoveryOutcome = {
   ok: boolean
@@ -262,12 +231,6 @@ export const classifyDiscoveryFailure = (error: unknown): DiscoveryOutcome['reas
   return 'network'
 }
 
-/**
- * اكتشاف الموديلات لِمزوّد معروف — بحدود صريحة:
- * - القائمة اليدوية للمستخدم (custom/defaultModel) لا تُستبدل بنتائج غير مكتملة؛
- * - فشل الاكتشاف لا يمس القائمة المحفوظة إطلاقًا؛
- * - ready=false يميّز المعروض فقط عن القابل للاستخدام.
- */
 export const discoverModels = async (
   context: ProviderContext,
   signal?: AbortSignal
@@ -301,7 +264,6 @@ export const discoverModels = async (
     }
   }
 }
-
 
 export type DiagnosticCheck = {
   name: string
@@ -369,7 +331,6 @@ export const runProviderDiagnostics = async (
     at: Date.now(),
   }
 }
-
 
 export const getActiveModelCapabilities = (): ModelCapabilityReport | null => {
   const provider = getActiveProvider()

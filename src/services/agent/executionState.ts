@@ -1,19 +1,3 @@
-/**
- * Execution State Machine（v1.20.0 · 用户规格 Phase 6 —— 一台权威执行状态机）：
- *
- * 修复的状态完整性缺陷（均已在旧代码核实）：
- * 1. settleAgentPhase 完全无守卫 —— 任何迟到调用都能把终态会话改回任意状态；
- * 2. 终态与活跃态可并存（"Done" 已渲染、"Working/Stop" 仍亮）；
- * 3. 迟到事件可把已完成执行复活成进行中（reply.applyEvent 曾无条件翻回 streaming）。
- *
- * 本模块是纯转移表（Node 可测），runtime.ts 的守卫从这里取判定：
- * - 显式合法转移表（规格建议的 12 态全集）；
- * - 每次执行恰好一个终局（terminal-once）；
- * - 终态只接受终态修正（completed ↔ failed/cancelled 的真实纠正），绝不允许
- *   回到任何活跃态 —— 除非显式开起新一轮执行（reset）。
- */
-
-
 export type ExecutionStateId =
   | 'IDLE'
   | 'PLANNING'
@@ -66,7 +50,6 @@ export const isTerminalExecutionState = (state: ExecutionStateId): boolean =>
 export const isLiveExecutionState = (state: ExecutionStateId): boolean =>
   LIVE_STATES.has(state)
 
-
 const TRANSITIONS: Record<ExecutionStateId, readonly ExecutionStateId[]> = {
   IDLE: ['PLANNING', 'DISCOVERING_TOOLS', 'SELECTING_TOOLS', 'EXECUTING_TOOLS', 'WAITING_FOR_APPROVAL', 'PROCESSING_RESULTS', 'VERIFYING', 'FINALIZING', 'COMPLETED', 'FAILED', 'CANCELLED'],
   PLANNING: ['DISCOVERING_TOOLS', 'SELECTING_TOOLS', 'EXECUTING_TOOLS', 'WAITING_FOR_APPROVAL', 'FINALIZING', 'COMPLETED', 'FAILED', 'CANCELLED'],
@@ -82,13 +65,6 @@ const TRANSITIONS: Record<ExecutionStateId, readonly ExecutionStateId[]> = {
   CANCELLED: ['COMPLETED', 'FAILED', 'CANCELLED'],
 }
 
-/**
- * 转移合法性（纯函数，无副作用）：
- * - undefined / IDLE 起点：接受一切（新执行开始）；
- * - 活跃态：只允许表内转移；
- * - 终态：只允许终态修正（terminal-once —— 活跃态一律非法，正是
- *   "Done 之后又 Working" 的结构性禁止）。
- */
 export const canTransitionExecution = (
   from: ExecutionStateId | undefined,
   to: ExecutionStateId
@@ -102,7 +78,6 @@ export const canTransitionExecution = (
   return TRANSITIONS[from].includes(to)
 }
 
-
 export type ExecutionEventKind =
   | 'stream_delta'
   | 'tool_call'
@@ -112,12 +87,6 @@ export type ExecutionEventKind =
   | 'error'
   | 'cancel'
 
-/**
- * 终局后的执行还能接受哪些事件：
- * - settle/error/cancel：终态修正允许（如实改判）；
- * - stream_delta / tool_call / tool_result / stage_update：一律拒绝 ——
- *   它们属于「新的执行」；接了就是复活（旧 bug 的根源）。
- */
 export const canAcceptEventAfterTerminal = (
   state: ExecutionStateId,
   kind: ExecutionEventKind
@@ -128,11 +97,8 @@ export const canAcceptEventAfterTerminal = (
   return kind === 'settle' || kind === 'error' || kind === 'cancel'
 }
 
-
-/** AgentRuntime 的 UI 相位（runtime.ts）—— 保持既有 UI 契约不变 */
 export type RuntimePhase = 'idle' | 'planning' | 'working' | 'streaming' | 'waiting' | 'done' | 'blocked'
 
-/** UI 相位 → 机器状态（同一真源的两层表达；working 是执行中的 umbrella） */
 export const runtimePhaseToExecution = (phase: RuntimePhase): ExecutionStateId => {
   switch (phase) {
     case 'idle':
@@ -152,13 +118,6 @@ export const runtimePhaseToExecution = (phase: RuntimePhase): ExecutionStateId =
   }
 }
 
-/**
- * 终局 UI 相位变更是否合法（runtime.settleAgentPhase 的守卫）：
- * - 当前活跃/空闲：允许落定（正常收尾）；
- * - 当前终态：只允许终态修正；done→idle 仅在用户取消语义下合法
- *   （停止路径的既有契约：stopped → idle + user_cancelled）；
- *   其余终态→idle 一律拒绝（防止迟到的 settle 把已完成会话抹成空闲）。
- */
 export const canSettleRuntimePhase = (
   currentPhase: RuntimePhase,
   targetPhase: 'done' | 'blocked' | 'idle',

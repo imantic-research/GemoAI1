@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4.1 — P0 Permission & Workspace Security Gate:
- * يختبر الأذونات على مستوى الآثار الجانبية الفعلية (لا قرار resolver فقط):
- *   P1  Read Only + كل أدوات الكتابة/التنفيذ → رفض + صفر آثار في نظام الملفات؛
- *   P2  Standard/Workspace: الكتابة داخل مساحة العمل تعمل؛ خارجها يُرفض؛
- *   P3  Path traversal (".." مطلق/نسبي/backslash) + control chars → رفض مضمون؛
- *   P4  MCP تحت Read Only → رفض؛ plugin تحت Read Only → رفض؛ subagent يرث القيود؛
- *   P5  Full + deny يبقى مرفوضًا؛ disabled يبقى مرفوضًا؛
- *   P6  تغيير الوضع أثناء الجلسة (حالة الـ store الحية) واستعادة الوضع المحفوظ من التخزين.
- * آثار الملفات تُقاس عبر OPFS mock كامل (writeWorkspaceFile/readWorkspaceFile الحقيقيان
- * من workspaceFsTools — طبقة الإنتاج نفسها التي تمر بها أدوات الموديل فعليًا).
- * Run: node scripts/test-security-permissions.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 // ============ browser globals shim ============
@@ -202,10 +189,6 @@ console.log('\n── P6. تغيير الوضع الجلسي + استعادة ا
   check('P6: هجرة permissionLevel=readonly القديمة → readonly', perms.migratePermissionMode?.(legacy) === 'readonly')
   check('P6: هجرة agentMode=supervised → standard', perms.migratePermissionMode?.({ agentMode: 'supervised' }) === 'standard')
   check('P6: هجرة ask_all القديمة → standard', perms.migratePermissionMode?.({ permissionMode: 'ask_all' }) === 'standard')
-  // v1.49.0 (توحيد مسار صلاحيات — افتراض واحد لا اثنان): القيمة المجهولة تسقط
-  // على DEFAULT_MODE (standard) — كان سقوط الهجرة يعيد 'full' نصًا ثانيًا بينما
-  // التثبيت النظيف يقرأ DEFAULT_MODE='standard' (سلوكان مختلفان لنفس الحالة).
-  // الأرضية الصلبة (v1.49.0) أصبحت مستقلة عن الوضع: الحذف/الخارجي موافقة دائمًا.
   check('P6: مجهول تمامًا → standard (DEFAULT_MODE الموحّد v1.49.0)', perms.migratePermissionMode?.({}) === 'standard')
   perms.setPermissionMode(before)
 }

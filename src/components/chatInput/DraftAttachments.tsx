@@ -11,7 +11,6 @@ import styles from './ChatInput.module.css'
 
 const UPLOADING: UploadTask = { status: 'uploading' }
 
-/** 列表只随草稿附件变化更新；每张卡片独立订阅自己的上传状态。 */
 export const DraftAttachments = memo(function DraftAttachments({
   items,
   onRetry,
@@ -38,8 +37,6 @@ export const DraftAttachments = memo(function DraftAttachments({
   )
 })
 
-/** 输入框里的文件：图片显示缩略图，其余显示文件卡片。
- *  v9.7.0：每张卡（图片缩略图 / 文件卡）都有「眼睛」—— 打开真实内容预览。 */
 const AttachmentItem = ({
   item,
   onRetry,
@@ -85,7 +82,7 @@ const AttachmentItem = ({
           {showReason ? <span className={styles.failedReason}>{error}</span> : null}
         </div>
       ) : null}
-      {/* v9.7.0 图片缩略图上的眼睛：放大查看真实图片 */}
+      {}
       {status === 'done' ? (
         <button
           type="button"

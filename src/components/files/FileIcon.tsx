@@ -4,7 +4,6 @@ const IMAGE_EXTS = ['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG', 'HEIC', '
 const TABLE_EXTS = ['XLS', 'XLSX', 'CSV']
 const PPT_EXTS = ['PPT', 'PPTX']
 
-/** ext 为大写扩展名 */
 export function FileIcon({ ext }: { ext: string }) {
   if (IMAGE_EXTS.includes(ext)) {
     return <ImageIcon />

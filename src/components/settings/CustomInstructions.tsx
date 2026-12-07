@@ -27,13 +27,6 @@ import { Switch } from '../base/Switch.js'
 import settingsStyles from './Settings.module.css'
 import styles from './CustomInstructions.module.css'
 
-/**
- * 定制指令（个人化）：昵称、性格预设（类似 Claude / ChatGPT 的风格选择）与自定义语气，
- * 以及「关于用户」与「期望的回复方式」两段文本；附实时拼装预览，输入即时生效。
- * v1.10.0（用户命令）：Agent Crew 智能体团队卡片区从设置整体移除。
- */
-
-/** 性格卡片：图标 + 名称 key + 描述 key */
 const PERSONALITIES: {
   value: PersonalityId
   labelKey: 'personalityDefault' | 'personalityProfessional' | 'personalityFriendly' | 'personalityConcise' | 'personalityDetailed' | 'personalityPlayful' | 'personalityAcademic' | 'personalityCreative' | 'personalityCustom'
@@ -92,7 +85,7 @@ export const CustomInstructions = () => {
   return (
     <div className={styles.panel}>
       <div className={clsx(settingsStyles.row, styles.header)}>
-        {/* v1.50.0（أرقى）：رأس بأيقونة القسم الموحّدة — نفس لغة بقية الإعدادات */}
+        {}
         <span className={clsx(settingsStyles.rowIcon, styles.headerIcon)} aria-hidden>
           <IconUserOutline16 />
         </span>
@@ -106,7 +99,7 @@ export const CustomInstructions = () => {
         />
       </div>
 
-      {/* 性格预设：卡片网格，类似 Claude / ChatGPT 的风格选择；昵称取自上方个人资料卡的显示名 */}
+      {}
       <div className={styles.field}>
         <div className={styles.fieldHead}>
           <span className={styles.fieldLabel}>{t('personalitySectionTitle')}</span>
@@ -137,9 +130,9 @@ export const CustomInstructions = () => {
         </div>
       </div>
 
-      {/* v1.10.0（用户命令）：Agent Crew 智能体团队卡片已整体移除 */}
+      {}
 
-      {/* 自定义性格描述 */}
+      {}
       {personality === 'custom' ? (
         <div className={styles.field}>
           <div className={styles.fieldHead}>

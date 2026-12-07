@@ -14,10 +14,6 @@ import { ScrollToBottomContext } from './scrollContext.js'
 import { UserMessage } from './UserMessage.js'
 import type { Message } from '../../services/chat/types.js'
 
-/**
- * 会话共用可重试的附件上传失败入口，覆盖当前提问与历史消息中的附件。
- * 点击后按失败的回答重新补传附件并请求。
- */
 const getUploadRetryId = (messages: Message[], streaming: boolean) => {
   const last = messages.at(-1)
   return !streaming &&
@@ -30,7 +26,6 @@ const getUploadRetryId = (messages: Message[], streaming: boolean) => {
 }
 import styles from './MessageList.module.css'
 
-/** 距底部小于该值时视为在底部，流式内容增长时跟随 */
 const STICKY_THRESHOLD = 40
 const EMPTY_VERSIONS: MessageVersions = { ids: [], index: -1 }
 
@@ -192,12 +187,11 @@ export const MessageList = ({
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
       <div className={styles.container}>
-        {/* v1.48.3：顶部毛玻璃幕布 —— 内容滚出会话顶部时轻柔模糊淡出（消用户报
-            告的「顶部被硬裁/破损」感）；滚回顶部时整条隐形，不遮第一条消息。 */}
+        {}
         <div className={clsx(styles.topFade, !atTop && styles.topFadeOn)} aria-hidden />
         <div ref={scrollRef} className={styles.scroll}>
           <div ref={contentRef} className={styles.column} data-message-column>
-            {/* v1.17.0 顶部扩窗哨兵（窗口未满时占位） */}
+            {}
             {hiddenCount > 0 ? <div ref={sentinelRef} aria-hidden /> : null}
             {visibleMessages.map((message, index) => {
               const absoluteIndex = hiddenCount + index
@@ -231,9 +225,7 @@ export const MessageList = ({
             })}
           </div>
         </div>
-        {/* v1.0.7：右缘问题导航圆点（SessionTimeline）连同样plugin-timeline 开关已彻底
-            移除 —— 与 Preview 面板互相干扰且不再有人引用；执行时间线（Round 容器）在
-            每条回复内呈现（AgentCards）。 */}
+        {}
         {footer}
       </div>
     </ScrollToBottomContext.Provider>

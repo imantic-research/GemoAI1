@@ -1,29 +1,5 @@
 "use client"
 
-/**
- * GemoActivityTimeline — v1.21.0 (user spec Parts 1–12, full redesign).
- *
- * مكون النشاط الموحّد لجيمو: يجمع نظافة العرض الحواري، ووضوح خطوات التنفيذ
- * القابلة للقراءة، وفهم Cursor لعمليات الملفات — بهوية جيمو الخاصة
- * (Diamond / SquaresLoader / ShineText). لا بطاقات ملوّنة لكل إجراء، ولا لوحة
- * مطوّرين: الخط الزمني جزء طبيعي من الإجابة.
- *
- *  - مصدر الحقيقة الوحيد: deriveActivityTimeline (services/chat/activity.ts) —
- *    أحداث حقيقية فقط، بمعرّفات مستقرة، بلا خطوات مُصنّعة (Part 3/5/9)؛
- *  - رأس النشاط: أيقونة حيّة + العملية الحالية + الزمن المنقضي + عدّاد
- *    المكتمل — يتحدّث في مكانه ولا يتكرّر (Part 3/8)؛
- *  - حالات موحّدة بأيقونات ملموسة (FileCode/FileImage/FileText/FolderPlus/
- *    Terminal/Flask/Globe/Book/Shield…)، checkmark مرسوم عند الإنجاز، ومؤشر
- *    تدفّق على السكة للصف النشط (Part 4)؛
- *  - الملفات مواطن من الدرجة الأولى: «Creating index.html» ← «Created
- *    index.html»، وتجميع «Updated 5 files» بتفاصيل قابلة للفتح (Part 6/7)؛
- *  - ملخص إنجاز من عدّادات حقيقية فقط + طي صادق بعد الانتهاء (Part 7)؛
- *  - Chat = أسطر أنيقة مدمجة بلا سكة؛ Agent = الخط الكامل المتصل (Part 1)؛
- *  - وضع «كلام فقط» (traceDisplay=speech) يبقى بعدّاداته الحقيقية؛
- *  - الوصولية: role=list/listitem، aria-live على الرأس، prefers-reduced-motion
- *    يوقف كل الحركة (Part 12)؛
- *  - الجوال: تسمية تُقتط بأمان، تفاصيل بسقف ارتفاع وتمرير، لا فائض أفقي (Part 11).
- */
 import { memo, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import clsx from 'clsx'
 import { useTranslate } from '../../../i18n/index.js'
@@ -89,7 +65,6 @@ const DONE_VISIBLE_ROWS = 8
 
 type Translate = ReturnType<typeof useTranslate>
 
-
 const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
   thinking: SparklesIcon,
   plan: ListChecksIcon,
@@ -125,7 +100,6 @@ const OpIcon = ({ icon, className }: { icon: ActivityIcon; className?: string })
   return <Component className={className} />
 }
 
-
 /** interpolate('Created {file}', {file:'index.html'}) — بلا أي HTML */
 const interpolate = (template: string, params?: Record<string, string>): string =>
   params ? template.replace(/\{(\w+)\}/g, (_, key) => params[key] ?? `{${key}}`) : template
@@ -152,7 +126,6 @@ const useNowTick = (active: boolean): number => {
   }, [active])
   return now
 }
-
 
 /** checkmark مرسوم: مسار SVG يُرسم مرة واحدة عند الإنجاز — لا حركة مستمرة */
 const CheckDraw = () => (
@@ -196,7 +169,6 @@ const StatusBadge = ({
     ) : null}
   </span>
 )
-
 
 const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) => {
   const t = useTranslate()
@@ -243,7 +215,6 @@ const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) =
     </div>
   )
 }
-
 
 const ActivityRow = ({
   item,
@@ -303,8 +274,7 @@ const ActivityRow = ({
         <span className={clsx(styles.rowTitle, active && styles.rowTitleActive, failed && styles.rowTitleFailed)}>
           <span className={styles.truncate}>{label}</span>
         </span>
-        {/* v1.58.0: صف الاسترجاع لا يعرض وصفه الخام («delivery rescue: …» الإنجليزية
-            الميكانيكية) — التسمية المترجمة وحدها تكفي أثناء النشاط الحي */}
+        {}
         {item.description && item.operation !== 'recovery' && !label.includes(item.description) ? (
           <span className={styles.rowDesc} title={item.description}>
             {item.description}
@@ -316,7 +286,6 @@ const ActivityRow = ({
     </div>
   )
 }
-
 
 const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const t = useTranslate()
@@ -358,7 +327,6 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   )
 }
 
-
 /** رابط صفحة: فشل = رمادي + tooltip؛ نجاح = رابط حقيقي */
 const PageLink = ({
   page,
@@ -390,17 +358,6 @@ const PageLink = ({
   </span>
 )
 
-/** سطر التفكير الحي: «Thinking… Ns» أثناء العمل — المحتوى بالنقر inline (بثّ سلس)
- *  v1.49.0 (ترقية «صندوق التفكير» — أمر المستخدم «خليه نقي و مافيه مره تشويش»):
- *  ① مؤقّت حي أثناء التفكير (كان يظهر فقط بعد الانتهاء)؛
- *  ② فتح/طي بانتقال شبكي ناعم (240ms) بدل الظهور/الاختفاء الفوري؛
- *  ③ جسم المحتوى على ريل شعري رفيع يربطه بالسطر (محاذاة RTL-aware) + قناع تلاشٍ
- *     خفيف عند الحافة السفلية للتمرير؛
- *  ④ سطر الشرح inline بعد العنوان (لا يقفز التخطيط عند اختفائه).
- *  v1.50.0 (الدمج — لقطة المستخدم): carryPhase يجعل هذا السطر هو سطر الحالة
- *  الوحيد: عنوان يتبادل بين «Thinking» و«Generating response…» بانتقال متبادل
- *  ناعم (260ms)، وشارة الخمول مربعات دوّارة أثناء التوليد، والسطر قابل للنقر
- *  في الطورين — فتح محتوى التفكير سلوك متسق لا ينقطع عند تغيّر الطور. */
 const ThinkingRow = ({
   step,
   streaming,
@@ -449,7 +406,7 @@ const ThinkingRow = ({
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        {/* v1.50.0: الشارة تتبدل مع الطور (مفتاح remount → انتقال متبادل ناعم) */}
+        {}
         <span key={`badge-${phaseKey}`} className={styles.phaseSwap}>
           {generatingPhase ? (
             <span className={styles.headerIcon}>
@@ -460,26 +417,23 @@ const ThinkingRow = ({
           )}
         </span>
         <span className={clsx(styles.rowTitle, active && styles.rowTitleActive)}>
-          {/* v1.50.0: العنوان يتبادل بين الطورين بانتقال 260ms */}
+          {}
           <span key={phaseKey} className={clsx(styles.truncate, styles.phaseSwap)}>
             {phaseLabel}
           </span>
         </span>
         {reason && !generatingPhase ? <span className={styles.rowReasonInline}>{reason}</span> : null}
         {seconds > 0 && !generatingPhase ? <span className={styles.rowMeta}>{formatSeconds(seconds)}</span> : null}
-        {/* v1.57.0（活性计数 · بلا تقدم مزيّف）：طور «Generating response…» الصامت
-            يحمل عدّاد الثواني الحقيقي منذ آخر حدث（lastBlock.endedAt）—— النافذة
-            الصامتة بين الجولات صارت حية ومحسوسة بدل تجمّد يُقرأ كانهزام. */}
+        {}
         {generatingPhase && lastBlock?.endedAt !== undefined && now > lastBlock.endedAt ? (
           <span className={styles.rowMeta}>{formatActivityDuration(lastBlock.endedAt, now)}</span>
         ) : null}
       </div>
-      {/* v1.49.0: انتقال الطي عبر grid-template-rows (0fr ↔ 1fr) — سلس بلا قياس JS */}
+      {}
       <div className={clsx(styles.thinkingCollapse, open && styles.thinkingCollapseOpen)} aria-hidden={!open}>
         <div className={styles.thinkingCollapseClip}>
           <div className={styles.thinkingBody}>
-            {/* v1.45.0：ds-streaming-tail —— 思考文字同样获得尾部渐进模糊
-                （无光标；灰色弱化由 flow-thinking 承担，用户规格 3） */}
+            {}
             <Markdown
               className={clsx(active || smooth.catching ? 'ds-streaming-tail' : undefined)}
               content={smooth.display}
@@ -507,7 +461,7 @@ const NarrationRow = ({
   const smooth = useSmoothStream(step.markdown, streaming)
   return (
     <div className={styles.narration}>
-      {/* v1.45.0：ds-streaming-tail —— 旁白文字尾部渐进模糊（无光标） */}
+      {}
       <Markdown
         className={streaming || smooth.catching ? 'ds-streaming-tail' : undefined}
         content={smooth.display}
@@ -657,15 +611,6 @@ const PagesRow = ({
   )
 }
 
-/** v1.47.0（用户命令 «حدث نضام تصميم deepResearch و نفس مسار تصميم»）：
- *  Deep Research 行重构 —— 与 v1.46 Qwen 搜索面板同一设计语言（中性 chip、脉冲点、
- *  细线计数器）：详情展开后 = ① 五段相位步进条（Planning→Searching→Reading→
- *  Analyzing→Writing，已完成着色勾、进行中脉冲）；② 查询/来源/已读计数 chips；
- *  ③ 研究员行（运行中呼吸点 + 查询提示）；④ 编号来源链接；⑤ 交叉验证摘要。 */
-/** v1.49.0（用户命令 «لما يبحث تلقائي تفتح تبع search results و تضهر هناك في
- *  عوض شات»）：Deep Research 行回归为一条紧凑状态行 —— 研究员/来源/验证的
- *  全部细节直播在自动弹出的搜索结果侧栏（ResearchPanel），聊天流里绝不再
- *  灌 researcher-N 与域名清单。点击行 = 打开侧栏（用户手动关闭也尊重）。 */
 const ResearchRow = ({
   item,
   streaming,
@@ -742,8 +687,7 @@ const ResearchRow = ({
           {active ? `${block.searched}/${block.queries.length}` : `${block.sources}`}
         </span>
       </div>
-      {/* v1.53.0: تحقق Deep Research مرئي — المصادر وما تم تأكيده/تعارضه/نقصه،
-          من بيانات block الحقيقية فقط (لا أرقام مُختلقة). */}
+      {}
       {block.verification || (block.sourceMap?.length ?? 0) > 0 ? (
         <div className={styles.researchChips}>
           <span className={styles.researchChip}>
@@ -825,7 +769,6 @@ const PlanRow = ({ item, streaming }: { item: ActivityItem; streaming: boolean }
     </div>
   )
 }
-
 
 const SubagentRow = ({
   item,
@@ -919,13 +862,6 @@ const SubagentRow = ({
   )
 }
 
-
-/**
- * v1.22.0（生产实测死锁修复）：旧实现里「Waiting for your approval」只有一个铃铛
- * 通知 —— 时间线行内没有任何批准/拒绝按钮，普通用户无路可走（实测卡 48 秒+）。
- * 现在：会话存在待决审批时，时间线顶部直接出现 Approve / Deny —— 与 Claude Code
- * / 竞品的行内批准一致；同时铃铛通知保留（后台/切走的场景）。
- */
 const InlineApproval = ({ sessionId }: { sessionId?: string }) => {
   const t = useTranslate()
   const pending = useNotifications((state) => {
@@ -972,7 +908,6 @@ const InlineApproval = ({ sessionId }: { sessionId?: string }) => {
   )
 }
 
-
 export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   steps,
   streaming,
@@ -991,7 +926,6 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   liveTitle?: string
   thinkingReason?: string
   messageId: string
-  /** v1.22.0: جلسة الرسالة — يُوجّه شارة الموافقة المضمّنة (Approve/Deny داخل الخط) */
   sessionId?: string
   renderPassThrough: (step: Step) => ReactNode
 }) {
@@ -1162,7 +1096,6 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
     </div>
   )
 })
-
 
 /** وسطة الطي: «Show N earlier steps» */
 const FoldRow = ({ count, onShow }: { count: number; onShow: () => void }) => {

@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * v1.57.0 — streamPhases 纯函数层单元测试（تفكيك stream.ts مرحلة أولى）：
- *   1. deriveStepBudget：与 stream.ts 原 computeStepBudget 权重逐条一致（16–128 夹取）
- *   2. evaluateWatchdogTick：四类决策（idle / flush / annotate / hard-stall）与阈值边界
- *   3. annotateStalledStages：只改 active 行、detail 前缀保留、无变化返回 null
- *
- * 运行：node scripts/test-v157-stream-phases.mjs
- */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadUnit } from '../tests/unit-build.mjs'

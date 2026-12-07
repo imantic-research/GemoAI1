@@ -1,13 +1,5 @@
 "use client"
 
-/**
- * Confirmation — بطاقة «وافق / ارفض» قبل تنفيذ خطوة (shadcn/ui AI Elements).
- * المنفذ من https://ui.shadcn.com/docs/ai-elements/base/confirmation —
- * رسمياً تُبنى على Item + Button. المشروع بلا ui/item، لذا البطاقة نفسها هنا
- * بتكوين Tailwind مطابق لمظهر Item variant="outline" size="sm"، والأزرار من
- * زر Gemo الأساسي. القاعدة الرسمية محفوظة: طلب الموافقة ليس خطوة نشاط —
- * يجلس خارج Trace، والأزرار لا تجلس داخل أي Trigger.
- */
 import * as React from "react"
 
 import { Button } from "@/components/ui/button"

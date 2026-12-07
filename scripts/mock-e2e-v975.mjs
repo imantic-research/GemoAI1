@@ -1,17 +1,8 @@
 #!/usr/bin/env node
-/**
- * v9.7.5 E2E 专用 Mock（网络断连/Agent Diff/Judge 阶段验证）：
- * - 带 tools 的请求按脚本走工具循环：
- *   r1 → write_file(index.html)；r2 → edit_file(index.html)；
- *   r3 → apply_patch(index.html)；r4+ → 最终短回答（结束循环）。
- * - 无 tools 的请求（Judge 评审 / 标题）→ 返回 pass 裁决 JSON。
- */
 import http from 'node:http'
 import { writeFileSync } from 'node:fs'
 
 let round = 0
-/** 最近请求体落盘（E2E 断言用：验证文本附件是否真的进入了用户消息）。
- *  会话请求（带消息历史）与内存提取/标题请求分开保存，互不覆盖。 */
 const logRequest = (body) => {
   try {
     const raw0 = JSON.stringify(body.messages?.[0]?.content ?? '')
@@ -19,7 +10,6 @@ const logRequest = (body) => {
     const isJudge = raw0.includes('You are the Judge')
     const isTitle = raw0.includes('title')
     const name = isMemoryExtraction ? '/tmp/mock-last-memory.json' : isJudge ? '/tmp/mock-last-judge.json' : isTitle ? '/tmp/mock-last-title.json' : '/tmp/mock-last-chat.json'
-    // v1.0.5：完整落盘请求体（E2E 断言 reasoning_effort 是否真的随请求携带）
     writeFileSync(name, JSON.stringify({ tools: body.tools?.map((t) => t.function?.name) ?? [], reasoning_effort: body.reasoning_effort ?? null, model: body.model ?? null, messages: body.messages ?? [] }, null, 1))
   } catch {}
 }
@@ -40,7 +30,6 @@ const readBody = (req) =>
   })
 
 const server = http.createServer(async (req, res) => {
-  // CORS preflight（浏览器跨域请求先发 OPTIONS —— 不答对它 fetch 直接网络层失败）
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
@@ -117,7 +106,6 @@ const server = http.createServer(async (req, res) => {
       finish('Task complete: created index.html, then applied two targeted diffs (edit_file + apply_patch). All changes are in the delivery panel.')
     }
   } else {
-    // 无 tools：Judge 评审请求 → pass 裁决
     finish('{"verdict":"pass","score":95,"note":"deliverables match the request","issues":[]}')
   }
 })

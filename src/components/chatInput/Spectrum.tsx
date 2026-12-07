@@ -1,26 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './Spectrum.module.css'
 
-/** 与设计稿一致：2px 宽、3px 间距，静止 5px，最高 36px */
 const BAR_WIDTH = 2
 const BAR_GAP = 3
 const BAR_MIN = 5
 const BAR_MAX = 36
 const MAX_BARS = 60
-/** 人声频段，按对数分布到各柱 */
 const FREQ_LOW = 100
 const FREQ_HIGH = 4000
-/** 低于底噪不起跳，避免环境噪声让柱子常亮 */
 const DB_FLOOR = -80
 const DB_CEIL = -25
 
-/** 人声高频能量自然衰减，按倍频程补偿，避免右侧常年贴底 */
 const TILT_DB_PER_OCTAVE = 4
 
-/**
- * 录音中的实时频谱：从左到右依次是低频到高频，按对数分段。
- * 每帧直接改 transform，不触发 React 渲染。
- */
 export const Spectrum = ({ getAnalyser }: { getAnalyser: () => AnalyserNode | null }) => {
   const rootRef = useRef<HTMLDivElement>(null)
   const [count, setCount] = useState(0)
@@ -113,7 +105,6 @@ export const Spectrum = ({ getAnalyser }: { getAnalyser: () => AnalyserNode | nu
 
 type Range = { from: number; to: number; center: number }
 
-/** 把 [FREQ_LOW, FREQ_HIGH] 按对数切成 n 段，返回每段的 bin 区间及中心位置（以 bin 为单位） */
 const buildRanges = (n: number, binWidth: number, binCount: number) => {
   const ranges: Range[] = []
   const ratio = FREQ_HIGH / FREQ_LOW

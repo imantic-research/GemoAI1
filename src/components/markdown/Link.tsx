@@ -41,7 +41,6 @@ export const Link = memo(function Link({
   )
 })
 
-/** Markdown 图片显示为指向图片地址的链接 */
 export function ImageAsLink({ node }: { node: Image }) {
   const url = sanitizeUrl(node.url)
   return (

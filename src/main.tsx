@@ -72,7 +72,6 @@ if (typeof window !== 'undefined') {
 if (typeof window !== 'undefined') {
   const warmup = () => {
     void warmupPython().catch(() => {
-      /* 离线 / CDN 不可达：预热失败不影响后续按需加载 */
     })
   }
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number })

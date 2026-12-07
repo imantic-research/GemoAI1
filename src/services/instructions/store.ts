@@ -1,12 +1,6 @@
 import { create } from 'zustand'
 import { useSettings } from '../settings.js'
 
-/**
- * 定制指令（Personalization）：昵称、性格预设、自定义语气，
- * 「关于用户」与「期望的回复方式」两段文本，开启后附加到每次请求的系统提示词。
- * 存 localStorage，长度受限。
- */
-
 export type PersonalityId =
   | 'default'
   | 'professional'
@@ -20,15 +14,10 @@ export type PersonalityId =
 
 export type CustomInstructionsState = {
   enabled: boolean
-  /** 昵称：模型对用户的称呼 */
   nickname: string
-  /** 性格预设；custom 时使用 customTone */
   personality: PersonalityId
-  /** 自定义性格描述（personality === 'custom' 或作为附加语气时使用） */
   customTone: string
-  /** 关于用户：姓名、职业、偏好等背景 */
   about: string
-  /** 期望的回复方式：语气、格式、语言等 */
   instructions: string
 }
 
@@ -37,7 +26,6 @@ export const CUSTOM_INSTRUCTIONS_MAX = 2000
 export const NICKNAME_MAX = 40
 export const CUSTOM_TONE_MAX = 600
 
-/** 性格预设对应的系统提示词片段（写入请求，不展示给用户） */
 const PERSONALITY_PROMPTS: Record<Exclude<PersonalityId, 'custom'>, string> = {
   default: '',
   professional:
@@ -136,10 +124,6 @@ export const setAboutYou = (about: string) =>
 export const setResponseInstructions = (instructions: string) =>
   update({ instructions: instructions.slice(0, CUSTOM_INSTRUCTIONS_MAX) })
 
-/**
- * 拼装附加到系统提示词的片段。
- * 未开启或所有字段都为空时返回 null，请求照常不带定制指令。
- */
 export const getCustomInstructionsPrompt = (): string | null => {
   const { enabled, personality, customTone, about, instructions } =
     useCustomInstructions.getState()

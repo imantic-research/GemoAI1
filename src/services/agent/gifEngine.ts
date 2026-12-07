@@ -1,32 +1,14 @@
-/**
- * GIF Engine（v9.7.0 · 真实 GIF89a 编解码器，零依赖纯 TypeScript）：
- * - encodeGif：RGBA 帧 → GIF89a 字节（全局色板 median-cut 量化 + LZW 压缩 +
- *   NETSCAPE2.0 循环扩展 + 每帧 Graphic Control 延时）—— 真实动画，不是静态图改名；
- * - decodeGif：GIF87a/89a → RGBA 帧（自研 LZW 解码 + 4-pass 解交织 + 局部色板 +
- *   透明索引 + 画布合成 / disposal 处理），Node 与浏览器同源可用（单测做编解码往返验证）；
- * - LZW 变长码规则与经典实现（Weiner / GIFCOMPR / 浏览器解码器）逐位对齐：
- *   写入码后检查 next_code ≥ 2^codeSize 再升位 —— 与解码器的「加表后检查」严格同步。
- * - 全部在内存与 canvas 中完成，不引入任何 npm 依赖。
- */
-
-
 export type GifEncodeFrame = {
   width: number
   height: number
-  /** RGBA，长度必须为 width * height * 4 */
   rgba: Uint8ClampedArray | Uint8Array
-  /** 帧延时（毫秒；GIF 以 10ms 为单位存储） */
   delayMs: number
-  /** 帧内透明（alpha < 阈值的像素写入透明索引） */
   transparent?: boolean
 }
 
 export type GifEncodeOptions = {
-  /** 循环次数；0 = 无限循环（默认） */
   loop?: number
-  /** 最大色板容量（2..256，默认 256；调小可显著压缩体积） */
   maxColors?: number
-  /** 透明判定阈值（默认 128） */
   alphaThreshold?: number
 }
 
@@ -37,7 +19,6 @@ export type GifDecodeFrame = {
   delayMs: number
   disposal: number
 }
-
 
 type ColorBox = { pixels: number[][]; rMin: number; rMax: number; gMin: number; gMax: number; bMin: number; bMax: number }
 
@@ -59,7 +40,6 @@ const boxFrom = (pixels: number[][]): ColorBox => {
   return { pixels, rMin, rMax, gMin, gMax, bMin, bMax }
 }
 
-/** 对所有帧的采样像素做 median-cut，产出 ≤maxColors 的调色板 */
 export const buildPalette = (frames: GifEncodeFrame[], maxColors: number): number[][] => {
   const target = Math.max(2, Math.min(256, maxColors))
   const totalPixels = frames.reduce((total, frame) => total + frame.width * frame.height, 0)
@@ -117,7 +97,6 @@ export const buildPalette = (frames: GifEncodeFrame[], maxColors: number): numbe
   })
 }
 
-/** 最近色索引（线性查找 —— 色板 ≤256，规模可控） */
 const nearestIndex = (palette: number[][], r: number, g: number, b: number): number => {
   let best = 0
   let bestDist = Number.MAX_SAFE_INTEGER
@@ -135,7 +114,6 @@ const nearestIndex = (palette: number[][], r: number, g: number, b: number): num
   return best
 }
 
-
 class ByteWriter {
   private bytes: number[] = []
   push(...values: number[]) {
@@ -148,8 +126,6 @@ class ByteWriter {
   }
 }
 
-
-/** LZW 压缩索引数据；变长码规则与 Weiner/GIFCOMPR 经典实现对齐（单测往返验证） */
 export const lzwEncodeIndices = (indices: Uint8Array, minCodeSize: number): Uint8Array => {
   const clearCode = 1 << minCodeSize
   const eoiCode = clearCode + 1
@@ -160,7 +136,6 @@ export const lzwEncodeIndices = (indices: Uint8Array, minCodeSize: number): Uint
 
   let bitBuffer = 0
   let bitCount = 0
-  /** 写一个码；写出后按 Weiner 规则检查是否需要为「下一个码」升位 */
   const writeCode = (code: number) => {
     bitBuffer |= code << bitCount
     bitCount += codeSize
@@ -218,7 +193,6 @@ export const lzwEncodeIndices = (indices: Uint8Array, minCodeSize: number): Uint
   return writer.toUint8Array()
 }
 
-/** 打包为 ≤255 字节的子块序列（带 0 终止子块） */
 const toSubBlocks = (data: Uint8Array): number[] => {
   const out: number[] = []
   for (let i = 0; i < data.length; i += 255) {
@@ -228,7 +202,6 @@ const toSubBlocks = (data: Uint8Array): number[] => {
   out.push(0)
   return out
 }
-
 
 const bytesToBase64 = (bytes: Uint8Array): string => {
   let binary = ''
@@ -241,7 +214,6 @@ const bytesToBase64 = (bytes: Uint8Array): string => {
 
 export const gifToDataUrl = (bytes: Uint8Array): string => `data:image/gif;base64,${bytesToBase64(bytes)}`
 
-/** RGBA 帧 → GIF89a 字节流（真实编码） */
 export const encodeGif = (frames: GifEncodeFrame[], options: GifEncodeOptions = {}): Uint8Array => {
   if (frames.length === 0) {
     throw new Error('no frames')
@@ -261,7 +233,7 @@ export const encodeGif = (frames: GifEncodeFrame[], options: GifEncodeOptions = 
   const useTransparency = frames.some((frame) => frame.transparent)
   const palette = buildPalette(frames, Math.max(2, (options.maxColors ?? 256) - (useTransparency ? 1 : 0)))
   if (useTransparency) {
-    palette.push([0, 0, 0]) // 最后一格作透明索引（已预留，永不别名）
+    palette.push([0, 0, 0])
   }
   const transparentIndex = useTransparency ? palette.length - 1 : 0
 
@@ -316,7 +288,6 @@ export const encodeGif = (frames: GifEncodeFrame[], options: GifEncodeOptions = 
   return w.toUint8Array()
 }
 
-
 class ByteReader {
   private pos = 0
   constructor(private readonly bytes: Uint8Array) {}
@@ -332,7 +303,6 @@ class ByteReader {
   u16(): number {
     return this.u8() | (this.u8() << 8)
   }
-  /** 读完一个「子块序列」（≤255 数据段 + 0 终止） */
   subBlock(): Uint8Array {
     const parts: number[] = []
     for (;;) {
@@ -348,7 +318,6 @@ class ByteReader {
   }
 }
 
-/** GIF LZW 解压（含 KwKwK 情形与码表满处理） */
 export const lzwDecodeIndices = (data: Uint8Array, minCodeSize: number, pixelCount: number): Uint8Array => {
   const clearCode = 1 << minCodeSize
   const eoiCode = clearCode + 1
@@ -430,7 +399,6 @@ const INTERLACE_PASSES = [
   { start: 1, step: 2 },
 ]
 
-/** GIF 字节 → 合成后的 RGBA 帧（87a/89a；局部色板 / 透明 / 交织 / disposal 0-2） */
 export const decodeGif = (bytes: Uint8Array): { width: number; height: number; frames: GifDecodeFrame[] } => {
   if (bytes.length < 13) {
     throw new Error('not a GIF (too short)')
@@ -459,7 +427,6 @@ export const decodeGif = (bytes: Uint8Array): { width: number; height: number; f
   let pendingDelay = 0
   let pendingTransparent = -1
   let pendingDisposal = 0
-  /** 画布（上一帧保留的合成状态） */
   let canvas = new Uint8ClampedArray(width * height * 4)
   let canvasValid = false
 
@@ -607,8 +574,6 @@ export const decodeGif = (bytes: Uint8Array): { width: number; height: number; f
   return { width, height, frames }
 }
 
-
-/** canvas → 编码帧（读取真实像素） */
 export const frameFromCanvas = (canvas: HTMLCanvasElement, delayMs: number, transparent = false): GifEncodeFrame => ({
   width: canvas.width,
   height: canvas.height,
@@ -617,7 +582,6 @@ export const frameFromCanvas = (canvas: HTMLCanvasElement, delayMs: number, tran
   transparent,
 })
 
-/** RGBA 缩放（canvas 高质量插值） */
 export const resizeRgba = (
   rgba: Uint8ClampedArray | Uint8Array,
   width: number,
@@ -642,7 +606,6 @@ export const resizeRgba = (
   return { rgba: ctx.getImageData(0, 0, targetWidth, targetHeight).data, width: targetWidth, height: targetHeight }
 }
 
-/** RGBA → PNG data URL（帧导出） */
 export const rgbaToPngDataUrl = (rgba: Uint8ClampedArray, width: number, height: number): string => {
   if (typeof document === 'undefined') {
     throw new Error('canvas unavailable')

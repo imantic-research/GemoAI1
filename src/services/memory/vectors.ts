@@ -1,14 +1,3 @@
-/**
- * Vectors（v1.18.0 · المتجهات الدلالية الحقيقية — طبقة الذاكرة فوقية）:
- * EmbeddingProvider بتنفيذين تحت عقد واحد — hash-sparse (الافتراضي التراجعي:
- * حقيبة كلمات FNV-1a متناثرة ببُعد 1024، نفس روح الاسترجاع القائم في store.ts)
- * و provider-api (نقطة /embeddings المتوافقة للمزود النشط، دفعات + كاش LRU +
- * تراجع صادق إلى hash عند أي فشل).
- *
- * عقد الصدق (المخاطر 3): فشل المزود الخارجي لا يُخفى — يُعلن ويتراجع للناقل
- * hash فورًا؛ الاسترجاع لا يتوقف أبدًا لغياب المزود.
- */
-
 const DIM = 1024
 export const VECTOR_DIM = DIM
 export const VECTOR_CACHE_MAX = 2048
@@ -75,11 +64,6 @@ export const createHashProvider = (): EmbeddingProvider => ({
   }),
 })
 
-/**
- * مزود الـAPI: نقطة embeddings متوافقة (OpenAI shape) — حقن fetch للاختبارات.
- * الدفعات مقصوصة (64 نصًا/دفعة)، والفشل (شبكة/HTTP غير 200/شكل غير متوقع) يعيد
- * النتائج من hash مع used:'hash-sparse' — التراجع الصادق.
- */
 export type ProviderApiOptions = {
   endpoint: string
   apiKey: string

@@ -1,24 +1,3 @@
-// Gemo Worker — Cloudflare Browser Run proxy (v1.48.5).
-//
-// The user asked for Browser Run support inside the Gemo project. Browser Run is
-// Cloudflare's headless-browser product (REST API + Workers bindings). This route
-// proxies three quick actions (screenshot / markdown / content) so the SPA can use
-// them without ever holding a Cloudflare token in the browser:
-//
-//   POST /v1/browser-run { action, url }  →  { data: base64|text, content_type }
-//
-// Auth: the caller's Firebase ID token (same as every other /v1 route). Upstream
-// auth uses the BROWSER_RUN_API_TOKEN Worker secret — a dedicated Cloudflare API
-// token with "Browser Run - Edit" permission. Cost control: every call is charged
-// against the caller's daily token quota (flat BROWSER_RUN_COST_TOKENS) and the
-// URL must be http(s). The account id comes from the CF_ACCOUNT_ID var.
-//
-// Live-verified REST shape on 2026-12-06:
-//   https://api.cloudflare.com/client/v4/accounts/{account_id}/browser-run/{action}
-//   Authorization: Bearer <API token>   body: {"url": "..."}
-// Non-2xx upstream answers are passed back as honest provider errors (type
-// provider_error family) — never misread as auth failures.
-
 export type BrowserRunAction = 'screenshot' | 'markdown' | 'content';
 
 const ALLOWED_ACTIONS: readonly BrowserRunAction[] = ['screenshot', 'markdown', 'content'];
@@ -43,10 +22,6 @@ export interface BrowserRunResult {
   contentType: string;
 }
 
-/**
- * Call the Browser Run REST API. Returns the raw payload; HTTP failures are
- * converted into an honest Error carrying the upstream status + excerpt.
- */
 export const runBrowserAction = async (
   options: BrowserRunOptions,
   action: BrowserRunAction,

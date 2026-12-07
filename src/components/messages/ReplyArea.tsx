@@ -24,17 +24,6 @@ import { getActiveModelEffort } from '../../services/providers/store.js'
 import { regenerateImage, useImageRegen, useChatStore } from '../../services/chat/store/index.js'
 import styles from './ReplyArea.module.css'
 
-/**
- * ReplyArea（v1.7.0 · 实时执行状态行）:
- * - 首帧骨架：SquaresLoader + ShineText（用户指定的 btn-shine 扫光，1:1 关键帧）
- *   —— 标题不再是静态「Thinking」，而是真实引擎相位（Working through your
- *   question · High），配合慢数据诚实提示；
- * - 唯一 AgentFlow：思考与工作步骤按真实顺序混排（ChainOfThought 头部）——
- *   流头标题接入 useAgentLiveStatus（相位机 + 步骤推导单一真源），运行标题
- *   全部走 shine 扫光；轮间间隙不再塌缩成「已完成」（deriveFlowLive 根修）；
- * - 思考/旁白文字行与工作行同列同语言，思考与旁白也走逐字平滑流（v1.7.0）；
- * - 智能体会话的分界线自带 Claude 式六辐星芒。
- */
 export const ReplyArea = memo(function ReplyArea({
   message,
   view,
@@ -93,7 +82,7 @@ export const ReplyArea = memo(function ReplyArea({
   return (
     <InteractiveProvider sessionId={sessionId} messageId={message.id}>
       <div className={styles.area}>
-        {/* ---------- v1.21.0 نشاط موحّد بعقد أحداث حقيقي ---------- */}
+        {}
         <GemoActivityTimeline
           steps={view.steps}
           streaming={streaming}
@@ -112,9 +101,8 @@ export const ReplyArea = memo(function ReplyArea({
             />
           )}
         />
-        {/* v1.5.0：为什么思考已并入流头副标题（思考中才显示，完成即消失） */}
-        {/* v1.0.6 根治 + v1.5.0 星芒合体：流收尾处一道安静的发丝线（智能体会话
-            带六辐星芒标记），之后才是模型正文 —— 「它在想/在做」与「它说」一眼分清 */}
+        {}
+        {}
         {hasResponse ? (
           <div className={styles.dividerRow}>
             {sessionMode === 'agent' ? <AnswerStar active={streaming} /> : null}
@@ -126,8 +114,6 @@ export const ReplyArea = memo(function ReplyArea({
   )
 })
 
-/** Claude 风格回答标记（智能体会话）：六辐细线星芒，生成中缓慢旋转，完成后定格。
- *  v1.5.0 自 AssistantMessage 移入分界线行 —— 与发丝线同排，不再浮空。 */
 const AnswerStar = ({ active }: { active: boolean }) => (
   <span className={clsx(styles.answerStar, active && styles.answerStarLive)} aria-hidden>
     <svg viewBox="0 0 20 20">
@@ -142,9 +128,6 @@ const AnswerStar = ({ active }: { active: boolean }) => (
   </span>
 )
 
-/**
- * 插件授权请求卡片：模型调用了未连接服务的工具 —— 如实展示「连接 {App}」，绝不假装成功（v9.0）
- */
 const PluginAuthCard = ({ app, tool }: { app: string; tool: string }) => {
   const t = useTranslate()
   const connectionApp = app as ConnectionApp
@@ -166,11 +149,6 @@ const PluginAuthCard = ({ app, tool }: { app: string; tool: string }) => {
   )
 }
 
-/**
- * StepItem — v1.18.0: مُمرِّر فقط. كل أسطر النشاط (تفكير/أدوات/مراحل/بحث/خطط)
- * يملكها AgentLiveActivity بلا صناديق؛ ما تبقى هنا بطاقات الانتظار الحقيقية
- * (خطة مسوّدة تحتاج موافقة، تفويض إضافة خدمة) والصور المكتملة.
- */
 const StepItem = ({
   step,
   message,
@@ -195,29 +173,6 @@ const StepItem = ({
   }
 }
 
-/**
- * 图片生成卡（v1.45.0 · ChatGPT Images 全套体验从根重建 · 用户规格 1-14）：
- * ① 独立消息内的大占位画布（queued → generating 两态，无假进度、无打字指示器）；
- * ② 画布内：慢漂移彩色光晕（Blur）+ 对角 Shimmer 扫光 + «Creating image ·
- *    May take a moment» + 三粒错峰呼吸点；
- * ③ 完成态：Fade-in 揭示（透明度 + 轻缩放 + blur 6→0）+ 操作行
- *    （查看 / 保存 / 再生成 / 复制链接，lucide 图标）；
- * ④ 失败 / 取消态：安静失败卡 + Try again（同一 prompt 原位重跑，不换服务商）；
- * ⑤ 会话持久化：块随会话 JSON 落库，重开对话完整恢复（规格 11）。
- * 状态推导（零新增字段，全从块形状读出）：
- *   queued = 无 url 且无 startedAt 且不在再生成；generating = 无 url 其余情况；
- *   completed = 有 url；failed = failed 标记或 message.error；cancelled = stopped。
- */
-/**
- * 图片生成卡（v1.47.0 · Meta AI 式完成态 · 用户命令 «تزيلهم… لما اضغط عليها تضهر
- * تيقونه تحميل فقط و اقتراحات ميزات ديناميكي مثل meta ai»）：
- * - 完成态：图片本身可点击 → 全屏查看器（Lightbox）：右上 **仅下载图标**（用户
- *   命令：View/Download/Regenerate/Copy-link 操作行整体移除），底部一排
- *   **动态编辑建议 chips**（按 prompt 内容推断主体：人物/动物 → 特写/换背景，
- *   logo/图标 → 扁平化/单色版，风景 → 黄金时刻；人人可得 → 高清/电影光/鲜艳色）；
- *   chip 点击 = 同一管线原位重跑（regenerateImage + 追加编辑指令，同服务商不换家）；
- * - queued → generating 两态画布、失败/取消 Try-again（v1.45 全部保留）。
- */
 const IMAGE_SUGGESTION_RULES: {
   test: RegExp
   suggestions: { id: string; instruction: string }[]
@@ -256,7 +211,6 @@ const IMAGE_SUGGESTION_RULES: {
   },
 ]
 
-/** 人人可得的通用增强（追加在主题建议之后，凑满一排） */
 const UNIVERSAL_SUGGESTIONS: { id: string; instruction: string }[] = [
   { id: 'hd', instruction: 'enhance resolution and overall detail, ultra-sharp, high definition' },
   { id: 'cinematic', instruction: 'cinematic lighting, dramatic soft shadows, film-like color grading' },
@@ -264,7 +218,6 @@ const UNIVERSAL_SUGGESTIONS: { id: string; instruction: string }[] = [
   { id: 'square', instruction: 'recompose as a perfectly centered square 1:1 composition' },
 ]
 
-/** 按 prompt 内容推断 4 条动态建议（主题 1-3 条 + 通用补足，确定性输出） */
 const imageEditSuggestions = (prompt: string): { id: string; instruction: string }[] => {
   const picked: { id: string; instruction: string }[] = []
   for (const rule of IMAGE_SUGGESTION_RULES) {
@@ -290,7 +243,6 @@ const imageEditSuggestions = (prompt: string): { id: string; instruction: string
   return picked.slice(0, 4)
 }
 
-/** 全屏查看器：暗色幕布 + 大图 + 仅下载图标 + 动态编辑建议 chips */
 const ImageViewer = ({
   url,
   prompt,
@@ -335,7 +287,7 @@ const ImageViewer = ({
           tooltip={t('close')}
           onClick={onClose}
         />
-        {/* 用户命令：点击图片 → 只出现下载图标（无 View/Regenerate/Copy 行） */}
+        {}
         <IconButton
           icon={<Download size={16} strokeWidth={1.8} />}
           tooltip={t('imageDownloadAction')}
@@ -418,7 +370,7 @@ const ImageCard = ({
             <Maximize2 size={15} strokeWidth={1.8} />
           </span>
         </button>
-        {/* v1.47.0：应用建议中的柔和进度条（不喧哗，motion-off 全停） */}
+        {}
         {regenerating ? (
           <span className={styles.imageEditPending} aria-live="polite">
             <span className={styles.imageEditPendingBar} />
@@ -465,10 +417,10 @@ const ImageCard = ({
   return (
     <figure className={styles.imageCard} aria-live="polite">
       <div className={styles.imageCanvas}>
-        {/* 慢漂移彩色光晕（Blur 底）—— 两团品牌色柔光，无玻璃盒、无文字框 */}
+        {}
         <span className={clsx(styles.imageGlow, styles.imageGlowA)} aria-hidden />
         <span className={clsx(styles.imageGlow, styles.imageGlowB)} aria-hidden />
-        {/* 对角 Shimmer 扫光 */}
+        {}
         <span className={styles.imageShimmer} aria-hidden />
         <span className={styles.imagePendingBody}>
           <span className={styles.imagePendingTitle}>
@@ -477,7 +429,7 @@ const ImageCard = ({
           <span className={styles.imagePendingHint}>
             {queued ? t('imageQueuedHint') : t('imageCreatingHint')}
           </span>
-          {/* 三粒错峰呼吸点（优雅、不喧哗；motion-off 全停） */}
+          {}
           <span className={styles.imageDots} aria-hidden>
             {[0, 1, 2].map((index) => (
               <span

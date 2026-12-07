@@ -13,18 +13,8 @@ import { siteNameFromUrl } from '../../utils/siteName.js'
 import type { Source } from '../../services/chat/view.js'
 import styles from './SearchPanel.module.css'
 
-/**
- * Search Panel（v1.46.0 · Qwen Web UI search 同款侧滑滑轨 —— 用户命令
- * «لما يبحث يصير نفس فكرة preview لكن يظهر سلايدر جانبي نفس فكرة Qwen»）：
- * - 顶部：来源计数徽标 + 左右翻页箭头（桌面）；
- * - 滑轨：来源「网页卡」横向 scroll-snap（触屏直滑，桌面箭头/滚轮），每张卡
- *   favicon + 站点名 + 标题 + 摘要 + 打开按钮 —— Qwen search 卡片同构；
- * - 下方保留完整来源列表（SourceCard）—— 详情不丢，滑轨是入口。
- */
-
 const PAGE_LABELS = (url: string): string => siteNameFromUrl(url)
 
-/** 滑轨单卡：站点身份行 + 标题 + 摘要 + 打开整页（Qwen search 卡片同构） */
 const SliderCard = ({ source }: { source: Source }) => {
   const t = useTranslate()
   const icon = source.siteIcon

@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.0 E2E（Playwright · production dist + mock provider）:
- * بوابة المتصفح للمرحلة النهائية — كل السيناريوهات على التطبيق الحقيقي (dist):
- *  I  Identity：记忆库注入身份事实 → «من أنا؟» 真实检索管线（v1.17 回归闸）。
- *  L  Leak guard：机制话语被确定性筛查剥除（v1.17 回归闸）。
- *  P  Perf：300 条消息会话窗口挂载 ≤65 + 触顶扩窗（v1.17 回归闸）。
- *  D  IDB Switch（v1.18.0 جديد）：v11→12 ترقية حقيقية مع بقاء الجلسات، هجرة
- *     البنك القديم localStorage→IndexedDB، مسار التراجع سليم، سلامة بعد جولة.
- *  B  Bus Live（v1.18.0 جديد）：التوصيل الحي عبر window.__gemoBus — حدث route
- *     بقراره الحقيقي + حدث task phase:'done' بمعرّف الجلسة + لا أحداث زائفة.
- *  H  全程零 page error。
- * Run: npm run build && node scripts/e2e-v1180.mjs
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -51,7 +38,6 @@ const sendSSE = async (res, deltas, initialDelay = 150) => {
   res.end()
 }
 
-// ---------- mock provider：按请求内容确定性回放 ----------
 const mockApp = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
   if (req.url === '/v1/models') {
@@ -68,7 +54,6 @@ const mockApp = http.createServer((req, res) => {
       const systemText = messages.filter((m) => m.role === 'system').map((m) => m.content ?? '').join('\n')
       const lastUser = [...messages].reverse().find((m) => m.role === 'user')
       const userText = typeof lastUser?.content === 'string' ? lastUser.content : ''
-      // I：身份问题必须携带注入的记忆事实
       if (userText.includes('من أنا')) {
         const factLine = systemText.split('\n').find((line) => line.includes('أنت مالك Imantic Research'))
         if (factLine) {
@@ -76,7 +61,6 @@ const mockApp = http.createServer((req, res) => {
         }
         return sendSSE(res, [{ role: 'assistant', content: '' }, { content: 'I do not have that information.' }])
       }
-      // L：故意带机制话语的回复 → 客户端筛查必须剥除
       if (userText.includes('LEAKTEST')) {
         return sendSSE(res, [
           { role: 'assistant', content: '' },
@@ -92,7 +76,6 @@ const mockApp = http.createServer((req, res) => {
   res.end()
 })
 
-// ---------- 静态服务（dist） ----------
 const staticApp = http.createServer((req, res) => {
   const urlPath = (req.url ?? '/').split('?')[0]
   let filePath = resolve(distDir, `.${urlPath}`)
@@ -112,7 +95,6 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
 const pageErrors = []
 page.on('pageerror', (error) => pageErrors.push(String(error)))
 
-// ---------- seed：provider + 记忆库（legacy localStorage） ----------
 await page.goto(APP, { waitUntil: 'domcontentloaded' })
 await page.evaluate((port) => {
   const mockModels = [{
@@ -127,15 +109,12 @@ await page.evaluate((port) => {
   localStorage.setItem('chat-demo:active-provider', 'p1')
   localStorage.setItem('chat-demo:locale', 'en')
   localStorage.setItem('chat-demo:alpha-welcome-1', 'seen')
-  // v1.17 格式的 legacy 记忆库（IdbAdapter 迁移语料）
   localStorage.setItem('gemocode:memory-bank', JSON.stringify([
     { id: 'mem_seed_identity', content: 'أنت مالك Imantic Research ومطور منتج Gemo', category: 'preference', layer: 'procedural', createdAt: Date.now(), lastUsedAt: Date.now(), useCount: 0, baseScore: 0.9, source: 'user', pinned: true },
   ]))
   localStorage.setItem('gemocode:agent-engine', JSON.stringify({ memoryEnabled: true, traceDisplay: 'full' }))
 }, MOCK_PORT)
 
-// 300 条消息的会话直写 IndexedDB（真实 db.ts schema，version 11 ——
-// 若应用先开了 v12 则 VersionError，直接用当前版本写入；升级路径在 D 里验证）
 await page.evaluate(async () => {
   const now = Date.now()
   const messages = []
@@ -168,9 +147,8 @@ await page.evaluate(async () => {
       tx.oncomplete = () => resolveDb()
       tx.onerror = () => reject(tx.error)
     }
-  }).catch(() => { /* 应用已开 v12 —— 会话在 D 场景后用当前版本补写 */ })
+  }).catch(() => { })
 })
-// 若 v11 直写被拒（应用先开了 v12），用当前版本补写会话
 await page.evaluate(async () => {
   const exists = await new Promise((resolveDb) => {
     const open = indexedDB.open('chat-demo')
@@ -201,7 +179,6 @@ await page.evaluate(async () => {
 await page.reload({ waitUntil: 'domcontentloaded' })
 await page.waitForTimeout(3000)
 
-// ---------- D. IDB Switch（v1.18.0：IdbAdapter أساسًا） ----------
 {
   const d = await page.evaluate(async () => {
     const dbs = await indexedDB.databases?.()
@@ -242,7 +219,6 @@ await page.waitForTimeout(3000)
   ok(Array.isArray(legacyParsed) && legacyParsed.some((e) => e.id === 'mem_seed_identity'), 'D6 مسار التراجع سليم — legacy localStorage باقي مقروءًا')
 }
 
-// ---------- B. Bus Live（v1.18.0：التوصيل الحي — النقاط الخمس） ----------
 {
   const hasBus = await page.evaluate(() => typeof window.__gemoBus?.snapshot === 'function')
   ok(hasBus, 'B1 ناقل الإدراك متاح للفحص الحي (window.__gemoBus)')
@@ -268,7 +244,6 @@ await page.waitForTimeout(3000)
   await page.screenshot({ path: resolve(OUT, 'bus-live.png'), fullPage: false })
 }
 
-// ---------- I. Identity（真实检索管线 — v1.17 回归闸） ----------
 {
   const composer = page.locator('textarea, [contenteditable="true"]').first()
   await composer.fill('من أنا؟')
@@ -282,7 +257,6 @@ await page.waitForTimeout(3000)
   console.log(`[perf] identity turn: first-fact visible in ${firstMs} ms (mock, in-process)`)
 }
 
-// ---------- L. Leak guard（筛查通道真实生效 — v1.17 回归闸） ----------
 {
   const composer = page.locator('textarea, [contenteditable="true"]').first()
   await composer.fill('LEAKTEST please')
@@ -295,7 +269,6 @@ await page.waitForTimeout(3000)
   await page.screenshot({ path: resolve(OUT, 'leak-guard.png'), fullPage: false })
 }
 
-// ---------- D2. 写穿透（جولة حقيقية → بنك idb يبقى متسقًا ومقروءًا） ----------
 {
   const post = await page.evaluate(async () => {
     const open = indexedDB.open('chat-demo')
@@ -315,7 +288,6 @@ await page.waitForTimeout(3000)
   ok(post && Array.isArray(post.entries) && post.entries.some((e) => e.id === 'mem_seed_identity'), 'D7 بنك idb متسق ومقروء بعد الجولات (الكتابة عبرية سليمة)')
 }
 
-// ---------- P. Perf（300 条会话窗口挂载 + 扩窗 — v1.17 回归闸） ----------
 {
   const openT0 = Date.now()
   const sessionItem = page.getByText('PERF-300', { exact: true }).first()

@@ -1,9 +1,3 @@
-/**
- * Fallback Selection（纯函数，可 Node 测试）。
- *
- * 基于真实能力而非 provider kind 过滤候选。
- */
-
 export type FallbackRequirements = {
   needsStreaming?: boolean
   needsToolCalls?: boolean
@@ -20,7 +14,6 @@ export type FallbackCandidate = {
   baseUrl: string
   apiKey: string
   defaultModel: string | null
-  /** 能力（可选） */
   capabilities?: {
     streaming?: boolean
     toolCalls?: boolean
@@ -29,9 +22,7 @@ export type FallbackCandidate = {
     reasoning?: boolean
     contextWindow?: number | null
   }
-  /** 健康状态 */
   health?: 'healthy' | 'degraded' | 'cooldown' | 'invalid-credentials'
-  /** 冷却到期时间（epoch ms） */
   cooldownUntil?: number
 }
 
@@ -115,7 +106,6 @@ export const selectFallback = (
   return { selected: pool[0], reason: 'selected', considered, excluded }
 }
 
-/** 防止 fallback 循环：记录已尝试的 provider id */
 export class FallbackLoopGuard {
   private tried = new Set<string>()
   constructor(private readonly maxAttempts: number = 5) {}

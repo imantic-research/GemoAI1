@@ -1,77 +1,41 @@
 import { create } from 'zustand'
 import { repairModelJson } from '../agent/jsonRepair.js'
 
-/**
- * Interactive Response Engine（v1.0.8）
- *
- * Gemo 不只「说」，还让用户用原生 UI 做决策：模型在需要用户选择时输出一个
- * ```gemo-interactive 围栏 JSON，聊天流按本模块校验后交给
- * InteractiveCards 组件渲染成可点选卡片（选择 / 对比 / 特性勾选 / 方向 /
- * 技术路线 / 文件格式 / 模型推荐 / 权限确认 / 计划批准 / 视觉预览）。
- *
- * 设计约束（用户拍板）：
- * - 不把每个回答变成问卷：请求明确就直接执行；只在真有分叉时出卡；
- * - Inline Interactive UI：卡片长在对话里，不是弹窗；
- * - Persistent Selection：会话内导航不丢选择（按消息 id 持久）；
- * - One-Tap Send / Edit Before Send：选择 + 备注一次性发出，发送前可改；
- * - Natural Language Override：自由文本备注可随选择一起发；
- * - Smart Card Dismissal：已作答 / 已被后续消息超越 → 折叠为一行摘要。
- *
- * 传输格式（任何聊天模型都能产生，零 schema 依赖）：
- * ```gemo-interactive
- * {"kind":"choice","question":"…","options":[{"id":"a","title":"…"}]}
- * ```
- */
-
-/** 卡片种类（渲染统一，语义供标题徽标与辅助文案使用） */
 export type InteractiveKind =
-  | 'choice' // Choice Cards：一般选择
-  | 'comparison' // Comparison Cards：方案对比
-  | 'feature' // Feature Selection：特性勾选（multi 默认 true）
-  | 'design' // Design Direction Cards：设计方向
-  | 'technical' // Technical Approach Cards：技术路线
-  | 'format' // File Format Selector：文件格式
-  | 'model' // Model Recommendation Cards：模型推荐
-  | 'permission' // Permission Approval Cards：权限确认
-  | 'plan' // Plan Approval：计划批准
-  | 'preview' // Visual Preview Choices：视觉预览选择
-  | 'clarify' // v1.48.0 Clarification Form：问卷卡（无选项，questions 数组）——
+  | 'choice'
+  | 'comparison'
+  | 'feature'
+  | 'design'
+  | 'technical'
+  | 'format'
+  | 'model'
+  | 'permission'
+  | 'plan'
+  | 'preview'
+  | 'clarify'
 
 export const INTERACTIVE_FENCE = 'gemo-interactive'
 
 export type InteractiveOption = {
   id: string
   title: string
-  /** 一句话说明该项（Contextual Explanation：解释选项差异） */
   description?: string
-  /** 造型标（字母 / 表情 / 短词），缺省按序号生成 */
   icon?: string
-  /** 模型推荐的选项（Recommended Choice：至多一个） */
   recommended?: boolean
 }
 
 export type InteractiveSpec = {
   kind: InteractiveKind
-  /** 问题本身（跟随用户语言） */
   question: string
-  /** 可选的补充说明 */
   description?: string
   options: InteractiveOption[]
-  /** v1.48.0 问卷模式（Clarification Form）：2–6 个开放式问题，每题一个输入框、
-   *  一次发送 —— 模型需要多项上下文（如做 deck 前问主题/页数/受众/风格）时，
-   *  用它替代纯文本提问列表。有 questions 时 options 必须为空。 */
   questions?: string[]
-  /** 允许多选（Feature Selection / 文件格式等）；默认单选 */
   multi?: boolean
-  /** 允许自由文本备注（默认 true —— Natural Language Override） */
   allowCustom?: boolean
-  /** 展示「交给 Gemo 决定」（Skip Clarification；敏感操作卡片恒为 false） */
   skippable?: boolean
-  /** 发送按钮文案的提示动词（如 Execute / Approve / Send）；缺省用通用文案 */
   actionLabel?: string
 }
 
-/** 问卷卡判定（渲染层据此切换渲染模式） */
 export const isQuestionnaireSpec = (spec: InteractiveSpec): boolean =>
   Array.isArray(spec.questions) && spec.questions.length > 0
 
@@ -81,7 +45,6 @@ const KINDS: readonly InteractiveKind[] = [
 
 const MAX_OPTIONS = 6
 const MAX_TEXT = 240
-/** v1.48.0 问卷卡上限：最多 6 个开放式问题 */
 const MAX_QUESTIONS = 6
 
 const asText = (value: unknown, max = MAX_TEXT): string =>
@@ -107,21 +70,6 @@ const parseOption = (value: unknown, index: number): InteractiveOption | null =>
   return option
 }
 
-/**
- * 严格校验并归一化一个交互块：
- * - kind 必须已知；question 非空；options 2–6 个且去重 id；
- * - recommended 至多保留第一个；permission / plan 恒为单选、不可跳过；
- * - feature 默认 multi；其余默认单选。
- * 任何结构问题 → null（渲染层回退为普通代码块，绝不渲染坏卡）。
- */
-/**
- * v1.58.0（لقطة الإنتاج «مايخرجش Question UI بل مخرجات JSON» — جذر التسامح）:
- * النموذج يُخرج JSON البطاقة معطوبًا أحيانًا (فواصل زائدة / اقتباسات غير مرقأة
- * داخل النصوص العربية) — parse الفوري كان يفشل → الرد يرتد كود-بلوك خامًا.
- * الآن: JSON.parse → repairModelJson (نفس تسامح المحلّل النصي) قبل الحكم.
- * أيضًا أنواع شائعة مقبولة: kind غير معروف يُطبَّع (question/clarify→clarify،
- * options→choice، multi-select→feature) حتى لا تموت بطاقة سليمة البنية.
- */
 export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   let value: unknown
   try {
@@ -201,15 +149,10 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   }
 }
 
-
 export type InteractiveCardState = {
-  /** 已选选项 id（multi 时可多个） */
   selected: string[]
-  /** 自由文本备注 */
   custom: string
-  /** v1.48.0 问卷卡各题答案（与 questions 等长对齐；未答为空字符串） */
   answers: string[]
-  /** 已发送：卡片折叠为一行摘要，不再可交互 */
   done: boolean
 }
 
@@ -304,7 +247,6 @@ export const setCardSelection = (key: string, selected: string[]) =>
 export const setCardCustomText = (key: string, custom: string) =>
   updateCard(key, (state) => ({ ...state, custom: custom.slice(0, 600), done: false }))
 
-/** v1.48.0 问卷卡：按题保存答案（与 spec.questions 对齐，未答 = ''） */
 export const setCardAnswers = (key: string, answers: string[]) =>
   updateCard(key, (state) => ({
     ...state,
@@ -318,8 +260,6 @@ export const markCardDone = (key: string, selected: string[], custom: string, an
 export const getCardState = (key: string): InteractiveCardState =>
   useInteractiveState.getState().cards[key] ?? { selected: [], custom: '', answers: [], done: false }
 
-/** v1.1.0：会话删除时同步丢弃其交互卡状态（此前永久堆积在 localStorage ——
- *  卡片 key 无会话关联，删会话后成为孤儿数据）。 */
 export const forgetInteractiveCardsForMessages = (messageIds: string[]) => {
   if (messageIds.length === 0) {
     return
@@ -336,11 +276,6 @@ export const forgetInteractiveCardsForMessages = (messageIds: string[]) => {
   })
 }
 
-/**
- * 组织成发送给模型的自然语言回复（Answer Continuation：正常用户消息，
- * 同会话上下文延续，模型不会重复问题）。
- * 结构标记 ▸ 让模型一眼识别这是对上一张卡片的作答。
- */
 export const composeInteractiveReply = (
   spec: InteractiveSpec,
   selectedIds: string[],
@@ -350,7 +285,7 @@ export const composeInteractiveReply = (
   const chosen = spec.options.filter((option) => selectedIds.includes(option.id))
   const lines: string[] = []
   if (skipped) {
-    lines.push('▸ ✔') // 「交给 Gemo 决定」的最短结构标记
+    lines.push('▸ ✔')
   } else if (chosen.length > 0) {
     const titles = chosen.map((option) => `“${option.title}”`)
     lines.push(spec.multi ? `▸ ${titles.join(' · ')}` : `▸ ${titles[0] ?? ''}`)
@@ -365,12 +300,6 @@ export const composeInteractiveReply = (
   return lines.join('\n')
 }
 
-/**
- * v1.48.0 问卷卡回复组装（Clarification Form 回传）：
- * `▸` 结构标记 + 按题编号的答案 —— 模型在 Answer Continuation 里一眼对上
- * 自己发出的 questions 顺序，不重问、不总结。
- * 跳过的题目以 «—» 占位，保证编号对齐。
- */
 export const composeQuestionnaireReply = (
   questions: string[],
   answers: string[],

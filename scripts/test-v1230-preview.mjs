@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.23.0 — بوابة محرك المعاينة الحقيقي (unit):
- * - resolveProjectRef: مسارات نسبية/مطلقة/استعلام/اختراق جذر؛
- * - extractModuleSpecifiers: كل أشكال الاستيراد؛
- * - bundleModuleGraph: حزمة تنفَذ فعليًا في Node (named/default/namespace/
- *   side-effect/dynamic/re-export/دورات) بقيم مُتحقَّق منها؛
- * - assembleProjectDocument: اختيار الدخول + تضمين CSS + الحزمة + تشخيص المفقود؛
- * - previewMime + runBenchmarks (بوابة الانحدار) + ثوابت releaseMetrics.
- * 运行：node scripts/test-v1230-preview.mjs
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'

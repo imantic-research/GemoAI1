@@ -14,18 +14,6 @@ import { openLiveProject } from '../../services/preview/webProjectState.js'
 import { listWorkspaceTree, readWorkspaceEntry } from '../../services/agent/workspaceFsTools.js'
 import styles from './ProjectFiles.module.css'
 
-/**
- * 项目文件卡（v9.7.0 · 用户规格）：
- * - v9.7.0：组标题不再显示计数（「1 file / 2 files」已删除，用户指定），
- *   只保留整组一个 ZIP 图标按钮（Hover 显底，右对齐）；
- * - 每文件一行：42px 图标盒 + 文件名（中等字重）+「类型 · 大小」小字灰色；
- * - 每行 Preview / Download 两个图标按钮，Hover 显底 —— Preview 打开真实内容
- *   预览（代码高亮 / Markdown / HTML sandbox 渲染 / SVG 图片渲染），不再只限 HTML/SVG；
- * - 删除：Sent you / Checked (structure) / 逐文件 ZIP 文案 / 彩色扩展名徽章 /
- *   大号文件名 / 验证与状态信息 —— 交付卡不抢正文。
- * Self-Check 仍在发送侧静默运行（store.ts），结果不再占用交付卡空间。
- */
-
 const FileRow = ({ file, index, sessionId }: { file: DeliveryFile; index: number; sessionId?: string }) => {
   const t = useTranslate()
   const dot = file.name.lastIndexOf('.')
@@ -51,15 +39,8 @@ const FileRow = ({ file, index, sessionId }: { file: DeliveryFile; index: number
           {ext.toUpperCase()} · {formatBytes(file.bytes)}
         </span>
       </span>
-      {/* v9.7.4 · 用户指令「恢复原版打开方式」：HTML/SVG 的眼睛回到原版 Canvas 画布
-          （allow-scripts 沙盒 —— 页面真正运行，Preview/Edit/Code + 版本链 + Diff + AI 修订）；
-          其余类型走 File Preview 弹窗（真实内容查看）。
-          v1.22.0 根修（用户投诉 #2/#6）：打开前先读工作区的当前内容 —— 若该文件
-          在本会话工作区里被后续编辑过（apply_patch / edit_file / write_file），
-          画布/预览显示磁盘上的最新版，而不是这条历史消息交付时刻的旧快照
-          （「点开预览还是旧内容」的直接来源）。工作区读不到时回落交付内容。 */}
-      {/* v1.54.0（参考图）：Open 是卡片的主动作 —— 常显、文字按钮；
-          打开逻辑逐字保留（先读工作区最新内容，再回落交付快照）。 */}
+      {}
+      {}
       <button
         type="button"
         className={styles.openButton}
@@ -76,7 +57,6 @@ const FileRow = ({ file, index, sessionId }: { file: DeliveryFile; index: number
                 }
               }
             } catch {
-              /* 工作区不可用 —— 用交付内容 */
             }
             void openFileView({
               name: file.name,
@@ -113,7 +93,6 @@ export const ProjectFiles = memo(function ProjectFiles({
 }: {
   files: DeliveryFile[]
   projectName: string
-  /** v9.7.2：实时项目从真实工作区（OPFS）聚合全会话文件 —— 消息组只是展示单位 */
   sessionId?: string
 }) {
   const t = useTranslate()
@@ -186,7 +165,7 @@ export const ProjectFiles = memo(function ProjectFiles({
   return (
     <div className={styles.card}>
       <div className={styles.head}>
-        {/* v1.0.3：会话级 Files 面板入口（全部文件的实时追踪 —— 含后续修改/删除） */}
+        {}
         {sessionId ? (
           <Tooltip content={t('filesPanelViewAll')}>
             <button
@@ -215,7 +194,7 @@ export const ProjectFiles = memo(function ProjectFiles({
             </button>
           </Tooltip>
         ) : null}
-        {/* v9.7.0：计数文案（1 file / N files）已按用户要求移除 —— 只留整组 ZIP 一个动作 */}
+        {}
         <Tooltip content={t('deliveryDownloadZip')}>
           <button
             type="button"

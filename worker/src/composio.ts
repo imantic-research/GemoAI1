@@ -1,11 +1,3 @@
-// Gemo Worker — Composio v3/v3.1 client (server-side only).
-//
-// Mirrors the current @composio/core SDK behaviour over the REST API it wraps
-// (sessions API, toolkits, auth configs, connected accounts, tool execution).
-// Every call below runs inside the Worker with COMPOSIO_API_KEY; nothing here
-// is ever exposed to the frontend. Each Composio user is keyed by the Firebase
-// UID, so connections are strictly per-user and never shared.
-
 const BASE = 'https://backend.composio.dev';
 const V31 = `${BASE}/api/v3.1`;
 const V3 = `${BASE}/api/v3`;
@@ -55,11 +47,6 @@ const readJson = async <T>(response: Response): Promise<T> => {
   return payload as T;
 };
 
-// ---------------------------------------------------------------------------
-// In-memory caches (per isolate). Short TTLs keep dashboards live while
-// avoiding a Composio round-trip on every keystroke.
-// ---------------------------------------------------------------------------
-
 interface ToolkitRecord {
   slug: string;
   name: string;
@@ -91,10 +78,6 @@ export const invalidateCaches = (): void => {
   authConfigCache = null;
 };
 
-// ---------------------------------------------------------------------------
-// Toolkits catalog
-// ---------------------------------------------------------------------------
-
 export const listToolkits = async (apiKey: string): Promise<ToolkitRecord[]> => {
   if (toolkitCache && Date.now() - toolkitCache.at < TOOLKIT_TTL_MS) return toolkitCache.items;
   const items: ToolkitRecord[] = [];
@@ -123,8 +106,6 @@ export const listToolkits = async (apiKey: string): Promise<ToolkitRecord[]> => 
     }
     cursor = payload.next_cursor || undefined;
   }
-  // v1.29.0：目录只展示真正可完成连接的工具集 —— NO_AUTH 工具集在当前
-  // Composio API 下无法通过托管流程连接（隐式配置不可用），继续隐藏。
   const usable = items.filter((item) => item.slug && item.toolsCount > 0 && !item.noAuth);
   toolkitCache = { items: usable, at: Date.now() };
   return usable;
@@ -171,10 +152,6 @@ export const searchToolkits = async (apiKey: string, search: string): Promise<To
   );
 };
 
-// ---------------------------------------------------------------------------
-// Auth configs — resolve or auto-create a Composio-managed config per toolkit
-// ---------------------------------------------------------------------------
-
 const listAuthConfigs = async (apiKey: string): Promise<AuthConfigRecord[]> => {
   if (authConfigCache && Date.now() - authConfigCache.at < AUTH_CONFIG_TTL_MS) return authConfigCache.items;
   const items: AuthConfigRecord[] = [];
@@ -208,8 +185,6 @@ export const resolveAuthConfig = async (apiKey: string, slug: string): Promise<A
   if (managed) return managed;
   if (matches.length > 0) return matches[0];
 
-  // v1.29.0：auto-create the right scheme — NO_AUTH toolkits get a NO_AUTH
-  // config (instant connect); everything else gets Composio-managed OAuth2.
   const toolkits = await listToolkits(apiKey);
   const scheme = toolkits.find((toolkit) => toolkit.slug === slug)?.authSchemes.includes('NO_AUTH')
     ? 'NO_AUTH'
@@ -237,10 +212,6 @@ export const resolveAuthConfig = async (apiKey: string, slug: string): Promise<A
   authConfigCache = null; // force refresh next call
   return record;
 };
-
-// ---------------------------------------------------------------------------
-// Connected accounts (per Firebase UID)
-// ---------------------------------------------------------------------------
 
 export type ConnectionStatus = 'connected' | 'pending' | 'expired' | 'error';
 
@@ -278,10 +249,6 @@ export const listConnections = async (apiKey: string, uid: string): Promise<Conn
       await request(apiKey, `${V31}/connected_accounts?${query.toString()}`),
     );
     for (const raw of payload.items ?? []) {
-      // The upstream list endpoint does not reliably honour user filters, so
-      // isolation is enforced HERE: an account is returned only when its own
-      // user_id equals the authenticated Firebase UID. Cross-user access is
-      // impossible through this path.
       const owner = String(raw.user_id ?? '');
       if (owner !== uid) continue;
       const toolkit = (raw.toolkit ?? {}) as { slug?: string };
@@ -291,8 +258,6 @@ export const listConnections = async (apiKey: string, uid: string): Promise<Conn
         slug: String(toolkit.slug ?? ''),
         status: mapStatus(String(raw.status ?? 'FAILED')),
         authScheme: String(authConfig.auth_scheme ?? 'OAUTH2'),
-        // v1.32.0: diagnostics only — the auth config behind this connection
-        // (never a token; ids are truncated at the debug endpoint).
         authConfigId: authConfig.id ? String(authConfig.id) : undefined,
         createdAt: raw.created_at ? String(raw.created_at) : null,
       });
@@ -313,10 +278,6 @@ export const createConnectLink = async (
   slug: string,
   uid: string,
 ): Promise<ConnectLink> => {
-  // v1.29.0：NO_AUTH 工具集不需要（也不允许）创建 auth config —— 直接为该
-  // 用户创建连接账户，Composio 会即时返回 ACTIVE（无跳转、无登录）。
-  // v1.29.0：NO_AUTH 工具集 —— 查找（或让 Composio 惰性生成）隐式 NO_AUTH 配置，
-  // 命中即用标准 auth_config_id 直接创建连接账户（即时 ACTIVE，无跳转）。
   const toolkits0 = await listToolkits(apiKey);
   if (toolkits0.find((toolkit) => toolkit.slug === slug)?.noAuth === true) {
     try {
@@ -373,12 +334,6 @@ export const createConnectLink = async (
   };
 };
 
-/**
- * v1.32.0 — safe connection diagnostics (user-requested). Returns NON-sensitive
- * identifiers only: the Firebase UID appears as a SHA-256 prefix, connection /
- * auth-config ids are truncated, statuses are exact. Never includes OAuth
- * tokens, API keys or email content.
- */
 export const connectionDiagnostics = async (
   apiKey: string,
   uid: string,
@@ -397,10 +352,6 @@ export const connectionDiagnostics = async (
       .join('');
   };
   const uidHash = await hashPrefix(uid);
-  // v1.32.1 — upstream truth: fetch one raw page straight from Composio and
-  // compare EACH upstream owner against the caller (hashed). This proves the
-  // identity mapping end-to-end (connect-link user_id == upstream owner ==
-  // listing owner) without ever exposing the raw ids.
   const query = new URLSearchParams({ user_uuid: uid, limit: '50' });
   const upstream = await readJson<{ items?: Array<Record<string, unknown>> }>(
     await request(apiKey, `${V31}/connected_accounts?${query.toString()}`),
@@ -440,11 +391,6 @@ export const disconnect = async (apiKey: string, uid: string, connectedAccountId
   if (!target) {
     throw new ComposioError('Connected account not found for this user', 404, 'not_owned');
   }
-  // v1.35.0 (user spec §3): Disconnect means the WHOLE toolkit goes. Repeated
-  // OAuth attempts leave several rows for the same slug; deleting one row let
-  // the survivors keep the card showing Connected/Expired ("Disconnect does
-  // not work reliably"). Revoke every OWNED connection of this slug — never
-  // touching rows that belong to other users. Any upstream failure aborts.
   const doomed = owned.filter((connection) => connection.slug === target.slug);
   for (const connection of doomed) {
     const response = await request(
@@ -455,10 +401,6 @@ export const disconnect = async (apiKey: string, uid: string, connectedAccountId
     await readJson<unknown>(response);
   }
 };
-
-// ---------------------------------------------------------------------------
-// Sessions API — tool discovery + execution (the SDK's session.tools()/execute)
-// ---------------------------------------------------------------------------
 
 export interface AgentTool {
   slug: string;
@@ -475,12 +417,6 @@ const MAX_AGENT_APPS = 8;
 const MAX_AGENT_TOOLS = 120;
 
 export const listAgentTools = async (apiKey: string, uid: string): Promise<AgentTool[]> => {
-  // v1.29.0 (root fix for "discovery without execution"): the tool_router
-  // session API only exposes search/meta tools, which left the model doing
-  // discovery-only loops with nothing executable. Instead, list the REAL
-  // actions of every CONNECTED toolkit straight from the v3 tools catalog —
-  // each entry carries its action slug + full input schema and is immediately
-  // executable through tools/execute with this user's connected account.
   const connections = await listConnections(apiKey, uid);
   const slugs = [
     ...new Set(
@@ -492,15 +428,6 @@ export const listAgentTools = async (apiKey: string, uid: string): Promise<Agent
   const tools: AgentTool[] = [];
   for (const slug of slugs) {
     let items: Array<Record<string, unknown>> | null = null;
-    // v1.36.0 (user-spec §4 — the REAL reason an active connection exposed no
-    // tools): the v3 catalog IGNORES the `toolkits` filter and returns tools of
-    // unrelated toolkits (verified live: toolkits=gmail → 100 items, 100%
-    // 0xarchive/0codekit). The old code accepted any non-empty response, so
-    // gmail counted 0 real gmail tools → CONNECTED_BUT_TOOLS_UNAVAILABLE on
-    // every real account, while the runtime even registered foreign tools.
-    // `toolkit_slug` is the param that actually filters (live: 23/23 gmail).
-    // Try it first and NEVER trust an upstream filter blindly: accept items
-    // only if they all belong to the queried toolkit slug.
     for (const param of ['toolkit_slug', 'toolkits']) {
       const query = new URLSearchParams({ [param]: slug, limit: '100' });
       try {
@@ -551,13 +478,6 @@ export interface SkillsSearchResult {
   failed?: boolean;
 }
 
-/**
- * v1.31.0 — official Composio Skills workflow (docs.composio.dev/docs/skills):
- * semantic tool search by natural-language use_case, executed INSIDE a tool
- * router session (meta tools fail outside one). Returns primary/related tool
- * slugs with schemas and — when a matching skill exists — the recommended plan
- * steps and known pitfalls. Optional skill fields are tolerated as absent.
- */
 export const searchSessionTools = async (
   apiKey: string,
   uid: string,

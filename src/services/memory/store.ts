@@ -1,34 +1,14 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 
-/**
- * Persistent Memory Bank（v9.7.1 Real Memory System · Mem0 模式）：
- * 结构化长期记忆 —— 双层提取（启发式快速层 + 模型提取层 extract.ts）、
- * 去重合并、语义式检索（词 + trigram 哈希向量 + IDF + 余弦融合评分）、按需注入。
- *
- * 诚实边界：记忆通过持久化上下文 + 应用层指令适配后续行为，
- * 不改变、也不「训练」底层模型的权重。
- *
- * 存储：localStorage 'gemocode:memory-bank'。
- */
-
 export type MemoryCategory =
-  | 'preference' // 用户偏好
-  | 'project' // 项目上下文
-  | 'decision' // 技术决策
-  | 'workflow' // 工作流习惯
-  | 'instruction' // 重要指令
-  | 'summary' // 会话摘要
+  | 'preference'
+  | 'project'
+  | 'decision'
+  | 'workflow'
+  | 'instruction'
+  | 'summary'
 
-/**
- * v1.16.0 四层记忆（Super Memory Intelligence · 认知记忆分类法）：
- * - working   会话内工作记忆（当前任务状态，24h TTL，跨会话不注入）；
- * - episodic  情景记忆（会话 / 任务摘要 —— category 'summary'）；
- * - semantic  语义记忆（关于用户与项目的持久事实 —— 'project' / 'decision'）；
- * - procedural 程序记忆（怎么与这位用户协作 —— 'preference' / 'instruction' / 'workflow'）。
- * 层由 category 推导（旧条目迁移时补齐），检索时 pinned 锚（用户固化的恒真事实，
- * 如身份）越过相关性地板排在最前。
- */
 export type MemoryLayer = 'working' | 'episodic' | 'semantic' | 'procedural'
 
 export type MemoryLayerV18 =
@@ -58,7 +38,6 @@ const CATEGORY_LAYER: Record<MemoryCategory, MemoryLayer> = {
 
 export const memoryLayerOf = (category: MemoryCategory): MemoryLayer => CATEGORY_LAYER[category]
 
-/** v1.18.0: طبقة إدخال فعلية — override الإدخال يفوز، وإلا التصنيف القائم كما هو */
 export const resolveLayer = (entry: { category: MemoryCategory; layer?: MemoryLayerV18 }): MemoryLayerV18 =>
   entry.layer ?? CATEGORY_LAYER[entry.category]
 
@@ -69,16 +48,11 @@ export type MemoryEntry = {
   createdAt: number
   lastUsedAt: number
   useCount: number
-  /** 相关性基础分（0–1）：来源可信度（用户明确说 > 自动提取） */
   baseScore: number
   source: 'user' | 'auto'
-  /** 过期时间戳（毫秒）；undefined = 永久 */
   expiresAt?: number
-  /** v1.16.0 四层归属（迁移时从 category 推导；working 条目同时带 sessionId） */
   layer?: MemoryLayer
-  /** v1.16.0 用户固化的恒真事实（如身份）：免衰减、免容量淘汰、检索永远置顶 */
   pinned?: boolean
-  /** v1.16.0 working 层条目所属会话（24h TTL 后自然过期，不跨会话注入） */
   sessionId?: string
   /** سبب/مصدر القرار: الجملة المختصرة التي أنتجت الحقيقة (تذكر الأسباب لا القرارات فقط) */
   reason?: string
@@ -86,9 +60,7 @@ export type MemoryEntry = {
   embeddingRef?: string
   /** وصلات الرسم المعرفي (kgNodes ids) — العلاقات بين المعلومات */
   relationIds?: string[]
-  /** v1.18.0: ط layer v1.18 (project/relational/skill) عبر override صريح */
   layerV18?: MemoryLayerV18
-  /** v1.18.0: سلسلة supersedes — الوسم بالمعوَّض بدل الحذف (كشف التناقض) */
   supersededBy?: string
 }
 
@@ -109,15 +81,11 @@ const VALID_CATEGORIES: ReadonlySet<MemoryCategory> = new Set([
   'summary',
 ])
 
-/** v1.16.0 衰减：非 pinned 且低可信（baseScore ≤ 0.6）的条目 120 天未使用 → 清退 */
 const DECAY_AFTER_DAYS = 120
 const DECAY_MAX_BASE_SCORE = 0.6
-/** working 层 TTL：24 小时（会话内的工作记忆，跨会话无意义） */
 const WORKING_TTL_MS = 24 * 3600 * 1000
-/** 检索置顶的 pinned 锚上限（身份等恒真事实，全量注入会挤占预算） */
 const MAX_PINNED_IN_PROMPT = 6
 
-/** 治理（gc）：过期 + 衰减清退，pinned 永不清退。每次持久化前跑一遍。 */
 const gcEntries = (entries: MemoryEntry[]): MemoryEntry[] => {
   const now = Date.now()
   return entries.filter((entry) => {
@@ -182,7 +150,6 @@ const persist = (entries: MemoryEntry[]) => {
   writeThroughIdb(next)
 }
 
-
 /** كتابة عبرية للأساس: كل persist يصل IndexedDB أيضًا (فشل صامت — لا يكسر المحادثة أبدًا) */
 const writeThroughIdb = (entries: MemoryEntry[]) => {
   if (typeof indexedDB === 'undefined') {
@@ -234,7 +201,6 @@ const hydrateBankFromIdb = async (): Promise<void> => {
 
 void hydrateBankFromIdb()
 
-
 const SENSITIVE_PATTERNS: RegExp[] = [
   /sk-[a-zA-Z0-9]{16,}/i, // API key
   /(api[_-]?key|secret|password|token|bearer)\s*[:=]\s*\S+/i,
@@ -246,11 +212,9 @@ const SENSITIVE_PATTERNS: RegExp[] = [
 export const isSensitiveContent = (content: string): boolean =>
   SENSITIVE_PATTERNS.some((pattern) => pattern.test(content))
 
-
 const normalize = (content: string): string =>
   content.toLowerCase().replace(/[\s\p{P}]+/gu, ' ').trim()
 
-/** 词级重合相似度（0–1，短侧归一）；超过 0.72 视为近似重复 */
 export const similarity = (a: string, b: string): number => {
   const wordsA = new Set(normalize(a).split(' ').filter((word) => word.length > 2))
   const wordsB = new Set(normalize(b).split(' ').filter((word) => word.length > 2))
@@ -279,7 +243,6 @@ const findDuplicate = (entries: MemoryEntry[], content: string): MemoryEntry | n
   return null
 }
 
-
 export type AddMemoryResult =
   | 'added'
   | 'duplicate-refreshed'
@@ -289,7 +252,6 @@ export type AddMemoryResult =
   | 'rejected-sensitive'
   | 'rejected-invalid'
 
-/** v1.18.0：النتيجة التفصيلية — قرار الحاكمية + معرّف الإدخال الناتج + طبقته الحقيقية (للتوصيل الحي على ناقل الإدراك) */
 export type AddMemoryDetailed = {
   status: AddMemoryResult
   id: string | null
@@ -415,7 +377,6 @@ export const removeMemory = (id: string) => {
   persist(useMemoryBank.getState().entries.filter((entry) => entry.id !== id))
 }
 
-/** v1.16.0 固化 / 解除固化：pinned 事实免衰减、免淘汰、检索永远置顶（Memory Studio 唯一入口） */
 export const setMemoryPinned = (id: string, pinned: boolean) => {
   persist(
     useMemoryBank.getState().entries.map((entry) =>
@@ -424,11 +385,9 @@ export const setMemoryPinned = (id: string, pinned: boolean) => {
   )
 }
 
-
 export const clearAllMemory = () => {
   persist([])
 }
-
 
 const scoreEntry = (entry: MemoryEntry): number => entry.baseScore + Math.min(0.3, entry.useCount * 0.05)
 
@@ -436,7 +395,6 @@ const STOPWORDS = new Set([
   'the', 'and', 'for', 'you', 'your', 'with', 'this', 'that', 'from', 'have', 'was', 'are', 'use',
   '请', '的', '了', '是', '在', '我', '你', '和', '用', '这', '有', '不', '要',
 ])
-
 
 const FEATURE_DIMS = 1024
 const hashToken = (token: string): number => {
@@ -448,13 +406,6 @@ const hashToken = (token: string): number => {
   return hash % FEATURE_DIMS
 }
 
-/** 文本 → 稀疏特征（词 + 词内 trigram），权重待 IDF 加权 */
-/**
- * v1.18.4 (PHASE E · Memory Retrieval Quality): قصّ سلف Latinate خفيف
- * (light suffix stemmer) — deploy/deployment/deploying و theme/themes تتطابق.
- * كان القناة المعجمية word-exact للاتينية: 'deploy' لا يرى 'deployment' →
- * استرجاع العلاقات المرادفة يفشل بينما كلمة عامة ('now') تصل عبر قناة الكلمات.
- */
 const STEM_SUFFIXES = ['ments', 'ment', 'ments', 'ing', 'edly', 'ies', 'ers', 'er', 'es', 's']
 const stemLatin = (word: string): string => {
   if (word.length < 5) {
@@ -491,7 +442,6 @@ const featureTokens = (text: string): Map<string, number> => {
   return tokens
 }
 
-/** 稀疏特征 → 256 维稠密向量（IDF 加权 + L2 归一） */
 const toVector = (tokens: Map<string, number>, idf: Map<string, number>): Float32Array => {
   const vector = new Float32Array(FEATURE_DIMS)
   let norm = 0
@@ -515,10 +465,9 @@ const cosine = (a: Float32Array, b: Float32Array): number => {
   for (let i = 0; i < FEATURE_DIMS; i += 1) {
     dot += a[i] * b[i]
   }
-  return dot // 两向量均已 L2 归一，点积即余弦
+  return dot
 }
 
-/** IDF 表：跨全库构建（≤200 条，查询时代价可忽略） */
 const buildIdf = (entries: MemoryEntry[]): Map<string, number> => {
   const docFreq = new Map<string, number>()
   for (const entry of entries) {
@@ -535,11 +484,6 @@ const buildIdf = (entries: MemoryEntry[]): Map<string, number> => {
   return idf
 }
 
-/** 语义检索：余弦 + 关键词重合 + 质量 + 新近度融合，取 top N（默认 8，绝不全量注入）。
- *  v9.7.1 相关性地板：只看「语义 + 关键词」信号 ≥0.05 的条目 —— 无关查询返回空，
- *  质量/新近度只参与排序，不参与门槛（不被托底凑数）。
- *  v1.16.0：pinned 锚（用户固化的恒真事实，如身份）越过相关性地板、永远置顶 ——
- *  身份锚必须在场；融合分 = 相关性(0.42+0.24) × 质量(0.19) × 新近度(0.15) 的加性映射。 */
 export const retrieveRelevantMemories = (
   contextText: string,
   limit = 8,
@@ -601,24 +545,20 @@ export const retrieveRelevantMemories = (
   return []
 }
 
-/** 身份意图判定（EN / AR / ZH） */
 export const isIdentityQuery = (text: string): boolean =>
   /\b(?:who am i|what(?:'s| is) my name|do you (?:remember|know) me|who do you think i am)\b/i.test(text) ||
   /(?:من أنا|من اكون|ما اسمي|ما هو اسمي|ما اسم|هل تعرفني|هل تتذكرني|تعرف مين انا)/.test(text) ||
   /(?:我是谁|我的名字|你还记得我吗)/.test(text)
 
-/** 身份标记词（条目侧）：姓名 / 称谓 / 归属 / 身份陈述 */
 const IDENTITY_FACT_RE =
   /\b(?:my name is|call me|the user(?:'s)? name|owner of|i am the owner|nickname)\b|(?:اسمي|اسم المستخدم|اسمي هو|أنا مالك|أنت مالك|المالك|ناديني|ادعوك)/i
 
-/** 身份兜底扫描：返回命中身份标记词的最高分条目（≤2 条） */
 const identityScan = (entries: MemoryEntry[]): MemoryEntry[] =>
   entries
     .filter((entry) => entry.pinned || IDENTITY_FACT_RE.test(entry.content))
     .sort((a, b) => scoreEntry(b) - scoreEntry(a))
     .slice(0, 2)
 
-/** 检索 + 记录使用（供下一轮评分；v9.7.1 默认 8 条） */
 export const retrieveAndTouch = (contextText: string, limit = 8): MemoryEntry[] => {
   const picked = retrieveRelevantMemories(contextText, limit)
   if (picked.length > 0) {
@@ -633,10 +573,6 @@ export const retrieveAndTouch = (contextText: string, limit = 8): MemoryEntry[] 
   return picked
 }
 
-/** 组装 system prompt 注入块（只含相关记忆）。
- *  v1.15.1 Response Policy：注入头改为「完全沉默」框架 —— 旧头把记忆描述成
- *  「此前交互的产物」，会诱发「من محادثاتنا السابقة」式复述；现措辞
- *  明令：绝不提及 / 引用 / 解释本清单或其来源。 */
 export const toMemoryPrompt = (contextText: string, limit = 8): string | null => {
   const picked = retrieveAndTouch(contextText, limit)
   if (picked.length === 0) {
@@ -648,7 +584,6 @@ export const toMemoryPrompt = (contextText: string, limit = 8): string | null =>
     ...lines,
   ].join('\n')
 }
-
 
 const PREFERENCE_PATTERNS: RegExp[] = [
   /\b(always|never|prefer|from now on|remember that|keep in mind|i like|i want you to|call me|my name is)\b/i,
@@ -680,7 +615,6 @@ const detectCategory = (text: string): MemoryCategory | null => {
   return null
 }
 
-/** 从用户消息提取候选记忆；无明确信号返回空（保护：不存临时/无关/敏感信息） */
 export const extractFromUserMessage = (
   text: string
 ): { content: string; category: MemoryCategory }[] => {
@@ -698,7 +632,6 @@ export const extractFromUserMessage = (
   return candidates.slice(0, 3)
 }
 
-/** 从助手回复提取「决策 / 总结」类记忆（只取标题级信息） */
 export const extractFromAssistantReply = (
   markdown: string
 ): { content: string; category: MemoryCategory }[] => {

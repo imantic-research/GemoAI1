@@ -2,19 +2,6 @@ import { toolMetrics } from '../agent/toolMetrics.js'
 import { streamHealth, type StreamHealthReport } from '../agent/streamingMetrics.js'
 import { getActiveModelCapabilities } from '../providers/capabilityRegistry.js'
 
-/**
- * Unified Diagnostics（v1.18.4 · Observability）:
- * نافذة تشخيص موحّدة تجمع الأحداث الحقيقية من محركات النظام القائمة —
- * بلا مفاتيح ولا محتوى ملفات ولا بيانات شخصية (أزمنة/عدّادات/حالات فقط).
- *
- * يجيب عمليًا عن أسئلة التكليف:
- * - لماذا فشل مزوّد؟ (نجاح الأدوات حسب المزوّد)
- * - لماذا تأخر البث؟ (TTFT/p95)
- * - لماذا لم تعمل أداة؟ (worst tools)
- * - هل التنفيذ محلي أم بعيد؟ (آخر عمليات التنفيذ)
- * - لماذا فشل Resume؟ (أحداث المهام الدائمة)
- */
-
 export type DiagnosticsSnapshot = {
   at: number
   streaming: StreamHealthReport
@@ -26,7 +13,6 @@ export type DiagnosticsSnapshot = {
     /** آخر عمليات التنفيذ الموحّدة (local/remote) — أزمنة ونتائج فقط */
     recent: { executor: 'local' | 'remote'; kind: string; ok: boolean; durationMs: number; at: number }[]
   }
-  /** v1.18.4.1: قدرات الموديل النشط (سجل القدرات الموحّد — مثلث الحقيقة) */
   capabilities: {
     modelId: string
     reasoning: string

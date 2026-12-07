@@ -1,11 +1,3 @@
-// Gemo Worker — Firebase ID token verification.
-//
-// Tokens are verified by calling Google's identitytoolkit accounts:lookup with
-// the project's public web API key. Google validates the token signature and
-// revocation state server-side, so the Worker never needs to pin JWKS keys.
-// Results are cached in memory (per isolate) keyed by the token itself, with a
-// TTL safely below the 1h token lifetime.
-
 export interface FirebaseUser {
   uid: string;
   email: string | null;

@@ -1,30 +1,3 @@
-// Gemo Worker — CORS-free provider test proxy (v1.48.6).
-//
-// ROOT FIX (user command «تصميم add provider في مشاكل Network Error. Please check
-// your network status»): the Add Provider "Test" button used to call the provider
-// DIRECTLY from the browser. Providers that do not send CORS headers (proven live
-// 2026-12-06: api.anthropic.com answers 403 to every OPTIONS preflight) never let
-// the request leave the browser, so every test ended in the generic
-// "Network Error. Please check your network status" toast even though the provider
-// was perfectly online and the key was fine.
-//
-// Contract:
-//  - The signed-in client posts { base_url, api_key, mode } to /v1/provider-test;
-//    the Worker performs the request SERVER-side (same-origin client → no CORS)
-//    and reports the upstream result honestly.
-//  - mode 'verify': GET {base}/models; when the endpoint itself is missing
-//    (404/405) a minimal POST {base}/chat/completions probe decides auth only —
-//    401/403 = key rejected, anything else = auth passed.
-//  - mode 'models': GET {base}/models and return the raw model list so the client
-//    refreshes discovery through the same CORS-free path.
-//  - Anthropic hosts authenticate with x-api-key + anthropic-version; every other
-//    OpenAI-compatible host uses Authorization: Bearer (the client preset cards
-//    send both kinds through this same endpoint).
-//  - The api_key is used for the single upstream call and NEVER stored, logged or
-//    echoed back; upstream bodies are scrubbed of key-like material before echo.
-//  - https-only, no IP literals, no localhost / .local / .internal, no userinfo —
-//    the Worker must not become a tunnel to internal addresses.
-
 import { sanitizeUpstreamDetail } from './errors';
 
 export interface ProviderTestPayload {

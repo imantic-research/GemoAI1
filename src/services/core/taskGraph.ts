@@ -1,13 +1,3 @@
-/**
- * Task Graph（v1.18.0 · رسم المهام الحي — نواة الذكاء الموحدة）:
- * DAG بعقد مهام بحالات صريحة، يدعم إعادة التخطيط الجزئي عند الفشل (لا تمس العقد
- * المنجزة)، وتتبع نسب الوكيل (منع التفويض الدائري + عمق مضبوط)، وميزانية موروثة
- * مشتركة (الابن ≤ نصف المتبقي، مقصوصة عند 8 خطوات) — عقد الملحق ب في البرومبت.
- *
- * صفر اعتماديات (Node مباشرة عبر unit-build). الحالات مغلقة: pending → active →
- * done / failed؛ revised = عقدة نتجت عن إعادة تخطيط (بديل عن pending فاشل الأصل).
- */
-
 export type TaskNodeStatus = 'pending' | 'active' | 'done' | 'failed' | 'revised'
 
 export type TaskNode = {
@@ -18,7 +8,6 @@ export type TaskNode = {
   /** عمق التفويض: 0 = الجذر (خطة الوكيل الرئيسي)، 1 = ابن، 2 = حفيد (السقف) */
   depth: 0 | 1 | 2
   parentId?: string
-  /** عدد إعادة المحاولة المستهلكة للعقدة (سقف MAX_STEP_RETRIES = 1 كما في v1.17) */
   retries: number
 }
 
@@ -96,12 +85,6 @@ export const advance = (graph: TaskGraph, id: string, to: 'active' | 'done' | 'f
 const doneLeafCount = (graph: TaskGraph): number =>
   graph.nodes.filter((n) => n.status === 'done' && n.depth > 0).length
 
-/**
- * قرار التفويض الهرمي: هل يمكن للعقدة parent تفويض ابنًا جديدًا؟
- * - العمق: parent.depth + 1 ≤ MAX_DEPTH
- * - الأوراق: سقف 8 أوراق إجمالية
- * - الدوائر: مستحيلة بالبناء (parentId يحدد نسبًا شجرية فقط) — يوثق هنا للفحص
- */
 export const canDelegate = (graph: TaskGraph, parentId: string):
   | { ok: true }
   | { ok: false; error: TaskGraphError } => {
@@ -145,11 +128,6 @@ export const addChild = (graph: TaskGraph, parentId: string, title: string, tool
   return { ok: true, node }
 }
 
-/**
- * إعادة التخطيط الجزئي (عقدة فاشلة بعد استنفاد المحاولات): العقد المنجزة والنشطة
- * لا تُمس؛ كل عقد pending بعد الفاشلة تُستبدل بعقد revised جديدة (حد 5) —
- * خط الزمن يسجل المراجعة، والفاشلة تبقى في الأثر (شفافية كاملة).
- */
 export const revise = (graph: TaskGraph, failedId: string, newTitles: readonly string[]):
   | { ok: true; revised: TaskNode[]; dropped: TaskNode[] }
   | { ok: false; error: TaskGraphError } => {

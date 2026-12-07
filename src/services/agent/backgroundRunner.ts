@@ -1,15 +1,3 @@
-/**
- * Background Runner（v1.19.0 · توصيل background.ts بمستهلك إنتاجي حقيقي):
- * الطابور (createBackgroundQueue: سقف تزامن 2 / ميزانية خطوات / جدار زمني /
- * إلغاء بروتوكولي / استئناف بنقطة تفتيش) يحكم الآن مهامًا خلفية حقيقية تُنفَّذ
- * عبر نفس مسار الإرسال الحي الموجود (sendPlainMessageToNewSession) — لا محرك
- * ثانٍ ولا محاكاة عمال Web Worker.
- *
- * الدخول: الأمر الصريح `@background <goal>` من المستخدم (مثل @agent) — مع
- * إعداد backgroundTasks مفعّل (افتراضيًا معطل — لا سلوك جديد يُفرض على أحد).
- * الإكمال يُخطر عبر مركز الإشعارات الحقيقي، والحالة قابلة للاستعلام.
- */
-
 import { createBackgroundQueue, type BackgroundTask } from './background.js'
 
 const queue = createBackgroundQueue()

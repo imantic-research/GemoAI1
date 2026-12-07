@@ -1,16 +1,3 @@
-/**
- * v1.18.1（根修 · 用户实测截图）：幻觉 URL 守卫 —— workspace 不是 web 服务器。
- *
- * 实测事故：模型创建 HTML 页面后想「读回自己的页面」，幻觉出 file://、localhost、
- * 127.0.0.1、相对路径等十几种变体，read_link 每次都报「blocked or offline」——
- * 模型不知道原因就换个 URL 继续试，一次任务连烧 10+ 次调用（用户截图元凶）。
- *
- * 根修：在 fetch 之前就诚实拦截，给出精确原因 + 可执行的替代动作
- * （read_project_file 检查文件 / preview_run 渲染页面）。纯函数 —— 无依赖，
- * 单元测试直接断言（scripts/test-tools2.mjs 的 v1.18.1 段）。
- */
-
-/** read_link / web_download 的可执行纠正指引（同一个真源，绝不给误导性文案） */
 export const NON_WEB_URL_GUIDE =
   'This runtime has no local web server: workspace files are NOT served on localhost, 127.0.0.1 or file://. ' +
   'To inspect a workspace file use read_project_file; to render an HTML page use preview_run; ' +
@@ -18,7 +5,6 @@ export const NON_WEB_URL_GUIDE =
 
 export type WebUrlVerdict = { ok: true } | { ok: false; why: string }
 
-/** 幻觉 URL 分类拦截：非 http(s) 方案 / 相对路径 / 本机与内网地址 → 精确原因 */
 export const validateWebUrl = (raw: string): WebUrlVerdict => {
   const url = raw.trim()
   if (!url) {
@@ -59,22 +45,13 @@ export const validateWebUrl = (raw: string): WebUrlVerdict => {
 //   file://index.html/../../index.html/../index.html?x=1#top
 
 export type NonWebUrlPathHint = {
-  /** 从幻觉 URL 归一出的工作区相对路径（无方案头 / 无查询 / 无锚点 / 已解析 .. 与 .） */
   path: string
-  /** 归一过程中丢弃的部分（方案、主机、查询、锚点）—— 溯源用 */
   dropped: { scheme?: string; host?: string; query?: string; fragment?: string }
 }
 
 const isFileLikeSegment = (segment: string): boolean =>
   /\.(html?|css|js|mjs|cjs|jsx|tsx?|json|jsonc|md|markdown|txt|csv|tsv|ya?ml|toml|ini|cfg|py|rb|rs|go|java|kt|swift|c|h|cpp|hpp|cs|php|sh|bash|sql|lua|dart|vue|svelte|r|svg|png|jpe?g|gif|webp|ico|pdf|zip|env)$/i.test(segment)
 
-/**
- * 把幻觉的非 web URL 归一成工作区相对路径提示。
- * 只对「看起来在指工作区文件」的 URL 产出（file://、localhost/127.0.0.1、
- * 或裸相对路径 + 文件名后缀）；纯乱码或空输入返回 null。
- * 例：file://index.html/../../index.html/../index.html?x=1#top → index.html
- *     http://localhost:3000/foo/bar.html?x=1 → foo/bar.html
- */
 export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint | null => {
   const url = (raw ?? '').trim()
   if (!url || url.length > 512) {
@@ -136,9 +113,6 @@ export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint |
   return { path, dropped }
 }
 
-
-/** 工作区清单内对目标路径的最近命中（精确 → 后缀 → 末段同名；≤5 条候选）。
- *  覆盖 ZIP 导入的根目录前缀差异（模型猜 src/app.tsx，真路径 project/src/app.tsx）。 */
 export const matchWorkspacePath = (wanted: string, tree: readonly { path: string }[]): string[] => {
   const clean = wanted.replace(/^\.\//, '').replace(/^\/+/, '').trim()
   if (!clean) {
@@ -159,7 +133,6 @@ export const matchWorkspacePath = (wanted: string, tree: readonly { path: string
   return []
 }
 
-/** read_link / web_download 拒绝非 web URL 时的纠正性回执（纯文本组装 —— 单测直测）。 */
 export const buildNonWebUrlCorrection = (
   hint: NonWebUrlPathHint,
   matches: readonly string[],

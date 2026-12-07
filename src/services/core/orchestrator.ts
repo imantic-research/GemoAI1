@@ -1,15 +1,3 @@
-/**
- * Orchestrator（v1.18.0 · المنسق — نواة الذكاء الموحدة）:
- * يستقبل الهدف ويصنف نمط التنفيذ (شات مباشر / شات مقوّى / حلقة وكيل / مهمة خلفية)
- * ويبني رسم المهام الابتدائي — تعميم حتمي لقرية التحديد القائمة
- * (toolsEnabled = isAgentSession || request.tools في stream.ts) مع مسار تراجع كامل.
- *
- * حدود صارمة (من البرومبت):
- * - القرار حتمي ومفحوص على مجموعة ذهبية — لا عشوائية ولا استدعاء نموذج داخل المصنف.
- * - النية تدخل معطى (IntentResult من intentClassifier) — لا استيراد متبادل.
- * - مسار التراجع: chat + بلا نية + بلا @tools = chat_direct مطابق تمامًا لسلوك v1.17.
- */
-
 import { createGraph, type TaskGraph } from './taskGraph.js'
 
 export type ExecutionMode = 'chat_direct' | 'chat_augmented' | 'agent_loop' | 'background_task'
@@ -22,7 +10,6 @@ export type IntentResult = {
 }
 
 export type ClassifyInput = {
-  /** وضع الجلسة — المصدر الوحيد للحقيقة كما في v1.17 (engineRouting) */
   mode: 'chat' | 'agent'
   /** @tools أو forceAgent لرسالة واحدة */
   forceTools: boolean
@@ -60,11 +47,6 @@ export const classifyMode = (input: ClassifyInput): ClassifyDecision => {
   return { mode: 'chat_direct', reason: 'no tools needed (v1.17 default)' }
 }
 
-/**
- * بناء الرسم الابتدائي من الهدف: يقبل خطوات جاهزة (من parseStructuredPlan /
- * parsePlanSteps القائمين) أو يقسم هدفًا قصيرًا جملةً جملة (≤3 عقد بلا تخمين).
- * المنسق لا يخترع خطة — الخطة الكاملة تبقى من النموذج كما في v1.17.
- */
 export const planExecution = (
   goal: string,
   steps?: readonly string[] | null
@@ -80,7 +62,6 @@ export const planExecution = (
   return createGraph(goal, sentences.length >= 1 ? sentences : [goal.slice(0, 120)])
 }
 
-/** شات مقوّى: نواة الأدوات الخفيفة السبع (CHAT_CORE_TOOLS — موجودة كلها فعلًا في v1.17) */
 export const CHAT_CORE_TOOLS = [
   'web_search',
   'read_link',

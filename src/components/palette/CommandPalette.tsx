@@ -36,11 +36,6 @@ import { closePalette, togglePalette, useCommandPalette } from './paletteState.j
 import { getComposerRect } from '../chatInput/composerAnchor.js'
 import styles from './CommandPalette.module.css'
 
-/**
- * 命令面板：Ctrl/⌘+K 呼出，聚合新会话、设置各分组、通知、主题、侧栏、
- * 服务商切换与提示词插入。↑↓ 选择、Enter 执行、Esc 关闭。
- */
-
 type Action = {
   id: string
   group: TranslationKey

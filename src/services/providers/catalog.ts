@@ -1,43 +1,19 @@
 import type { DiscoveredModel } from './types.js'
 
-/**
- * v1.10.0 服务商目录（用户命令：Provider Center 支持全球 100+ 服务商）。
- *
- * 设计根则：
- *  - 每一条都是真实存在、公开文档化的 OpenAI 兼容端点（Anthropic 走官方
- *    OpenAI SDK 兼容层 https://api.anthropic.com/v1/；Gemini 走官方
- *    OpenAI 兼容层 /v1beta/openai）。baseUrl 一律已含 /v1 等版本段，
- *    运行时在其后拼接 /models 与 /chat/completions。
- *  - models 是开箱即用的预设快照（少量当下真实模型 id）：没有 Key 时也
- *    能看到模型列表；保存 Key 后「刷新模型」会用 /models 实时数据替换。
- *  - placeholder 条目的 baseUrl 含 {…}（Azure / Vertex / Cloudflare / RunPod），
- *    表单里明确提示用户替换成自己的资源名，不属于可验证预设。
- *  - 数据只增不改 id：id 是稳定主键，后续版本只允许追加，不允许改写历史条目。
- */
-
 export type ProviderCatalogCategory = 'labs' | 'aggregator' | 'cloud' | 'regional' | 'local'
 
 export type ProviderCatalogEntry = {
-  /** 稳定主键 */
   id: string
   name: string
-  /** 已含版本段的 OpenAI 兼容 Base URL（占位符条目含 {…}） */
   baseUrl: string
   category: ProviderCatalogCategory
-  /** 大致可用区域（展示用） */
   region: string
-  /** 官网 / 控制台 */
   siteUrl?: string
-  /** 获取 API Key 的入口 */
   keyUrl?: string
-  /** 开箱即用的模型快照（真实模型 id；v1.26.0 起可声明输出/输入模态） */
   models: { id: string; name: string; outputModalities?: string[]; inputModalities?: string[] }[]
-  /** baseUrl 含 {…} 占位符，需要用户替换 */
   placeholder?: boolean
 }
 
-/** 预设快照模型 → 运行时 DiscoveredModel（缺省字段与发现失败时的防御一致）。
- *  v1.26.0：快照声明的模态如实透传（图像模型不再被硬编码成 text-only）。 */
 export const catalogModel = (model: { id: string; name: string; outputModalities?: string[]; inputModalities?: string[] }): DiscoveredModel => ({
   id: model.id,
   name: model.name,
@@ -53,8 +29,6 @@ export const catalogModel = (model: { id: string; name: string; outputModalities
 })
 
 const m = (id: string, name?: string) => ({ id, name: name ?? id })
-/** v1.26.0：图像输出模型快照（outputModalities 含 image → Image Router /
- *  能力选择器直接确认，不再依赖 id 正则兜底；图像模型同时具备视觉输入）。 */
 const mi = (id: string, name?: string) => ({
   id,
   name: name ?? id,

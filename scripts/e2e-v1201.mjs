@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.20.1 E2E (Playwright · production dist + stateful mock provider):
- * Chat Reliability + Capability Modality Intelligence — the user-reported
- * production failures, replayed end-to-end on the REAL app.
- *
- * E-A  ACCEPTANCE SCENARIO (user spec final criterion): send "هلا" in Chat
- *      mode → the assistant response renders progressively under the user
- *      message, the loading row disappears when the reply settles, no
- *      duplicate messages, no console errors, no stuck Stop pill.
- * E-B  EMPTY RESPONSE (invisible failure regression): provider completes with
- *      usage-only chunks (zero content) → the reply settles as a VISIBLE
- *      honest error with a retry affordance — never a blank area.
- * E-C  MiMo TTS × IMAGE GENERATION (capability preflight): a provider with
- *      Xiaomi MiMo models, explicit image model = mimo-v2.5-tts-voicedesign,
- *      @image request → visible modality-incompatible explanation AND
- *      ZERO requests to /images/generations (blocked before network).
- * E-D  HTTP 401 (visible failure contract): provider answers 401 → the
- *      standard auth error with the change-key affordance is visible.
- *
- * Run: npm run build && node scripts/e2e-v1201.mjs
- */
 import http from 'node:http'
 import { existsSync, mkdirSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'

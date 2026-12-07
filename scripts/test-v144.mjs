@@ -1,29 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.44.0 — acceptance gate (source-level + dynamic import of pure fns):
- *   Welcome page (4 visual points):
- *     1. True vertical centering — no asymmetric bottom padding
- *     2. Five equal cards in ONE row on wide screens (flex: 1 1 0, nowrap)
- *     3. Unified width — title/cards/composer share one 800px edge line
- *     4. Lighter title (26px / 600)
- *   Composer enlarged:
- *     5. 25px line-height, 14px top padding, 2.5-row min-height
- *     6. plus 32px / send 34px
- *   Plus-menu icons from lucide (welcome family):
- *     7. Mentions imports Upload/ImagePlus/ImagePlay/Telescope/Box; no glyph paths
- *   Image generation ROOT FIX:
- *     8. Worker /v1/models advertises gemo-image + gemo-image-pro with image output
- *     9. Relative same-origin image endpoints survive the candidate filter (dynamic)
- *    10. Client guard re-unions cloud image models on catalog writes
- *   Settings reorganized:
- *    11. Personality own section; Account = ProfileCard only
- *    12. Appearance owns Theme + Motion + Typography + Sounds (Sounds NOT in General)
- *    13. Agent Engine disclosure removed from providers; engine defaults all-enabled
- *    14. Built-in Intern AI provider retired (Gemo Cloud only builtin)
- *    15. Settings nav icons from lucide-react
- *   Usage Claude-style summary card
- * Run: node scripts/test-v144.mjs
- */
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -115,8 +90,6 @@ check('settings: General no longer owns Theme/Sounds',
 check('settings: nav icons from lucide-react',
   /BarChart3,\n\s*Brain,\n\s*Database,\n\s*Palette,\n\s*Server,\n\s*Settings as SettingsIcon,/.test(dialog))
 const appearance = read('src/components/settings/AppearanceSettings.tsx')
-// v1.45.0（用户命令 «تبع Theme رجعها وين كانت في تبع general»）：Theme 返回「通用」
-// 原位（SettingsDialog 首项）—— 外观继续拥有 Motion + Typography + Sounds。
 check('appearance: owns Motion + Typography + Sounds (Theme returned to General in v1.45.0)',
   !/<Theme \/>/.test(appearance) && /<Motion \/>/.test(appearance) &&
   /<Typography \/>/.test(appearance) && /<Sounds \/>/.test(appearance))
@@ -148,7 +121,6 @@ for (const lang of ['en', 'zh']) {
 
 // ---------- Version ----------
 const pkg = JSON.parse(read('package.json'))
-// v1.45.0：版本门演进 — 本门改验「版本 ≥ 1.44.0」（1.44.0 的行为契约在上面逐项保留）
 check('package.json version >= 1.44.0 (currently 1.45.0)',
   (() => {
     const [major, minor] = pkg.version.split('.').map(Number)

@@ -1,17 +1,3 @@
-// Gemo Worker — upstream (MiMo) error classification.
-//
-// ROOT FIX (v1.48.5, user requirement #6): upstream provider failures used to be
-// forwarded verbatim with their original HTTP status — a dead MiMo key surfaced as
-// a bare 401 that the client misread as "Gemo session expired", trapping users in
-// a sign-in-again loop while Firebase was perfectly healthy.
-//
-// Contract:
-//  - Worker-auth rejections (Firebase ID token problems) keep type `auth_session`.
-//  - Upstream provider failures get type `provider_*` + a message that names the
-//    real cause and the upstream status. They NEVER look like auth_session, so the
-//    client shows "the provider rejected the request" instead of demanding re-login.
-//  - The MIMO_API_KEY value never appears in any message or log.
-
 export type ProviderErrorKind =
   | 'provider_unconfigured'
   | 'provider_auth'
@@ -54,10 +40,6 @@ export interface ProviderFailure {
   upstreamStatus: number;
 }
 
-/**
- * Classify an upstream failure into an honest, machine-readable payload.
- * `upstreamBody` is truncated and key-scrubbed before being attached.
- */
 export const classifyUpstreamFailure = (
   upstreamStatus: number,
   upstreamBody: string | null,
@@ -101,8 +83,6 @@ export const classifyUpstreamFailure = (
   };
 };
 
-/** Extract a short, safe excerpt of the upstream error body (no key material).
- *  v1.48.6: exported — the provider-test proxy reuses the same scrubbing contract. */
 export const sanitizeUpstreamDetail = (body: string | null): string | null => {
   if (!body) return null;
   const scrubbed = body

@@ -1,6 +1,3 @@
-/**
- * 允许上传的文件扩展名清单；不含 heic / heif。
- */
 export const ACCEPT_FILE_EXTS: string[] = [
   'glb',
   'gltf',

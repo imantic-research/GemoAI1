@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.24.1 — Reliability Root-Fix Regression (إصلاحات موثوقية الجذر):
- *   R1  اقتطاع trail عند الحفظ/الاستئناف بأمان (trimTrailToSafeBoundary):
- *       الحدّ لا يقع بين assistant(tool_calls) ونتائجه — لا عمل مكتمل يضيع.
- *   R2  دورة إيقاف → حفظ → استئناف: الأزواج tool_call/tool سليمة بعد sanitize.
- *   R3  ملخص العمل عند رفض المزوّد للأدوات (summarizeTrailForToollessFallback):
- *       أسماء الأدوات والحالات موجودة، طول مُقيَّد، trail فارغ → ''.
- *   R4  نافذة السياق المجهولة = 131072 (UNKNOWN_CONTEXT_WINDOW_TOKENS) —
- *       contextBudgetFor لا يضغط التاريخ إلى 32K للنماذج غير المُدرجة.
- *   R5  tool_calls بلا index من مزوّد/بوابة لا تُسقط (سولتين + استمرار arguments).
- *   R6  تصنيف خطأ تجاوز نافذة السياق (isContextOverflowError): يطابق OpenAI/
- *       Anthropic/DeepSeek ولا يطابق الريسك/الكوتا/موديل-غير-مدعوم.
- *   R7  صلاحيات في طبقة الإعلان (Read Only): أدوات التنفيذ لا تُعلن للنموذج
- *       إطلاقًا — المُعلَن == القابل للتنفيذ (لا declare-then-refuse).
- *   R8  عزل جلسات اكتشاف الأدوات: used/promoted لا تتسرب بين الجلسات.
- *   R9  ضغط السياق: بنية التزاوج tool_call/tool محفوظة بعد compaction.
- * Run: node scripts/test-v1241-reliability.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 globalThis.localStorage ??= {
@@ -353,7 +335,6 @@ const check = (name, ok, detail = '') => {
   check('R9: أحدث 4 نتائج كاملة النص', toolContents.slice(-4).every((c) => c.length > 2000))
 }
 
-// ============ عقد الأدوات: dedupe (regression للسلسلة v1.20.0) ============
 {
   const spec = () => ({ type: 'function', function: { name: 'web_search', description: 's', parameters: { type: 'object', properties: {} } } })
   const dup = toolContract.dedupeToolSpecs([spec(), spec(), { type: 'function', function: { name: 'read_link', description: 'r', parameters: { type: 'object', properties: {} } } }])

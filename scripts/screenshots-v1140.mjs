@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.14.0 — ZIP-into-workspace / environment-awareness / code-in-timeline
- * screenshot + assertion E2E (Playwright direct, mock OpenAI provider).
- *
- * Verifies with REAL browser behavior (no stubs):
- *  A. agent mode + zip: attach (ONE card + queued toast) → send → the mock
- *     provider ASSERTS the request system carries the real WORKSPACE ENVIRONMENT
- *     block (zip summary + extracted tree) → engine runs list_project_files and
- *     the tool RESULT (asserted by the mock) really contains the extracted
- *     gemo-demo/src/app.ts path from OPFS → write_file → final answer;
- *  B. chat mode + zip: the request system carries the archive summary + the
- *     honestly-capped inline excerpt of README (switch-to-Agent guidance);
- *  C. UI: the settled work timeline header reads "Done · N steps · M tools · T";
- *     the write_file tool card expands to the REAL file content preview;
- *  D. dark + light screenshots of every changed surface; 0 page errors gate.
- */
 import http from 'node:http'
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
@@ -125,7 +109,6 @@ const mockApp = http.createServer((req, res) => {
       try { parsed = JSON.parse(body) } catch { }
       const plain = JSON.stringify(parsed).replaceAll('\\"', '"')
       if (!parsed.stream) {
-        // 非流式 = 标题请求
         res.writeHead(200, { 'content-type': 'application/json', ...CORS })
         res.end(JSON.stringify({
           id: 'title-1', object: 'chat.completion', created: 1700000000, model: 'mock-1',
@@ -138,7 +121,6 @@ const mockApp = http.createServer((req, res) => {
       if (isAgent) {
         const toolResult = lastToolContent(parsed)
         if (toolResult.includes('Real workspace files')) {
-          // Round 2：list_project_files 的真实结果 —— 断言它包含解压后的真实路径
           if (toolResult.includes('gemo-demo/src/app.ts') && toolResult.includes('gemo-demo/src/deep/nested/lib.js')) {
             sawToolResultTree = true
             PASS('A2 agent list_project_files result contains the REAL extracted tree (app.ts + nested lib.js)')
@@ -160,7 +142,6 @@ const mockApp = http.createServer((req, res) => {
             { prompt_tokens: 300, completion_tokens: 60, total_tokens: 360 }, 500)
           return
         }
-        // Round 1：断言系统注入了真实工作区环境（ZIP 摘要 + 树）
         const sys = systemText(parsed)
         if (sys.includes('WORKSPACE ENVIRONMENT')) {
           sawWorkspaceEnvInAgent = true
@@ -180,7 +161,6 @@ const mockApp = http.createServer((req, res) => {
         ], undefined, 900)
         return
       }
-      // 普通聊天 + ZIP：断言摘要与诚实的内联摘录
       if (plain.includes('WORKSPACE ENVIRONMENT')) {
         const sys = systemText(parsed)
         // مسار الملف داخل المساحة = مجلد الأرشيف (demo-project) + مسار الإدخال الأصلي
@@ -263,7 +243,6 @@ await page.waitForTimeout(3000)
 const attachZip = async (name) => {
   const input = page.locator('input[type="file"]').first()
   await input.setInputFiles(zipPath)
-  // ZIP 卡片：附件区里恰好一张卡（不再拆 50 张扁平卡）—— toast 也含文件名，只数附件区
   await page.locator('[class*="attachments"]').getByText('demo-project.zip', { exact: false }).first().waitFor({ timeout: 8000 })
   const cardCount = await page.locator('[class*="attachments"]').getByText('demo-project.zip', { exact: false }).count()
   if (cardCount === 1) {
@@ -279,7 +258,6 @@ const attachZip = async (name) => {
   }
 }
 
-// ---------- 场景 A：Agent + ZIP ----------
 const agentBtn = page.locator('[class*="agentToggle"]').first()
 if (await agentBtn.count() === 0) {
   console.log('FAIL  agent toggle not found')
@@ -302,10 +280,8 @@ try {
 } catch {
   console.log('FAIL  trace never rendered')
 }
-// 运行中截图：简化的运行标题（工具名本身）+ Round 进行态
 await page.waitForTimeout(1600)
 await shot('v1140-agent-live-dark.png')
-// 等最终正文落定
 try {
   await page.waitForSelector('text=review-notes.md with the findings', { timeout: 45000 })
   console.log('PASS  A final answer arrived')
@@ -318,7 +294,6 @@ await page.evaluate(() => {
   return el ? el.innerText.slice(0, 400) : '(no area)'
 }).then((text) => console.log(`[summary-text] ${text.replaceAll('\n', ' | ').slice(0, 300)}`))
 await shot('v1140-agent-done-dark.png')
-// 工作折叠在收尾后自动折叠（诚实摘要态）：先点开折叠头，再展开 write_file 步骤卡 → 真实代码预览
 const foldHeader = page.locator('[data-slot="trace-collapsible-trigger"]').first()
 try {
   if (await foldHeader.count() > 0) {
@@ -339,12 +314,10 @@ try {
   console.log(`WARN  expand write step failed: ${String(error).slice(0, 120)}`)
 }
 
-// ---------- 场景 B：普通聊天 + ZIP（新会话；把 Agent 开关点回 Chat） ----------
 const newChat = page.getByText('New chat', { exact: false }).first()
 if (await newChat.count() > 0) {
   await newChat.click()
   await page.waitForTimeout(1500)
-  // 模式开关随草稿延续（v1.7.3 起）—— 上一场景点亮了 Agent，这里必须点灭才是普通聊天
   const agentToggle = page.locator('[class*="agentToggle"]').first()
   if (await agentToggle.evaluate((el) => el.className.includes('active') || el.getAttribute('aria-pressed') === 'true').catch(() => false)) {
     await agentToggle.click()
@@ -366,7 +339,6 @@ if (await newChat.count() > 0) {
   await shot('v1140-chat-zip-dark.png')
 }
 
-// ---------- 主题切换 → light 关键面截图 ----------
 await page.emulateMedia({ colorScheme: 'light' })
 await page.waitForTimeout(1200)
 const lightDark = await page.evaluate(() => document.body.classList.contains('dark'))
@@ -376,7 +348,6 @@ if (!lightDark) {
   console.log('WARN  body still dark after emulateMedia light')
 }
 await shot('v1140-chat-zip-light.png')
-// 重新挂一张 ZIP 截 composer 卡（浅色）
 const lightAttach = page.locator('input[type="file"]').first()
 if (await lightAttach.count() > 0) {
   try {
@@ -390,7 +361,6 @@ if (await lightAttach.count() > 0) {
   }
 }
 
-// ---------- 断言汇总 + 0 页面错误门槛 ----------
 if (sawWorkspaceEnvInAgent) PASS('A1-flag workspace environment reached the agent request')
 if (!sawWorkspaceEnvInAgent) FAIL('A1-flag')
 if (!sawToolResultTree) FAIL('A2-flag')

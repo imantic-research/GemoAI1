@@ -2,30 +2,18 @@ import { translate, type TranslationMessage } from '../../i18n/index.js'
 import type { ApiErrorBody } from './types.js'
 import { extractRetryAfterMs } from './retryAfter.js'
 
-/** 构建期 API 地址，默认 https://api.deepseek.com；本地开发支持开发服务器代理 */
 export const API_ORIGIN = __API_ORIGIN__
 export type ApiErrorKind =
-  /** 非 2xx 响应 */
   | 'http'
-  /** 流中返回的错误帧（如等待生成超时），随后连接关闭 */
   | 'stream'
-  /** 请求没有到达服务端（断网、跨域被拦截等） */
   | 'network'
-  /** 流在 message_stop 之前结束 */
   | 'interrupted'
-  /** 响应不符合协议（如非 SSE 响应） */
   | 'protocol'
-  /** v1.20.1（用户规格 Phase 4）：超时 —— 与 network 分离，连接建立 / 首响应 /
-   *  流空闲三类超时在报错文案里如实区分（不再笼统报「网络错误」） */
   | 'timeout'
 
 export class ApiError extends Error {
   readonly localMessage?: TranslationMessage
-  /** v9.5.1：服务端 Retry-After 头（毫秒）；限流恢复直接读取 */
   readonly retryAfterMs?: number
-  /** v1.48.4（401 根修）：响应体里服务商/Worker 的机器可读错误类型 ——
-   *  Gemo Worker 鉴权拒绝是 'auth_session'（会话身份问题），上游服务商
-   *  401 原样透传（无此标记）。据此区分「重新登录」与「换 API Key」。 */
   readonly serverType?: string
 
   constructor(
@@ -95,12 +83,6 @@ export const request = async (url: string, init: RequestInit): Promise<Response>
   return response
 }
 
-/**
- * v1.20.1（用户规格 7）：网络层失败的诚实分类。浏览器安全模型不给原始失败原因，
- * 但可辨认的信号仍然存在：AbortError（主动取消，原样上抛）、离线状态（navigator.onLine）、
- * TimeoutError（AbortSignal.timeout）。分类结果用于用户可读的诊断（description 永远
- * 不含 URL 查询参数之外的敏感信息 —— API Key 只出现在 Authorization 头，从不入错文）。
- */
 export const classifyNetworkFailure = (error: unknown): ApiError => {
   if (error instanceof ApiError) {
     return error

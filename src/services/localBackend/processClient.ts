@@ -1,15 +1,3 @@
-/**
- * Local Process Backend Client（v1.19.0 · P3/P7/P8）:
- * عميل مدير العمليات المحلي الحقيقي (backend/process_server.py) — تنفيذ فعلي
- * لا محاكاة: spawn حقيقي، تدفق stdout/stderr (اقرأ منذ seq)، exit code، مهلة،
- * إلغاء، اكتشاف منافذ، تنظيف عند الإطفاء.
- *
- * P7: إعدادان حقيقيان مستهلكان (processBackendUrl + processBackendToken) —
- *     حالة + حفظ + مستهلك تشغيلي (Executor + أدوات) — لا إعدادات ديكورية.
- * P8: العنوان يجب أن يكون 127.0.0.1/localhost (أهداف معتمدة فقط) — رفض غير
- *     المحلي صراحة؛ الرمز لا يظهر في أي سجل/سياق نموذج (يرسل فقط في الترويسة).
- */
-
 import { create } from 'zustand'
 import type { Executor, ExecutionRequest, ExecutionResult, ExecutionEnvironment, ExecutionKind } from '../agent/execution/executors.js'
 
@@ -100,7 +88,6 @@ const request = async <T>(path: string, body?: unknown, signal?: AbortSignal): P
   return (await response.json()) as T
 }
 
-
 export type ProcessHealth = {
   ok: boolean
   version: string
@@ -153,7 +140,6 @@ export const cleanupAllProcesses = (signal?: AbortSignal): Promise<{ ok: boolean
 export const findFreePort = (input: { from?: number; to?: number }, signal?: AbortSignal): Promise<{ ok: boolean; port: number | null }> =>
   request('/ports/free', input, signal)
 
-
 const kindToCommand = (request: ExecutionRequest): string | string[] => {
   if (request.kind === 'git' || request.kind === 'terminal') {
     return request.command
@@ -167,10 +153,6 @@ const kindToCommand = (request: ExecutionRequest): string | string[] => {
   return request.command
 }
 
-/**
- * منفّذ الباكند المحلي — تنفيذ حقيقي كامل عبر /exec و /process/*.
- * يعمل بنفس عقد Executor الموحّد فيستقيم في chooseExecutor دون أي محرك ثانٍ.
- */
 export const createProcessBackendExecutor = (options?: {
   onProcessSpawned?: (info: { processId: string; pid: number; argv: string[] }) => void
 }): Executor => {

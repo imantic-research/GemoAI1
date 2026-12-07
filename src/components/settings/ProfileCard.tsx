@@ -43,7 +43,6 @@ import styles from './ProfileCard.module.css'
 const MAX_AVATAR_INPUT_BYTES = 12 * 1024 * 1024
 const AVATAR_SIZE = 256
 
-/** 读取图片文件并缩放为方形 JPEG data URL */
 const toAvatarDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -72,7 +71,6 @@ const toAvatarDataUrl = (file: File): Promise<string> =>
     reader.readAsDataURL(file)
   })
 
-/** 登录方式 → 展示名（v1.48.2 provider 徽标） */
 const providerLabelKey = (provider: string | null) =>
   provider === 'google.com'
     ? 'profileProviderGoogle'
@@ -84,7 +82,6 @@ const providerLabelKey = (provider: string | null) =>
           ? 'profileProviderEmail'
           : null
 
-/** v1.48.3 关联账户行：OAuth 提供方 →（徽标，名称 key）—— Email 关联走密码表单，不在此卡 */
 const LINKABLE_PROVIDERS: { id: string; labelKey: 'profileProviderGoogle' | 'profileProviderApple' | 'profileProviderGithub'; Mark: typeof GoogleMark }[] = [
   { id: 'google.com', labelKey: 'profileProviderGoogle', Mark: GoogleMark },
   { id: 'github.com', labelKey: 'profileProviderGithub', Mark: GithubMark },
@@ -105,8 +102,6 @@ export const ProfileCard = () => {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [linkBusy, setLinkBusy] = useState<string | null>(null)
 
-  /** 关联次要账户：linkWithPopup 结果逐条诚实提示（同一 uid 多登录方式）。
-   *  v1.48.4：新增结果分支 —— popup 被拦 / 提供方未启用 / 网络 / 用户关弹窗（静默） */
   const onLink = (providerId: string) => {
     setLinkBusy(providerId)
     linkProvider(providerId)
@@ -120,14 +115,11 @@ export const ProfileCard = () => {
         else if (result === 'provider-disabled') showToast({ key: 'linkedProviderDisabled', type: 'error' })
         else if (result === 'network') showToast({ key: 'linkedNetwork', type: 'error' })
         else if (result === 'cancelled') {
-          /* 用户自己关掉了弹窗 —— 不是失败，保持安静 */
         } else showToast({ key: 'linkedFailed', type: 'error' })
       })
       .finally(() => setLinkBusy(null))
   }
 
-  /** 解除关联：Firebase unlink（至少保留一种登录方式 —— 诚实提示）。
-   *  v1.48.4：requires-reauth 也有专属指引文案，不再落笼统 failed */
   const onUnlink = (providerId: string) => {
     setLinkBusy(providerId)
     unlinkProvider(providerId)
@@ -174,7 +166,6 @@ export const ProfileCard = () => {
       .finally(() => setBusy(false))
   }
 
-  /** 保存：登录 = 直写 Firebase profile（改名）；未登录 = 本地显示名 */
   const save = () => {
     if (signedIn) {
       setSaving(true)
@@ -189,7 +180,6 @@ export const ProfileCard = () => {
     }
   }
 
-  /** 删除账户：Firebase deleteUser；需要重登时给诚实指引而不是笼统失败 */
   const onDeleteConfirm = () => {
     setDeleteBusy(true)
     deleteGemoAccount()
@@ -219,7 +209,7 @@ export const ProfileCard = () => {
         }}
       />
 
-      {/* 卡 1 · 身份：头像（悬停更换）+ 名字 + Free account / Local profile */}
+      {}
       <div className={styles.identityCard}>
         <div className={styles.avatarArea}>
           <button
@@ -274,8 +264,7 @@ export const ProfileCard = () => {
         </div>
       </div>
 
-      {/* 卡 2 · 字段：Display name（可编辑）+ Email（真实账户邮箱，只读）。
-          v1.48.2：Username 字段已从根删除 —— 用户没有也不需要。 */}
+      {}
       <div className={styles.fieldsCard}>
         <label className={styles.fieldRow}>
           <span className={styles.fieldLabel}>{t('profileDisplayNameLabel')}</span>
@@ -309,8 +298,7 @@ export const ProfileCard = () => {
         </div>
       </div>
 
-      {/* 卡 3 · 关联账户（v1.48.3 新增，仅登录态）：把 GitHub / Apple 并入
-          当前 Firebase 账户（同一 uid 多登录方式）—— Google 已是本账户的一部分 */}
+      {}
       {signedIn ? (
         <div className={styles.linkedCard}>
           <div className={styles.linkedHead}>
@@ -360,7 +348,7 @@ export const ProfileCard = () => {
         </div>
       ) : null}
 
-      {/* 卡 4 · 账户类型 + 登录入口（未登录）/ 删除账户（登录） */}
+      {}
       <div className={styles.typeCard}>
         <span className={styles.typeLabel}>{t('profileAccountLabel')}</span>
         <span className={styles.typeValue}>{t('profileAccountValue')}</span>
@@ -398,7 +386,7 @@ export const ProfileCard = () => {
         </div>
       )}
 
-      {/* 保存栏：改动未保存时浮现 —— 登录态直写 Firebase，未登录存本机 */}
+      {}
       <div className={clsx(styles.saveBar, dirty && styles.saveBarDirty)} aria-hidden={!dirty}>
         <button
           type="button"
@@ -411,7 +399,7 @@ export const ProfileCard = () => {
         </button>
       </div>
 
-      {/* 删除账户二次确认 —— 与会话删除同一 AlertDialog 骨架（shadcn/ui base） */}
+      {}
       {deleteConfirm ? (
         <AlertDialog
           open

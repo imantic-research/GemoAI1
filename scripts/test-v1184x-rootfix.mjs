@@ -1,19 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.18.4.1 — Root-Fix Regression Gate (بوابة إصلاحات الجذر):
- * يثبت كل إصلاح جذري على سلوكه الفعلي (لا ادعاءات):
- *   R1  انحراف الجهد: resolveRequestEffort — الرسالة الحاملة للقطة تلتزم جهد لقطتها
- *       حرفيًا (بلا جهد يبقى بلا جهد مهما تغيّر الحي)؛ القديمة المشتقة وحدها تسقط للحي.
- *   R2  نطاق memory_search: أداة البحث ترى ذكريات working للجلسة الحالية عبر
- *       executeExtendedTool الحقيقي، ولا ترى ذكريات الجلسات الأخرى (العزل باقٍ).
- *   R3  GitHub الكتابية الموثّقة: github_write_file عبر callWithAuth الحقيقي —
- *       ترويسة Authorization فعلًا + sha للتحديث + base64 UTF-8 + رفض صادق غير متصل؛
- *   R4  api_request على api.github.com برفض 401 → إرشاد صريح لأدوات github_* (لا 401 صامت).
- *   R5  jobStore المُدمج: remote_terminal غير المُهيأ → نتيجة صادقة + سجل مهمة حقيقي
- *       (queued→running→failed + أحداث) + تسجيل تشخيص تنفيذ + قدرات في diagnosticsSnapshot.
- *   R6  stepLabel: github_write_file له لصيق صحيح؛ git_command بلا كود ميت (lint صفر).
- * Run: node scripts/test-v1184x-rootfix.mjs
- */
 import { buildAndGet } from './unit-build.mjs'
 
 // ============ browser globals shim ============
@@ -57,7 +42,6 @@ console.log('\n── R1. انحراف الجهد: الرسالة الحاملة
   // الجذر الأصدق: رسالة أُرسلت بلا جهد (OFF/موديل لا يدعم) → الحي تغيّر → تبقى بلا جهد
   const snapNoEffort = { ...snap, effort: undefined }
   check('R1: حاملة للقطة بلا جهد + حي high → تبقى بلا جهد (لا drift)', rs.resolveRequestEffort({ requestSnapshot: snapNoEffort }, snapNoEffort, 'high') === undefined)
-  // توافق 1.18.3: رسالة قديمة بلا لقطة → اللقطة المشتقة ثم السقوط الحي مرة واحدة
   const legacyDerived = { ...snap, effort: undefined }
   check('R1: قديمة بلا لقطة + مشتقة بلا جهد + حي high → high (توافق محفوظ)', rs.resolveRequestEffort({}, legacyDerived, 'high') === 'high')
   const legacyWithEffort = { ...snap, effort: 'medium' }

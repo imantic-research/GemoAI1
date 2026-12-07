@@ -1,18 +1,3 @@
-// Gemo AI Worker — single-origin deployment.
-//
-// 1. Serves the built SPA from [assets] (same origin → no CORS surface).
-// 2. /v1/chat/completions — OpenAI-compatible proxy to the upstream pool.
-//    Authenticated with the caller's Firebase ID token; per-user daily token
-//    quota (1,000,000) enforced via D1; public model ids (Super Gemo / Gemo
-//    Free / Gemo Lite) are rewritten to upstream ids so users never see
-//    provider internals. v1.48.7: Super Gemo + Gemo Free run on OpenRouter
-//    free-model chains (key in the OPENROUTER_API_KEY secret); Gemo Lite runs
-//    on the in-house Workers AI binding; MiMo remains the degradation path.
-// 3. /v1/quota — live daily usage for the signed-in user.
-// 4. /v1/composio/* — server-side Composio integration (toolkits, connect
-//    links, connections, tools, execution) keyed by Firebase UID. The Composio
-//    API key lives only in a Worker secret, never in frontend code.
-
 import { extractBearerToken, verifyFirebaseIdToken, AuthError } from './auth';
 import {
   classifyUpstreamFailure,
@@ -82,29 +67,16 @@ import {
 
 export interface Env {
   DB: D1Database;
-  /** v1.42.0 — Cloudflare Workers AI binding: Gemo Cloud image generation and the
-   * Gemo Lite tier run in-house (@cf/*), no external key.
-   * v1.52.1 — OPTIONAL: Freebuff Sites does not provide a Workers AI binding, so a
-   * deployment without `ai` in its Wrangler config must still build and serve. Every
-   * call site checks the binding first and answers with an honest 503 instead of
-   * throwing on undefined. */
   AI?: WorkersAiBinding;
   FIREBASE_API_KEY: string;
   FIREBASE_PROJECT_ID: string;
   MIMO_BASE_URL: string;
   MIMO_API_KEY: string;
-  /** v1.48.7 — OpenRouter key (user's temporary upstream for Gemo Free / Super Gemo).
-   * Lives ONLY in a Worker secret; never logged, never echoed, never in the SPA. */
   OPENROUTER_API_KEY?: string;
   COMPOSIO_API_KEY: string;
   DAILY_TOKEN_LIMIT: string;
-  /** v1.48.5 — Feature-flag tier override (e.g. 20M payment tier) is evaluated
-   * per user from the feature_flags D1 table; DAILY_TOKEN_LIMIT stays the base. */
-  /** v1.48.5 — Cloudflare Browser Run proxy (REST API): account id + a dedicated
-   * API token secret with "Browser Run - Edit" permission. Unset → honest 501. */
   CF_ACCOUNT_ID?: string;
   BROWSER_RUN_API_TOKEN?: string;
-  /** v1.48.5 — Feature-flag admin endpoints (/v1/admin/flags) guard token. */
   ADMIN_TOKEN?: string;
   /** Comma-separated extra origins allowed to call /v1 (unset = same-origin). */
   ALLOWED_ORIGINS?: string;
@@ -112,10 +84,6 @@ export interface Env {
   RATE_LIMIT_PER_MINUTE?: string;
   /** Reported by /version so a deploy can be identified without guesswork. */
   GEMO_VERSION?: string;
-  /** v1.52.1 — static assets binding. On Cloudflare Workers the platform serves
-   * assets before the Worker (`run_worker_first`), so this is never hit there; on
-   * Freebuff Sites every request reaches the Worker, so non-API paths are
-   * forwarded to the assets binding instead of returning 404. */
   ASSETS?: { fetch(request: Request): Promise<Response> };
 }
 
@@ -142,7 +110,6 @@ const errorPayload = (message: string, code: string, status: number): Response =
 const requireAuth = async (request: Request, env: Env) =>
   verifyFirebaseIdToken(env.FIREBASE_API_KEY, extractBearerToken(request));
 
-/** Honest answer when a feature needs the optional Workers AI binding (v1.52.1). */
 const missingAiResponse = (feature: string): Response =>
   errorPayload(
     `${feature} runs on Cloudflare Workers AI, which is not bound in this deployment. Bind the AI binding in the Worker configuration, or use an image/chat provider configured in Settings → Providers.`,
@@ -150,13 +117,6 @@ const missingAiResponse = (feature: string): Response =>
     503,
   );
 
-/**
- * v1.48.5 — Resolve the caller's effective daily token limit: the DAILY_TOKEN_LIMIT
- * var is the base; the `token_limit_tier` feature flag (Flagship-style, D1-backed)
- * can override it per user (payment tiers, gradual rollout, kill switch).
- * Failure of the flag store degrades to the base limit — quota must never open up
- * because infrastructure hiccuped.
- */
 const resolveUserTokenLimit = async (
   env: Env,
   ctx: FlagEvaluationContext,
@@ -180,7 +140,6 @@ const resolveUserTokenLimit = async (
   }
 };
 
-/** v1.48.5 — constant-time comparison for the admin token guard. */
 const adminTokenMatches = (provided: string | null, expected: string | undefined): boolean => {
   if (!expected || !provided) return false;
   if (provided.length !== expected.length) return false;
@@ -190,11 +149,6 @@ const adminTokenMatches = (provided: string | null, expected: string | undefined
   }
   return diff === 0;
 };
-
-// ---------------------------------------------------------------------------
-// SSE usage extraction — forwards bytes untouched while scanning for the final
-// `usage` object so the quota is authoritative, not estimated.
-// ---------------------------------------------------------------------------
 
 const extractUsageFromLine = (line: string): { prompt: number; completion: number } | null => {
   const marker = '"usage"';
@@ -257,8 +211,6 @@ const proxyChatStream = (
     let pingTimer: ReturnType<typeof setInterval> | null = null;
     try {
       const reader = upstream.body!.getReader();
-      // v1.56.0: keep the SSE wire warm while a reasoning model is silent —
-      // prevents the browser idle watchdog from declaring a healthy stream dead.
       pingTimer = setInterval(() => {
         writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
       }, 12_000);
@@ -299,19 +251,6 @@ const proxyChatStream = (
     headers: upstream.headers,
   });
 };
-
-// ---------------------------------------------------------------------------
-// v1.48.0 — Gemo Lite on Cloudflare Workers AI (Gemo Cloud built-in).
-// The public id gemo-lite resolves (models.ts MODEL_RENAMES) to the upstream
-// @cf/mistralai/mistral-small-3.1-24b-instruct — an "@cf/" upstream id routes
-// here instead of the MiMo pool. Both shapes are normalized to the exact
-// OpenAI-compatible wire format the SPA already speaks:
-//   - non-stream: choices[0].message.content + usage;
-//   - stream: chat.completion.chunk SSE frames + usage on the last frame + [DONE].
-// Workers AI streaming emits `data: {"response": "..."}` lines (final line may
-// carry `usage`); some CF chat models already emit OpenAI-shaped frames — those
-// are forwarded untouched. Usage is recorded against the same daily quota.
-// ---------------------------------------------------------------------------
 
 const WORKERS_AI_PUBLIC_ID = 'gemo-lite';
 const WORKERS_AI_MAX_OUTPUT_TOKENS = 8_192;
@@ -368,10 +307,6 @@ const chatChunkFrame = (
   return `data: ${JSON.stringify(chunk)}\n\n`;
 };
 
-/**
- * Streams the Workers AI response converted to OpenAI SSE. Returns the
- * collected usage through the completion callback (quota stays authoritative).
- */
 const streamWorkersAi = (
   upstream: ReadableStream<Uint8Array>,
   ctx: ExecutionContext,
@@ -388,8 +323,6 @@ const streamWorkersAi = (
     let buffer = '';
     try {
       const reader = upstream.getReader();
-      // v1.56.0: keep the SSE wire warm while a reasoning model is silent —
-      // prevents the browser idle watchdog from declaring a healthy stream dead.
       const pingTimer = setInterval(() => {
         writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
       }, 12_000);
@@ -467,7 +400,6 @@ const handleWorkersAiChat = async (
   estimated: number,
   record: (usage: { prompt: number; completion: number } | null) => Promise<void>,
 ): Promise<Response> => {
-  // v1.52.1 — optional binding: no AI in this deployment (Freebuff Sites) → 503.
   if (!env.AI) return missingAiResponse('The Gemo Lite tier');
   const cfModel = resolveUpstreamModel(WORKERS_AI_PUBLIC_ID);
   const input = buildWorkersAiInput(payload);
@@ -525,30 +457,6 @@ const handleWorkersAiChat = async (
   });
 };
 
-// ---------------------------------------------------------------------------
-// v1.48.7 — OpenRouter upstream for Gemo Free / Super Gemo (user command:
-// «رح نغير دعم gemo Claude لي هذه موقت لي تبع OpenRouter … ادعم فقط و شغل في
-// gemo flash and gemo Max غير تسميه Gemo Max = Super Gemo and Gemo flash to
-// Gemo Free و هوا Gemo Free رح نستخدم فيه تبع OpenRouter free model»).
-//
-// Contract:
-//  • The key lives ONLY in the OPENROUTER_API_KEY secret — never logged,
-//    never echoed, never in the SPA bundle.
-//  • Every chain member (worker/src/models.ts) was live-tested (HTTP 200 +
-//    real completion + cost 0) before being wired in, per «اختبر قبل ماتضيف».
-//  • The chain is walked on retryable upstream failures (403/404/408/429/5xx,
-//    and 200-bodies carrying an error object); the LAST upstream error is
-//    reported honestly through the provider_* classifier — no silent provider
-//    swaps, no fake "network error".
-//  • Wire translation (the SPA speaks the DeepSeek/OpenAI dialect):
-//      - delta.reasoning / message.reasoning (OpenRouter) → reasoning_content
-//        so Thinking blocks stream through the existing client channel;
-//      - `model` on every frame is rewritten to the public id (gemo-free /
-//        super-gemo) — upstream ids never reach the client;
-//      - streams request `usage: { include: true }` so quota stays
-//        authoritative instead of estimated.
-// ---------------------------------------------------------------------------
-
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
 const retryableUpstreamStatus = (status: number): boolean =>
@@ -563,10 +471,6 @@ const isOpenRouterErrorBody = (body: unknown): number | null => {
   return code ?? 502;
 };
 
-/**
- * OpenRouter → client wire translation for one SSE `data:` payload.
- * Returns the JSON string to forward (or the input untouched for [DONE]).
- */
 const translateOpenRouterFrame = (data: string, publicId: string): string => {
   if (!data || data === '[DONE]') return data;
   let frame: Record<string, unknown>;
@@ -624,10 +528,6 @@ const translateOpenRouterBody = (text: string, publicId: string): string => {
   }
 };
 
-/**
- * Streams an OpenRouter SSE response through to the client with wire
- * translation. Usage is scanned from the final chunk (usage.include).
- */
 const streamOpenRouter = (
   upstream: Response,
   publicId: string,
@@ -643,8 +543,6 @@ const streamOpenRouter = (
     let usage: { prompt: number; completion: number } | null = null;
     try {
       const reader = upstream.body!.getReader();
-      // v1.56.0: keep the SSE wire warm while a reasoning model is silent —
-      // prevents the browser idle watchdog from declaring a healthy stream dead.
       const pingTimer = setInterval(() => {
         writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
       }, 12_000);
@@ -687,11 +585,6 @@ const streamOpenRouter = (
   });
 };
 
-/**
- * Gemo Free / Super Gemo on OpenRouter: walks the live-tested free-model chain
- * until one answers, streams or forwards the result, and surfaces the last
- * upstream error honestly when every member fails.
- */
 const handleOpenRouterChat = async (
   payload: Record<string, unknown>,
   env: Env,
@@ -710,14 +603,6 @@ const handleOpenRouterChat = async (
     if (streaming && typeof body.usage === 'undefined') {
       body.usage = { include: true };
     }
-    // v1.48.7 token efficiency (user command «حسن كمان طريقه و كفائه إستهلاك
-    // توكن اكثر ذكاء»): every free-chain member is a reasoning model — when the
-    // caller did not pick a thinking level, cap Gemo Free (fast tier) reasoning
-    // at 400 tokens via reasoning.max_tokens (live-proven: the capped request
-    // ends finish:stop WITH content, while effort:'low' is ignored by the
-    // Nvidia chain and exclude:true still burns the whole budget on hidden
-    // thinking). Super Gemo keeps full-depth reasoning; an explicit client
-    // choice (reasoning_effort / reasoning) is always honored untouched.
     if (
       publicId === 'gemo-free' &&
       typeof body.reasoning_effort === 'undefined' &&
@@ -818,9 +703,6 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
     throw error;
   }
 
-  // v1.51.0 — per-user burst guard on top of the daily token quota (item 39).
-  // The IP guard already ran in the router; this one follows the real identity
-  // so a shared NAT cannot starve one user, and one user cannot flood alone.
   const burst = checkRateLimit(
     callerIdentity(request, user.uid),
     resolveRateLimit(env.RATE_LIMIT_PER_MINUTE),
@@ -857,8 +739,6 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
   }
 
   const estimated = estimatePromptTokens(payload.messages);
-  // v1.48.5 — per-user effective limit (base 1M; `token_limit_tier` flag can raise
-  // to e.g. 20M for targeted/rolled-out cohorts; kill switch instantly reverts).
   const limit = await resolveUserTokenLimit(env, {
     uid: user.uid,
     email: user.email,
@@ -879,8 +759,6 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
 
   const upstreamModel = resolveUpstreamModel(payload.model);
 
-  // v1.48.0 — Gemo Lite: "@cf/" upstream = in-house Workers AI (no external call).
-  // Quota is checked/charged through the same record() path as the other tiers.
   if (isWorkersAiModel(upstreamModel)) {
     return await handleWorkersAiChat(payload, env, ctx, estimated, (usage) =>
       recordUsage(
@@ -900,9 +778,6 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
       usage ? usage.completion : 0,
     ).catch(() => undefined);
 
-  // v1.48.7 — Gemo Free / Super Gemo run on OpenRouter (user's temporary upstream;
-  // the displayed tier names per the same command: Gemo Flash → Gemo Free,
-  // Gemo MAX → Super Gemo). The secret stays server-side only.
   if (isOpenRouterModel(upstreamModel) && env.OPENROUTER_API_KEY) {
     return await handleOpenRouterChat(
       payload,
@@ -919,7 +794,6 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
   // still the upstream for these tiers (its own key currently 401s until the
   // Token Plan is renewed — that failure surfaces honestly as provider_auth).
   if (!env.MIMO_API_KEY) {
-    // v1.48.5 — fail fast with the truth: no upstream key on the Worker.
     return providerErrorResponse({
       kind: 'provider_unconfigured',
       message:
@@ -931,10 +805,6 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
 
   const mimoUpstream = MIMO_FALLBACK[upstreamModel] ?? upstreamModel;
 
-  // v1.48.5 ROOT FIX — upstream failures are classified and wrapped:
-  // type `provider_*` + honest message. A dead upstream key used to surface as a
-  // bare 401 that the client misread as "Gemo session expired" (sign-in loop).
-  // The caller's Firebase identity is fine in this branch — say so clearly.
   let upstreamResponse: Response;
   try {
     upstreamResponse = await fetch(`${env.MIMO_BASE_URL}/chat/completions`, {
@@ -982,20 +852,6 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
   });
 };
 
-// ---------------------------------------------------------------------------
-// v1.42.0 — Image generation on Cloudflare Workers AI (Gemo Cloud built-in).
-// OpenAI-compatible /v1/images/generations: { model?, prompt, n?, size? } ->
-// { created, data: [{ b64_json }] }. Public model ids only; each image is
-// charged against the user's daily token quota (flat cost) so the free
-// Workers-AI neuron allowance cannot be abused.
-// ---------------------------------------------------------------------------
-
-/** Public image model ids -> Workers AI models (allowlist, no arbitrary runs).
- *  v1.42.0 (live-verified 2026-12): the 2026-11-20 catalog refresh deprecated
- *  SDXL/lightning/dreamshaper and renamed FLUX ids to lowercase — verified against
- *  the live binding catalog: flux-1-schnell returns { image: base64 }, phoenix-1.0
- *  returns a binary ReadableStream (normalized below). flux-2* requires multipart
- *  input — excluded. */
 const IMAGE_MODELS: Record<string, string> = {
   'gemo-image': '@cf/black-forest-labs/flux-1-schnell',
   'gemo-image-pro': '@cf/leonardo/phoenix-1.0',
@@ -1054,12 +910,8 @@ const handleImageGeneration = async (request: Request, env: Env): Promise<Respon
     throw error;
   }
 
-  // v1.52.1 — optional binding: no AI in this deployment (Freebuff Sites) → 503.
   if (!env.AI) return missingAiResponse('Built-in image generation');
 
-  // flux-1-schnell: 4-step distilled model, returns { image: base64 }.
-  // phoenix-1.0 returns a binary ReadableStream — collected and base64-encoded.
-  // Both shapes are normalized to a base64 data payload below.
   let result: unknown;
   try {
     result =
@@ -1073,7 +925,6 @@ const handleImageGeneration = async (request: Request, env: Env): Promise<Respon
 
   let b64: string | null = null;
   if (result instanceof ReadableStream) {
-    // phoenix-1.0 streams raw image bytes — collect and encode
     const chunks: Uint8Array[] = [];
     const reader = result.getReader();
     try {
@@ -1114,10 +965,6 @@ const handleImageGeneration = async (request: Request, env: Env): Promise<Respon
   });
 };
 
-// ---------------------------------------------------------------------------
-// v1.48.5 — Feature flag evaluation (user) + Browser Run proxy handlers
-// ---------------------------------------------------------------------------
-
 /** Flag evaluation degrades to an empty list on store failure — never blocks. */
 const evaluateAllFlagsSafe = async (
   env: Env,
@@ -1130,12 +977,6 @@ const evaluateAllFlagsSafe = async (
   }
 };
 
-/**
- * POST /v1/browser-run { action: 'screenshot'|'markdown'|'content', url }
- * Same Firebase auth as every /v1 route; upstream auth stays in Worker secrets.
- * Unconfigured account/secret → honest 501 with setup instructions, never a
- * silent pretend-success. Every call is charged to the caller's daily quota.
- */
 const handleBrowserRun = async (request: Request, env: Env): Promise<Response> => {
   const user = await requireAuth(request, env);
 
@@ -1193,10 +1034,6 @@ const handleBrowserRun = async (request: Request, env: Env): Promise<Response> =
   }
 };
 
-// ---------------------------------------------------------------------------
-// Router
-// ---------------------------------------------------------------------------
-
 /** Routes that read or write D1 (`users`, `usage_daily`, `feature_flags`). */
 const DB_BACKED_PATHS = new Set([
   '/v1/chat/completions',
@@ -1216,10 +1053,6 @@ const handleRequest = async (
     const url = new URL(request.url);
     const path = url.pathname;
 
-    // v1.52.1 — a deployment can legitimately have no D1 bound (Freebuff Sites
-    // preview, a static-only test). Answer honestly instead of throwing inside
-    // the first query. /v1/models and /v1/provider-test do not touch storage, so
-    // the model list and provider checks keep working without a database.
     if (!env.DB && DB_BACKED_PATHS.has(path)) {
       return errorPayload(
         'This deployment has no D1 database bound (DB), so quota, identity sync, flags, browser runs and Composio are unavailable. Bind a D1 database named DB and redeploy.',
@@ -1240,14 +1073,10 @@ const handleRequest = async (
         return await handleChatCompletions(request, env, ctx);
       }
 
-      // ---- v1.42.0: Image generation (Gemo Cloud, Workers AI) ----
       if (path === '/v1/images/generations' && request.method === 'POST') {
         return await handleImageGeneration(request, env);
       }
 
-      // ---- Identity sync + quota ----
-      // v1.48.5 — both routes now report the caller's EFFECTIVE limit
-      // (base DAILY_TOKEN_LIMIT, possibly raised by the token_limit_tier flag).
       if (path === '/v1/me' && request.method === 'POST') {
         const user = await requireAuth(request, env);
         await touchUser(env.DB, user.uid, user.email, user.displayName);
@@ -1277,7 +1106,6 @@ const handleRequest = async (
         return json({ quota, resetsInSeconds: secondsUntilUtcMidnight(), day: utcDayFor() });
       }
 
-      // ---- v1.48.5 — Feature flags (Flagship-style evaluation) ----
       if (path === '/v1/flags' && request.method === 'GET') {
         const user = await requireAuth(request, env);
         const evaluations = await evaluateAllFlagsSafe(env, {
@@ -1288,25 +1116,15 @@ const handleRequest = async (
         return json({ flags: evaluations });
       }
 
-      // ---- v1.48.5 — Browser Run proxy (Cloudflare headless browser REST) ----
       if (path === '/v1/browser-run' && request.method === 'POST') {
         return await handleBrowserRun(request, env);
       }
 
-      // ---- v1.48.6 — CORS-free provider test proxy (Add Provider "Test" button) ----
-      // The browser cannot call many providers directly (api.anthropic.com answers
-      // 403 to CORS preflight — proven live), so the test runs server-side here.
-      // Firebase-authenticated; the caller's api_key is used once and never stored.
       if (path === '/v1/provider-test' && request.method === 'POST') {
         await requireAuth(request, env);
         return await handleProviderTest(request);
       }
 
-      // ---- v1.48.5 — Flag administration (guard: ADMIN_TOKEN secret) ----
-      // /v1/admin/flags       GET    → full storage rows (honest diagnostics)
-      // /v1/admin/flags       POST   → upsert one flag (FlagUpsert body)
-      // /v1/admin/flags?id=…  DELETE → remove one flag
-      // This is what drives 10% → 50% → 100% rollouts, targeting and kill switch.
       if (path === '/v1/admin/flags') {
         if (!adminTokenMatches(url.searchParams.get('token') ?? request.headers.get('x-admin-token'), env.ADMIN_TOKEN)) {
           return errorPayload('admin token required', 'forbidden', 403);
@@ -1372,21 +1190,16 @@ const handleRequest = async (
           return json({ items: await listAgentTools(key, user.uid) });
         }
 
-        // v1.31.0 — official Composio Skills workflow: semantic use_case search
-        // inside a tool-router session (meta tools only run session-scoped).
         if (route === 'search' && request.method === 'POST') {
           const body = await request.json().catch(() => null) as { use_case?: string } | null;
           if (!body?.use_case?.trim()) return errorPayload('use_case is required', 'bad_request', 400);
           return json(await searchSessionTools(key, user.uid, body.use_case));
         }
 
-        // v1.32.0 — safe diagnostics: hashed UID + truncated connection ids.
         if (route === 'debug' && request.method === 'GET') {
           return json(await connectionDiagnostics(key, user.uid));
         }
 
-        // v1.33.0 — THE single source of truth for integration state (8 explicit
-        // states). UI, agent pipeline and tool discovery all read this model.
         if (route === 'state' && request.method === 'GET') {
           return json(await resolveIntegrationStates(key, user.uid));
         }
@@ -1423,12 +1236,6 @@ const handleRequest = async (
     return new Response('Not found', { status: 404 });
 };
 
-/**
- * v1.51.0 — one exit point for every Worker response (items 38, 40, 96, 97):
- * consistent CORS (allowlist, never `*`), the API hardening headers, the request
- * id echoed to the client, `Cache-Control: no-store` on /v1/*, and exactly one
- * structured access-log line per request.
- */
 const finalizeResponse = (
   response: Response,
   origin: string | null,
@@ -1513,10 +1320,6 @@ export default {
       const message = error instanceof Error ? error.message : 'Internal error';
       response = errorPayload(message, 'internal_error', 500);
     }
-    // v1.52.1 — the SPA shell, /static/*, the manifest and the favicons live in
-    // the assets binding. Workers Static Assets normally answers these before the
-    // Worker runs; platforms without that routing (Freebuff Sites) send every
-    // request here, so forward instead of 404-ing the whole app.
     if (response.status === 404 && !path.startsWith('/v1/') && env.ASSETS) {
       const asset = await env.ASSETS.fetch(request);
       if (asset.status !== 404) return asset;

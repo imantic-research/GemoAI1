@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * Gemo v1.23.0 — بوابة تطور الوكيل (unit):
- * سجل الأدلة (تنسيق حقيقي + لقطات قياس) + المقارنة العادلة + الاشتقاق من
- * المخازن الرسمية (مهارات / اقتراحات / موثوقية أدوات / مناطق ضعيفة).
- * 运行：node scripts/test-v1230-evolution.mjs
- */
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildAndGet } from './unit-build.mjs'
