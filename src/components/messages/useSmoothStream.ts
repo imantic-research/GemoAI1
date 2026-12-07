@@ -37,13 +37,18 @@ export const useSmoothStream = (text: string, active: boolean): { display: strin
         return
       }
       if (state.shown < target.length) {
+        // 30fps throttle; constant-ish reveal (Kimi/Claude feel): 3-10 chars/frame baseline.
+        // v0.6.0 (Issue 6 root fix, fixed-window catch-up): the old two-tier formula
+        // (3-10 chars/frame up to a 360-char backlog, then a jump to backlog/14) made a
+        // sawtooth with burst providers: drain 300 chars/s < burst inflow -> silent pile-up
+        // to 360 -> 3x fast-forward -> full stop until the next burst - exactly the reported
+        // "writes, hangs, writes again". Single formula backlog/45 (~1.5s lag window): the
+        // drain rate is continuous and tracks inflow at any backlog, bursts get spread
+        // evenly, no freezes, and the end-of-turn residual lag shrinks to ~1.5s max.
         if (now - state.last >= 33) {
           state.last = now
           const backlog = target.length - state.shown
-          const advance =
-            backlog > 360
-              ? Math.max(11, Math.ceil(backlog / 14))
-              : Math.min(10, Math.max(3, Math.ceil(backlog / 24)))
+          const advance = Math.max(3, Math.ceil(backlog / 45))
           state.shown = Math.min(target.length, state.shown + advance)
           setDisplay(target.slice(0, state.shown))
         }

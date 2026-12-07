@@ -467,3 +467,81 @@ test('capabilityCache: secrets not persisted (only entries)', () => {
   assert.ok(!raw.includes('apiKey'))
   assert.ok(!raw.includes('Authorization'))
 })
+
+// ---------- v0.6.0 (Issue 1 root fix): sanitizeTrailForResume pairing contract ----------
+const compact = await loadUnit('src/services/agent/contextCompact')
+
+test('sanitizeTrailForResume: orphan tool result (assistant dropped) is removed', () => {
+  const trail = [
+    { role: 'user', content: 'hi' },
+    //孤儿 tool 结果：前面没有携带 tool_calls 的 assistant —— 严格服务商 400 的根源
+    { role: 'tool', tool_call_id: 'orphan_1', content: 'stale result' },
+    { role: 'assistant', content: 'final answer' },
+  ]
+  const safe = compact.sanitizeTrailForResume(trail)
+  assert.equal(safe.some((m) => m.role === 'tool'), false)
+  assert.equal(safe.filter((m) => m.role === 'user').length, 1)
+  assert.equal(safe.at(-1).content, 'final answer')
+})
+
+test('sanitizeTrailForResume: missing tool result is filled with a placeholder', () => {
+  const trail = [
+    { role: 'user', content: 'run it' },
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{ id: 'call_a', type: 'function', function: { name: 'web_search', arguments: '{}' } }],
+    },
+    // call_a 的结果在 compact/trim/cancel 竞态中丢失 —— 必须占位补齐而非悬空
+  ]
+  const safe = compact.sanitizeTrailForResume(trail)
+  const assistant = safe.find((m) => m.role === 'assistant')
+  assert.ok(assistant?.tool_calls?.length === 1)
+  const toolMsgs = safe.filter((m) => m.role === 'tool')
+  assert.equal(toolMsgs.length, 1)
+  assert.equal(toolMsgs[0].tool_call_id, 'call_a')
+  assert.ok(typeof toolMsgs[0].content === 'string' && toolMsgs[0].content.length > 0)
+})
+
+test('sanitizeTrailForResume: complete pairs pass through unchanged (order + ids)', () => {
+  const trail = [
+    { role: 'user', content: 'q' },
+    {
+      role: 'assistant',
+      content: null,
+      tool_calls: [
+        { id: 'a', type: 'function', function: { name: 'x', arguments: '{}' } },
+        { id: 'b', type: 'function', function: { name: 'y', arguments: '{}' } },
+      ],
+    },
+    { role: 'tool', tool_call_id: 'a', content: 'ra' },
+    { role: 'tool', tool_call_id: 'b', content: 'rb' },
+    { role: 'assistant', content: 'done' },
+  ]
+  const safe = compact.sanitizeTrailForResume(trail)
+  assert.deepEqual(
+    safe.map((m) => `${m.role}:${m.tool_call_id ?? (m.tool_calls ? m.tool_calls.map((c) => c.id).join('+') : '-') ?? ''}`),
+    ['user:-', 'assistant:a+b', 'tool:a', 'tool:b', 'assistant:-']
+  )
+})
+
+// ---------- v0.6.0 (Issue 3 root fix): artifact intent drives chat write tools ----------
+const toolContract = await loadUnit('src/services/agent/toolContract')
+
+test('artifactIntent: "create a 3D ocean scene" is an artifact request (user-reported case)', () => {
+  const r = toolContract.classifyArtifactIntentDetailed('create a 3D ocean scene')
+  assert.equal(r.intent, true, `signals=${JSON.stringify(r.matched)} conf=${r.confidence}`)
+})
+test('artifactIntent: knowledge questions stay chat (no false positive)', () => {
+  assert.equal(toolContract.classifyArtifactIntent('what is 3d printing'), false)
+  assert.equal(toolContract.classifyArtifactIntent('explain how html works'), false)
+  assert.equal(toolContract.classifyArtifactIntent('ما هو بايثون'), false)
+})
+test('artifactIntent: negated / non-delivery phrasing stays false', () => {
+  assert.equal(toolContract.classifyArtifactIntent("don't create a file, just explain"), false)
+})
+test('artifactIntent: regression guard — existing intents still detected', () => {
+  assert.equal(toolContract.classifyArtifactIntent('build me a portfolio website'), true)
+  assert.equal(toolContract.classifyArtifactIntent('عدّل الكود'), true)
+  assert.equal(toolContract.classifyArtifactIntent('edit the heading color'), true)
+})

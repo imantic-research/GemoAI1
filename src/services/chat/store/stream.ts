@@ -491,15 +491,58 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   const deliveredFileBlocks: { name: string; language: string; content: string }[] = []
   const toolHistory: import('../../agent/checkpoints.js').CheckpointToolRecord[] = []
   const checkpointTaskId = request.resume?.taskId ?? `task_${createId()}`
+  // v1.18.4 (PHASE A): مزوّد هذه الرسالة من لقطة الطلب — لا getProviderContext()
+  // الحي (الذي كان يجعل مهام الرسائل القديمة/المستأنفة تُرسل للمزوّد النشط
+  // الجديد حين يبدّله المستخدم — Request/Provider mismatch الجذري).
+  // v1.1.1 Chat/Agent Isolation（用户规格：Chat 必须是干净的对话体验）：
+  // 工具循环只在「Agent 会话」或「用户显式请求工具」时启用。
+  // 旧 v1.0.6 “一个系统”设计（普通对话自带全部工具 + LIGHT TOOL CONTRACT）会让
+  // 一条普通问候消息也进入工具循环 —— 引擎随之落 agent_stage 块（tool_selection /
+  // observation / final_response / completion…），普通 Chat 回复里出现 Work steps、
+  // Round、Agent 执行指示器。现在：toolsEnabled 只随 Agent 会话或显式 @tools 令牌；
+  // 权限仍由 Allow/Auto/Ask 把关；DeepSeek 深度思考（服务端搜索、无客户端工具循环）
+  // 维持原有边界。模式选择是唯一真源（会话 mode 按钮），绝不自动切换。
+  // v1.1.1 Chat/Agent Isolation + v1.18.0（用户命令，ChatGPT/Claude 风格根治）:
+  // 普通聊天现在也能静默使用工具 —— 模型自主决定何时调用（adaptiveChatTools 默认开），
+  // 活动行以纯文字直播「Searching… / Creating file…」，但系统契约明确要求模型
+  // 绝不播报机制（不说「我正在调用工具」），就像 ChatGPT/Claude 那样安静地干完再答。
+  // Agent 会话与 @tools 仍是完整智能体管线；权限由 Allow/Auto/Ask 统一把关不变；
+  // DeepSeek 服务端搜索（无客户端工具循环）边界不变。模式按钮仍是唯一引擎真源。
+  // v1.24.0（P1 adaptive routing 根修）：「intent: null」路径收敛为真实确定性预检信号。
+  // 旧行为：adaptiveChatTools 开启时普通聊天无条件带工具（与设置描述的
+  // 「置信度激活」不符，问候/闲聊也背上 7 个工具 schema）。现在：普通聊天先跑
+  // classifyChatIntent（纯正则、零模型调用、有金标集测试），needTools 且置信度
+  // ≥ 0.6 才进入 chat_augmented；显式 @tools（request.tools === true）与 Agent
+  // 会话完全不受影响；Read Only / 逐工具策略仍在上层把关不变。
+  // 模式按钮仍是唯一引擎真源 —— 这里只是「聊天要不要带轻工具」的门槛，
+  // 绝不切换会话模式（resolveEngineForTurn 不变）。
+  // v0.6.0 (Issue 3 root fix, artifact-intent pre-check): when a chat turn
+  // explicitly asks to create/save something ("create a 3D ocean scene"), the
+  // intent gate no longer locks the tool loop out. Old behavior:
+  // classifyChatIntent did not match such phrasing -> toolsEnabled=false ->
+  // the model could only paste whole files into the message body (no files,
+  // no tool cards - the reported "code in chat but no file" root cause).
+  // Artifact intent now opens the silent tool loop on equal footing with the
+  // search intent and declares the minimal delivery set
+  // (toolDiscovery.ts CHAT_DELIVERY_TOOLS).
+  const chatArtifactIntent =
+    !isAgentSession && engineSettings.adaptiveChatTools && classifyArtifactIntent(request.question.content)
   const chatIntent = !isAgentSession && engineSettings.adaptiveChatTools
     ? classifyChatIntent(request.question.content)
     : null
   const chatSilentTools =
     !isAgentSession &&
     engineSettings.adaptiveChatTools &&
-    chatIntent !== null &&
-    chatIntent.needTools &&
-    chatIntent.confidence >= 0.6
+    (chatArtifactIntent ||
+      (chatIntent !== null &&
+        chatIntent.needTools &&
+        chatIntent.confidence >= 0.6))
+  // v1.19.0 (توصيل Orchestrator — المستهلك الإنتاجي): قرار toolsEnabled يمر عبر
+  // classifyMode (نواة الذكاء الموحدة) بدل التعبير المضمّن — بتطابق حتمي:
+  //   agent → agent_loop → true؛ @tools/force → chat_augmented → true؛
+  //   chat + adaptiveChatTools + intent واثق → chat_augmented → true؛
+  //   chat بلا نية → chat_direct → false (الغياب هو الافتراضي كما وثّق المصنف).
+  // القرار يُبث على cognitiveBus (نفس بانية routeEvent).
   const orchestratorDecision = classifyMode({
     mode: isAgentSession ? 'agent' : 'chat',
     forceTools: request.tools === true,
@@ -1220,9 +1263,27 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               ].join('\n')
             : [
                 'LIGHT TOOL CONTRACT',
-                `A compact read/explore toolset is declared for this chat (web search, reading public links, quick calculations via sandboxed Python/JS, memory search, semantic workspace search, workspace file listing). ${adaptiveToolingNote}`,
+                // v1.24.0 (PHASE 6 根修)：括号清单与 CHAT_CORE_TOOLS 实际声明的七件
+                // 一一对应 —— 旧文本列出 api_request（聊天不声明）误导模型调用不存在
+                // 的工具；URL 边界行同样引用了 agent-only 的 read_project_file/preview_run。
+                // v0.6.0 (Issue 3): the declared set now dynamically extends to the
+                // delivery set with artifact intent - the contract must match the
+                // actually declared tools (the old static "use Agent for heavy work"
+                // line contradicted the write_file declared by the same request ->
+                // the model refused to act and suggested switching modes instead).
+                `A compact toolset is declared for this chat (web search, reading public links, quick calculations via sandboxed Python/JS, memory search, semantic workspace search${chatArtifactIntent ? ', creating and editing workspace files' : ''}). ${adaptiveToolingNote}`,
                 'SILENT MECHANICS: use tools whenever they genuinely help, but NEVER narrate the mechanics - never say you are searching / calling a tool / reading a file, and never enumerate tool names in the answer. Just do the work quietly and answer naturally in the user\'s language; the interface already shows the live activity lines to the user.',
-                'For heavy workspace work (creating files, images, multi-step builds) the Agent session is the right tool - suggest it when that is clearly what the user needs. A tool call is not proof of success - wait for and inspect its actual result before claiming anything.',
+                ...(chatArtifactIntent
+                  ? [
+                      // v0.6.0 (Issue 3 root fix): artifact intent hit -> delivery clause
+                      // (same discipline as the agent contract): full files via
+                      // write_file, the answer stays a short summary - the Files
+                      // panel / delivery cards render them automatically.
+                      'FILE DELIVERY: when the user asks for a file, a program, a scene, a page or anything that should exist as a file, create it with write_file (one call per NEW file, full content) instead of pasting the code in the chat; modify existing files with edit_file / apply_patch. The runtime shows delivered files automatically in the Files panel and delivery cards - never repeat complete file contents in your answer, close with a short summary instead. A tool call is not proof of success - wait for and inspect its actual result before claiming anything.',
+                    ]
+                  : [
+                      'For heavy workspace work (creating files, images, multi-step builds) the Agent session is the right tool - suggest it when that is clearly what the user needs. A tool call is not proof of success - wait for and inspect its actual result before claiming anything.',
+                    ]),
                 'URL BOUNDARY: read_link accepts absolute public http(s) URLs only - there is no localhost or file:// server for workspace files; workspace files are handled in the Agent session, not fetched over the network.',
               ].join('\n')
           : undefined
@@ -1252,6 +1313,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 buildProgressiveTools(taskDomain, toolPolicyFor, pluginToolSpecs, {
                   chatMode: !isAgentSession,
                   sessionKey: sessionId,
+                  // v0.6.0 (Issue 3): chat + artifact intent -> delivery set counted in the round-1 reserve
+                  includeWriteTools: chatArtifactIntent,
                 })
               ).specs
             : []
@@ -1322,6 +1385,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   chatMode: !isAgentSession,
                   sessionKey: sessionId,
                   availability: toolAvailability,
+                  // v0.6.0 (Issue 3): chat + artifact intent -> delivery set (same criteria every round)
+                  includeWriteTools: chatArtifactIntent,
                 })
               : []
           const dedupedDecl = dedupeToolSpecs(toolsDecl)
@@ -2983,11 +3048,22 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           attempt -= 1
           continue
         }
+        // ---------- v9.5.1 Rate Limit Recovery（Stage 11 Error Recovery） ----------
+        // 429 / 限流 / 服务繁忙：读 Retry-After → 指数退避+抖动 → 有限重试；
+        // 可选备用 provider（用户明确允许才切换，绝不静默）；配额耗尽不重试。
+        // v0.6.0 (Issue 4 root fix): drop the `error instanceof ApiError` gate.
+        // isRecoverableRateLimit already returns true for plain errors whose
+        // message contains "Too many requests" / 429 (commit 28348b1 added the
+        // detection half), but this instanceof blocked the other half: a bare
+        // Error("Too many requests. Please try again later.") thrown by a
+        // provider proxy / gateway was judged recoverable yet never retried ->
+        // the user still saw the error. Judging and retrying now share one
+        // contract; Retry-After is read by the widened readRateLimitInfo for
+        // any error shape (bare Error included).
         if (
           engineSettings.autoRetryRateLimit &&
           !receivedContent &&
-          isRecoverableRateLimit(error) &&
-          error instanceof ApiError
+          isRecoverableRateLimit(error)
         ) {
           if (!providerFallbackUsed && engineSettings.allowProviderFallback) {
             const currentId = fallbackContext?.id ?? getProviderContext().id
@@ -3056,8 +3132,12 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           }
           if (rateLimitRetries < engineSettings.rateLimitMaxRetries) {
             rateLimitRetries += 1
+            // v0.6.0: readRateLimitInfo is widened to unknown - retryAfterMs is
+            // read uniformly from any error shape (ApiError structured value or
+            // seconds parsed from the message). Retry-After still wins over
+            // exponential backoff, capped at max(backoffMaxMs, 30s) as before.
             const info = readRateLimitInfo(error)
-            const delay = computeBackoff(rateLimitRetries, error.retryAfterMs ?? info.retryAfterMs)
+            const delay = computeBackoff(rateLimitRetries, info.retryAfterMs)
             const waitSeconds = Math.max(1, Math.round(delay / 1000))
             const recoveryId = emitStage(
               'error_recovery',

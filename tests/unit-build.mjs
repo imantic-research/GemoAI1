@@ -21,6 +21,9 @@ const sources = [
   'src/services/agent/jsonRepair.ts',
   // v1.58.0: text tool-call scanner — fence formats D/E/F (production leak root fix)
   'src/services/agent/textToolCall.ts',
+  // v0.6.0 (Issue 1/3 fixes): trail pairing sanitizer + artifact intent classifier
+  'src/services/agent/contextCompact.ts',
+  'src/services/agent/toolContract.ts',
   'src/services/agent/tokenEstimate.ts',
   // v1.53.0: one engine — the request decides chat vs agent (no mode toggle)
   'src/services/chat/engineRouting.ts',

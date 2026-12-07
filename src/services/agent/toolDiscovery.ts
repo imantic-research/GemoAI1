@@ -40,6 +40,19 @@ export const CHAT_CORE_TOOLS: readonly BuiltinToolName[] = [
   'semantic_search',
 ]
 
+/** v0.6.0 (Issue 3 root fix): minimal disk-delivery set. When a chat turn
+ *  detects artifact intent (the user explicitly asks to create/save a file,
+ *  program, or scene), these are declared on top of the light core. Old
+ *  behavior: chat never declared write_file, so the model could only paste
+ *  whole files into the message body (code wall, Files panel forever empty).
+ *  With the intent hit, chat can now truly deliver files - delivery blocks,
+ *  the ProjectFiles panel and the delivery rescue all become effective. */
+export const CHAT_DELIVERY_TOOLS: readonly BuiltinToolName[] = [
+  'write_file',
+  'edit_file',
+  'read_project_file',
+]
+
 /** 各任务域的核心工具（按需加载，其余靠元工具检索晋升；v9.7.0 扩充新工具） */
 const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
   research: ['web_search', 'read_link', 'api_request'],
@@ -274,9 +287,16 @@ export const buildProgressiveTools = (
   domain: TaskDomain,
   policies: (tool: BuiltinToolName) => { enabled: boolean; permission: string },
   pluginTools: OpenAIToolSpec[],
-  options?: { chatMode?: boolean; sessionKey?: string; availability?: ToolAvailability }
+  options?: {
+    chatMode?: boolean
+    sessionKey?: string
+    availability?: ToolAvailability
+    /** v0.6.0: chat mode + artifact intent -> also declare CHAT_DELIVERY_TOOLS */
+    includeWriteTools?: boolean
+  }
 ): OpenAIToolSpec[] => {
   const chatMode = options?.chatMode ?? false
+  const includeWriteTools = options?.includeWriteTools ?? false
   const availability = options?.availability
   const discovery = discoveryOf(sessionKeyOf(options?.sessionKey))
   const declared = new Set<string>()
@@ -305,6 +325,15 @@ export const buildProgressiveTools = (
   for (const name of chatMode ? CHAT_CORE_TOOLS : DOMAIN_CORE[domain]) {
     pushBuiltin(name)
   }
+  // v0.6.0 (Issue 3 root fix): chat mode + explicit "make something" -> add the
+  // minimal delivery set. Applies to chatMode only (the agent DOMAIN_CORE
+  // already includes these tools).
+  if (chatMode && includeWriteTools) {
+    for (const name of CHAT_DELIVERY_TOOLS) {
+      pushBuiltin(name)
+    }
+  }
+  // 2) 使用层：本任务实际调用过的工具（单调追加，保证模型不「失手」）
   for (const name of discovery.used) {
     if (name in TOOL_SPECS) {
       pushBuiltin(name as BuiltinToolName)

@@ -184,6 +184,15 @@ const ARTIFACT_NOUNS: readonly string[] = [
   'code', 'function', 'component', 'style', 'layout', 'theme', 'config',
   'title', 'heading', 'color', 'text', 'label', 'background', 'icon', 'logo',
   'button', 'section', 'navbar', 'footer', 'menu', 'banner', 'hero',
+  // v0.6.0 (Issue 3): deliverable digital-artifact nouns. The user-reported
+  // request "create a 3D ocean scene" matched the create verb but no noun
+  // (scene/3d were absent) -> 0.20 < 0.5 threshold -> chat declared no
+  // write_file -> code wall with zero files. scene/3d/animation are concrete
+  // deliverables; knowledge questions stay suppressed by NON_ARTIFACT_LEADS
+  // ("what is 3d printing" -> explain -0.3 -> 0.25 < 0.5, no false positive).
+  'scene', '3d', 'animation', 'visualization',
+  'مشهد', 'أنيميشن', '场景', '动画',
+  // 阿拉伯语
   'صفحة', 'موقع', 'تطبيق', 'ملف', 'تقرير', 'عرض تقديمي', 'سيرة', 'لعبة', 'نموذج', 'أداة', 'اداة', 'سكربت', 'برنامج', 'مشروع', 'واجهة', 'قالب',
   'كود', 'نسخه', 'نسخة', 'دالة', 'تنسيق', 'سمة', 'ثيم', 'تصميم',
   'عنوان', 'نص', 'لون', 'خلفية', 'زر', 'قسم', 'شعار', 'أيقونة', 'ايقونة', 'تذييل', 'قائمة',
