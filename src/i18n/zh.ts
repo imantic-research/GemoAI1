@@ -1165,6 +1165,7 @@ export const zh = {
   skillTried: '技能「{name}」已启用 — 在对话里试试它',
   modelSelectorLabel: '模型',
   welcomeTitleGemo: 'Welcome to Gemo AI',
+  mascotAnimate: '唤醒 Gemo 吉祥物',
   welcomeCardWebsite: '构建网站',
   welcomeCardSlides: '制作幻灯片',
   welcomeCardResearch: '研究主题',

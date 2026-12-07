@@ -44,10 +44,21 @@ export const useVoiceInput = (onText: (text: string) => void) => {
 
   const recognitionLang = useCallback((): string => {
     const system = typeof navigator !== 'undefined' ? navigator.language : ''
-    if (system.toLowerCase().startsWith('ar')) {
+    const systemLower = system.toLowerCase()
+    // v0.6.1 second pass（«تبع صوت ادعم عربيه في إدخال و حسن نضامها»）:
+    // 系统本身是阿拉伯语 / 库尔德语 → 保留用户真实方言（ar-SA / ar-EG / ckb…）。
+    if (systemLower.startsWith('ar') || systemLower.startsWith('ku') || systemLower.startsWith('ckb')) {
       return system
     }
+    // 应用语言是阿拉伯语 → 明确请求阿拉伯语识别（默认海湾标准音，浏览器可解析）。
     const locale = useSettings.getState().locale
+    if (locale === 'ar') {
+      return 'ar-SA'
+    }
+    // 库尔德语：识别引擎无原生支持，退到最接近的伊拉克阿拉伯语。
+    if (locale === 'ku') {
+      return 'ar-IQ'
+    }
     return locale === 'zh-CN' ? 'zh-CN' : 'en-US'
   }, [])
 
@@ -89,7 +100,10 @@ export const useVoiceInput = (onText: (text: string) => void) => {
       controller = new AbortController()
       controllerRef.current = controller
       setStatus('transcribing')
-      const text = await transcribe(audio, controller.signal)
+      // v0.6.1 second pass：转写也带上识别语言（Whisper 同源 ISO-639-1 码），
+      // 阿拉伯语/库尔德语在 API 转写链路上同样被明确提示 —— 不再只对浏览器听写生效。
+      const langBase = recognitionLang().split('-')[0]
+      const text = await transcribe(audio, controller.signal, langBase)
       if (controller.signal.aborted || operationRef.current !== operation) {
         return
       }
@@ -108,7 +122,7 @@ export const useVoiceInput = (onText: (text: string) => void) => {
         setStatus('idle')
       }
     }
-  }, [cancel])
+  }, [cancel, recognitionLang])
 
   const toggle = useCallback(async () => {
     if (!AVAILABLE) {

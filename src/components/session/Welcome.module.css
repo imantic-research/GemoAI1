@@ -55,9 +55,37 @@
   }
 }
 
-/* ---------- 吉祥物（Gemo 品牌云）：浅色橙 / 深色蓝 + 悬浮呼吸 + 星芒闪烁 ---------- */
+/* ---------- 吉祥物（Gemo 身份 · v0.6.1 second pass）----------
+ * «ايقون في وسط الشات غيرها بي هذه» → 中央图标整体换成 Gemo 火苗小兽（毛绒质感）；
+ * 默认静态透明 PNG，点击切换为真实动画循环（透明 animated WebP）。
+ * 悬浮呼吸 + 品牌蓝柔光阴影保留 —— 静止与苏醒两个状态都活着。 */
 .mascot {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
+}
+
+.mascotToggle {
+  display: inline-flex;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.25s cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+
+.mascotToggle:hover {
+  transform: scale(1.04);
+}
+
+.mascotToggle:active {
+  transform: scale(0.97);
+}
+
+.mascotToggle:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 32%, transparent);
 }
 
 .greetingIcon {
@@ -66,26 +94,61 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 52px;
-  height: 52px;
-  filter: drop-shadow(0 3px 10px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, transparent));
-  animation: mascot-float 4.2s ease-in-out infinite;
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 30%, transparent));
+  animation: mascot-float 4.6s ease-in-out infinite;
 }
 
 .greetingIcon img {
-  width: 52px;
-  height: 52px;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
   user-select: none;
+  pointer-events: none;
+}
+
+/* 苏醒瞬间：小兽轻轻弹一下（swap 入场），随后由 WebP 本身的循环接管 */
+.mascotAlive .greetingIcon img {
+  animation: mascot-wake 0.45s cubic-bezier(0.34, 1.45, 0.5, 1) both;
+}
+
+@keyframes mascot-wake {
+  0% {
+    transform: scale(0.88);
+  }
+
+  55% {
+    transform: scale(1.06);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+.mascotStatic,
+.mascotAnimated {
+  display: block;
 }
 
 .greetingSparkle {
   position: absolute;
-  top: -3px;
-  right: -5px;
-  width: 15px;
-  height: 15px;
+  top: -1px;
+  right: -3px;
+  width: 16px;
+  height: 16px;
   color: var(--dsw-alias-brand-primary, #3964fe);
   animation: mascot-sparkle 2.6s ease-in-out infinite;
+  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.sparkleHidden {
+  /* animation 的 opacity 关键帧会压过普通 opacity:0 —— 苏醒时必须连动画一并停掉 */
+  animation: none;
+  opacity: 0;
+  transform: scale(0.4) rotate(60deg);
+  pointer-events: none;
 }
 
 .greetingSparkle svg {
@@ -104,23 +167,6 @@
     opacity: 0.45;
     transform: scale(0.7) rotate(40deg);
   }
-}
-
-/* 两个主题各显示一张，避免加载闪烁：默认橙色 */
-.iconLight {
-  display: block;
-}
-
-.iconDark {
-  display: none;
-}
-
-:global(body[data-ds-dark-theme]) .iconLight {
-  display: none;
-}
-
-:global(body[data-ds-dark-theme]) .iconDark {
-  display: block;
 }
 
 @keyframes mascot-float {

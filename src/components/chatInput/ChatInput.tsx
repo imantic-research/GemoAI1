@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpIcon, PlusIcon, X } from 'lucide-react'
+import { PlusIcon, X } from 'lucide-react'
 import {
   IconStopFill16,
 } from '../base/icons.js'
@@ -273,6 +273,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const [composerFocused, setComposerFocused] = useState(false)
 
   const canSend = !importingHistory && voice.status === 'idle' && draftReady
+  // v0.6.1 second pass（«نفس نمط كلود: صندوق فارغ = مايك، كتبت = زر ارسال»）:
+  // 右侧动作槽单一化 —— 有内容才显示发送键，空框时显示麦克风；切换走同槽换装动画。
+  const streamingStop = streaming && sessionId && !draftReady
+  const hasDraftContent = text.trim().length > 0 || attachments.length > 0
   const queuedThisSession = useQueuedSends((state) => (sessionId !== null && Object.hasOwn(state.items, sessionId)) || false)
 
   const send = () => {
@@ -321,7 +325,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         styles.wrapper,
         sessionId === null ? styles.home : styles.session,
         agentPressed && styles.agentMode,
-        (streaming || (!composerFocused && text.length === 0)) && styles.compact
+        (streaming || (!composerFocused && text.length === 0)) && styles.compact,
+        voiceActive && styles.recordingGlow
       )}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -359,6 +364,20 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           >
             {t('queuedSendCancel')}
           </button>
+        </div>
+      ) : null}
+      {}
+      {/* v0.6.1 second pass（«مثل Set up my Knowledge تبع كلود بي دقه، شغاله موحده مش وهمي»）:
+          工具 / 技能 chip 从底部工具行迁入发送框内部 —— 位于附件行之下、输入行之上的
+          独立一行（Claude 2026 同款布局），浅灰描边外壳 + 同一几何 + 同一动效。 */}
+      {!voiceActive && (draft.tool || draft.skill) ? (
+        <div className={styles.chipRow}>
+          {draft.tool ? (
+            <ActiveToolChip tool={draft.tool} onRemove={() => setDraftTool(sessionId, null)} />
+          ) : null}
+          {draft.skill ? (
+            <ActiveSkillChip name={draft.skill.name} onRemove={() => setDraftSkill(sessionId, null)} />
+          ) : null}
         </div>
       ) : null}
       {}
@@ -499,7 +518,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       {plusPhase !== 'closed' ? (
         <PlusToolsPopover
           anchor={plusButtonRef}
-          box={composerRef}
           closing={plusPhase === 'closing'}
           onUpload={() => {
             if (!useChatStore.getState().importingHistory && ensureApiKey()) {
@@ -538,38 +556,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           {}
           <ApprovalSelector />
           {}
-          {}
-          {draft.tool ? (
-            <ActiveToolChip tool={draft.tool} onRemove={() => setDraftTool(sessionId, null)} />
-          ) : null}
-          {}
-          {draft.skill ? (
-            <ActiveSkillChip name={draft.skill.name} onRemove={() => setDraftSkill(sessionId, null)} />
-          ) : null}
         </div>
         <div className={styles.right}>
           {}
-          {}
-          {voiceEnabled ? (
-            <VoiceButton
-              status={voice.status}
-              disabled={!voice.available}
-              seconds={voice.seconds}
-              onClick={() => {
-                if (voice.status !== 'idle') {
-                  void voice.toggle()
-                  return
-                }
-                if (cloudChannelActive() && !ensureSignedIn()) {
-                  showToast({ key: 'authNeedToSignIn', type: 'error' })
-                  return
-                }
-                if (!useChatStore.getState().importingHistory && ensureApiKey()) {
-                  void voice.toggle()
-                }
-              }}
-            />
-          ) : null}
           <input
             ref={fileInputRef}
             type="file"
@@ -581,10 +570,14 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               event.target.value = ''
             }}
           />
-          {streaming && sessionId && !draftReady ? (
+          {/* v0.6.1 second pass — Claude 同款右槽单一化：
+              流式中无草稿 → 停止；有内容 → 发送；空框 → 麦克风（若语音可用）。
+              同槽换装（key 触发 160ms 淡入上浮），永不并排拥挤。 */}
+          {streamingStop ? (
             <button
+              key="stop"
               type="button"
-              className={clsx(styles.sendButton, styles.stopButton)}
+              className={clsx(styles.sendButton, styles.stopButton, styles.actionSwap)}
               aria-label={t('chatInputStopButtonTooltip')}
               onClick={() => {
                 stopReadAloud()
@@ -593,15 +586,47 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             >
               <IconStopFill16 />
             </button>
-          ) : (
+          ) : hasDraftContent ? (
             <button
+              key="send"
               type="button"
-              className={clsx(styles.sendButton, !canSend && styles.disabled)}
+              className={clsx(styles.sendButton, styles.actionSwap, !canSend && styles.disabled)}
               aria-label={t('send')}
               aria-disabled={!canSend}
               onClick={send}
             >
-              <ArrowUpIcon className={styles.sendIcon} aria-hidden />
+              <SendArrowIcon />
+            </button>
+          ) : voiceEnabled ? (
+            <span key="mic" className={styles.actionSwap}>
+              <VoiceButton
+                status={voice.status}
+                disabled={!voice.available}
+                seconds={voice.seconds}
+                onClick={() => {
+                  if (voice.status !== 'idle') {
+                    void voice.toggle()
+                    return
+                  }
+                  if (cloudChannelActive() && !ensureSignedIn()) {
+                    showToast({ key: 'authNeedToSignIn', type: 'error' })
+                    return
+                  }
+                  if (!useChatStore.getState().importingHistory && ensureApiKey()) {
+                    void voice.toggle()
+                  }
+                }}
+              />
+            </span>
+          ) : (
+            <button
+              key="send-empty"
+              type="button"
+              className={clsx(styles.sendButton, styles.actionSwap, styles.disabled)}
+              aria-label={t('send')}
+              aria-disabled="true"
+            >
+              <SendArrowIcon />
             </button>
           )}
         </div>
@@ -623,16 +648,14 @@ const ActiveToolChip = ({
 }) => {
   const t = useTranslate()
   const def = COMPOSER_TOOLS[tool]
+  // v0.6.1 second pass（«حتى تبع بلان نفس نمط تصميم لي في صوره»）:
+  // 工具 / Plan chip 与技能 chip 统一为同一外壳 —— 浅灰描边 + 极淡灰底；
+  // 仅保留图标处的工具色作为身份点缀（Claude 2026 chip 语言）。
   return (
-    <span
-      className={styles.toolChip}
-      style={{
-        color: def.color,
-        background: `color-mix(in srgb, ${def.color} 9%, transparent)`,
-        borderColor: `color-mix(in srgb, ${def.color} 24%, transparent)`,
-      }}
-    >
-      <ToolGlyph id={tool} size={13} />
+    <span className={styles.toolChip}>
+      <span className={styles.toolChipIcon} style={{ color: def.color }}>
+        <ToolGlyph id={tool} size={13} />
+      </span>
       <span className={styles.toolChipName}>{t(def.nameKey)}</span>
       <button
         type="button"
@@ -646,6 +669,26 @@ const ActiveToolChip = ({
     </span>
   )
 }
+
+/** 发送箭头 —— 精确重绘（用户命令 «حرف تبع ارسال بي دقه صلحها»）：
+ * 2.2 圆头描边 + 光学对中（0.5px 视觉下沉补偿），替换 lucide 默认箭头。 */
+const SendArrowIcon = () => (
+  <svg
+    className={styles.sendIcon}
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2.2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d="M12 19V5" />
+    <path d="m5.5 11.5 6.5-6.5 6.5 6.5" />
+  </svg>
+)
 
 /**
  * ActiveSkillChip — v0.6.1 design pass（用户命令逐条）：
