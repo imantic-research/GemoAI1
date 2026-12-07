@@ -1212,6 +1212,7 @@ export const en = {
   skillTried: 'Skill "{name}" enabled — try it in this chat',
   modelSelectorLabel: 'Model',
   welcomeTitleGemo: 'Welcome to Gemo AI',
+  mascotAnimate: 'Wake the Gemo mascot',
   welcomeCardWebsite: 'Build a website',
   welcomeCardSlides: 'Create slides',
   welcomeCardResearch: 'Research a topic',

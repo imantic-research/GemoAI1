@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setDraftText } from '../../services/chat/drafts.js'
@@ -8,8 +9,8 @@ import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import styles from './Welcome.module.css'
 
-const CLOUD_ORANGE = new URL('../../assets/brand/cloud-orange.png', import.meta.url).href
-const CLOUD_BLUE = new URL('../../assets/brand/cloud-blue.png', import.meta.url).href
+const GEMO_MASCOT = new URL('../../assets/brand/gemo-mascot.png', import.meta.url).href
+const GEMO_MASCOT_ANIMATED = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
 
 const WELCOME_CARDS = [
   {
@@ -52,6 +53,8 @@ const WELCOME_CARDS = [
 export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
+  // Gemo mascot identity: default static cutout; click toggles the real animated loop.
+  const [mascotAlive, setMascotAlive] = useState(false)
   return (
     <div className={styles.container}>
       {isMobile ? <MobileHeader /> : null}
@@ -70,19 +73,34 @@ export const Welcome = () => {
       ) : null}
       <div className={clsx(styles.welcome, 'motion-page')}>
         {}
-        <div className={clsx(styles.mascot, styles.enterMascot)} aria-hidden>
-          <span className={styles.greetingIcon}>
-            <img className={styles.iconLight} src={CLOUD_ORANGE} alt="" draggable={false} />
-            <img className={styles.iconDark} src={CLOUD_BLUE} alt="" draggable={false} />
-            <span className={styles.greetingSparkle}>
-              <svg viewBox="0 0 14 14">
-                <path
-                  d="M7 .8l1.34 3.02L11.4 5.2 8.34 6.6 7 9.6 5.66 6.6 2.6 5.2l3.06-1.38z"
-                  fill="currentColor"
-                />
-              </svg>
+        {/* Gemo mascot identity (v0.6.1 second pass): default = static cutout in the center;
+            «إذا ضغط علي ايقونه gemo شخصيه تلك يصير يتحرك» — clicking wakes it up into the
+            real animation loop (transparent animated WebP), clicking again puts it back. */}
+        <div className={clsx(styles.mascot, styles.enterMascot)}>
+          <button
+            type="button"
+            className={clsx(styles.mascotToggle, mascotAlive && styles.mascotAlive)}
+            aria-pressed={mascotAlive}
+            aria-label={t('mascotAnimate')}
+            title={t('mascotAnimate')}
+            onClick={() => setMascotAlive((alive) => !alive)}
+          >
+            <span className={styles.greetingIcon}>
+              {mascotAlive ? (
+                <img className={styles.mascotAnimated} src={GEMO_MASCOT_ANIMATED} alt="" draggable={false} />
+              ) : (
+                <img className={styles.mascotStatic} src={GEMO_MASCOT} alt="" draggable={false} />
+              )}
+              <span className={clsx(styles.greetingSparkle, mascotAlive && styles.sparkleHidden)}>
+                <svg viewBox="0 0 14 14">
+                  <path
+                    d="M7 .8l1.34 3.02L11.4 5.2 8.34 6.6 7 9.6 5.66 6.6 2.6 5.2l3.06-1.38z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </span>
             </span>
-          </span>
+          </button>
         </div>
         {}
         <h1 className={clsx(styles.title, styles.enterTitle)}>{t('welcomeTitleGemo')}</h1>

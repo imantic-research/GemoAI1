@@ -163,7 +163,10 @@ const updateDraft = (sessionId: string | null, update: (draft: Draft) => Draft) 
       draft.attachments.length > 0 ||
       draft.tool !== null ||
       draft.plan ||
-      draft.agent
+      draft.agent ||
+      /* v0.6.1 second pass（«تشتغل صح مش وهمي»）：skill 也算“活草稿”——
+         Try skill 只挂 skill 时草稿不再被这里误删，chip 才能真正出现在发送框 */
+      draft.skill !== null
     ) {
       drafts.set(sessionId, draft)
     } else {

@@ -50,6 +50,46 @@
   --gemo-mode-accent: #ff787d;
 }
 
+/* ---------- v0.6.1 second pass: Soft Glow 录音呼吸（«لما ابداي اتكلم انميشين نبض سلس مريح لي عين»）----------
+ * 说话时发送框背景出现品牌蓝柔光呼吸 —— 很慢（2.8s）很轻（峰值仅 0.5 透明度的
+ * 径向渐变），从底部向上晕开，均匀平滑、不闪烁不刺眼；外壳描边同时染上一丝
+ * 品牌蓝。pointer-events:none，绝不挡输入；motion-off / motion-reduced 停帧。 */
+.wrapper.recordingGlow {
+  position: relative;
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 42%, var(--dsw-alias-border-l2));
+}
+
+.wrapper.recordingGlow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(
+      78% 150% at 50% 112%,
+      color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 38%, transparent) 0%,
+      color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 20%, transparent) 44%,
+      transparent 80%
+    );
+  opacity: 0.6;
+  pointer-events: none;
+  animation: composerGlowBreath 2.8s ease-in-out infinite;
+}
+
+@keyframes composerGlowBreath {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.72;
+    transform: scale(1.02);
+  }
+}
+
 /* ---------- v9.3 动态高度（Composer Expand 180–260ms） ----------
  * 紧凑态（streaming / 未聚焦空草稿）：单行高度 + 功能行压缩为图标行；
  * 完整态：恢复默认两行。附件区照常显示。 */
@@ -571,10 +611,29 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
   background: #2e2c26;
 }
 
-/* 圆形发送钮内的上箭头（Codex 参照） */
+/* 圆形发送钮内的上箭头（v0.6.1 second pass：精确重绘后的 2.2 圆头箭头，
+   光学对中 —— 0.5px 视觉下沉补偿，避免 lucide 默认箭头的偏浮感） */
 .sendIcon {
-  width: 18px;
-  height: 18px;
+  display: block;
+  transform: translateY(0.5px);
+}
+
+/* v0.6.1 second pass：右槽换装动画（mic ↔ send ↔ stop 同槽切换）——
+   160ms 淡入 + 4px 上浮，现代感且不抢戏；motion-reduced 全局策略停帧 */
+.actionSwap {
+  animation: actionSwapIn 0.16s var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes actionSwapIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* v9.5.1：停止按钮 —— 用户要求去掉光晕，普通静态阴影即可（与发送态的品牌色光环区分） */
@@ -663,8 +722,9 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
   background: color-mix(in srgb, #ff787d 14%, transparent);
 }
 
-/* v1.45.0：激活工具 Chip = 图标 + 工具名 + ×（彩色徽章，ChatGPT 同款语言）——
-   颜色 / 底 / 描边由 JSX 内联品牌色驱动；这里只管形状与动效 */
+/* v0.6.1 second pass：激活工具 Chip（含 Plan）与技能 Chip 统一外壳 ——
+   浅灰描边 + 极淡灰底的 Claude 同款 chip；工具色只保留在图标上（身份点缀）。
+   «نفس نمط تصميم لي في صوره اعمله بي دقه» */
 .toolChip {
   position: relative;
   display: inline-flex;
@@ -673,9 +733,11 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
   flex: none;
   height: 26px;
   padding: 0 4px 0 9px;
-  border: 1px solid transparent;
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
   box-sizing: border-box;
+  color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -685,9 +747,32 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
   outline: none;
   transition:
     transform 0.16s cubic-bezier(0.32, 0.72, 0.24, 1),
-    filter 0.16s var(--ds-ease-out, ease-out);
+    box-shadow 0.16s var(--ds-ease-out, ease-out);
   /* Fade In 200ms + 轻缩放（无 Bounce / 无夸张弹跳） */
   animation: toolChipIn 0.2s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+.toolChipIcon {
+  display: inline-flex;
+  flex: none;
+}
+
+/* v0.6.1 second pass：发送框内部 chip 行 —— 位于附件行下、输入行上，
+   Claude «Set up my Knowledge» 同款布局（chip 在框内左上角一行） */
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px 16px 0;
+}
+
+@media (max-width: 520px) {
+  .chipRow {
+    padding: 10px 12px 0;
+  }
 }
 
 .toolChipName {
@@ -720,11 +805,10 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
 
 .toolChip:hover {
   transform: translateY(-1px);
-  filter: brightness(1.08);
 }
 
 .toolChip:focus-within {
-  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 30%, transparent);
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
 }
 
 @keyframes toolChipIn {
@@ -826,7 +910,9 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
 :global(body.motion-off) .skillChip,
 :global(body.motion-off) .skillChipName,
 :global(body.motion-off) .queuedRow,
-:global(body.motion-off) .queuedDot {
+:global(body.motion-off) .queuedDot,
+:global(body.motion-off) .actionSwap,
+:global(body.motion-off) .wrapper.recordingGlow::before {
   animation: none;
 }
 
@@ -835,7 +921,9 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
 :global(body.motion-reduced) .skillChip,
 :global(body.motion-reduced) .skillChipName,
 :global(body.motion-reduced) .queuedRow,
-:global(body.motion-reduced) .queuedDot {
+:global(body.motion-reduced) .queuedDot,
+:global(body.motion-reduced) .actionSwap,
+:global(body.motion-reduced) .wrapper.recordingGlow::before {
   animation: none;
 }
 

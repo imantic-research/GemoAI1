@@ -9,7 +9,8 @@
   white-space: nowrap;
 }
 
-/* v9.6.1：读秒前的录音点 —— 与按钮光晕同节奏（1.8s）呼吸，状态联动 */
+/* v0.6.1 second pass：读秒前的录音点 —— 与按钮光晕同节奏（2.4s）呼吸，状态联动；
+   «نبض سلس مش سريع بل سلس مريح لي عين» —— 整体放慢呼吸节奏，柔和不刺眼 */
 .timer::before {
   content: '';
   width: 6px;
@@ -17,7 +18,7 @@
   margin-right: 6px;
   border-radius: 50%;
   background: var(--dsw-alias-brand-primary);
-  animation: timerDotPulse 1.8s ease-in-out infinite;
+  animation: timerDotPulse 2.4s ease-in-out infinite;
 }
 
 @keyframes timerDotPulse {
@@ -90,13 +91,13 @@
   inset: 0;
   border-radius: 50%;
   background-color: var(--dsw-alias-brand-primary);
-  opacity: 0.2;
+  opacity: 0.18;
   animation:
     haloEnter 0.15s ease-out both,
-    haloBreath 1.8s ease-in-out 0.15s infinite;
+    haloBreath 2.4s ease-in-out 0.15s infinite;
 }
 
-/* v9.6.1 声呐波纹：与光晕呼吸同周期（1.8s）向外扩散 —— 录音中的「活」信号 */
+/* 声呐波纹：与光晕呼吸同周期（2.4s）向外扩散 —— 录音中的「活」信号（v0.6.1 放慢） */
 .ripple {
   position: absolute;
   inset: 0;
@@ -104,7 +105,7 @@
   border: 1.5px solid var(--dsw-alias-brand-primary);
   opacity: 0;
   pointer-events: none;
-  animation: rippleOut 1.8s ease-out 0.3s infinite;
+  animation: rippleOut 2.4s ease-out 0.3s infinite;
 }
 
 @keyframes rippleOut {
@@ -161,7 +162,7 @@
   }
 
   50% {
-    scale: 1.1;
+    scale: 1.07;
   }
 }
 

@@ -90,14 +90,12 @@ const UPLOAD_ICON = Upload
 
 export const PlusToolsPopover = ({
   anchor,
-  box,
   closing = false,
   onUpload,
   onSelectTool,
   onClose,
 }: {
   anchor: React.RefObject<HTMLButtonElement | null>
-  box?: React.RefObject<HTMLElement | null>
   closing?: boolean
   onUpload: () => void
   onSelectTool: (tool: ComposerTool) => void
@@ -105,6 +103,9 @@ export const PlusToolsPopover = ({
 }) => {
   const t = useTranslate()
   const [activeIndex, setActiveIndex] = useState(0)
+  // v0.6.1 second pass（«لما اعمل + لي تضهر صلح مكان ضهورها هيا»）:
+  // 弹层不再撑满整个发送框宽度 —— 锚定在 + 按钮本体上方（side top / align start），
+  // 固定 300px 紧凑卡片，空间不足时自动翻面，永不跑偏。
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(
     true,
     {
@@ -114,8 +115,6 @@ export const PlusToolsPopover = ({
       offset: 8,
       maxHeight: 380,
       minSpace: 220,
-      matchAnchorWidth: true,
-      widthFrom: box,
     }
   )
   useDismiss(true, [anchor, floatingRef], onClose, { captureEscape: true })
