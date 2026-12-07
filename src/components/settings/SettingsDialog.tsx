@@ -1,7 +1,5 @@
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
-// v1.44.0（用户命令 «استعمل مكتبات رتقيه…انت ماتعود نرسم ايقونات»）：设置导航
-// 图标全部改用 lucide-react 图标库（与欢迎页 / Composer 同一家族）。
 import {
   BarChart3,
   Bell,
@@ -46,9 +44,6 @@ import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
 import { Switch } from '../base/Switch.js'
 import { showToast } from '../base/toastState.js'
-// v1.48.1：Theme 三选块不再挂在「通用」—— Dark Mode 干净行替代（AppearanceSettings
-// 仍导出 Theme 供未来复用）；本页新增 DarkModeRow / FollowSystemRow / AutoSave /
-// BrowserNotifications 四行统一 SettingRow 骨架。
 import { AppearanceSettings } from './AppearanceSettings.js'
 import { CustomInstructions } from './CustomInstructions.js'
 import { MemoryStudio } from './MemoryStudio.js'
@@ -84,7 +79,6 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
     icon: <User size={16} strokeWidth={1.8} />,
   },
   {
-    // v1.44.0：个性（定制指令）独立成区 —— 用户命令 «افصل و صلح تصميم Personality وحده»
     value: 'personality',
     label: 'settingsSectionPersonality',
     icon: <Sparkles size={16} strokeWidth={1.8} />,
@@ -114,7 +108,6 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
 
 const SettingsContent = () => {
   const t = useTranslate()
-  // 打开时按调用方指定的分组选中，之后在弹窗内切换
   const [section, setSection] = useState(() => useSettingsDialog.getState().section)
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
@@ -171,13 +164,10 @@ const SettingsContent = () => {
             </>
           ) : null}
           {section === 'profile' ? (
-            // v1.44.0：账户只留个人资料卡（头像 / 显示名）—— 定制指令迁往「个性」
             <ProfileCard />
           ) : null}
           {section === 'personality' ? <CustomInstructions /> : null}
           {section === 'providers' ? (
-            // v1.44.0（用户命令 «زيلها مش مكانه»）：Agent Engine 折叠块整体移除 ——
-            // 引擎常开、默认设置全启用（engineSettings DEFAULTS），不再出现在服务商页
             <ProviderCenter />
           ) : null}
           {section === 'appearance' ? <AppearanceSettings /> : null}

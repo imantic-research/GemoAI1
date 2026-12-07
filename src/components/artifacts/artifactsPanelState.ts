@@ -10,9 +10,6 @@ import { getActiveModelId, getProviderContext } from '../../services/providers/s
  * - 预览：HTML / SVG 沙盒实时渲染（保留 Fit / Desktop / Tablet / Mobile 视口）。
  */
 
-// v1.47.0（用户命令 «اي ملف يعمله داما لازم يضهر في preview»）：code 加入统一画布 ——
-// 模型交付的带文件名文本文件（.json/.csv/.ts/.py/.yaml…）全部自动进入 Preview：
-// Preview 标签 = 高亮代码视图，Edit / Code / 下载 / AI 修订与其它 kind 同一路径。
 
 export type ArtifactKind = 'html' | 'svg' | 'markdown' | 'code'
 
@@ -76,12 +73,10 @@ export const openArtifact = (
   })
 
 export const closeArtifacts = () => {
-  // v1.6.0：AI 修订流可取消 —— 关闭面板即中止（旧实现流式继续写已关面板的 store）
   abortEditStream()
   useArtifactsPanel.setState({ artifact: null, aiBusy: false, liveStreaming: false })
 }
 
-// ---------- Live Canvas（v9.4：模型写代码时自动打开画布，边写边看） ----------
 
 /**
  * 实时画布（ChatGPT Canvas 参照）：模型在流式输出中产出可预览代码块时，
@@ -96,12 +91,8 @@ export const openLiveArtifact = (
   entry: string,
   artifact: { kind: ArtifactKind; language: string; code: string }
 ) => {
-  // v1.40.0：每个增量都重置收敛计时（增量防抖）—— 组件卸载 / 用户中止 /
-  // 工具打断后增量停止，计时器自然到期，liveStreaming 必然回落 false，
-  // 预览面板从骨架切到当前内容的完整渲染，绝不永久卡在骨架屏。
   settleLiveArtifact(entry)
   if (liveDismissed.has(entry)) {
-    // 用户关闭过这个实时画布：继续静默更新（若还开着）但不重新弹出
     const state = useArtifactsPanel.getState()
     if (state.artifact?.entry === entry) {
       editArtifactCode(artifact.code)
@@ -111,15 +102,12 @@ export const openLiveArtifact = (
   const state = useArtifactsPanel.getState()
   if (state.artifact?.entry === entry) {
     editArtifactCode(artifact.code)
-    // 仍在流式写入：面板按防抖节奏渲染增长内容（settleLiveArtifact 收尾时提交最终文档）
     useArtifactsPanel.setState({ liveStreaming: true })
     return
   }
   useArtifactsPanel.setState((current) => {
     if (current.artifact && current.artifact.entry !== entry && current.artifact.entry.startsWith('live-')) {
-      // 另一个实时画布开着：让位给新的（新一轮生成）
     } else if (current.artifact && !current.artifact.entry.startsWith('live-')) {
-      // 用户打开的是手动画布：不打扰，静默更新不适用，直接返回
       return {}
     }
     const version: ArtifactVersion = {
@@ -301,10 +289,6 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
   const original = currentArtifactCode(artifact)
   const entry = artifact.entry
   useArtifactsPanel.setState({ aiBusy: true })
-  // v1.49.0（P2 — 修订流白闪根修）：AI 修订的流式回写走与实时画布相同的
-  // 「固定节奏通道」（liveStreaming + 逐 delta 重置 450ms 防抖）—— 旧实现
-  // 每 delta 直接写 draft → srcDoc 逐 delta 变化 → iframe 每 delta 整页重载
-  // （白闪 + 滚动复位 + 脚本反复重启，完全没有节流）。
   useArtifactsPanel.setState({ liveStreaming: true })
   settleLiveArtifact(entry)
   const context = getProviderContext()
@@ -332,14 +316,12 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
     )
     let acc = ''
     for await (const event of events) {
-      // 逐 delta 复核：面板上的 artifact 已被换走即停写（防串画布）
       if (useArtifactsPanel.getState().artifact?.entry !== entry) {
         return false
       }
       if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
         acc += event.delta.text
         editArtifactCode(acc)
-        // 每个 delta 重置收敛计时（增量停止 450ms 后面板回到完整渲染）
         settleLiveArtifact(entry)
       }
     }
@@ -347,7 +329,6 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
       return false
     }
     const cleaned = acc.trim().length > 0 ? stripFences(acc) : original
-    // AI 修订直接落为新版本（仍属同一 artifact 才落）
     useArtifactsPanel.setState((s) => {
       const current = s.artifact
       if (!current || current.entry !== entry) {
@@ -364,7 +345,6 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
     })
     return true
   } catch {
-    // 失败：回到原内容（仅当仍是同一 artifact）；防抖兜底 —— liveStreaming 必然回落
     if (useArtifactsPanel.getState().artifact?.entry === entry) {
       editArtifactCode(original)
     }
@@ -375,8 +355,6 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
       editStreamAbort = null
     }
     useArtifactsPanel.setState({ aiBusy: false })
-    // v1.49.0：成功路径的最终收敛也挂一次兜底防抖（版本已提交，450ms 后
-    // liveStreaming 回落 → displayDoc 切到最终 srcDoc，同一内容零闪烁）。
     settleLiveArtifact(entry)
   }
 }

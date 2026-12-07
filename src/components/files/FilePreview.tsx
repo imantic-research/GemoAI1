@@ -45,7 +45,6 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
   const [svgUrl, setSvgUrl] = useState<string | null>(null)
   const [dimensions, setDimensions] = useState<{ w: number; h: number } | null>(null)
 
-  // 需要读文本的场景：本地 File（代码/文本/markdown/html 源码）
   useEffect(() => {
     let cancelled = false
     if (source.file && (kind === 'code' || kind === 'text' || kind === 'markdown' || kind === 'html')) {
@@ -66,7 +65,6 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
     }
   }, [source.file, kind])
 
-  // SVG 文本 → 对象地址（img 渲染，禁脚本）
   useEffect(() => {
     let url: string | null = null
     if (kind === 'svg') {
@@ -87,7 +85,6 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
     }
   }, [kind, source.blobUrl, source.file, source.text])
 
-  // 图片 / PDF / 3D 模型的对象地址
   const objectUrl = useMemo(() => {
     if (source.blobUrl) {
       return source.blobUrl
@@ -99,7 +96,6 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
   }, [source.blobUrl, source.file, kind])
   useEffect(() => {
     return () => {
-      // 只释放自己创建的地址（blobUrl 由调用方管理）
       if (objectUrl && !source.blobUrl && objectUrl.startsWith('blob:')) {
         URL.revokeObjectURL(objectUrl)
       }
@@ -218,7 +214,6 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
     )
   }
 
-  // v9.7.1 3D 模型：真实 three.js 查看器（GLB/GLTF+Draco/KTX2 / OBJ / STL）
   if (kind === 'model3d') {
     const tooLarge =
       (source.size ?? 0) > PREVIEW_MODEL_LIMIT ||
@@ -237,7 +232,6 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
     return <ModelViewer3D source={source} />
   }
 
-  // unsupported：如实展示已知信息，不假装预览
   return (
     <div className={styles.unsupported}>
       <span className={styles.unsupportedIcon}>

@@ -33,17 +33,12 @@ const finish = (controller: AbortController) => {
   if (current?.controller !== controller) {
     return
   }
-  // v1.1.0 修复：先摘句柄再 stop —— 旧顺序在 stop() 的同步回调（onDone → finish）
-  // 里 current/browserSpeech 仍然在位，守卫拦不住重入；配合 browserSpeech.stop
-  // 的幂等化，任何路径下 teardown 恰好执行一次（旧顺序还会 double close AudioContext）。
   const speech = browserSpeech
   browserSpeech = null
   const { context } = current
   current = null
   useReadAloud.setState({ messageId: null, status: 'idle' })
   speech?.stop()
-  // v1.2.6：close() 对已关闭的上下文会 reject（InvalidStateError）—— 停止路径
-  // 可能被重复触发，容纳该迟到拒绝，不再污染 unhandled rejection。
   void context.close().catch(() => {})
 }
 
@@ -80,11 +75,9 @@ export const describeReadAloudError = (error: unknown): TranslationMessage | str
   if (error instanceof ApiError && error.kind === 'protocol') {
     return error.message
   }
-  // 400 表示这段正文服务端无法合成，与其余失败区分开
   if (error instanceof ApiError && error.status === 400) {
     return { key: 'ttsUnavailable' }
   }
-  // 404 / 405：当前服务商没有提供音频接口
   if (error instanceof ApiError && (error.status === 404 || error.status === 405)) {
     return { key: 'ttsNoEndpoint' }
   }
@@ -117,16 +110,13 @@ export const toggleReadAloud = (
   }
   const controller = new AbortController()
   const context = new AudioContext({ sampleRate: TTS_SAMPLE_RATE })
-  // 自动朗读（非手势上下文）时唤醒音频会话；被策略阻止时静默失败
   void context.resume().catch(() => {})
   current = { controller, context }
   useReadAloud.setState({ messageId, status: 'loading' })
-  // 音色在开始朗读时读取，设置中切换后下一次朗读生效
   const { ttsVoice } = useSettings.getState()
 
   void (async () => {
     let nextTime = 0
-    // 持有者对象：闭包内赋值后外层仍能正确收窄（TS 对跨闭包 let 的窄化缺陷）
     const last = { source: null as AudioBufferSourceNode | null }
     let rest = new Uint8Array(0)
     const appendPcm = (value: Uint8Array) => {
@@ -143,7 +133,6 @@ export const toggleReadAloud = (
       const source = context.createBufferSource()
       source.buffer = buffer
       source.connect(context.destination)
-      // 网络慢于播放时从当前时间续上，不补播过去的时间
       nextTime = Math.max(nextTime, context.currentTime + (last.source ? 0 : START_DELAY))
       source.start(nextTime)
       nextTime += buffer.duration
@@ -153,8 +142,6 @@ export const toggleReadAloud = (
       }
     }
     try {
-      // v1.0.4 按句分块（≤1200 字符）：服务商输入长度限制不再吞掉长回复，
-      // 段间无缝排队播放；每段独立请求，任一段失败按整体失败处理（进入回退）。
       const chunks = splitForSpeaking(text, 1200)
       for (const chunk of chunks) {
         if (controller.signal.aborted) {
@@ -183,8 +170,6 @@ export const toggleReadAloud = (
       if (controller.signal.aborted) {
         return
       }
-      // v1.0.4 服务商 TTS 不可用（端点 404/405/协议不符）→ 浏览器系统音色兜底：
-      // 依然不可用才如实报错。朗读状态沿用同一 store（同一回复仍可一键停）。
       const noEndpoint =
         (error instanceof ApiError && (error.status === 404 || error.status === 405)) ||
         (error instanceof ApiError && error.kind === 'protocol')

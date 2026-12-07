@@ -1,6 +1,6 @@
 {
   "name": "gemo-chat",
-  "version": "1.58.0",
+  "version": "0.5.0",
   "description": "Gemo — AI chat and agent workspace (React SPA + Cloudflare Worker proxy).",
   "license": "MIT",
   "private": true,

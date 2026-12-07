@@ -49,9 +49,6 @@ export const useDrafts = create<{ drafts: Map<string | null, Draft> }>(() => ({
   drafts: new Map(),
 }))
 
-// ---------- v1.48.1 Auto-Save：草稿文本自动保存本机（仅文本；附件不入 localStorage） ----------
-// Settings → General 的 Auto-save 开关控制；关闭 = 纯内存行为（隐私模式）。
-// 开启：每次输入防抖落盘（sessionId → text），刷新后原样恢复到对应会话草稿。
 
 const DRAFTS_STORAGE_KEY = 'chat-demo:drafts-autosave'
 const DRAFT_SAVE_DEBOUNCE_MS = 600
@@ -75,7 +72,6 @@ const writeStoredDraftTexts = (texts: Record<string, string>) => {
       localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)))
     }
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -109,7 +105,6 @@ const dropStoredDraftText = (sessionId: string | null) => {
   }
 }
 
-// 启动回放：上次未发送的草稿文本回到对应会话（Auto-Save 开启时才恢复）
 if (autoSaveEnabled()) {
   const stored = readStoredDraftTexts()
   const restored = new Map<string | null, Draft>(useDrafts.getState().drafts)
@@ -171,7 +166,6 @@ const storeNewChatAgent = (agent: boolean) => {
   }
 }
 
-// 启动回放：上次新对话停在 Work → 重开后胶囊与发送框仍是 Work
 if (readStoredNewChatAgent()) {
   useDrafts.setState((state) => {
     if (state.drafts.has(null)) {
@@ -231,7 +225,6 @@ export const setDraftAgent = (sessionId: string | null, agent: boolean) => {
 /** v1.13.0 Project Row：挂载 / 卸载既有项目档案（仅新对话草稿使用）。 */
 
 const upload = (attachment: DraftAttachment, apiKey: string) => {
-  // 上传任务负责记录错误，输入框的附件卡片展示失败及重试入口。
   void uploadAttachment(
     apiKey,
     attachment.id,
@@ -329,10 +322,8 @@ export const removeDraftAttachment = (sessionId: string | null, attachmentId: st
  * v9.7.3：Plan / Agent 是「模式」而非单条消息的修饰 —— 发送后保持点亮
  * （用户反馈：点亮后发一条消息就自动熄灭）。tool 芯片仍是单条消息的激活，照旧清除。 */
 export const clearSentDraft = (sessionId: string | null) => {
-  // v1.48.1：发送成功 = 草稿已消费 —— 同步清掉自动保存的文本（下次刷新不复活旧草稿）
   dropStoredDraftText(sessionId)
   getDraft(sessionId).attachments.forEach((attachment) => releaseAttachment(attachment, false))
-  // v1.13.0：project 档案随首条消息移植到会话（send.ts），草稿侧清除挂载
   updateDraft(sessionId, (draft) => ({
     ...EMPTY_DRAFT,
     plan: draft.plan,

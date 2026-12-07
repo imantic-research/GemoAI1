@@ -49,24 +49,19 @@ export type GuardInput = {
  * 3. validateToolResult — النتيجة تُفحص قبل اعتبارها نجاحًا (الوجود لا يساوي نجاح).
  */
 export const guardToolCall = async (input: GuardInput): Promise<GuardOutcome> => {
-  // المرحلة 1: الصلاحية — نقطة القرار الوحيدة (لا تجاوز ولا استثناء)
   const decision = resolvePermission(input.name, input.policy)
   if (decision.action === 'block') {
     return { stage: 'permission', blocked: true, decision }
   }
   if (decision.action === 'approve') {
-    // الموافقة تمر حصرًا عبر مركز الإشعارات (interactive cards) كما في v1.17 —
-    // هنا فقط نوقف التنفيذ الصامت ونعيد القرار للمستدعي.
     return { stage: 'approval', blocked: true, decision }
   }
-  // المرحلة 2: السور الزمني (abort حقيقي عبر الإشارة الفرعية)
   const t0 = Date.now()
   const result = await runWithTimeoutFence(input.name, input.timeoutMs, input.start, input.outerSignal)
   const ms = Date.now() - t0
   if (!result.ok && result.reason === 'timed_out') {
     return { stage: 'timeout', blocked: true, result }
   }
-  // المرحلة 3: التحقق الحقيقي (الوجود لا يساوي نجاح)
   const validated = validateToolResult(input.name, input.args, result)
   return { stage: 'execute', blocked: false, result, validation: validated, ms }
 }

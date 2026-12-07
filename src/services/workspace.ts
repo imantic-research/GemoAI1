@@ -34,7 +34,6 @@ const write = (key: string, value: string) => {
   try {
     localStorage.setItem(key, value)
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -48,19 +47,16 @@ type WorkspaceState = {
 }
 
 export const useWorkspace = create<WorkspaceState>(() => ({
-  // 历史值保留（旧会话过滤/回退用），界面不再使用
   mode: read('chat-demo:workspace-mode') === 'agent' ? 'agent' : 'chat',
   agentId: read(AGENT_KEY) ?? 'gemo',
   engineOverride: 'auto',
 }))
 
-// 启动即清除旧版本持久化的引擎覆盖残留（自动切 Agent 的历史泄漏源）
 try {
   if (localStorage.getItem(ENGINE_KEY) !== null) {
     localStorage.removeItem(ENGINE_KEY)
   }
 } catch {
-  // 存储不可用：无需处理
 }
 
 export const setWorkspaceAgent = (agentId: string) => {

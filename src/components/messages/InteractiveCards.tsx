@@ -1,7 +1,5 @@
 import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-// v1.45.0（用户铁律 «انت ماتعود نرسم ايقونات»）：图标一律 lucide-react
-// v1.50.0：分页器箭头（Claude 参考同款 ‹ n / N ›）
 import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import {
@@ -52,8 +50,6 @@ export const InteractiveProvider = ({
   messageId: string
   children: ReactNode
 }) => {
-  // v1.1.0：value 记忆化 —— 旧实现每次渲染新建对象，流式期间所有卡片消费者
-  // 全部跟着重渲（一 token 一轮，memo 全部失效）。
   const value = useMemo(() => ({ sessionId, messageId }), [sessionId, messageId])
   return <InteractiveContext.Provider value={value}>{children}</InteractiveContext.Provider>
 }
@@ -73,7 +69,6 @@ const KIND_BADGE: Partial<
 > = {
   permission: { key: 'interactiveKindPermission', tone: 'danger' },
   plan: { key: 'interactiveKindPlan', tone: 'brand' },
-  // v1.48.0：澄清问卷卡（Clarification Form）徽标 —— 与 plan 同色系，语义为「上下文请求」
   clarify: { key: 'interactiveKindClarify', tone: 'brand' },
 }
 
@@ -87,16 +82,12 @@ export const InteractiveCards = memo(function InteractiveCards({
 }) {
   const t = useTranslate()
   const context = useContext(InteractiveContext)
-  // v1.1.0：只订阅本卡 key（旧订阅整张 cards 表 —— 任何卡打字，全部挂载卡重渲）
   const key = context ? cardKey(context.messageId, spec) : 'preview'
   const ownState = useInteractiveState((state) => state.cards[key])
   const busy = useChatStore((state) => (context ? state.streaming[context.sessionId] !== undefined : false))
   const [sentFlash, setSentFlash] = useState(false)
   const [customOpen, setCustomOpen] = useState(false)
-  // v1.50.0（问卷逐题分页 — Claude 参考同款）：一次只看一题，‹ n / N › 翻题，
-  // 答案照旧按题持久（setCardAnswers 同源状态）。
   const [page, setPage] = useState(0)
-  // v1.1.0：闪灯定时器随卸载清理（旧实现切会话后 setState 到已卸载组件）
   useEffect(() => {
     if (!sentFlash) {
       return
@@ -109,9 +100,6 @@ export const InteractiveCards = memo(function InteractiveCards({
   const selected = state.selected
   const disabled = loading || busy || state.done || !context
 
-  // v1.48.0 问卷模式（Clarification Form）：无选项 —— 每题一个输入框 + 一次发送。
-  // 答案与 questions 对齐存进卡片状态（Persistent Selection 同一语义）。
-  // v1.50.0：逐题分页渲染（页码越界自钳 —— 题数变化/卡片复用都安全）。
   const questionnaire = isQuestionnaireSpec(spec)
   const questions = spec.questions ?? []
   const pageCount = questions.length
@@ -125,8 +113,6 @@ export const InteractiveCards = memo(function InteractiveCards({
     setCardAnswers(key, next)
   }
 
-  // v1.45.0（Claude 行为）：recommended 选项进场即预选 —— 仅全新状态、
-  // 非审批卡（permission/plan 必须显式作答，绝不预选）。
   useEffect(() => {
     if (ownState || disabled) {
       return
@@ -138,7 +124,6 @@ export const InteractiveCards = memo(function InteractiveCards({
     if (recommended) {
       setCardSelection(key, [recommended.id])
     }
-    // 仅在卡片 key 变化（新卡）时执行一次
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggle = (id: string) => {
@@ -157,7 +142,6 @@ export const InteractiveCards = memo(function InteractiveCards({
       return
     }
     if (questionnaire) {
-      // v1.48.0 问卷卡：至少一题有答案才可发送；回复 = ▸ + 按题编号的答案
       if (!skipped && !hasAnyAnswer) {
         return
       }
@@ -192,8 +176,6 @@ export const InteractiveCards = memo(function InteractiveCards({
     }
   }
 
-  // 键盘直达：数字键 1-9 选中/切换；Enter 发送（有选择时）。只在非输入焦点时
-  // 生效，不与聊天输入、任何表单抢键；卡片不可用时静默忽略。
   useEffect(() => {
     if (disabled || spec.options.length === 0) {
       return
@@ -226,7 +208,6 @@ export const InteractiveCards = memo(function InteractiveCards({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-    // 闭包依赖全部列出
   }, [disabled, spec.multi, spec.options, key, selected, state.custom])
 
   const badge = KIND_BADGE[spec.kind]
@@ -235,9 +216,7 @@ export const InteractiveCards = memo(function InteractiveCards({
     [spec.options, selected]
   )
 
-  // Smart Card Dismissal：已作答 → 折叠为一行摘要（不再占版面）
   if (state.done) {
-    // v1.48.0：问卷卡摘要 = 每题答案串联（选项卡的摘要 = 选项标题）
     const summary = questionnaire
       ? answers.map((answer) => answer.trim()).filter(Boolean).join(' · ') || t('interactiveSkipped')
       : chosenTitles.join(' · ')
@@ -253,8 +232,6 @@ export const InteractiveCards = memo(function InteractiveCards({
     )
   }
 
-  // v1.48.0 问卷卡渲染分支 → v1.50.0 逐题分页（Claude 参考同款）：
-  // 页头 ‹ n / N › 翻题，单题 = 编号圆点 + 问题 + 输入行；页脚 Skip + 发送。
   if (questionnaire) {
     const question = questions[safePage] ?? ''
     return (

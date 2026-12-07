@@ -36,7 +36,6 @@ export type InteractiveKind =
   | 'plan' // Plan Approval：计划批准
   | 'preview' // Visual Preview Choices：视觉预览选择
   | 'clarify' // v1.48.0 Clarification Form：问卷卡（无选项，questions 数组）——
-    // 需要用户提供多项上下文时的唯一合法出口，彻底替代纯文本提问列表
 
 export const INTERACTIVE_FENCE = 'gemo-interactive'
 
@@ -128,7 +127,6 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   try {
     value = JSON.parse(raw)
   } catch {
-    // v1.58.0: JSON بنمط النموذج (اقتباسات داخلية غير مرقأة / فواصل زائدة) — إصلاح متسامح
     const repaired = repairModelJson(raw)
     if (repaired === undefined) {
       return null
@@ -139,8 +137,6 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
     return null
   }
   const record = value as Record<string, unknown>
-  // v1.58.0: kind غير معروف يُطبَّع بدل موت البطاقة — questions[]→clarify،
-  // multi→feature، options→choice (البنية السليمة تعرض دائمًا كأقرب بطاقة معروفة).
   let kind = KINDS.find((item) => item === record.kind)
   if (!kind) {
     const hasQuestions = Array.isArray(record.questions) && record.questions.length > 0
@@ -158,8 +154,6 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   if (!question) {
     return null
   }
-  // v1.48.0 问卷模式：questions 数组（2–6 个非空问题）存在且合法 → 选项模式关闭。
-  // 问卷卡只需要问题列表 —— 不再要求 options >= 2（旧校验会把问卷卡整张判死）。
   const questions = Array.isArray(record.questions)
     ? record.questions
         .filter((item): item is string => typeof item === 'string')
@@ -174,7 +168,6 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   const seen = new Set<string>()
   const options: InteractiveOption[] = []
   let recommendedSeen = false
-  // v1.48.0：问卷卡没有 options 字段 —— 统一归一为空数组再走同一循环
   const rawOptions = Array.isArray(record.options) ? record.options : []
   for (const item of rawOptions.slice(0, MAX_OPTIONS)) {
     const option = parseOption(item, options.length)
@@ -199,8 +192,6 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
     kind,
     question,
     ...(asText(record.description, 300) ? { description: asText(record.description, 300) } : {}),
-    // v1.48.0 问卷卡：options 恒为数组（问卷模式下为 []），questions 携带开放式问题 ——
-    // options 字段保持必填类型不变，所有既有消费者（cardKey / 回复组装）零改动。
     options: questionnaire ? [] : options,
     ...(questionnaire ? { questions } : {}),
     multi,
@@ -210,7 +201,6 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   }
 }
 
-// ---------- 状态（Persistent Selection + Smart Card Dismissal） ----------
 
 export type InteractiveCardState = {
   /** 已选选项 id（multi 时可多个） */
@@ -250,7 +240,6 @@ const readPersisted = (): Record<string, InteractiveCardState> => {
         clean[id] = {
           selected: state.selected,
           custom: typeof state.custom === 'string' ? state.custom : '',
-          // v1.48.0：旧记录无 answers —— 归一为空数组（防 TypeError）
           answers: Array.isArray(state.answers)
             ? (state.answers as unknown[]).filter((item): item is string => typeof item === 'string')
             : [],
@@ -272,13 +261,9 @@ const persist = (cards: Record<string, InteractiveCardState>) => {
   try {
     localStorage.setItem(INTERACTIVE_STATE_KEY, JSON.stringify(cards))
   } catch {
-    // 存储不可用时仅内存生效
   }
 }
 
-// v1.1.0 持久化限流：旧实现在 setState 更新器里同步 stringify+写盘 ——
-// 每次键入 / 每次点选都会同步重写全部卡片状态（主线程微卡顿源），
-// 且没有任何 LRU —— 已作答的卡片永久堆积。现在：微任务合并写入 + LRU 上限。
 const MAX_PERSISTED_CARDS = 200
 let persistScheduled = false
 const schedulePersist = (cards: Record<string, InteractiveCardState>) => {
@@ -293,7 +278,6 @@ const schedulePersist = (cards: Record<string, InteractiveCardState>) => {
       persist(cards)
       return
     }
-    // LRU：保留最近写入的 MAX_PERSISTED_CARDS 张（对象插入序 = 最近写入序）
     const pruned: Record<string, InteractiveCardState> = {}
     for (const [key, state] of entries.slice(-MAX_PERSISTED_CARDS)) {
       pruned[key] = state
@@ -306,7 +290,6 @@ const schedulePersist = (cards: Record<string, InteractiveCardState>) => {
 const updateCard = (key: string, update: (state: InteractiveCardState) => InteractiveCardState) => {
   useInteractiveState.setState((store) => {
     const current = store.cards[key] ?? { selected: [], custom: '', answers: [], done: false }
-    // 重新插入以维持 LRU 写入序（命中旧 key 时移到末尾）
     const rest = { ...store.cards }
     delete rest[key]
     const next = { ...rest, [key]: update(current) }
@@ -366,17 +349,12 @@ export const composeInteractiveReply = (
 ): string => {
   const chosen = spec.options.filter((option) => selectedIds.includes(option.id))
   const lines: string[] = []
-  // v1.1.0：气泡里只放结构性标记（▸ + 选项标题 + 备注）—— 旧实现把整句英文脚手架
-  // （"I leave this decision to you…" 等）塞进用户自己的消息气泡，中/阿语用户
-  // 看到自己「说」英文。系统提示词已声明 ▸ 标记的续答语义，无需英文句子。
   if (skipped) {
     lines.push('▸ ✔') // 「交给 Gemo 决定」的最短结构标记
   } else if (chosen.length > 0) {
     const titles = chosen.map((option) => `“${option.title}”`)
     lines.push(spec.multi ? `▸ ${titles.join(' · ')}` : `▸ ${titles[0] ?? ''}`)
   } else if (custom.trim()) {
-    // v1.45.0：纯直答（Claude «Or reply directly» 输入行，未选任何选项）——
-    // 只发用户自己的话，不再垫 «▸ …» 空标记。
     return custom.trim()
   } else {
     lines.push('▸ …')

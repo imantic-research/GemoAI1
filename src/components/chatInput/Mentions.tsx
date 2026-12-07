@@ -17,16 +17,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-// v1.44.0（用户命令 «جيب نفس ايقونات لي موجود في صفحه welcom in chat تبع Manus»）：
-// + 菜单 / @ 面板 / 工具 Chip 的图标一律改用 lucide-react 图标库 ——
-// 与欢迎页能力卡同一家族（Telescope 研究卡同款），绝不自绘 SVG。
 import { Box, ImagePlay, ImagePlus, ListChecks, Telescope, Upload, type LucideIcon } from 'lucide-react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { anchoredFloatingStyle, useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import type { ComposerToolId } from '../../services/chat/mentionTypes.js'
 import styles from './Mentions.module.css'
 
-// ---------- Composer 工具（四件套：用户 2026 规格） ----------
 
 export type { ComposerToolId }
 
@@ -88,9 +84,6 @@ export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
     sendToken: '@3d',
     Icon: Box,
   },
-  // v1.58.0（用户命令 «لي تفعل تبع plan ليش اختفت»）：Plan 回归 @ 面板 ——
-  // 与 legacy mentionColorOf('@plan') 同色系（绿），发送时注入 @plan 令牌，
-  // store 的 planRequested → request.plan → agentPipeline + 计划审批卡全链路接通。
   plan: {
     id: 'plan',
     token: 'plan',
@@ -103,8 +96,6 @@ export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
   },
 }
 
-// v1.41.0（用户命令）：四件套 —— Apps & Plugins 工具整体移除
-// v1.58.0：+ Plan（用户命令回归）
 export const COMPOSER_TOOL_LIST: ComposerTool[] = [
   COMPOSER_TOOLS.image,
   COMPOSER_TOOLS.gif,
@@ -119,7 +110,6 @@ export const ToolGlyph = ({ id, size = 20 }: { id: ComposerToolId; size?: number
   return <Icon size={size} strokeWidth={1.6} aria-hidden />
 }
 
-// ---------- + زر القائمة المنبثقة (v1.22.1 · Plus Tools Popover) ----------
 
 /**
  * v1.22.1（用户规格 Part 1）：+ 按钮的 Tools Popover。
@@ -152,8 +142,6 @@ export const PlusToolsPopover = ({
 }) => {
   const t = useTranslate()
   const [activeIndex, setActiveIndex] = useState(0)
-  // v1.22.3：外部锚点（+ 按钮的 ref）直通钩子 —— 旧实现的内部 anchorRef 无人绑定，
-  // position 恒为 null，浮层掉到 body 静态位置（用户拍下的「开错位置」根因）。
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(
     true,
     {
@@ -169,8 +157,6 @@ export const PlusToolsPopover = ({
   )
   useDismiss(true, [anchor, floatingRef], onClose, { captureEscape: true })
 
-  // 打开即接管键盘（↑↓/Enter/Esc 在容器上处理）；不夺走滚动位置。
-  // floatingRef 稳定，只在挂载时聚焦一次。
   const focusOnMount = useRef<() => void>(() => {})
   focusOnMount.current = () => floatingRef.current?.focus({ preventScroll: true })
   useEffect(() => {
@@ -258,7 +244,6 @@ export const PlusToolsPopover = ({
   )
 }
 
-// ---------- @ 触发与筛选 ----------
 
 /** 光标前的未闭合指令：@image / @deep…（任意位置触发 —— 面板贴光标上方） */
 export type MentionState = {
@@ -293,9 +278,6 @@ export const filterTools = (query: string): ComposerTool[] => {
   return [...starts, ...includes]
 }
 
-// ---------- 镜像层渲染（Inline 高亮） ----------
-// v1.45.0：mention / url / email 统一分词迁往 utils/textChips.tsx（parseTextChips）——
-// 镜像层与已发送气泡共用一套分词器；mention 色映射保留在此（Composer 工具品牌色真源）。
 
 /** 手动 @token → 品牌色（面板五件套优先，未知令牌回退品牌蓝） */
 export const mentionColorOf = (token: string): string => {
@@ -315,7 +297,6 @@ export const mentionColorOf = (token: string): string => {
   return legacy[token.toLowerCase()] ?? '#3964fe'
 }
 
-// ---------- 工具面板（Tools Palette —— Cloud Blur Reveal） ----------
 
 /**
  * 云雾揭示面板（v9.6.4 用户规格）：
@@ -382,7 +363,6 @@ export const ToolsPalette = ({
   )
 }
 
-// ---------- 面板键盘导航钩子 ----------
 
 /** 面板键盘导航钩子：返回 [activeIndex, setActiveIndex]；工具变化时归零 */
 export const useMentionIndex = (toolCount: number): [number, (index: number) => void] => {

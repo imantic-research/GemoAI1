@@ -16,7 +16,6 @@ export const MermaidDiagram = memo(function MermaidDiagram({
   const [result, setResult] = useState({ svg: '', failedCode: null as string | null })
   const latestCodeRef = useRef(code)
   latestCodeRef.current = code
-  // 流式阶段从 ref 取最新文本，避免每个片段都取消绘制；结束后立即绘制完整内容。
   const finalCode = loading ? null : code
 
   useEffect(() => {
@@ -45,16 +44,13 @@ export const MermaidDiagram = memo(function MermaidDiagram({
         } catch {
           if (!cancelled) {
             if (loading) {
-              // 流式片段的末行可能包含未完成的节点，仅绘制前面的完整行。
               const text = input.trimEnd()
               const lineEnd = Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r'))
               const prefix = text.slice(0, Math.max(0, lineEnd))
-              // 已显示的内容覆盖当前前缀时保持图形。
               if (prefix && !displayedCode?.startsWith(prefix)) {
                 try {
                   await draw(prefix)
                 } catch {
-                  // 前缀也可能尚未构成完整语法，保留已有图。
                 }
               }
             } else {
@@ -63,7 +59,6 @@ export const MermaidDiagram = memo(function MermaidDiagram({
           }
         }
       }
-      // 当前帧结束后绘制最新片段，连续输入合并为一次绘制。
       if (!cancelled && loading) {
         timer = setTimeout(renderLatest, 100)
       }

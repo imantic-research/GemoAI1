@@ -60,7 +60,6 @@ const write = (entries: ImprovementSuggestion[]) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(entries.slice(0, MAX_ENTRIES)))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -83,7 +82,6 @@ export const recordImprovementObservation = (
   try {
     const existing = useImprovements.getState().suggestions
     const now = Date.now()
-    // 同 kind 已有待定/已采纳建议且在去重窗口内 → 不重复打扰（已忽略的可再提）
     const recent = existing.find(
       (entry) =>
         entry.kind === kind &&
@@ -105,7 +103,6 @@ export const recordImprovementObservation = (
     }
     persist([suggestion, ...existing].slice(0, MAX_ENTRIES))
   } catch {
-    // 复盘记录失败 = 静默（绝不影响会话）
   }
 }
 

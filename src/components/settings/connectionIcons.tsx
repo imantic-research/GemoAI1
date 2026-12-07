@@ -164,7 +164,6 @@ export const ConnectionAppIcon = ({ app }: { app: ConnectionApp }) => {
     case 'onedrive':
       return <OnedriveIcon />
     default:
-      // 未在目录内的应用键（结构性防御）：回退 Gmail 官方标，绝不虚构品牌身份
       return <GmailIcon />
   }
 }

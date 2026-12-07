@@ -143,7 +143,6 @@ export const routeFor = (
     estCostUsd,
     policy,
     score: best.score,
-    // وضع المراقبة الافتراضي: لا يبدل شيئًا — يوثق القرار المقترح فقط
     applied: opts.apply === true,
     reason,
   }

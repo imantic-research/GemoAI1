@@ -165,7 +165,6 @@ export const ANALYZING_BENCHMARK_CASES: readonly BenchmarkCase[] = [
     run: () => {
       const a = hashEmbed('mesh network topology design with redundant gateways')
       const b = hashEmbed('strawberry cheesecake recipe with whipped cream')
-      // الفصل الصحيح: تشابه منخفض — الدرجة = 1 − |cos| (القياس الفعلي ≈ 0.76)
       return 1 - Math.min(1, Math.abs(cosineSparse(a, b)))
     },
   },
@@ -203,7 +202,6 @@ export const runAnalyzingBenchmarks = async (): Promise<BenchmarkReport> => {
     try {
       await c.run()
     } catch {
-      // التسخين لا يقيّم — الفشل هنا يُلتقط ويُبلّغ عنه في التشغيل الرسمي بعده
     }
   }
   return runBenchmarks(ANALYZING_BENCHMARK_CASES)

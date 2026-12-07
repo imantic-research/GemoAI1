@@ -132,7 +132,6 @@ export const createHookRegistry = (opts: HookRegistryOptions = {}): HookRegistry
   ): (() => void) => {
     const list = registry.get(point) ?? []
     if (list.length >= MAX_HOOKS_PER_POINT) {
-      // fail-closed: نقطة ممتلئة ترفض تسجيلًا جديدًا بصراحة (لا استبدال صامت)
       throw new Error(`hook point "${point}" reached its registration cap (${MAX_HOOKS_PER_POINT})`)
     }
     seq += 1
@@ -172,7 +171,6 @@ export const createHookRegistry = (opts: HookRegistryOptions = {}): HookRegistry
   ): Promise<HookEmitResult> => {
     const result: HookEmitResult = { point, ran: 0, skipped: false, vetoes: [], errors: [] }
     if (active.has(point)) {
-      // عودية لنفس النقطة أثناء جولتها = رفض فوري (لا تنفيذ مزدوج ولا حلقة لا نهائية)
       result.skipped = true
       result.skipReason = 'reentrant'
       return result
@@ -206,12 +204,10 @@ export const createHookRegistry = (opts: HookRegistryOptions = {}): HookRegistry
             }),
           ])
           result.ran += 1
-          // فقط beforeToolCall له أثر رفض — النقاط الأخرى رصدية (لا تعديل نتائج)
           if (point === 'beforeToolCall' && outcome && typeof outcome === 'object' && (outcome as { veto?: boolean }).veto === true) {
             result.vetoes.push({ id: hook.id, reason: String((outcome as { reason?: unknown }).reason ?? 'hook veto') })
           }
         } catch (err) {
-          // عزل المشترك: خطأ/مهلة الخطاف يُسجَّل ولا يوقف البقية ولا العملية الأصلية
           result.ran += 1
           result.errors.push({
             id: hook.id,

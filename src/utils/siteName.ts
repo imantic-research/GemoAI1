@@ -73,7 +73,6 @@ export const siteNameFromUrl = (raw: string): string => {
     }
   }
   const parts = host.replace(/^www\./i, '').split('.').filter(Boolean)
-  // نطاق بسيط a.tld → العلامة؛ نطاق مركب → آخر جزءين (brand.tld) مع تجاهل TLDs الحكومية المركبة
   const twoLevelTld = /^(?:com|net|org|gov|edu|co)\.[a-z]{2}$/i
   let brandIndex = parts.length >= 3 && twoLevelTld.test(parts.slice(-2).join('.')) ? parts.length - 3 : parts.length - 2
   if (brandIndex < 0) {

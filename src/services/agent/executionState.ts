@@ -13,7 +13,6 @@
  *   回到任何活跃态 —— 除非显式开起新一轮执行（reset）。
  */
 
-// ---------- 规格状态全集 ----------
 
 export type ExecutionStateId =
   | 'IDLE'
@@ -67,7 +66,6 @@ export const isTerminalExecutionState = (state: ExecutionStateId): boolean =>
 export const isLiveExecutionState = (state: ExecutionStateId): boolean =>
   LIVE_STATES.has(state)
 
-// ---------- 显式转移表（规格 Phase 6：合法转移逐一列举，其余一律非法） ----------
 
 const TRANSITIONS: Record<ExecutionStateId, readonly ExecutionStateId[]> = {
   IDLE: ['PLANNING', 'DISCOVERING_TOOLS', 'SELECTING_TOOLS', 'EXECUTING_TOOLS', 'WAITING_FOR_APPROVAL', 'PROCESSING_RESULTS', 'VERIFYING', 'FINALIZING', 'COMPLETED', 'FAILED', 'CANCELLED'],
@@ -79,7 +77,6 @@ const TRANSITIONS: Record<ExecutionStateId, readonly ExecutionStateId[]> = {
   PROCESSING_RESULTS: ['EXECUTING_TOOLS', 'VERIFYING', 'PLANNING', 'SELECTING_TOOLS', 'DISCOVERING_TOOLS', 'FINALIZING', 'FAILED', 'CANCELLED'],
   VERIFYING: ['EXECUTING_TOOLS', 'FINALIZING', 'COMPLETED', 'FAILED', 'CANCELLED'],
   FINALIZING: ['COMPLETED', 'FAILED', 'CANCELLED'],
-  // 终态：只接受终态修正（真实错误纠正），绝不回到活跃态
   COMPLETED: ['FAILED', 'CANCELLED', 'COMPLETED'],
   FAILED: ['COMPLETED', 'CANCELLED', 'FAILED'],
   CANCELLED: ['COMPLETED', 'FAILED', 'CANCELLED'],
@@ -105,7 +102,6 @@ export const canTransitionExecution = (
   return TRANSITIONS[from].includes(to)
 }
 
-// ---------- 迟到事件判定（规格 Phase 7.7：迟到事件不得复活已完成执行） ----------
 
 export type ExecutionEventKind =
   | 'stream_delta'
@@ -132,7 +128,6 @@ export const canAcceptEventAfterTerminal = (
   return kind === 'settle' || kind === 'error' || kind === 'cancel'
 }
 
-// ---------- Runtime UI 相位 ↔ 机器状态映射（runtime.ts 的守卫取此处判定） ----------
 
 /** AgentRuntime 的 UI 相位（runtime.ts）—— 保持既有 UI 契约不变 */
 export type RuntimePhase = 'idle' | 'planning' | 'working' | 'streaming' | 'waiting' | 'done' | 'blocked'
@@ -175,6 +170,5 @@ export const canSettleRuntimePhase = (
   if (targetPhase === 'done' || targetPhase === 'blocked') {
     return true
   }
-  // terminal → idle：只有用户取消的落定通道（stopped → idle）
   return targetPhase === 'idle' && reason === 'user_cancelled'
 }

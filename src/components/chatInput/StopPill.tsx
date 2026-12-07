@@ -17,9 +17,6 @@ export const StopPill = ({ sessionId }: { sessionId: string }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const [elapsed, setElapsed] = useState(0)
-  // v1.56.0（用户投诉 «مش ريال تايم»）：最后一笔真实输出的时间戳 —— 只在真实
-  // 字节/阶段事件时由 store 写入（noteStreamPulse）。静默秒数由它推导，绝不
-  // 用计时器伪造进度。
   const pulse = useChatStore((state) => state.streamPulses[sessionId])
   const startedAtRef = useRef(Date.now())
 
@@ -37,7 +34,6 @@ export const StopPill = ({ sessionId }: { sessionId: string }) => {
     stopReply(sessionId)
   }
 
-  // Esc 停止生成：弹窗 / 命令面板打开时不抢占，正在编辑文本（如改写消息）时交还给编辑框
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || hasOpenModals() || useCommandPalette.getState().open) {
@@ -57,14 +53,12 @@ export const StopPill = ({ sessionId }: { sessionId: string }) => {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-    // stop 引用 sessionId；sessionId 不变时监听器只挂一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId])
 
   const minutes = Math.floor(elapsed / 60)
   const seconds = elapsed % 60
   const timer = `${minutes}:${String(seconds).padStart(2, '0')}`
-  // 真实静默 = 现在 − 最后一笔真实事件；不足 3s 视为正在输出（不闪标签）。
   const quiet = pulse === undefined ? 0 : Math.max(0, Math.floor((Date.now() - pulse) / 1000) - 2)
 
   return (

@@ -42,13 +42,8 @@ export const Modal = ({
   const titleId = useId()
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
-  // v9.6.1：关闭先播出场动画（缩放 + 下沉 + 淡出），再真正卸载 ——
-  // 若父组件忽略 onClose（如删除进行中），动画结束后自动恢复可交互状态。
   const [closing, setClosing] = useState(false)
   const closingRef = useRef(false)
-  // v1.1.0 修复：出场动画计时器入 ref 并在卸载时清理 —— 旧实现的匿名 timer 无处
-  // 清（父组件提前直接卸载 Modal 时，150ms 后 onClose 仍被额外调用一次）。与同
-  // 目录 Menu.tsx 的 closeTimer 同一模式。
   const closeTimer = useRef<number>(0)
   const requestClose = () => {
     if (closingRef.current) {

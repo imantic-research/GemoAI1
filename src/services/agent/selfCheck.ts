@@ -57,7 +57,6 @@ const checkMarkup = (code: string, label: string): { ok: boolean; note?: string 
     return { ok: false, note: 'parse error' }
   }
   if (label === 'html') {
-    // 标签配平（void 元素与自闭合不算）：粗粒度但真实 —— 常见的「忘闭合 div」能拦住
     const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
     const stack: string[] = []
     const tagRe = /<\/?([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g
@@ -85,7 +84,6 @@ const checkMarkup = (code: string, label: string): { ok: boolean; note?: string 
       return { ok: false, note: 'unbalanced tags' }
     }
     if (!/<html[\s>]|<!doctype/i.test(code)) {
-      // 片段也放行（预览器会自动包裹），只标记 note
       return { ok: true, note: 'fragment' }
     }
     return { ok: true }
@@ -181,7 +179,6 @@ export const checkFile = (file: DeliveryFile): FileCheck => {
     }
     case 'ts':
     case 'tsx': {
-      // 同步：结构级快检（诚实标注）；esbuild 深检见 deepCheckTs
       const result = checkStructure(file.code)
       return { ...result, name: file.name, method: 'structure check', note: result.ok ? 'structure ok · compiler check pending' : result.note }
     }
@@ -209,7 +206,6 @@ export const runSelfCheck = (files: DeliveryFile[]): SelfCheckResult => {
   }
 }
 
-// ---------- TS / TSX 深检：esbuild-wasm 真编译（懒加载，离线自动降级） ----------
 
 const ESBUILD_VERSION = '0.25.0'
 const ESBUILD_ESM = `https://cdn.jsdelivr.net/npm/esbuild-wasm@${ESBUILD_VERSION}/esm/browser.min.js`

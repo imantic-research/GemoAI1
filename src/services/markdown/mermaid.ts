@@ -44,7 +44,6 @@ export const renderMermaid = (
     return isCancelled() ? null : svg
   })
 
-  // 某张图失败不阻塞后续图表；调用方仍收到原始任务的错误。
   renderQueue = result.then(
     () => {},
     () => {}

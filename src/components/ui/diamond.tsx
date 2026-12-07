@@ -51,7 +51,6 @@ export function Diamond({
   since?: number
   className?: string
 }) {
-  // 1s clock only while a `since` is tracked — and state changes only when
   // the stage boundary is crossed (no re-render per second)
   const [stage, setStage] = useState<1 | 2 | 3>(1)
   useEffect(() => {

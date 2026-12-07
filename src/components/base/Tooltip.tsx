@@ -30,7 +30,6 @@ export const Tooltip = ({
 
   useEffect(() => () => cancel(), [cancel])
 
-  // 滚动时收起提示。
   useEffect(() => {
     if (!open) {
       return

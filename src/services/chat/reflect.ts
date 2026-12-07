@@ -28,7 +28,6 @@ export const splitQuestionParts = (question: string): string[] => {
     .split(PART_SPLITTERS)
     .map((s) => s.trim())
     .filter((s) => s.length >= 3)
-  // أجزاء بلا فعل سؤال واضح لا تحتسب (مقدمات مثل "لدي سؤال")
   const meaningful = raw.filter((s) => /[\u0600-\u06ff]{3,}|\w{3,}/u.test(s))
   return meaningful.length >= 2 ? meaningful : []
 }

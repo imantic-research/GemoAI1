@@ -139,7 +139,6 @@ const readStored = (): PromptItem[] => {
         typeof item.name === 'string' &&
         typeof item.content === 'string'
     )
-    // 与内置项合并：内置项保持 id，用户对内置项的修改以本地为准
     const merged = builtinPrompts().map((preset) => {
       const local = locals.find((item) => item.id === preset.id)
       return local ? { ...preset, ...local, id: preset.id, builtIn: true } : preset
@@ -155,12 +154,8 @@ const presetIds = () => new Set(builtinPrompts().map((item) => item.id))
 
 const writeStored = (items: PromptItem[]) => {
   try {
-    // v1.1.0 修复：持久化封顶与内存态同一表达式 —— 旧写 MAX_PROMPTS + 6（206），
-    // 内存态 MAX_PROMPTS + builtinPrompts().length（212）：满库时磁盘逐次丢最旧 6 条
-    // 自定义提示词，刷新后静默消失（状态/存储失配 —— addPrompt 注释声称已修的正是这类）。
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_PROMPTS + builtinPrompts().length)))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -185,8 +180,6 @@ export const addPrompt = (name: string, content: string): boolean => {
     builtIn: false,
     createdAt: Date.now(),
   }
-  // v1.1.0：内存态同口径封顶（旧实现只在持久化时截断 —— 会话内可无限增长，
-  // 刷新后静默消失；状态与存储永远对不上）
   replaceItems([item, ...usePrompts.getState().items].slice(0, MAX_PROMPTS + builtinPrompts().length))
   return true
 }

@@ -95,7 +95,6 @@ export const useVoiceInput = (onText: (text: string) => void) => {
   const finish = useCallback(async () => {
     const recording = recordingRef.current
     if (!recording) {
-      // 仍在等待麦克风授权时也允许取消；迟到的录音对象会立即释放。
       cancel()
       return
     }
@@ -115,7 +114,6 @@ export const useVoiceInput = (onText: (text: string) => void) => {
       controller = new AbortController()
       controllerRef.current = controller
       setStatus('transcribing')
-      // v1.49.0：不传 language 提示 —— Whisper 服务端自动检测语言（Auto 语义）。
       const text = await transcribe(audio, controller.signal)
       if (controller.signal.aborted || operationRef.current !== operation) {
         return
@@ -142,7 +140,6 @@ export const useVoiceInput = (onText: (text: string) => void) => {
       return
     }
     if (status === 'recording') {
-      // 浏览器识别模式：stop 等最终结果（onEnd 收尾）；录音模式：走原 finish
       if (browserRef.current) {
         browserRef.current.stop()
         return
@@ -156,7 +153,6 @@ export const useVoiceInput = (onText: (text: string) => void) => {
     }
     const operation = ++operationRef.current
 
-    // ---------- v1.0.4 引擎选择：服务商 ASR 优先，浏览器识别兜底 ----------
     if (!providerHasAsr()) {
       if (!isBrowserDictationAvailable()) {
         showToast({ key: 'voiceInputNoEngine' })
@@ -224,7 +220,6 @@ export const useVoiceInput = (onText: (text: string) => void) => {
     }
     const startedAt = Date.now()
     setSeconds(0)
-    // 半秒刷新一次，让显示的秒数与实际录音时长保持一致
     const timer = setInterval(() => {
       setSeconds(Math.floor((Date.now() - startedAt) / 1000))
     }, 500)

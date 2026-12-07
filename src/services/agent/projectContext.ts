@@ -35,8 +35,6 @@ const loadPersisted = (): Record<string, ProjectContextFile> => {
     if (!raw) {
       return {}
     }
-    // v1.1.0：形状校验（旧实现 null/标量原样返回 —— 后续 contexts[sessionId]
-    // 直接 TypeError，整轮智能体上下文更新全部崩掉）
     const parsed = JSON.parse(raw) as unknown
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       return {}
@@ -51,7 +49,6 @@ const persist = (contexts: Record<string, ProjectContextFile>) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(contexts))
   } catch {
-    // 存储满：静默失败，内存态仍然有效
   }
 }
 
@@ -89,7 +86,6 @@ const extractHeadings = (session: Session): string[] => {
 /** 从会话消息重建上下文文件（每轮智能体任务完成后调用；是否为智能体轮由调用方决定） */
 export const updateProjectContext = (sessionId: string, session: Session) => {
   if (session.mode === 'chat') {
-    // 固定 chat 的旧会话不建档（用户明确锁定为普通对话）
     return
   }
   const previous = useProjectContext.getState().contexts[sessionId]
@@ -108,8 +104,6 @@ export const updateProjectContext = (sessionId: string, session: Session) => {
     for (const block of message.blocks) {
       if (block.type === 'agent_step' && block.tool === 'write_file' && block.status === 'done') {
         const name = typeof block.input.path === 'string' ? block.input.path : block.label
-        // v1.1.0：文件清单封顶 30（goals 5 / decisions 6 都有顶，唯独 files 无界 ——
-        // 200 文件的项目每轮智能体注入 + 每次持久化都拖着 200 个名字）
         if (name && !files.some((file) => file.name === name) && files.length < 30) {
           files.push({ name, at: block.endedAt ?? block.startedAt })
         }
@@ -118,10 +112,6 @@ export const updateProjectContext = (sessionId: string, session: Session) => {
   }
   const context: ProjectContextFile = {
     name: session.title || previous?.name || clip(goals[0] ?? '', 60) || 'Untitled project',
-    // v1.13.0 Project Row（跨会话项目延续）：挂载来的档案历史必须存活 ——
-    // 旧实现每轮从当前会话消息全量重算，挂载档案首轮即被抹掉（Choose project 名存实亡）。
-    // 现在与 previous 归档合并：goals / files / decisions 以旧档为种子去重追加（封顶不变），
-    // taskCount 累计，本会话新内容照常置顶。
     goals: mergeCapped(previous?.goals, goals, 5),
     files: mergeFiles(previous?.files, files, 30),
     decisions: mergeCapped(previous?.decisions, extractHeadings(session), 6),

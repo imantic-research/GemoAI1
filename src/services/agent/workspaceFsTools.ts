@@ -70,12 +70,10 @@ export const deleteWorkspaceSession = async (sessionId: string): Promise<boolean
     )
     return true
   } catch {
-    // 目录不存在 = 已清理；其它错误按不可用处理，不阻塞会话删除主流程
     return false
   }
 }
 
-// ---------- 路径安全 ----------
 
 export type SanitizedPath = { ok: true; segments: string[]; clean: string } | { ok: false; error: string }
 
@@ -85,10 +83,6 @@ export const sanitizeWorkspacePath = (raw: string): SanitizedPath => {
   if (!input.trim()) {
     return { ok: false, error: 'path is empty' }
   }
-  // v1.18.4.1 (P0 أمني): المسار المطلق يُرفض صراحةً — قديمًا كان split(/[\\/]+)/)
-  // يسقط الجزء الفارغ فيتحول '/etc/passwd' إلى 'etc/passwd' داخل الجذر بلا إنذار
-  // (إعادة تفسير صامتة لمسار خارجي إلى ملف داخل مساحة العمل). الرفض الصريح أصدق
-  // للنموذج وللمستخدم: أدوات مساحة العمل تعمل بمسارات نسبية فقط.
   if (/^[\\/]/.test(input)) {
     return { ok: false, error: 'absolute paths are not allowed — workspace tools accept relative paths only' }
   }
@@ -116,8 +110,6 @@ export const sanitizeWorkspacePath = (raw: string): SanitizedPath => {
   if (segments.length === 0) {
     return { ok: false, error: 'path resolves to nothing' }
   }
-  // v1.14.0：12 → 24 —— ZIP 导入允许 24 级真实项目嵌套（node_modules）后，
-  // 读 / 编辑工具必须用同一深度口径，否则「导入了却读不了」是分裂的两个世界。
   if (segments.length > 24) {
     return { ok: false, error: 'path too deep (max 24 levels)' }
   }
@@ -127,12 +119,7 @@ export const sanitizeWorkspacePath = (raw: string): SanitizedPath => {
 /** 旧层扁平名（读写回落用） */
 const legacyFlatName = (segments: string[]) => segments.join('__')
 
-// ---------- v1.18.2：可用性与缺失的诚实区分 ----------
 //
-// Phase 2 要求：区分「文件不存在」与「存储不可用 / 权限失败」。
-// 旧实现 listWorkspaceTree 对两者都返回 [] —— 调用方只能把「OPFS 不可用」
-// 报成「工作区为空 / 文件不存在」（误导性错误归因）。本谓词是唯一真源：
-// OPFS 入口拿不到根句柄 = 存储不可用（浏览器隐私模式 / 存储被禁用 / 配额封禁）。
 
 /** 工作区存储是否可用（OPFS 根可打开；不可用 = 读写一律拒绝的运行时边界） */
 export const isWorkspaceAvailable = async (): Promise<boolean> => {
@@ -140,7 +127,6 @@ export const isWorkspaceAvailable = async (): Promise<boolean> => {
   return root !== null
 }
 
-// ---------- 句柄解析 ----------
 
 type Resolved =
   | { ok: true; parent: FileSystemDirectoryHandle; name: string }
@@ -155,10 +141,6 @@ const resolveParent = async (
   if (!root) {
     return { ok: false, error: 'workspace unavailable (OPFS not accessible)' }
   }
-  // v1.1.0 根因修复：旧实现读路径也用 { create: true } 打开父目录 ——
-  // readWorkspaceEntry / statWorkspaceEntry / deleteWorkspaceEntry 对不存在的
-  // 嵌套路径会静默创建整串目录（垃圾目录累积 + 「目录存在」的假象）。
-  // 现在目录创建只发生在写入路径（write / mkdir / move / copy 目标）。
   const create = options?.createParents === true
   let dir = root
   for (const segment of segments.slice(0, -1)) {
@@ -176,7 +158,6 @@ const fileText = async (handle: FileSystemFileHandle): Promise<string> => {
   return file.text()
 }
 
-// ---------- 读 / 写（二进制安全 + 旧名回落） ----------
 
 export type WorkspaceEntry = {
   path: string
@@ -258,7 +239,6 @@ export const writeWorkspaceEntry = async (
   } catch {
     return { ok: false, error: 'write failed' }
   }
-  // 迁移：删掉旧扁平名残留（写成功才删，失败不追究）
   let migrated = false
   if (clean.segments.length > 1) {
     try {
@@ -302,7 +282,6 @@ export const writeWorkspaceEntryBytes = async (
   return { ok: true, bytes: bytes.byteLength, migrated: false }
 }
 
-// ---------- 删除 / 移动 / 复制 / 建目录 ----------
 
 export type SimpleResult = { ok: boolean; error?: string }
 
@@ -365,9 +344,6 @@ const getHandleAt = async (
     try {
       dir = await dir.getDirectoryHandle(segments[i])
     } catch {
-      // v1.1.0：目录段打不开时试旧扁平名（旧版 write_file 写的 src__app.tsx）——
-      // move / copy / file_metadata 对旧会话文件不再报「不存在」（与
-      // readWorkspaceEntry 的旧名回落同一口径）。
       if (segments.length > 1) {
         try {
           return await root.getFileHandle(legacyFlatName(segments))
@@ -411,8 +387,6 @@ export const moveWorkspaceEntry = async (sessionId: string, from: string, to: st
   if (fromClean.clean === toClean.clean) {
     return { ok: false, error: 'source and destination are the same' }
   }
-  // v1.1.0：把目录移进它自己的子路径 = 无限自拷贝（copyEntry 边遍历边往源里写）。
-  // 拒绝「目标是源路径的后代」这一类调用。
   if (toClean.clean.startsWith(`${fromClean.clean}/`)) {
     return { ok: false, error: 'cannot move a directory inside itself' }
   }
@@ -424,7 +398,6 @@ export const moveWorkspaceEntry = async (sessionId: string, from: string, to: st
   if (!dest.ok) {
     return { ok: false, error: dest.error }
   }
-  // v1.1.0：目标已存在时如实拒绝（move 静默覆盖 = 未声明的破坏性行为）。
   try {
     await dest.parent.getFileHandle(dest.name)
     return { ok: false, error: `"${to}" already exists` }
@@ -487,7 +460,6 @@ export const createWorkspaceDirectory = async (sessionId: string, path: string):
   }
 }
 
-// ---------- 元数据 / 遍历 / 检索 ----------
 
 export type EntryStat = {
   path: string
@@ -565,7 +537,6 @@ export const searchWorkspaceFiles = async (
   options: { pattern: string; isRegex?: boolean; caseSensitive?: boolean; glob?: string; maxHits?: number }
 ): Promise<SearchFilesResult> => {
   const { pattern, isRegex = false, caseSensitive = false, glob } = options
-  // v1.1.0：max_hits 夹紧到 1–200（旧实现放任模型传 1e6 → 无界命中堆积）
   const maxHits = Math.max(1, Math.min(200, Math.floor(options.maxHits ?? 60) || 60))
   const files = await listWorkspaceTree(sessionId)
   const globRe = glob
@@ -578,7 +549,6 @@ export const searchWorkspaceFiles = async (
   try {
     regex = new RegExp(isRegex ? pattern : pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), caseSensitive ? 'g' : 'gi')
   } catch (error) {
-    // v1.1.0：编译失败如实报告（调用方按失败呈现），绝不再伪装成「无匹配」
     return {
       filesScanned: 0,
       hits: [],
@@ -613,7 +583,6 @@ export const searchWorkspaceFiles = async (
       if (regex.test(lines[index])) {
         hits.push({ path: file.path, line: index + 1, text: lines[index].slice(0, 200) })
         if (hits.length >= maxHits) {
-          // v1.1.0：只有当工作区里还有未扫描文件、或本文件还有未检行时才算截断
           const moreLinesInFile = index < lines.length - 1
           const fileIndex = files.indexOf(file)
           const moreFiles = fileIndex >= 0 && fileIndex < files.length - 1

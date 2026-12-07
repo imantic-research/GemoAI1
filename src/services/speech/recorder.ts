@@ -40,12 +40,10 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
     if (processor) {
       processor.onaudioprocess = null
     }
-    // 初始化可能只完成了一部分；单个节点断开失败也不能阻止麦克风释放。
     for (const node of [processor, analyser, source]) {
       try {
         node?.disconnect()
       } catch {
-        // 继续释放其余资源。
       }
     }
     for (const track of stream.getTracks()) {
@@ -58,7 +56,6 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
     context = new AudioContext({ sampleRate: SAMPLE_RATE })
     source = context.createMediaStreamSource(stream)
     processor = context.createScriptProcessor(BUFFER_SIZE, 1, 1)
-    // 频谱分析用：串在录音链路中间（原样透传），WebKit 不会处理未连到输出的分析节点
     analyser = context.createAnalyser()
     analyser.fftSize = 512
     analyser.smoothingTimeConstant = 0.2
@@ -78,9 +75,7 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
     }
     source.connect(analyser)
     analyser.connect(processor)
-    // ScriptProcessorNode 只有连到输出才会持续回调；输出缓冲保持静音
     processor.connect(context.destination)
-    // 在 await getUserMedia 之后创建，iOS 上可能处于 suspended
     if (context.state === 'suspended') {
       void context.resume().catch(() => {})
     }
@@ -91,11 +86,6 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
         if (length === 0) {
           return null
         }
-        // v1.0.4 转写精度 DSP（发送 ASR 之前，纯本地处理）：
-        // 1) 去 DC 偏置（个别麦克风静态偏移会污染特征）；
-        // 2) 首尾静音裁剪（按短时能量窗口检测语音段，两端各留 150ms 缓冲 ——
-        //    长静音是 Whisper 类模型幻觉的头号诱因）；
-        // 3) 峰值归一到 0.85（小音量说话电平太低，识别置信度显著下降）。
         const speech = extractSpeech(chunks, length)
         if (speech.length === 0) {
           return null
@@ -111,7 +101,6 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
   }
 }
 
-// ---------- v1.0.4 转写精度 DSP ----------
 
 /** 静音检测窗口：30ms（480 样本 @16kHz） */
 const FRAME = 480
@@ -126,7 +115,6 @@ const PAD = Math.round(SAMPLE_RATE * 0.15)
  */
 const extractSpeech = (chunks: Float32Array[], totalLength: number): { samples: Float32Array; length: number } => {
   const total = Math.min(totalLength, MAX_SECONDS * SAMPLE_RATE)
-  // 拼成一段连续采样（只取 total 以内）
   const flat = new Float32Array(total)
   let written = 0
   for (const chunk of chunks) {
@@ -137,7 +125,6 @@ const extractSpeech = (chunks: Float32Array[], totalLength: number): { samples: 
     flat.set(chunk.subarray(0, take), written)
     written += take
   }
-  // 1) 去 DC：减去全局均值
   let mean = 0
   for (let i = 0; i < flat.length; i += 1) {
     mean += flat[i]
@@ -148,7 +135,6 @@ const extractSpeech = (chunks: Float32Array[], totalLength: number): { samples: 
       flat[i] -= mean
     }
   }
-  // 2) 帧能量扫描：标记语音帧
   const frames = Math.floor(flat.length / FRAME)
   const voiced = new Uint8Array(frames)
   for (let f = 0; f < frames; f += 1) {
@@ -176,7 +162,6 @@ const extractSpeech = (chunks: Float32Array[], totalLength: number): { samples: 
   const end = Math.min(flat.length, (lastVoiced + 1) * FRAME + PAD)
   const speechLength = end - start
   const samples = flat.subarray(start, end)
-  // 3) 峰值归一：目标 0.85，过小音量提升置信度；已经很响则原样（不放大噪声）
   let peak = 0
   for (let i = 0; i < samples.length; i += 1) {
     const abs = Math.abs(samples[i])

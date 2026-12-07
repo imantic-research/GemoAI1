@@ -59,7 +59,6 @@ export const en = {
   searchSourcesCount: '{count} sources',
   searchSliderPrev: 'Previous',
   searchSliderNext: 'Next',
-  // v1.47.0：滑轨卡片的「打开」动词（不再借用图像文案 «View image»）
   sourceCardOpen: 'Open',
   mermaidDiagram: 'Diagram',
   mermaidCode: 'Code',
@@ -88,18 +87,12 @@ export const en = {
   toolFindFailTooltip: 'No related content found',
   readingLink: 'Reading',
   commonNetworkErrorToast: 'Network Error. Please check your network status.',
-  // v1.48.6（Add Provider Test 根修）：CORS 拦截不再是「网络异常」—— 服务商可能
-  // 完全在线（实测 api.anthropic.com 预检 403）。给出真相与可执行动作。
   providerTestCorsBlocked:
     'The provider blocked the request before it left the browser (CORS) — the provider itself may be perfectly online and your key may be valid. Sign in to Gemo Cloud and test again: Gemo then runs the test on its own server, where CORS does not apply.',
   replyInvalidApiKey:
     'The API Key is invalid or has been deleted. Please replace it and try again.',
-  // v1.48.4（401 根修）：Worker 鉴权拒绝（auth_session）= 会话身份问题，
-  // 绝不再误报成「API Key 无效」—— 如实说明并给「重新登录」入口。
   replySessionExpired:
     'Your Gemo session could not be verified (it likely expired). Your message is safe — sign in again and retry.',
-  // v1.48.5（用户命令 «افصل أخطاء Mimo API عن أخطاء Firebase»）：上游服务商错误
-  // 与会话身份错误彻底分离 —— 服务商 Key 失效不是会话过期，登录是好的。
   replyProviderKeyError:
     'The model provider rejected its API key (expired or invalid upstream key). This is a provider-key problem, NOT your Gemo session — your login is fine. Gemo will show the real error again until the upstream key is renewed.',
   replyProviderUpstreamError:
@@ -113,8 +106,6 @@ export const en = {
   groupTitleToolOpen: 'Browsing',
   messageThinking: 'Thinking',
   messageThinkingRounds: '{count} thinking steps',
-  // v1.5.0 统一 agent 流的诚实完成摘要（用户命令：删除「Thought for 4s」）——
-  // 完成态只说真话：Completed + 真实步骤数 / 工具调用数 / 实际耗时
   flowDoneTitle: 'Done',
   flowDoneSteps: '{count} steps',
   flowDoneStepsOne: '1 step',
@@ -122,20 +113,9 @@ export const en = {
   flowDoneToolsOne: '1 tool',
   workStepsRunningTitle: 'Working',
   workStepsPlanningTitle: 'Planning',
-  // v1.5.0 具象化进行中标题；v1.14.0 用户命令「简化工作时间线标签」——
-  // 标签只说具体动作本身（工具名 / Planning / Working），修辞全部砍掉
   agentStepRunningTool: '{tool}',
-  // v1.7.0 实时执行状态行（用户规格：持续、真实的执行状态 + shine 动画）——
-  // 每个标签都绑定引擎真实相位（useAgentLiveStatus 单一真源），绝不装饰性轮播。
-  // v1.21.0："Continuing" 与 "still working" 已从根上移除（用户规格 Part 2/8）——
-  // 无有意义活动时只保留一个安静的 "Generating response…" 状态，绝不重复叠加消息。
-  // v1.21.0：statusAnalyzing/statusExecuting/statusWorking/statusResuming/
-  // statusCreatingImage/statusResearching/statusSlowHint 已删除 —— 状态标题由
-  // useAgentLiveStatus 绑定真实活动契约生成（actGeneratingResponse 等），
-  // "Continuing" / "still working" 从根上移除（Part 2/8）。
   statusPlanning: 'Planning',
   statusWaitingYou: 'Awaiting your approval',
-  // v1.21.0 GemoActivityTimeline — activity labels (real operation + real resource only)
   actGeneratingResponse: 'Generating response…',
   actCreatingFile: 'Creating {file}',
   actCreatedFile: 'Created {file}',
@@ -247,13 +227,11 @@ export const en = {
   settingsTtsVoiceNova: 'Nova (female)',
   settingsTtsVoiceShimmer: 'Shimmer (soft)',
   settingsTtsVoiceProviderNote: 'Follows the active provider “{name}” — same API key',
-  // v1.10.0（用户命令）：「自动朗读新回复」开关从设置界面移除，三个键已删除
   ttsNoEndpoint: 'The active provider has no text-to-speech endpoint.',
   settingsLocation: 'Location',
   settingsLocationProvince: 'Select province/region',
   settingsLocationCity: 'Select city',
   settingsLocationRegion: 'Select country or region',
-  // v1.48.1 General：Dark Mode 干净行 + Auto-Save + Browser Notifications
   darkModeLabel: 'Dark mode',
   darkModeDesc: 'Use the dark theme across the interface',
   followSystemLabel: 'Follow system',
@@ -350,7 +328,6 @@ export const en = {
   uploadRetry: '{message}. Click to retry',
   deactivatedThinkTooltip: 'Think before responding to solve reasoning problems',
   thinkingSwitch: 'DeepThink',
-  // v1.15.0（用户命令）：开关提示随状态如实切换 —— 开/关各自一句话
   thinkingOnTooltip: 'DeepThink is on — the model reasons before answering',
   // v1.18.0 unified thinking key (one system for all models)
   modelThinkingItem: 'Thinking',
@@ -380,9 +357,7 @@ export const en = {
   voiceInputTimer: 'Recording {seconds}s',
   voiceInputStop: 'Stop recording and transcribe',
   voiceInputCancel: 'Transcribing. Click to cancel',
-  // v1.48.0：录音接管层的转写态标签（ChatGPT/Grok 同款语义）
   voiceRecorderTranscribing: 'Transcribing…',
-  // v1.48.2：DeepSeek 同款双提示行（波形下方两侧，各对着一枚真实按钮）
   voiceRecorderCancelHint: 'Cancel',
   voiceRecorderSendHint: 'Send',
   voiceInputPermissionDenied:
@@ -412,7 +387,6 @@ export const en = {
   providerAdd: 'Add provider',
   providerAddTitle: 'Add provider',
   providerEditTitle: 'Edit provider',
-  // v1.10.0 服务商目录（全球 100+ 服务商）
   providerCatalogCount: '{count} providers worldwide',
   providerCatalogSearchPlaceholder: 'Search providers or URLs…',
   providerCatalogCatAll: 'All',
@@ -430,8 +404,6 @@ export const en = {
   providerCatalogKeyUrl: 'Get an API key ↗',
   providerCatalogBack: 'Catalog',
   providerBuiltIn: 'Built-in',
-  // v1.47.0（用户命令 «فقط ضهر انه Claude Gemo IA… التغيير فقط لما يضيف من add provider»）：
-  // 内置通道行极简化提示 —— 无编辑/测试入口，一切由 Gemo 管理。
   providerBuiltInManaged: 'Managed by Gemo — nothing to configure',
   providerActiveTag: 'Active',
   providerActivate: 'Activate {name}',
@@ -444,7 +416,6 @@ export const en = {
   providerModelsNone: 'No models discovered',
   providerDefaultModel: 'Default model',
 
-  // ---------- Image Model（v1.0.7 Image Router：独立图像生成目标） ----------
   imageModelTitle: 'Image Model',
   imageModelProviderLabel: 'Image provider',
   imageModelProviderAuto: 'Follow chat provider',
@@ -529,7 +500,6 @@ export const en = {
   interactiveSkip: 'Let Gemo decide',
   soundToggleOn: 'Sounds on',
   soundToggleOff: 'Sounds off',
-  // v1.58.0：Sound 行（Settings → General）—— 声音开关从输入行迁居于此
   soundLabel: 'Sound',
   soundDesc: 'Play a sound when tasks finish and notifications arrive',
   interactivePrevQuestion: 'Previous question',
@@ -539,11 +509,9 @@ export const en = {
   interactiveMultiHint: 'multi-select',
   interactiveKindPermission: 'Approval needed',
   interactiveKindPlan: 'Plan approval',
-  // v1.48.0（Clarification Form）：问卷卡徽章 / 题数提示 / 每题输入占位
   interactiveKindClarify: 'Quick questions',
   interactiveQuestionsHint: '{count} questions',
   interactiveAnswerPlaceholder: 'Type your answer…',
-  // v1.45.0（Claude AskUserQuestion 重构）：行尾键位提示 + 直答输入行 + Something else
   interactiveNavHint: 'Press 1–9 to select · Enter to send · or type below',
   interactiveOrReply: 'Or reply directly…',
   interactiveSomethingElse: 'Something else',
@@ -568,8 +536,6 @@ export const en = {
 
   // ---------- Appearance ----------
   settingDialogAsideAppearanceOptionLabel: 'Appearance',
-  // v1.0.7 死键清理：Motion Studio 旧键（v9.5.1 随 Theme Builder 移除的 UI）与
-  // themeBuilder* 已无任何引用；现行键在本文件下方 Motion Studio（v1.0.7）区块。
   typographyStudioTitle: 'Typography',
   typographyFontFamily: 'Font',
   typographyFontSize: 'Size',
@@ -637,7 +603,6 @@ export const en = {
   artifactDownload: 'Download',
   artifactPrintPdf: 'Print / PDF',
   artifactRefresh: 'Refresh preview',
-  // v1.57.0 — canvas header overflow menu (reference header: tabs + one menu + close)
   artifactMore: 'More actions',
 
   // ---------- Integration Hub ----------
@@ -673,7 +638,6 @@ export const en = {
   usageByModel: 'By model',
   usageConsumption: 'Consumption',
   usageShareHint: 'Share of total consumption',
-  // v1.47.0：每日图像额度（5 张/天）在 Usage 中如实展示
   usageImagesToday: 'Images today',
   usageImagesTodayMeter: '{used} of {limit} images',
   usageRequestCount: '{count} requests',
@@ -726,7 +690,6 @@ export const en = {
   notificationProviderRemoved: 'Removed provider {name}',
   toolApprovalDenied: 'Tool use was not approved; the request was not sent.',
 
-  // ---------- 个人化（定制指令） ----------
   settingDialogAsideProfileOptionLabel: 'Personalization',
   instructionsTitle: 'Custom instructions',
   instructionsAboutLabel: 'About you',
@@ -740,18 +703,14 @@ export const en = {
 
   promptInsertedToast: 'Inserted: {name}',
 
-  // ---------- 上下文用量 ----------
   contextMeterLabel: '{used} / {total}',
   contextMeterTooltip:
     'Estimated context usage: {used} of {total} tokens (rough estimate, excluding images)',
 
-  // ---------- 模型收藏 ----------
   modelPinAction: 'Pin {name} to top',
   modelUnpinAction: 'Unpin {name}',
 
-  // ---------- 消息模型徽标 ----------
 
-  // ---------- 命令面板 ----------
   paletteTitle: 'Command palette',
   paletteSearchPlaceholder: 'Search commands and prompts...',
   paletteEmpty: 'No matching commands.',
@@ -785,8 +744,6 @@ export const en = {
   // ---------- Model effort ----------
   modelEffortLabel: 'Reasoning effort',
   modelEffortAuto: 'Auto',
-  // v1.48.2：modelEffortHint* 已删除 —— Reasoning effort 回归第一版设计
-  // （纯文字选项 + ✓），无动态提示行。
   modelEffortMinimal: 'Minimal',
   modelEffortLow: 'Low',
   modelEffortMedium: 'Medium',
@@ -815,7 +772,6 @@ export const en = {
   imageDownloadAction: 'Download image',
   imageOpenAction: 'View image',
   imageCopyLinkAction: 'Copy link',
-  // v1.47.0：完成态图片 = 点击开查看器（仅下载图标 + 动态编辑建议）
   imageViewerOpen: 'Open image viewer',
   imageDailyLimitReached: 'Daily image limit reached (5 images today). Resets tomorrow.',
   imageSuggestion_closeup: 'Close-up shot',
@@ -878,12 +834,8 @@ export const en = {
   profileLocalHint: 'Your avatar and name are stored only in this browser and never uploaded.',
   profileAvatarInvalid: 'Could not read that image. Try another one.',
   profileAvatarTooLarge: 'Image too large. Please pick one under 12MB.',
-  // v1.48.1 Account 卡片（头像/身份 + 字段卡 + 保存）
   profileFreeAccount: 'Free account',
   profileChangePhoto: 'Change photo',
-  // v1.48.2（用户命令 «اربطه صح بي نضام موجود تبع فاير باس … تغير اسم حساب …
-  // حذف حساب … يوزر ما عندي ما اعمل بيها»）：Account 全量接 Firebase ——
-  // Email 直读登录账户（只读），名字直写 Firebase profile，username 字段删除。
   profileNameHint: 'Stored locally only — sign in to sync it to your account',
   profileNameHintAccount: 'Saved to your account when you press Save changes',
   profileEmailLabel: 'Email',
@@ -901,7 +853,6 @@ export const en = {
   profileSaveChanges: 'Save changes',
   profileChangesSaved: 'Changes saved',
   profileDefaultName: 'Gemo user',
-  // v1.48.2 删除账户（危险区）与登录引导
   profileDeleteTitle: 'Delete account',
   profileDeleteDesc: 'Permanently removes your Gemo Cloud account. Your chat history stays on this device.',
   profileDeleteAction: 'Delete',
@@ -913,7 +864,6 @@ export const en = {
   profileDeleteFailed: 'Could not delete the account. Please try again.',
   profileSigninTitle: 'Using Gemo without an account',
   profileSigninDesc: 'Sign in to sync your name and quota across devices.',
-  // ---------- v1.48.3 Linked accounts（Settings → Account，Firebase linkWithPopup） ----------
   linkedAccountsTitle: 'Linked accounts',
   linkedAccountsDesc: 'Link a second sign-in method to this account — all methods belong to the same account.',
   linkedConnected: 'Connected',
@@ -921,7 +871,6 @@ export const en = {
   linkedLinkAction: 'Link',
   linkedUnlinkAction: 'Unlink',
   linkedLinkedToast: 'Account linked — you can now sign in with it too.',
-  // v1.48.4（接管迁移）：该提供方此前挂在用户另一个 Gemo 账户上 —— 已自动迁移到当前账户
   linkedMovedFromOther:
     'That provider was still linked to your other Gemo account — it has been moved to this one.',
   linkedUnlinkedToast: 'Account unlinked.',
@@ -930,20 +879,16 @@ export const en = {
   linkedLastProvider: 'An account must keep at least one sign-in method.',
   linkedReauth: 'For safety, sign out and sign in again before changing linked accounts.',
   linkedFailed: 'Could not update linked accounts. Please try again.',
-  // v1.48.4：关联失败不再只有笼统兜底 —— 弹窗被拦 / 提供方未启用 / 网络各有如实文案
   linkedPopupBlocked: 'The sign-in popup was blocked by the browser — allow popups for this site and try again.',
   linkedProviderDisabled: 'This sign-in provider is not enabled for Gemo yet — enable it in the Firebase console, or try another one.',
   linkedNetwork: 'Network hiccup while linking — check your connection and try again.',
 
-  // ---------- Motion Studio（v1.5.0 二元总开关） ----------
   motionStudioTitle: 'Motion',
   motionStudioHint: 'One switch for every animation in the app.',
-  // v1.48.1：干净的标题行描述（替代错位的 «Animations on» 状态行）
   motionStudioDesc: 'Enable smooth animations across the app',
   motionStateOn: 'Animations on',
   motionStateOff: 'Animations off',
 
-  // ---------- v1.48.1 Appearance Studio 扩展：字号 / 密度 / 背景 / 主题色 ----------
   fontSizeSmall: 'Small',
   fontSizeMedium: 'Medium',
   fontSizeLarge: 'Large',
@@ -967,7 +912,6 @@ export const en = {
 
   // ---------- File delivery ----------
   deliveryDownloadZip: 'Download ZIP',
-  // v9.6.4 Tools Palette（四件套：用户 2026 规格）
   toolNameImage: 'Image',
   toolDescImage: 'Create images.',
   toolNameGif: 'GIF',
@@ -976,16 +920,13 @@ export const en = {
   toolDescDeepResearch: 'Explore complex topics.',
   toolName3D: '3D',
   toolDesc3D: 'Build real 3D scenes, models and printables.',
-  // v1.58.0：Plan 回归 @ 面板（用户命令）
   toolNamePlan: 'Plan',
   toolDescPlan: 'Draft a step-by-step plan first and get your approval before executing.',
   toolNamePlugins: 'Plugins',
   toolDescPlugins: 'Extend Gemo capabilities.',
   toolChipRemove: 'Remove tool',
-  // v9.6.4 极简交付卡：组标题只留计数
   deliveryDownloadFile: 'Download file',
   deliveryPreview: 'Preview',
-  // ---------- v1.0.3 Files 面板（会话级文件实时追踪） ----------
   filesPanelTitle: 'Files',
   filesPanelNew: 'New',
   filesPanelEdited: 'Edited',
@@ -999,7 +940,6 @@ export const en = {
   filesPanelRevisions: '{count} writes',
   filesPanelLivingDoc: 'Living doc',
   sessionFilesButton: 'Files — live file tracking for this session',
-  // ---------- v9.7.0 File Preview（真实内容预览弹窗） ----------
   filePreviewOpen: 'Preview file',
   filePreviewLoading: 'Loading file content…',
   filePreviewPdfUnavailable: 'The original PDF is not available locally.',
@@ -1011,7 +951,6 @@ export const en = {
   filePreviewMetaSize: 'Size',
   filePreviewMetaType: 'Type',
   filePreviewSafeNote: 'Sandboxed preview — file content is never executed',
-  // ---------- v9.7.1 Model Viewer 3D（Draco/KTX2 查看器） ----------
   viewer3dLoading: 'Loading 3D model…',
   viewer3dErrorTitle: 'Model could not be loaded',
   viewer3dError: 'The file could not be parsed as a 3D model.',
@@ -1099,7 +1038,6 @@ export const en = {
   providerErrorTooLarge: 'Request body too large for this provider.',
 
 
-  // ---------- Agent Runtime（三层状态机 + 九种结束原因见 REASON_PRESENTATION） ----------
   agentPhaseIdle: 'Ready',
   agentPhasePlanning: 'Thinking',
   agentPhaseWorking: 'Running tools',
@@ -1107,7 +1045,6 @@ export const en = {
   agentPhaseWaiting: 'Waiting for you',
   agentPhaseDone: 'Done',
   agentPhaseBlocked: 'Blocked',
-  // agentStepRunning（笼统「Agent working」）随 v1.5.0 具象化退役 —— 由 agentStepRunningTool 取代
   agentToolWebSearch: 'Web search',
   agentToolReadLink: 'Read link',
   agentToolImageGenerate: 'Generating image',
@@ -1118,12 +1055,9 @@ export const en = {
   agentToolReadProjectFile: 'Read file',
   agentToolWebDownload: 'Web download',
   agentToolDelegateTask: 'Subagent',
-  // v1.21.0：发现类工具的中性人话（仅计划卡建议与子智能体步骤回退可能展示；
-  // 时间线本体已不再有这些行 —— 用户规格 Part 2：内部发现不是用户事件）
   agentToolSearchTools: 'Find a suitable tool',
   agentToolDescribeTool: 'Inspect a tool',
   agentToolListTools: 'List available tools',
-  // v9.7.3 自我进化：技能库工具的人类可读名
   agentToolSkillSave: 'Distill skill',
   agentToolSkillList: 'Skill library',
   researchApprovalBody: 'Deep Research will run multiple web searches and read pages to build a cited report.',
@@ -1151,7 +1085,6 @@ export const en = {
   researchQueriesProgress: '{done}/{total} queries · {sources} sources',
   researchReadCount: '{count} pages read',
   researchSourcesCount: '{count} sources',
-  // ---------- v9.7.2 Deep Research：交叉验证 / 并行研究员 / 来源地图 ----------
   researchStageVerifying: 'Cross-verification',
   researchStatusVerifying: 'comparing sources…',
   researchPhaseVerifying: 'Cross-verifying',
@@ -1180,9 +1113,6 @@ export const en = {
   planRetried: 'retried {count}×',
   planCollapseSteps: 'Show less',
   toolCallsCollapsed: '{count} more tool calls',
-  // v1.10.0：任务队列整体移除（用户命令），queue* 键已删除
-  // v1.0.6 Sounds (Feedback Studio lives in Settings → General; reuses soundEnableToggle / soundEvent* / soundTest / soundEventHint above)
-  // v1.48.1：关闭态的说明（不再重复标题描述 —— 说清打开后能得到什么）
   planCancelled: 'Plan cancelled',
   planApprove: 'Approve & run',
   planEdit: 'Edit',
@@ -1213,7 +1143,6 @@ export const en = {
   integrationToolWebDownloadDescription: 'Agent tool: download text-based assets (code, data, styles, SVG) from the web into the chat project.',
   integrationToolDeepResearch: 'Deep Research',
   integrationToolDeepResearchDescription: 'Multi-query research pipeline with cited sources and a full report.',
-  // v1.10.0（用户命令）：Agent Crew 从设置整体移除，agentCrew* 键已删除
   agentTaglineGemo: 'Crew lead · autonomous end-to-end',
   agentTaglineCoder: 'Senior engineer · real files',
   agentTaglineResearcher: 'Deep research · cited',
@@ -1245,7 +1174,6 @@ export const en = {
   navPlugins: 'Skills Center',
   navMain: 'Main navigation',
   navMore: 'More…',
-  // v1.40.0：Sider / CollapsedSider 技能中心入口（与 navPlugins 同义 —— 键补齐修复 TS1117 类键联合错误）
   navSkillsCenter: 'Skills Center',
 
 
@@ -1267,12 +1195,9 @@ export const en = {
   memoryClearConfirmBody: 'All saved memories will be permanently removed from this device.',
   memoryCount: '{count} saved',
   stopGeneratingQuiet: 'Working · quiet {seconds}s',
-  // v1.56.0 — unified preview surface fallbacks
   previewEmptyBody: 'There is nothing to preview yet. Files will appear here as they are written.',
   previewStalledBody: 'The preview did not finish loading. Open it in a new tab to check it.',
-  // v1.56.0 — Skills page tabs (reference image 2)
   skillsTabAll: 'All',
-  // v1.57.0 — «زيلها Created»: filter tab for skills actually created in this workspace
   skillsTabCreated: 'Created',
   skillsTabPersonal: 'Personal',
   skillsTabShared: 'Shared with me',
@@ -1289,30 +1214,23 @@ export const en = {
   skillsDisabled: 'Disabled',
   skillsEmptyTitle: 'No skills match your search',
   modelSelectorLabel: 'Model',
-  // v1.43.0：欢迎页（Manus 参考重建）—— 标题文案按用户命令 + 能力卡片
-  // v1.48.4：身份统一 —— 与首启欢迎卡同呼 «Welcome to Gemo AI»
   welcomeTitleGemo: 'Welcome to Gemo AI',
   welcomeCardWebsite: 'Build a website',
   welcomeCardSlides: 'Create slides',
   welcomeCardResearch: 'Research a topic',
   welcomeCardImage: 'Make an image',
   welcomeCardVideo: 'Make a video',
-  // v1.48.7（用户命令 «غير تسميه Gemo Max = Super Gemo and Gemo flash to Gemo Free»）：
-  // 层级改名 —— Gemo MAX → Super Gemo（最强档），Gemo Flash → Gemo Free（免费档）。
   modelGemoMaxName: 'Super Gemo',
   modelGemoMaxTag: 'Most capable',
   modelGemoMaxDesc: 'Deep reasoning and long agentic runs on the strongest free models.',
   modelGemoFlashName: 'Gemo Free',
   modelGemoFlashTag: 'Free',
   modelGemoFlashDesc: 'Free everyday answers on OpenRouter free models.',
-  // v1.48.0：Gemo Lite —— 云家族第三档（Workers AI Mistral Small 3.1 24B，链路末位）
   modelGemoLiteName: 'Gemo Lite',
   modelGemoLiteTag: 'Lite',
   modelGemoLiteDesc: 'Lightweight answers on Workers AI — runs last in the chain.',
-  // v1.47.0：模型菜单的小节头（现代应用同款 purity）
   modelSectionModels: 'Models',
   settingsSectionAccount: 'Account',
-  // v1.44.0：个性（定制指令）独立分区
   settingsSectionPersonality: 'Personality',
 
   // ---------- v1.40.0 Auth & account ----------
@@ -1321,7 +1239,6 @@ export const en = {
   authSubtitle: 'Sign in to use Gemo Cloud models with 1M tokens per day, synced across your devices.',
   authContinueGoogle: 'Continue with Google',
   authContinueGoogleSignup: 'Sign up with Google',
-  // v1.48.2（用户命令 «ضيف تسجيل بي GitHub or apple»）：GitHub 登录
   authContinueGithub: 'Continue with GitHub',
   authContinueGithubSignup: 'Sign up with GitHub',
   authContinueApple: 'Continue with Apple',
@@ -1334,7 +1251,6 @@ export const en = {
   authPasswordSignupHint: 'At least 6 characters',
   authCreateAccount: 'Create account',
   authSignInAction: 'Sign in',
-  // v1.48.4（参考图同构登录卡）：邮箱主按钮文案 + 页脚静态链接行
   authSignInEmail: 'Sign in with email',
   authCreateAccountEmail: 'Sign up with email',
   authFooterHelp: 'Help',
@@ -1367,25 +1283,19 @@ export const en = {
   accountMenuSignOut: 'Sign out',
   accountDailyUsage: 'Today’s usage',
   accountDailyUsageNote: 'Resets at 00:00 UTC · limit 1,000,000 tokens / day',
-  // v1.47.0：账户菜单里的每日图像额度行
   accountImageUsage: 'Images today',
   accountImageUsageMeter: '{used} / {limit} images',
   accountImageUsageNote: 'Daily image quota · resets at midnight',
   memoryTitle: 'Memory',
 
-  // v1.22.1：+ 菜单（Plus Tools Popover）—— Upload 行 + 菜单标签
   plusToolsLabel: 'Tools & upload',
   plusToolUploadDesc: 'Attach files, ZIPs, or images to this message',
-  // v1.22.2：模式选择器（ChatGPT Work/Codex 同款）—— Work = 原 Agent 引擎，同管线同名换装
   modeSelectorLabel: 'Chat mode',
   modeNameChat: 'Chat',
   modeDescChat: 'For everyday conversation',
   modeNameWork: 'Work',
   modeDescWork: 'For getting work done',
-  // v1.22.3：模型菜单 Eye 徽章已按用户命令移除（对应键随之退役）
-  // v1.22.2：跟进建议（图标化重设计）的无障碍标签
   followUpsLabel: 'Suggested follow-up questions',
-  // v1.22.1（用户规格）：极简 placeholder —— 输入框是一张白纸，模式由按钮决定。
   chatInputPlaceholderUnified: 'Ask anything',
 
   /* v1.22.0 Queued Sends */
@@ -1504,7 +1414,6 @@ export const en = {
   gemoGrowthLang: 'Language',
   gemoGrowthModel: 'Default model',
 
-  // ---------- v1.23.0 Analyzing (Agent Evolution — page under My Gemo) ----------
   gemoAnalyzingCardTitle: 'Analyzing',
   gemoAnalyzingCardDesc: 'Agent intelligence evolution: live benchmarks, evidence ledger & capability reliability',
   gemoAnalyzingOpen: 'Open analytics',
@@ -1551,13 +1460,9 @@ export const en = {
   devServerReadyToast: 'Dev server is ready — the app is running on your machine',
   devServerOpenLink: 'Open preview ↗',
 
-// ---------- v9.5.1 Agent Execution Stages —— v1.21.0 removed ----------
 // (stageRoundLabel / stageToolSelection "Choosing tool" / stageObservation
-//  "Reading result" / generic stage rows: user spec Part 2 — the timeline now
 //  renders REAL operations from the activity contract, no mechanism rows.)
   // ---------- v9.5.1 Recovery / Resume / Memory / Engine ----------
-  // v1.22.1：服务商内容风控拒绝（「高风险被拒」）的诚实提示 —— 指明责任方与出路，
-  // 原始报文由 notice.detail 保真展示，不混入本句。
   replyRiskRejected:
     "The provider's safety/risk engine rejected this request as high-risk and it was NOT processed — this is the provider's content filter, not a Gemo or network failure. Try rewording the request or splitting it into smaller steps, then retry, or switch model/provider.",
   riskNoticeSwitchModel: 'Switch model',
@@ -1594,7 +1499,6 @@ export const en = {
   engineCheckpointDataHint: '{count} saved checkpoint(s), {kb} KB. Auto-expire after 7 days.',
   engineClearCheckpoints: 'Clear',
   engineCheckpointsCleared: 'Cleared {count} checkpoint(s)',
-  // v1.18.4.1: diagnostics surface (was a zero-consumer module — now real UI)
   engineDiagnosticsTitle: 'Engine diagnostics',
   engineDiagnosticsHint: 'Live counters only — no content, no secrets. Streaming health, worst tools and recent executions of this browser session.',
   engineDiagnosticsRefresh: 'Refresh',
@@ -1686,7 +1590,6 @@ export const en = {
   integrationToolPreviewRunDescription: 'Build→Run→Fix: run the delivered web project in a real sandboxed browser; collect console errors, page stats and a screenshot.',
   integrationToolSemanticSearch: 'Semantic search',
   integrationToolSemanticSearchDescription: 'Meaning-based search across project files (vector match) returning relevant code chunks with line ranges.',
-  // v9.7.3 自我进化：技能库工具
   integrationToolSkillSave: 'Distill skill',
   integrationToolSkillSaveDescription: 'Persist a reusable playbook into the local Skill Bank; similar skills are diff-updated, never duplicated.',
   integrationToolSkillList: 'Skill library',
@@ -1751,7 +1654,6 @@ export const en = {
   approvalModeStandardDesc: 'Gemo asks before risky actions; writes stay inside the workspace',
   approvalModeFull: 'Full access',
   approvalModeFullDesc: 'Approval prompts are auto-approved; deny rules still apply',
-  // v1.53.0: سطح موافقات واحد — نفس الطابور في الجرس وفي صندوق الإرسال
   approvalPolicyTitle: 'Permission level',
   approvalsPendingTitle: 'Waiting for you',
   approvalsPendingCount: '{count} pending',
@@ -1760,7 +1662,6 @@ export const en = {
   approvalsApprove: 'Approve',
   approvalsDeny: 'Deny',
 
-  // ---------- v1.13.0 Project Row（v1.15.0 瘦身：只留短句，统计键已删） ----------
   projectRowLabel: 'Project',
   projectChoose: 'Choose project',
   projectNoneYet: 'No project yet',
@@ -1771,9 +1672,6 @@ export const en = {
   projectCleared: 'Project archive forgotten',
 
   // ---------- v1.13.0 Split flow: thinking section vs work timeline ----------
-  // v1.15.0（用户命令「补全时写简单的话，别再 Thought + 完成图标」）：
-  // 思考区完成态标题与运行态同一词（Thinking），完成摘要只留轮数 + 真实秒数；
-  // flowThoughtTitle 键随之退役。
   flowThoughtRounds: '{count} rounds',
   flowThoughtRoundsOne: '1 round',
 
@@ -1826,15 +1724,10 @@ export const en = {
 
   // ---------- Provider Center minimal redesign (pc*) ----------
   pcTitle: 'Providers',
-  // v1.48.5 — Intern AI 官方发现服务预设卡（用户命令：بی دقه عالیه）
   pcCustomPreset: 'Custom provider',
   pcCustomPresetHint: 'Any OpenAI-compatible endpoint',
   pcModelFieldLabel: 'Model ID (optional)',
   pcModelFieldHint: 'Pinned as the default chat model — empty = auto-discover',
-  // v1.48.7 — Add Provider 从根重设（用户命令 «صلح تصميم عيده من جذور رقي و صلح بي
-  // دقه مسارات»）：OpenRouter 成为第一路径（临时取代 Claude 预设 — 用户命令
-  // «رح نغير دعم gemo Claude لي هذه موقت لي تبع OpenRouter»），双步路径流，
-  // 认证风格自动识别并明示，所有路径下三个字段都可自由改。
   pcCatalogPreset: 'Catalog',
   pcCatalogPresetHint: '100+ known providers, prefilled',
   pcStepPaths: 'Choose a path',
@@ -1847,7 +1740,6 @@ export const en = {
   pcGetApiKey: 'Get API key',
   pcDeleteAsk: 'Delete this provider?',
   pcTestOk: 'Connection OK',
-  // v1.48.5 — 目录浏览器（老设计回归 · 整理版）
   pcCatalogTitle: 'More providers (100+)',
   pcCatalogSearch: 'Search providers…',
   pcCatalogAll: 'All',

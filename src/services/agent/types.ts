@@ -37,18 +37,15 @@ export const AGENT_PHASES: readonly AgentPhase[] = [
 /** 结束 / 失败原因。completed 只在 phase === 'done' 时有意义。 */
 export type AgentReason =
   | 'completed'
-  // 用户主动
   | 'user_cancelled' // Cancelled أُلغي التنفيذ
   | 'interrupted' // Interrupted انقطع التنفيذ
   | 'aborted' // Aborted تم إيقاف التنفيذ
-  // 环境 / 服务
   | 'timed_out' // Timed Out انتهت مهلة التنفيذ
   | 'provider_error' // Provider Error حدث خطأ في مزود النموذج
   | 'network_error' // Network Error حدث خطأ في الاتصال
   | 'context_limit' // Context Limit Reached تم بلوغ حد السياق
   | 'resource_exhausted' // Resource Exhausted نفاد الموارد
   | 'recovery_failed' // Recovery Failed فشلت الاستعادة
-  // v1.18.2：存储不可用（OPFS 拿不到根句柄）—— 与「文件缺失」分开的诚实归因
   | 'unavailable' // Storage Unavailable التخزين غير متاح
 
 export const AGENT_REASONS: readonly AgentReason[] = [
@@ -153,7 +150,6 @@ export const REASON_PRESENTATION: Record<AgentReason, AgentReasonPresentation> =
     tone: 'danger',
     icon: 'recovery',
   },
-  // v1.18.2：存储不可用（与文件缺失区分的诚实归因）
   unavailable: {
     en: 'Storage Unavailable',
     ar: 'التخزين غير متاح',
@@ -180,7 +176,6 @@ export const PHASE_PRESENTATION: Record<AgentPhase, PhasePresentation> = {
   blocked: { activeKey: 'agentPhaseBlocked', tone: 'danger' },
 }
 
-// ---------- Agent 步骤（写入回复 blocks，随会话持久化） ----------
 
 /** 内置工具（浏览器内 Agent 工具，见 services/agent/tools.ts；delegate_task 由 subagent.ts 执行）。
  *  v9.6.3 新增三个元工具（tool_search / tool_describe / tool_list_available）：
@@ -206,20 +201,17 @@ export type BuiltinToolName =
   | 'tool_search'
   | 'tool_describe'
   | 'tool_list_available'
-  // ---------- v9.7.0 文件系统与代码 ----------
   | 'edit_file'
   | 'delete_file'
   | 'move_file'
   | 'copy_file'
   | 'create_directory'
   | 'file_metadata'
-  // ---------- v1.16.0 压缩包检查（真实工作区条目的只读盘点） ----------
   | 'zip_inspect'
   | 'search_files'
   | 'apply_patch'
   | 'code_analysis'
   | 'run_tests'
-  // ---------- v9.7.0 图像 ----------
   | 'image_edit'
   | 'image_analyze'
   | 'image_upscale'
@@ -233,7 +225,6 @@ export type BuiltinToolName =
   | 'gif_optimize'
   | 'gif_preview'
   | 'gif_export'
-  // ---------- v9.7.0 智能体上下文与网络 ----------
   | 'memory_save'
   | 'memory_search'
   | 'compact_context'
@@ -243,12 +234,10 @@ export type BuiltinToolName =
   | 'preview_run'
   /** 项目文件语义检索（256 维哈希向量 + IDF + 余弦 —— 按意思找代码） */
   | 'semantic_search'
-  // ---------- v9.7.3 自我进化 ----------
   /** 沉淀可复用做法为技能（相似即差分更新，绝不并排重复） */
   | 'skill_save'
   /** 列出已沉淀的技能库（名字 / 描述 / 版本 / 使用次数） */
   | 'skill_list'
-  // ---------- v1.18.4 PHASE D：Remote Execution الحقيقي (Unified Execution Interface) ----------
   /** تنفيذ أمر Terminal حقيقي داخل Sandbox بعيد (يتطلب تهيئة Sandbox Provider) */
   | 'remote_terminal'
   /** تنفيذ Python حقيقي مع pip داخل Sandbox بعيد (Pyodide المحلي محفوظ) */
@@ -378,7 +367,6 @@ export type PluginAuthPart = {
   createdAt: number
 }
 
-// ---------- Agent 执行阶段（v9.5.1 Execution Stages 06–13，真实引擎事件驱动） ----------
 
 /** 执行阶段标识（v9.7.0 新增 planning / delegation / completion；01–05 属于既有阶段体系） */
 export type AgentStageId =

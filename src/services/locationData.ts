@@ -435,10 +435,12 @@ export const regionCodes: string[] =
     ' '
   )
 
+import type { Locale } from './settings.js'
+
 /**
  * 港澳台地区选项使用固定的中英文名称。
  */
-export const regionNameOverrides: Record<'zh-CN' | 'en-US', Record<string, string>> = {
+export const regionNameOverrides: Record<Locale, Record<string, string>> = {
   'zh-CN': {
     TW: '中国台湾',
     HK: '中国香港',
@@ -448,5 +450,15 @@ export const regionNameOverrides: Record<'zh-CN' | 'en-US', Record<string, strin
     TW: 'Taiwan, China',
     HK: 'Hong Kong, China',
     MO: 'Macao, China',
+  },
+  'ar': {
+    TW: 'تايوان، الصين',
+    HK: 'هونغ كونغ، الصين',
+    MO: 'ماكاو، الصين',
+  },
+  'ku': {
+    TW: 'Taywan, Çîn',
+    HK: 'Hong Kong, Çîn',
+    MO: 'Macao, Çîn',
   },
 }

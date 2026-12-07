@@ -33,11 +33,9 @@ export const validateToolResult = (
 ): ToolValidation => {
   const issues: string[] = []
 
-  // 0) 授权请求：不是执行结果，交给授权卡片流程，不算失败
   if (result.authRequest) {
     return { ok: true, issues }
   }
-  // 1) 执行器自报失败
   if (!result.ok) {
     return { ok: false, issues: [result.reason ? `tool failed: ${result.reason}` : 'tool reported failure'] }
   }
@@ -50,7 +48,6 @@ export const validateToolResult = (
       } else if (!result.fileBlock.content.trim()) {
         issues.push(`file "${result.fileBlock.name}" was written with empty content`)
       } else if (name && result.fileBlock.name && !name.includes(result.fileBlock.name) && !result.fileBlock.name.includes(name.split('/').pop() ?? '')) {
-        // 路径与落盘文件名完全对不上（防「写了个别的文件」）
         issues.push(`written file name "${result.fileBlock.name}" does not match requested path "${name}"`)
       }
       break
@@ -93,8 +90,6 @@ export const validateToolResult = (
       if (isEmptyOutput(result.output) && isEmptyOutput(result.summary)) {
         issues.push('execution produced no output (no stdout/stderr/result)')
       } else if (
-        // v1.1.0：错误标记只在「行首 traceback 结构 / 行首 Error 名」时判失败 ——
-        // 旧宽松子串匹配把「打印了一条 Uncaught ... 的演示输出」的正常运行也判失败。
         /^traceback \(most recent call last\)$/m.test(result.output) ||
         /^(?:\w*error|uncaught \w+):/im.test(result.output) ||
         /^exception in thread /m.test(result.output)
@@ -115,7 +110,6 @@ export const validateToolResult = (
     case 'gif_preview':
     case 'gif_export':
     case 'gif_extract_frames': {
-      // v9.7.0：图像/GIF 工具必须产出真实内联图片（imageBlocks），否则不算成功
       if (isEmptyOutput(result.output) && isEmptyOutput(result.summary)) {
         issues.push('the tool returned nothing')
       } else if (!result.imageBlocks || result.imageBlocks.length === 0) {
@@ -131,7 +125,6 @@ export const validateToolResult = (
       break
     }
     case 'list_project_files': {
-      // 空项目列表是合法结果，但提示模型这是空工作区
       break
     }
     default:

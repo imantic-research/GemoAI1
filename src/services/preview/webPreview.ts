@@ -59,15 +59,9 @@ export const isWebProject = (files: { name: string }[]): boolean =>
   hasHtmlEntry(files) &&
   files.filter((file) => /\.(html?|css|mjs|js)$/i.test(file.name)).length >= 2
 
-// ---------- 桥接脚本（注入 iframe 内部；与父窗口以 postMessage 通信） ----------
-// v1.23.0：桥文本单一真源 = bridgeSource.ts（srcdoc 与 Service-Worker 两个
-// 服务路径共用同一协议文本 —— 拼装方式不同，消息契约字节级一致）。
 
 import { assembleProjectRuntime } from './projectRuntime.js'
 
-// ---------- 项目组装（v1.23.0 根修：真实项目运行时） ----------
-// 组装单一真源 = projectRuntime.ts（全路径解析 + blob 资产 + import map 模块图 +
-// 缺失诊断）。此处保留兼容导出 —— 面板 / preview_run / E2E 全部同一引擎。
 
 export type AssembledProject = {
   doc: string
@@ -93,7 +87,6 @@ export const assembleProjectDocument = (
 
 export { releaseProjectBlobs } from './projectRuntime.js'
 
-// ---------- 截图渲染（父窗口侧：沙盒 opaque origin 会污染 canvas，同源父窗口不会） ----------
 
 /** SVG 字符串 → JPEG dataURL（父窗口里完成：data: URL 方式 —— Chrome 对 blob: SVG
  *  会污染 canvas，对自包含 data: SVG 不污染（dom-to-image 同款路线）；超长 SVG 如实报错） */
@@ -140,7 +133,6 @@ export const renderSvgToJpeg = (svg: string, width: number, height: number): Pro
     }
   })
 
-// ---------- 无头运行（preview_run 数据源） ----------
 
 type RunOptions = {
   entry?: string
@@ -180,7 +172,6 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
     }
   }
   const settleMs = options.settleMs ?? 2400
-  // v9.7.5：等 loaded（封顶 8s）+ 静默窗 + 桥内落定（字体/图片/双 rAF）后，墙钟相应放宽
   const timeoutMs = options.timeoutMs ?? 26_000
 
   return new Promise<PreviewRunResult>((resolve) => {
@@ -198,7 +189,6 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
     let hardTimer = 0 as unknown as ReturnType<typeof setTimeout>
     let finished = false
     let settleStarted = false
-    // v1.23.0：服务器模式发布的临时项目 id —— finish 时撤销（资源回收）
     let serverRunProjectId: string | null = null
 
     const clearTimers = () => {
@@ -258,7 +248,6 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
           finish()
           return
         }
-        // 截图迟迟不回就放弃（桥内含字体/图片/双 rAF 的完整落定流程，这里兜底放宽到 8s）
         snapTimer = setTimeout(() => {
           screenshotNote = screenshotNote ?? 'screenshot timed out'
           finish()
@@ -299,7 +288,6 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
           stats = rest
         }
         if (!settleStarted) {
-          // ready 已到：等 loaded（最多 8s），到了或超时都开静默窗
           if (loaded) {
             beginSettleWindow()
           } else {
@@ -307,13 +295,11 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
           }
         }
       } else if (data.type === 'loaded') {
-        // v9.7.5：window.load 全资源就绪 —— ready 已到则立即开静默窗
         loaded = true
         if (ready && !settleStarted) {
           beginSettleWindow()
         }
       } else if (data.type === 'screenshot-svg' && typeof data.svg === 'string') {
-        // v9.7.2：桥只发 SVG 字符串 —— 渲染在本窗口（同源）完成，绕开沙盒 canvas 污染
         void renderSvgToJpeg(data.svg, data.width ?? RUN_VIEWPORT_W, data.height ?? RUN_VIEWPORT_H).then(
           (rendered) => {
             if (rendered.dataUrl) {
@@ -335,16 +321,13 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
     }
     window.addEventListener('message', onMessage)
     options.signal?.addEventListener('abort', onAbort, { once: true })
-    // 墙钟：组装成功但 ready 迟迟不来（死循环 / 桥被拦）也要如实返回
     hardTimer = setTimeout(finish, timeoutMs)
-    // v1.23.0：挂载独立 async —— 服务器模式需要先发布（异步）再加载。
     const attachFrame = async () => {
       try {
         const created = document.createElement('iframe')
         created.setAttribute('sandbox', 'allow-scripts allow-modals')
         created.setAttribute('aria-hidden', 'true')
         created.style.cssText = `position:fixed;left:-99999px;top:0;width:${RUN_VIEWPORT_W}px;height:${RUN_VIEWPORT_H}px;border:0;visibility:hidden;pointer-events:none;`
-        // 真实服务器路径 —— 先发布再以 URL 加载；发布失败回落 srcdoc。
         if (options.serverSessionId) {
           try {
             const { publishPreviewProject, previewServerUrl } = await import('./previewServer.js')
@@ -368,12 +351,9 @@ export const runPreviewOnce = async (files: PreviewFile[], options: RunOptions =
       }
     }
     void attachFrame()
-    // v9.7.5：静默窗不再从「挂载即计时」开始 —— 由 beginSettleWindow 在
-    // ready + loaded（或封顶 8s）之后启动，截图永远发生在页面真正加载完之后。
   })
 }
 
-// ---------- 视觉分析（智能体「看到」自己构建的页面） ----------
 
 /**
  * 截图 → 视觉模型：描述页面真实渲染状态（空白 / 布局破碎 / 可见内容）。
@@ -395,7 +375,6 @@ export const analyzeScreenshot = async (
       context,
       {
         model,
-        // v1.42.0：420 → 3000（验收标准：正文生成类请求一律 ≥ 3000）
         max_tokens: 3000,
         temperature: 0.1,
         messages: [

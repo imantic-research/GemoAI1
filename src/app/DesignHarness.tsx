@@ -16,7 +16,6 @@ import { AgentTracePlan } from '../components/agent/trace/AgentTracePlan.js'
 import { ToolsPalette } from '../components/chatInput/Mentions.js'
 import { COMPOSER_TOOLS } from '../components/chatInput/Mentions.js'
 import { registerComposer } from '../components/chatInput/composerAnchor.js'
-// v1.57.0：预览面板（白色设计）—— 用 openArtifact 喂一份真实 HTML 演示文档
 import { ArtifactsPanel } from '../components/artifacts/ArtifactsPanel.js'
 import { openArtifact } from '../components/artifacts/artifactsPanelState.js'
 import type { PlanStepPart } from '../services/agent/types.js'
@@ -55,14 +54,11 @@ const runningPlan: PlanStepPart = {
 }
 
 const Harness = () => {
-  // 注册必须在命令面板首次渲染前完成 —— ref 回调在 commit 阶段同步执行，
-  // 早于 effects 与任何 portal 渲染（生产里 Composer 先于面板存在，天然满足）。
   const composerRefCb = (element: HTMLDivElement | null) => {
     registerComposer(element)
   }
   useEffect(() => {
     openPalette()
-    // v1.57.0：预览面板演示文档 —— 真实 ArtifactsPanel + 真实白色预览面设计
     openArtifact('demo/estate-hero.html', {
       kind: 'html',
       language: 'html',

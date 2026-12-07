@@ -39,7 +39,6 @@ const compare = (c: BenchmarkCase, value: number): { pass: boolean; deltaPct: nu
     const deltaPct = c.baseline === 0 ? 0 : ((value - c.baseline) / c.baseline) * 100
     return { pass: value >= c.baseline - c.tolerance, deltaPct }
   }
-  // زمن: أقل أفضل
   const deltaPct = c.baseline === 0 ? 0 : ((c.baseline - value) / c.baseline) * 100
   return { pass: value <= c.baseline + c.tolerance, deltaPct }
 }

@@ -1,7 +1,5 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-// v1.58.0：输入行的喇叭开关已迁居 Settings → General（SoundRow）——
-// Composer 右侧只留 语音输入 + 发送/停止（用户命令 «غير مكانها لي general»）。
 import { ArrowUpIcon, PlusIcon, X } from 'lucide-react'
 import {
   IconStopFill16,
@@ -9,7 +7,6 @@ import {
 import { useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store/index.js'
-// v1.22.0 Queued Sends：排队态订阅 + 取消
 import { discardQueuedSend, useQueuedSends } from '../../services/chat/store/sendQueue.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import {
@@ -23,7 +20,6 @@ import {
   type ComposerTool,
   type ComposerToolId,
 } from './Mentions.js'
-// v1.45.0 Text Chips：mention / url / email 一套分词 —— 镜像层零位移着色
 import { chipColorOf, parseTextChips, type TextChipSegment } from '../../utils/textChips.js'
 import {
   addDraftFiles,
@@ -39,23 +35,10 @@ import {
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { ModeSelector } from './ModeSelector.js'
-// v1.57.0：命令面板（Ctrl/⌘+K）贴齐发送框 —— 挂载时登记真实 Composer 元素
 import { registerComposer } from './composerAnchor.js'
-// v1.48.0：Tool approvals 迁居发送框内 —— + 旁的模式彩色盾形图标（原下方整行已拆）
-// v1.48.0：录音界面重设计（ChatGPT/Grok 同感）—— 录音/转写态接管输入区
 import { ensureApiKey } from '../settings/settingsDialogState.js'
-// v1.40.0 Auth Gate：Gemo Cloud 默认通道以 Firebase token 鉴权 —— 发送 / 语音转写
-// 等即时消耗通道的动作必须已登录（未登录 → 打开登录窗并返回 false）。
-// v1.57.3：闸门收窄为「仅 Gemo Cloud 通道需要登录」（cloudChannelActive）——
-// BYOK 服务商自带 Key，登出即可用；旧的无条件闸门让自定义通道的未登录
-// 用户按发送只会被打开登录窗（发送按钮看似失灵）。
 import { ensureSignedIn } from '../../services/auth/store.js'
 import { cloudChannelActive } from '../../services/providers/store.js'
-// v1.42.0（用户命令）：发送框内的 ModelSelector 已拆除 —— 会话头部右上角的
-// ModelSelectorTop 是唯一的模型选择器（Welcome 新对话页右上角也挂同一枚）。
-// components/settings/ModelSelector.tsx 保留在代码库中备用，仅不再挂载。
-// v1.22.3：模式选择器已迁居侧栏顶部（mبدل الوضع المحذوف في v1.53.0，ChatGPT 同款）——
-// 用户命令「زيله من صندوق ارسال غير مكانه」：发送框不再承载模式入口。
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, MAX_ZIP_SIZE_MB, useUploads } from '../../services/attachments.js'
@@ -63,10 +46,8 @@ import { THREE_D_TEMPLATES } from '../../services/chat/threeD.js'
 import { isZipName, probeZipSignature } from '../../services/agent/workspaceImport.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
-// v1.22.3：模式提示音随模式入口一起迁往侧栏（mبدل الوضع المحذوف في v1.53.0）
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
-// v1.48.0：Tool approvals（发送框内彩色盾形图标）+ 录音接管层（ChatGPT/Grok 同感）
 import { ApprovalSelector } from './ApprovalSelector.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
 import { useTranslate } from '../../i18n/index.js'
@@ -76,7 +57,6 @@ import styles from './ChatInput.module.css'
  *  v9.6.4：Composer 内不再有实时状态条（头像 / 专家名 / Ready / Completed）——
  *  执行状态由消息流内的 Agent 时间线如实呈现，输入区保持纯净。 */
 export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
-  // 切换目标时释放录音、转写和 DOM 状态；文字与附件由草稿服务保留。
   return <Input key={sessionId === null ? 'new' : `session:${sessionId}`} sessionId={sessionId} />
 })
 
@@ -91,11 +71,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
-  // v1.0.2：按钮状态的真实源是会话记录（agent = session.mode）——
-  // 旧实现只读内存草稿，刷新页面后「会话明明锁着 agent 按钮却熄灭」错位。新对话（null）
-  // 没有会话记录，读草稿；首条消息发送时移植到新会话。
-  // 会话摘要列表常驻内存（含 mode），读取它可避免详情缓存异步加载期的按钮闪灭。
-  // v1.22.2：模式选择器沿用同一真实源 —— Work = agent 引擎（同管线，展示名换了）。
   const sessionMode = useChatStore((state) => {
     if (sessionId === null) {
       return null
@@ -106,16 +81,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const agentPressed = sessionId === null ? draft.agent : sessionMode === 'agent'
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
-  // v1.22.2：引擎由模式选择器决定（Chat / Work —— Work = 原 Agent 引擎，同名换装）；
-  // 手动能力 = @ 工具面板四件套（Image / GIF / Deep Research / Plugins）。
-  // Browser / Agent 属于引擎内部能力，不进面板 —— 由 Work 模式按需自动调用。
-  // 插件开关控制语音输入等功能
   useIntegrations((state) => state.plugins)
   const voiceEnabled = isPluginEnabled('plugin-voice-input')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
-  // v1.22.1：+ 按钮的 Tools Popover（Cloud Blur Reveal）—— 退场 170ms 播完再卸载
   const plusButtonRef = useRef<HTMLButtonElement>(null)
   const [plusOpen, setPlusOpen] = useState(false)
   const [plusPhase, setPlusPhase] = useState<'closed' | 'open' | 'closing'>('closed')
@@ -128,11 +98,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const timer = setTimeout(() => setPlusPhase('closed'), 180)
     return () => clearTimeout(timer)
   }, [plusOpen])
-  // ---- @ 指令（v9.2 Inline Mentions）----
   const mirrorRef = useRef<HTMLDivElement>(null)
   const caretMarkerRef = useRef<HTMLSpanElement>(null)
   const composerRef = useRef<HTMLDivElement>(null)
-  // v1.57.0：命令面板锚点登记（Ctrl/⌘+K 贴齐发送框；卸载注销，无 Composer 界面回退居中）
   useEffect(() => {
     registerComposer(composerRef.current)
     return () => registerComposer(null)
@@ -141,11 +109,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const [palettePos, setPalettePos] = useState<{ bottom: number; left: number; width?: number } | null>(
     null
   )
-  // v1.41.0：pluginOpen / PluginToolsPopover 已随 Apps & Plugins 系统移除
-  // IME 组合期（中文等）：textarea 恢复实色并隐藏着色层，避免同位置双重绘制
   const [composing, setComposing] = useState(false)
-  // v9.6.4 修复：Esc / 点击外部关闭改用 state —— ref 变更不触发重渲染，
-  // 旧实现按 Esc 后面板悬而不落（同一查询不再弹；查询变了自动恢复）
   const [mentionDismissed, setMentionDismissed] = useState<string | null>(null)
   const mentionState = readMentionState(text, caret)
   const mentionTools = useMemo(
@@ -153,7 +117,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [mentionState?.query, mentionState?.start, text]
   )
-  // 用户按 Esc 关闭后，同一查询不再弹；查询变了（继续输入）自动恢复
   const paletteVisible =
     mentionState !== null &&
     mentionTools.length > 0 &&
@@ -161,8 +124,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     !importingHistory
   const [mentionIndex, setMentionIndex] = useMentionIndex(mentionTools.length)
 
-  // v9.6.4 退场动画：关闭时面板保持挂载 170ms 播完云雾反向再卸载；
-  // 期间沿用最后一次的位置与工具列表（选中工具会立即改写文本，不能跟着变空）
   const [palettePhase, setPalettePhase] = useState<'closed' | 'open' | 'closing'>('closed')
   const lastPalettePos = useRef<{ bottom: number; left: number; width?: number } | null>(null)
   const lastPaletteTools = useRef<ComposerTool[]>([])
@@ -182,9 +143,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     return () => clearTimeout(timer)
   }, [paletteVisible])
 
-  // 面板定位：光标标记点（镜像层内零宽 span）→ 视口坐标。
-  // v9.6.4：面板紧贴输入框上缘（gap 仅 6px，同圆角语言），
-  // 左侧对齐光标（面板宽 320px，不越视口）—— 视觉上是输入框的延伸，不是孤立浮层。
   useLayoutEffect(() => {
     const marker = caretMarkerRef.current
     const mirror = mirrorRef.current
@@ -192,11 +150,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       setPalettePos(null)
       return
     }
-    // v1.55.0（用户规格 «صندوق نفس مقاس صندوق ارسال» · إصلاح فتح @ بدقة）：
-    // 面板 = 输入框本体的延伸：同宽、同左缘、紧贴其上缘 8px。旧实现用固定的
-    // 320px 宽度 + `Math.max(..., 260)` 的底距下限 —— 输入框靠近视口底部时面板
-    // 被强行推到 260px 之外（悬空/压住正文），窄屏上又溢出右缘。现在全部以
-    // composerRef 的真实盒子为准，并被夹在视口内。
     const box = composerRef.current?.getBoundingClientRect()
     const width = Math.round(box?.width ?? 320)
     const left = Math.max(
@@ -250,10 +203,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
       return
     }
-    // v1.14.0（用户命令根治：发 ZIP 智能体必须在自己的环境里打开它）：
-    // ZIP 是一等附件 —— 一包一张卡，不再在输入框里拆成扁平文件卡（旧实现
-    // split('/').pop() 丢光目录结构、50 张卡上限、真实项目必失败）。
-    // 发送时整包解进会话工作区（保留目录树），agent 工具直接按真实路径读取。
     const addAll = (list: File[]) => {
       if (list.length === 0) {
         return
@@ -266,11 +215,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const zips = files.filter((file) => isZipName(file.name))
     addAll(files)
     for (const zip of zips) {
-      // 超限的 ZIP：addAll 的整批校验已经拒绝并说明了原因 —— 探测/排队 toast 不能再唱反调
       if (zip.size > MAX_ZIP_SIZE_MB * 1024 * 1024) {
         continue
       }
-      // 附件探测：PK 签名缺失 = 损坏 / 加密 —— 现在就如实说，不等发送时才失败
       void probeZipSignature(zip).then((looksFine) => {
         if (!looksFine) {
           showToast({ key: 'zipCorrupt', params: { name: zip.name } })
@@ -311,7 +258,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     })
   })
 
-  // 欢迎页导入后会话 ID 不变，不能依赖卸载取消语音；订阅开始事件也覆盖快速完成的导入。
   const cancelVoice = voice.cancel
   useEffect(
     () =>
@@ -323,32 +269,21 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     [cancelVoice]
   )
 
-  // 移动端录音时用频谱替代输入框内容
   const recording = voice.status === 'recording'
-  // v1.48.0：录音 / 转写态 —— VoiceRecorder 接管输入区（ChatGPT/Grok 同款）
   const voiceActive = voice.status !== 'idle'
 
-  // v1.48.0：录音开始时收起 + 弹层 —— 录音层接管后它们不应悬空
   useEffect(() => {
     if (voiceActive) {
       setPlusOpen(false)
     }
   }, [voiceActive])
 
-  // v9.3 动态高度状态：聚焦即完整、失焦即紧凑（streaming 收缩在 className 里处理）
   const [composerFocused, setComposerFocused] = useState(false)
 
-  // v1.22.0 Queued Sends：流式运行中不再禁用发送 —— Enter / 发送键把消息排队
-  // （回合并入自动发出，竞品共识行为）。旧实现按钮禁用 + Enter 静默无效，
-  // 用户以为已发出实际什么都没发生。
   const canSend = !importingHistory && voice.status === 'idle' && draftReady
   const queuedThisSession = useQueuedSends((state) => (sessionId !== null && Object.hasOwn(state.items, sessionId)) || false)
 
   const send = () => {
-    // v1.40.0 Auth Gate（「消息发不出去」根因修复）：Gemo Cloud 的 apiKey 就是
-    // Firebase ID token —— 未登录时恒为空，请求注定失败且界面毫无反馈。
-    // 未登录 → 打开登录窗 + 明确报错，绝不静默吞掉；输入 / 草稿 / 附件不受影响。
-    // v1.57.3：仅 Gemo Cloud 通道需要登录（BYOK 通道登出即可用）。
     if (cloudChannelActive() && !ensureSignedIn()) {
       showToast({ key: 'authNeedToSignIn', type: 'error' })
       return
@@ -360,7 +295,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     ) {
       return
     }
-    // 文本与上传完成态由提交动作读取最新快照，不使用上一次渲染的草稿。
     if (!ensureApiKey() || !sendMessage(sessionId)) {
       return
     }
@@ -372,8 +306,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     }
   }
 
-  // v1.45.0 Text Chips：镜像层分段渲染 —— mention / url / email 各自品牌色；
-  // 零内边距（.linkToken 无 padding）→ 与 textarea 原生文字逐字符对齐，光标不漂移。
   const renderChipSegments = (source: string, prefix: string) =>
     parseTextChips(source).map((segment: TextChipSegment, index: number) =>
       segment.kind === 'text' ? (
@@ -475,7 +407,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           onBlur={() => setComposerFocused(false)}
           placeholder={t('chatInputPlaceholderUnified')}
           rows={2}
-          // 移动端不自动聚焦，避免一打开就弹出键盘
           autoFocus={!isMobile}
           disabled={importingHistory}
           value={text}
@@ -485,20 +416,17 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           onMouseDown={(event) => {
-            // 首次点击时手动聚焦，避免 Safari 把整个页面滚到输入框位置。
             if (isMobile && event.button === 0 && document.activeElement !== event.currentTarget) {
               event.preventDefault()
               event.currentTarget.focus({ preventScroll: true })
             }
           }}
           onScroll={(event) => {
-            // 镜像层（着色层）与 textarea 同步滚动
             if (mirrorRef.current) {
               mirrorRef.current.scrollTop = event.currentTarget.scrollTop
             }
           }}
           onKeyDown={(event) => {
-            // @ 工具面板导航（v9.6.4）：↑↓ 换行 · Enter/Tab 选中 · Esc 关闭 —— 抢在发送之前
             if (paletteVisible) {
               if (event.key === 'ArrowDown') {
                 event.preventDefault()
@@ -528,9 +456,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
                 return
               }
             }
-            // IME 可靠性（v1.40.0）：isComposing 之外再加 keyCode 229（Process）兜底 ——
-            // 个别引擎在合成期上报的 keydown 可能带 isComposing=false；真实回车恒为 13，
-            // 不会误伤。合成中的回车绝不发送。
             if (
               event.key === 'Enter' &&
               !event.shiftKey &&
@@ -663,14 +588,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               disabled={!voice.available}
               seconds={voice.seconds}
               onClick={() => {
-                // 录音 / 转写中的点击 = 取消 —— 不受闸门限制（必须永远能停下来）
                 if (voice.status !== 'idle') {
                   void voice.toggle()
                   return
                 }
-                // v1.40.0 Auth Gate：转写请求与发送共用同一通道（Gemo Cloud 需要
-                // Firebase token）—— 未登录不开录音：打开登录窗 + 明确提示。
-                // v1.57.3：仅 Gemo Cloud 通道需要登录（BYOK 通道登出即可用）。
                 if (cloudChannelActive() && !ensureSignedIn()) {
                   showToast({ key: 'authNeedToSignIn', type: 'error' })
                   return

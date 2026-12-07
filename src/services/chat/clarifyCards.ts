@@ -110,8 +110,6 @@ export const convertProseQuestionsToCard = (text: string): string | null => {
     return null
   }
   const questions = found.questions.slice(0, 6)
-  // question إلزامي في عقد البطاقة — المقدمة هي العنوان الطبيعي؛ بلا مقدمة
-  // يتصدّر السؤال الأول البطاقة (الاستمارة تعرض كل الأسئلة كمدخلات مرقّمة).
   const intro = cleanIntro(found.intro)
   const spec = {
     kind: 'clarify',

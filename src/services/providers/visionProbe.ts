@@ -22,7 +22,6 @@ import type { DiscoveredModel, ProviderContext } from './types.js'
  * supported 7 天 / unsupported 24 小时（便宜可重试）/ inconclusive 不缓存。
  */
 
-// ---------- 探测图（64×64 白底红圆 PNG · 285 字节 —— 真实有效图片，构建时生成） ----------
 
 const PROBE_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAA5ElEQVR42u2ZSQ7EIAwEQ4v/f5m5z6Jh8QKifE3S3QWOROLSWntOLj2HFwAAAAAAAAAAkFnVRbWUn5esj141KPfnPUYkNS7610eWMWpCdFMMZaa30FF++jU1bZF+QVO7pJ9V1kbpp/S1V/' +
@@ -31,7 +30,6 @@ const PROBE_PNG_BASE64 =
 /** 探测提示词：中英并列 + 限长（即使真的看到图，也只花几个 token） */
 const PROBE_TEXT = 'Describe this image in 3 words.'
 
-// ---------- 结果分类（纯函数，Node 可测） ----------
 
 export type VisionProbeVerdict = 'supported' | 'unsupported' | 'inconclusive'
 
@@ -71,7 +69,6 @@ export const classifyVisionProbeOutcome = (
   return 'inconclusive'
 }
 
-// ---------- 回执存储（浏览器 localStorage；Node/SSR 安全降级为内存） ----------
 
 type VisionProbeReceipt = { verdict: VisionProbeVerdict; ts: number }
 
@@ -130,7 +127,6 @@ const recordVisionVerdict = (providerId: string, modelId: string, verdict: Visio
   writeStore(store)
 }
 
-// ---------- 探测执行（真实 IO） ----------
 
 const inFlight = new Map<string, Promise<VisionProbeVerdict>>()
 
@@ -163,7 +159,6 @@ const runVisionProbe = async (provider: ProviderContext, modelId: string): Promi
     recordVisionVerdict(provider.id, modelId, verdict)
     return verdict
   } catch {
-    // 网络层失败（fetch throw）：与视觉无关 —— inconclusive，不缓存
     return 'inconclusive'
   }
 }

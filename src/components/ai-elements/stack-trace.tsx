@@ -59,7 +59,6 @@ export function StackTrace({
   const frames = lines.filter(Boolean).map(parseFrame)
   const appFrames = frames.filter((frame) => !frame.internal)
   const internalFrames = frames.filter((frame) => frame.internal)
-  // دوماً مُدار داخلياً (نمط رسمي متوافق: open يتجاوز، وإلا حالة داخلية)
   const [internalOpen, setInternalOpen] = useState(defaultOpen ?? false)
   const isOpen = open ?? internalOpen
   return (

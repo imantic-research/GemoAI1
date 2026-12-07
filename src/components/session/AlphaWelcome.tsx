@@ -26,7 +26,6 @@ const markSeen = () => {
   try {
     localStorage.setItem(STORAGE_KEY, 'seen')
   } catch {
-    // 存储不可用时仅在本次会话内生效
   }
 }
 

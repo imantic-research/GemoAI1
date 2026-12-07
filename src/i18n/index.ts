@@ -17,8 +17,6 @@ export const isTranslationKey = (key: unknown): key is TranslationKey =>
 const createTranslate =
   (messages: Record<TranslationKey, string>) =>
   (key: TranslationKey, params?: TranslationParams): string => {
-    // 防御式回退：历史 localStorage 数据（如旧版通知）可能引用已删除的 key，
-    // 直接返回 key 本身而不是抛错，避免整页白屏。
     const template = messages[key]
     if (typeof template !== 'string') {
       return String(key)
@@ -32,6 +30,9 @@ const createTranslate =
 const translators = {
   'zh-CN': createTranslate(zh),
   'en-US': createTranslate(en),
+  // New locales fall back to English until translated
+  'ar': createTranslate(en),
+  'ku': createTranslate(en),
 }
 
 /** 组件订阅语言变化；普通函数在调用时读取当前语言。 */

@@ -67,18 +67,15 @@ export type ToolKey =
   /** v9.7.1：delegate_task 的官方别名（同一执行路径；策略与 delegate_task 联动显示） */
   | 'agent_delegate'
   | 'deep_research'
-  // v9.6.3 Tool Discovery 元工具（无独立开关 —— 随任一工具可用而可用，策略只读）
   | 'tool_search'
   | 'tool_describe'
   | 'tool_list_available'
-  // ---------- v9.7.0 Tools Expansion（26 个新工具，逐工具策略） ----------
   | 'edit_file'
   | 'delete_file'
   | 'move_file'
   | 'copy_file'
   | 'create_directory'
   | 'file_metadata'
-  // ---------- v1.16.0 ZIP 检查（只读盘点） ----------
   | 'zip_inspect'
   | 'search_files'
   | 'apply_patch'
@@ -103,18 +100,12 @@ export type ToolKey =
   // ---------- v9.7.2 ----------
   | 'preview_run'
   | 'semantic_search'
-  // ---------- v9.7.3 自我进化 ----------
   | 'skill_save'
   | 'skill_list'
-  // ---------- v1.18.4 PHASE D：Remote Execution ----------
   | 'remote_terminal'
   | 'remote_python'
   | 'remote_node'
   | 'git_command'
-  // v1.49.0（用户命令 «توحدي مسار صلاحيات» P0 根修）：remote_execute 是 tools.ts
-  // 声明的真实外部执行工具，却从未进入 ToolKey 联合 —— getToolPolicy 对它返回
-  // fail-open allow（unknown key），Standard 模式下静默执行外部命令。现在入册，
-  // 策略面与审批面第一次覆盖它。
   | 'remote_execute'
   // ---------- v1.19.0 Project Intelligence & Real Dev Loop ----------
   | 'project_analyze'
@@ -300,8 +291,6 @@ const builtinPlugins = (): Plugin[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // v1.0.7：plugin-timeline（问题导航圆点）随 SessionTimeline 组件一并移除 ——
-  // 组件自 v9.7.5 起不再渲染，开关成了空操作（用户反馈的「散射项」）。
 ]
 
 /** 内置工具：DeepSeek 服务端工具 + Agent 浏览器工具 + Deep Research。
@@ -417,16 +406,12 @@ const builtinTools = (): ToolEntry[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // ---------- v9.7.0 Tools Expansion：26 个新工具的逐工具权限（策略与 toolRegistry.ts 同源） ----------
   {
     id: 'tool-edit-file',
     key: 'edit_file',
     labelKey: 'integrationToolEditFile',
     descriptionKey: 'integrationToolEditFileDescription',
     enabled: true,
-    // v1.0.1：与 write_file/move/copy/create 同级 —— 编辑与写入同一风险等级（都在工作区内），
-    // 而 FILE DELIVERY 契约明确要求修改既有文件必须走 edit_file/apply_patch。
-    // 旧默认 ask 会让 Agent 中途卡审批（实测：创建成功、编辑被拒、任务残缺）。
     permission: 'allow',
     builtIn: true,
     createdAt: 0,
@@ -437,8 +422,6 @@ const builtinTools = (): ToolEntry[] => [
     labelKey: 'integrationToolDeleteFile',
     descriptionKey: 'integrationToolDeleteFileDescription',
     enabled: true,
-    // v1.25.0: عاد إلى ask — الحذف غير قابل للاسترجاع، ولا يتجاوز قيود أمانه
-    // أي وضع (فوقه أرضية صلبة في permissions.ts تبقي الموافقة حتى في Full).
     permission: 'ask',
     builtIn: true,
     createdAt: 0,
@@ -509,7 +492,6 @@ const builtinTools = (): ToolEntry[] => [
     labelKey: 'integrationToolApplyPatch',
     descriptionKey: 'integrationToolApplyPatchDescription',
     enabled: true,
-    // v1.0.1：与 edit_file 同步 —— 同为「最小 diff 修改既有文件」的正道工具，默认放行
     permission: 'allow',
     builtIn: true,
     createdAt: 0,
@@ -714,7 +696,6 @@ const builtinTools = (): ToolEntry[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // v9.7.3 自我进化：技能库工具（策略随 Integration Center；skill_save 受 Skill Evolution 双重控制）
   {
     id: 'tool-skill-save',
     key: 'skill_save',
@@ -735,7 +716,6 @@ const builtinTools = (): ToolEntry[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // ---------- v1.18.4 PHASE D：Remote Execution（سياسة ask — عمليات حقيقية تحتاج موافقة في الوضع القياسي) ----------
   {
     id: 'tool-remote-terminal',
     key: 'remote_terminal',
@@ -776,12 +756,6 @@ const builtinTools = (): ToolEntry[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // ---------- v1.49.0（用户命令 «توحدي مسار صلاحيات» P0 根修）：9 个「孤儿工具」入册 ----------
-  // 这些工具在 ToolKey 里存在、也真实声明给模型，但 builtinTools() 从未建条目 →
-  // getToolPolicy(unknown) = fail-open allow：process_kill（破坏性）与 start_app /
-  // browser_verify 等在 Standard 模式静默执行，且 Settings → Tools 里根本没有
-  // 开关。现在逐一入册（mergeBuiltin 会把新条目注入既有存储状态）：
-  // 只读分析类 = allow；真实进程 / 外部执行 = ask（与 remote_* 同风险档）。
   {
     id: 'tool-project-analyze',
     key: 'project_analyze',
@@ -876,7 +850,6 @@ const builtinTools = (): ToolEntry[] => [
 
 /** 内置技能：社区热门能力包（awesome-chatgpt-prompts / Anthropic Skills 精选），按分类分组，可停用与修改 */
 const builtinSkills = (): Skill[] => [
-  // ---------- 开发 ----------
   {
     id: 'skill-code-review',
     name: 'Code reviewer',
@@ -937,7 +910,6 @@ const builtinSkills = (): Skill[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // ---------- 写作 ----------
   {
     id: 'skill-translator',
     name: 'Translator',
@@ -978,7 +950,6 @@ const builtinSkills = (): Skill[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // ---------- 分析 ----------
   {
     id: 'skill-data-analyst',
     name: 'Data analyst',
@@ -1019,7 +990,6 @@ const builtinSkills = (): Skill[] => [
     builtIn: true,
     createdAt: 0,
   },
-  // ---------- 学习 ----------
   {
     id: 'skill-socratic-tutor',
     name: 'Socratic tutor',
@@ -1088,11 +1058,6 @@ const mergeBuiltin = <T extends { id: string; builtIn: boolean }>(
     if (!local) {
       return preset
     }
-    // v1.1.0 白名单合并：旧实现整对象展开 local —— 损坏/陈旧的本地记录可覆盖
-    // labelKey/descriptionKey/key 等元数据（UI 显示裸 i18n key、权限开关脱离
-    // 它声称控制的工具）。只接受用户可改的字段（enabled / permission / 名称类）。
-    // v1.1.0 修复：补上 prompt —— updateSkill({ name, prompt, enabled }) 是导出 API，
-    // 内存态持久化含 prompt；白名单漏掉它导致内置技能被编辑后重载即回退出厂提示词。
     const overrides: Record<string, unknown> = {}
     for (const field of ['enabled', 'permission', 'labelKey', 'descriptionKey', 'name', 'prompt'] as const) {
       if (local && field in (local as Record<string, unknown>)) {
@@ -1141,7 +1106,6 @@ const migrateToolPolicies = (tools: ToolEntry[]): { tools: ToolEntry[]; migrated
       try {
         localStorage.setItem(POLICY_MIGRATION_KEY, '1')
       } catch {
-        // 存储不可用时本次会话内存生效即可
       }
       return { tools: next, migrated: true }
     }
@@ -1172,10 +1136,6 @@ export const useIntegrations = create<IntegrationsState>(() => ({
         (item) =>
           typeof item?.app === 'string' &&
           typeof item.token === 'string' &&
-          // v1.1.0 修复：OAuth 服务器连接（saveServerConnection）的令牌就是空串 ——
-          // 「令牌只在本地插件服务器」，授权状态登记在 via:'server'。旧条件把
-          // token.length > 0 当硬门槛：刷新页面后所有 OAuth 已授权应用被静默丢弃，
-          // 用户每次刷新都要重新授权。与 pluginTools.ts / Mentions 的同一判定口径。
           (item.token.length > 0 || item.via === 'server')
       ) as AppConnection[])
     : [],
@@ -1196,11 +1156,9 @@ const writeStored = (state: IntegrationsState) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
-// v9.7.5：迁移结果立即落盘（避免只写标记不写状态，下次加载又回退到旧默认）
 if (policyMigration.migrated) {
   persist()
 }
@@ -1340,7 +1298,6 @@ export const removeMcpServer = (id: string) => {
 
 export const toggleMcpServer = (id: string, enabled: boolean) => updateMcpServer(id, { enabled })
 
-// ---------- 插件 ----------
 
 export const togglePlugin = (id: string, enabled: boolean) => {
   setState((state) => ({
@@ -1349,7 +1306,6 @@ export const togglePlugin = (id: string, enabled: boolean) => {
   persist()
 }
 
-// ---------- 技能 ----------
 
 export const addSkill = (input: { name: string; prompt: string }) => {
   const skill: Skill = {
@@ -1393,7 +1349,6 @@ export const toggleSkill = (id: string, enabled: boolean) => {
   persist()
 }
 
-// ---------- 工具 ----------
 
 export const setToolConfig = (
   key: ToolEntry['key'],
@@ -1405,7 +1360,6 @@ export const setToolConfig = (
   persist()
 }
 
-// ---------- 连接 ----------
 
 /** MCP 服务器对应的连接记录（登记 / 测试状态） */
 export const upsertConnection = (
@@ -1430,7 +1384,6 @@ export const removeConnection = (id: string) => {
   persist()
 }
 
-// ---------- 应用连接（Gmail / Drive / GitHub…） ----------
 
 /** 保存应用令牌（仅本机），可立即测试 */
 export const saveAppConnection = (app: ConnectionApp, token: string): AppConnection => {
@@ -1490,8 +1443,6 @@ export const testAppConnection = async (
   if (!entry) {
     return { ok: false, account: null, detail: 'not connected' }
   }
-  // OAuth 连接：令牌在本地插件服务器 —— 浏览器里没有令牌可测，
-  // 如实返回授权状态（测试 = 确认服务器金库里有该应用）
   if (entry.via === 'server') {
     return { ok: true, account: entry.account, detail: 'oauth (local server vault)' }
   }
@@ -1520,7 +1471,6 @@ export const removeAppConnection = (app: ConnectionApp) => {
   persist()
 }
 
-// ---------- 插件工具启停（会话侧） ----------
 
 /** 启用 / 停用某个已连接应用的会话工具（断开连接时同步清理） */
 export const setPluginAppDisabled = (app: ConnectionApp, disabled: boolean) => {

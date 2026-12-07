@@ -30,14 +30,9 @@ import {
   verifyProvider,
 } from '../../services/providers/store.js'
 import { isChatCapableModel } from '../../services/providers/modelModality.js'
-// v1.50.0：Image Model 区块（诚实告知里的路径第一次真正可操作）
 import { isImageModel } from '../../services/api/imageGen.js'
 import { resolveImageGen, testImageGeneration } from '../../services/providers/store.js'
 import type { SelectOption } from '../base/Select.js'
-// v1.48.5（用户命令 «وين راحت دعم provider و تصميم قديم تبع Add provider رجعه و كمان نضامه»）：
-// 旧目录浏览器回归 —— 100+ 真实服务商目录（v1.42 曾被精简掉）以整齐的搜索 + 分类
-// 网格回来；同时 Intern AI 官方发现服务（discovery-api.intern-ai.org.cn/v1）成为
-// 一等预设卡（用户命令 «في Add provider ادعم discovery-api بي دقه عاليه»）。
 import { PROVIDER_CATALOG, catalogModel, type ProviderCatalogEntry } from '../../services/providers/catalog.js'
 import type { Provider } from '../../services/providers/types.js'
 import { notifyTestResult } from '../../services/notifications/store.js'
@@ -84,9 +79,6 @@ const friendlyTestError = (
     case 'serverBusy':
       return { key: 'completionServerBusyToast' }
     case 'network':
-      // v1.48.6（«Network Error. Please check your network status» 根修的另一半）：
-      // 浏览器折叠一切 CORS 拦截为 TypeError——实测 api.anthropic.com 预检 403。
-      // 命中 CORS 信号时不再谎报「网络异常」，改说跨域真相与可执行的动作。
       if (error instanceof ApiError && /CORS|cross-origin/i.test(error.message)) {
         return { key: 'providerTestCorsBlocked' }
       }
@@ -277,9 +269,6 @@ const ProviderRow = ({
           </span>
         )}
         {provider.builtIn ? (
-          // v1.47.0（用户命令 «فقط ضهر انه Claude Gemo IA — ما تضهر تبع يغير فيه»）：
-          // 内置通道行极简化 —— 只有激活开关 + 名称 + 受管提示；
-          // 测试/编辑/删除属于「添加服务商」加入的自定义通道。
           <span className={styles.builtinNote}>{t('providerBuiltInManaged')}</span>
         ) : confirming ? (
           <>
@@ -458,7 +447,6 @@ const DefaultModelSection = () => {
   if (!provider) {
     return null
   }
-  // 默认模型下拉只列可对话模型（ASR/TTS/embedding 家族绝不进入）；回退取第一个可对话模型
   const modelOptions = provider.models
     .filter((model) => isChatCapableModel(model))
     .map((model) => ({
@@ -547,23 +535,17 @@ const ProviderEditDialog = ({
       ? (provider.apiKey ?? '')
       : ''
   )
-  // v1.49.0：Custom 路径的可选 Model ID —— 手动钉一个默认对话模型
-  //（不依赖 /models 发现；留空则走刷新发现，行为与旧版一致）
   const [manualModel, setManualModel] = useState('')
   const [error, setError] = useState<string | null>(null)
-  // v1.48.5 — 目录浏览器状态：搜索词 + 分类过滤（老设计回归的整理版）
   const [catalogQuery, setCatalogQuery] = useState('')
   const [catalogCategory, setCatalogCategory] = useState<'all' | 'labs' | 'aggregator' | 'cloud' | 'regional' | 'local'>('all')
-  // v1.49.0：目录路径已选条目（保存时携带它的模型快照 + keyUrl 链接）
   const [pickedEntry, setPickedEntry] = useState<ProviderCatalogEntry | null>(null)
 
   const applyPreset = (id: PresetId) => {
     setPreset(id)
     setError(null)
     if (id === 'custom') {
-      // 保持已输入内容（路径切换永不丢字段）；新路径空表单自然为空
     }
-    // 'catalog'：先看列表，点条目再预填
   }
 
   /** 目录条目点击 → 精确填充表单（名称 + 端点 + keyUrl + 模型快照随保存写入） */
@@ -580,7 +562,6 @@ const ProviderEditDialog = ({
       setError(t('providerErrorName'))
       return
     }
-    // 未改动的 Base URL 不再校验（内置服务商的相对地址如 /v1 天然过不了 http 校验）
     const unchangedUrl = provider !== null && normalized === normalizeBaseUrl(provider.baseUrl)
     if (!unchangedUrl && !/^https?:\/\/.+\..+/.test(normalized)) {
       setError(t('providerErrorUrl'))
@@ -588,11 +569,8 @@ const ProviderEditDialog = ({
     }
     const key = apiKey.trim() || null
     if (edit.mode === 'add') {
-      // 模型快照来源：目录路径用所选条目（精确）；其它情况按端点匹配目录兜底 ——
-      // 无 Key 也能看到模型列表，保存 Key 后「刷新模型」用 /models 实时替换。
       const catalogEntry =
         pickedEntry ?? PROVIDER_CATALOG.find((item) => item.baseUrl === normalized) ?? null
-      // v1.49.0：Custom 路径手钉的 Model ID → 单条快照（defaultModel 即它）
       const manual = manualModel.trim()
       const created = addProvider({
         name,
@@ -620,7 +598,6 @@ const ProviderEditDialog = ({
     onClose()
   }
 
-  // 目录过滤：搜索词匹配名称 / 端点 host；分类过滤；占位符条目（含 {…}）放最后
   const query = catalogQuery.trim().toLowerCase()
   const catalogItems = PROVIDER_CATALOG.filter((entry) => {
     if (catalogCategory !== 'all' && entry.category !== catalogCategory) return false

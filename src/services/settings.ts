@@ -1,9 +1,8 @@
 import { create } from 'zustand'
 import { DEEPSEEK_VOICES, OPENAI_VOICES, type TtsVoice } from './api/voices.js'
 import { normalizeLocation, type UserLocation } from './location.js'
-// v1.40.0：Wallpaper Studio 整体移除（用户命令）—— wallpapers.ts 及其入口一并删除
 
-export type Locale = 'zh-CN' | 'en-US'
+export type Locale = 'zh-CN' | 'en-US' | 'ar' | 'ku'
 
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
@@ -151,7 +150,6 @@ const KEYS = {
   imageModelId: 'chat-demo:image-model',
   avatar: 'chat-demo:avatar',
   displayName: 'chat-demo:display-name',
-  // v1.48.2：chat-demo:email / chat-demo:username 退役 —— 启动迁移统一清除
   autoSave: 'chat-demo:auto-save',
   browserNotifications: 'chat-demo:browser-notifications',
   density: 'chat-demo:density',
@@ -181,7 +179,6 @@ const write = (key: string, value: string | null) => {
       localStorage.setItem(key, value)
     }
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -191,8 +188,8 @@ export const isChineseBrowser = (): boolean =>
 
 const initialLocale = (): Locale => {
   const saved = read(KEYS.locale)
-  if (saved === 'zh-CN' || saved === 'en-US') {
-    return saved
+  if (saved === 'zh-CN' || saved === 'en-US' || saved === 'ar' || saved === 'ku') {
+    return saved as Locale
   }
   return isChineseBrowser() ? 'zh-CN' : 'en-US'
 }
@@ -229,10 +226,7 @@ const initialTtsVoice = (): TtsVoice => {
 /** Motion Studio：全站动画总开关（v1.5.0 二元化） */
 const initialMotion = (): MotionSpeed => {
   const saved = read(KEYS.motion)
-  // v1.5.0 二元迁移：'off' 保留（用户显式关过动画），其余旧档位
-  // （full / normal / fast / slow）一律 → 'on' —— 全开语义与旧默认一致。
   const migrated: MotionSpeed = saved === 'off' ? 'off' : 'on'
-  // 规范化写回：localStorage 里不再留存旧档位值（读一次即可见即所得）
   if (saved !== migrated) {
     write(KEYS.motion, migrated)
   }
@@ -244,9 +238,6 @@ const initialFontFamily = (): FontFamilyChoice => {
   return FONT_FAMILY_VALUES.includes(saved as FontFamilyChoice)
     ? (saved as FontFamilyChoice)
     : // v1.49.0（用户命令 «خلي في تطبيق يصير خط افتراضي لموقع هو Geist»）：
-      // 默认字体 = Geist —— Vercel 同款几何无衬线（fonts.css @font-face +
-      // assets/geist.woff2 本地打包）成为全站实际渲染字体；会话正文未单独
-      // 选择时跟随界面字体。用户已保存的字体选择永远优先（不覆盖用户决策）。
       'geist'
 }
 
@@ -311,7 +302,6 @@ export const useSettings = create<Settings>(() => ({
   imageModelId: read(KEYS.imageModelId),
   avatar: read(KEYS.avatar),
   displayName: read(KEYS.displayName),
-  // v1.48.1：Auto-Save 默认开启（与既有「会话即写即存」行为一致）
   autoSave: read(KEYS.autoSave) !== 'false',
   browserNotifications: read(KEYS.browserNotifications) === 'true',
   density: read(KEYS.density) === 'compact' ? 'compact' : 'comfortable',
@@ -323,8 +313,6 @@ export const useSettings = create<Settings>(() => ({
   accent: (['blue', 'purple', 'green', 'red'] as const).includes(read(KEYS.accent) as 'blue')
     ? (read(KEYS.accent) as 'blue' | 'purple' | 'green' | 'red')
     : 'blue',
-  // v1.50.0（用户命令 «خليه sounds في إفتراضي شغال»）：默认开启 —— 未存过设置
-  // 的用户开箱即有轻反馈音；明确关过（false）的用户保持关闭。
   soundEnabled: read(KEYS.soundEnabled) !== 'false',
   soundVolume: initialSoundVolume(),
   soundSent: read(KEYS.soundSent) !== 'false',
@@ -389,7 +377,6 @@ const removeLegacyAccentKey = () => {
   try {
     localStorage.removeItem('chat-demo:accent')
   } catch {
-    // 存储不可用时忽略
   }
 }
 
@@ -462,7 +449,6 @@ export const setAutoSave = (autoSave: boolean) => {
     try {
       localStorage.removeItem('chat-demo:drafts-autosave')
     } catch {
-      // 存储不可用时忽略
     }
   }
   useSettings.setState({ autoSave })
@@ -502,46 +488,29 @@ export const browserNotificationsEnabled = (): boolean =>
 /** 通知中心读取的开关函数：是否推送任务完成通知 */
 export const notifyTaskCompletion = (): boolean => useSettings.getState().notifyTaskCompletion
 
-// ---------- 启动迁移 ----------
 removeLegacyAccentKey()
-// v1.48.1：旧「chat-demo:accent」键是任意 CSS 字符串（Theme Builder 时代遗留），
-// 新 Accent Color 是受控枚举（blue/purple/green/red），键名不同（accent-color），
-// 旧键继续清除防串扰。
 try {
   localStorage.removeItem('chat-demo:accent-color')
 } catch {
-  // 存储不可用时忽略
 }
-// v1.40.0：Wallpaper Studio 退场 —— 历史键与残留选择一并清除
 try {
   localStorage.removeItem('chat-demo:wallpaper')
 } catch {
-  // 存储不可用时忽略
 }
-// v1.0.6：普通对话工具开关已并入「默认可用」的单系统 —— 清掉历史键，防止旧值复活
 try {
   localStorage.removeItem('chat-demo:chat-tools')
 } catch {
-  // 存储不可用时忽略
 }
-// v1.2.1 根因修复：旧版本写入的「智能搜索」键永久盘踞，而新 UI 没有它的开关 ——
-// 旧值 'true' 会让 createReply 把每条消息（包括「هلا」这种纯打招呼）静默劫持成
-// 全场 Deep Research。启动即清除，联网研究只走显式指令 / Agent 真实意图两条路。
 try {
   localStorage.removeItem('chat-demo:search')
 } catch {
-  // 存储不可用时忽略
 }
-// v1.48.2：假身份字段退役 —— 本机存的 email/username 不再被任何 UI 读取
-// （Email 直读 Firebase 账户），启动即清除，不留误导性的旧值。
 try {
   localStorage.removeItem('chat-demo:email')
   localStorage.removeItem('chat-demo:username')
 } catch {
-  // 存储不可用时忽略
 }
 
-// ---------- Feedback Studio：声音反馈 ----------
 
 export const setSoundEnabled = (soundEnabled: boolean) => {
   write(KEYS.soundEnabled, String(soundEnabled))

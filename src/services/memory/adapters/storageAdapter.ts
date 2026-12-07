@@ -23,7 +23,6 @@ export type StoredMemoryEntry = {
   layer?: string
   pinned?: boolean
   sessionId?: string
-  // v1.18.0 حقول فوقية (اختيارية كلها — الإدخال القديم يبقى صالحًا)
   reason?: string
   embeddingRef?: string
   relationIds?: string[]
@@ -85,7 +84,6 @@ export const createLocalStorageAdapter = (storage: Pick<Storage, 'getItem' | 'se
     }
   },
   save: async (snapshot) => {
-    // صيغة متطابقة مع write() القائم: مصفوفة JSON فقط
     storage.setItem(LEGACY_BANK_KEY, JSON.stringify(snapshot.entries))
   },
 })

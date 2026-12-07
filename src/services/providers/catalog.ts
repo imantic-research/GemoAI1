@@ -63,7 +63,6 @@ const mi = (id: string, name?: string) => ({
 })
 
 export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
-  // ---------- 官方实验室（第一方直连） ----------
   {
     id: 'openai',
     name: 'OpenAI',
@@ -92,8 +91,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     region: 'Global',
     siteUrl: 'https://ai.google.dev',
     keyUrl: 'https://aistudio.google.com/apikey',
-    // v1.12.0：快照加入 gemini-2.5-flash-image（Nano Banana）—— 图像生成走
-    // 原生 :generateContent（见 api/imageGen.ts），开箱即可在 Image Model 里选中
     models: [m('gemini-2.5-pro'), m('gemini-2.5-flash'), m('gemini-2.5-flash-lite'), m('gemini-2.5-flash-image', 'Gemini 2.5 Flash Image')],
   },
   {
@@ -187,7 +184,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [],
   },
 
-  // ---------- 中国 / 亚太地区服务商 ----------
   {
     id: 'zai',
     name: 'Z.ai (GLM)',
@@ -399,7 +395,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [],
   },
 
-  // ---------- 聚合路由 / 网关 ----------
   {
     id: 'openrouter',
     name: 'OpenRouter',
@@ -408,14 +403,8 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     region: 'Global',
     siteUrl: 'https://openrouter.ai',
     keyUrl: 'https://openrouter.ai/settings/keys',
-    // v1.26.0（用户实测「模型旧、还把弱模型当默认」）：快照按 2026-12 实时
-    // /models 目录刷新 —— 旗舰聊天模型 + 专用图像端点 POST /images 的图像家族
-    // （google/gemini-3.1-flash-image 等，实测该网关无 /images/generations 路径）。
-    // 保存 Key 后 /models 实时发现会替换快照；模态由 readModel 的
-    // architecture.output_modalities 解析（或此处快照显式声明）。
     models: [
       m('openrouter/auto', 'Auto (best for prompt)'),
-      // 聊天旗舰（2026-12 实时目录核验的 id）
       m('openai/gpt-5.6-luna-pro', 'GPT-5.6 Luna Pro'),
       m('openai/gpt-5.6-luna', 'GPT-5.6 Luna'),
       m('anthropic/claude-opus-5.5', 'Claude Opus 5.5'),
@@ -429,7 +418,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
       m('moonshotai/kimi-k3.1-pro', 'Kimi K3.1 Pro'),
       m('x-ai/grok-4.7', 'Grok 4.7'),
       m('openai/gpt-4o-mini'),
-      // 图像生成（专用 POST /api/v1/images；响应 data[].url 与 OpenAI 形状解析兼容）
       mi('google/gemini-3.1-flash-image', 'Gemini 3.1 Flash Image'),
       mi('google/gemini-3-pro-image', 'Gemini 3 Pro Image'),
       mi('google/gemini-nano-banana-2.1', 'Nano Banana 2.1'),
@@ -779,7 +767,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [],
   },
 
-  // ---------- 云与企业平台 ----------
   {
     id: 'azure-openai',
     name: 'Azure OpenAI',
@@ -821,10 +808,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     region: 'Global',
     siteUrl: 'https://developers.cloudflare.com/workers-ai',
     keyUrl: 'https://dash.cloudflare.com/profile/api-tokens',
-    // v1.47.0（用户命令 «تقدر تضيف شي جديد و هوا @cf/mistralai/mistral-small-3.1-24b-instruct
-    // في نمط Lite مع اخرين من كلاود فلار»）：开箱即用的 Workers AI Lite 快照 ——
-    // 全部是 Cloudflare 官方文档在册的真实 OpenAI 兼容模型 id（保存 Key 后
-    // 「刷新模型」会用 /models 实时数据替换）。
     models: [
       m('@cf/mistralai/mistral-small-3.1-24b-instruct', 'Mistral Small 3.1 24B Instruct'),
       m('@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'Llama 3.3 70B Instruct FP8 Fast'),
@@ -916,7 +899,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [],
   },
 
-  // ---------- 其他地区 ----------
   {
     id: 'upstage',
     name: 'Upstage Solar',
@@ -978,7 +960,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [],
   },
 
-  // ---------- 本地 / 自托管 ----------
   {
     id: 'ollama-local',
     name: 'Ollama',

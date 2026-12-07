@@ -33,7 +33,6 @@ const FONT_STACKS: Record<FontFamilyChoice, string> = {
 }
 
 const CODE_STACKS: Record<CodeFontChoice, string> = {
-  // 与 theme.css 的 --ds-font-family-code 默认栈一致
   mono: "Menlo, Monaco, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', 'JetBrains Mono', 'Fira Code', Cousine, 'Roboto Mono', 'Courier New', Courier, sans-serif, system-ui",
   'jetbrains-mono':
     "'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace",
@@ -58,9 +57,6 @@ export const isMotionOff = (): boolean => useSettings.getState().motion === 'off
 const applyMotion = (motion: MotionSpeed) => {
   const body = document.body
   body.classList.toggle('motion-off', motion === 'off')
-  // v1.5.0：motion-reduced / motion-full 不再挂载（五档体系退役）。
-  // 历史样式文件里的 body.motion-reduced 选择器成为惰性空规则 —— 保留不动
-  // （删 30+ 个文件里的 152 处引用风险远大于收益），appearance.ts 是唯一挂载点。
   body.classList.remove('motion-reduced', 'motion-full')
   body.style.removeProperty('--ds-transition-duration')
   body.style.removeProperty('--ds-transition-duration-slow')
@@ -105,7 +101,6 @@ const applyTypography = (
 ) => {
   const body = document.body
   body.style.setProperty('--dsw-font-family', FONT_STACKS[fontFamily])
-  // 会话字体未单独选择时跟随界面字体
   body.style.setProperty('--dsw-font-chat-family', FONT_STACKS[chatFontFamily ?? fontFamily])
   body.style.setProperty('--ds-font-family-code', CODE_STACKS[codeFontFamily])
   const scale = fontSize / 16

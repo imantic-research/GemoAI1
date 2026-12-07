@@ -13,7 +13,6 @@ const TIME_CONSUMING_RATE = 0.8
  * 关闭节流时直接返回最新内容。
  */
 export const useThrottleMarkdownRender = (content: string, enable: boolean) => {
-  // 首次渲染从挂载时开始计时
   const startRef = useRef(performance.now())
   const updatableAtRef = useRef(0)
   const [output, setOutput] = useState(content)

@@ -37,7 +37,6 @@ import { classifyChatErrorKind } from '../providers/operationRegistry.js'
  */
 const RISK_REJECTION_RE = new RegExp(
   [
-    // ---- 中文（MiMo / 国内容量网关的真实报文） ----
     '高风险',
     '高危',
     '风控',
@@ -84,12 +83,9 @@ export const classifyRiskMessage = (
   if (!message || !RISK_REJECTION_RE.test(message)) {
     return null
   }
-  // 模型级拒绝优先：能力回执的领地，绝不重叠（「Unsupported model」≠ 风控）
   if (classifyChatErrorKind(message) === 'model') {
     return null
   }
-  // 流内错误帧（kind:'stream'）没有 HTTP 状态码 —— 报文本身已是判定证据；
-  // HTTP 层只接受风控典型状态码，避免把网络代理的杂散文案误判。
   if (status === undefined || RISK_REJECTION_STATUSES.has(status)) {
     return 'content-risk'
   }

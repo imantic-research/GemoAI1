@@ -25,8 +25,6 @@ import { showToast } from '../../../components/base/toastState.js'
 import { getVisibleMessages } from '../branches.js'
 import { canContinueReply } from '../reply.js'
 import type { AssistantMessage, Session } from '../types.js'
-// مباشرة من send.ts لا من البرميل index.ts: autoResume يُستدعى من sessions.ts
-// داخل نفس البرميل — دورة استيراد لا داعي لها.
 import { continueReply, hasResumableTask, resumeAgentTask } from './send.js'
 import { deletingSessions, get, getStreamController } from './core.js'
 
@@ -85,10 +83,7 @@ export const maybeAutoResume = (sessionId: string, delayMs = 350): void => {
   if (!interrupted) {
     return
   }
-  // وسّم فوراً قبل التأخير: النقرات السريعة/الاستدعاءات المتكررة لا تضاعف التشغيل
   autoResumed.add(sessionId)
-  // مهلة قصيرة تترك واجهة الجلسة ترسم أولاً؛ مخفي = يُؤجَّل للعودة الظاهرة
-  // (مستمع visibilitychange أعلاه يُعيد المحاولة — لا استئناف يضيع بصمت).
   window.setTimeout(() => {
     if (document.visibilityState !== 'visible') {
       pendingWhenHidden.add(sessionId)

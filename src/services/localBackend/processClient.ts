@@ -100,7 +100,6 @@ const request = async <T>(path: string, body?: unknown, signal?: AbortSignal): P
   return (await response.json()) as T
 }
 
-// ---------- العقد الحي ----------
 
 export type ProcessHealth = {
   ok: boolean
@@ -154,11 +153,9 @@ export const cleanupAllProcesses = (signal?: AbortSignal): Promise<{ ok: boolean
 export const findFreePort = (input: { from?: number; to?: number }, signal?: AbortSignal): Promise<{ ok: boolean; port: number | null }> =>
   request('/ports/free', input, signal)
 
-// ---------- Executor الموحّد (نفس عقد executors.ts — لا محرك ثانٍ) ----------
 
 const kindToCommand = (request: ExecutionRequest): string | string[] => {
   if (request.kind === 'git' || request.kind === 'terminal') {
-    // shell واحد صادق (جذر مساحة العمل المحلية هو المالك)
     return request.command
   }
   if (request.kind === 'python') {
@@ -206,7 +203,6 @@ export const createProcessBackendExecutor = (options?: {
       }
       const { sanitizeEnv } = await import('../agent/execution/executors.js')
       const startedAt = Date.now()
-      // عمليات قصيرة (git/node/python سريعة) → /exec واحد؛ الطويلة → spawn+read+wait
       const isLongRunning =
         typeof execRequest.timeoutMs === 'number' && execRequest.timeoutMs > 120_000
       try {
@@ -233,7 +229,6 @@ export const createProcessBackendExecutor = (options?: {
             executor: 'local',
           }
         }
-        // طويلة الأمد: spawn + متابعة تدفق + إلغاء عند abort
         const spawn = await spawnProcess({
           command: kindToCommand(execRequest),
           cwd: execRequest.workingDir,

@@ -1,7 +1,6 @@
 import { Inflate } from 'fflate'
 
 const READ_CHUNK_BYTES = 256 * 1024
-// 控制每轮同步解压的工作量；输出交给调用方保存后才继续读取。
 const INFLATE_CHUNK_BYTES = 8 * 1024
 
 /** ZIP 结构损坏或使用了不支持的特性 */
@@ -59,7 +58,6 @@ const checkExtra = (bytes: Uint8Array) => {
 }
 
 const decodePath = (bytes: Uint8Array, flags: number) => {
-  // 非 UTF-8 编码的 ZIP 文件名仅接受 ASCII，确保附件路径解码准确。
   if (!(flags & 0x800) && bytes.some((byte) => byte > 0x7f)) {
     invalid()
   }
@@ -136,7 +134,6 @@ const readDirectory = async (file: File): Promise<{ entries: Entry[]; offset: nu
     const extraLength = view.getUint16(30, true)
     const next = cursor + 46 + nameLength + extraLength + view.getUint16(32, true)
     const entryOffset = view.getUint32(42, true)
-    // 只允许 deflate 选项、data descriptor 与 UTF-8 标志。
     if (
       flags & ~0x80e ||
       (method !== 0 && method !== 8) ||
@@ -152,7 +149,6 @@ const readDirectory = async (file: File): Promise<{ entries: Entry[]; offset: nu
     }
     const name = await readBytes(file, offset + cursor + 46, nameLength)
     const path = decodePath(name, flags)
-    // 目录和同名文件也不能互相覆盖。
     const identity = path.endsWith('/') ? path.slice(0, -1) : path
     if (paths.has(identity) || (path.endsWith('/') && entrySize !== 0)) {
       invalid()
@@ -278,7 +274,6 @@ export async function* readArchive(file: File): AsyncGenerator<ArchiveEntry> {
         for (let cursor = 0; cursor < chunk.length; cursor += INFLATE_CHUNK_BYTES) {
           const end = Math.min(cursor + INFLATE_CHUNK_BYTES, chunk.length)
           inflate.push(chunk.subarray(cursor, end), offset + end === entry.compressedSize)
-          // yield 暂停解压，等待调用方完成异步写入；不缓存整个条目。
           yield* pending.splice(0)
         }
       }
@@ -311,6 +306,5 @@ export const readEntry = async (entry: ArchiveEntry): Promise<Blob> => {
 export const skipEntry = async (entry: ArchiveEntry): Promise<void> => {
   const reader = entry.stream[Symbol.asyncIterator]()
   while (!(await reader.next()).done) {
-    // 丢弃数据。
   }
 }

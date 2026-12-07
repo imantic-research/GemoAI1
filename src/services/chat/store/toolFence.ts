@@ -37,7 +37,6 @@ export const runWithTimeoutFence = async (
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<ToolExecuteResult>((resolve) => {
     timer = setTimeout(() => {
-      // 超时先真实中止底层执行（支持取消的工具立即停止），再落 timed_out。
       fence.abort()
       resolve({
         ok: false,

@@ -54,7 +54,6 @@ export const zh = {
   searchSourcesCount: '{count} 个来源',
   searchSliderPrev: '上一页',
   searchSliderNext: '下一页',
-  // v1.47.0：滑轨卡片的「打开」动词（不再借用图像文案 «查看大图»）
   sourceCardOpen: '打开',
   mermaidDiagram: '图表',
   mermaidCode: '代码',
@@ -83,15 +82,10 @@ export const zh = {
   toolFindFailTooltip: '未查找到相关内容',
   readingLink: '正在阅读',
   commonNetworkErrorToast: '网络异常，请检查你的网络状况',
-  // v1.48.6（Add Provider Test 根修）：CORS 拦截不再是「网络异常」—— 服务商可能
-  // 完全在线（实测 api.anthropic.com 预检 403）。给出真相与可执行动作。
   providerTestCorsBlocked:
     '服务商在请求离开浏览器之前就拦截了它（CORS 跨域）—— 服务商本身可能完全在线，你的 Key 也可能有效。登录 Gemo Cloud 后再测试：届时测试由 Gemo 服务器端执行，不受 CORS 限制。',
   replyInvalidApiKey: 'API Key 无效或已被删除，请更换后重试',
-  // v1.48.4（401 根修）：Worker 鉴权拒绝 = 会话身份问题，不再误报成 Key 问题
   replySessionExpired: 'Gemo 无法验证你的登录会话（可能已过期）。消息并未丢失 —— 重新登录后再试即可。',
-  // v1.48.5（用户命令 «افصل أخطاء Mimo API عن أخطاء Firebase»）：上游服务商错误
-  // 与会话身份错误彻底分离 —— 服务商 Key 失效不是会话过期，登录是好的。
   replyProviderKeyError:
     '模型服务商拒绝了它的 API Key（上游密钥过期或无效）。这是服务商密钥问题，不是你的 Gemo 会话 —— 登录状态是好的。上游密钥续期前会继续如实显示该错误。',
   replyProviderUpstreamError:
@@ -105,8 +99,6 @@ export const zh = {
   groupTitleToolOpen: '浏览网页',
   messageThinking: '正在思考',
   messageThinkingRounds: '思考 {count} 步',
-  // v1.5.0 统一 agent 流的诚实完成摘要（用户命令：删除「Thought for 4s」）——
-  // 完成态只说真话：已完成 + 真实步骤数 / 工具调用数 / 实际耗时
   flowDoneTitle: '已完成',
   flowDoneSteps: '{count} 个步骤',
   flowDoneStepsOne: '1 个步骤',
@@ -114,16 +106,9 @@ export const zh = {
   flowDoneToolsOne: '1 次工具',
   workStepsRunningTitle: '正在工作',
   workStepsPlanningTitle: '正在规划',
-  // v1.5.0 具象化进行中标题：正在运行的具体工具
   agentStepRunningTool: '{tool}',
-  // v1.7.0 实时执行状态行（与 en 同源的真实相位标签，非装饰轮播）
-  // v1.14.0 用户命令「简化工作时间线标签」：只说动作本身，修辞砍掉
   statusPlanning: '正在规划',
   statusWaitingYou: '等待你确认',
-  // v1.21.0：statusAnalyzing/statusExecuting/statusWorking/statusResuming/
-  // statusSlowHint 已删除 —— 状态标题绑定真实活动契约（Part 2/8）
-  // v1.21.0 GemoActivityTimeline — 活动标签（仅真实操作 + 真实资源）
-  // "Continuing" / "still working" 已按用户规格 Part 2/8 从根上移除
   actGeneratingResponse: '正在生成回复…',
   actCreatingFile: '正在创建 {file}',
   actCreatedFile: '已创建 {file}',
@@ -235,13 +220,11 @@ export const zh = {
   settingsTtsVoiceNova: 'Nova（女声）',
   settingsTtsVoiceShimmer: 'Shimmer（柔和）',
   settingsTtsVoiceProviderNote: '跟随当前服务商「{name}」，使用同一个 API Key',
-  // v1.10.0（用户命令）：「自动朗读新回复」开关从设置界面移除，三个键已删除
   ttsNoEndpoint: '当前服务商未提供语音合成接口',
   settingsLocation: '位置信息',
   settingsLocationProvince: '请选择省份/地区',
   settingsLocationCity: '请选择市',
   settingsLocationRegion: '请选择国家或地区',
-  // v1.48.1 通用设置：Dark Mode 干净行 + Auto-Save + 浏览器通知
   darkModeLabel: '深色模式',
   darkModeDesc: '在整个界面使用深色主题',
   followSystemLabel: '跟随系统',
@@ -334,9 +317,7 @@ export const zh = {
   uploadRetry: '{message}，点击重试',
   deactivatedThinkTooltip: '先思考后回答，解决推理问题',
   thinkingSwitch: '深度思考',
-  // v1.15.0（用户命令）：开关提示随状态如实切换 —— 开/关各自一句话
   thinkingOnTooltip: '深度思考已开启 —— 回答前先推理',
-  // v1.18.0 统一思考开关（所有模型一个系统）
   modelThinkingItem: '深度思考',
   modelThinkingUnsupported: '当前模型不支持',
   thinkingStateOn: '开',
@@ -364,9 +345,7 @@ export const zh = {
   voiceInputTimer: '录音中 {seconds}s',
   voiceInputStop: '结束录音并转写',
   voiceInputCancel: '正在转写，点击取消',
-  // v1.48.0：录音接管层的转写态标签（ChatGPT/Grok 同款语义）
   voiceRecorderTranscribing: '转写中…',
-  // v1.48.2：DeepSeek 同款双提示行（波形下方两侧，各对着一枚真实按钮）
   voiceRecorderCancelHint: '取消',
   voiceRecorderSendHint: '发送',
   voiceInputPermissionDenied: '无法使用麦克风，请在浏览器设置中允许访问',
@@ -388,13 +367,11 @@ export const zh = {
   settingsLocaleZhCN: '简体中文',
   settingsLocaleEnUS: 'English',
 
-  // ---------- 服务商中心 / Provider Center ----------
   settingDialogAsideProvidersOptionLabel: '服务商',
   providerCenterTitle: '服务商中心',
   providerAdd: '添加服务商',
   providerAddTitle: '添加服务商',
   providerEditTitle: '编辑服务商',
-  // v1.10.0 服务商目录（全球 100+ 服务商）
   providerCatalogCount: '全球 {count} 家服务商',
   providerCatalogSearchPlaceholder: '搜索服务商或地址…',
   providerCatalogCatAll: '全部',
@@ -412,8 +389,6 @@ export const zh = {
   providerCatalogKeyUrl: '获取 API Key ↗',
   providerCatalogBack: '目录',
   providerBuiltIn: '内置',
-  // v1.47.0（用户命令：内置通道只显示 Claude Gemo IA，编辑项仅在 add provider 新增时出现）：
-  // 内置通道行极简化提示 —— 无编辑/测试入口，一切由 Gemo 管理。
   providerBuiltInManaged: '由 Gemo 管理 — 无需配置',
   providerActiveTag: '使用中',
   providerActivate: '激活 {name}',
@@ -426,7 +401,6 @@ export const zh = {
   providerModelsNone: '未发现模型',
   providerDefaultModel: '默认模型',
 
-  // ---------- Image Model（v1.0.7 Image Router：独立图像生成目标） ----------
   imageModelTitle: '图像模型',
   imageModelProviderLabel: '图像服务商',
   imageModelProviderAuto: '跟随聊天服务商',
@@ -453,7 +427,6 @@ export const zh = {
   imageModelBadgeVerified: '已验证图像',
   imageModelBadgeUnverified: '图像能力未验证',
   imageModelBadgeRejected: '服务商实测拒绝（真实回执）',
-  // ---------- v1.20.1 模态能力智能（用户规格 2/3/6） ----------
   imageModelReasonModalityIncompatible: '所选模型属于其它模态家族（语音合成 / 语音识别 / 向量嵌入 / 视频）—— 结构上无法生成图像。Gemo 已在本地拦截该请求，未发出任何网络调用。',
   imageModelBadgeIncompatible: '模态不兼容（非图像模型）',
   imageModelHiddenIncompatible: '已隐藏 {count} 个模型 —— 与图像生成模态不兼容：',
@@ -464,7 +437,6 @@ export const zh = {
   modalityIncompatibleVoiceCloning: '音色克隆',
   modalityIncompatibleEmbeddings: '向量嵌入',
   modalityIncompatibleVideoGeneration: '视频生成',
-  // ---------- v1.20.1 可见失败契约（用户规格 Phase 4/5B） ----------
   errorEmptyResponse: '服务商连续两次结束响应且没有产出任何可用的回答内容（已自动重试过一次）。你的消息已保留 —— 请重试；若反复出现请更换模型或服务商。',
   errorStalledEngine: '引擎停止产出（超过 90 秒没有任何流内容与工具进展）—— 已中止僵死的运行，避免无限挂起。你的消息已保留 —— 点击重试即可继续。',
   errorResponseInterrupted: '响应流在回答结束前被切断（传输中途连接中断）。',
@@ -511,7 +483,6 @@ export const zh = {
   interactiveSkip: '交给 Gemo 决定',
   soundToggleOn: '声音已开启',
   soundToggleOff: '声音已关闭',
-  // v1.58.0：Sound 行（Settings → General）—— 声音开关从输入行迁居于此
   soundLabel: '声音',
   soundDesc: '任务完成和通知到达时播放提示音',
   interactivePrevQuestion: '上一题',
@@ -521,11 +492,9 @@ export const zh = {
   interactiveMultiHint: '可多选',
   interactiveKindPermission: '需要确认',
   interactiveKindPlan: '计划批准',
-  // v1.48.0（Clarification Form）：问卷卡徽章 / 题数提示 / 每题输入占位
   interactiveKindClarify: '几个小问题',
   interactiveQuestionsHint: '{count} 个问题',
   interactiveAnswerPlaceholder: '输入你的回答…',
-  // v1.45.0（Claude AskUserQuestion 重构）：行尾键位提示 + 直答输入行 + Something else
   interactiveNavHint: '1–9 选择 · Enter 发送 · 或直接输入',
   interactiveOrReply: '或直接回复…',
   interactiveSomethingElse: '其它',
@@ -540,17 +509,13 @@ export const zh = {
   providerFieldKey: 'API Key',
   providerFieldKeyHint: '保存在本机浏览器，仅用于直连该服务。',
 
-  // ---------- 模型选择 / Model Selector ----------
   modelSelectorManage: '管理服务商',
   modelSelectorDiscovering: '正在发现模型…',
   modelSelectorEmpty: '暂无模型，请在服务商中心测试或填写 Key',
   modelSelectorSwitchProvider: '切换服务商',
   modelRejectedByProvider: '服务商已拒绝',
 
-  // ---------- 外观 / Appearance ----------
   settingDialogAsideAppearanceOptionLabel: '外观',
-  // v1.0.7 死键清理：Motion Studio 旧键（v9.5.1 随 Theme Builder 移除的 UI）与
-  // themeBuilder* 已无任何引用；现行键在本文件下方 Motion Studio（v1.0.7）区块。
   typographyStudioTitle: '字体排版',
   typographyFontFamily: '字体',
   typographyFontSize: '字号',
@@ -576,7 +541,6 @@ export const zh = {
   typographyRoleCode: '代码',
   typographyFollowInterface: '跟随界面字体',
 
-  // ---------- 思考动效 / 停止 / 跟进建议 ----------
   stopGenerating: '停止生成',
   followUpCode1: '逐步讲解这段代码',
   followUpCode2: '加上错误处理',
@@ -603,7 +567,6 @@ export const zh = {
   followUpGeneralSimplify: '简化到新手能懂',
   followUpGeneralExpand: '展开讲讲最后一点',
 
-  // ---------- 回答反馈 ----------
   feedbackUp: '回答有帮助',
   feedbackDown: '回答不理想',
   feedbackThanks: '感谢你的反馈',
@@ -611,16 +574,13 @@ export const zh = {
   usageFeedbackDown: '待改进的回答',
 
 
-  // ---------- Artifacts 预览 ----------
   artifactPanelTitle: '预览',
   artifactPreviewButton: '预览',
   artifactDownload: '下载',
   artifactPrintPdf: '打印 / PDF',
   artifactRefresh: '刷新预览',
-  // v1.57.0 — 画布头部溢出菜单（参考头部：标签组 + 一个菜单 + 关闭）
   artifactMore: '更多操作',
 
-  // ---------- 集成中心 / Integration Hub ----------
   pluginVoiceInput: '语音输入',
   pluginVoiceInputDescription: '在输入框使用麦克风录音并转写为文字。',
   pluginReadAloud: '朗读回答',
@@ -640,7 +600,6 @@ export const zh = {
   skillCategoryAnalysis: '分析',
   skillCategoryLearning: '学习',
 
-  // ---------- 用量洞察 / Usage Intelligence ----------
   settingDialogAsideUsageOptionLabel: '用量',
   usageTitle: 'Usage Intelligence',
   usageRequests: '请求',
@@ -652,7 +611,6 @@ export const zh = {
   usageByModel: '按模型',
   usageConsumption: '消耗',
   usageShareHint: '占总消耗的比例',
-  // v1.47.0：每日图像额度（5 张/天）在 Usage 中如实展示
   usageImagesToday: '今日图片',
   usageImagesTodayMeter: '已用 {used} / {limit} 张',
   usageRequestCount: '{count} 次',
@@ -664,7 +622,6 @@ export const zh = {
   usageClearConfirmDescription: '本地保存的全部用量与费用记录将被删除，且无法恢复。',
   usageFooterNote: '费用按模型定价（USD/百万 Token）估算，仅供参考，实际以服务商账单为准。',
 
-  // ---------- 通知中心 / Notification Center ----------
   notificationCenterTitle: '通知中心',
   joinDiscord: '加入 Discord',
   notificationFilterAll: '全部',
@@ -702,7 +659,6 @@ export const zh = {
   notificationProviderRemoved: '已删除服务商 {name}',
   toolApprovalDenied: '工具调用未获批准，本次请求未发出。',
 
-  // ---------- 个人化（定制指令） ----------
   settingDialogAsideProfileOptionLabel: '个人化',
   instructionsTitle: '定制指令',
   instructionsAboutLabel: '关于你',
@@ -712,20 +668,15 @@ export const zh = {
   instructionsPreviewTitle: '附加的提示词预览',
   instructionsPreviewEmpty: '开启并填写任一栏后，这里会显示附加的提示词。',
 
-  // ---------- 提示词库 ----------
   promptInsertedToast: '已插入：{name}',
 
-  // ---------- 上下文用量 ----------
   contextMeterLabel: '{used} / {total}',
   contextMeterTooltip: '估算的上下文用量：{used} / {total} tokens（粗略估算，不含图片）',
 
-  // ---------- 模型收藏 ----------
   modelPinAction: '置顶 {name}',
   modelUnpinAction: '取消置顶 {name}',
 
-  // ---------- 消息模型徽标 ----------
 
-  // ---------- 命令面板 ----------
   paletteTitle: '命令面板',
   paletteSearchPlaceholder: '搜索命令与提示词…',
   paletteEmpty: '没有匹配的命令。',
@@ -754,17 +705,13 @@ export const zh = {
   paletteFooterSelect: '执行',
   paletteFooterClose: '关闭',
 
-  // ---------- Feedback Studio（动效与声音） ----------
 
-  // ---------- 模型力度（Reasoning effort） ----------
   modelEffortLabel: '推理力度',
   modelEffortAuto: '自动',
   modelEffortMinimal: '极低',
   modelEffortLow: '低',
   modelEffortMedium: '中',
   modelEffortHigh: '高',
-  // v1.48.2：modelEffortHint* 已删除 —— Reasoning effort 回归第一版设计
-  // （纯文字选项 + ✓），无动态提示行。
   thinkingReasonAgent: '正在决定用哪些工具、按什么顺序执行',
   thinkingReasonChat: '正在理清你的问题',
   notificationEffortDisabled: '该模型不支持推理力度设置：已隐藏力度选择，并自动去掉参数重试请求。',
@@ -776,7 +723,6 @@ export const zh = {
   artifactLoading: '正在渲染预览…',
   artifactCodeLines: '{count} 行',
 
-  // ---------- 图片生成 ----------
   imageCreating: '正在生成图片',
   imageCreatingHint: '可能需要一点时间',
   imageQueued: '已排队',
@@ -788,7 +734,6 @@ export const zh = {
   imageDownloadAction: '下载图片',
   imageOpenAction: '查看大图',
   imageCopyLinkAction: '复制链接',
-  // v1.47.0：完成态图片 = 点击开查看器（仅下载图标 + 动态编辑建议）
   imageViewerOpen: '打开图片查看器',
   imageDailyLimitReached: '今日图片额度已用完（每天 5 张），明天自动重置。',
   imageSuggestion_closeup: '特写镜头',
@@ -805,7 +750,6 @@ export const zh = {
   imageSuggestion_cinematic: '电影光效',
   imageSuggestion_square: '方形 1:1',
 
-  // ---------- 集成中心增强 ----------
   featuredMcpGithub: 'GitHub 官方 MCP：仓库、Issue、PR、代码搜索与自动化。',
   featuredMcpContext7: '为任何库注入最新的官方文档与代码示例。',
   featuredMcpDeepwiki: '把 GitHub 仓库变成可问答的 wiki。',
@@ -819,7 +763,6 @@ export const zh = {
   pluginFollowUps: '追问建议',
   pluginFollowUpsDescription: '在每个回答下方建议后续问题，点击即发。',
 
-  // ---------- Personalisation：昵称与性格 ----------
   personalitySectionTitle: '性格',
   personalityDefault: '默认',
   personalityDefaultDesc: '自然平衡的助手语气',
@@ -843,7 +786,6 @@ export const zh = {
   personalityCustomTonePlaceholder: '例如：像一位耐心的导师，先鼓励再指出问题……',
   personalityPreviewNickname: '称呼用户为「{name}」',
 
-  // ---------- 个人资料 ----------
   profileAvatarUpload: '上传头像',
   profileAvatarRemove: '移除头像',
   profileDisplayNameLabel: '显示名',
@@ -851,11 +793,8 @@ export const zh = {
   profileLocalHint: '头像与名字仅保存在本机浏览器，不会上传。',
   profileAvatarInvalid: '无法识别该图片，请换一张试试。',
   profileAvatarTooLarge: '图片太大了，请选择 12MB 以内的图片。',
-  // v1.48.1 Account 卡片（头像/身份 + 字段卡 + 保存）
   profileFreeAccount: '免费账户',
   profileChangePhoto: '更换头像',
-  // v1.48.2：Account 全量接 Firebase —— Email 直读登录账户（只读），名字直写
-  // Firebase profile，username 字段删除。
   profileNameHint: '仅保存在本机 —— 登录后可同步到账户',
   profileNameHintAccount: '点击「保存更改」即写入你的账户',
   profileEmailLabel: '邮箱',
@@ -873,7 +812,6 @@ export const zh = {
   profileSaveChanges: '保存更改',
   profileChangesSaved: '更改已保存',
   profileDefaultName: 'Gemo 用户',
-  // v1.48.2 删除账户（危险区）与登录引导
   profileDeleteTitle: '删除账户',
   profileDeleteDesc: '永久删除你的 Gemo Cloud 账户；聊天记录仍保留在本设备。',
   profileDeleteAction: '删除',
@@ -885,7 +823,6 @@ export const zh = {
   profileDeleteFailed: '删除账户失败，请稍后再试。',
   profileSigninTitle: '未登录使用 Gemo',
   profileSigninDesc: '登录后你的名字与用量额度可跨设备同步。',
-  // ---------- v1.48.3 Linked accounts（设置 → 账户，Firebase linkWithPopup） ----------
   linkedAccountsTitle: '关联账户',
   linkedAccountsDesc: '为此账户关联第二种登录方式 —— 所有登录方式都属于同一个账户。',
   linkedConnected: '已关联',
@@ -893,7 +830,6 @@ export const zh = {
   linkedLinkAction: '关联',
   linkedUnlinkAction: '解除',
   linkedLinkedToast: '关联成功 —— 以后也可以用这种方式登录。',
-  // v1.48.4（接管迁移）：该提供方此前挂在另一个 Gemo 账户上 —— 已自动迁移到当前账户
   linkedMovedFromOther: '该登录方式此前关联在你的另一个 Gemo 账户上 —— 已迁移到当前账户。',
   linkedUnlinkedToast: '已解除关联。',
   linkedAlreadyLinked: '该登录方式已经关联在你的账户上。',
@@ -901,20 +837,16 @@ export const zh = {
   linkedLastProvider: '账户至少需要保留一种登录方式。',
   linkedReauth: '为安全起见，请先退出并重新登录，再修改关联账户。',
   linkedFailed: '关联账户更新失败，请稍后再试。',
-  // v1.48.4：关联失败不再只有笼统兜底 —— 弹窗被拦 / 提供方未启用 / 网络各有如实文案
   linkedPopupBlocked: '登录弹窗被浏览器拦截 —— 请允许本站弹窗后重试。',
   linkedProviderDisabled: '该登录提供方尚未在 Gemo 启用 —— 请先在 Firebase 控制台开启，或换用其他方式。',
   linkedNetwork: '关联时网络中断 —— 请检查连接后重试。',
 
-  // ---------- Motion Studio（v1.5.0 二元总开关） ----------
   motionStudioTitle: '动效',
   motionStudioHint: '一个开关，控制全应用动画。',
-  // v1.48.1：干净的标题行描述（替代错位的 «动画开启» 状态行）
   motionStudioDesc: '开启应用内的所有平滑动画',
   motionStateOn: '动画开启',
   motionStateOff: '动画已关闭',
 
-  // ---------- v1.48.1 外观扩展：字号 / 密度 / 背景 / 主题色 ----------
   fontSizeSmall: '小',
   fontSizeMedium: '中',
   fontSizeLarge: '大',
@@ -936,9 +868,7 @@ export const zh = {
 
   // ---------- Wallpaper Studio ----------
 
-  // ---------- 文件交付 ----------
   deliveryDownloadZip: '下载 ZIP',
-  // v9.6.4 Tools Palette（四件套：用户 2026 规格）
   toolNameImage: '图片',
   toolDescImage: '生成图片。',
   toolNameGif: 'GIF',
@@ -947,16 +877,13 @@ export const zh = {
   toolDescDeepResearch: '探索复杂主题。',
   toolName3D: '3D',
   toolDesc3D: '构建真实的 3D 场景、模型与可打印件。',
-  // v1.58.0：Plan 回归 @ 面板（用户命令）
   toolNamePlan: '计划',
   toolDescPlan: '先制定分步计划并征得你的批准，再开始执行。',
   toolNamePlugins: '插件',
   toolDescPlugins: '扩展 Gemo 能力。',
   toolChipRemove: '移除工具',
-  // v9.6.4 极简交付卡：组标题只留计数
   deliveryDownloadFile: '下载文件',
   deliveryPreview: '预览',
-  // ---------- v1.0.3 Files 面板（会话级文件实时追踪） ----------
   filesPanelTitle: '文件',
   filesPanelNew: '新建',
   filesPanelEdited: '已修改',
@@ -970,7 +897,6 @@ export const zh = {
   filesPanelSiblingsHint: '检测到 Web 项目 —— 在交付卡上点「打开实时项目」即可把全部文件放在一起预览。',
   filesPanelViewAll: '查看全部文件',
   sessionFilesButton: '文件 —— 本会话的实时文件追踪',
-  // ---------- v9.7.0 File Preview（真实内容预览弹窗） ----------
   filePreviewOpen: '预览文件',
   filePreviewLoading: '正在读取文件内容…',
   filePreviewPdfUnavailable: '本地暂无该 PDF 原件。',
@@ -982,7 +908,6 @@ export const zh = {
   filePreviewMetaSize: '大小',
   filePreviewMetaType: '类型',
   filePreviewSafeNote: '沙箱预览 —— 绝不执行文件内容',
-  // ---------- v9.7.1 Model Viewer 3D（Draco/KTX2 查看器） ----------
   viewer3dLoading: '正在加载 3D 模型…',
   viewer3dErrorTitle: '模型加载失败',
   viewer3dError: '无法将该文件解析为 3D 模型。',
@@ -1013,7 +938,6 @@ export const zh = {
   filePreviewTabRendered: '渲染效果',
   filePreviewTabSource: '源码',
 
-  // ---------- 应用连接 ----------
   connAppNameGmail: 'Gmail',
   connAppDescGmail: '读取 Gmail 账号信息（地址与邮件数）。',
   connAppNameGdrive: 'Google Drive',
@@ -1051,11 +975,8 @@ export const zh = {
   connStatusUntested: '待测试',
   connUpdateToken: '更换令牌',
 
-  // ---------- MCP 真实探测 ----------
 
-  // ---------- 技能管理 ----------
 
-  // ---------- 用量 ----------
   usageByModelExpand: '展开全部 {count} 个模型',
   usageByModelCollapse: '收起',
 
@@ -1070,7 +991,6 @@ export const zh = {
   providerErrorTooLarge: '请求体过大，超出服务商限制。',
 
 
-  // ---------- Agent Runtime（三层状态机 + 九种结束原因见 REASON_PRESENTATION） ----------
   agentPhaseIdle: '就绪',
   agentPhasePlanning: '思考中',
   agentPhaseWorking: '执行工具',
@@ -1078,7 +998,6 @@ export const zh = {
   agentPhaseWaiting: '等待确认',
   agentPhaseDone: '已完成',
   agentPhaseBlocked: '被阻断',
-  // agentStepRunning（笼统「智能体工作中」）随 v1.5.0 具象化退役 —— 由 agentStepRunningTool 取代
   agentToolWebSearch: '联网搜索',
   agentToolReadLink: '阅读链接',
   agentToolImageGenerate: '生成图片',
@@ -1089,11 +1008,9 @@ export const zh = {
   agentToolReadProjectFile: '读取文件',
   agentToolWebDownload: '网络下载',
   agentToolDelegateTask: '子智能体',
-  // v1.21.0：发现类工具的中性人话（仅计划卡建议与子智能体步骤回退可能展示）
   agentToolSearchTools: '查找合适的工具',
   agentToolDescribeTool: '了解一个工具',
   agentToolListTools: '列出可用工具',
-  // v9.7.3 自我进化：技能库工具的人类可读名
   agentToolSkillSave: '沉淀技能',
   agentToolSkillList: '技能库',
   researchApprovalBody: '深度研究将执行多轮联网搜索并阅读网页，生成带引用的研究报告。',
@@ -1121,7 +1038,6 @@ export const zh = {
   researchQueriesProgress: '{done}/{total} 个查询 · {sources} 个来源',
   researchReadCount: '阅读 {count} 页',
   researchSourcesCount: '{count} 个来源',
-  // ---------- v9.7.2 Deep Research：交叉验证 / 并行研究员 / 来源地图 ----------
   researchStageVerifying: '交叉验证',
   researchStatusVerifying: '正在比对多来源…',
   researchPhaseVerifying: '交叉验证',
@@ -1135,7 +1051,6 @@ export const zh = {
   researchCorroboratedCount: '已印证 {count}',
   researchConflictsCount: '分歧 {count}',
   researchGapsLabel: '来源未覆盖',
-  // v1.49.0：搜索结果侧栏（Deep Research 自动打开）
   researchPanelTitle: '搜索结果',
   researchPanelEmptyActive: '正在联网搜索 —— 研究员每找到一批来源就会出现在这里',
   researchPanelEmpty: '本次研究没有收集到任何来源',
@@ -1150,9 +1065,6 @@ export const zh = {
   planRetried: '已重试 {count} 次',
   planCollapseSteps: '收起',
   toolCallsCollapsed: '还有 {count} 次工具调用',
-  // v1.10.0：任务队列整体移除（用户命令），queue* 键已删除
-  // v1.0.6 声音设置（Feedback Studio 搬进 设置 → 通用；复用上方 soundEnableToggle / soundEvent* / soundTest / soundEventHint）
-  // v1.48.1：关闭态的说明（不再重复标题描述）
   planCancelled: '计划已取消',
   planApprove: '批准执行',
   planEdit: '编辑',
@@ -1183,7 +1095,6 @@ export const zh = {
   integrationToolWebDownloadDescription: 'Agent 工具：从网页下载文本类素材（代码、数据、样式、SVG）并加入项目。',
   integrationToolDeepResearch: '深度研究',
   integrationToolDeepResearchDescription: '多查询研究管线，带引用来源与完整报告。',
-  // v1.10.0（用户命令）：Agent Crew 从设置整体移除，agentCrew* 键已删除
   agentTaglineGemo: '队长 · 端到端自治',
   agentTaglineCoder: '资深工程师 · 交付真文件',
   agentTaglineResearcher: '深度研究 · 带引用',
@@ -1211,15 +1122,12 @@ export const zh = {
   artifactAiBusy: '改写中…',
   artifactAiFailed: 'AI 修订失败，请重试。',
 
-  // ---------- v9.0 统一空间：导航 / 引擎芯片 / 技能中心 / 3D Work ----------
   navPlugins: '技能中心',
   navMain: '主导航',
   navMore: '更多…',
-  // v1.40.0：Sider / CollapsedSider 技能中心入口（与 navPlugins 同义 —— 键补齐修复键联合错误）
   navSkillsCenter: '技能中心',
 
 
-  // ---------- v1.40.0 界面重建（通知 / 记忆 / 技能 / 模型选择 / 设置） ----------
   notifyTabAll: '全部',
   notifyTabUnread: '未读',
   notifyMarkAllRead: '全部已读',
@@ -1237,12 +1145,9 @@ export const zh = {
   memoryClearConfirmBody: '所有已保存的记忆将从本设备永久移除。',
   memoryCount: '已保存 {count} 条',
   stopGeneratingQuiet: '处理中 · 静默 {seconds}s',
-  // v1.56.0 — 统一预览面的空态与加载失败态
   previewEmptyBody: '暂时还没有可预览的内容，文件写入后会显示在这里。',
   previewStalledBody: '预览未能完成加载，可在新标签页中打开检查。',
-  // v1.56.0 — 技能页签
   skillsTabAll: '全部',
-  // v1.57.0 — «زيلها Created»：本工作区真实创建过的技能筛选页签
   skillsTabCreated: '已创建',
   skillsTabPersonal: '个人',
   skillsTabShared: '共享给我',
@@ -1259,38 +1164,30 @@ export const zh = {
   skillsDisabled: '已停用',
   skillsEmptyTitle: '没有匹配的技能',
   modelSelectorLabel: '模型',
-  // v1.43.0：欢迎页重建 —— 标题按用户命令 «Welcome to Gemo»，能力卡片（界面语种跟随）
-  // v1.48.4：身份统一 —— 与首启欢迎卡同呼 «Welcome to Gemo AI»
   welcomeTitleGemo: 'Welcome to Gemo AI',
   welcomeCardWebsite: '构建网站',
   welcomeCardSlides: '制作幻灯片',
   welcomeCardResearch: '研究主题',
   welcomeCardImage: '生成图片',
   welcomeCardVideo: '制作视频',
-  // v1.48.7：层级改名 —— Gemo MAX → Super Gemo，Gemo Flash → Gemo Free。
   modelGemoMaxName: 'Super Gemo',
   modelGemoMaxTag: '最强能力',
   modelGemoMaxDesc: '最强免费模型上的深度推理与长程智能体任务。',
   modelGemoFlashName: 'Gemo Free',
   modelGemoFlashTag: '免费',
   modelGemoFlashDesc: 'OpenRouter 免费模型上的快速日常回答。',
-  // v1.48.0：Gemo Lite —— 云家族第三档（Workers AI Mistral Small 3.1 24B，链路末位）
   modelGemoLiteName: 'Gemo Lite',
   modelGemoLiteTag: 'Lite',
   modelGemoLiteDesc: 'Workers AI 上的轻量回答 —— 家族链路末位。',
-  // v1.47.0：模型菜单的小节头（现代应用同款 purity）
   modelSectionModels: '模型',
   settingsSectionAccount: '账户',
-  // v1.44.0：个性（定制指令）独立分区
   settingsSectionPersonality: '个性',
 
-  // ---------- v1.40.0 登录与账户 ----------
   authSigninTitle: '欢迎回来！',
   authSignupTitle: '创建你的账户',
   authSubtitle: '登录以使用 Gemo Cloud 模型，每日 100 万 token，多设备同步。',
   authContinueGoogle: '使用 Google 继续',
   authContinueGoogleSignup: '使用 Google 注册',
-  // v1.48.2：GitHub 登录（用户命令 «ضيف تسجيل بي GitHub or apple»）
   authContinueGithub: '使用 GitHub 继续',
   authContinueGithubSignup: '使用 GitHub 注册',
   authContinueApple: '使用 Apple 继续',
@@ -1303,7 +1200,6 @@ export const zh = {
   authPasswordSignupHint: '至少 6 个字符',
   authCreateAccount: '创建账户',
   authSignInAction: '登录',
-  // v1.48.4（参考图同构登录卡）：邮箱主按钮文案 + 页脚静态链接行
   authSignInEmail: '使用邮箱登录',
   authCreateAccountEmail: '使用邮箱注册',
   authFooterHelp: '帮助',
@@ -1336,25 +1232,19 @@ export const zh = {
   accountMenuSignOut: '退出登录',
   accountDailyUsage: '今日用量',
   accountDailyUsageNote: '00:00 UTC 重置 · 每日上限 1,000,000 token',
-  // v1.47.0：账户菜单里的每日图像额度行
   accountImageUsage: '今日图片',
   accountImageUsageMeter: '{used} / {limit} 张',
   accountImageUsageNote: '每日图片额度 · 午夜重置',
   memoryTitle: '记忆',
 
-  // v1.22.1：+ 菜单（Plus Tools Popover）—— Upload 行 + 菜单标签
   plusToolsLabel: '工具与上传',
   plusToolUploadDesc: '为本条消息附加文件、ZIP 或图片',
-  // v1.22.2：模式选择器（ChatGPT Work/Codex 同款）—— Work = 原 Agent 引擎，同管线同名换装
   modeSelectorLabel: '对话模式',
   modeNameChat: '对话',
   modeDescChat: '适合日常对话与问答',
   modeNameWork: '工作',
   modeDescWork: '适合写代码、改文件、完整任务',
-  // v1.22.3：模型菜单 Eye 徽章已按用户命令移除（对应键随之退役）
-  // v1.22.2：跟进建议（图标化重设计）的无障碍标签
   followUpsLabel: '建议的后续问题',
-  // v1.22.1（用户规格）：极简 placeholder —— 输入框是一张白纸，模式由按钮决定。
   chatInputPlaceholderUnified: '随便问点什么',
 
   /* v1.22.0 Queued Sends */
@@ -1397,7 +1287,6 @@ export const zh = {
   pluginsMcpSection: 'MCP 服务器',
   pluginsCustomHint: '把 Model Context Protocol 服务器添加为自定义插件，工具经真实探测登记。',
   pluginsMcpAdd: '添加服务器',
-  // v1.18.2: MCP 真实连接结果提示（真实工具数）
   pluginsMcpConnected: '已连接 — {count} 个工具可供智能体调用',
   pluginsMcpConnectFailed: '连接失败：服务器未完成 MCP 握手。下次智能体运行时会自动重试。',
   pluginsMcpNamePlaceholder: '名称（如 Context7）',
@@ -1473,7 +1362,6 @@ export const zh = {
   gemoGrowthLang: '语言',
   gemoGrowthModel: '默认模型',
 
-  // ---------- v1.23.0 Analyzing（My Gemo 下的代理智能进化页） ----------
   gemoAnalyzingCardTitle: 'Analyzing',
   gemoAnalyzingCardDesc: '代理智能进化：实时基准测试、能力证据账本与工具可靠性',
   gemoAnalyzingOpen: '打开分析',
@@ -1521,11 +1409,7 @@ export const zh = {
   devServerOpenLink: '打开预览 ↗',
 
 
-  // ---------- v9.5.1 Agent Execution Stages —— v1.21.0 removed ----------
-  // (stageToolSelection 选择工具 / stageObservation 读取结果 / 泛化阶段行：
-  //  用户规格 Part 2 —— 时间线改为渲染真实操作，不再有机件行。)
   // ---------- v9.5.1 Recovery / Resume / Memory / Engine ----------
-  // v1.22.1：服务商内容风控拒绝的诚实提示（与 en 同一语义）
   replyRiskRejected: '服务商的安全风控引擎将该请求判定为高风险并拒绝处理 —— 这是服务商的内容风控，不是 Gemo 或网络的故障。请改写措辞或拆成更小的步骤后重试，或切换模型/服务商。',
   riskNoticeSwitchModel: '切换模型',
   errorQuotaExceeded: '服务商配额已耗尽 —— 当前 API Key 没有剩余额度。请在「服务商中心」更换 Key，或切换到其它已配置的服务商。',
@@ -1561,7 +1445,6 @@ export const zh = {
   engineCheckpointDataHint: '{count} 份检查点，共 {kb} KB。7 天后自动过期。',
   engineClearCheckpoints: '清除',
   engineCheckpointsCleared: '已清除 {count} 份检查点',
-  // v1.18.4.1: diagnostics surface (was a zero-consumer module — now real UI)
   engineDiagnosticsTitle: '引擎诊断',
   engineDiagnosticsHint: '仅实时计数 — 无内容、无密钥。本浏览器会话的流式健康、最差工具与最近执行。',
   engineDiagnosticsRefresh: '刷新',
@@ -1653,7 +1536,6 @@ export const zh = {
   integrationToolPreviewRunDescription: 'Build→Run→Fix：在真实沙盒浏览器里运行交付的 Web 项目，回收 console 错误、页面统计与截图。',
   integrationToolSemanticSearch: '语义检索',
   integrationToolSemanticSearchDescription: '按意思检索项目文件（向量匹配），返回相关代码块与行号范围。',
-  // v9.7.3 自我进化：技能库工具
   integrationToolSkillSave: '沉淀技能',
   integrationToolSkillSaveDescription: '把可复用做法存入本地技能库；相似技能差分更新，绝不重复。',
   integrationToolSkillList: '技能库',
@@ -1710,7 +1592,6 @@ export const zh = {
   codeAiApplied: '已应用并保存到会话',
   codeAiAppliedView: '已应用到当前视图（未找到可持久化的消息）',
 
-  // ---------- v1.13.0 Composer（Codex 参照设计）：权限档下拉 ----------
   approvalSelectorLabel: '工具审批',
   approvalModeReadonly: '只读模式',
   approvalModeReadonlyDesc: 'Gemo 可以阅读和研究，但绝不写入或发送任何内容',
@@ -1718,7 +1599,6 @@ export const zh = {
   approvalModeStandardDesc: '高风险操作先征求批准；文件写入仅限工作区内',
   approvalModeFull: '完全访问',
   approvalModeFullDesc: '审批提示将自动通过；拒绝规则仍然生效',
-  // v1.53.0：统一审批面 —— 铃铛与发送框读同一个队列
   approvalPolicyTitle: '权限级别',
   approvalsPendingTitle: '等待你的批准',
   approvalsPendingCount: '{count} 项待批',
@@ -1727,7 +1607,6 @@ export const zh = {
   approvalsApprove: '批准',
   approvalsDeny: '拒绝',
 
-  // ---------- v1.13.0 Project Row（v1.15.0 瘦身：只留短句，统计键已删） ----------
   projectRowLabel: '项目',
   projectChoose: '选择项目',
   projectNoneYet: '还没有项目',
@@ -1737,14 +1616,9 @@ export const zh = {
   projectAttached: '项目「{name}」已挂载到本会话',
   projectCleared: '已忘记项目档案',
 
-  // ---------- v1.13.0 拆分流：思考区与工作时间线 ----------
-  // v1.15.0（用户命令「补全时写简单的话，别再 Thought + 完成图标」）：
-  // 思考区完成态标题与运行态同一词，完成摘要只留轮数 + 真实秒数；
-  // flowThoughtTitle 键随之退役。
   flowThoughtRounds: '{count} 轮',
   flowThoughtRoundsOne: '1 轮',
 
-  // ---------- v1.16.0 四层记忆 / 固化锚 ----------
   memoryLayerStats: '会话 {working} · 情景 {episodic} · 事实 {semantic} · 方法 {procedural}',
   memoryLayerWorking: '工作',
   memoryLayerEpisodic: '情景',
@@ -1762,7 +1636,6 @@ export const zh = {
   memoryConflictReplaced: '以更新的值替换了旧记忆。',
   memoryLayerHint: '四层记忆：working=当前会话（24h），episodic=会话摘要，semantic=持久事实，procedural=协作偏好与流程。',
 
-  // ---------- v1.16.0 时间线显示模式（只看结论 / 完整工作） ----------
   traceDisplayTitle: '时间线显示',
   traceDisplayHint: '「只看结论」显示自然语言摘要（来自真实步骤，绝不编造）；「完整工作」显示每一步、工具调用与日志。',
   traceDisplaySpeech: '只看结论',
@@ -1777,11 +1650,9 @@ export const zh = {
   traceSpeechFixed: '自检发现并修复了 {count} 个问题',
   traceSpeechDoneNote: '详情在「完整工作」模式下可见。',
 
-  // ---------- v1.16.0 ZIP 检查工具 ----------
   toolZipInspect: '检查压缩包',
   toolZipInspectDescription: '对工作区里已解包的压缩包做只读盘点：条目数、总体积、顶层结构、类型直方图、最大文件、项目清单与可疑可执行文件标记。',
 
-  // ---------- v1.17.0 改进建议（Bounded Autonomy：唯一通道，采纳才生效） ----------
   improvementsTitle: '改进建议',
   improvementsHint: '艰难任务结束后，引擎会如实记录卡点并沉淀一条候选规则；只有你采纳才会生效 —— 绝不自动改动。',
   improvementsEmpty: '暂无建议 —— 只有真正遇到反复修正的任务才会产生。',
@@ -1791,15 +1662,11 @@ export const zh = {
   improvementsDismissedToast: '已忽略该建议。',
   improvementsTaskLabel: '任务',
 
-  // ---------- Provider Center 极简重设计（pc*） ----------
   pcTitle: '服务商',
-  // v1.48.5 — Intern AI 官方发现服务预设卡（用户命令：بی دقه عالیه）
   pcCustomPreset: '自定义服务商',
   pcCustomPresetHint: '任意 OpenAI 兼容端点',
   pcModelFieldLabel: '模型 ID（可选）',
   pcModelFieldHint: '立即固定为默认对话模型 —— 留空自动发现',
-  // v1.48.7 — Add Provider 从根重设：OpenRouter 第一路径（临时取代 Claude 预设），
-  // 双步路径流 + 认证风格自动识别 + 所有路径下字段可自由改。
   pcCatalogPreset: '目录',
   pcCatalogPresetHint: '100+ 已知服务商，自动预填',
   pcStepPaths: '选择路径',
@@ -1812,7 +1679,6 @@ export const zh = {
   pcGetApiKey: '获取 API Key',
   pcDeleteAsk: '删除该服务商？',
   pcTestOk: '连接正常',
-  // v1.48.5 — 目录浏览器（老设计回归 · 整理版）
   pcCatalogTitle: '更多服务商（100+）',
   pcCatalogSearch: '搜索服务商…',
   pcCatalogAll: '全部',

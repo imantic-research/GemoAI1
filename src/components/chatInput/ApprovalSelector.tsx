@@ -96,7 +96,6 @@ const MODES: {
     id: 'readonly',
     labelKey: 'approvalModeReadonly',
     descKey: 'approvalModeReadonlyDesc',
-    // 中性灰蓝（neutral）：无风险也不抢眼 —— 与琥珀/红拉开完整层级
     color: '#7e9cc0',
     icon: BookOpenIcon,
   },
@@ -104,7 +103,6 @@ const MODES: {
     id: 'standard',
     labelKey: 'approvalModeStandard',
     descKey: 'approvalModeStandardDesc',
-    // 琥珀（caution）：等待人工批准 —— 用户指定 «برتقالي أو أصفر»
     color: '#f5a623',
     icon: HandIcon,
   },
@@ -112,7 +110,6 @@ const MODES: {
     id: 'full',
     labelKey: 'approvalModeFull',
     descKey: 'approvalModeFullDesc',
-    // 红（danger）：无门禁全权限 —— 用户指定 ShieldHalf + «لا يجب أن يظهر بالأخضر»
     color: '#ef4444',
     icon: ShieldHalfIcon,
   },
@@ -134,7 +131,6 @@ export const ApprovalSelector = () => {
   })
   useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
   const items = useNotifications((state) => state.items)
-  // v1.53.0: نفس طابور الجرس — لا مصدر ثانٍ للموافقات
   const pending = useMemo(
     () => items.filter((entry) => entry.type === 'approval' && entry.approval),
     [items]

@@ -78,7 +78,6 @@ export const MessageFile = ({
       )
     ) : null
 
-    // 上传中：本地原件已在 IndexedDB，先垫在蒙层下显示，避免只有一块灰色占位
     if (uploading) {
       return (
         <div className={clsx(styles.image, styles.imageThumb)} title={file.name}>
@@ -90,13 +89,11 @@ export const MessageFile = ({
       )
     }
 
-    // 「上传失败」只显示状态，其余原因写在图片底部的渐变上
     const reason =
       errorText && errorText !== t('uploadFileStatusFailed') ? (
         <span className={styles.reason}>{errorText}</span>
       ) : null
 
-    // 上传失败不可重试：保留缩略图，底部渐变显示原因
     if (failed && !retry) {
       return (
         <div
@@ -114,7 +111,6 @@ export const MessageFile = ({
       )
     }
 
-    // 上传失败可重试：缩略图 + 红色描边 + 蒙层重试图标，原因在底部
     if (failed && retry) {
       const retryLabel = t('uploadRetry', { message: errorText ?? t('uploadFileStatusFailed') })
       return (
@@ -135,7 +131,6 @@ export const MessageFile = ({
       )
     }
 
-    // 正常态：链接到原件
     return url ? (
       <a
         className={clsx(styles.image, styles.imageThumb)}
@@ -147,7 +142,6 @@ export const MessageFile = ({
         {preview}
       </a>
     ) : (
-      // 原件还没加载出来（极短暂）
       <div className={styles.image} />
     )
   }

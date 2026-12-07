@@ -27,7 +27,6 @@ import { listWorkspaceTree, readWorkspaceEntry, sessionRoot } from './workspaceF
 /** 判断文件名是否是 ZIP 压缩包（附件 / 草稿 / 校验共用单一判定） */
 export const isZipName = (name: string) => /\.zip$/i.test(name ?? '')
 
-// ---------- 导入限额（真实声明，绝不假装无界） ----------
 
 /** 单个 ZIP 展开后的总量上限；字节 */
 const ZIP_TOTAL_BYTES = 256_000_000
@@ -59,7 +58,6 @@ export type ZipImportResult = {
   error?: 'corrupt' | 'unavailable'
 }
 
-// ---------- 路径安全（独立于 sanitizeWorkspacePath：深度放宽、规则同等严格） ----------
 
 const sanitizeEntryPath = (raw: string): string | null => {
   if (!raw || raw.endsWith('/')) {
@@ -99,7 +97,6 @@ export const zipRootFolder = (archiveName: string): string => {
   return (safe || 'archive').slice(0, 80)
 }
 
-// ---------- OPFS 直写（嵌套真实路径；与 workspaceFsTools 同一安全边界） ----------
 
 const writeEntryBytes = async (
   root: FileSystemDirectoryHandle,
@@ -158,7 +155,6 @@ export const importZipIntoWorkspace = async (
   if (!dir) {
     return { ...base, error: 'unavailable' }
   }
-  // 根目录句柄（create: true —— 首次导入建目录；条目写入用带根段前缀的完整路径）
   try {
     await dir.getDirectoryHandle(root, { create: true })
   } catch {
@@ -174,7 +170,6 @@ export const importZipIntoWorkspace = async (
   const treeAll: string[] = []
   for (const raw of paths) {
     const path = sanitizeEntryPath(raw)
-    // 目录条目与内部垃圾（__MACOSX / .git 对象库 —— 百级深、对源码阅读零价值）
     if (!path || raw.includes('__MACOSX') || path.startsWith('.git/') || path === '.git') {
       continue
     }
@@ -206,7 +201,6 @@ export const importZipIntoWorkspace = async (
   return base
 }
 
-// ---------- 发送时机的幂等导入队列（stream.ts 消费） ----------
 
 /** 已导入的附件 id（按会话）：重试 / 重新生成不重复落盘 */
 const imported = new Map<string, Set<string>>()
@@ -249,7 +243,6 @@ export const runZipImports = async (
     }
     const blob = await loadBlob(zip.id)
     if (!blob) {
-      // 本地原件缺失（导入的历史会话）：如实跳过，不伪造导入成功
       continue
     }
     const result = await importZipIntoWorkspace(sessionId, zip.name, blob)
@@ -283,7 +276,6 @@ export const probeZipSignature = async (file: File): Promise<boolean> => {
       return false
     }
     if (head[0] === 0x50 && head[1] === 0x4b) {
-      // "PK" + 本地文件头 \x03\x04 或空归档 \x05\x06 / 分卷 \x07\x08
       return head[2] === 0x03 || head[2] === 0x05 || head[2] === 0x07
     }
     return false
@@ -292,7 +284,6 @@ export const probeZipSignature = async (file: File): Promise<boolean> => {
   }
 }
 
-// ---------- 普通聊天的 ZIP 文本内联（诚实预算内恢复「模型能读到压缩包内容」） ----------
 
 const INLINE_TEXT_RE =
    /\.(md|markdown|txt|text|json|jsonc|csv|tsv|yml|yaml|toml|ini|cfg|xml|html?|css|scss|js|mjs|cjs|jsx|ts|tsx|py|rb|go|rs|java|kt|kts|swift|c|h|cpp|hpp|cs|php|sh|bash|sql|vue|svelte|svg|gitignore|env|log)$/i
@@ -346,7 +337,6 @@ export const collectZipTextInline = async (sessionId: string): Promise<InlineTex
   return picked
 }
 
-// ---------- 工作区环境注入（用户命令：智能体必须知道自己身处哪个项目/环境） ----------
 
 const formatBytes = (bytes: number): string => {
   if (bytes >= 1_000_000) {
@@ -360,7 +350,6 @@ const formatBytes = (bytes: number): string => {
 
 const TOP_LEVEL_PREVIEW = 12
 
-// ---------- v1.16.0 环境感知：真实栈画像（只认工作区里真实存在的文件，绝不臆测） ----------
 
 /** 顶部清单：项目指纹文件 → 栈名（探测表 —— 全部是业界通用清单文件名） */
 const STACK_MARKERS: { file: string; stack: string; language?: string }[] = [
@@ -489,8 +478,6 @@ export const buildWorkspaceEnvironmentPrompt = async (
     lines.push(
       `- Workspace holds ${files.length} file(s), ${formatBytes(totalBytes)} total. Top-level entries: ${topLevel.join(', ')}${topLevel.length >= TOP_LEVEL_PREVIEW ? ' …' : ''}`
     )
-    // v1.16.0 环境感知：真实栈画像 —— 只报告清单指纹文件真实存在（含 package.json
-    // 框架字段）；无指纹 = «unknown stack» 如实注入，绝不臆测项目类型。
     if (agent) {
       const packageJsonPath = files.find((file) => file.path.split('/').pop() === 'package.json')
       const packageJsonContent = packageJsonPath

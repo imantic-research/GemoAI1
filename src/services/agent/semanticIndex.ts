@@ -54,7 +54,6 @@ export type CodeMatch = {
   snippet: string
 }
 
-// ---------- 向量机制（与 memory/store.ts 同族实现，独立副本避免互相牵连） ----------
 
 const normalizeText = (text: string): string =>
   text.toLowerCase().replace(/[\s\p{P}]+/gu, ' ').trim()
@@ -76,13 +75,11 @@ const featureTokens = (text: string): Map<string, number> => {
   for (const word of normalizeText(text).split(' ')) {
     if (word.length > 2 && !STOPWORDS.has(word)) {
       bump(`w:${word}`, 1)
-      // 中英阿之外的形态变化兜底：词内 trigram 通道（对代码标识符 camelCase 同样有效）
       if (word.length >= 5 && /[^\p{ASCII}]/u.test(word)) {
         for (let i = 0; i + 3 <= word.length; i += 1) {
           bump(`t:${word.slice(i, i + 3)}`, 0.35)
         }
       }
-      // 代码标识符切分：myCoolFunction → my + cool + function
       const parts = word.split(/(?=[A-Z])/).filter((part) => part.length > 2)
       if (parts.length > 1) {
         for (const part of parts) {
@@ -134,7 +131,6 @@ const buildIdf = (chunks: { text: string }[]): Map<string, number> => {
   return idf
 }
 
-// ---------- 索引构建与缓存 ----------
 
 type IndexCacheEntry = { index: CodeIndex; at: number }
 const indexCache = new Map<string, IndexCacheEntry>()
@@ -210,13 +206,8 @@ export const buildCodeIndex = async (sessionId: string): Promise<CodeIndex> => {
         return cached.index
       }
     } catch {
-      // 目录不可用时照旧全量重建（内部自带兜底）
     }
   }
-  // v1.1.0 修复：与 tools.ts 的 read_project_file / list_project_files 同一嵌套层
-  // （旧扁平 list 不递归、旧扁平 read 只认扁平名 —— edit_file 写过 src/… 的文件对
-  // 语义检索完全不可见，semantic_search 对磁盘上真实存在的文件报“无匹配”）。
-  // listWorkspaceTree 递归含子目录；旧扁平文件就在会话根目录下，天然仍在树里。
   const files = await listWorkspaceTree(sessionId)
   const indexable = selectIndexableFiles(files)
   const chunks: CodeChunk[] = []
@@ -230,9 +221,6 @@ export const buildCodeIndex = async (sessionId: string): Promise<CodeIndex> => {
   for (const chunk of chunks) {
     chunk.vector = toVector(featureTokens(chunk.text), idf)
   }
-  // v1.1.0 修复：签名与 listingSignature 同一选取、同一字段口径（path/bytes/modifiedAt）
-  // —— 旧签名按目录序构建而 listingSignature 按新近序，两者几乎永不相等，缓存
-  // 有效性检查形同虚设（每 TTL 全量重建）。现在同一函数产出，未变即命中。
   const signature = indexable.map((file) => `${file.path}:${file.bytes}:${file.modifiedAt}`).join('|')
   const index: CodeIndex = { chunks, idf, signature }
   indexCache.set(sessionId, { index, at: Date.now() })
@@ -248,7 +236,6 @@ export const invalidateCodeIndex = (sessionId?: string) => {
   }
 }
 
-// ---------- 检索 ----------
 
 const clipSnippet = (text: string): string => {
   const lines = text.split('\n')

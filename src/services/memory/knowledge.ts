@@ -53,15 +53,12 @@ const kindOf = (text: string): KgNodeKind => {
 /** استخراج مرشحي كيانات من نص ذكرى: مقتبسات، ما بعد "قرار:"، أسماء مركبة قصيرة */
 export const extractEntities = (text: string): string[] => {
   const out = new Set<string>()
-  // مقتبسات «...» أو "..."
   for (const m of text.matchAll(/[«"]([^«»"]{2,40})[»"]/gu)) {
     out.add(m[1].trim())
   }
-  // بعد علامة القرار: (قرار: X / decision: X)
   for (const m of text.matchAll(/(?:قرار|decision)\s*[:：]\s*([^.\n؛;]{2,60})/giu)) {
     out.add(m[1].trim())
   }
-  // كيان تقني صريح: كلمة إنجليزية/رقمية مركبة (React18، PostgreSQL، Redis7…)
   for (const m of text.matchAll(/\b[A-Za-z][A-Za-z0-9._-]{2,20}\b/g)) {
     const token = m[0]
     if (/[A-Za-z]/.test(token) && !/^(the|and|for|with|from|this|that|uses?|prefers?|project|decision)$/i.test(token)) {

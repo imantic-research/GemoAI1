@@ -6,12 +6,10 @@ import type { AgentReason, BuiltinToolName } from './types.js'
 import { executeAgentTool, stepLabel, type ToolContext } from './tools.js'
 import { validateToolInput } from './toolSchema.js'
 import { scanTextToolCalls } from './textToolCall.js'
-// v1.20.0：中心化工具去重防线（与主引擎同一契约 —— 重复名绝不抵达服务商）
 import { dedupeToolSpecs } from './toolContract.js'
 import { capToolOutput } from './toolResult.js'
 import { compactAgentTrail, estimateTokens } from './contextCompact.js'
 import { getActiveModelInfo } from '../providers/store.js'
-// v1.23.0 (hierarchy.ts المصدر الواحد): قاعدة الوكيل حسب عمقه + قائمة أدوات العمق 2
 import { subagentDelegationRule, filterToolsForDepth2 } from './hierarchy.js'
 
 /**
@@ -25,7 +23,6 @@ import { subagentDelegationRule, filterToolsForDepth2 } from './hierarchy.js'
  * - 返回结构化结果（status / steps / toolsUsed / files），绝不编造执行。
  */
 
-// ---------- 常量与策略 ----------
 
 /** 子智能体步数预算：默认 8（v9.7.1：从 6 上调 —— 实测复杂子任务常被 6 卡住）；
  *  v9.6.1 硬上限 12 → 32（动态预算，不再小常数限死复杂子任务） */
@@ -37,10 +34,6 @@ const SUBAGENT_STEP_OUTPUT_LIMIT = 4000
 /** v1.6.0：子智能体 trail 压缩开关（与主引擎 contextCompaction 同一思想，恒开） */
 const SUBAGENT_TRAIL_COMPACTION = true
 
-// v1.6.0（根修 M3）：并行安全 = 只读分类单一真源 —— 旧实现这里手抄第三份名单
-// （缺 tool_search / preview_run / semantic_search，主引擎与子智能体的并行
-// 批次判定互不一致）。现在直接取 permissions.ts 的 READONLY_TOOLS：
-// 权限门、注册表 metadata、主引擎批次、子智能体批次全部同源。
 const SAFE_PARALLEL_TOOLS: ReadonlySet<string> = READONLY_TOOLS
 
 /**
@@ -59,13 +52,11 @@ const SUBAGENT_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
   'web_download',
   'list_project_files',
   'read_project_file',
-  // ---------- v9.7.0 扩展（子智能体可用的真实新工具） ----------
   'edit_file',
   'move_file',
   'copy_file',
   'create_directory',
   'file_metadata',
-  // ---------- v1.16.0 ZIP 检查（只读盘点） ----------
   'zip_inspect',
   'search_files',
   'apply_patch',
@@ -134,10 +125,7 @@ export type SubagentProgressEvent =
   | { type: 'step_start'; tool: string; label: string }
   | { type: 'step_end'; tool: string; label: string; ok: boolean }
 
-// v1.1.0：DELEGATE_TASK_SPEC 已移至 tools.ts（它唯一的消费者 —— TOOL_SPECS 注册表；
-// 同时拆除 tools.ts ⇄ subagent.ts 的求值期循环依赖）。
 
-// ---------- 子智能体系统提示 ----------
 
 /** 专职角色指南（v1.0.1 Imantic Canonical —— 与 UI 人设同源的英文职责文本） */
 const ROLE_GUIDES: Record<string, string> = {
@@ -192,7 +180,6 @@ const subagentSystemPrompt = (role: string, allowedTools: string[], projectFiles
   '3. Inspect before editing. Preserve existing architecture and unrelated behavior.',
   `4. Available tools: ${allowedTools.join(', ')}. Use only these - never attempt to bypass a disabled tool, denied policy, approval requirement, or workspace boundary.`,
   '5. Do not spawn additional agents - complete the assigned scope yourself.',
-  // v1.23.0 (hierarchy.ts): القاعدة حسب العمق الفعلي — نصها يطابق الأدوات المسموحة حرفيًا
   subagentDelegationRule(depth),
   '7. Verify important outcomes using actual tool results. A tool attempt is not proof of success.',
   '8. Never claim a file was created, changed, tested, or delivered unless the corresponding tool result confirms it. Files must be delivered with write_file (new) or edit_file / apply_patch (existing), never pasted as complete code blocks.',
@@ -206,7 +193,6 @@ const subagentSystemPrompt = (role: string, allowedTools: string[], projectFiles
   'Return a concise structured report containing: status (completed / partially completed / blocked); work performed and important findings; files actually created or changed; verification actually performed and its result; remaining issues, assumptions, or risks. Keep the report in tight prose - at most 3 bullet points, no bullet walls.',
 ].join('\n')
 
-// ---------- 工具批次执行（安全工具并行、写入类按序） ----------
 
 type SubToolCall = { id: string; name: string; arguments: string }
 
@@ -221,15 +207,12 @@ export const executeSubagentToolCalls = async (
   calls: SubToolCall[],
   context: ToolContext,
   allowedTools: ReadonlySet<string>,
-  // v1.1.0：回执带上调用 id（按 id 匹配进度标签 —— 同名双调用不再错配）
   onItemSettled?: (item: { id: string; name: string; ok: boolean }) => void
 ): Promise<{ id: string; name: string; ok: boolean; output: string; fileBlock?: SubagentResult['fileBlocks'] extends (infer T)[] | undefined ? T : never }[]> => {
   type Item = { id: string; name: string; ok: boolean; output: string; fileBlock?: { name: string; language: string; content: string } }
   const crashOutput = (call: SubToolCall, error: unknown): string =>
     `Tool "${call.name}" threw an unexpected error: ${error instanceof Error ? error.message : String(error)}. Treat it as failed and continue with another approach.`
   const runOne = async (call: SubToolCall): Promise<Item> => {
-    // v1.2.4（用户规格）：取消后不再启动任何新工具 —— 危险操作绝不带着已作废的
-    // 信号继续执行；该调用按「已取消」配对回执，批内配对完整性不破。
     if (context.signal.aborted) {
       return {
         id: call.id,
@@ -255,14 +238,6 @@ export const executeSubagentToolCalls = async (
         output: `Tool "${call.name}" is not in this subagent's allowed tool set. Use: ${[...allowedTools].join(', ')}.`,
       }
     }
-    // ---------- v1.2.4 根因修复（用户规格 · 权限零例外）：统一权限门 ----------
-    // 旧实现只查子智能体白名单就直通 executeAgentTool —— Read Only 模式、逐工具
-    // deny/停用、以及 ask 审批在执行层全部被绕过（声明层过滤挡不住模型的幻构
-    // 调用；edit_file 默认 ask 在子智能体里静默直跑 = 真实的权限提升）。
-    // 现在主引擎 / delegate_task / Deep Research 研究员三条链路共用的这个执行点
-    // 一律先过 resolvePermission 单一决策点（permissions.ts）—— 无任何例外。
-    // （cast 安全性：能走到这里必然 ∈ allowedTools ⊆ 内置工具 ⊆ ToolKey。）
-    // v1.49.0（P2）：与执行门同一签名 —— builtin origin 显式传入。
     const decision = resolvePermission(call.name, getToolPolicy(call.name as ToolKey), 'builtin')
     if (decision.action === 'block') {
       return {
@@ -273,8 +248,6 @@ export const executeSubagentToolCalls = async (
       }
     }
     if (decision.action === 'approve') {
-      // 子智能体没有审批面（无法弹通知中心）—— 如实拒绝，绝不静默放行：
-      // 队长要么在主会话亲自执行（那里有审批流），要么先向用户说明。
       return {
         id: call.id,
         name: call.name,
@@ -282,15 +255,7 @@ export const executeSubagentToolCalls = async (
         output: `Tool "${call.name}" requires user approval, which a subagent cannot obtain. Do not retry it here; the lead agent must run it itself (through the approval prompt) or ask the user first.`,
       }
     }
-    // v1.2.4（用户规格 · 故障隔离）：执行崩溃按真实错误文本落定为失败结果
-    //（旧实现顺序批直接把整个子智能体拖进 provider_error，剩余调用结果全丢）。
     try {
-      // v1.19.0 (توصيل policyKeeper — المستهلك الإنتاجي الأول): مسار الوكيل
-      // الفرعي كان يملك resolvePermission يدويًا أعلاه لكن بلا سور زمني ولا
-      // validateToolResult — الآن السلسلة المقدسة كاملة عبر نقطة واحدة:
-      // resolvePermission → runWithTimeoutFence → validateToolResult.
-      // (قرار الصلاحية أعلاه يبقى حارس البوابة المبكر نفسه؛ guardToolCall
-      //  يعيد فحصه ذريًا داخل السلسلة — الأشد يفوز، لا ازدواج سلوك.)
       const { guardToolCall } = await import('../core/policyKeeper.js')
       const { getToolDefinition } = await import('./toolRegistry.js')
       const guarded = await guardToolCall({
@@ -325,7 +290,6 @@ export const executeSubagentToolCalls = async (
   for (const call of calls) {
     ;(isSafeParallelTool(call.name) ? parallel : sequential).push(call)
   }
-  // 并行批（Promise.allSettled —— 单个崩溃不拖垮整批）；每个落定即回报（实时进度）
   const parallelResults = await Promise.allSettled(
     parallel.map(async (call) => {
       const item = await runOne(call)
@@ -333,8 +297,6 @@ export const executeSubagentToolCalls = async (
       return item
     })
   )
-  // v1.2.4：兜底层（runOne 现已不抛异常，此分支只为绝对不漏配对）——
-  // 崩溃回执带真实错误文本，不再是无从诊断的空话。
   const items: Item[] = parallelResults.map((outcome, index) =>
     outcome.status === 'fulfilled'
       ? outcome.value
@@ -345,7 +307,6 @@ export const executeSubagentToolCalls = async (
           output: crashOutput(parallel[index], outcome.reason),
         }
   )
-  // 写入批（保持顺序）；同样逐个回报
   for (const call of sequential) {
     const item = await runOne(call)
     onItemSettled?.({ id: item.id, name: item.name, ok: item.ok })
@@ -354,22 +315,17 @@ export const executeSubagentToolCalls = async (
   return items
 }
 
-// ---------- 子智能体主循环 ----------
 
 /** 运行一个子智能体：受限工具的独立 OpenAI 循环，返回结构化结果 */
 export const runSubagent = async (options: SubagentOptions): Promise<SubagentResult> => {
   const { role, goal, context } = options
   const budget = Math.max(1, Math.min(SUBAGENT_MAX_STEPS, options.maxSteps ?? SUBAGENT_DEFAULT_STEPS))
-  // v1.1.0 根因修复：显式传入的 allowed_tools 全部非法时，旧实现回退「全量白名单」
-  // —— 文档承诺「再窄也只收紧不放宽」，实际却悄悄放宽到全部工具。现在如实拒绝。
   const requested = options.allowedTools ?? []
   const depth = options.depth ?? 1
   let allowedList = (requested.length > 0 ? requested : [...SUBAGENT_ALLOWED_TOOLS]).filter((tool) =>
     SUBAGENT_ALLOWED_TOOLS.has(tool)
   )
   if (depth === 2) {
-    // v1.23.0：深度 2 = 只读/执行工具集（单一真源 filterToolsForDepth2）——
-    // 写入与委派在脚本层就剥掉，提示词规则与工具声明一致（不再自相矛盾）
     allowedList = filterToolsForDepth2(allowedList)
   }
   if (requested.length > 0 && allowedList.length === 0) {
@@ -384,8 +340,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
   }
   const allowed = new Set(allowedList)
 
-  // v9.7.2 合并信号：会话取消 或 单独取消该子智能体，任一触发即中止 ——
-  // 循环、流式请求与工具执行全部走 effective.signal
   const effective = new AbortController()
   const forwardAbort = () => effective.abort()
   context.signal.addEventListener('abort', forwardAbort, { once: true })
@@ -395,7 +349,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
   const messages: OpenAIChatMessage[] = [
     {
       role: 'system',
-      // v9.7.1：注入项目文件清单 —— 子智能体不再浪费一步 list_project_files
       content: subagentSystemPrompt(
         role,
         [...allowed],
@@ -405,10 +358,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
     },
     { role: 'user', content: goal.slice(0, 6000) },
   ]
-  // 工具声明由调用方传入（tools.ts buildAgentTools 会按权限过滤一次；
-  // 这里再按子智能体白名单收一次 —— 双保险）。
-  // v1.20.0：发往服务商前再过中心化去重防线（与主引擎同一 toolContract）——
-  // 重复名抵达严格服务商 = 400 "duplicate names"，子智能体循环同样不得例外。
   const toolSpecs = dedupeToolSpecs(
     (context.subagentToolSpecs ?? []).filter(
       (spec) => allowed.has((spec as { function: { name: string } }).function?.name)
@@ -439,16 +388,12 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
         effective.signal
       )) {
         if (event.type === 'content_block_start' && event.content_block.type === 'text') {
-          // 文本块：聚合（简化 —— 子智能体文本不需要逐块展示）
         } else if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
           text += event.delta.text
         } else if (event.type === 'agent_tool_calls') {
           calls = (event as { calls: SubToolCall[] }).calls
         }
       }
-      // v1.24.2（text tool-call root fix）：النموذج قد يكتب استدعاءات الأدوات نصًا
-      // داخل الردّ (صيغة MiMo: <tool_call><function=...>) — بلا محلّل، النص الخام
-      // يصبح «التقرير النهائي» ولا يُنفَّذ شيء. استخراج + تنظيف قبل قرار الانتهاء.
       if (calls.length === 0 && toolSpecs.length > 0) {
         const scanned = scanTextToolCalls(text)
         if (scanned.calls.length > 0) {
@@ -456,18 +401,12 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
           text = scanned.cleaned
         }
       }
-      // v1.1.0：每轮文本都留存 —— 异常路径的「partial output」此前永远是空串
-      //（finalText 只在 break 分支赋值，catch 里的 ${finalText} 是恒空的谎言）。
       finalText = text.trim() || finalText
       if (calls.length === 0) {
         finalText = text.trim()
         endedCleanly = true
         break
       }
-      // v1.1.0 根因修复（协议配对完整性）：旧实现先推「全部 calls」的 assistant 消息，
-      // 再按剩余预算截批 —— 超预算的调用永远得不到 tool 结果，下一个请求被
-      // 严格服务商 400 拒绝，子智能体直接死于 provider_error。现在：被裁掉的
-      // 调用即时回执占位结果（配对完整 + 模型知情），并附上终结指令。
       const remaining = budget - steps
       const batch = remaining <= 0 ? [] : calls.slice(0, Math.max(1, remaining))
       const dropped = calls.slice(batch.length)
@@ -496,7 +435,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
         })
         continue
       }
-      // v9.7.2 实时进度：每个工具调用开始即直播（标签与主引擎 stepLabel 同源）
       const labelOf = new Map<string, string>()
       for (const call of batch) {
         let label = call.name
@@ -509,10 +447,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
         labelOf.set(call.id, label)
         options.onProgress?.({ type: 'step_start', tool: call.name, label: label.slice(0, 80) })
       }
-      // ---------- v1.23.0（根修 · 深度 2 变成真的）：深度 1 代理的 delegate_task
-      // 在代理循环内部拦截执行 —— 走同一条 beginDelegation 政策（深度 2、只读
-      // 工具集、继承预算一半），子代理并行跑（同轮多委派 allSettled），
-      // 取消沿 effective.signal 传播，结果作为 tool 回执喂回代理。
       const delegationCallsInBatch = depth === 1 ? batch.filter((call) => call.name === 'delegate_task' || call.name === 'agent_delegate') : []
       let delegationResults: { id: string; name: string; ok: boolean; output: string }[] = []
       if (delegationCallsInBatch.length > 0) {
@@ -548,7 +482,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
               depth: 2,
               maxSteps: typeof childInput.maxSteps === 'number' ? Math.min(childInput.maxSteps, verdict.budget) : verdict.budget,
               context: ctx,
-              // 取消沿父代理信号传播（会话停止 = 全体停止）
               runSignal: effective.signal,
             })
             settleDelegation(sessionId, verdict.delegationId, child.ok ? 'done' : 'failed', (child.fileBlocks ?? []).map((file) => file.name))
@@ -561,7 +494,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
             }
           })
         )
-        // 委派消耗预算（诚实计数 —— 时间线与用量一致）
         steps += delegationCallsInBatch.length
         for (const call of delegationCallsInBatch) {
           toolsUsed.push(call.name)
@@ -573,7 +505,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
             ok: outcome?.ok ?? false,
           })
         }
-        // 委派交付的文件回收到父代理交付列表（同主引擎 delegate_task 语义）
         for (const outcome of delegationResults) {
           const withFiles = outcome as { _fileBlocks?: { name: string; language: string; content: string }[] }
           if (withFiles._fileBlocks) {
@@ -603,8 +534,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
               })) as ToolOutcome[]),
             ]
           : ((await executeSubagentToolCalls(batch, ctx, allowed, (item) => {
-        // v1.1.0：按调用 id 匹配标签（旧按工具名 find —— 同名双调用时第二个的
-        // 结束进度永远错配到第一个的标签）。
           options.onProgress?.({
             type: 'step_end',
             tool: item.name,
@@ -618,9 +547,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
         if (result.fileBlock) {
           fileBlocks.push(result.fileBlock)
         }
-        // v1.6.0（根修 H3）：子智能体每步输出走统一预算（capToolOutput），再叠加
-        // 更紧的 4000 字符步内上限 —— 旧实现 slice(0, 8000) 裸切：无诚实标注，
-        // 且 32 步 × 8K ≈ 256K 字符在 trail 里无压缩地堆积（见下）。
         const capped = capToolOutput(result.name, result.output)
         const output =
           capped.length > SUBAGENT_STEP_OUTPUT_LIMIT
@@ -628,10 +554,6 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
             : capped
         messages.push({ role: 'tool', tool_call_id: result.id, content: output })
       }
-      // v1.6.0（根修 H3）：子智能体 trail 压缩 —— 与主引擎同一套 graduated
-      // compaction（22% 窗口阈值）。旧实现无任何预算感知：长委托在小窗口模型上
-      // 于第 N 轮 provider_error，队长的自动重试还会把整个子智能体从头重跑
-      //（成本翻倍）。压缩保持 tool_call / tool 配对结构完整，绝不产生 400。
       if (SUBAGENT_TRAIL_COMPACTION) {
         const windowTokens = getActiveModelInfo(ctx.model ?? '')?.contextLength ?? 32768
         const trailBudget = Math.floor((windowTokens > 0 ? windowTokens : 32768) * 0.22)
@@ -669,16 +591,11 @@ export const runSubagent = async (options: SubagentOptions): Promise<SubagentRes
   }
 
   const fileNote = fileBlocks.length > 0 ? ` Files delivered: ${fileBlocks.map((file) => file.name).join(', ')}.` : ''
-  // v9.7.1 防幻影交付守卫：报告声称写了文件但本轮 write_file 实际零交付 ——
-  // 如实给队长标注，绝不把口头交付当真（E2E 实测发现子智能体用元工具后
-  // 「描述」文件而未真正 write_file 的真实案例）
   const claimPattern = /\b(wrote|written|created|saved|delivered|delivered a file)\b[^.]{0,60}\b(file|hello\.|\.js|\.py|\.html|\.md|\.css|\.ts|\.json)\b|\bwrite_file\b/i
   const phantomDelivery =
     fileBlocks.length === 0 && claimPattern.test(finalText)
       ? '\n\nHONESTY FLAG (engine): the subagent report mentions file delivery, but NO file was actually delivered by write_file in this run (real delivered-file list is empty). Do not treat the file as existing — either delegate again with write_file in the tool set, or write the file yourself from the reported content.'
       : ''
-  // v1.1.0：轮次耗尽不再谎报 status:completed（旧实现 MAX_ROUNDS 用尽后照常
-  // 返回 completed —— 队长把「被掐断」当「做完了」写进最终答案）。
   const status = endedCleanly ? 'completed' : 'incomplete'
   return {
     ok: true,

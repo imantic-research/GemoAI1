@@ -116,11 +116,9 @@ export const classifyEngineIntent = (text: string): EngineIntent => {
   if (EXPLAIN_INTENT.test(trimmed)) {
     add(-2, 'explain-intent')
   }
-  // طلب قصير جدًّا بلا إشارة تنفيذ: محادثة (لا نفتح خط أنابيب كامل لسؤال من كلمتين)
   if (trimmed.length <= 12 && score < 3) {
     return { mode: 'chat', score, reasons: [...reasons, 'too-short'] }
   }
-  // «؟» وحدها مع شرح صريح = محادثة
   if (/[?？]\s*$/.test(trimmed) && score <= 0) {
     return { mode: 'chat', score, reasons: [...reasons, 'question'] }
   }
@@ -163,7 +161,6 @@ export const resolveEngineForTurn = (
   if (sessionMode === 'agent') {
     return 'agent'
   }
-  // v1.57.3: الاختيار الصريح للمستخدم (زر Chat) يفوز على المصنّف — لا إعادة تخمين
   if (sessionMode === 'chat') {
     return 'chat'
   }

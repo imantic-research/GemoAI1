@@ -1,18 +1,5 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-// v1.44.0（用户命令 «انت ماتعود نرسم ايقونات بل استعمل مكتبات رتقيه»）：
-// lucide-react 全程 —— 不手绘 SVG。
-// v1.48.2（用户命令 «صلح تبع account تراه مربوط صح … تبع email تراه في مسجل
-// ايمايل و تبع يوزر ما عندي ما اعمل بيها و اربطه صح بي نضام موجود تبع فاير باس
-// و ضيف تسجيل بي GitHub or apple او حذف حساب او تغير اسم حساب»）：
-// Account 卡从假字段改为 Firebase 真源 —— 从根重建：
-// - 已登录：Email 行 = Firebase 账户邮箱（只读 + 登录方式说明，不再可编辑、
-//   不再有本机假邮箱）；Display name = 编辑草稿 → Save changes 直写
-//   Firebase profile（updateProfile）；Username 字段整体删除（用户没有也不需要）；
-// - 新增：登录方式徽标（Google / Apple / GitHub / Email）、危险区「删除账户」
-//   （Firebase deleteUser + 二次确认 + 需要重登的诚实提示）；
-// - 未登录：同卡形 —— 名字本地可编辑（诚实说明 stored locally），Email 行
-//   不再显示假值而是「Sign in to sync」，身份卡提供 Sign in 入口。
 import {
   Link2Icon,
   LogOutIcon,
@@ -39,10 +26,8 @@ import {
   type UnlinkResult,
 } from '../../services/auth/store.js'
 import { openSignIn } from '../auth/signInDialogState.js'
-// v1.48.3：关联账户卡的提供方徽标 —— 与登入窗同一真源（providerMarks）
 import { GoogleMark, AppleMark, GithubMark } from '../auth/providerMarks.js'
 import { showToast } from '../base/toastState.js'
-// v1.48.2：删除账户确认弹层 —— 与会话删除同一 shadcn AlertDialog 骨架
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,7 +52,6 @@ const toAvatarDataUrl = (file: File): Promise<string> =>
       const image = new Image()
       image.onerror = () => reject(new Error('decode-failed'))
       image.onload = () => {
-        // 中心方形裁剪后缩放
         const side = Math.min(image.naturalWidth, image.naturalHeight)
         const sx = (image.naturalWidth - side) / 2
         const sy = (image.naturalHeight - side) / 2
@@ -119,7 +103,6 @@ export const ProfileCard = () => {
   const [saving, setSaving] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
-  // v1.48.3：关联账户操作中态（按 providerId 记录，行内按钮各自禁用）
   const [linkBusy, setLinkBusy] = useState<string | null>(null)
 
   /** 关联次要账户：linkWithPopup 结果逐条诚实提示（同一 uid 多登录方式）。
@@ -157,9 +140,7 @@ export const ProfileCard = () => {
       .finally(() => setLinkBusy(null))
   }
 
-  // 生效名字：登录 = Firebase displayName（本地值只作未登录档案），未登录 = 本地
   const effectiveName = (signedIn ? user?.displayName : localName) ?? ''
-  // 名字草稿：与生效值不同 → Save changes 浮现
   const [nameDraft, setNameDraft] = useState(effectiveName)
   useEffect(() => {
     setNameDraft(effectiveName)
@@ -168,7 +149,6 @@ export const ProfileCard = () => {
     ? nameDraft !== (user?.displayName ?? '')
     : nameDraft !== (localName ?? '')
 
-  // 头像来源：本地上传优先；登录且未上传时显示 Firebase 头像
   const avatarSrc = avatar ?? (signedIn ? user?.photoURL ?? null : null)
   const initial = effectiveName.trim().charAt(0).toUpperCase() || ''
   const providerKey = signedIn ? providerLabelKey(user?.provider ?? null) : null

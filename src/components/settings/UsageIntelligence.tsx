@@ -8,7 +8,6 @@ import {
   getUsageTotals,
   useUsage,
 } from '../../services/usage/store.js'
-// v1.47.0：每日图像额度（5 张/天）—— 同一真源显示在 Usage 与账户菜单
 import { imageQuotaView, useImageQuota } from '../../services/chat/imageQuota.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
@@ -43,7 +42,6 @@ const formatCost = (cost: number | null, known: boolean): string => {
     return `$${cost.toFixed(2)}`
   }
   if (cost >= 0.000001) {
-    // 小额费用保留有效位，去掉多余的 0
     return `$${cost.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')}`
   }
   return '$0'
@@ -53,7 +51,6 @@ export const UsageIntelligence = () => {
   const t = useTranslate()
   const records = useUsage((state) => state.records)
   const feedback = useUsage((state) => state.feedback)
-  // v1.47.0：每日图像额度 —— zustand 选择器订阅（生成成功后自动刷新）
   const imageQuota = useImageQuota(imageQuotaView)
   const [confirming, setConfirming] = useState(false)
   const totals = getUsageTotals(records)

@@ -23,7 +23,6 @@ import type { Step } from './view.js'
  *  - حالات موحّدة: pending / active / completed / failed / cancelled / skipped (Part 3).
  */
 
-// ---------- العقد الموحّد (Part 5) ----------
 
 export type ActivityStatus = 'pending' | 'active' | 'completed' | 'failed' | 'cancelled' | 'skipped'
 
@@ -97,7 +96,6 @@ export type ActivityEvent = {
   internal?: boolean
 }
 
-// ---------- أيقونات العرض ----------
 
 export type ActivityIcon =
   | 'thinking'
@@ -127,7 +125,6 @@ export type ActivityIcon =
   | 'sparkles'
   | 'puzzle'
 
-// ---------- خرائط الدلالة الحقيقية (Part 5) ----------
 
 /** أدوات الاكتشاف الداخلي: تنسيق أنابيب الوكيل — لا قيمة مستخدم مواجهة */
 export const DISCOVERY_TOOLS: ReadonlySet<string> = new Set([
@@ -189,8 +186,6 @@ export const humanToolAction = (rawTool: string): string => {
 export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | 'status'>): ToolMapping => {
   const input = step.input ?? {}
   const path = displayPath(asText(input.path, 120))
-  // v1.21.0: الفشل/الإلغاء يُبقيان التسمية التقدمية («Editing X» + «Failed» meta) —
-  // «Updated X» لحالة فاشلة قراءة متناقضة اكتشفها الاختبار الفعلي
   const settledDone = step.status === 'done'
   const fileOp = (
     operation: ActivityOperation,
@@ -300,7 +295,6 @@ export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | '
     case 'gif_generate_assemble':
       return { operation: 'image.generate', icon: 'image', label: { kind: 'key', key: settledDone ? 'actCreatedAnimation' : 'actCreatingAnimation' } }
     default:
-      // أداة غير مصنّفة: تسمية محايدة صادقة من الاسم — لا اختراع عملية
       return {
         operation: 'other',
         icon: 'puzzle',
@@ -309,7 +303,6 @@ export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | '
   }
 }
 
-// ---------- حالة موحّدة من حالة البلوك الحقيقية (Part 3: لا استنتاج من النص) ----------
 
 const stepStatus = (status: AgentStepPart['status'], streaming: boolean): ActivityStatus => {
   if (status === 'running') {
@@ -335,7 +328,6 @@ const stageStatus = (status: 'active' | 'done' | 'failed', streaming: boolean): 
   return status === 'done' ? 'completed' : 'failed'
 }
 
-// ---------- الحدث من بلوك حقيقي ----------
 
 const eventFromAgentStep = (step: AgentStepPart, streaming: boolean): ActivityEvent => {
   const status = stepStatus(step.status, streaming)
@@ -375,7 +367,6 @@ const stageMapping = (
     case 'verification':
       return { operation: 'verification', icon: 'shield', key: 'actVerifying' }
     default:
-      // مراحل الأنابيب الميكانيكية + completion (يصير ملخصاً) + غير المعروفة → null
       return null
   }
 }
@@ -386,7 +377,6 @@ const eventFromStage = (block: StageBlock, streaming: boolean): ActivityEvent | 
     return null
   }
   const status = stageStatus(block.status, streaming)
-  // الموافقة المكتملة ضجيج — انتظار الموافقة وفشلها فقط يبقيان (Part 1/2)
   if (mapped.operation === 'approval' && status === 'completed') {
     return null
   }
@@ -404,7 +394,6 @@ const eventFromStage = (block: StageBlock, streaming: boolean): ActivityEvent | 
   }
 }
 
-// ---------- بناء الخط الزمني (العرض) ----------
 
 export type ActivityItem = {
   /** معرّف مستقر — أحداث مكرّرة لا تُنشئ صفوفاً جديدة (Part 9) */
@@ -483,11 +472,6 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
       if (!mapped) {
         return null
       }
-      // انتظار الموافقة يحمل اسم الأداة الحقيقي: «Waiting for your approval · Write file».
-      // أما الموافقة الفاشلة (رفض مخطط / سياسة / إلغاء) فهي «Action blocked» مع السبب
-      // الحقيقي — صف فشل لا يحمل تسمية انتظار موافقة (خلط حالات اكتشفه الاختبار الفعلي)
-      // v1.22.0: الاسم يُعرض بالتسمية الإنسانية من خريطة toolActivity — لا أسماء
-      // أدوات خام («api_request») في الواجهة（Part 2: لا أسماء أدوات مكشوفة）.
       const approvalLabel =
         event.operation === 'approval' && event.status !== 'active' && event.status !== 'pending'
           ? {
@@ -653,7 +637,6 @@ export const deriveActivityTimeline = (
     if (!event) {
       return
     }
-    // أحداث مكرّرة (إعادة اتصال / وصول متأخر) لا تُنشئ إدخالات جديدة (Part 9)
     if (seen.has(event.eventId)) {
       return
     }
@@ -774,16 +757,10 @@ export const deriveActivityTimeline = (
     }
   }
 
-  // ---------- فلتر العرض: الاكتشاف يُحجب ما لم يفشل (شرح صادق للانحصار) ----------
   const presentable = events.filter(
     (event) => !event.internal || event.status === 'failed'
   )
 
-  // ---------- انهيار التحقق المتتالي المكتمل (Part 7: صفوف المستوى المنخفض) ----------
-  // المحرك يكتب مرحلة تحقق بعد كل ملف («write_file → verified on disk…») —
-  // ثلاثة ملفات = أربعة صفوف تحقق مكررة. الجذر الصادق: انهيار السلاسل المكتملة
-  // المتتالية إلى صف واحد يحمل آخر تفصيل حقيقي («3 file(s) verified»). التحقق
-  // النشط/الفاشل يبقى ظاهراً فوراً — الفشل لا يُخفى أبداً.
   const collapsed: ActivityEvent[] = []
   /** أحداث استوعبها الانهيار/الدمج — تُستثنى من عدّاد الملخص مرة واحدة */
   const absorbed = new Set<string>()
@@ -810,16 +787,11 @@ export const deriveActivityTimeline = (
     collapsed.push(event)
   }
 
-  // ---------- عناصر العرض بالترتيب الزمني الحقيقي ----------
-  // التجميع الذكي (Part 7): عمليات الملفات المكتملة تتراكم حتى لو تباعدت
-  // بمراحل تحقق مكتملة (التحقق جزء من نفس العملية — جسر مُبرر)؛ أي حدث آخر
-  // يكسر الجسر ويُظهر كل شيء بالترتيب. الفشل/الإلغاء يكسر التجميع دائماً.
   const items: ActivityItem[] = []
   let fileRun: ActivityItem[] = []
   let verifyBridge: ActivityItem[] = []
   const flushFileRun = () => {
     if (fileRun.length >= GROUP_MIN) {
-      // لا يُخفي الفشل أبداً (Part 7): مجموعة ناجحة فقط تُجمَّع
       const created = fileRun.filter((item) => item.operation === 'file.create').length
       items.push({
         id: `group-${fileRun[0].id}-${fileRun.length}`,
@@ -839,7 +811,6 @@ export const deriveActivityTimeline = (
       items.push(...fileRun)
     }
     fileRun = []
-    // صف التحقق المدمج يأتي بعد مجموعة الملفات (محتواه خلاصة كل الملفات)
     items.push(...verifyBridge)
     verifyBridge = []
   }
@@ -861,7 +832,6 @@ export const deriveActivityTimeline = (
       continue
     }
     if (isCompletedVerification && fileRun.length > 0) {
-      // كل تحقق مكتمل داخل نفس الجولة يندمج في صف جسر واحد — خلاصة صادقة
       const lastBridge = verifyBridge.at(-1)
       if (lastBridge?.event?.eventType === 'engine_stage' && lastBridge.event.stage === 'verification') {
         absorbed.add(event.eventId)
@@ -885,7 +855,6 @@ export const deriveActivityTimeline = (
   }
   flushFileRun()
 
-  // ---------- الرأس الحي: أولوية انتظار الموافقة ثم آخر عملية نشطة ----------
   const activeCandidates = presentable
     .filter((event) => event.status === 'active' || event.status === 'pending')
     .map((event) => itemFromEvent(event))
@@ -896,8 +865,6 @@ export const deriveActivityTimeline = (
     activeCandidates.at(-1) ??
     null
 
-  // ---------- الملخص: عدّادات من أحداث حقيقية فقط (Part 7) ----------
-  // العدّاد من الأحداث المنهارة باستثناء المستوعَب — كل تحقق يُحسب مرة واحدة
   const external = collapsed.filter(
     (event) =>
       !absorbed.has(event.eventId) &&

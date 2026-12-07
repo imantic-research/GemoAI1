@@ -89,10 +89,6 @@ const validateObject = (
   issues: string[]
 ): void => {
   for (const key of schema.required ?? []) {
-    // v1.1.0 根因修复：空字符串不再是「缺失」—— edit_file / apply_patch 的
-    // 契约明确允许 new_text: ""（删除片段），旧校验把合法删除调用一律拒绝
-    // （"required field is missing"），文档承诺的删除能力从未可用过。
-    // 缺失只认 undefined / null。
     if (input[key] === undefined || input[key] === null) {
       issues.push(`${path ? `${path}.` : ''}${key}: required field is missing`)
     }
@@ -124,10 +120,6 @@ export const parseToolArguments = (raw: string | undefined): Record<string, unkn
       ? (parsed as Record<string, unknown>)
       : { _value: parsed }
   } catch {
-    // v1.24.3（json repair root fix）：لقطة الإنتاج — write_file بـHTML يحتوي
-    // اقتباسات داخلية غير مرقأة (lang="en") ففشل التحليل وتحول إلى حلقة رفض/صدى
-    // كاملة بلا أي عمل. الإصلاح المتسامح ينفّذ الاستدعاء المقصود من المحاولة
-    // الأولى بدل تغذية النموذج برسالة خطأ يعيد صداه معطوبًا.
     const repaired = repairModelJson(raw)
     if (repaired !== undefined && typeof repaired === 'object' && !Array.isArray(repaired)) {
       return repaired as Record<string, unknown>
@@ -137,8 +129,6 @@ export const parseToolArguments = (raw: string | undefined): Record<string, unkn
 }
 
 const specSchema = (tool: string): JsonSchema | null => {
-  // v1.24.3（tool unification）：حل المرادف الكنوني قبل البحث — الاسم المخترع
-  // الشائع (list_directory…) يجد مخطط الأداة الحقيقية بدل رفض «unknown tool»
   const canonical = resolveToolName(tool)
   let spec: OpenAIToolSpec | undefined
   if (canonical in TOOL_SPECS) {
@@ -150,8 +140,6 @@ const specSchema = (tool: string): JsonSchema | null => {
   if (parameters) {
     return parameters
   }
-  // v1.18.2（Phase 3）：动态（MCP）工具 —— 入参校验与其注册 schema 同源
-  //（注册表声明即 schema；未知动态工具已在引擎层被 isKnownTool 拦截，这里只补漏）
   const dynamic = getToolDefinition(canonical)
   return dynamic ? (dynamic.inputSchema as JsonSchema) : null
 }

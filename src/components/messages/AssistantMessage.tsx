@@ -27,7 +27,6 @@ import { Button } from '../base/Button.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { showToast } from '../base/toastState.js'
 import { Markdown } from '../markdown/Markdown.js'
-// v1.48.0 Clarify Interceptor：纯文本提问列表 → gemo-interactive 问卷卡的根修网络
 import { convertProseQuestionsToCard } from '../../services/chat/clarifyCards.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
@@ -68,11 +67,6 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
   cacheKey: string
   sources?: Parameters<typeof Markdown>[0]['sources']
 }) {
-  // v1.48.0（用户命令 «لما مايعرف شي لازم يسئل بي نضام Question مش نص حر»）:
-  // 根修兜底 —— 模型违约用纯文本问句列表时，展示层在单一入口把它重建为
-  // gemo-interactive 问卷卡（确定性转换，无额外网络请求）。含任何 fence /
-  // 结构化内容的回复永不触碰（convertProseQuestionsToCard 内部把关）。
-  // useMemo 保证同一内容稳定散列（卡片 key / 状态持久化不受影响）。
   const display0 = useMemo(() => convertProseQuestionsToCard(markdown) ?? markdown, [markdown])
   const { display, catching } = useSmoothStream(display0, streaming)
   return (
@@ -114,37 +108,27 @@ export const AssistantMessage = memo(function AssistantMessage({
   const view = useReplyView(message, streaming)
   const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
-  // 安全拒绝：已下发的思考与正文按协议丢弃，只显示模板答复。
   const refused = message.stopReason === 'refusal'
   const answer = refused ? null : view.answer
   const responseText = [answer?.text, notice?.presentation === 'response' ? notice.text : null]
     .filter(Boolean)
     .join('\n\n')
-  // v1.22.1：错误提示的复制文本包含服务商原始报文（detail）—— 复制出去的是完整真相
   const noticeCopy = notice
     ? [notice.text, notice.detail].filter(Boolean).join('\n\n')
     : undefined
   const copyText = responseText || noticeCopy
   const summaryEntry = `${message.id}-summary`
   const readAloudEnabled = useReadAloudEnabled()
-  // 跟进建议按回答形态选择：含代码 → 代码；带搜索来源 → 搜索；否则通用
   const followUpKind: FollowUpKind =
     answer && answer.markdown.includes('```')
       ? 'code'
       : view.searchResults.length > 0
         ? 'search'
         : 'general'
-  // 文件交付：只要真正通过 write_file / web_download 交付的文件就展示面板；
-  // v1.0.6 一个系统：普通对话与 Agent 同样可用工具，不再看任何开关 ——
-  // 只有真实落盘的交付块才会出现在这里。普通聊天里的代码块永远不自动变成文件卡
-  // （下载入口就在代码块标题栏）。
   const deliveryFiles = !streaming ? extractDeliveredFilesFromMessage(message.blocks) : []
-  // v1.5.0：Claude 风格六辐星芒已移入 ReplyArea 的分界线行（与发丝线同排，
-  // 不再浮空在正文上方）—— sessionMode 订阅随之迁走。
   const sessionTitle = useChatStore(
     (state) => state.sessions.find((summary) => summary.id === sessionId)?.title ?? sessionId
   )
-  // v9.6.1 长回答导航：正体容器引用（完成后收集 h1–h4 生成目录条）
   const answerBodyRef = useRef<HTMLDivElement>(null)
   return (
     <div className={clsx(styles.message, animate && styles.enter)}>

@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
-// v1.48.1 Browser Notifications：系统级通知开关 + 非响应式翻译
 import { browserNotificationsEnabled, notifyTaskCompletion } from '../settings.js'
 import { translate, type TranslationKey } from '../../i18n/index.js'
 
@@ -48,7 +47,6 @@ const readStored = (): AppNotification[] => {
     }
     return value.map((item) => ({
       ...item,
-      // 存储里的审批动作不可恢复，重载后视为已处理
       approval: undefined,
       read: true,
     }))
@@ -61,7 +59,6 @@ const writeStored = (items: AppNotification[]) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, MAX_NOTIFICATIONS)))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -135,7 +132,6 @@ export const notifyTaskDone = (
   const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
   if (hidden || foregroundEligible) {
     push({ type: 'task', level: 'success', title, body, ...(dedupe ? { dedupe } : {}) })
-    // v1.48.1：系统级通知（仅后台标签 —— 前台时应用内通知中心已可见）
     if (hidden && browserNotificationsEnabled()) {
       try {
         const text = (payload: TranslationPayload | null): string =>
@@ -149,7 +145,6 @@ export const notifyTaskDone = (
           notification.close()
         }
       } catch {
-        // 通知通道故障不影响应用内通知中心
       }
     }
   }
@@ -181,13 +176,7 @@ export const requestToolApproval = (
   title: TranslationPayload,
   body: TranslationPayload | null,
   timeoutMs = 60_000,
-  // v1.6.0（根修 M2）：signal 关联 —— 会话停止 / 生成中止时立即以 false 结算，
-  // 旧实现悬空等待最长 60s（回复一直转圈），且迟到的「批准」会把已停止的
-  // 运行复活到执行门内。signal 先行中止时直接拒绝不发通知。
   signal?: AbortSignal,
-  // v1.22.0：审批上下文（会话 + 工具 + 人类可读描述）—— 时间线内联批准的
-  // 路由依据。旧行为只进铃铛通知：时间线行「Waiting for your approval」
-  // 没有任何批准/拒绝按钮，普通用户无路可走（实测死锁 48 秒+）。
   context?: { sessionId?: string; tool?: string; detail?: string }
 ): Promise<boolean> => {
   if (signal?.aborted) {
@@ -216,7 +205,6 @@ export const requestToolApproval = (
       approval: { resolve: settle },
       ...(context ? { approvalContext: context } : {}),
     })
-    // 页面关闭等极端情况下由 timer 兜底拒绝
     void notification
   })
   return promise
@@ -262,7 +250,6 @@ export const markAllNotificationsRead = () => {
 }
 
 export const clearNotifications = () => {
-  // 未决的审批一并拒绝
   for (const item of getState().items) {
     item.approval?.resolve(false)
   }

@@ -7,7 +7,6 @@ import { SessionStopPill } from '../chatInput/StopPill.js'
 import { MessageList } from '../messages/MessageList.js'
 import { FilesHeaderButton } from './FilesHeaderButton.js'
 import { MobileHeader } from './MobileHeader.js'
-// v1.40.0: محدد النماذج العلوي بأسلوب Manus — كبسولة في رأس الجلسة
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import styles from './SessionView.module.css'
 

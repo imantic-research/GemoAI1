@@ -169,7 +169,6 @@ const handlePreviewRequest = async (url: URL): Promise<Response> => {
   const candidates = filePath
     ? [filePath]
     : [meta.entry, 'index.html', 'index.htm']
-  // فهرس الدليل: طلب مجلد بلا امتداد → index.html داخله
   const lastSegment = filePath.split('/').pop() ?? ''
   if (filePath && !lastSegment.includes('.')) {
     candidates.push(`${filePath}/index.html`, `${filePath}/index.htm`)
@@ -189,8 +188,6 @@ const handlePreviewRequest = async (url: URL): Promise<Response> => {
       headers: {
         'Content-Type': contentType,
         'Cache-Control': 'no-store',
-        // ES modules من إطار معزول الأصل (sandbox بلا allow-same-origin) تُجلب
-        // بوضع CORS — الترويسة تجعل <script type="module"> يعمل داخل العزل نفسه.
         'Access-Control-Allow-Origin': '*',
         'X-Gemo-Preview': projectId,
         'X-Gemo-Preview-Path': encodeURIComponent(candidate),

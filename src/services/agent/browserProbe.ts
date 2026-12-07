@@ -84,7 +84,6 @@ const PROBE_BRIDGE = `<script>
     var reason = event.reason;
     send('log', { level: 'error', text: clip('Unhandled promise rejection: ' + (reason && reason.message ? reason.message : String(reason)), 500) });
   });
-  // P4: مراقبة الشبكة الحقيقية داخل الصفحة (fetch + XHR)
   if (typeof window.fetch === 'function') {
     var nativeFetch = window.fetch.bind(window);
     window.fetch = function(input, init){
@@ -118,7 +117,6 @@ const PROBE_BRIDGE = `<script>
     ProbedXHR.prototype = NativeXHR.prototype;
     try { window.XMLHttpRequest = ProbedXHR; } catch (e) { /* متصفح مقفل — نتابع بلا خطاف XHR */ }
   }
-  // DOM query — بيانات حقيقية للتحقق
   function queryDom(selector){
     try {
       var nodes = document.querySelectorAll(selector);
@@ -146,7 +144,6 @@ const PROBE_BRIDGE = `<script>
       return { elements: body.querySelectorAll('*').length, textLength: (body.innerText || '').trim().length };
     } catch (e) { return null; }
   }
-  // تفاعل حقيقي: click/type (أحداث input/change موزعة كما المتصفح يفعل)
   function performClick(selector){
     try {
       var nodes = document.querySelectorAll(selector);
@@ -230,7 +227,6 @@ const runOnePage = async (files: PreviewFile[], options: RunOnePageOptions): Pro
   const startedAt = Date.now()
   const runId = `probe_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
   const bridge = PROBE_BRIDGE.replace('__GEMO_PROBE_RUN_ID__', JSON.stringify(runId))
-  // التجميع مع جسر الفحص: نعيد استعمال المجمّع نفسه ثم نحقن الجسر يدويًا
   const assembled = assembleProjectDocument(files, options.entry, '')
   if (!assembled) {
     return {
@@ -357,9 +353,7 @@ const runOnePage = async (files: PreviewFile[], options: RunOnePageOptions): Pro
       return
     }
 
-    // تنفيذ الخطوات بعد الجاهزية (أو سقوط زمني)
     const runSteps = async () => {
-      // انتظار الجاهزية حتى 6 ثوانٍ
       const waitUntil = Date.now() + 6000
       while (!loaded && Date.now() < waitUntil) {
         await new Promise((r) => setTimeout(r, 120))
@@ -393,7 +387,6 @@ const runOnePage = async (files: PreviewFile[], options: RunOnePageOptions): Pro
           expectations.push({ label: `expect ${step.selector}`, ok, detail })
         }
       }
-      // لقطة بعد التفاعلات (حالة الصفحة الفعلية بعد الأفعال — لا قبلها)
       if (options.captureScreenshot !== false && loaded) {
         try {
           frame?.contentWindow?.postMessage({ source: 'gemo-probe-host', runId, type: 'snap' }, '*')
@@ -401,7 +394,6 @@ const runOnePage = async (files: PreviewFile[], options: RunOnePageOptions): Pro
           screenshotNote = 'snapshot dispatch failed'
         }
       }
-      // مهلة إضافية لللقطة ثم النهاية
       setTimeout(finish, 2200)
     }
     void runSteps()
@@ -492,7 +484,6 @@ export const probeServerReadiness = async (
   options.signal?.addEventListener('abort', onAbort, { once: true })
   try {
     const response = await fetch(url, { signal: controller.signal, mode: 'no-cors' })
-    // no-cors: استجابة opaque تعني أن الخادم قبل الاتصال فعلًا — جاهز
     return { ready: true, status: response.type === 'opaque' ? null : response.status }
   } catch (error) {
     return { ready: false, status: null, error: error instanceof Error ? error.message : String(error) }

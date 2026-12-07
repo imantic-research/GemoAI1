@@ -71,7 +71,6 @@ export const enhanceImagePrompt = async (
       signal
     )
     const prompt = enhanced.trim().replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 1200)
-    // 诚实守门：模型拒答 / 输出了解释性散文时宁可不用 —— 但只要像一段提示词就收
     if (prompt.length >= 24 && !/^(sure|okay|here|i can|sorry|عذرا|حسنا)/i.test(prompt)) {
       return prompt
     }

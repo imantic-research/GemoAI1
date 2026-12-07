@@ -27,8 +27,6 @@ const getCtx = (): AudioContext | null => {
     ctx = new Ctor()
   }
   if (ctx.state === 'suspended') {
-    // v1.2.6：resume() 的拒绝（上下文被系统回收 / 已关闭）不再成为 unhandled
-    // rejection —— 声音本就是尽力而为的轻反馈，失败静默。
     void ctx.resume().catch(() => {})
   }
   return ctx
@@ -59,7 +57,6 @@ const tone = (
 ) => {
   const amp = context.createGain()
   const t0 = context.currentTime + start
-  // v1.50.0 柔信封：线性快速起音（无咔哒）→ 指数释放（自然余音）
   amp.gain.setValueAtTime(0.0001, t0)
   amp.gain.linearRampToValueAtTime(Math.max(0.0001, gain * volume), t0 + 0.012)
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + duration)
@@ -76,7 +73,6 @@ const tone = (
   }
   connectOsc(main)
   if (harmonic > 0) {
-    // 八度泛音层：同信封低增益 —— 亮度来源（正弦泛音本身无刺感）
     const over = context.createOscillator()
     over.type = 'sine'
     over.frequency.setValueAtTime(freq * 2, t0)
@@ -98,23 +94,19 @@ const tone = (
 /** 事件到音色的映射（v1.50.0 重调 —— 更柔更连更安静） */
 const play = (context: AudioContext, event: SoundEvent, volume: number) => {
   if (event === 'sent') {
-    // 上行双音：G5 → D6，轻快不跳；八度泛音 0.25 增加一点空气感
     tone(context, { freq: 783.99, to: 1174.66, start: 0, duration: 0.16, type: 'sine', gain: 0.085, volume, harmonic: 0.25 })
     return
   }
   if (event === 'reply') {
-    // C 大调上行琶音铃（C5 → E5 → G5）：余音相接，柔而不腻
     tone(context, { freq: 523.25, start: 0, duration: 0.22, type: 'sine', gain: 0.075, volume, harmonic: 0.2 })
     tone(context, { freq: 659.25, start: 0.09, duration: 0.24, type: 'sine', gain: 0.07, volume, harmonic: 0.2 })
     tone(context, { freq: 783.99, start: 0.18, duration: 0.3, type: 'sine', gain: 0.065, volume, harmonic: 0.22 })
     return
   }
   if (event === 'mode') {
-    // 模式切换：中性短点（C6，极短极轻）
     tone(context, { freq: 1046.5, start: 0, duration: 0.08, type: 'sine', gain: 0.07, volume, harmonic: 0.15 })
     return
   }
-  // 错误：低音圆滑下落（A3 → E3）—— 正弦为主、三角 0.4 只添质感，不再干涩
   tone(context, { freq: 220, to: 164.81, start: 0, duration: 0.26, type: 'sine', gain: 0.09, volume, harmonic: 0.18 })
   tone(context, { freq: 220, to: 164.81, start: 0, duration: 0.26, type: 'triangle', gain: 0.03, volume })
 }
@@ -149,7 +141,6 @@ export const playSound = (event: SoundEvent) => {
   try {
     play(context, event, Math.max(0.05, useSettings.getState().soundVolume / 100))
   } catch {
-    // 音频不可用时静默
   }
 }
 
@@ -163,6 +154,5 @@ export const previewSound = (event: SoundEvent) => {
   try {
     play(context, event, Math.max(0.05, useSettings.getState().soundVolume / 100))
   } catch {
-    // 音频不可用时静默
   }
 }

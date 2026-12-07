@@ -160,7 +160,6 @@ export class StreamingTracker {
   }
 }
 
-// ---------- نافذة التشغيل (آخر 200 مقياس، لا نمو غير محدود) ----------
 
 const WINDOW = 200
 const recentMetrics: StreamMetrics[] = []
@@ -217,7 +216,6 @@ export const resetStreamingMetricsWindow = (): void => {
   recentMetrics.length = 0
 }
 
-// ---------- Retry Policy (موحّد صريح — لا إعادة عشوائية لـ POST Streaming) ----------
 
 export type RetryDecisionReason =
   | 'no-content-yet' // آمن: لم يظهر أي output بعد — يمكن إعادة المحاولة كاملة
@@ -248,13 +246,11 @@ export const evaluateRetrySafety = (state: {
     return { allow: false, mode: 'none', reason: 'tool-side-effects' }
   }
   if (state.receivedContent) {
-    // النص وصل ثم انقطع: لا إعادة كاملة (خطر تكرار/فقدان) — المستخدم يقرر
     return { allow: false, mode: 'manual-continue', reason: 'content-received' }
   }
   return { allow: true, mode: 'full-retry', reason: 'no-content-yet' }
 }
 
-// ---------- Cancellation Audit (إثبات زمن الإلغاء) ----------
 
 /**
  * تحقق جودة الإلغاء: بعد noteCancellationRequested، أي أحداث تصل متأخرة

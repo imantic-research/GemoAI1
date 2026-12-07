@@ -105,7 +105,6 @@ export const openLiveProject = (
         files,
         activeFile: html?.name ?? files[0]!.name,
         device: 'desktop',
-        // v1.22.0：打开入口传 sessionId（可选参数）—— 实时同步按会话归属路由
         sessionId,
         ...(server ? { serverBase: server.base, serverEntry: server.entry } : { serverBase: null }),
       },
@@ -117,7 +116,6 @@ export const openLiveProject = (
 
 export const closeWebProject = () => {
   const project = useWebProject.getState().project
-  // v1.23.0：关闭面板 = 撤销发布（服务器 404，不留孤儿项目）
   if (project?.sessionId && project.serverBase) {
     void import('./previewServer.js').then(({ unpublishPreviewProject }) =>
       unpublishPreviewProject(project.sessionId!)
@@ -194,8 +192,6 @@ export const syncLiveProjectFile = (
   if (!project || project.sessionId !== sessionId) {
     return
   }
-  // v1.23.0（根修）：服务器模式 —— 先把文件真实发布到预览服务器（no-store：
-  // 下一次 iframe 加载必然取到最新内容），再 bump reloadKey 触发重载。
   if (project.serverBase) {
     void import('./previewServer.js')
       .then(({ upsertPreviewFile }) => upsertPreviewFile(sessionId, file.name, file.content))

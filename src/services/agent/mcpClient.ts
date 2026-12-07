@@ -148,11 +148,9 @@ export const httpTransport: McpTransport = async (request, server, options) => {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
       ...(server.authToken ? { authorization: `Bearer ${server.authToken}` } : {}),
-      // v1.18.2: المصافحة تعلن إصدارنا المطلوب؛ الطلبات اللاحقة تحمل الإصدار المُتفاوض عليه
       ...(request.method === 'initialize' || !options?.protocolVersion
         ? { 'mcp-protocol-version': MCP_PROTOCOL_VERSION }
         : { 'mcp-protocol-version': options.protocolVersion }),
-      // v1.18.2: جلسة Streamable HTTP — كل طلب بعد المصافحة يحمل معرف الجلسة
       ...(options?.sessionId ? { 'mcp-session-id': options.sessionId } : {}),
     },
     body: JSON.stringify(request),
@@ -161,12 +159,10 @@ export const httpTransport: McpTransport = async (request, server, options) => {
   if (!res.ok) {
     return { jsonrpc: '2.0', id: request.id, error: { code: -32000, message: `HTTP ${res.status}` } }
   }
-  // v1.18.2: التقاط معرف الجلسة من رأس الاستجابة (إن وُجد)
   const sessionId = res.headers.get('mcp-session-id') ?? undefined
   const text = await res.text()
   const response = pickResponseFor(parseRpcMessages(text), request)
   if (!response) {
-    // إطارات وصلت لكن لا ردًا بمعرفنا (إشعارات فقط) — إخفاق موثق لا صمت كاذب
     return {
       jsonrpc: '2.0',
       id: request.id,
@@ -257,10 +253,8 @@ export const normalizeMcpCallResult = (
       textParts.push('[audio content received — cannot be played inline]')
       continue
     }
-    // أنواع مستقبلية غير معروفة: تُذكر بصدق لا تُبلع
     textParts.push(`[unhandled content type: ${type || 'unknown'}]`)
   }
-  // structuredContent (spec 2025-06-18): يُلحق كـ JSON صادق
   if (result?.structuredContent && typeof result.structuredContent === 'object') {
     try {
       textParts.push(`[structured content]\n${JSON.stringify(result.structuredContent, null, 2).slice(0, 4000)}`)
@@ -290,14 +284,11 @@ export const connectMcp = async (
     if (init.error) {
       return { ok: false, summary: 'mcp initialize failed', output: init.error.message }
     }
-    // v1.18.2: تفاوض الإصدار — رفض صريح عند إصدار غير مفهوم (لا استمرار كاذب)
     const negotiated = negotiateProtocolVersion((init.result as { protocolVersion?: unknown } | undefined)?.protocolVersion)
     if (!negotiated.ok) {
       return { ok: false, summary: 'mcp protocol negotiation failed', output: negotiated.error }
     }
     const sessionId = init._sessionId
-    // إشعار التهيئة (بلا معرف — إشعار JSON-RPC لا يُجاب) ثم tools/list
-    // v1.18.2: يمرر معرف الجلسة + الإصدار المعتمد إن وُجدا (خوادم 2025-06-18 تشترطهما)
     const afterInit = { ...(sessionId ? { sessionId } : {}), protocolVersion: negotiated.version }
     await transport(buildNotification('notifications/initialized'), server, afterInit)
     const listRequest = buildRequest('tools/list')
@@ -309,7 +300,6 @@ export const connectMcp = async (
       ok: true,
       summary: 'mcp handshake ok',
       output: JSON.stringify(list.result ?? {}),
-      // v1.18.2 (نقل عبر النطاق): الإصدار المعتمد + الجلسة — يقرأهما المُنشئ أدناه
       ...(sessionId ? { sessionId } : {}),
       negotiatedVersion: negotiated.version,
     } as { ok: boolean; summary: string; output: string; sessionId?: string; negotiatedVersion?: string }
@@ -337,7 +327,6 @@ export const connectMcp = async (
     ...(httpSessionId ? { sessionId: httpSessionId } : {}),
     listTools: async () => [...descriptorMap.values()],
     cancel: async (requestId: number) => {
-      // أقصى جهد: فشل الإشعار لا يفشل الإلغاء نفسه
       try {
         await transport(
           buildNotification('notifications/cancelled', { requestId }),
@@ -365,7 +354,6 @@ export const connectMcp = async (
             }
           )
         } catch (error) {
-          // v1.18.2: الإلغاء لا يُبلع — سبب صادق يعود للمحرك
           if (signal?.aborted) {
             void session.cancel(callRequest.id ?? 0)
             return { ok: false, summary: 'mcp call cancelled', output: 'The call was cancelled before the server responded.' }

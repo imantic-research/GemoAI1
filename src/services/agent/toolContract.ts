@@ -19,7 +19,6 @@ import type { OpenAIToolSpec } from '../api/openai.js'
  * 4. 纠偏指令 —— 缺工件 / 只发现不执行时的诚实整改指令（引擎注入回循环）。
  */
 
-// ---------- 1. 中心化工具去重（provider 请求前的唯一防线） ----------
 
 export type DedupeResult = {
   /** 去重后的声明（首见优先；相对顺序稳定 —— 前缀缓存友好） */
@@ -41,7 +40,6 @@ export const dedupeToolSpecs = (specs: OpenAIToolSpec[]): DedupeResult => {
   for (const spec of specs) {
     const name = (spec as { function?: { name?: string } }).function?.name
     if (!name) {
-      // 形状不完整的声明不入请求（防御性；上游构造器不会产出）
       continue
     }
     if (seen.has(name)) {
@@ -54,7 +52,6 @@ export const dedupeToolSpecs = (specs: OpenAIToolSpec[]): DedupeResult => {
   return { specs: kept, duplicates }
 }
 
-// ---------- 2. 发现 vs 执行（两类操作的显式分离） ----------
 
 /** 元工具（工具发现/检索）—— 它们是侦察操作，绝不是任务执行 */
 export const DISCOVERY_TOOLS: ReadonlySet<string> = new Set([
@@ -101,7 +98,6 @@ export const analyzeExecutionProgress = (executedTools: readonly string[]): Disc
       trailingDiscoveryStreak = 0
     }
   }
-  // 末尾连续发现串：从序列尾部向前数（真实执行清零后重新累计）
   for (let index = executedTools.length - 1; index >= 0; index -= 1) {
     if (isDiscoveryTool(executedTools[index] ?? '')) {
       trailingDiscoveryStreak += 1
@@ -120,7 +116,6 @@ export const analyzeExecutionProgress = (executedTools: readonly string[]): Disc
 /** 连续只发现不执行达到该长度后，运行内不再执行更多发现调用（诚实拒绝） */
 export const DISCOVERY_STREAK_LIMIT = 3
 
-// ---------- 3. 工件意图分类（多语言信号，纯函数） ----------
 
 /**
  * v1.20.1（用户规格 2 · Artifact Intent Intelligence）：结构化意图检测 ——
@@ -168,19 +163,14 @@ const ARTIFACT_VERBS: readonly string[] = [
   'create', 'build', 'make', 'write', 'generate', 'design', 'produce',
   'implement', 'develop', 'save', 'export', 'prepare', 'draft',
   'code', 'ship', 'scaffold', 'set up', 'add',
-  // v1.22.0：修改 / 续做 / 修复类（改现有文件同样是工件任务）
   'edit', 'modify', 'change', 'update', 'fix', 'refactor', 'improve', 'extend',
   'complete', 'continue', 'patch', 'revise', 'rename', 'replace', 'remove',
   'delete', 'optimize', 'adjust', 'correct', 'enhance', 'amend', 'finish',
-  // 阿拉伯语
   'أنشئ', 'انشئ', 'اصنع', 'صمم', 'اكتب', 'اعمل', 'احفظ', 'بني', 'أنشِي', 'ابنِ', 'ابن', 'طلّع', 'طلع لي', 'جهّز', 'جهز',
-  // v1.22.0：阿拉伯语修改 / 续做类
   'عدّل', 'عدل ', 'عدّلي', 'غيّر', 'غير ', 'غيّري', 'بدّل', 'بدل ', 'حدّث', 'حدث ', 'أصلح', 'اصلح', 'صلح ',
   'صحّح', 'صحح ', 'كمّل', 'كمل ', 'أكمل', 'اكمل', 'استمر', 'تابع', 'حسّن', 'حسن ', 'وسّع', 'وسع ',
   'أضف', 'اضف', 'ضيف', 'احذف', 'شيل', 'أعد ', 'اعد ', 'خلّص', 'نمّي', 'ظبّط', 'ظبط',
-  // 中文
   '创建', '建立', '生成', '制作', '製作', '编写', '編寫', '写一', '做一', '新建', '帮我做', '帮我写', '写个', '做个', '搭一个', '开发', '開發',
-  // v1.22.0：中文修改 / 续做类
   '修改', '编辑', '更改', '更新', '修复', '修补', '继续', '接着做', '接着改', '完善', '优化', '重构', '删除', '移除', '添加', '改进', '补全', '调整', '改正',
 ]
 
@@ -191,21 +181,13 @@ const ARTIFACT_NOUNS: readonly string[] = [
   'file', 'document', 'report', 'presentation', 'slides', 'slide deck', 'resume', 'cv',
   'spreadsheet', 'csv', 'json file', 'script', 'program', 'project', 'form',
   'tool', 'cli', 'api', 'library', 'package', 'template', 'workflow',
-  // v1.22.0：修改型请求的宾语（「عدّل الكود / edit the code / 修改代码」）
   'code', 'function', 'component', 'style', 'layout', 'theme', 'config',
-  // v1.22.0：UI 局部修改宾语（实测请求「عدّل العنوان / edit the heading color /
-  // change the title」—— 改局部同样是工件任务；疑问句由 NON_ARTIFACT_LEADS 压制）
   'title', 'heading', 'color', 'text', 'label', 'background', 'icon', 'logo',
   'button', 'section', 'navbar', 'footer', 'menu', 'banner', 'hero',
-  // 阿拉伯语
   'صفحة', 'موقع', 'تطبيق', 'ملف', 'تقرير', 'عرض تقديمي', 'سيرة', 'لعبة', 'نموذج', 'أداة', 'اداة', 'سكربت', 'برنامج', 'مشروع', 'واجهة', 'قالب',
-  // v1.22.0：阿拉伯语修改型宾语（كود 匹配 الكود，نسخه/نسخة 匹配「كمل على النسخة」）
   'كود', 'نسخه', 'نسخة', 'دالة', 'تنسيق', 'سمة', 'ثيم', 'تصميم',
-  // v1.22.0：阿拉伯语 UI 局部宾语（「عدّل العنوان الرئيسي ... وغيّر نصه」实测请求）
   'عنوان', 'نص', 'لون', 'خلفية', 'زر', 'قسم', 'شعار', 'أيقونة', 'ايقونة', 'تذييل', 'قائمة',
-  // 中文
   '网页', '页面', '网站', '应用', '文件', '报告', '简历', '幻灯片', '表格', '游戏', '表单', '工具', '脚本', '程序', '项目', '模板', '组件', '主页', '个人主页', '落地页', '控制台',
-  // v1.22.0：中文修改型宾语
   '代码', '样式', '标题', '函数', '配置', '颜色', '文字', '按钮', '背景', '图标', '布局',
 ]
 
@@ -271,7 +253,6 @@ export const classifyArtifactIntentDetailed = (question: string): ArtifactIntent
   if (verbAt >= 0) {
     signals.verb = true
     matched.push(`verb:${verbText}`)
-    // 否定窗口：动词前 30 字符内出现否定标记 → 该动词被否定
     const window = haystack.slice(Math.max(0, verbAt - 30), verbAt + verbText.length)
     signals.negated = NEGATION_MARKERS.some((marker) => window.includes(marker))
   }
@@ -300,7 +281,6 @@ export const classifyArtifactIntentDetailed = (question: string): ArtifactIntent
       break
     }
   }
-  // 疑问/解释类前导（首 40 字符内命中）
   const lead = haystack.slice(0, 40)
   signals.interrogative = NON_ARTIFACT_LEADS.some((leadSignal) => lead.includes(leadSignal))
 
@@ -309,7 +289,6 @@ export const classifyArtifactIntentDetailed = (question: string): ArtifactIntent
   if (signals.explicitDelivery) confidence += 0.45
   if (signals.verb) confidence += 0.2
   if (signals.noun) confidence += 0.2
-  // 动词 + 名词共现（滑动窗口 80 字符）—— 旧实现的共现判据，作为加成保留
   if (signals.verb && signals.noun && verbAt >= 0 && nounAt >= 0 && Math.abs(nounAt - verbAt) <= 80) {
     confidence += 0.15
   }
@@ -332,7 +311,6 @@ export const classifyArtifactIntentDetailed = (question: string): ArtifactIntent
 export const classifyArtifactIntent = (question: string): boolean =>
   classifyArtifactIntentDetailed(question).intent
 
-// ---------- 4. 证据化完成判定（Phase 5：完成必须有证据） ----------
 
 export type CompletionVerdictInput = {
   /** 任务是否要求真实工件 */
@@ -393,19 +371,14 @@ export const completionVerdict = (input: CompletionVerdictInput): CompletionVerd
     return { outcome: 'conversational-ok', instruction: null }
   }
   if (filesDelivered === 0 && realToolCalls === 0 && discoveryCalls > 0) {
-    // 只做了发现（连写入尝试都没有）—— 两类缺口同时成立，先纠正执行缺口
     return { outcome: 'discovery-only-progress', instruction: discoveryProgressInstruction() }
   }
-  // v1.22.0：claimedDelivery（回复声称完成了文件工作）时零步数也判缺工件 ——
-  // 「叙述即完成」是生产实测最恶劣的假完成形态，绝不因 toolSteps===0 放行。
   if (filesDelivered === 0 && (toolSteps > 0 || claimedDelivery === true)) {
-    // 动过手（或至少调过工具）但工件不存在 → 缺工件纠偏（含「尝试了但失败」分支）
     return { outcome: 'missing-artifact', instruction: artifactFixInstruction(filesDelivered, fileWriteAttempts) }
   }
   return { outcome: 'complete', instruction: null }
 }
 
-// ---------- 5. 发现预算的诚实拒绝（Phase 3：防无效发现循环） ----------
 
 /** 连续只发现达到上限后，再到的发现调用的诚实回执（不执行、不算步骤） */
 export const discoveryBudgetRefusal = (tool: string): string =>
@@ -415,7 +388,6 @@ export const discoveryBudgetRefusal = (tool: string): string =>
     'The catalog results above are already active. Use the real work tools now, or deliver the final answer if the work is done.',
   ].join(' ')
 
-// ---------- 6. v1.20.1 Adaptive Recovery System（用户规格 1：有界、证据驱动的恢复） ----------
 
 /**
  * 纠偏轮决策（v1.20.1 用户规格 1 · Adaptive Recovery System）：
@@ -457,15 +429,12 @@ export const correctiveRoundDecision = (input: CorrectiveRoundInput): Corrective
   if (roundsUsed >= MAX_CORRECTIVE_ROUNDS) {
     return { allow: false, reason: 'budget-exhausted' }
   }
-  // 第一轮（roundsUsed === 0）无条件允许 —— 还没有任何「无进展」证据。
-  // 后续轮必须有真实进展：零新执行且零新交付 → 继续注入只是重复烧 token。
   if (roundsUsed > 0 && realToolCallsSinceLastRound === 0 && filesDeliveredSinceLastRound === 0) {
     return { allow: false, reason: 'no-progress' }
   }
   return { allow: true, reason: null }
 }
 
-// ---------- 7. v1.20.1 Recovery After Tool Refusal（用户规格 5） ----------
 
 /**
  * 模型拒绝调用写入工具的诊断（用户规格 5 · Recovery After Tool Refusal）：
@@ -534,7 +503,6 @@ export const diagnoseToolRefusal = (replyText: string, toolNames: readonly strin
   }
 }
 
-// ---------- 8. v1.22.0 Unexecuted-Claim Detection（假完成防线） ----------
 
 /**
  * v1.22.0（生产实测根因，用户投诉 #1 的最后一环）：
@@ -561,7 +529,6 @@ export type UnexecutedClaimDiagnosis = {
 
 /** 假完成话术（多语言；命中任意一条即候选假完成 —— 零工具执行时才判真） */
 const CLAIM_MARKERS: readonly string[] = [
-  // EN — 声称已执行编辑/创建/更新
   'i have edited', 'i edited', 'i updated', 'i changed the', 'i modified', 'i fixed the',
   'i have updated', 'i have changed', 'i have fixed', 'i created the file', 'i created both',
   'edits applied', 'edit applied', 'changes applied', 'change applied', 'patch applied',
@@ -569,7 +536,6 @@ const CLAIM_MARKERS: readonly string[] = [
   'successfully created', 'has been updated', 'has been edited', 'has been changed',
   'has been fixed', 'has been created', 'file now contains', 'the file now', 'now shows',
   'title is now', 'done — i', 'done: i', 'applied the edit', 'applied the change', 'applied the patch',
-  // AR — 完成词 + 文件/修改宾语（「تم」单独出现太泛 —— 必须带明确宾语）
   'تم التعديل', 'تمت التعديلات', 'تم التعديلات', 'تم التغيير', 'تم التغييرات', 'تم التحديث',
   'تم الإنشاء', 'تم إنشاء', 'تم الإصلاح', 'تمت الكتابة', 'تم تطبيق', 'تم حفظ الملف',
   'عدّلت', 'عدلت ', 'غيّرت', 'غيرت ', 'حدّثت', 'حدثت ', 'أصلحت', 'صلحت ', 'أضفت', 'اضفت',

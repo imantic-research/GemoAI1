@@ -89,7 +89,6 @@ export const renderAnimation = (spec: AnimationSpec): RenderedAnimation => {
     clear()
     switch (spec.preset) {
       case 'bounce': {
-        // 抛物线弹跳 + 落地挤压
         const bounces = Math.max(1, Math.round(opt.bounces ?? 2))
         const cycle = (t * bounces) % 1
         const x = 40 + (width - 80) * ((t * bounces) / bounces)
@@ -190,7 +189,6 @@ export const renderAnimation = (spec: AnimationSpec): RenderedAnimation => {
         ctx.textAlign = 'left'
         ctx.textBaseline = 'middle'
         ctx.fillText(content.slice(0, shown), 18, height / 2)
-        // 光标闪烁
         const cursorX = 18 + ctx.measureText(content.slice(0, shown)).width + 4
         if (Math.floor(index / Math.max(1, Math.round(fps / 4))) % 2 === 0) {
           ctx.fillStyle = secondary

@@ -67,7 +67,6 @@ export const isImageModel = (model: {
 }): boolean =>
   (model.outputModalities ?? []).includes('image') || IMAGE_MODEL_RE.test(model.id)
 
-// ---------- v1.0.8 端点推导与缓存 ----------
 
 /** 端点缓存：providerId -> 实测可用的图像端点路径（绝对或相对 base 的完整 URL） */
 const ENDPOINT_CACHE_KEY = 'chat-demo:image-endpoint'
@@ -91,7 +90,6 @@ const writeEndpointCache = (cache: EndpointCache) => {
   try {
     localStorage.setItem(ENDPOINT_CACHE_KEY, JSON.stringify(cache))
   } catch {
-    // 存储不可用时只在本次页面内生效
   }
 }
 
@@ -123,18 +121,9 @@ export const cachedImageEndpoint = (providerId: string, baseUrl: string): string
   return gemini && cached.startsWith(`${gemini.origin}/${gemini.version}/`) ? cached : null
 }
 
-// ---------- v1.12.0 Google Gemini 原生图像 API（用户实测 404 冤案的根因） ----------
-// Gemini 的 OpenAI 兼容层（…/v1beta/openai）没有 /images/generations —— 旧实现
-// 只会去探测 OpenAI 形状的路径，对 Gemini 永远 404，于是把「Google Gemini 没有图像
-// 生成 API」的假话展示给用户。事实：Gemini 的图像能力只在原生 API 上：
-//   - Gemini 图像模型（gemini-2.5-flash-image / 2.0-*-image-generation）：
 //     POST {origin}/{version}/models/{model}:generateContent
 //     body: { contents:[{parts:[{text}]}], generationConfig:{responseModalities:['TEXT','IMAGE']} }
-//     响应: candidates[0].content.parts[].inlineData.{mimeType,data}（base64）
-//   - Imagen 家族（imagen-3/4…）：POST {origin}/{version}/models/{model}:predict
 //     body: { instances:[{prompt}], parameters:{sampleCount:1} }
-//     响应: predictions[0].{bytesBase64Encoded,mimeType}
-// 原生端点不接受 Bearer，用 x-goog-api-key 头；错误体与 OpenAI 同形状（{error:{message}}）。
 
 const GEMINI_HOST_RE = /(^|\.)generativelanguage\.googleapis\.com$/i
 
@@ -195,8 +184,6 @@ export const imageEndpointCandidates = (baseUrl: string, model = ''): string[] =
   const gemini = geminiNativeRoot(base)
   if (gemini && model) {
     const root = `${gemini.origin}/${gemini.version}/models/${encodeURIComponent(model)}`
-    // Imagen 家族只支持 :predict；Gemini 图像模型走 :generateContent。
-    // 两种候选都带上：另一形态 404/400 时按探测流程如实换下一条。
     if (/^imagen/i.test(model)) {
       candidates.push(`${root}:predict`, `${root}:generateContent`)
     } else {
@@ -204,28 +191,19 @@ export const imageEndpointCandidates = (baseUrl: string, model = ''): string[] =
     }
   } else {
     candidates.push(`${base}/images/generations`)
-    // v1.26.0：OpenRouter 专用图像端点（探测顺序在前一条 404 后命中；命中即缓存）
     if (/openrouter\.ai/i.test(base)) {
       candidates.push(`${base}/images`)
     }
-    // 不带版本段的服务商：补 /v1 前缀（OpenAI、SiliconFlow、DashScope 兼容层等）
     if (!/\/v\d+(?:\/|$)/.test(base)) {
       candidates.push(`${base}/v1/images/generations`)
     }
-    // z.ai / Zhipu 家族：coding 端点不含图像 API，通用 PAAS 前缀才是真实路径
     if (/\/api\/coding\/paas\/v\d+/.test(base)) {
       candidates.push(base.replace('/api/coding/paas/v4', '/api/paas/v4/images/generations').replace('/api/coding/paas/v3', '/api/paas/v3/images/generations'))
     }
   }
-  // v1.44.0（图像根治 · 冤案三）：候选过滤放行同源相对地址 —— Gemo Cloud 的
-  // 基址是同源 `/v1`（Worker 与 SPA 同一 origin），旧过滤器 /^https?:\/\// 把
-  // `/v1/images/generations` 整个丢掉 → 候选列表为空 → 内置图像生成从未真正
-  // 打到 Worker（这就是「连接了 Worker 仍报 needs an image model」的根因之一）。
-  // 绝对 http(s) 与同源相对路径（/ 开头）都合法。
   return [...new Set(candidates)].filter((url) => /^https?:\/\//.test(url) || url.startsWith('/'))
 }
 
-// ---------- v1.0.8 错误分类 ----------
 
 export type ImageErrorKind =
   /** 所有候选端点都 404/405 —— 该服务商没有图像生成 API */
@@ -259,14 +237,10 @@ const IMAGE_UNSUPPORTED_OPERATION_RE =
 export const classifyImageError = (error: unknown): ImageErrorInfo => {
   if (error instanceof ApiError) {
     const message = error.message ?? ''
-    // v1.19.0.1：先于一切状态码判断 —— 聚合网关把上游「模型不支持图像生成」
-    // 包在 JSON body 里回传（HTTP 200/400/404 都有可能），按原文精确归类。
     if (IMAGE_UNSUPPORTED_OPERATION_RE.test(message) && /not\s+(?:supported|support)|but not|does not|doesn't|cannot|can't/i.test(message)) {
       return { kind: 'model', message, status: error.status }
     }
     if (error.status === 404 || error.status === 405) {
-      // 端点存在与否由探测流程区分：这里只看单次响应 —— 404 且报文是路径NotFound
-      // 风格（"404 page not found" / "Not Found"）即端点缺失；模型级 404 通常带模型名
       const endpointMissing = /page not found|not found|no route|unknown path|cannot (?:find|post)/i.test(message) || message.trim() === ''
       const modelMissing = /model|invalid model|no such model|does not exist|not exist/i.test(message)
       if (endpointMissing && !modelMissing) {
@@ -284,9 +258,6 @@ export const classifyImageError = (error: unknown): ImageErrorInfo => {
       return { kind: 'quota', message, status: error.status }
     }
     if (error.status === 400) {
-      // v1.12.0：模型级拒绝（如 Gemini 文本模型被要求图像输出时 400
-      // "Multi-modal output is not supported by model …"）→ 归类 model，
-      // UI 给「换模型」指引 —— 比泛泛的「参数不兼容」更可操作
       if (/model[^\n]{0,80}(?:does not|doesn't|cannot|can't)\s+(?:exist|support)|multi[- ]?modal[^\n]{0,40}not supported|not supported[^\n]{0,40}by model/i.test(message)) {
         return { kind: 'model', message, status: error.status }
       }
@@ -335,8 +306,6 @@ const postImage = (
 ): Promise<Response> => {
   const style = endpointStyle(endpoint)
   if (style === 'gemini-generate') {
-    // Gemini 原生图像生成：响应模态必须显式包含 TEXT+IMAGE
-    //（2.0 预览模型硬性要求两者；2.5-flash-image 兼容同一写法）
     return request(endpoint, {
       method: 'POST',
       headers: {
@@ -400,7 +369,6 @@ const readImageResponse = async (response: Response, endpoint: string): Promise<
   } catch {
     throw new ApiError('protocol', '')
   }
-  // Gemini 与 OpenAI 的错误体同形状（{error:{message}}）—— 统一先读错误
   const errorMessage = (json as SharedErrorBody).error?.message
   if (errorMessage) {
     throw new ApiError('stream', errorMessage)
@@ -409,7 +377,6 @@ const readImageResponse = async (response: Response, endpoint: string): Promise<
   if (style === 'gemini-generate') {
     const blocked = (json as GeminiGenerateBody).promptFeedback?.blockReason
     if (blocked) {
-      // Gemini 安全策略拒绝（PROHIBITED_CONTENT / SAFETY / …）：如实上报
       throw new ApiError('stream', `Gemini blocked the prompt (${blocked}).`)
     }
     const part = ((json as GeminiGenerateBody).candidates?.[0]?.content?.parts ?? []).find(
@@ -442,13 +409,6 @@ const readImageResponse = async (response: Response, endpoint: string): Promise<
   throw new ApiError('protocol', '')
 }
 
-// ---------- v1.26.0 chat-completions 图像回退（聚合网关冤案修复） ----------
-// 事实链：部分聚合网关（OpenRouter 等）的图像能力只通过 /chat/completions 暴露
-// （多模态输出模型在 message.images 里回传 data URL），专用 /images* 端点则可能
-// 缺失。旧实现在所有 /images* 候选 404 后直接判「该服务商没有图像 API」——
-// 把「路由层没料到」误报成「能力不存在」（用户实测 OpenRouter 冤案）。
-// 现在的兜底：显式选中的模型本身就是图像模型时，先按聊天多模态形状真实试一次，
-// 真的拿不到图才进入诚实报错。绝不把 SVG/占位图顶替真图（契约不变）。
 
 type ChatImageResponseBody = {
   choices?: {
@@ -466,14 +426,12 @@ export const readChatImageFromResponse = (json: ChatImageResponseBody): string |
   if (!message) {
     return null
   }
-  // OpenRouter / OpenAI 多模态输出形状：message.images[].image_url.url
   for (const image of message.images ?? []) {
     const url = image?.image_url?.url
     if (typeof url === 'string' && /^(data:image\/|https?:\/\/)/.test(url)) {
       return url
     }
   }
-  // content 数组形状（部分网关把图直接放进 content parts）
   if (Array.isArray(message.content)) {
     for (const part of message.content) {
       const url = part?.image_url?.url
@@ -483,7 +441,6 @@ export const readChatImageFromResponse = (json: ChatImageResponseBody): string |
     }
     return null
   }
-  // content 纯文本兜底：markdown/裸 data URL（一些模型把图内联在正文里）
   const text = typeof message.content === 'string' ? message.content : ''
   const inline = text.match(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{100,}/i)
   return inline ? inline[0] : null
@@ -549,9 +506,6 @@ export const generateImage = async (
   signal?: AbortSignal,
   options?: ImageGenOptions
 ): Promise<GeneratedImage> => {
-  // v1.19.0.1：操作类型门 —— 图像适配器只实现 image.generation；其它操作在
-  // 触碰网络之前如实拒绝（需求 7「Unsupported operation」精确报错），绝不静默
-  // 换一个请求形状去撞服务端。
   if (options?.operation && options.operation !== 'image.generation') {
     throw new ApiError(
       'http',
@@ -567,10 +521,6 @@ export const generateImage = async (
   }
   for (const endpoint of ordered) {
     let response: Response
-    // v1.1.0 修复：appliedParams 如实回传 —— 参数被服务端拒绝后走「去参重试」
-    // 成功的请求实际没用 size/quality；旧实现在返回前按原始 options 重建 extras，
-    // 声称应用了并未应用的参数（违反 GeneratedImage.appliedParams 的契约注释
-    // 「降级重试后可能与请求不同，如实回传」）。
     let appliedExtras: { size?: string; quality?: string } | undefined =
       options?.size || options?.quality
         ? { ...(options?.size ? { size: options.size } : {}), ...(options?.quality ? { quality: options.quality } : {}) }
@@ -582,7 +532,6 @@ export const generateImage = async (
       }, signal)
     } catch (error) {
       if (error instanceof ApiError && isParamRejected(error) && (options?.size || options?.quality)) {
-        // 服务端不认附加参数（400）→ 同端点去掉附加参数原样重试一次
         try {
           response = await postImage(endpoint, context, model, prompt, {}, signal)
           appliedExtras = undefined // 去参重试成功：本次生成未应用任何附加参数
@@ -593,7 +542,6 @@ export const generateImage = async (
           throw fallbackError
         }
       } else if (error instanceof ApiError && isEndpointMissing(error)) {
-        // 该路径不存在 → 换下一条候选
         continue
       } else if (error instanceof ApiError) {
         throw error
@@ -605,30 +553,20 @@ export const generateImage = async (
     rememberImageEndpoint(context.id, endpoint)
     return { ...image, appliedParams: appliedExtras, endpoint }
   }
-  // v1.26.0：全部 /images* 候选 404 —— 显式模型本身是图像输出模型时先经
-  // chat/completions 真实试一次（聚合网关的图像能力可能只经由聊天端点暴露；
-  // OpenRouter gemini-image 家族多模态输出即此形状）。拿到真图 → 成功返回；
-  // 请求级真实错误（鉴权/配额/模型级拒绝）如实上抛；其余情况进入诚实报错。
   if (isImageModel({ id: model })) {
     try {
       const viaChat = await generateImageViaChat(context, model, prompt, signal)
       if (viaChat) {
         const chatEndpoint = `${context.baseUrl}/chat/completions`
-        // 记录的是「聊天端点承担了本次生成」的事实；postImage 的 OpenAI 形状
-        // 请求体不适用于 chat 端点，故此处绝不写入端点缓存（每次仍先探测
-        // /images*，命中即走专用端点，miss 才回退聊天）。
         return { ...viaChat, endpoint: chatEndpoint }
       }
     } catch (chatError) {
       if (chatError instanceof ApiError && (chatError.status === 404 || chatError.status === 405)) {
-        // 聊天端点也不存在 → 保持原有的端点缺失语义
       } else {
         throw chatError
       }
     }
   }
-  // 全部候选 404：如实告知「该服务商没有图像 API」—— 带 localMessage，
-  // 聊天错误路径与设置页都能用界面语言给出可读解释与指引
   throw new ApiError(
     'http',
     { key: 'imageErrorNoEndpoint', params: { provider: context.name } },

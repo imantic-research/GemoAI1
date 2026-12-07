@@ -71,7 +71,6 @@ const maskStringsAndComments = (source: string): Masked => {
           j += 1
           break
         }
-        // قالب نصي متعدد الأسطر — التقدم البسيط يكفي (لا نحلل ${} المتداخل)
         j += 1
       }
       out += ch + emit({ kind: 'string', quote: ch, text: source.slice(i + 1, j - 1) }) + ch
@@ -88,7 +87,6 @@ const maskStringsAndComments = (source: string): Masked => {
       if (!entry) {
         return ''
       }
-      // الكود المقنّع يحتفظ بعلامات الاقتباس حول العلامة — الاستعادة تعيد النص فقط
       return entry.text
     })
   const decodeSpec = (capture: string): string | null => {
@@ -135,15 +133,12 @@ export const bundleModuleGraph = (
     let code = masked.code
     const stubs: string[] = []
 
-    // import.meta → متغير محلي (يُعرَّف في المغلف)
     code = code.replace(/\bimport\s*\.meta\b/g, '__gemo_import_meta')
 
-    // جمع التبعيات + إعادة كتابة الاستيرادات الثابتة
     const importRe =
       /\bimport\s+(?:([A-Za-z_$][\w$]*)\s*,\s*)?(?:(\{[^}]*\})|(\*\s+as\s+[A-Za-z_$][\w$]*)|([A-Za-z_$][\w$]*))?\s*(?:from\s*)?(['"])([^'"\n]+)\5\s*;?/g
     const dynamicRe = /\bimport\s*\(\s*(['"])([^'"\n]+)\1\s*\)/g
     const required = new Map<string, { varName: string; path: string }>() // spec → reqVar + المسار
-    // المواصفات المقنّعة تُفك من الخزنة وقت إعادة الكتابة
     const decodeSpec = (capture: string): string => masked.decodeSpec(capture) ?? capture
 
     const reqVarFor = (spec: string, fromPath: string): string | null => {
@@ -162,12 +157,9 @@ export const bundleModuleGraph = (
       return varName
     }
 
-    // استيراد غير قابل للحل → stub يرمي خطأً صادقًا وقت الاستخدام (لا استيراد خام
-    // يبقى في الكود — SyntaxError قطعي داخل الإطار المعزول)
     const stubVarFor = (spec: string): string => {
       const safe = identifierSafe(`${path}:${spec}`)
       // v1.51.0 (item 28): escape exactly what the emitted single-quoted
-      // string needs — the previous /\"/ regex flagged an unnecessary escape
       // and left single quotes unescaped inside the message.
       const quotedSpec = spec.replace(/"/g, '\\"').replace(/'/g, "\\'")
       stubs.push(
@@ -175,7 +167,6 @@ export const bundleModuleGraph = (
       )
       return `__gemo_stub_${safe}`
     }
-    // استيراد ديناميكي حرفي → Promise.resolve(req)
     code = code.replace(dynamicRe, (_match, _q, specCapture: string) => {
       const spec = decodeSpec(specCapture)
       const varName = spec ? reqVarFor(spec, path) : null
@@ -186,12 +177,10 @@ export const bundleModuleGraph = (
       return `Promise.resolve(${varName})`
     })
 
-    // استيراد ثابت
     code = code.replace(importRe, (_match, _defaultImp, namedImp, nsImp, bareImp, _q, specCapture: string) => {
       const spec = decodeSpec(specCapture)
       const varName = spec ? reqVarFor(spec, path) : null
       if (!varName) {
-        // فشل الحل (مفقود/حزم npm): كامل العبارة يتحول إلى stub — لا استيراد خام
         const spec2 = spec ?? 'unknown'
         const parts2: string[] = []
         if (bareImp) parts2.push(`const ${bareImp} = ${stubVarFor(spec2)}`)
@@ -213,7 +202,6 @@ export const bundleModuleGraph = (
         parts.push(`const ${nsName} = ${varName}`)
       }
       if (namedImp) {
-        // { a, b as c } → const a = req.a, c = req.b
         const bindings = namedImp
           .slice(1, -1)
           .split(',')
@@ -230,14 +218,12 @@ export const bundleModuleGraph = (
           parts.push(`const ${local} = ${varName}.${imported}`)
         }
       }
-      // استيراد جانبي فقط (بلا أي ربط)
       if (parts.length === 0) {
         return `__gemo_side_effect(${varName});`
       }
       return parts.join(';\n') + ';'
     })
 
-    // ---------- التصدير ----------
     // export default
     code = code.replace(/\bexport\s+default\b/, '__gemo_exports.default =')
 
@@ -279,13 +265,11 @@ export const bundleModuleGraph = (
       return `Object.assign(__gemo_exports, ${varName});`
     })
 
-    // export const/let/var — إزالة الكلمة وإضافة إسناد نهائي (بعد اكتمال الإعلانات)
     const exportedNames: string[] = []
     code = code.replace(
       /\bexport\s+(const|let|var)\s+([A-Za-z_$][\w$]*)/g,
       (match, kind: string, name: string, offset: number, full: string) => {
         exportedNames.push(name)
-        // التصريح المتعدد (const a = 1, b = 2): الاسم الثاني خارج الالتقاط — تحذير صادق
         const tail = full.slice(offset + match.length, offset + match.length + 160)
         if (/^\s*=[^;\n]*,\s*[A-Za-z_$][\w$]*\s*[=;,)\n]/.test(tail)) {
           warnings.push(`module "${path}": multi-name export declaration — only "${name}" is re-exported`)
@@ -304,7 +288,6 @@ export const bundleModuleGraph = (
       }
     )
 
-    // export { a, b as c } (بلا from — بقي بعد استبدال re-exports)
     code = code.replace(/\bexport\s*\{\s*([^}]*)\}\s*;?/g, (_match, names: string) => {
       const bindings = names
         .split(',')
@@ -334,7 +317,6 @@ export const bundleModuleGraph = (
     return { code: restored, deps: [...required.values()] }
   }
 
-  // BFS عبر المخطط
   while (queue.length > 0) {
     const path = queue.shift()!
     if (modules.has(path) || !JS_EXT.test(path)) {
@@ -355,7 +337,6 @@ export const bundleModuleGraph = (
   const registry = [...modules.entries()]
     .map(([path, node]) => {
       const body = node.code.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')
-      // إعلانات التبعيات داخل الجسم قبل الكود — const مرتبطة بـ __gemo_req
       const depLines = node.deps
         .map((dep) => `  const ${dep.varName} = __gemo_req(${JSON.stringify(dep.path)});`)
         .join('\n')

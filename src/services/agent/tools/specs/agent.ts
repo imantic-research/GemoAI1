@@ -14,8 +14,6 @@ export const agentSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
     name: 'delegate_task',
     spec: DELEGATE_TASK_SPEC,
   },
-  // v9.7.1：agent_delegate 别名（与 delegate_task 同 schema 同执行路径；
-  // 不进 AGENT_TOOL_ORDER —— 模型只声明 delegate_task，别名用于调用兼容 + 注册表检索）
   agent_delegate: {
     name: 'agent_delegate',
     spec: {
@@ -23,7 +21,6 @@ export const agentSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: { ...DELEGATE_TASK_SPEC.function, name: 'agent_delegate' },
     },
   },
-  // ---------- v9.6.3 元工具（Tool Discovery，执行逻辑在 toolDiscovery.ts） ----------
   tool_search: {
     name: 'tool_search',
     spec: {
@@ -70,7 +67,6 @@ export const agentSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       },
     },
   },
-  // ---------- v9.7.0 Tools Expansion（26 个真实工具；执行逻辑在 toolExecutors.ts） ----------
   memory_save: {
     name: 'memory_save',
     spec: {
@@ -174,7 +170,4 @@ export const agentSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       },
     },
   },
-  // ---------- v1.18.4 PHASE D：Remote Execution الحقيقي عبر Unified Execution Interface ----------
-  // التعريف حاضر دائمًا؛ التنفيذ صادق: دون تهيئة Sandbox Provider يردّ النظام
-  // "not configured" صريحًا (معطّل بأمان — لا محاكاة ولا Dummy).
 }

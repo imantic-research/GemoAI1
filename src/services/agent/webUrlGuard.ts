@@ -55,14 +55,8 @@ export const validateWebUrl = (raw: string): WebUrlVerdict => {
   }
 }
 
-// ---------- v1.18.2：幻觉 URL → 工作区路径归一（根修的第二半） ----------
 //
-// 实测事故形态：模型想读回自己建的 index.html，幻觉出
 //   file://index.html/../../index.html/../index.html?x=1#top
-// 拦截它只是止血；根修是把这条 URL「翻译」回模型真正想做的事 ——
-// 去掉方案头 / 查询串 / 锚点，解析 . / .. 段，得到工作区相对路径 index.html，
-// 然后由 tools.ts 对照真实工作区清单给出精确的 read_project_file 调用。
-// 纯函数（无 IO）—— 工作区对照在执行器层做，这里只做确定性归一。
 
 export type NonWebUrlPathHint = {
   /** 从幻觉 URL 归一出的工作区相对路径（无方案头 / 无查询 / 无锚点 / 已解析 .. 与 .） */
@@ -88,7 +82,6 @@ export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint |
   }
   const dropped: NonWebUrlPathHint['dropped'] = {}
   let rest = url
-  // 1) 方案头
   const schemeMatch = /^([a-z][a-z0-9+.-]*):\/\//i.exec(rest)
   if (schemeMatch) {
     dropped.scheme = schemeMatch[1]?.toLowerCase()
@@ -97,7 +90,6 @@ export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint |
     dropped.scheme = rest.split(':')[0]?.toLowerCase()
     rest = rest.replace(/^[a-z][a-z0-9+.-]*:/i, '')
   }
-  // 2) 主机（file://host/ 或 http://host[:port]/）
   if (rest.startsWith('//')) {
     rest = rest.slice(2)
   }
@@ -106,7 +98,6 @@ export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint |
     dropped.host = hostMatch[1]
     rest = rest.slice(hostMatch[0].length)
   }
-  // 3) 查询串与锚点 —— 绝不成为本地文件名的一部分
   const hashIndex = rest.indexOf('#')
   if (hashIndex >= 0) {
     dropped.fragment = rest.slice(hashIndex + 1)
@@ -117,7 +108,6 @@ export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint |
     dropped.query = rest.slice(queryIndex + 1)
     rest = rest.slice(0, queryIndex)
   }
-  // 4) 解析段（解析 . 与 ..；.. 在根处夹断 —— 提示用途，不越界）
   const segments: string[] = []
   for (const part of rest.split(/[\\/]+/)) {
     if (!part || part === '.') {
@@ -127,8 +117,6 @@ export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint |
       segments.pop()
       continue
     }
-    // 控制字符检查走 charCodeAt（与 workspaceFsTools.sanitizeWorkspacePath 同一手法 ——
-    // 避免正则字符类里的控制字符字面量触发 no-control-regex）
     const hasControl = Array.from(part).some((ch) => {
       const code = ch.charCodeAt(0)
       return code < 0x20 || code === 0x7f
@@ -142,14 +130,12 @@ export const workspacePathHintFromNonWebUrl = (raw: string): NonWebUrlPathHint |
     return null
   }
   const path = segments.join('/')
-  // 必须像一条真实的工作区文件路径（末段带文件后缀；纯目录 → 不猜）
   if (!isFileLikeSegment(segments[segments.length - 1] ?? '')) {
     return null
   }
   return { path, dropped }
 }
 
-// ---------- v1.18.2：工作区最近匹配 + 纠正性回执（纯函数，Node 直测） ----------
 
 /** 工作区清单内对目标路径的最近命中（精确 → 后缀 → 末段同名；≤5 条候选）。
  *  覆盖 ZIP 导入的根目录前缀差异（模型猜 src/app.tsx，真路径 project/src/app.tsx）。 */

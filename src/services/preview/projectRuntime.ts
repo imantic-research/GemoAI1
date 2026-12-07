@@ -72,7 +72,6 @@ const registerBlob = (runId: string, url: string): void => {
   }
 }
 
-// ---------- حل المسارات (نسبي لدليل الملف المُحيل) ----------
 
 const dirnameOf = (path: string): string => {
   const index = path.lastIndexOf('/')
@@ -110,13 +109,11 @@ export const resolveProjectRef = (baseDir: string, ref: string): string | null =
   return segments.join('/') || null
 }
 
-// ---------- المخطط النصي للأصول والوحدات ----------
 
 const ATTR_REF_RE = /(\s(?:src|href|poster|data-src)\s*=\s*)("([^"]*)"|'([^']*)')/gi
 
 const CSS_URL_RE = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi
 
-// ---------- المحرك ----------
 
 type RuntimeInput = {
   files: PreviewFile[]
@@ -132,7 +129,6 @@ export const assembleProjectRuntime = ({
   runId,
   createBlobs = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function',
 }: RuntimeInput): AssembledRuntime | null => {
-  // فهرس بكامل المسار المُطبَّع + (للتوافق) الاسم الأخير فقط
   const byPath = new Map<string, PreviewFile>()
   for (const file of files) {
     const path = resolveProjectRef('', file.name)
@@ -157,7 +153,6 @@ export const assembleProjectRuntime = ({
     if (exact) {
       return { path, file: exact }
     }
-    // توافق قديم: مرجع باسم أخير (مشاريع مسطحة تُحيل بلا مسار)
     const base = path.split('/').pop()!
     const fallback = basenameIndex.get(base)
     if (fallback) {
@@ -167,7 +162,6 @@ export const assembleProjectRuntime = ({
     return null
   }
 
-  // اختيار الدخول (نفس أسبقية v9.7.2)
   const entryCandidates = [
     ...(entryHint ? [entryHint] : []),
     'index.html',
@@ -213,18 +207,13 @@ export const assembleProjectRuntime = ({
     }
   }
 
-  // ---------- 1) مخطط ES modules: مجمِّع Node-style (المصدر الوحيد) ----------
-  // الإطار المعزول يرفض كل الموارد الخارجية (حتى blob scripts) — الدخول الوحيد
-  // للتشغيل هو تضمين نصي. المجمِّع يوفر دلالات Node (الدورات + التصدير الجزئي).
   const bundlerWarnings: string[] = []
   const bundleEntries: string[] = []
-  // ---------- 2) CSS: تضمين + إعادة كتابة url() → blob URLs ----------
   const processCss = (cssText: string, cssPath: string, depth = 0): string => {
     if (depth > 8) {
       return cssText // حماية دورات @import
     }
     const baseDir = dirnameOf(cssPath)
-    // @import → تضمين الملف المُحال
     let out = cssText.replace(/@import\s+(?:url\()?(['"])([^'")]+)\1\)?\s*;/gi, (match, _q, ref: string) => {
       const resolved = resolveFile(ref, baseDir)
       if (!resolved || !/\.css$/i.test(resolved.path)) {
@@ -234,8 +223,6 @@ export const assembleProjectRuntime = ({
       rewritten.push(`${resolved.path} (css @import)`)
       return `/* inlined: ${resolved.path} */\n${processCss(resolved.file.content, resolved.path, depth + 1)}`
     })
-    // url(...) → blob للصور/الوسائط (no-cors — تعمل من الأصل المبهم)؛
-    // الخطوط → data: URL (جلب الخطوط CORS-mode: blob يُرفض من إطار مبهم، data: يعمل)
     out = out.replace(CSS_URL_RE, (match, quote, ref: string) => {
       const resolved = resolveFile(ref, baseDir)
       if (!resolved) {
@@ -264,7 +251,6 @@ export const assembleProjectRuntime = ({
     return out
   }
 
-  // ---------- 3) HTML: تضمين + إعادة كتابة المراجع ----------
   const escapeAttr = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
 
@@ -272,7 +258,6 @@ export const assembleProjectRuntime = ({
   const inlined: string[] = []
   const entryDir = dirnameOf(entryPath)
 
-  // 3a. <link rel=stylesheet> → <style> مضمَّن (بمسار كامل + url() blob)
   doc = doc.replace(/<link\b[^>]*>/gi, (tag) => {
     if (!/rel\s*=\s*["']?stylesheet/i.test(tag)) {
       return tag
@@ -291,7 +276,6 @@ export const assembleProjectRuntime = ({
     return `<style data-gemo-inline="${escapeAttr(resolved.path)}">\n${css.replace(/<\/style/gi, '<\\/style')}\n</style>`
   })
 
-  // 3b. <script src> → تضمين (كلاسيكي = نص مباشر؛ module = عنصر نائب للمُجمِّع)
   doc = doc.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi, (tag, attrs: string, _body: string) => {
     if (!/\bsrc\s*=/i.test(attrs)) {
       return tag
@@ -310,7 +294,6 @@ export const assembleProjectRuntime = ({
     rewritten.push(`${resolved.path} (script)`)
     const keepAttrs = attrs.replace(/\ssrc\s*=\s*["'][^"']*["']/i, '')
     if (/type\s*=\s*["']module["']/i.test(attrs)) {
-      // وحدة: عنصر نائب — يُستبدل بالحزمة المضمَّنة بعد بناء المخطط كاملاً
       const slot = bundleEntries.push(resolved.path) - 1
       return `<!--__GEMO_MODULE_BUNDLE_${slot}__-->`
     }
@@ -319,7 +302,6 @@ export const assembleProjectRuntime = ({
     return `<script${keepAttrs} data-gemo-inline="${escapeAttr(resolved.path)}">\n${js}\n</script>`
   })
 
-  // 3d. بناء الحزمة المضمَّنة (كل عناصر الوحدات في المستند — cache مشترك)
   const bundleSlots: (string | null)[] = []
   if (bundleEntries.length > 0) {
     const bundle = bundleModuleGraph(bundleEntries, {
@@ -341,7 +323,6 @@ export const assembleProjectRuntime = ({
     doc = doc.replace(`<!--__GEMO_MODULE_BUNDLE_${slot}__-->`, bundleSlots[slot] ?? '')
   }
 
-  // 3e. أصول HTML: img/source/video/audio/track/input[src]/favicon → blob
   doc = doc.replace(ATTR_REF_RE, (match, attrPart: string, _quoted: string, dq?: string, sq?: string) => {
     const ref = dq ?? sq ?? ''
     if (!ref) {
@@ -359,7 +340,6 @@ export const assembleProjectRuntime = ({
     return `${attrPart}"${url}"`
   })
 
-  // 3f. روابط الصفحات (best-effort في الإطار المعزول — العلامة للتبويب الحقيقي تعمل دائماً)
   doc = doc.replace(/(\shref\s*=\s*)("([^"]*\.html?)"|'([^']*\.html?)')/gi, (match, attrPart: string, _q: string, dq?: string, sq?: string) => {
     const ref = dq ?? sq ?? ''
     const resolved = resolveFile(ref, entryDir)
@@ -374,9 +354,7 @@ export const assembleProjectRuntime = ({
     return `${attrPart}"${url}"`
   })
 
-  // ---------- 4) الجسر + تشخيصات المراجع المفقودة ----------
   const bridge = buildBridgeSource({ runId })
-  // التشخيصات الصادقة داخل الصفحة: ملفات مفقودة + تحذيرات المجمِّع (وحدات غير متاحة)
   const diagnostics = [...missing.map((m) => `missing project file: ${m}`), ...bundlerWarnings.map((w) => `module bundler: ${w}`)]
   const missingScript =
     diagnostics.length > 0

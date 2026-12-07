@@ -21,10 +21,6 @@ export const classifyStatus = (status: number | undefined): ApiErrorCondition =>
   if (status === 401) {
     return 'unauthorized'
   }
-  // v1.18.4.1 (P1): 403/404/408 كانت تقع في 'other' بلا تمييز — forbidden
-  // (مفتاح صالح لكن لا صلاحية للموديل/النقطة)، modelMissing (موديل غير موجود
-  // عند المزوّد)، timeout (مهلة العميل). التمييز يمنح رفض إعادة المحاولة
-  // الصحيح: إعادة محاولة 403/404 عديمة الجدوى تمامًا كـ 401.
   if (status === 403) {
     return 'forbidden'
   }
@@ -53,7 +49,6 @@ export const classifyApiError = (error: unknown): ApiErrorCondition => {
   if (!(error instanceof ApiError)) {
     return 'other'
   }
-  // v1.20.1：timeout 独立种类（连接 / 首响应 / 流空闲）—— 不再落 network 或 other
   if (error.status === undefined) {
     if (error.kind === 'timeout') {
       return 'timeout'

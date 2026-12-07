@@ -37,7 +37,6 @@ export function ReadingBars({ mode }: { mode: 'loading' | 'playing' }) {
 
   const svgRef = useRef<SVGSVGElement>(null)
   useEffect(() => {
-    // 显式启动 SMIL 时间轴，支持容器初始处于暂停状态的 WebKit。
     svgRef.current?.unpauseAnimations()
   }, [])
 
@@ -57,7 +56,6 @@ export function ReadingBars({ mode }: { mode: 'loading' | 'playing' }) {
           <Fragment key={index}>
             <rect className={styles.bar} x={x} y={y} width={2} height={height} rx={1}>
               {playing && !reducedMotion && (
-                // height 与 y 同 spline 同 begin：都是条高的仿射函数，逐帧严格同步，竖向恒居中
                 <>
                   <animate
                     attributeName="height"
@@ -83,7 +81,6 @@ export function ReadingBars({ mode }: { mode: 'loading' | 'playing' }) {
               )}
             </rect>
             {!playing && (
-              // 扫光蒙层：黑 rect 盖在条上，fill-opacity 走逐条高斯 keyframes
               <rect
                 className={clsx(styles.sweep, SWEEP_CLASSES[index])}
                 x={x}
@@ -101,8 +98,5 @@ export function ReadingBars({ mode }: { mode: 'loading' | 'playing' }) {
 }
 
 function useMotionOff() {
-  // v1.5.0：动效门二元化 —— 唯一真源是设置里的 Motion 总开关（订阅实时翻转）；
-  // 系统 Reduce Motion 不再参与（v1.0.7「全设备全开」拍板的延续），旧 OS 监听随
-  // 五档体系退役。
   return useSettings((state) => state.motion === 'off')
 }

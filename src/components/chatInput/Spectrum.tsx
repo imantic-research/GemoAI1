@@ -25,7 +25,6 @@ export const Spectrum = ({ getAnalyser }: { getAnalyser: () => AnalyserNode | nu
   const rootRef = useRef<HTMLDivElement>(null)
   const [count, setCount] = useState(0)
 
-  // 按容器宽度决定柱数
   useEffect(() => {
     const root = rootRef.current
     if (!root) {
@@ -76,7 +75,6 @@ export const Spectrum = ({ getAnalyser }: { getAnalyser: () => AnalyserNode | nu
           const { from, to, center } = ranges[index]
           let peak = -Infinity
           if (to - from <= 1) {
-            // 频段窄于一个 bin：在相邻 bin 之间线性插值，避免低频几根柱子完全同步
             const base = Math.min(data.length - 2, Math.floor(center))
             const weight = center - base
             peak = data[base] * (1 - weight) + data[base + 1] * weight
@@ -91,11 +89,9 @@ export const Spectrum = ({ getAnalyser }: { getAnalyser: () => AnalyserNode | nu
         targets[index] = target
       }
       for (let index = 0; index < count; index += 1) {
-        // 和相邻频段做加权平均，填平谐波之间的空隙
         const prev = targets[Math.max(0, index - 1)]
         const next = targets[Math.min(count - 1, index + 1)]
         const target = (prev + targets[index] * 2 + next) / 4
-        // 起几乎即时，落稍缓，避免闪烁又不拖尾
         levels[index] += (target - levels[index]) * (target > levels[index] ? 0.8 : 0.35)
         const height = BAR_MIN + (BAR_MAX - BAR_MIN) * levels[index]
         bars[index].style.transform = `scaleY(${height / BAR_MIN})`

@@ -47,7 +47,6 @@ const readStored = (): ImageQuotaState => {
       }
     }
   } catch {
-    // 存储不可用 / 损坏记录：按新的一天处理
   }
   return { count: 0, date: today, limit: IMAGE_DAILY_LIMIT }
 }
@@ -56,7 +55,6 @@ const writeStored = (state: ImageQuotaState) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 

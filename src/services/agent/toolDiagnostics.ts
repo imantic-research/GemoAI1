@@ -21,7 +21,6 @@ export type EngineCounter =
   | 'unknown_tool'
   | 'repeat_blocked'
   | 'mcp_connect_failed'
-  // ---------- v1.20.0 Agent Execution Integrity：真实完整性事件的观测层 ----------
   /** 声明去重防线丢弃的重复工具名（provider 400 根防线的命中数） */
   | 'duplicate_tools_dropped'
   /** 发现预算耗尽后被诚实拒绝的发现类调用 */

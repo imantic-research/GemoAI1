@@ -2,8 +2,6 @@ import clsx from 'clsx'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setDraftText } from '../../services/chat/drafts.js'
-// v1.43.0（用户命令）：起始卡片图标一律取自 lucide-react 图标库 ——
-// 绝不手绘/自造 SVG（与 Skills 页同一铁律）。
 import { Globe, Presentation, Telescope, Clapperboard, ImagePlus } from 'lucide-react'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MobileHeader } from './MobileHeader.js'

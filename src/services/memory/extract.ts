@@ -70,7 +70,6 @@ export const parseFactsJson = (raw: string): RawFact[] => {
         return parsed as RawFact[]
       }
     } catch {
-      // 尝试下一个候选片段
     }
   }
   return []
@@ -105,7 +104,6 @@ export const extractAndStoreMemories = async (
             content: `USER MESSAGE:\n${user}\n\nASSISTANT REPLY (excerpt):\n${assistant || '(no textual reply — tools ran)'}`,
           },
         ],
-        // v1.42.0：500 → 3000（验收标准：正文生成类请求一律 ≥ 3000）
         max_tokens: 3000,
         temperature: 0,
       },
@@ -122,7 +120,6 @@ export const extractAndStoreMemories = async (
       if (content.length < 8 || content.length > 300 || isSensitiveContent(content)) {
         continue
       }
-      // 模型提取的事实可信度介于用户明说与纯启发式之间
       const result = addMemory(content, category, { source: 'auto', baseScore: 0.75 })
       if (result === 'added' || result === 'merged' || result === 'duplicate-refreshed') {
         stored += 1
@@ -130,7 +127,6 @@ export const extractAndStoreMemories = async (
     }
     return stored
   } catch {
-    // 后台提取失败 = 无记忆本轮，静默（不污染控制台、不影响会话）
     return 0
   } finally {
     clearTimeout(timer)

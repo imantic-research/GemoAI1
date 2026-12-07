@@ -53,7 +53,6 @@ const KEY = 'gemocode:skill-bank'
 const MAX_SKILLS = 60
 const MAX_INJECT = 3
 
-// ---------- 敏感内容红线（与 memory/store.ts 同一标准） ----------
 const SENSITIVE_PATTERNS: RegExp[] = [
   /sk-[a-zA-Z0-9]{16,}/i,
   /(api[_-]?key|secret|password|token|bearer)\s*[:=]\s*\S+/i,
@@ -62,7 +61,6 @@ const SENSITIVE_PATTERNS: RegExp[] = [
 
 export const isSensitiveSkill = (text: string): boolean => SENSITIVE_PATTERNS.some((p) => p.test(text))
 
-// ---------- 校验（真实验证，不走过场） ----------
 export const validateSkillInput = (input: SkillSaveInput): string[] => {
   const issues: string[] = []
   const name = input.name?.trim() ?? ''
@@ -86,7 +84,6 @@ export const validateSkillInput = (input: SkillSaveInput): string[] => {
   return issues
 }
 
-// ---------- 持久化（localStorage，轻量全本地） ----------
 const read = (): Skill[] => {
   try {
     const raw = localStorage.getItem(KEY)
@@ -109,7 +106,6 @@ const write = (skills: Skill[]) => {
   try {
     localStorage.setItem(KEY, JSON.stringify(skills.slice(0, MAX_SKILLS)))
   } catch {
-    // 存储不可用：仅内存态生效
   }
 }
 
@@ -120,7 +116,6 @@ const setSkills = (skills: Skill[]) => {
   useSkillBank.setState({ skills })
 }
 
-// ---------- 相似度：同名（归一）> 触发词重合 > 词元重合 ----------
 const normalize = (text: string) => text.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff\u4e00-\u9fff]+/g, ' ').trim()
 const tokens = (text: string) => new Set(normalize(text).split(' ').filter((t) => t.length > 1))
 
@@ -144,7 +139,6 @@ const similarityOf = (input: SkillSaveInput, skill: Skill): number => {
 
 const SIMILARITY_THRESHOLD = 0.42
 
-// ---------- 保存（差分进化：相似即更新，绝不并排重复） ----------
 export const saveSkill = (input: SkillSaveInput, origin: 'agent' | 'user' = 'agent'): SkillSaveResult => {
   const issues = validateSkillInput(input)
   if (issues.length > 0) {
@@ -159,7 +153,6 @@ export const saveSkill = (input: SkillSaveInput, origin: 'agent' | 'user' = 'age
   const tools = [...new Set((input.tools ?? []).map((t) => t.trim()).filter(Boolean))]
   const triggers = [...new Set((input.triggers ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean))]
 
-  // 找最相似的既有技能（≥ 阈值 → 差分更新；同名直接命中）
   let bestIndex = -1
   let bestScore = 0
   for (let i = 0; i < skills.length; i += 1) {
@@ -205,7 +198,6 @@ export const saveSkill = (input: SkillSaveInput, origin: 'agent' | 'user' = 'age
     createdAt: Date.now(),
     updatedAt: Date.now(),
   }
-  // 容量保护：满员时淘汰（uses 最少且最久未用的一条），而不是拒收
   const bank = skills.length >= MAX_SKILLS
     ? [...skills].sort((a, b) => a.uses - b.uses || a.updatedAt - b.updatedAt).slice(1)
     : skills
@@ -213,7 +205,6 @@ export const saveSkill = (input: SkillSaveInput, origin: 'agent' | 'user' = 'age
   return { ok: true, action: 'created', skill }
 }
 
-// ---------- 检索：按与请求的相关性排序 ----------
 const relevanceOf = (queryTokens: Set<string>, skill: Skill): number => {
   const skillTokens = tokens(`${skill.name} ${skill.description} ${skill.triggers.join(' ')}`)
   if (skillTokens.size === 0) {
@@ -225,14 +216,10 @@ const relevanceOf = (queryTokens: Set<string>, skill: Skill): number => {
       hits += 1
     }
   }
-  // v1.1.0 根因修复（提示词自我污染）：使用次数加权只作用于「词面真命中」的技能 ——
-  // 旧实现 score + uses 加权可以让一个零命中的技能凭 uses≥5 永久越过 0.12 门槛，
-  // 且每次注入都会 uses+1（自增强）—— 火过一次的技能从此每轮注入、永不退出。
   if (hits === 0) {
     return 0
   }
   const score = hits / Math.sqrt(skillTokens.size)
-  // 使用过的技能轻微加权（实战验证过），但不足以压倒词面相关性
   return score + Math.min(0.3, skill.uses * 0.03)
 }
 
@@ -256,7 +243,6 @@ export const getSkillsPrompt = (contextText: string): string | null => {
   if (relevant.length === 0) {
     return null
   }
-  // 记使用（驱动排序与淘汰）
   const skills = useSkillBank.getState().skills.map((skill) =>
     relevant.some((r) => r.id === skill.id) ? { ...skill, uses: skill.uses + 1 } : skill
   )

@@ -4,8 +4,6 @@ import {
   imageSelectionClass,
   type OperationRegistryState,
 } from './operationRegistry.js'
-// v1.20.1（用户规格 2/3/6）：结构化模态分类 —— MiMo TTS / ASR / embedding 等
-// 其它模态家族的模型在结构上就与图像生成不兼容（文档级事实，不是「未验证」）。
 import { imageModalityClass, validateOperation } from './modelModality.js'
 
 /**
@@ -135,7 +133,6 @@ const metadataEvidence = (model: { id: string; outputModalities?: string[] }): I
   if ((model.outputModalities ?? []).includes('image')) {
     return 'metadata'
   }
-  // isImageModel 为真但元数据没说 image —— 只能来自 id 特征正则
   return 'id-pattern'
 }
 
@@ -170,10 +167,6 @@ const autoImageCandidates = (
   providerId: string,
   models: { id: string; outputModalities?: string[] }[]
 ): { model: { id: string; outputModalities?: string[] }; evidence: ImageCapabilityEvidence; status: 'confirmed' | 'unverified' }[] => {
-  // v1.50.0（用户实测 «مفيش موديل لتوليد الصور شغال» 根修 · 元数据谎报容忍）：
-  // id 签名命中图像模型时，metadata-only 的 unsupported 不再是硬排除（代理
-  // 目录把 flux/dall-e 标成 ['text'] 的谎报曾让自动层全线哑火）—— 只有
-  // server-receipt（真实端点实测拒绝）保持排除。先试后证据化，自愈闭环。
   const usable = models.filter((model) => {
     if (!isImageModel(model) || imageModalityClass(model) === 'incompatible') {
       return false
@@ -213,27 +206,17 @@ const excludedImageCount = (
  */
 export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolution => {
   const { operation, imageProviderId, imageModelId, providers, activeProviderId, activeModelId, activeModelOutputModalities, registry } = input
-  // 0. 操作类型门：图像解析器只服务 image.generation；其余操作如实拒绝
   if (operation !== 'image.generation') {
     return { operation, layer: 'none', target: null, capability: null, capabilityStatus: null, reason: 'operation-unsupported' }
   }
 
-  // 1-3. 显式图像配置：服务商有效范围内解决，绝不跨服务商静默回退
   if (imageProviderId) {
     const provider = providers.find((item) => item.id === imageProviderId)
     if (!provider) {
-      // 服务商已被删除：如实拒绝（不静默改用聊天服务商 —— 需求 3）
       return { operation, layer: 'none', target: null, capability: null, capabilityStatus: null, reason: 'explicit-provider-missing' }
     }
-    // 1a. 显式模型逐字采用（用户权威）—— 但注册表有「服务商实测拒绝」的非过期回执时
-    // 本地拒绝（规格 7：known-invalid requests 不许反复撞墙）。注意：仅「实测回执」
-    // 拒绝显式选择 —— 元数据声明（明示 text-only）可能说谎（聚合商目录经常错标图像
-    // 模型，这正是本缺陷的源头），所以元数据排除只约束自动层，绝不把用户的显式选择
-    // 逼进死路；此时照常逐字采用，但 capabilityStatus 如实标注 excluded（注册表分类）
-    // + 依据 user-selected（用户权威覆盖），由服务商真实响应说话。
     if (imageModelId) {
       if (!provider.models.some((model) => model.id === imageModelId)) {
-        // 规格I：显式选定的模型已不可用 → 如实拒绝，绝不静默换成别的模型
         return {
           operation,
           layer: 'none',
@@ -243,9 +226,6 @@ export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolut
           reason: 'explicit-model-missing',
         }
       }
-      // v1.20.1（用户规格 3/6 操作预检）：结构化模态不兼容的显式选择 → 本地拒绝，
-      // 一个网络请求都不发（MiMo TTS × /images/generations 这类组合绝不再撞墙）。
-      // 这是「已知无效」的文档级事实 —— 与注册表回执拒绝同一层级的本地防线。
       const selectedModel = provider.models.find((model) => model.id === imageModelId)
       const preflight = validateOperation({
         operation,
@@ -256,9 +236,6 @@ export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolut
           ? { inputModalities: selectedModel.inputModalities, outputModalities: selectedModel.outputModalities }
           : undefined,
       })
-      // 只拦截「模态冲突」这一类预检失败 —— baseUrl 为空导致的端点推导失败在这里
-      // 不判定（解析层没有真实 baseUrl；store 层补全后由 validateOperation 的完整
-      // 调用与适配器端点探测如实处理）。
       if (preflight.reason === 'model-modality-incompatible') {
         return {
           operation,
@@ -294,7 +271,6 @@ export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolut
         capabilityStatus: status === 'confirmed' ? 'confirmed' : status === 'excluded' ? 'excluded' : 'unverified',
       }
     }
-    // 1b. 显式服务商内部自动挑选（仅图像模型；confirmed 优先，excluded 绝不自动选用）
     const candidates = autoImageCandidates(registry, provider.id, provider.models)
     if (candidates.length > 0) {
       const picked = candidates[0]
@@ -306,7 +282,6 @@ export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolut
         capabilityStatus: picked.status,
       }
     }
-    // 该服务商挑不出图像模型 → 如实拒绝（旧行为：静默落到聊天服务商 —— 根因之一）
     return {
       operation,
       layer: 'none',
@@ -317,10 +292,6 @@ export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolut
     }
   }
 
-  // 4. 无显式配置：激活聊天模型本身具备图像输出（且未被注册表排除）→ 它就是图像模型
-  //（真实图像聊天模型的既有行为保留；id 特征匹配的聊天模型只有在注册表确认为
-  //  confirmed 时才走这层 —— 纯 id 猜测不再自动劫持图像路由）。
-  //  v1.20.1：结构化模态不兼容（TTS/ASR/embedding 家族）的聊天模型绝不进入这层。
   const chatModel = { id: activeModelId, outputModalities: activeModelOutputModalities }
   if (
     activeModelId &&
@@ -344,9 +315,6 @@ export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolut
     }
   }
 
-  // 5. 自动发现：聊天服务商注册表里第一个「未被排除」的图像模型（confirmed 优先）
-  // v1.50.0（根修）：扫描全部已配置服务商（激活的优先）—— 旧实现只看激活服务商，
-  // 用户在另一个 provider（如 worker 代理）里配好的图像模型永远不被发现。
   const orderedProviders = [
     ...providers.filter((item) => item.id === activeProviderId),
     ...providers.filter((item) => item.id !== activeProviderId),
@@ -376,6 +344,5 @@ export const resolveImageTarget = (input: ResolveImageTargetInput): ImageResolut
     }
   }
 
-  // 6. 诚实拒绝：没有任何图像模型（调用方注入诚实告知，绝不拿 SVG 顶替）
   return { operation, layer: 'none', target: null, capability: null, capabilityStatus: null, reason: 'no-image-model' }
 }

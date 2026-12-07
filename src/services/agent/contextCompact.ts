@@ -35,7 +35,6 @@ export const compactAgentTrail = (
     return { trail, compacted: false, summary: '' }
   }
 
-  // 从后往前收集工具消息索引，划分三级保留区
   const toolIndexes: number[] = []
   for (let index = 0; index < trail.length; index += 1) {
     if (trail[index].role === 'tool') {
@@ -73,7 +72,6 @@ export const compactAgentTrail = (
     }
   }
 
-  // 完成总结（给模型的续跑锚点）
   const summary = [
     'CONTEXT COMPACTION NOTICE: earlier tool outputs were compacted to save context.',
     `Completed tool operations so far (${completed.length}):`,
@@ -90,15 +88,7 @@ export const compactAgentTrail = (
 
 // ---------- v1.24.1 Safe Trail Trimming ----------
 //
-// 根因修复（恢复即丢工作）：v1.1.0 起 resume / 检查点都用硬 `slice(-80)` 保留最新
-// 80 条 —— 切割边界可能正好落在 assistant(tool_calls) 与它的 tool 结果之间。
-// sanitizeTrailForResume 随后把「开头孤儿 tool 结果」静默丢弃 → 已完成的步骤
-// 在恢复现场里凭空消失，恢复注记却声称「以上是已完成的工作」→ 模型重做已完成
-// 的步骤（用户实测「恢复后从头再来」的根因之一）。
 //
-// trimTrailToSafeBoundary：同样保留最新 N 条，但起始边界绝不落在孤儿 tool 结果
-// 上 —— 起点若是一条 tool 消息（其配对 assistant 在窗口之外），起点后移到最近
-// 的安全位置。窗口内的配对结构完全无损。
 export const trimTrailToSafeBoundary = (
   trail: OpenAIChatMessage[],
   maxMessages: number
@@ -107,7 +97,6 @@ export const trimTrailToSafeBoundary = (
     return trail
   }
   let start = trail.length - maxMessages
-  // 起点落在 tool 结果上 → 其 assistant 必在窗口外 → 一路前进到非 tool 消息
   while (start < trail.length && trail[start].role === 'tool') {
     start += 1
   }
@@ -116,12 +105,6 @@ export const trimTrailToSafeBoundary = (
 
 // ---------- v1.24.1 Toolless Fallback Digest ----------
 //
-// 根因修复（服务商拒收 tools 参数 → 全部工作清零）：旧恢复路径 `resetTrail([])`
-// 一刀切抹掉整个 agent trail —— 模型失去本任务里所有已完成步骤的结果，只能
-// 从零重做（或口头假完成）。trail 里的 tool / assistant(tool_calls) 消息在无工具
-// 请求里协议非法，必须移除，但「已完成的工作」本身可以压缩成一份诚实的进度
-// 摘要（每轮一行、有界），作为 user 消息重新注入 —— 模型从已完成处继续，而不是
-// 从零开始。
 export const summarizeTrailForToollessFallback = (
   trail: OpenAIChatMessage[],
   maxChars = 12_000
@@ -135,7 +118,6 @@ export const summarizeTrailForToollessFallback = (
         lines.push(`→ called ${name}(${args})`)
       }
     } else if (message.role === 'tool' && typeof message.content === 'string') {
-      // 结果封皮统一为「[tool:{name} status:{status}] 正文」—— 解析封皮，取状态
       const envelope = /^\[tool:([^\]]+) status:([^\]]+)\]/.exec(message.content)
       const name = envelope?.[1] ?? 'tool'
       const status = envelope?.[2] ?? 'result'
@@ -151,7 +133,6 @@ export const summarizeTrailForToollessFallback = (
   }
   let digest = lines.join('\n')
   if (digest.length > maxChars) {
-    // 保尾：最新完成的工作对续跑最有价值
     digest = `…[earlier digest truncated for length]\n${digest.slice(-maxChars)}`
   }
   return digest
@@ -159,16 +140,7 @@ export const summarizeTrailForToollessFallback = (
 
 // ---------- v1.1.0 Resume Trail Sanitization ----------
 //
-// 根因修复（恢复即 400）：检查点可能在「一轮工具调用执行到一半」时落盘 ——
-// 用户停止 / 报错时，trail 末尾会残留没有 tool 结果配对的 assistant(tool_calls)
-// 消息（或反向的孤儿 tool 结果）。OpenAI 严格服务商（OpenAI / DeepSeek / 多数
-// 兼容端）对消息序列配对有硬性要求：带 tool_calls 的 assistant 之后必须紧跟
-// 对应的 tool 消息。带着破损 trail 恢复 → 第一轮请求直接 400。
 //
-// sanitizeTrailForResume：返回一个配对完整、可安全续跑的 trail ——
-//  - 对每个 tool_call 生成缺失的占位 tool 结果（"interrupted, no result"）；
-//  - 丢弃开头 / 中间的孤儿 tool 结果（找不到对应 assistant 的）；
-//  - 绝不静默吞掉已完成的工具结果（已完成的工作对恢复至关重要）。
 
 export const sanitizeTrailForResume = (trail: OpenAIChatMessage[]): OpenAIChatMessage[] => {
   const pending = new Map<string, number>() // callId → 在已清洗序列中等待配对的位置
@@ -180,7 +152,6 @@ export const sanitizeTrailForResume = (trail: OpenAIChatMessage[]): OpenAIChatMe
         pending.delete(callId)
         cleaned.push(message) // 合法配对
       }
-      // 孤儿 tool 结果（配对的 assistant 已被丢弃 / 从未存在）→ 丢弃
       continue
     }
     if (message.role === 'assistant' && Array.isArray(message.tool_calls) && message.tool_calls.length > 0) {
@@ -197,7 +168,6 @@ export const sanitizeTrailForResume = (trail: OpenAIChatMessage[]): OpenAIChatMe
   if (pending.size === 0) {
     return cleaned
   }
-  // 补齐缺失的 tool 结果（保持与 tool_calls 相同的顺序）
   const placeholderByIndex = new Map<number, OpenAIChatMessage[]>()
   for (const [callId, index] of pending) {
     const list = placeholderByIndex.get(index) ?? []

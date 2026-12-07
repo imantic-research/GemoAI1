@@ -1,7 +1,5 @@
 import { create } from 'zustand'
 import type { DiscoveredModel } from './types.js'
-// v1.50.0（图像路由根修）：id 签名判定 —— 目录谎报 text-only 的图像模型不再被
-// 一刀切成 excluded（IMAGE_MODEL_RE 与运行时同一实现，无逻辑漂移）
 import { isImageModel } from '../api/imageGen.js'
 
 /**
@@ -80,7 +78,6 @@ export const RECEIPT_TTL_MS = 7 * 24 * 60 * 60 * 1000
 export const operationRecordKey = (providerId: string, modelId: string): string =>
   `${providerId}::${modelId}`
 
-// ---------- 纯函数核心（Node 可测：全部输入输出显式，无全局副作用） ----------
 
 /** 过期判定：expiresAt > 0 且已过期的记录不再代表现行事实 */
 const isRecordExpired = (record: OperationRecord, now: number): boolean =>
@@ -156,7 +153,6 @@ export const ingestCatalogMetadata = (
   now: number
 ): OperationRegistryState => {
   let next = state
-  // 1) 目录消失的模型 → 记录清除
   const presentKeys = new Set(models.map((model) => operationRecordKey(providerId, model.id)))
   for (const key of Object.keys(next)) {
     if (key.startsWith(`${providerId}::`) && !presentKeys.has(key)) {
@@ -164,24 +160,15 @@ export const ingestCatalogMetadata = (
       next = rest
     }
   }
-  // 2/3) 元数据摄取（非空模态才声明；server-receipt 优先保留）
   for (const model of models) {
     const modalities = model.outputModalities ?? []
     const inputModalities = model.inputModalities ?? []
     if (modalities.length === 0 && inputModalities.length === 0) {
       continue // 无元数据 → unknown：绝不写记录
     }
-    // 图像生成：非空输出模态才声明（空 = 服务商没给输出元数据 → unknown）
     if (modalities.length > 0) {
       const existing = effectiveOperationRecord(next, providerId, model.id, 'image.generation', now)
       if (existing?.evidence !== 'server-receipt') {
-        // 实测观察 > 声明（在 receipt 未过期期间）
-        // v1.50.0（用户实测 «مفيش موديل لتوليد الصور شغال» 根修 · 代理 /models 谎报）：
-        // 目录声明 text-only 但 id 签名命中图像模型（IMAGE_MODEL_RE）→ 视为
-        // 「元数据不可信」，绝不下写 unsupported —— 旧逻辑把 worker 代理目录里
-        // 被标成 ['text'] 的 flux/dall-e/gpt-image 一刀切成 excluded，图像路由
-        // 全线哑火。这里：清掉旧的 metadata-unsupported 记录（升级回 unknown，
-        // 自动层允许尝试），真实 server-receipt（实测拒绝）仍永不被覆盖。
         if (!modalities.includes('image') && isImageModel({ id: model.id, outputModalities: modalities })) {
           next = setOperationRecord(next, providerId, model.id, 'image.generation', null, now)
         } else {
@@ -204,8 +191,6 @@ export const ingestCatalogMetadata = (
         }
       }
     }
-    // v1.20.1：语音/向量操作的元数据摄取（同一证据分层：非空模态才声明，
-    // server-receipt 永不被 metadata 覆盖；能听 ≠ 能说 —— 输入/输出独立判定）
     next = ingestModalityOperation(next, providerId, model.id, 'speech.synthesis', modalities, 'audio', now)
     next = ingestModalityOperation(next, providerId, model.id, 'speech.recognition', inputModalities, 'audio', now)
     next = ingestModalityOperation(next, providerId, model.id, 'embeddings', modalities, 'embedding', now)
@@ -346,7 +331,6 @@ export const imageSelectionClass = (
   return record.status === 'supported' ? 'confirmed' : 'excluded'
 }
 
-// ---------- 持久化 + zustand（UI 订阅回执变化） ----------
 
 const STORAGE_KEY = 'chat-demo:operation-capabilities'
 
@@ -367,7 +351,6 @@ const persistState = (records: OperationRegistryState) => {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -429,7 +412,6 @@ export const invalidateProviderCapabilities = (providerId: string) => {
   }
 }
 
-// ---------- v1.22.0：聊天模型能力回执（生产实测根修） ----------
 
 /**
  * 聊天补全的真实回执（v1.22.0 生产实测根修）：

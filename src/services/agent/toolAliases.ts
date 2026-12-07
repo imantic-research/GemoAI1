@@ -14,7 +14,6 @@
 
 /** المرادف → الاسم الكنوني الحقيقي في المسجل */
 export const TOOL_ALIASES: Readonly<Record<string, string>> = {
-  // استعراض الملفات
   list_directory: 'list_project_files',
   list_dir: 'list_project_files',
   list_files: 'list_project_files',
@@ -22,20 +21,16 @@ export const TOOL_ALIASES: Readonly<Record<string, string>> = {
   ls: 'list_project_files',
   dir: 'list_project_files',
   glob_files: 'list_project_files',
-  // قراءة الملفات
   read_file: 'read_project_file',
   open_file: 'read_project_file',
   cat: 'read_project_file',
   view_file: 'read_project_file',
-  // كتابة الملفات
   save_file: 'write_file',
   create_file: 'write_file',
   new_file: 'write_file',
-  // تعديل/ترقيع
   replace_in_file: 'edit_file',
   patch_file: 'edit_file',
   string_replace: 'edit_file',
-  // نظام الملفات
   mkdir: 'create_directory',
   make_directory: 'create_directory',
   remove_file: 'delete_file',
@@ -46,23 +41,19 @@ export const TOOL_ALIASES: Readonly<Record<string, string>> = {
   duplicate_file: 'copy_file',
   stat_file: 'file_metadata',
   file_info: 'file_metadata',
-  // البحث
   grep_files: 'search_files',
   find_in_files: 'search_files',
   grep: 'search_files',
-  // التنفيذ
   run_python: 'python_run',
   execute_python: 'python_run',
   run_javascript: 'run_js',
   execute_js: 'run_js',
   node_run: 'run_js',
   test_run: 'run_tests',
-  // الشبكة
   fetch_url: 'read_link',
   curl_url: 'read_link',
   http_request: 'api_request',
   search_web: 'web_search',
-  // السياق والذاكرة
   remember: 'memory_save',
   recall: 'memory_search',
   inspect_zip: 'zip_inspect',

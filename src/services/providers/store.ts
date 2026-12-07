@@ -1,9 +1,6 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
-// v1.44.0：Intern AI 出厂退役 —— BUNDLED_OFFICIAL_KEY / 官方发现服务 / 内置快照
-// 导入一并移除（OFFICIAL_PROVIDER_ID 常量仍用于丢弃旧本地记录）
 import { useSettings } from '../settings.js'
-// v1.40.0：Gemo Cloud 鉴权 —— 请求时从内存读取 Firebase ID token
 import { currentToken } from '../auth/store.js'
 import { listModels, providerProxyCall, verifyOpenAIKey, type ProviderProxyResult } from '../api/openai.js'
 import { isImageModel, type ImageErrorKind } from '../api/imageGen.js'
@@ -11,7 +8,6 @@ import { ApiError } from '../api/client.js'
 import type { DiscoveredModel, Provider, ProviderContext, ProviderKind } from './types.js'
 import { invalidateModel, invalidateProvider } from './capabilityCache.js'
 import { getValidEffort } from './capabilities.js'
-// v1.20.1（用户规格 5）：MiMo Token Plan 区域契约 —— 区域保持校验（纯校验，不改写）
 import { isChatCapableModel, miMoTokenPlanRegionPreserved, recognizeMiMoTokenPlanRegion } from './modelModality.js'
 import {
   resolveImageTarget,
@@ -40,19 +36,12 @@ const ACTIVE_KEY = 'chat-demo:active-provider'
 
 export const OFFICIAL_PROVIDER_ID = 'official-intern-ai'
 export const DEEPSEEK_PROVIDER_ID = 'deepseek'
-// v1.40.0：Gemo Cloud —— 内置的官方通道（同源 Worker /v1 代理 MiMo）。
-// 鉴权不走本地 Key：getProviderContext 在请求时注入 Firebase ID token，
-// 每用户每日 1,000,000 token 配额由 Worker 强制执行。
 export const GEMO_CLOUD_PROVIDER_ID = 'gemo-cloud'
 
 /** Gemo Cloud 同源基址：/v1（Worker 与 SPA 同一 origin —— 无 CORS、无 Key 泄露） */
 export const GEMO_CLOUD_BASE_URL = '/v1'
 
 const gemoCloudSnapshot = (): DiscoveredModel[] => [
-  // v1.48.7（用户命令 «غير تسميه Gemo Max = Super Gemo and Gemo flash to Gemo
-  // Free»）：canonical ids 改为 super-gemo / gemo-free —— OpenRouter 免费链
-  // （worker models.ts 实测链）。旧持久 id gemo-max / gemo-flash 仍被 Worker
-  // 别名路由到同一链，目录刷新后整体统一到新 id。
   {
     id: 'super-gemo',
     name: 'Super Gemo',
@@ -79,10 +68,6 @@ const gemoCloudSnapshot = (): DiscoveredModel[] => [
     pricing: { prompt: null, cachedPrompt: null, completion: null },
     rateLimitPerMinute: null,
   },
-  // v1.48.0（用户命令 «موديل كلاود فلار @cf/mistralai/mistral-small-3.1-24b-instruct
-  // يشتغل آخرين و يكون lite ضيفه معهم موحد»）: Gemo Lite —— 云家族第三档，跑在
-  // Worker 内建 Workers AI 绑定上（同源 /v1/chat/completions 无感知转发），
-  // 列表顺序最后（工作链末位）；/v1/models 同步返回，目录刷新不抹除。
   {
     id: 'gemo-lite',
     name: 'Gemo Lite',
@@ -96,10 +81,6 @@ const gemoCloudSnapshot = (): DiscoveredModel[] => [
     pricing: { prompt: null, cachedPrompt: null, completion: null },
     rateLimitPerMinute: null,
   },
-  // v1.42.0：Gemo Cloud 内置图像模型 —— Cloudflare Workers AI 官方绑定
-  // （@cf/black-forest-labs/flux-1-schnell / @cf/leonardo/phoenix-1.0，2026-12 实测编目），
-  // 同源 /v1/images/generations 直出，无需用户任何图像 Key。
-  // 图像路由（imageRouter provider-auto）据此把「画一张…」类请求落在这两个模型上。
   {
     id: 'gemo-image',
     name: 'Gemo Image',
@@ -135,20 +116,14 @@ const gemoCloudSnapshot = (): DiscoveredModel[] => [
 const builtinProviders = (): Provider[] => [
   {
     id: GEMO_CLOUD_PROVIDER_ID,
-    // v1.47.0（用户命令 «فقط ضهر انه Claude Gemo IA»）：内置通道的展示名 ——
-    // Provider Center 与使用统计里统一呈现为 Claude Gemo IA。
     name: 'Claude Gemo IA',
-    // 真实基址在 getProviderContext 解析（/v1 同源）——存储值仅作占位显示
     baseUrl: GEMO_CLOUD_BASE_URL,
     kind: 'openai',
     builtIn: true,
-    // Key 来自 Firebase ID token（内存态），绝不落 localStorage
     apiKey: '',
     createdAt: 0,
     models: gemoCloudSnapshot(),
-    // v1.40.0：内置快照即最终数据（Worker 同源 /models 可随时刷新覆盖）
     modelsFetchedAt: null,
-    // v1.48.7：默认档随改名走 Super Gemo（旧持久值 gemo-max 由 Worker 别名兼容）
     defaultModel: 'super-gemo',
   },
 ]
@@ -191,11 +166,6 @@ const readProviders = (): Provider[] | null => {
     if (!Array.isArray(value)) {
       return null
     }
-    // 与内置服务商合并：内置项保持 id 与 builtIn，用户改过的名称、Key、默认模型以本地为准；
-    // 官方服务未发现过模型时补上内置快照
-    // v1.1.0 修复：models 不是数组的损坏记录先归一成 []（normalizeModel 只护字段、
-    // 不护数组本身）—— 旧实现在 `local.models.length` / `provider.models.map` 直接
-    // TypeError，被外层 catch 捕获后整份记录返回 null → 全部自定义服务商静默丢弃。
     const locals = value.filter(
       (item): item is Provider =>
         typeof item === 'object' &&
@@ -206,17 +176,12 @@ const readProviders = (): Provider[] | null => {
     const byId = new Map(locals.map((item) => [item.id, item]))
     const builtins = builtinProviders().map((preset) => {
       const local = byId.get(preset.id)
-      // v1.44.0：Gemo Cloud 的历史记录合并后补回图像模型（/models 刷新曾把
-      // gemo-image / gemo-image-pro 整份抹掉 —— 画图「诚实告知」的根因）
       const mergedBase: Provider = { ...preset, ...local }
       if (preset.id === GEMO_CLOUD_PROVIDER_ID) {
         mergedBase.models = withCloudImageModels(Array.isArray(local?.models) ? local!.models : [])
-        // v1.47.0：内置通道是受管品牌 —— 展示名永远由应用决定（旧记录里的
-        // «Gemo Cloud» 等历史名被强制升级为当前品牌名 Claude Gemo IA）。
         mergedBase.name = preset.name
       }
       const merged = mergedBase
-      // v1.1.0：损坏的 models 字段（非数组）归一成 [] —— 单条坏记录不再炸掉全部服务商
       if (!Array.isArray(merged.models)) {
         merged.models = []
       }
@@ -227,12 +192,8 @@ const readProviders = (): Provider[] | null => {
         builtIn: true,
       }
     })
-    // v1.44.0：Intern AI 出厂即退役 —— 旧本地记录一并丢弃（需要时用户从
-    // 「添加服务商 → Custom」自行添加）；DeepSeek 历史记录同样移除
     byId.delete(OFFICIAL_PROVIDER_ID)
     byId.delete(DEEPSEEK_PROVIDER_ID)
-    // 模型字段归一化：旧记录缺失的 modalities / streaming 等字段补默认值
-    // v1.59.0：遗留 deepseek 协议已退役 —— 旧记录 kind='deepseek' 统一迁移为 openai
     for (const provider of [...builtins, ...byId.values()]) {
       if ((provider as { kind?: string }).kind === 'deepseek') {
         (provider as { kind: string }).kind = 'openai'
@@ -249,7 +210,6 @@ const writeProviders = (providers: Provider[]) => {
   try {
     localStorage.setItem(PROVIDERS_KEY, JSON.stringify(providers))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -267,13 +227,10 @@ type ProviderState = {
 }
 
 const initialProviders = readProviders() ?? builtinProviders()
-// v1.40.0：gemo-cloud 是内置项 —— 老记录（v1.26 用户）里没有它，读取合并时补上
 if (!initialProviders.some((item) => item.id === GEMO_CLOUD_PROVIDER_ID)) {
   const cloud = builtinProviders().find((item) => item.id === GEMO_CLOUD_PROVIDER_ID)!
   initialProviders.unshift(cloud)
 }
-// v1.1.0：读访问也走防御（硬化隐私模式下裸访问 localStorage 属性即抛错 ——
-// 模块作用域抛错会把整个 providers 模块带崩，应用白屏）
 const readRawProviders = (key: string): string | null => {
   try {
     return localStorage.getItem(key)
@@ -289,7 +246,6 @@ const initialActiveId = (() => {
   if (saved && initialProviders.some((item) => item.id === saved)) {
     return saved
   }
-  // v1.40.0：默认通道 = Gemo Cloud（登录即用，无需 Key 配置）
   return GEMO_CLOUD_PROVIDER_ID
 })()
 
@@ -297,7 +253,6 @@ if (!readActiveId()) {
   try {
     localStorage.setItem(ACTIVE_KEY, initialActiveId)
   } catch {
-    // 忽略存储失败
   }
 }
 
@@ -308,10 +263,6 @@ export const useProviders = create<ProviderState>(() => ({
 
 const { getState, setState } = useProviders
 
-// v1.19.0.1 Capability Intelligence：启动即对现有目录做一次元数据摄取 ——
-// 内置快照 / 上次发现结果的图像模型立即成为 confirmed，无需等下一次刷新。
-// （只 ingest builtIn + 已有记录；自定义服务商在目录刷新时摄取 —— 避免启动时
-// 对每个服务商做多余的全量扫描；摄取是纯本地操作，无网络请求。）
 for (const provider of initialProviders) {
   if (provider.models.length > 0) {
     ingestCatalogForProvider(provider.id, provider.models)
@@ -336,12 +287,9 @@ export const setActiveProvider = (id: string) => {
   try {
     localStorage.setItem(ACTIVE_KEY, id)
   } catch {
-    // 忽略存储失败
   }
   setState({ activeId: id })
   if (provider.models.length === 0 && provider.apiKey) {
-    // v1.2.6：后台发现是尽力而为 —— listModels 内部已含错误，但 store 写入 /
-    // 订阅者回调的意外拒绝不再外溢成 unhandled rejection。
     void refreshProviderModels(id).catch(() => {})
   }
 }
@@ -369,8 +317,6 @@ export const cloudChannelActive = (): boolean =>
  */
 export const getProviderContext = (provider?: Provider): ProviderContext => {
   const target = provider ?? getActiveProvider()
-  // v1.40.0：Gemo Cloud 通道 —— 基址固定同源 /v1；鉴权注入 Firebase ID token
-  // （内存态，同步读取，不落盘）。其余服务商行为与历史版本完全一致。
   if (target.id === GEMO_CLOUD_PROVIDER_ID) {
     return {
       id: target.id,
@@ -435,10 +381,6 @@ export const updateProviderInput = (
   input: { name: string; baseUrl: string; apiKey: string | null }
 ) => {
   const before = getState().providers.find((item) => item.id === id)
-  // v1.20.1（用户规格 5 · Xiaomi MiMo Token Plan 区域契约）：更新 baseUrl 时校验
-  // Token Plan 区域未被意外改写 —— 区域唯一真源是用户配置的 baseUrl 本身。
-  // 校验失败 → 拒绝保存并抛出精确错误（调用方展示），绝不静默替换用户所选区域，
-  // 绝不混淆 Token Plan 凭据与按量付费凭据（Key 属于同一 baseUrl，一并拒绝）。
   if (before && !miMoTokenPlanRegionPreserved(before.baseUrl, input.baseUrl)) {
     const region = recognizeMiMoTokenPlanRegion(before.baseUrl)
     throw new Error(
@@ -453,8 +395,6 @@ export const updateProviderInput = (
     baseUrl: normalizeBaseUrl(input.baseUrl),
     apiKey: input.apiKey?.trim() || null,
   }))
-  // v1.19.0.1 Capability Intelligence：baseUrl 指向另一个后端 —— 旧后端的全部能力
-  // 证据（回执/端点/元数据声明）对新后端没有意义，全部清除（缓存失效策略）。
   if (before && before.baseUrl !== normalizeBaseUrl(input.baseUrl)) {
     invalidateProviderCapabilities(id)
     invalidateProvider(id)
@@ -474,12 +414,9 @@ export const removeProvider = (id: string) => {
   }
   setState((state) => ({ providers: state.providers.filter((item) => item.id !== id) }))
   persist()
-  // v1.19.0.1 Capability Intelligence：服务商没了 → 其能力记录一并清除
   invalidateProviderCapabilities(id)
   invalidateProvider(id)
   if (getState().activeId === id) {
-    // v1.47.0 根修：回落到真实存在的内置通道（旧代码回落 OFFICIAL_PROVIDER_ID ——
-    // 该通道 v1.44.0 已退役，回落的 activeId 指向幽灵服务商，UI 读空）
     setActiveProvider(GEMO_CLOUD_PROVIDER_ID)
   }
   return true
@@ -504,9 +441,6 @@ export const setProviderModels = (id: string, models: DiscoveredModel[]) => {
           : finalModels[0].id,
     }
   })
-  // v1.19.0.1 Capability Intelligence：目录刷新 = 元数据重新摄取（最强可用证据）
-  // —— 新发现的图像模型无需改源码即成为 confirmed；目录移除的模型记录清除；
-  // 非过期的服务端回执优先保留（实测观察 > 声明）。
   if (models.length > 0) {
     ingestCatalogForProvider(id, models)
   }
@@ -539,7 +473,6 @@ export const verifyProvider = async (
     try {
       proxied = await providerProxyCall(context, 'verify', signal)
     } catch (error) {
-      // 会话身份被 Worker 拒绝（auth_session）：如实上呈，绝不静默降级直连
       if (error instanceof ApiError) {
         return error
       }
@@ -573,9 +506,6 @@ export const refreshProviderModels = async (id: string, signal?: AbortSignal) =>
   if (!context.apiKey) {
     return { models: [] as DiscoveredModel[], error: new Error('missing api key') }
   }
-  // v1.48.6 — 模型刷新同样走 Worker 代理（已登录时）：CORS 拦截的服务商
-  // （Anthropic 等）在浏览器直连下永远拿不到 /models。Gemo Cloud 是 Worker
-  // 本身，保持直连。代理不可用（未登录/Worker 不可达）时按原路径回落。
   if (id !== GEMO_CLOUD_PROVIDER_ID) {
     let proxied: ProviderProxyResult | null = null
     try {
@@ -603,7 +533,6 @@ export const refreshProviderModels = async (id: string, signal?: AbortSignal) =>
   }
   let result = await listModels(context, signal)
   if (result.error) {
-    // 失败时不覆盖旧目录（尽力而为 —— 内置快照已在场，图像模型不受影响）
   } else {
     setProviderModels(id, result.models)
   }
@@ -659,7 +588,6 @@ export const findImageModelId = (provider?: Provider): string | null => {
   )
 }
 
-// ---------- v1.0.7 Image Router：独立图像生成目标（服务商 + 模型 + 上下文） ----------
 
 export type ImageGenTarget = {
   provider: Provider
@@ -715,8 +643,6 @@ export const resolveImageGen = (options?: GetImageGenTargetOptions): ImageGenRes
   const chatModelInfo = activeProvider
     ? getModelInfoIn(activeProvider, chatModelId)
     : null
-  // v1.19.0.1 Capability Intelligence：解析层拿到操作能力注册表快照 ——
-  // 已知不兼容（回执/元数据）本地拒绝；自动挑选 confirmed 优先、excluded 绝不选用。
   const resolved = resolveImageTarget({
     operation: 'image.generation',
     imageProviderId,
@@ -818,9 +744,6 @@ export const testImageGeneration = async (
   target: ImageGenTarget,
   signal?: AbortSignal
 ): Promise<ImageTestResult> => {
-  // v1.20.1（用户规格 6 操作预检）：发送任何网络请求之前先做本地兼容性判定 ——
-  // 结构化模态不兼容（MiMo TTS × 图像端点这类组合）→ 零网络请求 + 精确解释。
-  // requestSent 如实标注 false（诊断口径：没有把请求发给服务商）。
   const { validateOperation } = await import('./modelModality.js')
   const preflight = validateOperation({
     operation: 'image.generation',
@@ -853,8 +776,6 @@ export const testImageGeneration = async (
     }
   }
   const { generateImage, imageEndpointCandidates, cachedImageEndpoint, classifyImageError } = await import('../api/imageGen.js')
-  // v1.19.0.1：候选顺序本地复算（与 generateImage 完全一致）—— 失败诊断如实展示
-  // 「探测过哪些端点」，无需改动 ApiError 契约。
   const cached = cachedImageEndpoint(target.context.id, target.context.baseUrl)
   const candidates = imageEndpointCandidates(target.context.baseUrl, target.modelId)
   const attemptedEndpoints = [...new Set([cached, ...candidates].filter(Boolean) as string[])]
@@ -866,8 +787,6 @@ export const testImageGeneration = async (
       'A single small red circle centered on a plain white background, minimal compatibility test.',
       signal
     )
-    // v1.19.0.1 Capability Intelligence：真实成功 = 正面回执（supported · server-receipt）
-    //—— 注册表学到「这个模型真的能生图」，之后的选择器/解析层用它做 confirmed 排序。
     recordImageGenerationOutcome(target.context.id, target.modelId, {
       ok: true,
       endpoint: result.endpoint,
@@ -880,9 +799,6 @@ export const testImageGeneration = async (
     }
   } catch (error) {
     const info = classifyImageError(error)
-    // v1.19.0.1 Capability Intelligence：模型级真实拒绝 = 负面回执（unsupported ·
-    // server-receipt）——「known-invalid requests are rejected locally」的依据。
-    // 其余类别（no-endpoint / auth / quota / network…）不是模型能力证据，绝不录入。
     recordImageGenerationOutcome(target.context.id, target.modelId, {
       ok: false,
       kind: info.kind,
@@ -907,7 +823,6 @@ export const findAnimatedModelId = (provider?: Provider): string | null => {
   return target.models.find((model) => ANIMATED_MODEL_RE.test(model.id))?.id ?? null
 }
 
-// ---------- 模型收藏：每个服务商独立收藏，置顶展示 ----------
 
 /** 收藏注册表：providerId -> 已收藏的模型 id 列表 */
 type PinnedModelsState = {
@@ -945,7 +860,6 @@ const writePinned = (map: Record<string, string[]>) => {
   try {
     localStorage.setItem(PINNED_KEY, JSON.stringify(map))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 
@@ -964,7 +878,6 @@ export const togglePinnedModel = (providerId: string, modelId: string) => {
       map[providerId] = next
       nextMap = map
     } else {
-      // 收藏清空时移除该键：重建对象避免动态删除
       const { [providerId]: _removed, ...rest } = map
       void _removed
       nextMap = rest
@@ -977,7 +890,6 @@ export const togglePinnedModel = (providerId: string, modelId: string) => {
 export const isModelPinned = (providerId: string, modelId: string): boolean =>
   (usePinnedModels.getState().map[providerId] ?? []).includes(modelId)
 
-// ---------- 模型推理力度（Reasoning effort）：每个模型独立记忆 ----------
 
 export type ModelEffort = 'low' | 'medium' | 'high' | 'minimal'
 
@@ -1015,7 +927,6 @@ const writeEfforts = (map: Record<string, ModelEffort>) => {
   try {
     localStorage.setItem(EFFORT_KEY, JSON.stringify(map))
   } catch {
-    // 存储不可用时只在内存中生效
   }
 }
 

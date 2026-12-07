@@ -175,7 +175,6 @@ class SourceRegistry {
     const siteIcon = metadata?.site_icon?.trim() || null
     const existing = this.byUrl.get(url)
     if (existing) {
-      // 同一网页可能先被打开，或先返回不完整元数据；后续结果补齐，不覆盖已有正文信息。
       if (existing.title === url && title) {
         existing.title = title
       }
@@ -242,11 +241,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   const mergedSearch = new Map<ServerToolKind, SearchStep>()
   let mergedThinking: ThinkingStep | null = null
   let pendingText: { index: number; text: string; citations?: TextCitation[] }[] = []
-  // v1.0.1 交付可见化：write_file / edit_file / web_download / 子智能体交付的文件不再被藏进
-  // 面板 —— 引擎把真实落盘内容（isDelivery 块）按原顺序拼进正文，聊天里出现带文件名的
-  // 代码块（与普通对话的代码块同一渲染管线）。面板（下载/ZIP）保留，双入口并存。
 
-  // ---------- v9.6.2 Execution Timeline 聚合器 ----------
   /** 当前打开的执行时间线（连续 agent_stage / agent_step 块的归属容器） */
   let execution: ExecutionViewStep | null = null
   /** 旧引擎顺序（工具卡先于其阶段落块）时暂存、等待第一个 tool_execution 阶段认领的工具卡 */
@@ -263,13 +258,11 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     return undefined
   }
   const flushExecution = () => {
-    // 未被任何 tool_execution 认领的工具卡：挂在时间线末尾（保序，不丢真实步骤）
     if (execution && unclaimedTools.length > 0) {
       const target = lastExecutionToolStage() ?? execution.items.at(-1)
       if (target) {
         target.tools.push(...unclaimedTools)
       } else {
-        // 没有任何阶段的纯工具序列（旧数据防御）：退回平铺工具步骤，保持旧渲染
         for (const block of unclaimedTools) {
           steps.push({ type: 'agent_tool', key: block.id, block })
         }
@@ -284,7 +277,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       steps.push(execution)
     }
     execution.items.push({ stage: block, tools: [] })
-    // 旧顺序的工具卡挂到随后出现的第一个 tool_execution 阶段下
     if (block.stage === 'tool_execution' && unclaimedTools.length > 0) {
       execution.items.at(-1)!.tools.push(...unclaimedTools)
       unclaimedTools = []
@@ -299,7 +291,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
         unclaimedTools.push(block)
       }
     } else {
-      // 无阶段上下文的独立工具调用（旧版本数据）：保持原平铺渲染
       steps.push({ type: 'agent_tool', key: block.id, block })
     }
   }
@@ -326,7 +317,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     return true
   }
 
-  // 来源编号按搜索结果、打开的网页在回复中出现的顺序，与正文引用无关
   for (const block of reply.blocks) {
     if (block.type !== 'server_tool_use') {
       continue
@@ -362,22 +352,13 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   }
 
   reply.blocks.forEach((block, index) => {
-    // v1.18.3 (عرض صادق): الرسالة أُرسلت مع Thinking OFF (thinking === false صراحةً)
-    // — بلوكات التفكير (من بيانات قديمة خُزنت قبل هذه النسخة، أو مزوّد أعادها رغم
-    // الإطفاء) لا تُشتق منها خطوات عرض أصلًا: لا صف «Thinking»، لا مدة، لا محتوى.
-    // undefined (بيانات أقدم من حقل thinking) تُعرض كما كانت — توافق خلفي كامل،
-    // والبيانات نفسها لا تُحذف من سجل الرسالة.
     if (block.type === 'thinking' && reply.thinking === false) {
       return
     }
-    // 模板统一由 describeReply 展示，不能混入模型正文或工具步骤前的说明文字。
     if (block.type === 'text' && block.isTemplate) {
       return
     }
-    // 文件交付块（write_file / web_download 产物）：收进 deliveries，随正文一起渲染成
-    // 带文件名的代码块（不进步骤时间线 —— 时间线里工具卡 + diff 摘要已足够）。
     if (block.type === 'text' && block.isDelivery) {
-      // v1.1.0：死数组 deliveries 已删（收集后从未被读取 —— 每次流式 tick 白拷全部交付内容）
       return
     }
     if (
@@ -387,12 +368,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       block.type === 'plugin_auth' ||
       block.type === 'agent_stage'
     ) {
-      // v9.6.3：收尾阶段（verification / final_response）到达时，此前的正文是「最终回答」——
-      // 不作 preamble 落步，保持 pending，让完整时间线（含 Final Response 阶段）先渲染、
-      // 正文随后作为 answer 出现 —— Final Response 在前，模型最终文本在后。
-      // v1.0.6 根治（实测发现）：completion 阶段在最终文本之后落块，同样属于收尾 ——
-      // 不加入此列会把整段最终回答冲成 Work steps 里的灰底步骤（用户反馈
-      // 「回复内容与思考/状态混在同一块、没有视觉分界」的根源）。收尾三阶段一律不冲正文。
       const isTrailingStage =
         block.type === 'agent_stage' &&
         (block.stage === 'verification' || block.stage === 'final_response' || block.stage === 'completion')
@@ -401,19 +376,13 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       }
       mergedThinking = null
       if (block.type === 'agent_stage') {
-        // v9.6.2：阶段块进入统一的 Execution Timeline（同一视觉层级）
         pushExecutionStage(block)
         return
       }
       if (block.type === 'agent_step') {
-        // 工具卡只作为 tool_execution 阶段的执行细节（或旧数据的平铺步骤）
         pushExecutionTool(block)
         return
       }
-      // v1.1.1 单一持久执行面板：plugin_auth（连接 {App} 授权卡）不再切断时间线 ——
-      // 它作为独立步骤渲染在时间线之后；只有 research / plan（各自独立的时间线体系）
-      // 才结束当前执行时间线。旧实现把三者一视同仁地 flush，插件授权请求会把
-      // 同一次智能体执行拆成多块 ExecutionTimeline（重复 Round 条目的来源之一）。
       if (block.type !== 'plugin_auth') {
         flushExecution()
       }
@@ -426,15 +395,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       )
       return
     }
-    // v9.6.3：正文与思考块不再切断执行时间线 —— 模型流式正文到达时时间线保持打开，
-    // 其后的阶段（verification / final_response）进入同一条时间线而不是另起一条。
-    // v1.1.1 单一持久执行面板：图片结果块同样不再切断时间线 —— 旧实现里
-    // image_generate 的真实图片块会把同一次智能体执行拆成多条独立
-    // ExecutionTimeline（各自重新出现 Round 分组，用户看到“重复的 Round
-    // 条目 / 多块执行视图”）。现在整次执行保持同一条时间线，图片作为独立
-    // 步骤渲染在其后，绝不重复轮号。真正结束时间线的是其它块类型
-    // （研究 / 计划 / 搜索工具 —— 各自是独立时间线体系；plugin_auth 已在上
-    // 方分支内不 flush）。
     if (block.type !== 'text' && block.type !== 'thinking' && block.type !== 'image') {
       flushExecution()
     }
@@ -451,7 +411,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       return
     }
     if (block.type === 'thinking') {
-      // 相邻思考块沿用同一个圆点和 Markdown；原始块与签名不变。
       if (mergedThinking) {
         mergedThinking.blocks.push(block)
       } else if (block.thinking) {
@@ -465,7 +424,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       return
     }
     const result = results.get(block.id)
-    // 只有签名、没有明文 URL 的网页仍用于请求，但没有可展示的链接。
     if (
       block.input.action === 'read_link' &&
       !block.input.url &&
@@ -492,7 +450,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
                 : []
             )
           : []
-      // 普通搜索按种类聚合到首次出现的位置；边想边搜只合并相邻、同种类的调用。
       const target = isDeepSearchKind(kind)
         ? last?.type === 'search' && last.kind === kind
           ? last
@@ -511,8 +468,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
           results: found,
           status,
         }
-        // v9.6.2：研究进行中的 deep_search 搜索行挂进 research 步骤（工具执行细节），
-        // 不再平铺到顶层 —— Deep Research 不成为阶段容器，搜索工具也不再与阶段同级。
         if (isDeepSearchKind(kind) && mergeIntoResearchSearch(step)) {
           return
         }
@@ -532,7 +487,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       status,
     }
     if (input.action === 'read_link') {
-      // 阅读链接仅展示进行态；成功、失败或中止后隐藏，原始结果仍保留用于后续请求。
       if (status !== 'wip') {
         return
       }
@@ -557,12 +511,8 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     }
   })
 
-  // 循环结束后仍未被阶段认领的工具卡（流式中途、防御路径）→ 收尾归属
   flushExecution()
 
-  // v1.0.3：交付文件不再整段拼进聊天正文（用户实测反馈：Agent 模式聊天里贴代码墙）。
-  // 文件的真实内容通过两处可见：交付卡（ProjectFiles，点击眼睛看代码 / 下载 / 实时预览）
-  // 与会话级 Files 面板（fileTracker 实时追踪）。正文只保留模型自己的说明文字。
   let answer = pendingText.length > 0 ? joinTextBlocks(pendingText, registry) : null
   return {
     steps,

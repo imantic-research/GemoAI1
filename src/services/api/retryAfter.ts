@@ -33,7 +33,6 @@ export const parseRetryAfterHeader = (raw: string | null | undefined, now: numbe
     return null
   }
   const trimmed = raw.trim()
-  // 秒数
   if (/^\d+(\.\d+)?$/.test(trimmed)) {
     const seconds = Number(trimmed)
     if (!Number.isFinite(seconds) || seconds < 0) {
@@ -45,7 +44,6 @@ export const parseRetryAfterHeader = (raw: string | null | undefined, now: numbe
     }
     return { ms, source: 'header-seconds' }
   }
-  // HTTP 日期
   const date = Date.parse(trimmed)
   if (Number.isFinite(date)) {
     const ms = Math.max(0, date - now)
@@ -63,7 +61,6 @@ export const extractRetryAfterFromObject = (value: unknown): RetryAfterResult | 
     return null
   }
   const record = value as Record<string, unknown>
-  // 直接字段
   const msKeys = ['retry_after_ms', 'retryAfterMs', 'retry-after-ms', 'retry_after_millis']
   for (const key of msKeys) {
     const v = record[key]
@@ -78,7 +75,6 @@ export const extractRetryAfterFromObject = (value: unknown): RetryAfterResult | 
   for (const key of secKeys) {
     const v = record[key]
     if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
-      // 启发式：小于 10000 视为秒（避免把毫秒当秒）；>= 10000 视为毫秒
       if (v < 10000) {
         const ms = Math.round(v * SECOND)
         if (inRange(ms)) {
@@ -98,7 +94,6 @@ export const extractRetryAfterFromObject = (value: unknown): RetryAfterResult | 
       }
     }
   }
-  // 嵌套 error 对象
   if (record.error && typeof record.error === 'object') {
     const nested = extractRetryAfterFromObject(record.error)
     if (nested) {

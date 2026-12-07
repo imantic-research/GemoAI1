@@ -1,11 +1,7 @@
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import clsx from 'clsx'
-// v1.47.0：ImageViewer 全屏查看器（Portal）+ 完成态图片卡重构
 import { memo, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-// v1.45.0（用户铁律 «انت ماتعود نرسم ايقونات — استعمل مكتبات رتقيه»）：图片卡图标
-// 全部来自 lucide-react（与欢迎页 / Composer 同一家族），绝不自绘 SVG。
-// v1.47.0：View/Download/Regenerate/Copy-link 行已按用户命令移除 —— ExternalLink/Link2 退场；Maximize2 加入。
 import { Ban, Download, ImageOff, Maximize2, RefreshCw } from 'lucide-react'
 import { IconButton } from '../base/IconButton.js'
 import { IconCloseOutline16 } from '../base/icons.js'
@@ -15,15 +11,9 @@ import {
   type Source,
   type Step,
 } from '../../services/chat/view.js'
-// v1.18.0（用户命令根治）：نشاط الوكيل بلا صناديق ولا تايملاين — AgentLiveActivity
-// يحلّ محل الصندوقين القابلين للطي وخط النقاط نهائيًا: أسطر نص حية بأيقونات متحركة،
-// تفاصيل بالنقر inline، طي «Show N earlier steps»، وضع «كلام فقط» بعدّاداته.
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { ShineText } from '@/components/ui/ShineText.js'
 import { InteractiveProvider } from './InteractiveCards.js'
-// v1.21.0 (user spec Parts 1–12): GemoActivityTimeline replaces AgentLiveActivity —
-// عقد عرض موحّد من أحداث حقيقية: رأس نشاط واحد، ملفات مواطن أولى، تجميع ذكي،
-// ملخص إنجاز حقيقي، وفصل كامل بين نمط Chat المدمج ونمط Agent الكامل.
 import { GemoActivityTimeline } from '../agent/trace/GemoActivityTimeline.js'
 import { useAgentLiveStatus } from '../agent/trace/agentLiveStatus.js'
 import { AgentTracePlan } from '../agent/trace/AgentTracePlan.js'
@@ -59,27 +49,13 @@ export const ReplyArea = memo(function ReplyArea({
   sessionId: string
 }) {
   const t = useTranslate()
-  // v1.5.0：智能体会话判定（分界线星芒用）—— Hook 必须在任何提前 return 之前
-  // 订阅（React 规则：每次渲染 Hook 数量一致）。
-  // v1.21.0（Part 9 状态权威映射根修）：模式读取与 ChatInput 同源 ——
-  // sessions 摘要（始终已加载）优先，sessionCache 兜底；旧实现只读
-  // sessionCache，回合中途缓存未热时被判成 chat → Agent 会话丢失分组/摘要。
   const sessionMode = useChatStore(
     (state) =>
       state.sessions.find((summary) => summary.id === sessionId)?.mode ??
       (state.sessionCache[sessionId] as { mode?: 'chat' | 'agent' } | undefined)?.mode
   )
-  // v1.7.0：实时执行状态（单一真源）——必须在提前 return 之前调用。
-  // v1.21.0：العنوان مربوط بعقد النشاط الموحّد — «Generating response…» يحل محل
-  // «Continuing» نهائياً، ولا نص بطيء مضاف فوق العنوان بعد الآن (Part 8).
   const liveStatus = useAgentLiveStatus(sessionId, streaming, view.steps)
-  // نمط العرض: جلسة وكيل = خط زمني كامل متصل؛ محادثة عادية = أسطر مدمجة (Part 1)
-  // v1.53.0 (محرك واحد): الجلسة قد تكون 'auto' — القرار لكل طلب. النمط يتبع
-  // الجولة نفسها: أي خطوات تنفيذ حقيقية تعني عرض خط زمني، وإلا أسطر مدمجة.
   const variant: 'chat' | 'agent' = sessionMode === 'agent' || view.steps.length > 0 ? 'agent' : 'chat'
-  // 首帧阶段：请求已发出但还没有任何内容块 —— 全服务商通用骨架屏（سطر عادي بلا إطار）。
-  // v1.21.0（Part 8）：البث النصي الخالص (لا بلوكات نشاط) يُبقي المؤشر الوحيد
-  // الهادئ «Generating response…» فوق النص المتدفق — لا رسائل انتظار متكررة.
   if (view.steps.length === 0) {
     if (!streaming) {
       return null
@@ -93,21 +69,8 @@ export const ReplyArea = memo(function ReplyArea({
       </div>
     )
   }
-  // v1.18.3 عقد عرض صادق: وجود thinking block قادم من المزوّد لا يعني أن المستخدم
-  // شغّل التفكير — الرسائل المرسلة مع OFF (والنماذج الهجينة تعيد reasoning_content
-  // رغم الإطفاء) تُحجب بلوكاتها في طبقة الاستقبال أصلًا؛ هذا الشرط يبقى مصدر
-  // العرض الوحيد: حالة الرسالة وقت الطلب (message.thinking) هي التي تُظهر صف
-  // التفكير وسببه — لا بيانات المزوّد تتجاوز اختيار المستخدم.
   const hasThinking = message.thinking === true
-  // v1.0.4 思考原因（用户要求「思考箱 + 为什么思考」）：
-  // Agent 轮 = 决定用什么工具、按什么顺序执行；普通对话 = 理清问题本身；
-  // 选择了力度档位时如实标注当前档位（真实参数，非装饰）。
-  // v1.5.0：只在思考进行时作为流头副标题显示（流内活行），完成后不再残留。
   const thinkingReason = (() => {
-    // v1.18.0 توحيد التفكير: بطاقة القوة في «لماذا نفكر» فقط والمفتاح ON فعلًا —
-    // الإطفاء يعني لا قوة ولا وصف تفكير (صدق كامل مع المفتاح الواحد)
-    // v1.18.3: القوة تُقرأ فقط لحالة هذه الرسالة (hasThinking) — لا للإعداد الحي،
-    // حتى لا يظهر جيل جديد بقوته بينما الرسالة المعروضة أُرسلت OFF.
     const effort = hasThinking ? getActiveModelEffort() : undefined
     const sessionMode =
       useChatStore.getState().sessions.find((summary) => summary.id === sessionId)?.mode ??
@@ -222,7 +185,6 @@ const StepItem = ({
 }) => {
   switch (step.type) {
     case 'plan':
-      // خطة مسوّدة = بطاقة موافقة حقيقية (تفريق/تحرير/إلغاء) — خارج النشاط دائمًا
       return <AgentTracePlan step={step.block} sessionId={sessionId} isLast={false} />
     case 'plugin_auth':
       return <PluginAuthCard app={step.block.app} tool={step.block.tool} />
@@ -410,16 +372,12 @@ const ImageCard = ({
 }) => {
   const t = useTranslate()
   const block = step.block
-  // v1.45.0：再生成运行中状态（store 订阅 —— 同 key 全局唯一真源）
   const regenRunning = useImageRegen(
     (state) => Boolean(state.running[`${message.id}:${step.key}`])
   )
   const hasUrl = block.image.url !== ''
-  // v1.47.0：查看器开关 + 应用中的建议 id（chip 运行中给真实反馈）
   const [viewerOpen, setViewerOpen] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState<string | null>(null)
-  // queued = 占位块还没写 startedAt 且不在再生成；generating = 其余无图状态
-  //（startedAt 已写入 / 再生成运行中）—— 两态共用同一画布，仅文案不同
   const queued = !hasUrl && block.startedAt == null && !regenRunning
   const failed = !hasUrl && (block.failed === true || message.error != null)
   const cancelled = !hasUrl && !failed && message.status === 'stopped'

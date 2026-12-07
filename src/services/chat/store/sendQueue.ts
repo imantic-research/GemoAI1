@@ -55,12 +55,10 @@ export const dequeueQueuedSend = (sessionId: string): void => {
     delete items[sessionId]
     return { items }
   })
-  // 延迟一帧：等待流式状态表的清理渲染落地，再走完整发送管线
   window.setTimeout(() => {
     try {
       flushImpl?.(sessionId)
     } catch {
-      // flush 失败不静默吞掉 —— 排队态已在上面摘除，草稿仍在输入框，用户可手动重发
     }
   }, 120)
 }

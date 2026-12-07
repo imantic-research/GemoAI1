@@ -31,7 +31,6 @@ export class ServerSentEventDecoder {
     let lineStart = 0
     LINE_BREAK.lastIndex = 0
     for (let match = LINE_BREAK.exec(this.buffer); match; match = LINE_BREAK.exec(this.buffer)) {
-      // 结尾的 CR 可能是 CRLF 的前半，等下一段再判断
       if (match[0] === '\r' && LINE_BREAK.lastIndex === this.buffer.length) {
         break
       }
@@ -149,12 +148,10 @@ export async function* readServerSentEvents(
   const reader = stream.getReader()
   let sawFirstByte = false
   let idleTimer: ReturnType<typeof setTimeout> | null = null
-  // v1.57.0：真实事件层计时 —— 与字节层独立；只有「有 data 的真实事件」重置它。
   let eventTimer: ReturnType<typeof setTimeout> | null = null
   let sawFirstEvent = false
   const onAbort = () => {
     reader.cancel(signal?.reason).catch(() => {})
-    // 唤醒可能正阻塞在 reader.read() 的等待（计时器路径）
     if (idleTimer) {
       clearTimeout(idleTimer)
       idleTimer = null
@@ -165,7 +162,6 @@ export async function* readServerSentEvents(
     }
   }
   signal?.addEventListener('abort', onAbort, { once: true })
-  // TextDecoder 默认会去掉开头的 BOM；stream: true 保证多字节字符跨分片时不被截断
   const textDecoder = new TextDecoder()
   const decoder = new ServerSentEventDecoder()
   let finished = false
@@ -173,10 +169,6 @@ export async function* readServerSentEvents(
     new Promise<never>((_, reject) => {
       idleTimer = setTimeout(() => {
         idleTimer = null
-        // v1.20.1（顺序修复）：必须先 reject 再 cancel —— 旧实现先 cancel，挂起的
-        // reader.read() 会被 cancel 以 {done:true} 立刻结算并在 Promise.race 中抢先
-        // 胜出 → 循环把「空闲超时」误判成「流正常结束」→ 静默 return（上层收到
-        // interrupted / 空回复，而不是预期的可恢复超时错误）。
         reject(new Error(message))
         reader.cancel().catch(() => {})
       }, idleTimeoutMs)
@@ -185,8 +177,6 @@ export async function* readServerSentEvents(
     new Promise<never>((_, reject) => {
       eventTimer = setTimeout(() => {
         eventTimer = null
-        // 与字节层同一顺序约定：先 reject 再 cancel（防 read() 以 done:true 抢先
-        // 被误判成流正常结束）。
         reject(
           new Error(
             sawFirstEvent
@@ -209,20 +199,13 @@ export async function* readServerSentEvents(
       eventTimer = null
     }
     const deadline = eventReject(window)
-    // 竞速池会消费这个 promise；这里的兜底捕获只防「迭代间悬挂拒绝」告警。
     deadline.catch(() => {})
     return deadline
   }
   try {
     for (;;) {
-      // v1.56.0：首字节窗口与中途空闲窗口分开计时 —— 首字节 25s，之后每笔
-      // chunk 重置 45s。超时错误带上真实等待秒数，上层可如实显示/重试。
-      // v1.57.0：事件层窗口与字节层并行 —— 竞速池里多一个 reject 源。
       const window = sawFirstByte ? idleTimeoutMs : Math.min(idleTimeoutMs, DEFAULT_SSE_FIRST_BYTE_TIMEOUT_MS)
       if (eventRacePromise === null) {
-        // 绝对死线：只在未武装时按当前窗口武装（keep-alive 字节不重置）。
-        // v1.57.3：首事件前用专属宽限窗口（120s，思考是健康状态）；首事件后用
-        // 生成中途窗口（45s）。传输层真相仍归字节层（首字节 25s / 无字节 45s）。
         eventRacePromise = armEventWindow(
           sawFirstEvent ? eventIdleTimeoutMs : firstEventTimeoutMs
         )
@@ -255,7 +238,6 @@ export async function* readServerSentEvents(
       onBeat?.()
       const events = decoder.push(textDecoder.decode(value, { stream: true }))
       if (events.length > 0) {
-        // v1.57.0：真实事件（有 data 的行）→ 清空事件层死线，下一轮按完整窗口重新武装
         sawFirstEvent = true
         if (eventTimer) {
           clearTimeout(eventTimer)

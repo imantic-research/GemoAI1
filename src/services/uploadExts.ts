@@ -2,8 +2,6 @@
  * 允许上传的文件扩展名清单；不含 heic / heif。
  */
 export const ACCEPT_FILE_EXTS: string[] = [
-  // v9.7.1 3D 模型（ModelViewer3D 真实查看器：glb/gltf 含 Draco/KTX2 压缩、obj、stl；
-  // fbx/usdz 可上传下载，查看器如实提示不支持预览）
   'glb',
   'gltf',
   'obj',

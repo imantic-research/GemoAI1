@@ -20,7 +20,6 @@ export const parsePlanSteps = (text: string): string[] => {
       }
       continue
     }
-    // 纯列表项也接受（部分模型不编号）
     if (/^[-*•]\s+.{3,200}$/.test(line) && steps.length > 0) {
       const step = line.replace(/^[-*•]\s+/, '').trim()
       if (!steps.includes(step)) {
@@ -50,7 +49,6 @@ const KNOWN_TOOLS = new Set<string>([
   'run_tests', 'image_edit', 'image_analyze', 'image_upscale', 'image_variation', 'image_export',
   'gif_generate', 'gif_assemble', 'gif_extract_frames', 'gif_edit', 'gif_optimize',
   'gif_preview', 'gif_export', 'memory_save', 'memory_search', 'compact_context', 'api_request',
-  // v9.7.3 补齐：v9.7.2 起新增的工具此前被误过滤（计划步骤的 preview_run 芯片不显示）
   'preview_run', 'semantic_search', 'skill_save', 'skill_list', 'agent_delegate',
 ])
 
@@ -63,7 +61,6 @@ export const parseStructuredPlan = (text: string): StructuredPlan | null => {
   if (!raw) {
     return null
   }
-  // 剥 ```json 围栏 / 前后杂文字（取第一个 { 到最后一个 }）
   const start = raw.indexOf('{')
   const end = raw.lastIndexOf('}')
   if (start < 0 || end <= start) {
@@ -117,7 +114,6 @@ export const parseStructuredPlan = (text: string): StructuredPlan | null => {
   return { goal, steps }
 }
 
-// ---------- v1.18.0：إعادة التخطيط الجزئي（Dynamic Replanning — الوكيل المستقل）----------
 
 /**
  * مراجعة خطة عند فشل خطوة بعد استنفاد محاولاتها (MAX_STEP_RETRIES = 1 القائم):

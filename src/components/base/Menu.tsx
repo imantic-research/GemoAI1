@@ -27,7 +27,6 @@ export const Menu = ({
   children: (props: { open: boolean; toggle: () => void }) => ReactNode
 }) => {
   const [open, setOpen] = useState(false)
-  // v9.6.1：关闭先播 120ms 出场动画再卸载 —— 出入皆有动效（此前瞬现瞬灭）
   const [closing, setClosing] = useState(false)
   const closeTimer = useRef<number | null>(null)
   const anchorRef = useRef<HTMLSpanElement | null>(null)
@@ -41,7 +40,6 @@ export const Menu = ({
       closeTimer.current = null
       setClosing(false)
       setOpen(false)
-      // 焦点回触发器：键盘用户的关闭不丢落点
       anchorRef.current?.focus()
     }, MENU_EXIT_MS)
   }
@@ -53,17 +51,12 @@ export const Menu = ({
     },
     []
   )
-  // v1.41.0 根修（用户实测「三点菜单不打开」）：本组件的 anchorRef 此前从未传给
-  // 定位钩子 —— 钩子退回内部 ref，而内部 ref 没有任何元素绑定，anchor 永远为空，
-  // update() 在入口就 return，position 恒为 null，浮层以 visibility:hidden 永锁。
-  // 现在 anchor 明确交给钩子（同一 ref 仍用于焦点回流），测量即刻成立。
   const { floatingRef, position } = useAnchoredPosition<HTMLSpanElement, HTMLDivElement>(
     open,
     { anchor: anchorRef, align: 'start', alignOffset: -5, offset: 4 }
   )
   useDismiss(open, [anchorRef, floatingRef], requestClose)
 
-  // 打开时焦点进首项 + ↑↓ 循环导航
   useEffect(() => {
     if (!open) {
       return

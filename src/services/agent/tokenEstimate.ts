@@ -35,7 +35,6 @@ export const estimateTextTokens = (text: string, options?: { dense?: boolean }):
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i)
     if (code < 128) {
-      // 结构字符（{}[]":,=<>/;-_#$@`|~^!?*+()）与连续大写在 dense 通道按更高密度计
       ascii += 1
       if (
         dense &&
@@ -68,7 +67,6 @@ export const estimateTextTokens = (text: string, options?: { dense?: boolean }):
       other += 1
     }
   }
-  // dense：普通 ASCII /4，结构字符按 ~1.8 chars/token（JSON 键名 + 标点混合实测口径）
   const asciiTokens = dense
     ? (ascii - asciiDense) / 4 + asciiDense / 1.8
     : ascii / 4
@@ -92,7 +90,6 @@ export const estimateMessageTokens = (
       if (part?.type === 'text' && typeof part.text === 'string') {
         total += estimateTextTokens(part.text)
       } else if (part?.type === 'image_url') {
-        // 视觉 tile 成本近似（base64 长度会严重高估，按典型 tile 计）
         total += 1100
       }
     }
@@ -132,8 +129,6 @@ export const estimateToolSpecsTokens = (
     denseChars += (fn.name?.length ?? 0) + JSON.stringify(fn.parameters ?? {}).length + 48 // schema 骨架
     proseChars += fn.description?.length ?? 0
   }
-  // 结构字符约占 schema 文本的 45%（实测 JSON.stringify(schema) 口径）：
-  // 结构字符 /1.8 + 其余 ASCII /4 —— 与 estimateTextTokens(dense) 同一密度模型
   const structural = Math.ceil(denseChars * 0.45)
   const plain = denseChars - structural
   return Math.ceil(structural / 1.8 + plain / 4 + proseChars / 4)

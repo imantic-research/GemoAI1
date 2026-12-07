@@ -65,18 +65,15 @@ export type CompatErrorInput = {
 export const classifyCompatibilityError = (input: CompatErrorInput): CompatDecision => {
   const message = input.message ?? ''
   const paramField = input.param ?? null
-  // 鉴权/配额/限流 → 非兼容性错误
   if (input.status === 401 || input.status === 403) {
     return { param: null, shouldRetry: false, isCompatibilityError: false }
   }
   if (PERMANENT_HINTS.some((p) => p.test(message))) {
     return { param: null, shouldRetry: false, isCompatibilityError: false }
   }
-  // 必须是 4xx（客户端错误）才可能是参数兼容问题
   if (typeof input.status === 'number' && (input.status < 400 || input.status >= 500)) {
     return { param: null, shouldRetry: false, isCompatibilityError: false }
   }
-  // 识别被拒参数
   let param: CompatParam | null = null
   if (paramField) {
     for (const entry of PARAM_PATTERNS) {

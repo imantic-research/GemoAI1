@@ -18,12 +18,9 @@ export type ClarifyVerdict = {
 
 /** إحالات مجهولة ثلاثية اللغة: ضمائر إشارة بلا مرجع مباشر في النص */
 const DANGLING_REFS: RegExp[] = [
-  // عربي: "هذا/هذه/داك/ذلك + اسم يبدأ ب" أو في آخر الرسالة قصيرة
   /(?:عدّل|عدل|أضف|اضف|افتح|اقرأ|احذف|صحح|حسّن|حسن)\s+(?:هذا|هذه|داك|ذلك|الملف\s+السابق|النفس)\s*[.!؟?]?\s*$/u,
   /(?:حدّث|حدث)\s+(?:هذا|هذه)\s*[.!؟?]?\s*$/u,
-  // إنجليزي: فعل + it/that/this في نهاية قصيرة
   /\b(?:edit|update|fix|delete|open|read|improve)\s+(?:it|that|this)\s*[.!?]?\s*$/iu,
-  // صيني: 修改它 / 打开这个
   /(?:修改|打开|删除)(?:它|这个|那个)\s*[。!？?]*$/u,
 ]
 
@@ -44,7 +41,6 @@ export const decideClarify = (
   opts: { hasContext?: boolean; memoryHit?: boolean } = {}
 ): ClarifyVerdict => {
   const input = (text ?? '').trim()
-  // القواعد الصارمة: سياق/ذاكرة يغطيان المرجع → لا سؤال
   if (opts.hasContext === true || opts.memoryHit === true) {
     return { shouldClarify: false, question: null, missing: null }
   }

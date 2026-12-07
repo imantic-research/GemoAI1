@@ -86,7 +86,6 @@ const readAll = (): Record<string, JobRecord> => {
   try {
     const raw = localStorage.getItem(JOBS_KEY)
     const all = raw ? (JSON.parse(raw) as Record<string, JobRecord>) : {}
-    // تنظيف TTL عند القراءة (سلوك checkpoints نفسه)
     const now = Date.now()
     let pruned = false
     for (const [id, job] of Object.entries(all)) {
@@ -108,7 +107,6 @@ const writeAll = (all: Record<string, JobRecord>) => {
   try {
     localStorage.setItem(JOBS_KEY, JSON.stringify(all))
   } catch {
-    // التخزين غير متاح: يبقى السجل في الذاكرة لهذه الجلسة (honest degradation)
   }
 }
 
@@ -124,7 +122,6 @@ export const createJob = (input: {
   checkpointRef?: string | null
 }): JobRecord => {
   const all = readAll()
-  // Idempotency: نفس المفتاح = نفس السجل (لا نسخ مزدوجة)
   const existing = Object.values(all).find((job) => job.idempotencyKey === input.idempotencyKey)
   if (existing) {
     return existing
@@ -152,7 +149,6 @@ export const createJob = (input: {
     resourceUsage: { steps: 0, toolCalls: 0, tokensIn: 0, tokensOut: 0 },
   }
   all[job.jobId] = job
-  // سقف السجل: استبعاد الأقدم إن تجاوزنا الحد
   const entries = Object.values(all)
   if (entries.length > MAX_JOB_RECORDS) {
     const oldest = entries
@@ -189,7 +185,6 @@ export const guardDoubleExecution = (idempotencyKey: string): DoubleExecutionGua
     return { action: 'run', job: null }
   }
   if (!ACTIVE_STATUSES.includes(job.status)) {
-    // انتهى فعلًا (completed/failed/cancelled/expired) — تنفيذ جديد مشروع
     return { action: 'run', job }
   }
   const leaseActive = job.leaseUntil !== null && job.leaseUntil > Date.now()
@@ -200,7 +195,6 @@ export const guardDoubleExecution = (idempotencyKey: string): DoubleExecutionGua
       reason: `duplicate execution prevented: job ${job.jobId} is ${job.status} (lease active until ${new Date(job.leaseUntil ?? 0).toISOString()})`,
     }
   }
-  // Lease منتهية والسجل نشط = مشغّل سابق مات — استيلاء مشروع
   return { action: 'takeover', job }
 }
 
@@ -215,7 +209,6 @@ export const resetStaleJobForTakeover = (idempotencyKey: string): { ok: boolean;
   if (!job || !ACTIVE_STATUSES.includes(job.status)) {
     return { ok: false }
   }
-  // الانتقال القانوني إلى failed (running/provisioning/queued/waiting_approval كلها تسمح)
   const result = transitionJob(job.jobId, 'failed', {
     failure: { reason: 'lease_expired', message: 'operator lease expired — job reopened for takeover' },
   })
@@ -270,7 +263,6 @@ export const renewLease = (jobId: string, owner: string, durationMs: number): bo
   if (!job || job.status !== 'running') {
     return false
   }
-  // Lease لمشغّل آخر سارية → لا سرقة (تُستأنف بعد انتهائها فقط)
   if (job.leaseOwner && job.leaseOwner !== owner && (job.leaseUntil ?? 0) > Date.now()) {
     return false
   }
@@ -308,7 +300,6 @@ export const bumpAttempts = (jobId: string): number => {
   return all[jobId].attempts
 }
 
-// ---------- Job Event Log (استعادة الأحداث بعد إعادة الفتح) ----------
 
 export type JobEvent = {
   seq: number
@@ -335,7 +326,6 @@ const writeEvents = (events: JobEvent[]) => {
   try {
     localStorage.setItem(EVENTS_KEY, JSON.stringify(events))
   } catch {
-    // بذل جهد
   }
 }
 
@@ -345,7 +335,6 @@ export const appendJobEvent = (event: Omit<JobEvent, 'seq' | 'at'>): JobEvent =>
   const lastSeq = events.length > 0 ? events[events.length - 1].seq : 0
   const full: JobEvent = { ...event, seq: lastSeq + 1, at: Date.now() }
   events.push(full)
-  // سقف لكل مهمة: الأحداث الأقدم لهذه المهمة تُستبعد
   const forJob = events.filter((e) => e.jobId === event.jobId)
   if (forJob.length > MAX_EVENTS_PER_JOB) {
     const dropSeqs = new Set(forJob.slice(0, forJob.length - MAX_EVENTS_PER_JOB).map((e) => e.seq))

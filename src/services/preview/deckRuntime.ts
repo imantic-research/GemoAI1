@@ -41,8 +41,6 @@ export const hasSlides = (code: string): boolean => {
   if (nativeCount >= 2) {
     return true
   }
-  // reveal.js 结构：.slides 容器内 ≥2 个裸 section（.slides 本身是容器 token，
-  // 精确匹配 —— slideshow / slide-in 不再误命中）
   const revealMatch = code.match(/<div[^>]*class\s*=\s*["'][^"']*(?:^|\s)slides(?=[\s"'])[^"']*["'][^>]*>([\s\S]*?)<\/div>/i)
   if (revealMatch) {
     const sections = revealMatch[1].match(/<section[\s>]/gi)
@@ -50,7 +48,6 @@ export const hasSlides = (code: string): boolean => {
       return true
     }
   }
-  // swiper 结构
   let swiperCount = 0
   for (const match of code.matchAll(/<(?:section|div)\b[^>]*\bclass\s*=\s*(["'])([^"']*)\1/gi)) {
     const tokens = (match[2] ?? '').split(/\s+/)
@@ -113,7 +110,6 @@ html.gemo-deck-on .slide.gemo-deck-active { display: block; }
 
 const DECK_SCRIPT = `
 (function () {
-  // v1.48.0 库适配层：原生 .slide → reveal.js 结构 → swiper 结构，同一路径归一化
   var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
   if (!slides.length) {
     slides = Array.prototype.slice.call(document.querySelectorAll('.reveal .slides > section, .slides > section'));
@@ -122,10 +118,7 @@ const DECK_SCRIPT = `
     slides = Array.prototype.slice.call(document.querySelectorAll('.swiper-slide'));
   }
   if (!slides.length) return;
-  // v1.49.0（P5）：确认是 deck → 立即点亮 html 级标志（藏页 CSS 生效前提）。
-  // 此后任何脚本异常都不会把页面留在「藏起一切」的状态（CSS 门随标志走）。
   document.documentElement.classList.add('gemo-deck-on');
-  // 适配段的分节没有 .slide 类 —— 统一补上（布局基座 + 打印分页同一真源）
   slides.forEach(function (s) { if (!s.classList.contains('slide')) s.classList.add('slide'); });
   var stage = document.createElement('div');
   stage.className = 'gemo-deck-stage';
@@ -151,8 +144,6 @@ const DECK_SCRIPT = `
     Array.prototype.forEach.call(dots.children, function (d, k) { d.classList.toggle('gemo-deck-on', k === index); });
     count.textContent = (index + 1) + ' / ' + slides.length;
   }
-  // dir=1 → التالية (forward)، dir=-1 → السابقة — RTL يُحل في مواضع الاستدعاء فقط
-  // (المرّتان السابقتان كانتا تطبيقًا مزدوجًا للانعكاس فأعطلا الأسهم في RTL).
   function step(dir) {
     go(index + dir);
   }

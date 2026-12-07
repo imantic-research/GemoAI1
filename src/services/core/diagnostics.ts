@@ -1,7 +1,5 @@
 import { toolMetrics } from '../agent/toolMetrics.js'
 import { streamHealth, type StreamHealthReport } from '../agent/streamingMetrics.js'
-// v1.18.4.1 (تكامل حقيقي — كان capabilityRegistry بلا مستهلك إنتاجي واحد):
-// تقرير القدرات الثلاثي للموديل النشط يدخل لقطة التشخيص (مثلث الحقيقة بمصادره).
 import { getActiveModelCapabilities } from '../providers/capabilityRegistry.js'
 
 /**
@@ -77,8 +75,6 @@ export const diagnosticsSnapshot = (): DiagnosticsSnapshot => {
     p95Ms: stat.p95Ms,
     cancels: stat.cancels,
   }))
-  // v1.18.4.1: سجل القدرات يُقرأ هنا (المستهلك الإنتاجي الوحيد المطلوب له):
-  // قدرة الموديل النشط تدخل اللقطة — failsafe إن تعذر البناء (بيانات ناقصة)
   let capabilities: DiagnosticsSnapshot['capabilities'] = null
   try {
     const report = getActiveModelCapabilities()
