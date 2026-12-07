@@ -44,6 +44,12 @@ export const readRateLimitInfo = (error: ApiError): RateLimitInfo => {
 
 /** 是否为可通过等待恢复的限流 / 繁忙错误（不含配额耗尽） */
 export const isRecoverableRateLimit = (error: unknown): boolean => {
+  // v1.6.0 (根修 «Too many requests»): provider/Cloudflare 有时返回纯文本 429 或
+  // 消息里含 "too many requests" 而非结构化 ApiError —— 也应视为可恢复限流。
+  const message = (error as { message?: string } | null)?.message ?? ''
+  if (/too many requests|rate.?limit|429/i.test(message) && !/quota[_ ]?exceeded/i.test(message)) {
+    return true
+  }
   if (!(error instanceof ApiError)) {
     return false
   }
