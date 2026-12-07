@@ -7,6 +7,10 @@
   // BROWSER_RUN_API_TOKEN and ADMIN_TOKEN stay as Worker secrets (never here).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "gemo-ai",
+  "build": {
+    "command": "npm run build",
+    "cwd": "."
+  },
   "main": "worker/src/index.ts",
   "compatibility_date": "2025-05-01",
   "assets": {
