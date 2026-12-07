@@ -1,0 +1,124 @@
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: copy;
+  pointer-events: none;
+  background-color: rgba(255, 255, 255, 0.7);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  /* v9.6.1：遮罩淡入（180ms）—— 拖入不再瞬现 */
+  animation: drag-mask-in 0.18s var(--ds-ease-out, ease-out);
+
+  [data-ds-dark-theme] & {
+    background-color: rgba(39, 39, 48, 0.7);
+  }
+}
+
+@keyframes drag-mask-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: -3%;
+  padding: 0 40px;
+  color: var(--dsw-alias-label-primary);
+  text-align: center;
+  /* v9.6.1：内容上浮淡入（240ms，带轻缩） */
+  animation: drag-wrap-in 0.24s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+@keyframes drag-wrap-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* v9.6.1 落区卡片：品牌色虚线框 + 轻底色 + 缓慢浮动（明确的「松手即上传」信号） */
+.dropZone {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: 20px 22px;
+  border: 1.5px dashed color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 45%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 5%, transparent);
+  box-shadow: 0 18px 44px -20px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 40%, transparent);
+  animation: drag-zone-float 2.6s ease-in-out 0.3s infinite;
+}
+
+@keyframes drag-zone-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.title {
+  margin-top: 16px;
+  font-size: 20px;
+  line-height: 28px;
+  animation: drag-item-in 0.26s var(--ds-ease-out, ease-out) 0.06s both;
+}
+
+.desc {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-tertiary);
+  animation: drag-item-in 0.26s var(--ds-ease-out, ease-out) 0.12s both;
+}
+
+@keyframes drag-item-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .mask,
+:global(body.motion-off) .wrap,
+:global(body.motion-off) .dropZone,
+:global(body.motion-off) .title,
+:global(body.motion-off) .desc {
+  animation: none;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .mask,
+  :global(body.motion-reduced) .wrap,
+  :global(body.motion-reduced) .dropZone,
+  :global(body.motion-reduced) .title,
+  :global(body.motion-reduced) .desc{
+    animation: none;
+  }
+

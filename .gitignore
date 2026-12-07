@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+.rspack-cache/
+
+# Cloudflare Workers
+.wrangler/
+.wrangler.toml
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+backend/oauth_clients.json
+
+# Python backend runtime
+__pycache__/
+*.pyc
+.venv/
+
+# Logs & temp
+*.log
+.DS_Store
+Thumbs.db
+
+# Test output / screenshots
+test-results/
+screenshots-out/
+/freebuff-sites-build/
+
+# Freebuff Sites deploy staging (rebuilt on every deploy)
+/sites-deploy/
+/.sites-secrets/
+/sites-deploy.json
+/artifacts/
+/.wrangler-prod.jsonc

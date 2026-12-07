@@ -1,0 +1,309 @@
+/* v1.48.0 · VoiceRecorder（用户命令 «مثل ChatGPT and Grok + دعم عربي + انميشين
+   احترافيه حديثه»）: 录音接管层 —— 全部 dsw 令牌化（深浅主题自动适配），RTL
+   用逻辑属性，动效尊重 Reduced Motion。
+   v1.48.2（用户命令 «حسن تصميم تبع لما يعمل voice مثل هذه تبع DeepSeek في
+   صوره اعمل نفس تصميمه» + 参考截图）：整体重绘为 DeepSeek 语音条同款 ——
+   品牌色对角渐变底 + 白色前景 + 高波形 + 波形下双提示行。 */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 14px 10px;
+  border: none;
+  border-radius: 18px;
+  /* DeepSeek 标志性渐变带：品牌主色对角深→浅（无 blur 滤镜，纯渐变） */
+  background:
+    linear-gradient(
+      118deg,
+      color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, #000000) 0%,
+      var(--dsw-alias-brand-primary) 46%,
+      color-mix(in srgb, var(--dsw-alias-brand-primary) 68%, #7dd3fc) 100%
+    );
+  color: #ffffff;
+  box-shadow:
+    0 10px 30px -14px color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  animation: voice-panel-in 200ms var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes voice-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 顶行：计时（v1.49 语言徽章已移除） ---------- */
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 86px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+}
+
+.timerDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #ffb4be;
+  animation: voice-dot-pulse 1.6s ease-in-out infinite;
+}
+
+.timerDotSpinWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  animation: none;
+}
+
+@keyframes voice-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(255, 180, 190, 0.45);
+  }
+
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 0 5px rgba(255, 180, 190, 0);
+  }
+}
+
+/* v1.49.0：语言徽章行（langRow/langChip）已从根部移除 —— 识别语言恒由
+   系统自动检测；新增实时中间文本行（浏览器听写即时预览）。 */
+.liveText {
+  margin: 10px 6px 2px;
+  padding: 0 4px;
+  min-height: 20px;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: rgba(255, 255, 255, 0.88);
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  animation: voice-live-in 200ms var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes voice-live-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 主行：× · 波形 · 确认 ---------- */
+
+.mainRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cancelBtn,
+.confirmBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 160ms var(--ds-ease-out, ease-out),
+    color 160ms var(--ds-ease-out, ease-out),
+    transform 150ms var(--ds-ease-out, ease-out);
+
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+}
+
+/* × 取消：白色半透明幽灵圆（渐变底上的 DeepSeek 同款对比） */
+.cancelBtn {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.16);
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.26);
+  }
+}
+
+/* 确认：白色实心圆 + 品牌色箭头 —— 录音中带 2.4s 呼吸光晕；转写态为进程环 */
+.confirmBtn {
+  color: color-mix(in srgb, var(--dsw-alias-brand-primary) 82%, #000000);
+  background: #ffffff;
+}
+
+.confirmRecording {
+  animation: voice-confirm-breath 2.4s ease-in-out infinite;
+}
+
+.confirmBtn:disabled {
+  cursor: default;
+  background: rgba(255, 255, 255, 0.4);
+}
+
+@keyframes voice-confirm-breath {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.42);
+  }
+
+  50% {
+    box-shadow: 0 0 0 9px rgba(255, 255, 255, 0);
+  }
+}
+
+.wave {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 56px;
+  border-radius: 12px;
+  background: none;
+}
+
+.bars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+}
+
+.bar {
+  flex: none;
+  width: 3px;
+  border-radius: 999px;
+  /* 白色柔光柱 —— 中央柱最亮，向两侧渐弱（DeepSeek 波形关系） */
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+  transition: height 90ms linear;
+}
+
+/* v1.48.2：DeepSeek 同款双提示行 —— 波形下方一排白色小字（✕ 取消 · ↑ 发送） */
+.hintsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 15px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.hintEnd {
+  margin-inline-start: auto;
+}
+
+.spin {
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 999px;
+  animation: voice-spin 0.8s linear infinite;
+}
+
+@keyframes voice-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 转写态：波形静默、面板呼吸收拢 */
+.transcribing .bar {
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: none;
+  animation: voice-bar-idle 1.2s ease-in-out infinite alternate;
+}
+
+.transcribing .bar:nth-child(3n) {
+  animation-delay: 120ms;
+}
+
+.transcribing .bar:nth-child(3n + 1) {
+  animation-delay: 240ms;
+}
+
+@keyframes voice-bar-idle {
+  from {
+    transform: scaleY(0.5);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Reduced Motion / motion-off：停帧但不失功能 */
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .timerDot,
+  .liveText,
+  .confirmRecording,
+  .transcribing .bar {
+    animation: none;
+  }
+
+  .bar {
+    transition: none;
+  }
+}
+
+:global(body.motion-off) .panel,
+:global(body.motion-off) .timerDot,
+:global(body.motion-off) .confirmRecording,
+:global(body.motion-off) .transcribing .bar,
+:global(body.motion-reduced) .panel,
+:global(body.motion-reduced) .timerDot,
+:global(body.motion-reduced) .confirmRecording,
+:global(body.motion-reduced) .transcribing .bar {
+  animation: none;
+}

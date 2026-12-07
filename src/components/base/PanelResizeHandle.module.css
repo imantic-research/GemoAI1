@@ -1,0 +1,53 @@
+/* v9.6.1 面板拖宽把手：左缘 8px 热区，中央细分隔线悬停亮起 */
+
+.handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  z-index: 30;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3.25px;
+  width: 1.5px;
+  border-radius: 1px;
+  background: transparent;
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.handle:hover::after,
+.handle:focus-visible::after {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 55%, transparent);
+}
+
+.handle:focus-visible {
+  box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary, #3964fe);
+}
+
+/* 抓取中：整列品牌色高亮 + 柔光 */
+.handleActive::after,
+.handleActive:hover::after {
+  background: var(--dsw-alias-brand-primary, #3964fe);
+  box-shadow: 0 0 10px 0 var(--dsw-alias-brand-primary-opacity-45, rgba(57, 100, 254, 0.45));
+}
+
+/* 拖拽护板：盖住面板内容（含沙盒 iframe），保证 pointermove 不被打断 */
+.dragShield {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: col-resize;
+}
+
+/* 移动端：面板为全屏浮层，不显示把手（由父组件按 isMobile 条件渲染） */

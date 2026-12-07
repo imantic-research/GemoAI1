@@ -1,0 +1,622 @@
+/* v1.48.1 Account 卡片（用户命令 «بطاقات صغيرة جداً بنفس لون خلفية الإطار
+   الحالي مع حدود خفيفة 1px + صورة يساراً + اسم وحالة + حقول بأيقونات ونصوص
+   توضيحية صغيرة + زر حفظ يظهر عند التعديل + توزيع مريح 24px»）：
+   视觉身份 100% 不变 —— 同 --dsw-specific-input-major 暗底、同 1px
+   --dsw-alias-border-l2 灰框（深色下即 #333 族）、同字体体系；间距只用 4/8/16/24 档。 */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 16px 0 8px;
+}
+
+/* ---------- 卡 1 · 身份：头像 + 名字 + Free account ---------- */
+
+.identityCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-specific-input-major);
+}
+
+.avatarArea {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.avatarButton {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--dsw-alias-bg-base),
+    0 0 0 3px var(--dsw-alias-border-l2);
+
+  &:focus-visible {
+    box-shadow:
+      0 0 0 2px var(--dsw-alias-bg-base),
+      0 0 0 4px var(--dsw-alias-brand-primary),
+      0 0 0 6px var(--dsw-alias-brand-primary-opacity-18);
+  }
+
+  &:hover .avatarOverlay,
+  &:focus-visible .avatarOverlay {
+    opacity: 1;
+  }
+}
+
+.avatarImage {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
+
+  svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+.avatarInitial {
+  font-size: 26px;
+  font-weight: 650;
+}
+
+/* 悬停更换头像层（用户命令 «زر تغيير الصورة بشكل أنيق يظهر عند التمرير»）：
+   无头像时低透明度常显提示可上传；有头像时悬停/聚焦才浮现 */
+.avatarOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  opacity: 0.72;
+  transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.avatarButton:not(:has(.avatarImage)):hover .avatarOverlay {
+  opacity: 0.95;
+}
+
+/* 删除头像小钮：头像右上角，悬停显形；保持 trash 图标与语义（用户命令 «أبقِ أيقونة
+   سلة المهملات كما هي»） */
+.avatarRemove {
+  position: absolute;
+  top: -2px;
+  inset-inline-end: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.16s var(--ds-ease-out, ease-out),
+    border-color 0.16s var(--ds-ease-out, ease-out),
+    opacity 0.16s var(--ds-ease-out, ease-out);
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &:hover {
+    color: var(--dsw-alias-state-error-primary);
+    border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 42%, transparent);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
+  }
+}
+
+.identityText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.identityName {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identityBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.identityBadgeDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-state-success-primary);
+}
+
+/* v1.48.2 登录方式徽标（Firebase provider）—— 小盾图标 + 「Signed in with Google」 */
+.identityProvider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+
+  svg {
+    flex-shrink: 0;
+    width: 12px;
+    height: 12px;
+    color: var(--dsw-alias-brand-text);
+  }
+}
+
+/* ---------- 卡 2 · 字段：Display name / Email / Username ---------- */
+
+.fieldsCard {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-specific-input-major);
+}
+
+.fieldRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 输入框整行：暗底圆角输入 + 末端小图标（用户命令 «أيقونة صغيرة على يمينه»） */
+.inputWrap {
+  position: relative;
+  display: block;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 40px 0 12px;
+  border-radius: 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-login-input);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+  }
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+.inputIcon {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 15px;
+  height: 15px;
+  color: var(--dsw-alias-label-tertiary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* v1.48.2 Email 只读行：与可编辑输入同形（同高同框同图标位），非焦点样式 ——
+   真实账户邮箱来自 Firebase，不再可编辑、不再有本机假值 */
+.inputReadonly {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+  border-style: dashed;
+}
+
+.fieldHint {
+  padding-left: 2px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.fieldDivider {
+  height: 1px;
+  margin-top: 12px;
+  background: var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+/* ---------- 卡 3 · 关联账户（v1.48.3 新增，仅登录态） ---------- */
+
+.linkedCard {
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-specific-input-major);
+}
+
+.linkedHead {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 10px;
+}
+
+.linkedTitle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.linkedDesc {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.linkedRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.linkedRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.linkedRow + .linkedRow {
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.linkedMark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-primary);
+}
+
+.linkedMark svg {
+  width: 15px;
+  height: 15px;
+}
+
+.linkedName {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.linkedState {
+  flex-shrink: 0;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.linkedStateOn {
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+}
+
+.linkedActionButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    border-color 0.16s var(--ds-ease-out, ease-out),
+    color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out);
+}
+
+.linkedActionLink {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent);
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+}
+
+.linkedActionButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.linkedActionLink:hover {
+  background: var(--dsw-alias-brand-primary-opacity-12);
+}
+
+.linkedActionButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
+}
+
+.linkedActionButton:active {
+  transform: scale(0.98);
+}
+
+.linkedActionButton:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- 卡 4 · 账户类型（只读） ---------- */
+
+.typeCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-specific-input-major);
+}
+
+.typeLabel {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.typeValue {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* ---------- v1.48.2 危险区（删除账户）与登录引导卡 ---------- */
+
+.dangerCard,
+.signinCard {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-specific-input-major);
+}
+
+.dangerCard {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 22%, var(--dsw-alias-border-l2));
+}
+
+.dangerText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dangerTitle {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dangerDesc {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.dangerButton,
+.signinButton {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    border-color 0.16s var(--ds-ease-out, ease-out),
+    color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out);
+}
+
+.dangerButton {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+.signinButton {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-on-accent, #ffffff);
+
+  &:hover {
+    background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary));
+    box-shadow: var(--dsw-alias-brand-primary-shadow);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+/* ---------- 保存栏：脏状态浮现 ---------- */
+
+.saveBar {
+  display: flex;
+  justify-content: flex-end;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition:
+    max-height 0.2s var(--ds-ease-out, ease-out),
+    opacity 0.2s var(--ds-ease-out, ease-out);
+}
+
+.saveBarDirty {
+  max-height: 48px;
+  opacity: 1;
+}
+
+.saveButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 10px;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-on-accent, #ffffff);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out),
+    box-shadow 0.16s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-brand-primary));
+    box-shadow: var(--dsw-alias-brand-primary-shadow);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .saveBar {
+    transition: none;
+  }
+}
+
+:global(body.motion-off) .saveBar {
+  transition: none;
+}

@@ -1,0 +1,617 @@
+/* ReplyArea — v1.5.0 时间线诚实化后的精简样式。
+ * 旧时间线设计（title/orb/ticker/skeleton/stepsWrap/thinkingPreview/dot+竖线
+ * 等 DeepSeek 时代遗留）已随 v1.4.0 根治整体退役删除；v1.5.0 再退役
+ * .flowStep（浮空段落行 → 字面类名 .flow-row 见 thinking.markdown.css）与
+ * .thinkingReason（漂在流尾的灰字 → 流头活副标题）。保留项：统一流行尾项、
+ * 发丝分界线 + 六辐星芒、插件授权卡与图片生成卡。 */
+
+.area {
+  margin-bottom: 10px;
+}
+
+/* 统一流内过程行（字面类名 .flow-row，见 thinking.markdown.css）的末行收尾 */
+.lastItem {
+  padding-bottom: 0;
+}
+
+/* ---------- v1.5.0 分界线行：六辐星芒 + 发丝线（智能体会话） ---------- */
+
+.dividerRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 14px;
+}
+
+.answerStar {
+  display: flex;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+  transition: color 0.25s ease;
+}
+
+.answerStar svg {
+  width: 100%;
+  height: 100%;
+}
+
+.answerStarLive {
+  color: var(--dsw-alias-brand-primary);
+  animation: answer-star-spin 6s linear infinite;
+}
+
+@keyframes answer-star-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- v1.0.6 Thinking 根治配套 ---------- */
+
+/* 思考/工作流与模型正文之间的安静发丝线（用户反馈：状态与内容没有视觉分界） */
+.areaDivider {
+  flex: 1;
+  height: 1px;
+  background: var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+/* ---------- v9.0 插件授权请求卡片（未连接服务的工具调用 → 如实请求连接） ---------- */
+
+.pluginAuthCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 560px;
+  margin: 2px 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 6%, var(--dsw-alias-bg-layer-2, #fff));
+  animation: plugin-auth-in 0.24s var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes plugin-auth-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.pluginAuthIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 11px;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+}
+
+.pluginAuthText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pluginAuthTitle {
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.pluginAuthBody {
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.pluginAuthTool {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-caption);
+  font-family: var(--ds-font-family-code);
+}
+
+.pluginAuthButton {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 16px;
+  background: linear-gradient(135deg, var(--dsw-alias-brand-primary, #3964fe), color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 76%, #2dd4bf));
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 55%, transparent);
+  transition: filter 0.2s ease, transform 0.2s ease;
+
+  &:hover {
+    filter: brightness(1.06);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+@media (max-width: 560px) {
+  .pluginAuthCard {
+    flex-wrap: wrap;
+  }
+
+  .pluginAuthButton {
+    width: 100%;
+  }
+}
+
+/* ---------- 图片生成卡（v1.45.0 · ChatGPT Images 全套体验 · 用户规格 1-14） ---------- */
+
+.imageCard {
+  margin: 6px 0 10px;
+  max-width: min(440px, 100%);
+}
+
+/* 占位画布：大圆角 + 光晕（Blur）底 —— 规格第 3 条 */
+.imageCanvas {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  aspect-ratio: 1 / 1;
+  border-radius: 18px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-interactive-bg-hover));
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2);
+  animation: image-canvas-in 0.4s var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes image-canvas-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 两团慢漂移品牌色光晕（真 Blur：filter 60px）—— 无玻璃盒、无文字框 */
+.imageGlow {
+  position: absolute;
+  width: 62%;
+  height: 62%;
+  border-radius: 50%;
+  filter: blur(58px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.imageGlowA {
+  top: -14%;
+  inset-inline-start: -12%;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 62%, transparent);
+  animation: image-glow-drift-a 9s ease-in-out infinite alternate;
+}
+
+.imageGlowB {
+  bottom: -16%;
+  inset-inline-end: -12%;
+  background: color-mix(in srgb, #d64d91 46%, transparent);
+  animation: image-glow-drift-b 11s ease-in-out infinite alternate;
+}
+
+@keyframes image-glow-drift-a {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  to {
+    transform: translate3d(9%, 10%, 0) scale(1.14);
+  }
+}
+
+@keyframes image-glow-drift-b {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.1);
+  }
+
+  to {
+    transform: translate3d(-10%, -8%, 0) scale(0.96);
+  }
+}
+
+/* 对角 Shimmer 扫光（规格第 3 条）—— 细带高光斜扫，不喧哗 */
+.imageShimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 34%,
+    color-mix(in srgb, var(--dsw-alias-bg-elevated, #fff) 42%, transparent) 50%,
+    transparent 66%
+  );
+  background-size: 260% 100%;
+  animation: image-shimmer-sweep 2.1s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes image-shimmer-sweep {
+  from {
+    background-position: 130% 0;
+  }
+
+  to {
+    background-position: -130% 0;
+  }
+}
+
+.imagePendingBody {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0 28px;
+  text-align: center;
+}
+
+.imagePendingTitle {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.imagePendingHint {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 三粒错峰呼吸点（Animated Dots · 规格第 4 条） */
+.imageDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+}
+
+.imageDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-brand-primary);
+  animation: image-dot-breathe 1.5s ease-in-out infinite;
+}
+
+@keyframes image-dot-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.82);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+/* 完成后的图片：Fade-in 揭示（透明度 + 轻缩放 + blur 6→0，规格第 8 条） */
+.image {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  animation: image-reveal 0.5s var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes image-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+    filter: blur(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+/* 失败 / 取消态：安静一行卡 + Try again（规格第 10 条） */
+.imageIssueCard {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  padding: 9px 13px;
+  border-radius: 14px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l2);
+}
+
+.imageIssueIcon {
+  display: flex;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.imageIssueText {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.imageRetryAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 11px;
+  flex: none;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  font: var(--dsw-font-xs-13);
+  line-height: 27px;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.imageActions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.imageAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover);
+  font: var(--dsw-font-xs-13);
+  line-height: 26px;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-active);
+  }
+}
+
+.imageActionIcon {
+  display: flex;
+}
+
+/* ---------- v1.47.0 · 完成态图片：可点开查看器（Meta AI 式建议） ---------- */
+
+/* 完成图的可点击外壳：保留原 fade-in 揭示语言 + hover 微提示 */
+.imageRevealButton {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: zoom-in;
+  border-radius: 16px;
+}
+
+.imageRevealButton .image {
+  cursor: zoom-in;
+}
+
+/* hover 暗角 + 放大提示（触摸设备无 hover —— 仍是点击开查看器） */
+.imageHoverHint {
+  position: absolute;
+  inset-inline-end: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: #fff;
+  background: rgba(10, 12, 18, 0.55);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+  pointer-events: none;
+}
+
+.imageRevealButton:hover .imageHoverHint,
+.imageRevealButton:focus-visible .imageHoverHint {
+  opacity: 1;
+  transform: none;
+}
+
+/* 应用建议中的柔和进度线（不确定时长 —— 静默流动，不喧哗） */
+.imageEditPending {
+  display: block;
+  height: 3px;
+  margin-top: 8px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.imageEditPendingBar {
+  display: block;
+  height: 100%;
+  width: 38%;
+  border-radius: 99px;
+  background: var(--dsw-alias-brand-primary);
+  animation: image-edit-pending 1.4s ease-in-out infinite;
+}
+
+@keyframes image-edit-pending {
+  0% {
+    transform: translateX(-100%);
+  }
+
+  100% {
+    transform: translateX(265%);
+  }
+}
+
+/* 全屏查看器：暗幕 + 大图 + 仅下载图标 + 动态建议 chips（用户命令） */
+.imageViewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+  box-sizing: border-box;
+  background: rgba(8, 9, 14, 0.86);
+  backdrop-filter: blur(10px);
+  animation: image-viewer-in 0.22s ease both;
+}
+
+@keyframes image-viewer-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.imageViewerBar {
+  position: absolute;
+  top: 14px;
+  inset-inline-end: 16px;
+  display: flex;
+  gap: 6px;
+  color: #fff;
+}
+
+/* IconButton（CSS Module class 组合）在暗幕上的白化变体 */
+.imageViewerBar > button {
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.imageViewerBar > button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.imageViewerImg {
+  max-width: min(920px, 100%);
+  max-height: min(72vh, 720px);
+  border-radius: 14px;
+  object-fit: contain;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.5);
+  animation: image-viewer-img-in 0.26s ease both;
+}
+
+@keyframes image-viewer-img-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.imageViewerChips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: min(760px, 100%);
+}
+
+.imageSuggestionChip {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.07);
+  font: var(--dsw-font-s-13);
+  line-height: 34px;
+  cursor: pointer;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    transform 0.18s;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+  }
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .imageCanvas,
+:global(body.motion-reduced) .image,
+:global(body.motion-reduced) .imageCard {
+  animation: none;
+}
+
+:global(body.motion-reduced) .imageGlow,
+:global(body.motion-reduced) .imageShimmer,
+:global(body.motion-reduced) .imageDot,
+:global(body.motion-reduced) .imageEditPendingBar,
+:global(body.motion-off) .imageGlow,
+:global(body.motion-off) .imageShimmer,
+:global(body.motion-off) .imageDot,
+:global(body.motion-off) .imageEditPendingBar {
+  animation: none;
+}

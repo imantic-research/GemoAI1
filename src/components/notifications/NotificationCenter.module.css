@@ -1,0 +1,492 @@
+/* 通知中心（v1.40.0 重建）：居中弹层（移动端贴底-sheet），分段式 All / Unread，
+   列表按天分组 + 15ms 交错入场；动画全部走 design token，reduced-motion 安全。 */
+
+.dialog {
+  --modal-header-gap: 4px;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 32px));
+  height: min(560px, calc(100vh - 32px));
+  /* v1.0.7: iOS 动态视口 */
+  height: min(560px, calc(100dvh - 32px));
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 14px 0 0;
+  /* 面板入场（Modal 的 200ms 缩放 + 淡入）锚点跟随定位形态：
+     桌面居中弹层从中心生长，移动端贴底 sheet 从底部生长 */
+  transform-origin: center;
+}
+
+/* 标题栏：与下方内容区（20px 内边距）对齐；
+   关闭钮的负外边距也以它为基准，不再贴出圆角边缘 */
+.dialogHeader {
+  padding: 4px 20px 0;
+}
+
+.dialogMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 20px;
+}
+
+/* ---------- 工具行：分段切换 + 全部已读 / 清空 ---------- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0 10px;
+  box-shadow: inset 0 -1px 0 0 var(--dsw-alias-border-l2);
+}
+
+.segmented {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  width: 232px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* 滑块：随选中页签平移（宽度 = 轨道的一半） */
+.segThumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-elevated);
+  box-shadow:
+    inset 0 0 0 1px var(--dsw-alias-border-l1),
+    0 1px 3px 0 rgba(0, 0, 0, 0.08);
+  transform: translateX(0);
+  transition: transform var(--ds-transition-duration) var(--ds-ease-out);
+}
+
+.segThumbEnd {
+  transform: translateX(100%);
+}
+
+.segTab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: color var(--ds-transition-duration) var(--ds-ease-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+.segTabActive {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+/* 未读计数：只在 Unread 页签上出现（数据源 = store.unread，与铃铛角标一致） */
+.segCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-primary);
+  font-size: 10.5px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 14px;
+  background: var(--dsw-alias-border-l2);
+}
+
+/* ---------- 列表：按天分组 + 交错入场 ---------- */
+
+.list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 分组标题吸顶，滚动时内容从下方经过 */
+.groupHeader {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 10px 10px 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  user-select: none;
+  background: var(--dsw-alias-bg-layer-2);
+  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l1);
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  padding: 10px 30px 10px 8px;
+  border-radius: 12px;
+  cursor: pointer;
+  outline: none;
+  /* 交错入场：--stagger 由行内样式注入（index 封顶），15ms 步进 */
+  animation: item-in 0.24s var(--ds-ease-out) both;
+  animation-delay: calc(var(--stagger, 0) * 15ms);
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+
+    .remove {
+      opacity: 1;
+    }
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* 未读行：同底色，仅圆点 + 标题加粗标识（保持列表视觉统一） */
+.itemUnread {
+  .itemTitleText {
+    font-weight: 600;
+  }
+}
+
+/* 未读圆点列：已读也占位，保证各行图标对齐不跳动 */
+.unreadDot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-top: 13px;
+  border-radius: 50%;
+  background: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
+}
+
+.unreadDotOff {
+  visibility: hidden;
+  box-shadow: none;
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-label-secondary);
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+.iconError {
+  background: var(--dsw-alias-interactive-bg-hover-danger);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.iconSuccess {
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-primary);
+}
+
+.itemBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* 标题行：类型标签 + 标题 + 右对齐的相对时间 */
+.itemTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* 类型标签固定最小宽度，让各行标题起始位置对齐 */
+.itemTag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 62px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 18px;
+  align-self: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.itemTitleText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemTime {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+/* 正文：默认单行省略；.itemTextOpen 展开为完整多行 */
+.itemText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+
+.itemTextOpen {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.approvalActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 删除按钮：桌面悬停显示，触屏始终可见（60% 透明度） */
+.remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  outline: none;
+  transition:
+    opacity var(--ds-transition-duration) var(--ds-ease-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover-danger);
+    color: var(--dsw-alias-state-error-primary);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+@media (hover: none) {
+  .remove {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- 空态 ---------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  padding: 0 24px;
+  text-align: center;
+  animation: empty-in 0.24s var(--ds-ease-out) both;
+}
+
+@keyframes empty-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+.emptyIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-primary);
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.emptyTitle {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.emptyBody {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- 页脚：任务完成提醒开关 ---------- */
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0 14px;
+  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l1);
+}
+
+.footerLabel {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* ---------- 动效关闭（系统 reduce-motion 与应用内 motion-off 双保险） ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .segThumb,
+  .segTab,
+  .item,
+  .remove,
+  .empty {
+    animation: none;
+    transition: none;
+  }
+}
+
+:global(body.motion-off) .dialog,
+:global(body.motion-off) .segThumb,
+:global(body.motion-off) .segTab,
+:global(body.motion-off) .item,
+:global(body.motion-off) .remove,
+:global(body.motion-off) .empty {
+  animation: none;
+  transition: none;
+}
+
+@media not all and (min-width: 768px) {
+  .dialog {
+    align-self: flex-end;
+    width: 100%;
+    max-width: none;
+    height: calc(100% - 64px);
+    max-height: 800px;
+    border-radius: 24px 24px 0 0;
+    /* 贴底 sheet：入场锚点改到底部中心 */
+    transform-origin: center bottom;
+  }
+
+  .toolbar {
+    gap: 6px;
+  }
+
+  .itemTag {
+    display: none;
+  }
+
+  .itemTime {
+    font-size: 11px;
+  }
+}

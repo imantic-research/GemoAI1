@@ -1,0 +1,31 @@
+# Gemo — static asset headers (Cloudflare Workers Static Assets reads this file
+# from the assets root, so it is copied to dist/_headers by rspack).
+#
+# Item 40: the SPA previously shipped with no CSP and none of the standard
+# hardening headers. The policy below is intentionally permissive where the app
+# genuinely needs it (blob workers for the preview server, wasm for three's
+# draco/basis decoders and Pyodide, https for user-configured providers) and
+# strict everywhere else (no object/base/plugin injection).
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(self), payment=()
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com https://static.cloudflareinsights.com https://apis.google.com https://www.gstatic.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src 'self' blob: data: https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss: data: blob:
+
+# Hashed build output never changes: cache it hard.
+/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The HTML shell and the service worker must revalidate on every deploy.
+/index.html
+  Cache-Control: no-cache
+
+/sw.js
+  Cache-Control: no-cache
+
+# Build metadata is public but not cacheable.
+/manifest.webmanifest
+  Cache-Control: no-cache

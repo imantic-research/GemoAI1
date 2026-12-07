@@ -1,0 +1,67 @@
+/* 消息版本切换（v9.6.3 重设计）：单一紧凑胶囊 —— 低对比、悬停浮现、禁用态安静。
+ * 旧版「两个 28px 独立图标按钮 + 15px 计数」显得笨重零散，改为
+ * 连续小胶囊：‹ 1/2 ›，高度 22px，计数 11.5px tabular-nums。 */
+.switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 22px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: transparent;
+  transition: background 0.15s var(--ds-ease-out, ease-out);
+  user-select: none;
+}
+
+.switcher:hover {
+  background: var(--dsw-alias-label-primary-opacity-6, rgba(31, 35, 41, 0.05));
+}
+
+:global(body.dark) .switcher:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
+  cursor: pointer;
+  transition:
+    color 0.15s var(--ds-ease-out, ease-out),
+    background 0.15s var(--ds-ease-out, ease-out);
+}
+
+.nav:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary, #1f2329);
+  background: var(--dsw-alias-label-primary-opacity-8, rgba(31, 35, 41, 0.08));
+}
+
+:global(body.dark) .nav:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary, #f0f2f5);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.nav:disabled,
+.navDisabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.count {
+  min-width: 26px;
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
+  font-size: 11.5px;
+  line-height: 14px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}

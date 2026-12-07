@@ -1,0 +1,112 @@
+/* v9.5 结构性修复（输入框与流式回答重叠的根因）：
+ * 滚动层与输入框彻底分离 —— container 只做纵向 flex，
+ * .scroll 是唯一滚动层（桌面 + 移动同一结构，不再分叉），
+ * footer（输入区）是 flex 尾部，永远在滚动内容「之后」排布：
+ * 高度变化（compact 收缩 / 回答增长）只会推挤布局，绝不覆盖。
+ * v1.15.0（用户命令「消息箱长大不得破坏底部输入区」）：滚动层再加固 ——
+ * overflow-x 先 hidden（旧引擎回退）再 clip（现代引擎，避免再生成横向滚动容器），
+ * 任何超宽子元素（超长代码行 / 长词 / 卡片）在滚动层边缘被裁剪，
+ * 布局宽度永不膨胀，输入区与底部控件永不位移。 */
+.container {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--scroll-color) transparent;
+  overscroll-behavior-y: contain;
+}
+
+.column {
+  width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
+  max-width: calc(100% - 40px);
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+
+/* 消息箱本身：永不成为布局宽度的来源（子元素超宽一律向下换行 / 内部滚动） */
+.column > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* ---------- v1.48.3 顶部毛玻璃幕布（用户命令 «في شات شوف كيف علوي كيف مخرب
+   اعمله يا ضبابي خفيف»）---------- 消息滚出会话顶部时被硬裁 = 用户报的「顶部
+   破损」。这里给一条与输入区底部幕布对称的顶部幕布：backdrop-filter 轻模糊
+   （14px）+ 多段遮罩向下溶出 + 一层底色渐变 —— 内容从顶缘轻柔「溶化」离开，
+   而不是一刀切断。滚回顶部整条隐形（不遮第一条消息），不拦截任何点击。 */
+.topFade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 72px;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.24s var(--ds-ease-in-out);
+}
+
+.topFadeOn {
+  opacity: 1;
+}
+
+/* 模糊层：backdrop-filter 按遮罩逐级减弱 —— 渐进式毛玻璃，无硬边
+ * v1.50.0（用户截图 «بلور او ضبابيه ذايده او خطوط» 根修）：blur 14px → 9px、
+ * 遮罩 3 段 → 5 段缓出 —— 大模糊+陡遮罩在 accent 洗色上会显出一条「雾带」
+ * 与渐变条带；轻模糊+缓遮罩同样溶出内容，但洗色透得过来、无雾无带。 */
+.topFade::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+  mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    rgba(0, 0, 0, 0.8) 26%,
+    rgba(0, 0, 0, 0.55) 52%,
+    rgba(0, 0, 0, 0.24) 76%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black 0%,
+    rgba(0, 0, 0, 0.8) 26%,
+    rgba(0, 0, 0, 0.55) 52%,
+    rgba(0, 0, 0, 0.24) 76%,
+    transparent 100%
+  );
+}
+
+/* 底色层：与主题同色的轻罩 —— 模糊叠底色，白背景/暗背景都干净
+ * v1.50.0：78% → 42% 且混入 8% 品牌 accent —— 旧罩在洗色背景上是一条
+ * 「灰黑带」（把 accent 洗色压死了）；轻罩 + 微 tint 让顶幕与洗色同属一个
+ * 色彩故事，不再盖出一条断层。 */
+.topFade::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, color-mix(in srgb, var(--dsw-alias-bg-base) 92%, var(--dsw-alias-brand-primary)) 44%, transparent),
+    color-mix(in srgb, color-mix(in srgb, var(--dsw-alias-bg-base) 92%, var(--dsw-alias-brand-primary)) 20%, transparent) 52%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, transparent 100%);
+}
+
+:global(body.motion-off) .topFade {
+  transition: none;
+}

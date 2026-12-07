@@ -1,0 +1,692 @@
+/* Memory（v1.40.0 重建）：ChatGPT「Saved Memory」式的安静页面 —— 与 Settings 各分区
+   同一卡片语言。注意：AgentEngineSettings.tsx 复用本文件的 .panel/.header/.title/
+   .section/.sectionHead/.sectionIcon/.sectionText 与 .engine* 系列，这些类保持原样。 */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.header {
+  padding: 2px 0 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 640;
+  color: var(--dsw-alias-label-primary);
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sectionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-brand-primary);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.sectionText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* ---------- Memory 页头：标题 + 副标题 + 计数徽章 ---------- */
+
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0 4px;
+}
+
+.headingText {
+  min-width: 0;
+}
+
+/* 计数徽章：「{count} saved」——真实条目数，随记忆库实时更新 */
+.countBadge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  box-sizing: border-box;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-primary);
+  font-size: 11.5px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- 内联添加 ---------- */
+
+.addRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.memoryInput {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-out);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+    box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
+  }
+}
+
+/* ---------- 记忆卡片列表 ---------- */
+
+.memoryList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memoryItem {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-elevated);
+  /* 交错入场：--stagger 由行内样式注入（index 封顶），15ms 步进 */
+  animation: card-in 0.24s var(--ds-ease-out) both;
+  animation-delay: calc(var(--stagger, 0) * 15ms);
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+
+    .memoryDelete {
+      opacity: 1;
+    }
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.cardText {
+  flex: 1;
+  min-width: 0;
+}
+
+.cardLine {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+
+  & + .cardLine {
+    margin-top: 4px;
+  }
+
+  strong {
+    font-weight: 640;
+  }
+
+  em {
+    font-style: italic;
+  }
+}
+
+/* 删除按钮：桌面悬停显示，触屏始终可见（60% 透明度） */
+.memoryDelete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: -2px -4px 0 0;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  outline: none;
+  transition:
+    opacity var(--ds-transition-duration) var(--ds-ease-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-out),
+    color var(--ds-transition-duration) var(--ds-ease-out);
+
+  svg {
+    width: 11px;
+    height: 11px;
+  }
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover-danger);
+    color: var(--dsw-alias-state-error-primary);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+@media (hover: none) {
+  .memoryDelete {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- 空态 ---------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 28px 24px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  text-align: center;
+  animation: card-in 0.24s var(--ds-ease-out) both;
+}
+
+.emptyIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-primary);
+}
+
+.emptyTitle {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.emptyBody {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.footerActions {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: 2px;
+}
+
+/* AlertDialog portal：base-ui 默认 z-50，会被 z-1000 的设置 Modal 遮罩盖住
+   （点不到确认按钮）—— 抬到 Modal 之上、Toast（2000）之下 */
+:global([data-slot='alert-dialog-overlay']),
+:global([data-slot='alert-dialog-content']) {
+  z-index: 1100;
+}
+
+/* ---------- 动效关闭（系统 reduce-motion 与应用内 motion-off 双保险） ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .memoryItem,
+  .empty,
+  .memoryDelete {
+    animation: none;
+    transition: none;
+  }
+}
+
+:global(body.motion-off) .memoryItem,
+:global(body.motion-off) .empty,
+:global(body.motion-off) .memoryDelete {
+  animation: none;
+  transition: none;
+}
+
+/* ---------- 以下为 AgentEngineSettings 复用的类，保持原样 ---------- */
+
+/* v9.6 执行模式分段选择（Autonomous / Supervised / Approval）：
+   与 stepper 按钮不同 —— 文字按钮需要自适应宽度与选中态 */
+
+.engineStepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.engineStepBtn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover-accent);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.engineStepValue {
+  min-width: 34px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-primary);
+}
+
+.engineModeBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.engineModeBtn:hover {
+  border-color: var(--dsw-alias-border-l3, #c9cdd4);
+}
+
+.engineModeBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.engineModeActive {
+  border-color: var(--dsw-alias-brand-primary, #3964fe);
+  background: var(--dsw-alias-brand-primary, #3964fe);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(57, 100, 254, 0.35);
+}
+
+/* v9.7.0 Danger Full Access 选中态：红色警示（用户明确知道自己在开全权限） */
+.enginePermDanger {
+  color: #dc2626;
+  border-color: color-mix(in srgb, #dc2626 45%, transparent) !important;
+  background: color-mix(in srgb, #dc2626 10%, transparent) !important;
+}
+
+/* v1.40.0：Markdown 结构渲染（React 转义，无 HTML 注入）——
+   # / ## / ### 标题层级、- 列表项、`行内代码` */
+.mdHeading {
+  color: var(--dsw-alias-label-primary);
+}
+
+.mdH1 {
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.4;
+  margin-top: 10px;
+}
+
+.mdH2 {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-top: 8px;
+}
+
+.mdH3 {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-top: 6px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.mdHeading:first-child {
+  margin-top: 0;
+}
+
+.mdListItem {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding-inline-start: 2px;
+}
+
+.mdBullet {
+  flex: none;
+  color: var(--dsw-alias-brand-primary);
+  font-size: 11px;
+}
+
+.inlineCode {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-l1);
+  font-family: var(--ds-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.92em;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* ---------- v1.53.0 إعادة تصميم الذاكرة: شريط حالة + بحث + شرائح + بطاقة بمنشأ ---------- */
+
+.statsBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+.statPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.searchRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 30px 0 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-out);
+}
+
+.searchInput::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.searchInput:focus {
+  border-color: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
+}
+
+.searchClear {
+  position: absolute;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.searchClear svg {
+  width: 9px;
+  height: 9px;
+}
+
+.searchClear:hover {
+  color: var(--dsw-alias-label-primary);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.filterChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-out),
+    border-color var(--ds-transition-duration) var(--ds-ease-out),
+    color var(--ds-transition-duration) var(--ds-ease-out);
+}
+
+.filterChip:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.filterChipActive {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+
+.filterCount {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.memoryItem {
+  align-items: stretch;
+}
+
+.memoryItemPinned {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, var(--dsw-alias-bg-elevated));
+}
+
+.cardBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.categoryChip {
+  flex: none;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.metaText {
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pinnedTag {
+  padding: 0 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary-opacity-12);
+}
+
+.cardActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  margin: -2px -4px 0 0;
+}
+
+.pinButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition:
+    opacity var(--ds-transition-duration) var(--ds-ease-out),
+    color var(--ds-transition-duration) var(--ds-ease-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-out);
+}
+
+.pinButton svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pinButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.pinButtonActive {
+  opacity: 1;
+  color: var(--dsw-alias-brand-primary);
+}
+
+.memoryItem:hover .pinButton,
+.memoryItem:focus-within .pinButton {
+  opacity: 0.85;
+}
+
+@media (hover: none) {
+  .pinButton {
+    opacity: 0.6;
+  }
+}

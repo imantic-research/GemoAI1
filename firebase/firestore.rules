@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// Gemo — Firestore Security Rules (v1.57.2)
+//
+// Firebase in Gemo stores ONLY authentication identity, user profiles, roles,
+// daily credit balances and audit records. Chat messages never touch Firestore —
+// they live in the browser (IndexedDB) and flow through the Cloudflare Worker.
+//
+// Invariants enforced here:
+//   - a user can only read their own profile (admins aside, none defined yet);
+//   - role is forced to 'user' at profile creation — a client cannot self-assign
+//     'admin' or 'worker' on create;
+//   - role and createdAt are immutable from any client;
+//   - credits balances are readable only by the owner and are written exclusively
+//     by the Cloudflare Worker through the Admin SDK (which bypasses these rules).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      // One profile per uid: only the owner may ever fetch it. Listing the
+      // collection (user enumeration) is always denied.
+      allow get: if isSelf(uid);
+      allow list: if false;
+
+      // Profile creation: role starts and stays 'user', createdAt is stamped by
+      // the server, and the email claim (if present) must match the session.
+      allow create: if isSelf(uid)
+        && request.resource.data.get('role', 'user') == 'user'
+        && request.resource.data.get('createdAt', request.time) == request.time
+        && (!('email' in request.resource.data)
+            || request.resource.data.email == request.auth.token.email);
+
+      // Profile updates: role, createdAt and email are frozen — a client may
+      // edit anything else about its own document, but never these.
+      allow update: if isSelf(uid)
+        && request.resource.data.get('role', null) == resource.data.get('role', null)
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
+        && request.resource.data.get('email', null) == resource.data.get('email', null);
+
+      // Profiles are never deleted from a client.
+      allow delete: if false;
+
+      // Credit balances: server-only writes through the Admin SDK. No client,
+      // not even the owner, can read or write this subcollection directly.
+      match /private/{docId} {
+        allow read, write: if false;
+      }
+
+      // Usage audit trail: the worker writes it, the owner can read it.
+      match /usage/{docId} {
+        allow read: if isSelf(uid);
+        allow write: if false;
+      }
+    }
+
+    // Deny everything else by default — any future collection must opt in
+    // explicitly with its own rule.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

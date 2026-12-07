@@ -1,0 +1,255 @@
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(50vw - 4rem);
+  max-width: 390px;
+  height: 100%;
+  border-left: 1px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+}
+
+/* v9.6.1 拖宽中：内容禁选（把手与护板在 base/PanelResizeHandle 里） */
+.panelResizing {
+  user-select: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: 60px;
+  padding: 0 14px 0 20px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+}
+
+.content {
+  --search-view-card-meta-font: var(--dsw-font-xs-13);
+  --search-view-card-meta-padding-top: 2px;
+  --search-view-card-secondary-color: var(--dsw-alias-label-tertiary);
+  --search-view-card-title-font: 500 14px/22px var(--dsw-font-family);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.item {
+  margin-bottom: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .panel {
+    position: fixed;
+    inset: 0;
+    z-index: 700;
+    width: auto;
+    max-width: none;
+    border-left: none;
+  }
+}
+
+/* ---------- v1.46.0：Qwen 同款来源滑轨（网页卡横向 scroll-snap） ---------- */
+
+.countChip {
+  flex-shrink: 0;
+  margin-right: 8px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.sliderZone {
+  flex-shrink: 0;
+  padding: 12px 0 4px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background:
+    linear-gradient(var(--dsw-alias-bg-base), transparent 24%),
+    var(--dsw-alias-bg-base);
+}
+
+.sliderTrack {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 2px 16px 10px;
+  scrollbar-width: none;
+}
+
+.sliderTrack::-webkit-scrollbar {
+  display: none;
+}
+
+.slideCard {
+  flex: 0 0 min(248px, 78%);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-sizing: border-box;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+  text-decoration: none;
+  color: var(--dsw-alias-label-primary);
+  transition: transform 160ms var(--ds-ease-in-out), border-color 160ms var(--ds-ease-in-out), box-shadow 160ms var(--ds-ease-in-out);
+}
+
+.slideCard:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, transparent);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+.slideCardHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.slideCardIcon,
+.slideCardIconFallback {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+
+.slideCardIconFallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-tertiary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.slideCardSite {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.slideCardOpen {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dsw-alias-brand-text);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.slideCard:hover .slideCardOpen {
+  opacity: 1;
+}
+
+.slideCardTitle {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 560;
+}
+
+.slideCardSnippet {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.slideCardUrl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+  direction: ltr;
+  opacity: 0.75;
+}
+
+.sliderNav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 0 8px;
+}
+
+.sliderArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, opacity 140ms ease;
+}
+
+.sliderArrow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.sliderArrowOff {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.sliderDots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.sliderDots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l2);
+}
+
+:global(body.motion-off) .slideCard,
+:global(body.motion-off) .slideCardOpen {
+  transition: none;
+}

@@ -1,0 +1,206 @@
+/* Model Viewer 3D（v9.7.1）：three.js 懒加载查看器 —— 视口 + 工具条 + 统计条 + 错误卡 */
+
+.wrap {
+  position: relative;
+  width: 100%;
+  height: min(62vh, 560px);
+  min-height: 380px;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 50% 8%, rgba(127, 145, 170, 0.16), transparent 60%),
+    linear-gradient(180deg, #171a20 0%, #121418 100%);
+  border: 1px solid rgba(127, 145, 170, 0.22);
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+}
+
+.viewport :global(canvas) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ---------- 加载态 ---------- */
+
+.notice {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--dsw-alias-label-secondary, #9aa4b2);
+  font-size: 13px;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(154, 164, 178, 0.35);
+  border-top-color: #7fd8cf;
+  animation: viewer3dSpin 0.9s linear infinite;
+}
+
+@keyframes viewer3dSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.progress {
+  font-variant-numeric: tabular-nums;
+  color: #7fd8cf;
+}
+
+/* ---------- 错误卡（诚实失败：真实错误 + 修复提示 + 下载兜底） ---------- */
+
+.errorCard {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px;
+  text-align: center;
+}
+
+.errorIcon {
+  width: 34px;
+  height: 34px;
+  color: #e5b048;
+}
+
+.errorTitle {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #e8ecf1);
+}
+
+.errorText {
+  max-width: 480px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-secondary, #9aa4b2);
+  word-break: break-word;
+}
+
+.downloadLink {
+  margin-top: 6px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(127, 216, 207, 0.5);
+  color: #7fd8cf;
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: background-color 0.16s ease;
+}
+
+.downloadLink:hover {
+  background: rgba(127, 216, 207, 0.12);
+}
+
+/* ---------- 工具条 ---------- */
+
+.toolbar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toolGroup {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(20, 23, 28, 0.72);
+  border: 1px solid rgba(127, 145, 170, 0.22);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.toolBtn {
+  appearance: none;
+  border: none;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-secondary, #aab3c0);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.toolBtn:hover {
+  color: var(--dsw-alias-label-primary, #e8ecf1);
+  background: rgba(127, 145, 170, 0.14);
+}
+
+.toolBtnActive {
+  color: #7fd8cf;
+  background: rgba(127, 216, 207, 0.14);
+}
+
+.toolBtnActive:hover {
+  color: #7fd8cf;
+  background: rgba(127, 216, 207, 0.2);
+}
+
+.downloadBtn {
+  pointer-events: auto;
+  margin-left: auto;
+  padding: 5px 12px;
+  border: 1px solid rgba(127, 216, 207, 0.5);
+  color: #7fd8cf;
+  text-decoration: none;
+}
+
+.downloadBtn:hover {
+  background: rgba(127, 216, 207, 0.12);
+}
+
+/* ---------- 统计条 ---------- */
+
+.statsBar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: rgba(20, 23, 28, 0.72);
+  border: 1px solid rgba(127, 145, 170, 0.22);
+  backdrop-filter: blur(6px);
+  color: var(--dsw-alias-label-secondary, #9aa4b2);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.hint {
+  margin-left: auto;
+  opacity: 0.75;
+  font-size: 11px;
+}

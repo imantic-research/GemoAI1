@@ -1,0 +1,397 @@
+/* Appearance（v1.44.0 四卡骨架 · v1.48.1 六卡统一重排）：
+   Motion（干净标题行）→ Typography（三路字体 + Font Size + 更深预览盒）
+   → Sounds（事件卡 + 音量行只在开启后渲染）→ Density → Background → Accent。
+   视觉身份不变：同暗底、同灰框、同字体、无 blur；间距只用 4/8/16/24 档。 */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* v1.48.1（用户命令 «زيادة التباعد حول مبدل الخطوط»）：竖向留白从 14 提到 16 */
+  padding: 16px 0;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 开关挂在标题行右端（全行垂直居中 —— v1.22.2 错位根除保持） */
+.sectionSwitch {
+  flex-shrink: 0;
+}
+
+.sectionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--dsw-alias-brand-text);
+}
+
+.sectionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* v1.48.1：标题下的说明行 —— 小一号灰字（Motion / Sounds / Density /
+   Background / Accent 六卡统一使用） */
+.sectionDesc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- Segmented（三路字体 / Font Size / Density 共用同一档位骨架） ---------- */
+
+.segGroup {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--dsw-specific-selector);
+}
+
+.seg {
+  flex: 1;
+  min-height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &.segActive {
+    background: var(--dsw-alias-button-elevated-fill);
+    color: var(--dsw-alias-label-primary);
+    box-shadow: var(--dsw-shadow-lv3);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* v1.48.1：行内小档位组（Density 挂在标题行右端 —— 紧凑不占整行） */
+.inlineSeg {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--dsw-specific-selector);
+}
+
+.inlineSeg .seg {
+  flex: none;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+/* ---------- Typography 行控件 ---------- */
+
+.typeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.typeLabel {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.sliderRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  max-width: 260px;
+}
+
+.slider {
+  flex: 1;
+  height: 4px;
+  margin: 0;
+  border-radius: 2px;
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+  appearance: none;
+  cursor: pointer;
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background: var(--dsw-alias-brand-primary);
+  }
+
+  &::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background: var(--dsw-alias-brand-primary);
+  }
+}
+
+.sliderValue {
+  min-width: 44px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* v1.48.1（用户命令 «حسّن صندوق المعاينة ليكون أطول قليلاً مع خلفية أغمق قليلاً»）：
+   预览盒更高（min-height 96px）、底色更深一档（login-input = 深色主题 -850 层） */
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 96px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 12px;
+  background: var(--dsw-specific-login-input);
+}
+
+.previewTitle {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 24px;
+}
+
+.previewBody {
+  font-size: var(--preview-font-size, 16px);
+  line-height: 1.75;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* ---------- Sounds ---------- */
+
+/* 关闭态的说明小行（音量/事件卡都不渲染 —— 保持区块不为空） */
+.soundOffNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  border-radius: 12px;
+  background: var(--dsw-specific-input-major);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+
+  svg {
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+}
+
+/* ---------- Density / Background / Accent（v1.48.1 新增） ---------- */
+
+.bgRow {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.bgOption {
+  display: inline-flex;
+  flex: 1;
+  min-width: 128px;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &.bgOptionSelected {
+    border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+    background: var(--dsw-alias-brand-primary-opacity-12);
+    color: var(--dsw-alias-brand-text);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
+  }
+}
+
+.bgOptionLabel {
+  font-weight: 600;
+}
+
+/* 预览小样：与 theme.css 真实叠层同色系的迷你画布 */
+.bgSwatch {
+  width: 100%;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background-color: var(--dsw-alias-bg-base);
+  /* 漂移动画的层盒放大出画 —— 在小样内裁住（真实画布由 .bgCanvas 裁） */
+  overflow: hidden;
+}
+
+.bgSwatch_solid {
+  background-image: none;
+}
+
+.bgSwatch_gradient {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent) 0%,
+    transparent 70%
+  );
+  /* v1.48.3：预览小样与真实画布同一漂移（慢速循环，motion-off 停） */
+  animation: bgSwatchDrift 14s ease-in-out infinite;
+}
+
+.bgSwatch_glow {
+  background-image:
+    radial-gradient(60% 60% at 50% 20%, color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent), transparent 75%),
+    radial-gradient(40% 40% at 85% 90%, color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent), transparent 70%);
+  animation: bgSwatchGlow 18s ease-in-out infinite;
+}
+
+@keyframes bgSwatchDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, 6%, 0) scale(1.06);
+  }
+}
+
+@keyframes bgSwatchGlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  33% {
+    transform: translate3d(4%, -4%, 0) rotate(3deg) scale(1.08);
+  }
+  66% {
+    transform: translate3d(-4%, 4%, 0) rotate(-3deg) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgSwatch_gradient,
+  .bgSwatch_glow {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .bgSwatch_gradient,
+:global(body.motion-off) .bgSwatch_glow {
+  animation: none;
+}
+
+.accentRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* 主题色圆点：swatch 色实心圆 + 选中同色外环（蓝=默认原生蓝） */
+.accentDot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  outline: none;
+  transition:
+    box-shadow 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    transform: scale(1.08);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
+  }
+
+  &:active {
+    transform: scale(0.95);
+  }
+}
+
+.accentDotInner {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--swatch-c, var(--dsw-alias-brand-primary));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.accentDotSelected {
+  box-shadow: 0 0 0 2px var(--dsw-alias-bg-base), 0 0 0 4px var(--swatch-c, var(--dsw-alias-brand-primary));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seg,
+  .bgOption,
+  .accentDot {
+    transition: none;
+  }
+}
+
+:global(body.motion-off) .seg,
+:global(body.motion-off) .bgOption,
+:global(body.motion-off) .accentDot {
+  transition: none;
+}

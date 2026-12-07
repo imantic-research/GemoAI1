@@ -1,0 +1,165 @@
+:root {
+  --message-list-max-width: 840px;
+  --message-list-padding-horizontal: 44px;
+}
+
+@media (max-width: 1023px) {
+  :root {
+    --message-list-max-width: 712px;
+    --message-list-padding-horizontal: 36px;
+  }
+}
+
+body {
+  overflow: hidden;
+  margin: 0;
+  word-break: break-word;
+  font-family: var(--dsw-font-family);
+  font-size: var(--ds-font-size-m);
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-bg-base);
+  -webkit-text-size-adjust: none;
+  -webkit-tap-highlight-color: transparent;
+  font-feature-settings: 'kern';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --scroll-color: rgba(0, 0, 0, 0.08);
+  --scroll-color-hover: rgba(0, 0, 0, 0.15);
+}
+
+body.dark {
+  color-scheme: dark;
+}
+
+body[data-ds-dark-theme] {
+  --scroll-color: rgba(255, 255, 255, 0.15);
+  --scroll-color-hover: rgba(255, 255, 255, 0.24);
+}
+
+body.change-theme *,
+body.change-theme *::before,
+body.change-theme *::after {
+  transition: none !important;
+}
+
+/* Motion Studio：关闭动效时全局禁用过渡与动画 */
+body.motion-off *,
+body.motion-off *::before,
+body.motion-off *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+body.motion-off .thinking-blink {
+  animation: none !important;
+}
+
+@media not all and (min-width: 768px) {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+}
+
+/* ---------- v1.0.7 Cross-Device Motion & Touch（PC / iPad / iPhone / Android） ----------
+ * 触控目标零延迟（消除 iOS/Android 双击缩进的 300ms 等待）；全尺寸设备统一禁掉
+ * 橡皮筋溢出（旧规则只限手机 —— iPad 依旧回弹）；刘海屏安全区随 viewport-fit=cover 生效。 */
+button,
+[role='button'],
+a,
+summary,
+input,
+textarea {
+  touch-action: manipulation;
+}
+
+/* ---------- v1.10.0 根修：全局按钮重置（修「下拉菜单变散落小方块」的破坏性设计） ----------
+ * 应用没有引入 CSS preflight，<button> 一直保留浏览器 UA 默认皮肤
+ *（buttonface 灰底 + outset 边框 + UA 内边距 + UA 居中文本）。
+ * 组件里凡是没有显式写 background/border 的按钮（Select / Menu 的 option 等
+ * 全部弹层选项）都会漏出 UA 皮 —— 深浅主题下都是一粒粒「散落的胶囊方块」。
+ *
+ * v1.13.0 根修第二刀（用户实测「Delete 1 chats? 设计被破坏」）：
+ * 旧实现把重置写成「无层级」裸规则 —— 无层级的作者样式在 CSS cascade 里压过
+ * 一切 @layer（包括 Tailwind utilities 层），于是 shadcn Button 的全部变体
+ * （bg-primary / bg-destructive / border-input / px-4 py-2 / text-white）
+ * 全站被剥掉：对话框按钮只剩裸文本（用户截图实锤）。现在把同一份重置
+ * 收进 @layer base —— 仍然晚于 UA 默认（剥皮目的不变），但被 utilities 层
+ * 正常覆盖（有类的按钮恢复完整变体皮肤）。 */
+
+@layer base {
+  button {
+    appearance: none;
+    -webkit-appearance: none;
+    background: none;
+    border: none;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+  }
+}
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* ---------- v1.45.0 Text Chips：已发送气泡里的富芯片（图标 + 底色 + 描边） ----------
+ * 一套全局类供 UserMessage（及未来任何只读文本位）复用；颜色由 JSX 内联注入。
+ * translucent = true 时整体降透明 —— «用户一眼认出这条已发送» 的视觉契约。 */
+.rich-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 11%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 0.82em;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.rich-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rich-chip-mention {
+  padding: 0 5px;
+  font-weight: 640;
+}
+
+.rich-chip[data-translucent='true'] {
+  opacity: 0.88;
+}
+
+/* ---------- v1.46.0 站点身份芯片（URL → favicon + 站点名，中性色） ----------
+ * 用户规格：气泡里不再出现蓝色原始链接 —— 只显示站点图标 + 站点名；
+ * 颜色继承气泡文字（current），点击整芯片仍打开原链接（title 保留原始 URL）。 */
+.rich-chip-site {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rich-chip-site:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.rich-chip-site-icon {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  flex: none;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  object-fit: cover;
+}

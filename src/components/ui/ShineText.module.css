@@ -1,0 +1,91 @@
+/* ShineText — v1.10.0: the user-supplied «btn-shine» sweep, stop removed (v1.9.0)
+ * and speed raised (v1.10.0, user order «سرع فيها ليش انميشين بطئي»).
+ *
+ * Reference (verbatim DNA): linear · infinite · dim→bright→mid gradient clipped
+ * to the text. Reference palette stays the dark-theme default
+ * (#9f9f9f / #fff / #868686) with theme-adaptive variables.
+ *
+ * v1.9.0 ROOT FIX (user order: «زيل مشكلة وقوف» — remove the stopping):
+ * the reference's fixed 180px travel + 60%-hold froze the gleam mid-text for
+ * 1.2s of every 3s on wide titles — that hold WAS the visible stop. Now:
+ *   - `--shine-travel` is set by the component to exactly ONE element width
+ *     (measured live, ResizeObserver-driven; 180px fallback = reference).
+ *   - The gradient spans one element width and tiles with `repeat`, so
+ *     exactly ONE gleam is on screen at any instant and the loop wraps
+ *     seamlessly — continuous motion, zero dead hold, zero snap.
+ *   - Gradient ends where it starts (dim→bright→mid→dim): tile-safe.
+ *
+ * v1.10.0 SPEED (user order): default sweep 3s → 1.8s. The seamless one-element
+ * travel means the faster loop still shows exactly one gleam per pass with no
+ * snap — it reads lively instead of sluggish on live-status titles.
+ *
+ * Themes (user order «تتماشي مع كل ثيمات داكن و ابيض»): both palettes ride real
+ * theme state on <body> — `body.dark` and `body:not(.dark)` are set by
+ * app/theme.ts together with [data-ds-dark-theme], so the sweep matches every
+ * dark AND light surface; no palette is hardcoded per component.
+ *
+ * Motion policy (v1.8.0, user order «كل الأجهزة بدون قفل»): the OS
+ * prefers-reduced-motion query NEVER gates this effect — animations play on
+ * every device. The single control is Settings → Motion (body.motion-off),
+ * which renders the same plain static text; the label is never hidden.
+ */
+.shine {
+  --shine-duration: 1.8s;
+  --shine-travel: 180px;
+
+  color: var(--shine-dim, var(--shine-dim-dark, #9f9f9f));
+  background: linear-gradient(
+    90deg,
+    var(--shine-dim, var(--shine-dim-dark, #9f9f9f)) 0%,
+    var(--shine-bright, var(--shine-bright-dark, #fff)) 42%,
+    var(--shine-mid, var(--shine-mid-dark, #868686)) 58%,
+    var(--shine-dim, var(--shine-dim-dark, #9f9f9f)) 100%
+  );
+  background-size: 100% 100%;
+  background-repeat: repeat;
+  background-position: 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shine var(--shine-duration) infinite linear;
+  -webkit-text-size-adjust: none;
+}
+
+/* One element width of travel = seamless single-gleam loop (see file header).
+ * The custom property resolves live, so resizes never restart the animation. */
+@keyframes shine {
+  0% {
+    background-position: 0;
+  }
+  100% {
+    background-position: var(--shine-travel);
+  }
+}
+
+/* Dark theme: the reference palette itself (bright sweep on navy surfaces). */
+:global(body.dark) .shine {
+  --shine-dim: #9f9f9f;
+  --shine-bright: #fff;
+  --shine-mid: #868686;
+}
+
+/* Light theme: quiet cool-gray label, ink gleam sweeping across it. */
+:global(body:not(.dark)) .shine {
+  --shine-dim: #9ca1b0;
+  --shine-bright: #1f2533;
+  --shine-mid: #5d6373;
+}
+
+/* RTL: the sweep travels the same visual direction as the LTR reference. */
+:global([dir='rtl']) .shine {
+  animation-direction: reverse;
+}
+
+/* The app-wide Motion switch (body.motion-off) — the only gate, by user order:
+   static readable text, no sweep, nothing hidden. */
+:global(body.motion-off) .shine {
+  animation: none;
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: inherit;
+}

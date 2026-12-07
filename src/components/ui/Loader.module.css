@@ -1,0 +1,87 @@
+/*
+ * Gemo Loader — v1.3.0 (user order: replace the rotating spinner icon with a
+ * professional loader across every Agent surface).
+ *
+ * Design: an orbit loader (Linear / Vercel style) — a quiet circular track,
+ * one accent dot orbiting it, and a softly pulsing core. It inherits
+ * `currentColor`, so it follows the Trace line's muted / destructive / success
+ * color automatically, and every size through the `size` prop.
+ *
+ * Motion safety (v1.5.0 binary contract, v1.8.0 device policy): the app-wide
+ * Motion switch is the single source of truth — body.motion-off holds the
+ * loader steady visible; animations play on EVERY device (the OS
+ * prefers-reduced-motion query never gates app motion).
+ */
+
+.loader {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* outer track: barely-there ring that gives the orbit something to ride on */
+.track {
+  position: absolute;
+  inset: 12%;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+/* orbiting dot: the actual "working" signal */
+.orbit {
+  position: absolute;
+  inset: 0;
+  animation: gemo-loader-orbit 0.9s linear infinite;
+}
+
+.dot {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 26%;
+  height: 26%;
+  margin-left: -13%;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+/* core: gentle breathing dot in the middle — depth without noise */
+.core {
+  position: absolute;
+  width: 16%;
+  height: 16%;
+  border-radius: 999px;
+  background: currentColor;
+  animation: gemo-loader-core 1.3s ease-in-out infinite;
+}
+
+@keyframes gemo-loader-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gemo-loader-core {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.7);
+    opacity: 0.7;
+  }
+}
+
+/* motion off (app switch): keep the state visible, drop the spin */
+body.motion-off .orbit {
+  animation: none;
+  opacity: 0.7;
+}
+
+body.motion-off .core {
+  animation: none;
+  opacity: 0.45;
+}

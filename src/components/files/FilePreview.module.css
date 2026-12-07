@@ -1,0 +1,203 @@
+/* File Preview Modal（v9.7.0）：真实内容预览 —— 图片 / PDF / 代码 / 文本 / HTML(sandbox) */
+
+.modal {
+  width: min(920px, calc(100vw - 48px));
+}
+
+.modalMain {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(78vh, 860px);
+  min-height: 240px;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
+
+  span {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.04));
+  }
+}
+
+.notice {
+  padding: 40px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary, #61666d);
+}
+
+/* 图片：居中自适应，绝不拉伸变形 */
+.imageWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  overflow: auto;
+  border-radius: 10px;
+  background:
+    linear-gradient(45deg, rgba(127, 127, 127, 0.08) 25%, transparent 25%, transparent 75%, rgba(127, 127, 127, 0.08) 75%),
+    linear-gradient(45deg, rgba(127, 127, 127, 0.08) 25%, transparent 25%, transparent 75%, rgba(127, 127, 127, 0.08) 75%);
+  background-position:
+    0 0,
+    12px 12px;
+  background-size: 24px 24px;
+}
+
+.image {
+  display: block;
+  max-width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+}
+
+.imageMeta {
+  position: sticky;
+  bottom: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary, #61666d);
+  background: var(--dsw-alias-bg-layer-1, rgba(255, 255, 255, 0.9));
+  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
+}
+
+.pdfFrame {
+  flex: 1;
+  min-height: 420px;
+  width: 100%;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  background: #fff;
+}
+
+/* HTML：预览 / 源码切换 */
+.htmlPane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+}
+
+.htmlTabs {
+  display: inline-flex;
+  gap: 2px;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
+}
+
+.htmlTab {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--dsw-alias-label-secondary, #61666d);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.htmlTabActive {
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 1px 2px rgba(20, 24, 34, 0.1);
+}
+
+.htmlFrame {
+  flex: 1;
+  min-height: 380px;
+  width: 100%;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.08));
+  border-radius: 10px;
+  background: #fff;
+}
+
+.codeWrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 10px;
+}
+
+.markdownWrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 6px 12px;
+}
+
+/* 不支持的类型：信息卡（如实，不假装） */
+.unsupported {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 16px 24px;
+  text-align: center;
+}
+
+.unsupportedIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
+  color: var(--dsw-alias-label-secondary, #61666d);
+}
+
+.unsupportedTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.unsupportedDesc {
+  max-width: 420px;
+  font-size: 12.5px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-secondary, #61666d);
+}
+
+.unsupportedMeta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  width: min(520px, 100%);
+  margin-top: 10px;
+
+  div {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.04));
+  }
+
+  dt {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--dsw-alias-label-tertiary, #8a8f99);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-size: 13px;
+    word-break: break-all;
+    color: var(--dsw-alias-label-primary);
+  }
+}

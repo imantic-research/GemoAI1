@@ -1,0 +1,782 @@
+.sider {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 261px;
+  height: 100%;
+  padding: 6px 12px 0;
+  border-right: 1px solid var(--dsw-alias-border-l1);
+  background-color: var(--dsw-specific-sidebar-fill);
+  transition:
+    background-color 0.35s var(--ds-ease-in-out),
+    border-color 0.35s var(--ds-ease-in-out);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 48px;
+  margin-bottom: 10px;
+  padding: 15px 0 10px 4px;
+  flex-shrink: 0;
+}
+
+/* 顶排按钮组：批量选择 + 折叠 */
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 批量操作条（多选模式底栏）：毛玻璃浮层，随主题自适应 */
+.selectBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin: 8px 0 4px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  background-color: var(--dsw-specific-sidebar-fill);
+  animation: select-bar-in 0.28s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@keyframes select-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.selectCount {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.selectBtn {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.selectBtn:hover:not(:disabled) {
+  background-color: var(--dsw-specific-sidebar-nav-item-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.selectBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.selectBtnDanger {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+.selectBtnDanger:hover:not(:disabled) {
+  background-color: rgba(239, 91, 91, 0.12);
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+/* 品牌区：纯文字 wordmark（ChatGPT / DeepSeek 风格，无图标） */
+.brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-left: 2px;
+}
+
+.appName {
+  min-width: 0;
+  overflow: hidden;
+  /* 几何无衬线 wordmark：Geist 与 ChatGPT/DeepSeek 标志字体的干净气质一致 */
+  font-family: 'Geist', var(--dsw-font-family);
+  font-size: 20px;
+  line-height: 24px;
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* ---------- v9.0 导航区：Plugins 主入口 + More 子菜单（My Gemo / 3D Work） ---------- */
+
+.navSection {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  /* v1.18.2（用户规格 · 下半区溢出根修）：导航区从「不收缩」改为「吸收剩余空间」——
+   * 旧 flex-shrink:0 + 列表硬上限 min(480px,56vh) 使（顶区固定高 + 列表 + 底部导航）
+   * 在矮视口下总高超出 100%，而侧栏轨道 overflow:hidden → 底部导航（Discord/通知/设置）
+   * 被裁剪出视野。现在导航区 flex:1 + min-height:0：吃满剩余高度、空间不足时收縮，
+   * 由其内部的会话列表独立滚动；顶部区（品牌/新对话/主导航项）尺寸与间距不变。 */
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 8px;
+}
+
+.navItem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 0 10px;
+  /* v1.18.2：主导航项（Plugins / My Gemo）不参与收缩 —— 导航区改 flex:1 后
+   * 保护顶部区渲染不变（高度、间距、图标原样）。 */
+  flex-shrink: 0;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+
+  &:hover {
+    background: var(--dsw-specific-sidebar-nav-item-hover, rgba(20, 24, 34, 0.05));
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+/* 激活态：品牌蓝底白字（与旧分段切换器一致的强调方式） */
+.navItemActive {
+  background: linear-gradient(135deg, var(--dsw-alias-brand-primary, #3964fe), color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 78%, #2dd4bf));
+  color: #fff;
+  font-weight: 600;
+  box-shadow:
+    0 1px 2px rgba(20, 24, 34, 0.18),
+    0 3px 10px -2px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 45%, transparent);
+
+  &:hover {
+    background: linear-gradient(135deg, var(--dsw-alias-brand-primary, #3964fe), color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 78%, #2dd4bf));
+    color: #fff;
+  }
+}
+
+.navIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.navLabel {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: start;
+}
+
+/* v1.15.0（用户命令）：«Chat history» 分区头已删 —— navItem / historyItemOpen /
+ * historyBadge / moreChevron（仅存留给历史分区的样式）随之退役；
+ * navItem 仍服务主导航（Plugins / My Gemo）。 */
+
+/* v1.1.1：More… 折叠分组已移除；v1.15.0：Chat History 分区头已删 ——
+   .moreChevron / .historyItemOpen / .historyBadge / .moreBadge 全部退役删除。 */
+
+/* v9.6.1：列表开合动画骨架保留（v1.15.0 起常开 —— historyMenuOpen 恒挂，
+ * grid 0fr→1fr 不再参与交互，仅为保留同一渲染结构） */
+
+/* v9.6.1：历史列表开合动画 —— 与 More 子菜单同一套 grid 0fr→1fr 语言
+ * （此前瞬现瞬灭）；内部 .listScroll 仍独立滚动 */
+.historyMenu {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-left: 6px;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.32, 0.72, 0.24, 1),
+    visibility 0.3s;
+
+  /* v1.18.2：历史列表填满导航区剩余高度（列表常开 —— 恒与 historyMenuOpen 同挂） */
+  flex: 1;
+  min-height: 0;
+
+  > * {
+    overflow: hidden;
+    min-height: 0;
+    /* v1.18.2：grid 项变纵向 flex 容器 —— 让 .listScroll 以 flex:1 填满该行
+     * （直接 height:100% 在 margin 叠加下会被外层 overflow:hidden 裁掉滚动条尾部） */
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+.historyMenuOpen {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+/* v1.15.0：列表常开 —— 不再依赖 historyMenuOpen 切换；
+ * 历史计数徽标（historyBadge）随分区头一并退役 */
+
+/* v9.6.3：动态会话列表 —— 无边框容器（不再像独立浮层），分组标题轻微缩进，
+ * 独立滚动不与导航竞争；与 Claude / ChatGPT 侧栏同一语言。
+ * v1.15.0：列表成为侧栏主体 —— 高度上限放宽到 56vh（仍独立滚动，
+ * 底部通知/设置恒定可见），横向绝不滚动：overflow-x:hidden（单独声明
+ * overflow-y:auto 时，overflow-x 会被计算为 auto，任何 1px 的溢出都会
+ * 拉出左右滚动条并推移会话名） */
+.listScroll {
+  /* v1.18.2（用户规格 · 目标性下半区溢出修复）：去掉固定上限 min(480px,56vh)，
+   * 改为 flex:1 + min-height:0 —— 会话历史区填满「顶区与底部导航之间的全部剩余
+   * 高度」并独立纵向滚动；矮视口时列表收缩而非把底部导航（Discord/通知/设置）
+   * 挤出侧栏，高视口时列表自然延伸。顶区与底部区样式一字未动。 */
+  flex: 1;
+  min-height: 0;
+  margin: 2px 0 6px 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-left: 0;
+}
+
+/* 任务队列徽标（排队数）—— v1.1.1 复用样式：v1.15.0 随分区头退役删除 */
+
+.modeIcon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* v1.54.0（用户规格 · 参考图）：New chat 从填充胶囊改为「幽灵行」——
+ * 透明底 + 左侧细线 +，尺寸与 Recents 行同高，hover 才浮出底色。
+ * 之前是 ChatGPT 2024 的实体白胶囊；参考图 2026 版是纯文字行。 */
+.newChat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 38px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s ease;
+
+  &:hover {
+    background: var(--dsw-specific-sidebar-nav-item-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline-offset: -2px;
+  }
+}
+
+.newChatIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+  color: var(--dsw-alias-label-secondary);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* v9.5.1：列表已迁回独立分区 —— .listScroll 负责滚动，这里只管版式。
+ * 旧版用 margin:0 -2px + 补偿 padding 让列表比容器宽 4px —— 这是横向滚动条的
+ * 根源（负边距块级子元素必然溢出）；改为等效正 padding，视觉不变、永不溢出 */
+.list {
+  margin: 0;
+  padding: 0 0 2px 2px;
+}
+
+.section {
+  position: relative;
+  margin-top: 10px;
+  padding-top: 2px;
+
+  &:first-child {
+    margin-top: 0;
+  }
+}
+
+/* v1.54.0（用户规格 · 参考图 «Recents»）：单个分区头，与列表同一底色，
+ * 12.5px、600 字重、紧凑内距 —— 参考图里的 Recents 比旧分区分组更显眼一点。 */
+.sectionHeader {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 6px 10px 4px;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-secondary);
+  background-color: var(--dsw-specific-sidebar-fill);
+  user-select: none;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bottom {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  /* v9.5.1：钉在侧栏底部 —— More / Chat History 展开收起时通知与设置不再跳动 */
+  margin-top: auto;
+  padding: 8px 0;
+}
+
+.settings {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  margin-block: auto;
+  padding: 6px 2px 6px 6px;
+  border: none;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+
+  &:hover {
+    background-color: var(--dsw-specific-sidebar-nav-item-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.settingsIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* 用户头像：替代设置齿轮展示（点击仍打开设置） */
+.avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 1.5px var(--dsw-alias-bg-base),
+    0 0 0 2.5px var(--dsw-alias-brand-primary);
+}
+
+.settingsLabel {
+  min-width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  font-size: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dsw-alias-label-primary);
+}
+
+.notifyButton .settingsIcon {
+  position: relative;
+}
+
+.notifyBadge {
+  position: absolute;
+  top: -1px;
+  right: -3px;
+  box-sizing: border-box;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-static-neutral-bluish-00);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- v1.22.5：收起态图标轨（用户规格 «مثل الصورة»） ----------
+ * 参考图形状：顶部品牌 logo + 圆形图标堆栈 + 底部头像，一条真实的窄轨 ——
+ * 取代旧版浮在内容上的两枚胶囊。图标全部复用项目既有图形。
+ * 轨体自身透明：背景就是 frame 的底色（壁纸模式下即壁纸）—— 与主区圆角卡片
+ * 共同构成参考图的「深色边框 + 浮起圆角面板」关系。 */
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 12px 0 14px;
+}
+
+.railLogo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.18s ease, transform 0.24s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+
+  &:hover {
+    background-color: var(--dsw-specific-sidebar-nav-item-hover, rgba(20, 24, 34, 0.06));
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+
+  img {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    object-fit: contain;
+  }
+}
+
+.railGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.railBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &:hover {
+    background-color: var(--dsw-specific-sidebar-nav-item-hover, rgba(20, 24, 34, 0.06));
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+/* 当前页面图标：实心圆底（参考图首枚图标的圆形底），中性色随主题 */
+.railBtnActive,
+.railBtnActive:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* 通知徽标：与展开态 notifyBadge 同一语言，落在圆形按钮右上角 */
+.railIconSlot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.railBadge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  box-sizing: border-box;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-static-neutral-bluish-00);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.railBottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  margin-top: auto;
+}
+
+.railAvatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow:
+    0 0 0 1.5px var(--dsw-alias-bg-base),
+    0 0 0 2.5px var(--dsw-alias-brand-primary);
+}
+
+/* ---------- 旧版收起态悬浮胶囊（v1.22.5 已由图标轨整体取代 —— 规则删除） ---------- */
+.drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 800;
+}
+
+.drawerMask {
+  position: absolute;
+  inset: 0;
+  z-index: 799;
+}
+
+.mobile {
+  width: 300px;
+  max-width: calc(100vw - 48px);
+
+  .sectionHeader {
+    padding: 4px 10px 3px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .bottom {
+    height: auto;
+    padding: 12px 0;
+  }
+
+  .settings {
+    padding: 9px 10px;
+  }
+
+  .settingsIcon {
+    width: auto;
+    height: auto;
+
+    svg {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .settingsLabel {
+    margin-left: 10px;
+    font-size: 16px;
+    line-height: 22px;
+  }
+}
+
+/* ---------- v1.0.4 Discord 社区入口（位于 Notifications 之上） ---------- */
+.discordButton {
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* 图标随主题；悬停/聚焦时图标浮出 Discord 品牌蓝紫 —— 链接语义（外链小箭头）淡显 */
+.discordButton .modeIcon {
+  transition: color 0.22s var(--ds-ease-in-out, ease-in-out), transform 0.22s var(--ds-ease-in-out, ease-in-out);
+}
+
+.discordButton:hover .modeIcon,
+.discordButton:focus-visible .modeIcon {
+  color: #5865f2;
+  transform: translateY(-0.5px);
+}
+
+.externalIcon {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-left: auto;
+  margin-right: 4px;
+  color: var(--dsw-alias-label-tertiary);
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  transform: translate(-2px, 2px);
+}
+
+.discordButton:hover .externalIcon,
+.discordButton:focus-visible .externalIcon {
+  opacity: 0.9;
+  transform: translate(0, 0);
+}
+
+/* v1.40.0 账户槽位：登录后的头像 + 名称按钮，与设置行同一形状语言 */
+.accountButton {
+  transition: background var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out);
+}
+
+.accountButtonOpen,
+.accountButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.accountButtonOpen {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.avatarInitials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-primary-shadow, var(--dsw-alias-brand-primary)));
+  color: var(--dsw-alias-label-primary-inverted, #fff);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* 未登录：Sign in 主按钮（品牌描边 + 填充悬停），占据原 Settings 槽位 */
+.signInButton {
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+  font-weight: 600;
+  transition: background var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out);
+}
+
+.signInButton .settingsIcon {
+  color: inherit;
+}
+
+.signInButton:hover {
+  background: var(--dsw-alias-brand-primary-opacity-12);
+}
+
+/* 收起态图标轨的头像字母兜底 */
+.railAvatarInitials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-primary-shadow, var(--dsw-alias-brand-primary)));
+  color: var(--dsw-alias-label-primary-inverted, #fff);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* v1.40.0：loading 占位 —— Firebase 首次解析前账户槽位的安静骨架（杜绝闪烁） */
+.accountLoading {
+  cursor: default;
+  pointer-events: none;
+}
+
+.accountLoadingDot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--dsw-alias-border-l2);
+  animation: accountPulse 1.6s ease-in-out infinite;
+}
+
+.accountLoadingLine {
+  width: 72px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--dsw-alias-border-l1);
+  animation: accountPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes accountPulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .accountLoadingDot,
+  .accountLoadingLine {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .accountLoadingDot,
+:global(body.motion-off) .accountLoadingLine {
+  animation: none;
+}

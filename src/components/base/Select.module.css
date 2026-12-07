@@ -1,0 +1,168 @@
+.trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  min-width: 90px;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 42px 0 14px;
+  border: none;
+  border-radius: 18px;
+  background: var(--dsw-specific-selector);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover-accent);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+
+  &:disabled {
+    color: var(--dsw-alias-label-caption);
+    cursor: default;
+  }
+
+  > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.open {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  display: flex;
+  color: var(--dsw-alias-label-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.menu {
+  position: fixed;
+  z-index: 1050;
+  box-sizing: border-box;
+  min-width: 124px;
+  max-width: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-inverted);
+  background: var(--dsw-specific-menu);
+  box-shadow:
+    0 0 1px 0 rgba(0, 0, 0, 0.2),
+    0 0 4px 0 rgba(0, 0, 0, 0.02),
+    0 12px 32px 0 rgba(0, 0, 0, 0.08);
+}
+
+/* v1.10.0 选项根修：显式透明底（叠在全局 button 重置之上做双保险），
+ * 选中态用品牌微底色 + 右侧勾，键盘焦点用内嵌品牌环 —— 不再漏浏览器 UA 皮，
+ * 也不再出现焦点默认描边：所有状态深浅主题同一套设计语言。 */
+.option {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  background: transparent;
+  white-space: normal;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:active {
+    background: var(--dsw-alias-interactive-bg-active);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--dsw-alias-interactive-bg-selected);
+    color: var(--dsw-alias-brand-text);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+/* 前导图标（v9.2）：触发器与选项统一 18px 槽位 */
+.triggerIcon,
+.optionIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+
+  svg,
+  img {
+    width: 17px;
+    height: 17px;
+    display: block;
+  }
+}
+
+.optionIcon {
+  margin-right: 2px;
+}
+
+/* v9.2 弹层入场（运动系统见 app/motion.css） */
+.menu {
+  animation: select-pop-in 0.16s var(--ds-ease-out, ease-out);
+}
+
+@keyframes select-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .menu {
+  animation: none;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .menu{
+    animation: none;
+  }
+

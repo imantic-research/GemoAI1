@@ -1,0 +1,163 @@
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  /* 行级硬约束：徽记 / 勾选框 / 菜单按钮永远不可能把行撑出容器 ——
+     溢出即裁剪（标题自身已有单行省略号），横向滚动条无从出现 */
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  height: 40px;
+  padding: 9px 6px 9px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+
+  &.active {
+    background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
+    /* v1.48.7（用户命令 «صلح تباهت موجود في سايد بار لما اغير Accent color»）：
+       激活行的文字不再借 brand-primary-invert（紫/绿/红 accent 下它=#ffffff，
+       白字落在浅色水洗底上=整行发白）。新变量按深浅主题给「可读的激活文字」：
+       浅色=深 accent 文字，暗色=近白 —— 任何 accent 下都清晰。 */
+    color: var(--dsw-specific-sidebar-nav-item-active-text, var(--dsw-alias-brand-primary-invert));
+  }
+
+  @media (hover: hover) {
+    &:not(.active):hover {
+      background-color: var(--dsw-specific-sidebar-nav-item-hover);
+    }
+
+    &:hover,
+    &.active {
+      .action {
+        display: flex;
+      }
+    }
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 18px;
+}
+
+/* 智能体会话的专家小化身（Meta AI 图标） */
+.agentBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-right: 7px;
+  color: var(--dsw-alias-label-tertiary);
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.action {
+  display: none;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
+/* ---------- 多选模式（2026 批量管理） ---------- */
+
+/* 选中态：品牌色浅底 + 细描边（比 active 更克制，避免与当前会话混淆） */
+.item.selected {
+  background-color: var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.12));
+  color: var(--dsw-alias-label-primary);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-brand-primary-opacity-45, rgba(57, 100, 254, 0.45));
+}
+
+/* 勾选框：18px 圆角方块，选中时品牌色填充 + 对勾 pop */
+.checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border-radius: 6px;
+  border: 1.5px solid var(--dsw-alias-label-dimmed, #d0d3d9);
+  background: transparent;
+  color: #fff;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.18s var(--ds-ease-out, ease-out);
+}
+
+.checkboxChecked {
+  border-color: var(--dsw-alias-brand-primary, #3964fe);
+  background: var(--dsw-alias-brand-primary, #3964fe);
+
+  > svg {
+    width: 12px;
+    height: 12px;
+    animation: checkPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+@keyframes checkPop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.renameInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+@media (hover: none) {
+  .action {
+    display: flex;
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .item {
+    height: 44px;
+    padding: 11px 6px 11px 12px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .title {
+    line-height: 22px;
+  }
+
+  .renameInput {
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+}

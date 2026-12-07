@@ -1,0 +1,86 @@
+/* PreviewSurface (v1.56.0): السطح الوحيد للمعاينة في كل المسارات.
+   إطار شفاف يملأ الحاوية، وسكيلتون فوقه أثناء التحميل الحقيقي فقط،
+   وحالة فشل صريحة بدل مستطيل أبيض صامت. */
+
+.surface {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.frame {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #fff;
+  transition: opacity 0.24s ease;
+}
+
+.frameHidden {
+  opacity: 0;
+}
+
+.reveal {
+  animation: previewReveal 0.42s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+@keyframes previewReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.995);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  background: var(--dsw-alias-bg-layer-1, #fff);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.fallbackText {
+  margin: 0;
+  max-width: 320px;
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.fallbackAction {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.fallbackAction:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    animation: none;
+  }
+}

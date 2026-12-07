@@ -1,0 +1,263 @@
+/* Preview Skeleton（v9.7.5）：预览渲染期间的页面级骨架 —— 主题变量驱动 + shimmer 扫光 */
+
+.skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  background: var(--dsw-alias-bg-base);
+  padding: 16px;
+  gap: 14px;
+  overflow: hidden;
+}
+
+/* v1.46.0：骨架收场（用户命令 «تختفي بيي انميشين احترافي»）—— 淡出 + 轻缩放，
+ * 与 iframe 的 fade+scale+blur 揭幕同节奏（240ms / ease-out）；motion-off 全停。 */
+.skeletonExit {
+  animation: preview-skeleton-exit 240ms ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes preview-skeleton-exit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+:global(body.motion-off) .skeletonExit,
+:global(body.motion-reduced) .skeletonExit {
+  animation: none;
+  opacity: 0;
+}
+
+/* 顶部「浏览器栏」：三个窗点 + 地址条 */
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-interactive-bg-hover);
+  animation: preview-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.urlbar {
+  flex: 1;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  position: relative;
+  overflow: hidden;
+}
+
+.urlbar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.12)),
+    transparent
+  );
+  animation: preview-skeleton-sweep 1.6s ease-in-out infinite;
+}
+
+/* 页面主体：主视觉块 + 文本行 + 卡片行 */
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hero {
+  height: 34%;
+  min-height: 88px;
+  border-radius: 12px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.12)),
+    transparent
+  );
+  animation: preview-skeleton-sweep 1.9s ease-in-out 0.15s infinite;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lines span {
+  height: 11px;
+  border-radius: 6px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  position: relative;
+  overflow: hidden;
+}
+
+.lines span:nth-child(2n)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.12)),
+    transparent
+  );
+  animation: preview-skeleton-sweep 1.7s ease-in-out 0.3s infinite;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: auto;
+}
+
+.cards span {
+  height: 64px;
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  position: relative;
+  overflow: hidden;
+}
+
+.cards span:nth-child(2)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.12)),
+    transparent
+  );
+  animation: preview-skeleton-sweep 1.8s ease-in-out 0.45s infinite;
+}
+
+/* 底部加载标签（真实文案，非占位） */
+.label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12.5px;
+}
+
+.labelIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
+  animation: preview-skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+.labelIcon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.labelText {
+  animation: preview-skeleton-text 1.8s ease-in-out infinite;
+}
+
+@keyframes preview-skeleton-sweep {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes preview-skeleton-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+@keyframes preview-skeleton-text {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Motion off / reduced motion：全部静止（保留浅色块，不闪动） */
+:global(body.motion-off) .dots i,
+:global(body.motion-off) .urlbar::after,
+:global(body.motion-off) .hero::after,
+:global(body.motion-off) .lines span:nth-child(2n)::after,
+:global(body.motion-off) .cards span:nth-child(2)::after,
+:global(body.motion-off) .labelIcon,
+:global(body.motion-off) .labelText {
+  animation: none;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .dots i,
+  :global(body.motion-reduced) .urlbar::after,
+  :global(body.motion-reduced) .hero::after,
+  :global(body.motion-reduced) .lines span:nth-child(2n)::after,
+  :global(body.motion-reduced) .cards span:nth-child(2)::after,
+  :global(body.motion-reduced) .labelIcon,
+  :global(body.motion-reduced) .labelText{
+    animation: none;
+  }
+

@@ -1,0 +1,735 @@
+/* Provider Center（极简版）：头部 + 一行一卡的服务商列表 + 默认模型行 + 添加/编辑弹窗 */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 10px;
+}
+
+.title {
+  flex: 1 0 0;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 服务商列表：细边框行卡；超过 4 个时整体可滚动 */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.listScroll {
+  max-height: 208px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out);
+}
+
+.item:hover {
+  border-color: var(--dsw-alias-button-ghost-active-border);
+}
+
+.itemActive {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.activate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  outline: none;
+}
+
+.activate:focus-visible .radio {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-12);
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--dsw-alias-border-l3);
+  border-radius: 50%;
+  color: var(--dsw-static-neutral-bluish-00);
+  transition:
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+.radioActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.pillActive {
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
+}
+
+.host {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* 删除确认态的垃圾桶按钮：危险色（两级选择器确保压过 IconButton 的 tone 色） */
+.actions .danger {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.confirmText {
+  flex-shrink: 0;
+  margin-inline-end: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+}
+
+/* v1.47.0：内置通道行的受管提示（Claude Gemo IA —— 无需配置，无编辑入口） */
+.builtinNote {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: end;
+}
+
+/* 测试结果：行下一行浅色文字（勾/叉 + 原因），可手动关闭、8s 自动消失 */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.result > svg {
+  flex-shrink: 0;
+  width: 13px;
+  height: 13px;
+}
+
+.resultOk > svg {
+  color: var(--dsw-static-green-500);
+}
+
+.resultFail > svg {
+  color: var(--dsw-static-red-400);
+}
+
+.resultText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resultClose {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* 行内 spinner：测试 / 刷新进行中替换图标 */
+.spinner {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--dsw-alias-border-l2);
+  border-top-color: var(--dsw-alias-label-secondary);
+  border-radius: 50%;
+  animation: pcSpin 0.7s linear infinite;
+}
+
+@keyframes pcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .spinner {
+  animation: none;
+}
+
+/* 激活服务商的默认模型 */
+.modelActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modelSelect {
+  width: 220px;
+}
+
+/* 添加 / 编辑弹窗 */
+.editDialog {
+  width: 460px;
+  max-width: calc(100vw - 32px);
+  padding-top: 22px;
+}
+
+.footerSpacer {
+  flex: 1;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* v1.48.7 — 路径选择区（Add Provider 从根重设）：双步流的第一步 */
+.pathSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 步骤标签：小号大写风格的小节头（与目录浏览器 catalogTitle 同一语言） */
+.stepLabel {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.stepLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 「更换路径」：安静的文字按钮 —— 路径切换不丢已输入的字段 */
+.changePath {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-brand-text);
+  cursor: pointer;
+  outline: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+    border-radius: 4px;
+  }
+}
+
+/* 五张路径卡：两列网格（OpenRouter / Claude / Intern AI / 目录 / Custom） */
+.pathGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.pathCard {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    border-color 0.15s var(--ds-ease-in-out, ease-in-out),
+    background-color 0.15s var(--ds-ease-in-out, ease-in-out),
+    box-shadow 0.15s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover {
+    border-color: var(--dsw-alias-button-ghost-active-border);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+.pathCardBrand {
+  grid-column: span 1;
+}
+
+.pathCardSelected {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+}
+
+.pathIcon {
+  display: flex;
+  margin-bottom: 3px;
+  color: var(--dsw-alias-label-tertiary);
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.pathIconBrand {
+  color: var(--dsw-alias-brand-text);
+}
+
+.pathName {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.pathHint {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* Base URL 行头：标签 + 认证风格芯片（自动识别，明示不猜） */
+.fieldLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.authChip {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 100px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent);
+  color: var(--dsw-alias-brand-text);
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  font-size: 10.5px;
+  line-height: 17px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.authChipAnthropic {
+  border-color: color-mix(in srgb, #d97757 45%, transparent);
+  color: #c2643f;
+  background: color-mix(in srgb, #d97757 12%, transparent);
+
+  [data-ds-dark-theme] & {
+    color: #e8a28d;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.fieldHint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.input {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-login-input);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  outline: none;
+  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-caption);
+  }
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+
+  &:disabled {
+    color: var(--dsw-alias-label-tertiary);
+    cursor: default;
+  }
+}
+
+.keyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  color: var(--dsw-alias-brand-text);
+  font-size: 12px;
+  line-height: 18px;
+  text-decoration: none;
+  border-radius: 4px;
+  outline: none;
+
+  svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* v1.48.5 — 目录浏览器（老设计回归 · 整理版）：搜索 + 分类片 + 紧凑网格。
+ * 复用同一套 token（边框 / 圆角 / 文字色），与弹窗其余部分同一视觉语言。 */
+.catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.catalogHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.catalogTitle {
+  flex: 1 0 0;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.catalogSearch {
+  flex: 0 0 200px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-text-primary);
+  font-size: 12px;
+  line-height: 18px;
+  outline: none;
+}
+
+.catalogSearch:focus {
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.catalogChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.catalogChip {
+  padding: 3px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out), color 0.15s var(--ds-ease-in-out, ease-in-out);
+}
+
+.catalogChip:hover {
+  border-color: var(--dsw-alias-button-ghost-active-border);
+}
+
+.catalogChipActive {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  color: var(--dsw-alias-brand-text);
+}
+
+.catalogList {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.catalogItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out);
+}
+
+.catalogItem:hover {
+  border-color: var(--dsw-alias-button-ghost-active-border);
+}
+
+.catalogItemName {
+  flex: 1 0 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-text-primary);
+}
+
+.catalogItemHost {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.catalogItemRegion {
+  flex: none;
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--dsw-alias-label-secondary);
+  opacity: 0.8;
+}
+
+.catalogEmpty {
+  grid-column: 1 / -1;
+  padding: 14px 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+@media not all and (min-width: 768px) {
+  .catalogSearch {
+    flex: 1 0 0;
+  }
+
+  .catalogList {
+    grid-template-columns: 1fr;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .host {
+    flex-basis: calc(100% - 30px);
+    margin-inline-start: 30px;
+  }
+
+  .presets {
+    grid-template-columns: 1fr;
+  }
+
+  .modelSelect {
+    width: 160px;
+  }
+
+  .editDialog {
+    align-self: flex-end;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: calc(100% - 64px);
+    border-radius: 24px 24px 0 0;
+  }
+}
+
+/* ---------- v1.50.0 Image Model 区块（诚实告知里的路径第一次可操作） ---------- */
+
+.imageModelSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.imageModelRows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.imageModelField {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.imageModelLabel {
+  flex: none;
+  min-width: 96px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.imageModelField > *:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.imageModelStatus {
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.imageModelStatusOk {
+  color: var(--dsw-alias-status-success, #22c55e);
+}
+
+.imageModelStatusFail {
+  color: var(--dsw-alias-status-danger, #ef4444);
+}

@@ -1,0 +1,64 @@
+/*
+ * Diamond loader — official loading-ui pattern (shadcn/ui): eight square
+ * pixels arranged around a diamond path, each fading in sequence.
+ *
+ * v1.4.0 (user order): the "working" icon of every Agent timeline unit —
+ * replaces the orbit Loader on work rows (tools / stages / research / plan /
+ * search). Thinking keeps its own squares loader.
+ *
+ * Three-stage color clock (user order: «the longer the task runs, the color
+ * changes»): pass `since` (the unit's real startedAt) and the diamond shifts
+ *   stage 1  fresh   → inherits currentColor (muted Trace line color)
+ *   stage 2  ≥ 20s   → amber  (attention)
+ *   stage 3  ≥ 45s   → rose   (long-running, worth watching)
+ * The stage is derived from real elapsed time and only re-renders when the
+ * stage itself changes — no per-second churn.
+ *
+ * Motion safety (v1.5.0 binary contract, v1.8.0 device policy): the app-wide
+ * Motion switch is the single source of truth — body.motion-off holds the
+ * pixels steady visible; animations play on EVERY device (the OS
+ * prefers-reduced-motion query never gates app motion; five-level system
+ * retired with v1.5.0).
+ */
+
+.diamond {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pixel {
+  fill: currentColor;
+  animation: gemo-diamond-sequence 1s linear infinite;
+  animation-delay: calc(var(--pixel-index) * 0.125s);
+}
+
+@keyframes gemo-diamond-sequence {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  20% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.15;
+  }
+}
+
+/* long-running stages: the color clock overrides inheritance */
+.stage2 {
+  color: #f59e0b;
+}
+
+.stage3 {
+  color: #f43f5e;
+}
+
+/* motion off (app switch): keep the state visible, hold all pixels steady */
+body.motion-off .pixel {
+  animation: none;
+  opacity: 0.8;
+}

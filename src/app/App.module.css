@@ -1,0 +1,302 @@
+.frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background-color: var(--dsw-alias-bg-base);
+  transition: background-color 0.35s var(--ds-ease-in-out);
+}
+
+/* ---------- v1.48.2 Background style（Settings → Appearance）----------
+ * 叠加层移进聊天画布本体（.main 内的 .bgCanvas）—— 侧栏不再被整幅 frame 罩层
+ * 洗色（用户命令 «في سلايدبار … ميزة background خرّبت وضوح الألوان»），会话里
+ * 真正可见（用户命令 «صلح طريقة عرض تبع أنواع Background في شات»）。 */
+.bgCanvas {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* gradient / glow 两层独立 span：激活层 opacity→1 —— 0.6s 交叉淡入淡出，
+ * 切换即动画（用户命令 «تصير انميشين يعني»）；opacity 可插值，background-image
+ * 不能 —— 这就是两层结构存在的理由。
+ * v1.48.4（用户命令 «صلح تكامل لون و انميشين تبع Background … ما عاد علي خلفيه
+ * شات بل عل عمود»）：旧层的 8% accent 在暗色 bluish-950 上只剩顶部一线不可见
+ * 的暗晕（用户实测截图——颜色和动画几乎从聊天背景上消失）。现在：
+ * ① 强度走主题变量 --gemo-bg-accent-wash / --gemo-bg-accent-glow（theme.css
+ *   按深浅主题各配一档，且随 --app-accent-rgb 换色自动跟随 = 颜色真正整合）；
+ * ② 渐变层改为「顶部光带 + 底部倒影」双段（不再只有上边缘一线）；
+ * ③ 光晕层改为三团光斑（顶部主光 + 左下 / 右下角落光），覆盖整幅画布；
+ * ④ 层盒放大出画（inset 负值）后只跑 transform（translate/rotate/scale，
+ *   GPU 合成，零重绘），色相/位置不改、对比度不动 —— 好看的观感保留，
+ *   只是真正「活」起来且整幅可见。
+ * body.motion-off / prefers-reduced-motion → animation:none 静止不动。 */
+.bgLayer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.6s var(--ds-ease-in-out);
+}
+
+.bgLayerOn {
+  opacity: 1;
+}
+
+.bgLayerGradient {
+  inset: -20%;
+  /* v1.58.0（用户暗色实测 «شوف كيف تبع سوده تلك» 根修）：旧的双段渐变只覆盖
+   * 顶部 0–58% + 底部倒影 42% —— 中段大片透明回落到近黑的 bluish-950，
+   * 暗色主题下整个画布读作「一坨黑」。现在：**全幅连续水洗** —— 四段渐变
+   * 从顶到底永不断档（中段仍有呼吸的减淡，但不再是透明黑洞），强度仍走
+   * 主题变量（浅 22% / 深 38%），随 accent 换色自动跟随。 */
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) var(--gemo-bg-accent-wash), transparent) 0%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) * 0.82), transparent) 26%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) * 0.55), transparent) 58%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-wash) * 0.78), transparent) 100%
+  );
+  animation: bgGradientDrift 26s ease-in-out infinite;
+}
+
+/* 渐变层：极缓的垂直呼吸 + 水平微移 —— 顶部光带与底部倒影像缓慢涨落 */
+@keyframes bgGradientDrift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1.8%, 1.6%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.bgLayerGlow {
+  inset: -30%;
+  /* v1.50.0：光斑加大 + 收尾更缓（74% → 80%）—— radial 收边太快就是用户截图里
+   * 的「خطوط」（8bit 渐变条带）；缓收边 + 低峰值让光斑彼此融成一片连续色场。 */
+  background-image:
+    radial-gradient(60% 46% at 50% 0%, color-mix(in srgb, var(--dsw-alias-brand-primary) var(--gemo-bg-accent-glow), transparent), transparent 80%),
+    radial-gradient(46% 36% at 8% 88%, color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-glow) * 0.75), transparent), transparent 78%),
+    radial-gradient(54% 40% at 92% 92%, color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-glow) * 0.7), transparent), transparent 78%);
+  animation: bgGlowFloat 34s ease-in-out infinite;
+}
+
+/* 光晕层：整层极缓旋转 + 位移往复 —— 三团光斑自己缓慢游走（色相不变） */
+@keyframes bgGlowFloat {
+  0% {
+    transform: translate3d(-1.2%, -1%, 0) rotate(0deg) scale(1);
+  }
+  33% {
+    transform: translate3d(1.4%, 1.2%, 0) rotate(2.6deg) scale(1.05);
+  }
+  66% {
+    transform: translate3d(-0.8%, 1.8%, 0) rotate(-2.2deg) scale(1.03);
+  }
+  100% {
+    transform: translate3d(-1.2%, -1%, 0) rotate(0deg) scale(1);
+  }
+}
+
+/* ---------- v1.48.7 波浪层（用户命令 «مافي انميشين تموج … ضيف»）----------
+ * 两条互相反相的「波峰」在聊天画布上缓慢起伏 —— 波 A 正向游动，波 B 反向 +
+ * hue-rotate(30deg)（同一主题色相移出的邻近色 = 双色观感，随 accent 换色自动
+ * 协调）。两层都只跑 transform（GPU 合成零重绘），gradient / glow 两种背景
+ * 模式共用；solid 仍全灭。 */
+.bgLayerWave {
+  inset: -40%;
+}
+
+.bgLayerWaveA {
+  background-image:
+    radial-gradient(52% 32% at 26% 38%, color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-glow) * 0.9), transparent), transparent 80%),
+    radial-gradient(46% 28% at 78% 64%, color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-glow) * 0.6), transparent), transparent 78%);
+  animation: bgWaveA 16s ease-in-out infinite alternate;
+}
+
+.bgLayerWaveB {
+  /* v1.50.0：hue-rotate 30° → 16° —— 大面积色相旋转会在层边缘产生彩色镶边
+   * （用户截图的「خطوط」之一）；邻近色小角度足够产出双色观感且无镶边。 */
+  filter: hue-rotate(16deg);
+  background-image:
+    radial-gradient(48% 30% at 70% 34%, color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-glow) * 0.7), transparent), transparent 80%),
+    radial-gradient(50% 32% at 20% 72%, color-mix(in srgb, var(--dsw-alias-brand-primary) calc(var(--gemo-bg-accent-glow) * 0.5), transparent), transparent 78%);
+  animation: bgWaveB 19s ease-in-out infinite alternate;
+}
+
+/* 波 A：向右下游动再折返（正弦轨迹的前半拍） */
+@keyframes bgWaveA {
+  0% {
+    transform: translate3d(-3.5%, -2%, 0) rotate(-2.4deg) scale(1);
+  }
+  100% {
+    transform: translate3d(3.5%, 2.4%, 0) rotate(2.2deg) scale(1.08);
+  }
+}
+
+/* 波 B：反相（向左上游动）—— 两波交叠产生持续「涌动」的错觉 */
+@keyframes bgWaveB {
+  0% {
+    transform: translate3d(3.2%, 2.2%, 0) rotate(2deg) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-3.2%, -2.2%, 0) rotate(-2.4deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgLayerGradient,
+  .bgLayerGlow,
+  .bgLayerWaveA,
+  .bgLayerWaveB {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .bgLayerGradient,
+:global(body.motion-off) .bgLayerGlow,
+:global(body.motion-off) .bgLayerWaveA,
+:global(body.motion-off) .bgLayerWaveB {
+  animation: none;
+}
+
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  transition: background-color 0.35s var(--ds-ease-in-out);
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+}
+
+/** 桌面侧栏收起/展开动画（v1.22.5 用户规格 «يتسكر مثل الصورة»）：
+ *  宽度 261px ↔ 66px（图标轨）平滑过渡（0.32s cubic-bezier，Motion System
+ *  Sidebar 档）；只动 width / opacity / transform，不触发 reflow 抖动。
+ *  body.motion-off 全局兜底自动退化为瞬切。 */
+.siderRail {
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 261px;
+  height: 100%;
+  overflow: hidden;
+  transition: width 0.32s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+/* 收起目标宽度由组件注入（--rail-w），保证 TS/CSS 单一真源 */
+.siderRailClosed {
+  width: var(--rail-w, 66px);
+}
+
+.siderRailInner {
+  width: 261px;
+  height: 100%;
+  transition:
+    opacity 0.2s ease,
+    transform 0.3s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.siderRailInnerClosed {
+  opacity: 0;
+  transform: translateX(-16px);
+  pointer-events: none;
+}
+
+/* 收起态图标轨：延迟淡入 —— 等宽度让位到位再出现，一次连续变形 */
+.collapsedRail {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateX(-10px);
+  pointer-events: none;
+  transition:
+    opacity 0.22s ease,
+    transform 0.3s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.collapsedRailOpen {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0.12s;
+}
+
+/* ---------- v1.22.5：收起时的主区「曲线」（用户规格 «منحني السايد بار من الصورة»） ----------
+ * 主区变成圆角浮动卡片：与图标轨留空隙、四周内缩、大圆角、细环 + 柔影 ——
+ * 参考图中「深色边框包住圆角内容面板」的关系。展开时零内边距、零圆角，
+ * padding/radius/shadow 全部参与过渡，与侧栏宽度同一根曲线同时变形。
+ * v1.22.6（用户命令 «الثيمات الدارك لازم تكون نفسها لما يكون مفتوح نفسه لما يغلق»）：
+ * 卡片底色从 --dsw-alias-bg-layer-3 换成 --dsw-alias-bg-base —— layer-3 在深色主题
+ * 是 bluish-800（明显偏亮的灰面板），收起瞬间深色主题像「破了」；bg-base 与展开态
+ * 的主区底色逐像素一致（深色 = bluish-950，浅色 = 白），收起/展开只变形状不变主题。
+ * 壁纸模式已移除（v1.40.0）：主区恒用主题底色。 */
+.mainCard {
+  padding: 10px 12px 12px 8px;
+  border-radius: 20px;
+  background-color: var(--dsw-alias-bg-base);
+  box-shadow:
+    inset 0 0 0 1px var(--dsw-alias-border-l1),
+    0 16px 40px -26px rgba(20, 24, 34, 0.4);
+  overflow: hidden;
+  transition:
+    background-color 0.35s var(--ds-ease-in-out),
+    padding 0.32s cubic-bezier(0.32, 0.72, 0.24, 1),
+    border-radius 0.32s cubic-bezier(0.32, 0.72, 0.24, 1),
+    box-shadow 0.32s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.saveError {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-bg-base);
+  font-size: 14px;
+}
+
+.loadingView {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.loadingState {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+
+@media not all and (min-width: 768px) {
+  .frame {
+    position: fixed;
+    top: var(--app-viewport-top, 0px);
+    bottom: auto;
+    height: var(--app-viewport-height, 100dvh);
+  }
+}

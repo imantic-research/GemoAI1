@@ -1,0 +1,414 @@
+/* ModelSelectorTop (v1.43.0 إعادة بناء من الجذور — الشاشة المرجعية Manus):
+   كبسولة هادئة أعلى الجهة المقابلة بجوار السلايدبار + بطاقة نماذج عائمة نظيفة
+   (بلا عنوان علوي) منسوجة من هوية Gemo (--dsw-alias-*) وتتبع الثيم تلقائياً؛
+   شارة القدرة رمادية محايدة مثل المرجع، صفوف DeepThink/Effort موحّدة أسفل
+   فاصل رقيق؛ حركات Motion System مع احترام prefers-reduced-motion و body.motion-off.
+   v1.41.0 根修 يبقى: position:fixed + z900 (البطاقة لا تنهار لزاوية الصفحة). */
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  box-sizing: border-box;
+  max-width: 240px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+/* v1.47.0：模型图标胶囊（品牌色柔光底）
+   v1.48.0（用户命令 «زيلها»）：已从根部移除 —— 触发器回归纯文字 + 箭头。
+   本规则随之删除，不保留死样式。 */
+
+.trigger:hover,
+.triggerOpen {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.triggerOpen {
+  border-color: var(--dsw-alias-border-l2);
+}
+
+.trigger:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.triggerLabel {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+  opacity: 0.75;
+  /* chevron يقلب مع الفتح نحو الأعلى — اتجاه الفتح مُسبق ولا قفزات */
+  transition:
+    transform 0.24s cubic-bezier(0.32, 0.72, 0.24, 1),
+    opacity 0.18s ease;
+}
+
+.triggerOpen .chevron {
+  transform: rotate(180deg);
+  opacity: 1;
+}
+
+.menu {
+  /* v1.41.0 根修: fixed + z900 —— inline top/left 对 static 盒无效（破损根因） */
+  position: fixed;
+  box-sizing: border-box;
+  min-width: 280px;
+  max-width: 340px;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-elevated);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.26),
+    0 2px 10px rgba(0, 0, 0, 0.12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  z-index: 900;
+  transform-origin: top left;
+  animation: modelMenuIn var(--ds-transition-duration-slow, 300ms) var(--ds-ease-out, ease-out) both;
+  outline: none;
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* v1.47.0：菜单小节头 —— 大写小字、更宽字距（现代应用 purity） */
+.menuSection {
+  padding: 4px 12px 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary);
+  opacity: 0.8;
+  user-select: none;
+}
+
+/* v1.43.0: فاصل رقيق بين النماذج ومسار التفكير الموحّد */
+.menuDivider {
+  display: block;
+  height: 1px;
+  margin: 5px 8px;
+  background: var(--dsw-alias-border-l2);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  text-align: start;
+  transition:
+    background var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out),
+    border-color var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out);
+}
+
+/* صفوف DeepThink / Effort: أكثر إحكاماً من صفوف النماذج ذات الوصف */
+.optionCompact {
+  padding: 8px 12px;
+}
+
+.option:hover,
+.optionHighlight {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.option:active {
+  background: var(--dsw-alias-interactive-bg-active);
+}
+
+.option:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.option[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.optionSelected {
+  background: var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.08));
+  border-color: var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.14));
+}
+
+/* أيقونة صف التفكير/القوة (لوسايد، محايدة كالمرجع) */
+.optionGlyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.optionGlyph svg {
+  width: 16px;
+  height: 16px;
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.optionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.optionName {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* v1.49.0（用户命令 «ذالك إطار خلي فقط كلمه و فيها لون — إطار لي محيط بي
+   الكلمه كأنه بين تبع ذكاء اصطناعي و هذه سيئ»）：档位徽章只剩彩色单词 ——
+   胶囊底、内边距、圆角全部从根部移除，不包任何框（Claude/ChatGPT 式
+   plain-text tier 词），颜色语义保留（MAX 靛蓝 / Flash 琥珀 / Lite 青绿）。 */
+.optionTag {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.optionTagMax {
+  color: color-mix(in srgb, #6d5cff 82%, var(--dsw-alias-label-primary));
+}
+
+.optionTagFlash {
+  color: color-mix(in srgb, #c47b06 86%, var(--dsw-alias-label-primary));
+}
+
+.optionTagLite {
+  color: color-mix(in srgb, #0f9d8f 86%, var(--dsw-alias-label-primary));
+}
+
+.optionDesc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.optionCheck {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  flex-shrink: 0;
+  color: var(--dsw-alias-brand-primary);
+}
+
+.optionCheck svg {
+  width: 15px;
+  height: 15px;
+}
+
+.checkDraw {
+  animation: checkDrawIn 0.24s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+@keyframes checkDrawIn {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.optionCheckHidden {
+  visibility: hidden;
+}
+
+/* حالة On/Off لصف DeepThink (نص رمادي؛ ON يتوهج بلون العلامة) */
+.optionState {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.optionStateOn {
+  color: var(--dsw-alias-brand-primary);
+}
+
+.effortChevron {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.effortChevronOpen {
+  transform: rotate(90deg);
+}
+
+/* v1.48.3（用户命令 «تبع Reasoning effort تلك غير تصميمه و طريقه فتحها من جذور
+   تكون خارج صندوق افضل و انميشين فتح»）：档位选择不再内嵌展开 —— 它是真正的
+   二级浮层：独立锚定卡出现在菜单盒【外侧】（submenu 侧挂，horizontalFrom =
+   菜单右缘，右侧放不下自动翻左侧），z 901 压于菜单之上；开启动画 = 从行侧
+   fade + scale(0.94→1)，motion-off / reduced-motion 退化为瞬现。 */
+.optionEffortOpen {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.effortPopover {
+  position: fixed;
+  z-index: 901;
+  box-sizing: border-box;
+  min-width: 150px;
+  padding: 5px;
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-elevated);
+  box-shadow:
+    0 20px 52px rgba(0, 0, 0, 0.26),
+    0 2px 10px rgba(0, 0, 0, 0.12);
+  outline: none;
+  transform-origin: left center;
+  animation: effortPopoverIn 0.18s var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes effortPopoverIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.effortOption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition:
+    background var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out),
+    color var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out);
+}
+
+.effortOptionHighlight,
+.effortOption:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.effortOption:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: -2px;
+}
+
+.effortOptionSelected {
+  color: var(--dsw-alias-brand-primary);
+  font-weight: 600;
+}
+
+@keyframes modelMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .chevron,
+  .checkDraw,
+  .effortPopover,
+  .effortOption,
+  .effortChevron {
+    animation: none;
+    transition: none;
+  }
+}
+
+:global(body.motion-off) .menu,
+:global(body.motion-off) .chevron,
+:global(body.motion-off) .checkDraw,
+:global(body.motion-off) .effortPopover,
+:global(body.motion-off) .effortOption,
+:global(body.motion-off) .effortChevron {
+  animation: none;
+  transition: none;
+}
+
+:global(body.motion-reduced) .menu,
+:global(body.motion-reduced) .chevron,
+:global(body.motion-reduced) .checkDraw,
+:global(body.motion-reduced) .effortPopover,
+:global(body.motion-reduced) .effortOption,
+:global(body.motion-reduced) .effortChevron {
+  animation: none;
+  transition: none;
+}
