@@ -13,7 +13,6 @@ const build = async () => {
   }
   const sources = [
     'src/env.d.ts',
-    'worker/src/archilCore.ts',
     'src/services/agent/gifEngine.ts',
     'src/services/agent/planCore.ts',
     'src/services/agent/workspaceFsTools.ts',
