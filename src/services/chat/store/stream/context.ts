@@ -11,6 +11,7 @@ import { TOOL_SPECS, type ToolAvailability } from '../../../agent/tools.js'
 import { estimateTextTokens } from '../../../agent/tokenEstimate.js'
 import { resolveToolName } from '../../../agent/toolAliases.js'
 import { isRemoteSandboxConfigured } from '../../../agent/toolExecutors.js'
+import { cloudWorkspaceStatus } from '../../../agent/cloudWorkspace.js'
 import { StreamingTracker } from '../../../agent/streamingMetrics.js'
 import type { AgentStageId, AgentStagePart } from '../../../agent/types.js'
 import { useEngineSettings } from '../../../agent/engineSettings.js'
@@ -160,7 +161,7 @@ const createState = (
 
     const MAX_PARALLEL_SUBAGENTS = 4
 
-    const remoteSandboxReady = isRemoteSandboxConfigured()
+    const remoteSandboxReady = isRemoteSandboxConfigured() || cloudWorkspaceStatus() === 'available'
 
     const loopStartedAt = Date.now()
 

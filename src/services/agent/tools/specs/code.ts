@@ -78,7 +78,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'remote_terminal',
         description:
-          'Execute a shell command in the REAL remote sandbox (when configured): a persistent isolated workspace with a genuine terminal (bash), Python, Node.js and Git. Returns stdout, stderr and the exit code. Requires the sandbox provider to be configured in Settings — when it is not, the result says so honestly. In Read Only mode execution is refused. Destructive commands are reported verbatim and bounded by the permission mode.',
+          'Execute a shell command in the REAL cloud workspace: a genuine Linux environment (bash) on the deployment\'s Archil disk, with CPython 3.10 + pip, Node.js 24 + npm and git. Files persist across calls in this chat\'s own workspace directory. Available by default on Gemo Cloud (or through a user-configured sandbox provider); when neither exists, the result says so honestly. In Read Only mode execution is refused. Destructive commands are reported verbatim and bounded by the permission mode.',
         parameters: {
           type: 'object',
           properties: {
@@ -98,7 +98,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'remote_python',
         description:
-          'Run Python code in the REAL remote sandbox with a genuine CPython runtime, pip installs and file access — NOT the browser Pyodide (python_run stays available for local, network-less execution). Requires the sandbox provider to be configured; when it is not, the result says so honestly. Stdout, stderr, exit code and pip availability are all real.',
+          'Run Python code in the REAL cloud workspace with a genuine CPython 3.10 runtime, pip installs and file access — NOT the browser Pyodide (python_run stays available for local, network-less execution). Provided by Gemo Cloud by default; when no cloud workspace or sandbox provider exists, the result says so honestly. Stdout, stderr, exit code and pip availability are all real.',
         parameters: {
           type: 'object',
           properties: {
@@ -122,7 +122,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'remote_node',
         description:
-          'Run Node.js code (or npm scripts) in the REAL remote sandbox with a genuine Node runtime and npm installs — NOT the browser JS worker (run_js stays available for local pure-logic execution). Requires the sandbox provider to be configured; when it is not, the result says so honestly. Stdout, stderr and exit code are real.',
+          'Run Node.js code (or npm scripts) in the REAL cloud workspace with a genuine Node.js 24 runtime and npm installs — NOT the browser JS worker (run_js stays available for local pure-logic execution). Provided by Gemo Cloud by default; when no cloud workspace or sandbox provider exists, the result says so honestly. Stdout, stderr and exit code are real.',
         parameters: {
           type: 'object',
           properties: {

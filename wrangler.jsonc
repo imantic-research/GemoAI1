@@ -29,6 +29,9 @@
     "FIREBASE_PROJECT_ID": "gemo-e647e",
     "MIMO_BASE_URL": "https://token-plan-sgp.xiaomimimo.com/v1",
     "DAILY_TOKEN_LIMIT": "1000000",
-    "CF_ACCOUNT_ID": "6778bba84f19a93209f036fc9d7c5baf"
+    "CF_ACCOUNT_ID": "6778bba84f19a93209f036fc9d7c5baf",
+    "ARCHIL_REGION": "aws-us-east-1",
+    "ARCHIL_DISK_ID": "dsk-0000000000278fcd",
+    "ARCHIL_SANDBOX_ID": "01a252c7-2afd-7e43-b36b-28d47e88cc91"
   }
 }

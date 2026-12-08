@@ -526,3 +526,61 @@ test('artifactIntent: regression guard — existing intents still detected', () 
   assert.equal(toolContract.classifyArtifactIntent('عدّل الكود'), true)
   assert.equal(toolContract.classifyArtifactIntent('edit the heading color'), true)
 })
+
+const archilCore = await loadUnit('worker/src/archilCore')
+
+test('archilCore: sanitizeSegment accepts safe ids and rejects traversal/symbols', () => {
+  assert.equal(archilCore.sanitizeSegment('sess-01_ABC'), 'sess-01_ABC')
+  assert.equal(archilCore.sanitizeSegment('  ok.id-3  '), 'ok.id-3')
+  assert.equal(archilCore.sanitizeSegment('../etc'), null)
+  assert.equal(archilCore.sanitizeSegment('a..b'), null)
+  assert.equal(archilCore.sanitizeSegment('has space'), null)
+  assert.equal(archilCore.sanitizeSegment('-leading'), null)
+  assert.equal(archilCore.sanitizeSegment(''), null)
+  assert.equal(archilCore.sanitizeSegment(null), null)
+  assert.equal(archilCore.sanitizeSegment(42), null)
+  assert.equal(archilCore.sanitizeSegment('x'.repeat(81)), null)
+})
+
+test('archilCore: sanitizeRelativePath pins paths inside the workspace', () => {
+  assert.equal(archilCore.sanitizeRelativePath('src/app.py'), 'src/app.py')
+  assert.equal(archilCore.sanitizeRelativePath('deep/nested/file.txt'), 'deep/nested/file.txt')
+  assert.equal(archilCore.sanitizeRelativePath('../../escape'), null)
+  assert.equal(archilCore.sanitizeRelativePath('/absolute'), null)
+  assert.equal(archilCore.sanitizeRelativePath('a//b'), null)
+  assert.equal(archilCore.sanitizeRelativePath('trailing/'), null)
+  assert.equal(archilCore.sanitizeRelativePath('with\nnewline'), null)
+  assert.equal(archilCore.sanitizeRelativePath(''), null)
+})
+
+test('archilCore: workspace keys are uid-scoped and mount paths anchored at /mnt/archil', () => {
+  assert.equal(archilCore.workspaceKeyFor('u1', 's1'), 'gemo-workspaces/u1/s1')
+  assert.equal(archilCore.workspaceMountPathFor('u1', 's1'), '/mnt/archil/gemo-workspaces/u1/s1')
+  // unsafe segments cannot widen the subtree — they fall back to a fixed name
+  assert.equal(archilCore.workspaceKeyFor('u1', '../other'), 'gemo-workspaces/u1/session')
+})
+
+test('archilCore: parseListV2 extracts files under the root with entity decoding', () => {
+  const xml =
+    '<?xml version="1.0"?>' +
+    '<ListBucketResult><IsTruncated>false</IsTruncated>' +
+    '<Contents><Key>gemo-workspaces/u1/s1/a&amp;b.txt</Key><Size>12</Size></Contents>' +
+    '<Contents><Key>gemo-workspaces/u1/s2/other.txt</Key><Size>3</Size></Contents>' +
+    '<Contents><Key>gemo-workspaces/u1/s1/dir/</Key><Size>0</Size></Contents>' +
+    '</ListBucketResult>'
+  const parsed = archilCore.parseListV2(xml, 'gemo-workspaces/u1/s1/')
+  assert.deepEqual(parsed.files.map((f) => `${f.path}:${f.size}`), ['a&b.txt:12', 'dir/:0'])
+  assert.equal(parsed.truncated, false)
+  assert.equal(parsed.nextToken, null)
+})
+
+test('archilCore: parseListV2 surfaces truncation and continuation token', () => {
+  const xml =
+    '<ListBucketResult><IsTruncated>true</IsTruncated>' +
+    '<NextContinuationToken>tok-1&amp;</NextContinuationToken>' +
+    '<Contents><Key>gemo-workspaces/u1/s1/x</Key><Size>1</Size></Contents>' +
+    '</ListBucketResult>'
+  const parsed = archilCore.parseListV2(xml, 'gemo-workspaces/u1/s1/')
+  assert.equal(parsed.truncated, true)
+  assert.equal(parsed.nextToken, 'tok-1&')
+})

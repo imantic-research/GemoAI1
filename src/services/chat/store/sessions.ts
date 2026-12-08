@@ -12,6 +12,7 @@ import { discardQueuedSend } from './sendQueue.js'
 import { clearSessionTrackedFiles } from '../../agent/fileTracker.js'
 import { clearProjectContext } from '../../agent/projectContext.js'
 import { deleteWorkspaceSession } from '../../agent/workspaceFsTools.js'
+import { purgeCloudSessions } from '../../agent/cloudWorkspace.js'
 import { forgetZipImports } from '../../agent/workspaceImport.js'
 import { recordFeedback } from '../../usage/store.js'
 import type { SessionSummary } from '../types.js'
@@ -260,6 +261,11 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     clearProjectContext(id)
     forgetZipImports(id)
     void deleteWorkspaceSession(id)
+    // Smart cloud cleanup: when a chat is deleted, its whole workspace subtree
+    // on the Archil disk (and its sandbox shells) is removed too, so cloud
+    // storage never accumulates dead sessions. Fire-and-forget: the local
+    // deletion has already completed and never waits on the network.
+    purgeCloudSessions([id])
     const sessionRecord = getSession(id)
     if (sessionRecord) {
       forgetInteractiveCardsForMessages(sessionRecord.messages.map((message) => message.id))

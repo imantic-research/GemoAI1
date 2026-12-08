@@ -8,6 +8,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const outDir = '/tmp/gemo-unit-tests'
 
 const sources = [
+  'worker/src/archilCore.ts',
   'worker/src/cors.ts',
   'worker/src/rateLimit.ts',
   'worker/src/observability.ts',

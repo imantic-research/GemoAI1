@@ -6,6 +6,7 @@ import { ChatInput } from '../chatInput/ChatInput.js'
 import { SessionStopPill } from '../chatInput/StopPill.js'
 import { MessageList } from '../messages/MessageList.js'
 import { FilesHeaderButton } from './FilesHeaderButton.js'
+import { TerminalHeaderButton } from './TerminalHeaderButton.js'
 import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import styles from './SessionView.module.css'
@@ -36,6 +37,7 @@ export const SessionView = ({
             </span>
           ) : null}
           <div className={styles.headerActions}>
+            <TerminalHeaderButton sessionId={session.id} />
             <FilesHeaderButton sessionId={session.id} />
           </div>
         </div>
