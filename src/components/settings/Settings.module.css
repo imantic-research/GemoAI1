@@ -651,10 +651,16 @@
   overflow: visible;
 }
 
-.pageContent {
-  flex: 1 1 auto;
+.pageBody .pageContent {
+  /* الجولة 8: خصوصية أعلى من .content الأساسي (تصميم النافذة القديم) — كان
+     flex: 1 0 0 + margin-right:-24px يفرضان 866px فيفيضان 24px خارج الصفحة
+     ويقصّان بطاقة System: نصفّر الهامش السلبي ونسمح بالانكماش */
+  flex: 1 1 0% !important;
+  margin-right: 0;
+  padding-right: 0;
   min-width: 0;
   max-height: none;
+  max-width: 100%;
 }
 
 @media (max-width: 860px) {
