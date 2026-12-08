@@ -32,8 +32,10 @@ test('الثيمات: رباعية — الدارك أصلي والناعم ثي
   assert.ok(theme.includes("preference === 'soft' ? 'dark' : preference"), 'soft must resolve to dark family')
   const css = read('src/app/theme.css')
   assert.ok(css.includes('body[data-ds-dark-theme][data-ds-soft-theme]'), 'soft block missing')
-  assert.ok(css.includes('rgb(26, 25, 23)'), 'soft warm base missing')
-  const darkBlock = css.slice(css.indexOf('body[data-ds-dark-theme] {'), css.indexOf('body[data-ds-dark-theme][data-ds-soft-theme]'))
+  // الجولة 10: قاعدة Soft جذرية — المتداخلة كانت تُترجم سلالياً ميتاً لا يطابق شيئاً
+  assert.ok(!css.includes('body[data-ds-dark-theme] body[data-ds-dark-theme][data-ds-soft-theme]'), 'soft rule must NOT compile to a dead descendant selector')
+  assert.ok(css.includes('rgb(36, 32, 25)'), 'soft warm base must match the ThemeCards preview #242019')
+  const darkBlock = css.slice(css.indexOf('body[data-ds-dark-theme] {'), css.indexOf('الجولة 10 — الثيم «الناعم» من الجذور'))
   assert.ok(darkBlock.includes('--dsw-static-neutral-bluish-950'), 'dark must keep the ORIGINAL app palette')
   const cards = read('src/components/settings/ThemeCards.tsx')
   assert.ok(cards.includes("'soft'") && cards.includes('Coffee'), 'soft card missing')
@@ -60,12 +62,14 @@ test('البريفيو: جسر الشات + إطار احترافي', () => {
   assert.ok(!panel.includes('0 10px 30px'), 'bloom shadow ring must stay removed')
 })
 
-test('التميمة: تظهر فوق صندوق الإرسال أثناء العمل فقط', () => {
+test('التميمة: نظام حالات حي فوق صندوق الإرسال بانتقالات ظهور/اختفاء', () => {
   const mascot = read('src/components/chatInput/GemoComposerMascot.tsx')
   assert.ok(mascot.includes('gemo-mascot-animated.webp'), 'animated mascot asset required')
-  assert.ok(mascot.includes('if (!active)'), 'must render only while active')
+  // الجولة 10: لا قصّ مفاجئ — نافذة خروج EXIT_MS ثم تفكيك فعلي، وحالات تتبع طور الوكيل
+  assert.ok(mascot.includes('EXIT_MS') && mascot.includes('setMounted(false)'), 'must exit with a real transition before unmount')
+  assert.ok(mascot.includes('statusOfPhase') && mascot.includes('mascotStatusCreating'), 'status system must follow the agent runtime phase')
   const input = read('src/components/chatInput/ChatInput.tsx')
-  assert.ok(input.includes('<GemoComposerMascot active={Boolean(streaming && sessionId)} />'), 'mascot must be driven by streaming state')
+  assert.ok(input.includes('runtimePhase') && input.includes('<GemoComposerMascot'), 'mascot must be driven by streaming + runtime phase')
 })
 
 test('Providers: تصميم كرياتيف + حاشية الخصوصية', () => {
