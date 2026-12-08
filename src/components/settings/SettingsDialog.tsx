@@ -5,7 +5,6 @@ import {
   Bell,
   Brain,
   Database,
-  MonitorCog,
   Moon,
   Palette,
   Save,
@@ -14,6 +13,7 @@ import {
   Sparkles,
   User,
   Volume2,
+  X,
 } from 'lucide-react'
 import { IconDownloadOutline16, IconUploadOutline14 } from '../base/icons.js'
 import {
@@ -31,11 +31,10 @@ import {
   setLocale,
   setLocation,
   setSoundEnabled,
-  setThemePreference,
   setTtsVoice,
   useSettings,
 } from '../../services/settings.js'
-import { useTheme } from '../../app/theme.js'
+import { usePageNav } from '../../services/nav.js'
 import { OPENAI_VOICES, type TtsVoice } from '../../services/api/voices.js'
 import { getSpeechStatus } from '../../services/api/speech.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
@@ -49,13 +48,19 @@ import { CustomInstructions } from './CustomInstructions.js'
 import { MemoryStudio } from './MemoryStudio.js'
 import { ProfileCard } from './ProfileCard.js'
 import { ProviderCenter } from './ProviderCenter.js'
+import { ThemeCards } from './ThemeCards.js'
 import { UsageIntelligence } from './UsageIntelligence.js'
 import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import styles from './Settings.module.css'
 
-export const SettingsDialog = () => {
-  const open = useSettingsDialog((state) => state.open)
-  return open ? <SettingsContent /> : null
+/**
+ * الجولة 7 — الإعدادات صفحة كاملة داخل منطقة المحتوى (لا نافذة منبثقة):
+ * رأس بعنوان وزر إغلاق + عمود جانبي للأقسام + لوحة المحتوى، وبنفس أقسام
+ * النافذة القديمة الثمانية. تُعرض عندما page === 'settings' في usePageNav.
+ */
+export const SettingsPage = () => {
+  const page = usePageNav((state) => state.page)
+  return page === 'settings' ? <SettingsContent /> : null
 }
 
 const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode }[] = [
@@ -106,47 +111,50 @@ const SettingsContent = () => {
   const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
   return (
     <>
-      <Modal
-        title={t('settings')}
-        closable
-        className={styles.dialog}
-        mainClassName={styles.dialogMain}
-        onClose={() => {
-          if (!historyDelete.busy) {
-            closeSettings()
-          }
-        }}
-      >
-        <div role="tablist" className={styles.navigation}>
-          {sections.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={section === item.value}
-              className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
-              onClick={() => setSection(item.value)}
-            >
-              {item.icon}
-              {t(item.label)}
-            </button>
-          ))}
+      <div className={styles.page}>
+        <div className={styles.pageHead}>
+          <h1 className={styles.pageTitle}>{t('settings')}</h1>
+          <button
+            type="button"
+            className={styles.pageClose}
+            aria-label={t('cancel')}
+            onClick={() => {
+              if (!historyDelete.busy) {
+                closeSettings()
+              }
+            }}
+          >
+            <X size={18} strokeWidth={1.8} />
+          </button>
         </div>
-        <div role="tabpanel" className={styles.content}>
-          {section === 'general' ? (
-            <>
-              {}
-              <DarkModeRow />
-              <FollowSystemRow />
-              {}
-              <SoundRow />
-              <AutoSaveRow />
-              <BrowserNotificationsRow />
-              <LocaleSetting />
-              <TtsVoiceSetting />
-              <LocationSetting />
-            </>
-          ) : null}
+        <div className={styles.pageBody}>
+          <div role="tablist" className={clsx(styles.navigation, styles.pageNav)}>
+            {sections.map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                role="tab"
+                aria-selected={section === item.value}
+                className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
+                onClick={() => setSection(item.value)}
+              >
+                {item.icon}
+                {t(item.label)}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" className={clsx(styles.content, styles.pageContent)}>
+            {section === 'general' ? (
+              <>
+                <ThemeCards />
+                <SoundRow />
+                <AutoSaveRow />
+                <BrowserNotificationsRow />
+                <LocaleSetting />
+                <TtsVoiceSetting />
+                <LocationSetting />
+              </>
+            ) : null}
           {section === 'profile' ? (
             <ProfileCard />
           ) : null}
@@ -178,8 +186,9 @@ const SettingsContent = () => {
               />
             </>
           ) : null}
+          </div>
         </div>
-      </Modal>
+      </div>
       {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}
       {historyDelete.opened ? <DeleteAllConfirm historyDelete={historyDelete} /> : null}
     </>
@@ -286,36 +295,6 @@ const SettingRow = ({
     </span>
   </div>
 )
-
-const DarkModeRow = () => {
-  const t = useTranslate()
-  const themePreference = useSettings((state) => state.themePreference)
-  const theme = useTheme()
-  return (
-    <SettingRow
-      Icon={Moon}
-      label={t('darkModeLabel')}
-      description={t('darkModeDesc')}
-      checked={themePreference === 'system' ? theme === 'dark' : themePreference === 'dark'}
-      onChange={(value) => setThemePreference(value ? 'dark' : 'light')}
-    />
-  )
-}
-
-const FollowSystemRow = () => {
-  const t = useTranslate()
-  const themePreference = useSettings((state) => state.themePreference)
-  const theme = useTheme()
-  return (
-    <SettingRow
-      Icon={MonitorCog}
-      label={t('followSystemLabel')}
-      description={t('followSystemDesc')}
-      checked={themePreference === 'system'}
-      onChange={(value) => setThemePreference(value ? 'system' : theme === 'dark' ? 'dark' : 'light')}
-    />
-  )
-}
 
 const SoundRow = () => {
   const t = useTranslate()

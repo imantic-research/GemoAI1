@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { getProviderContext } from '../../services/providers/store.js'
+import { backToChat, openPage } from '../../services/nav.js'
 
 export type SettingsSection =
   | 'general'
@@ -11,15 +12,21 @@ export type SettingsSection =
   | 'usage'
   | 'data'
 
+/**
+ * الجولة 7 — الإعدادات صفحة كاملة (لا نافذة منبثقة): حالة القسم فقط هنا، والعرض
+ * يتبع صفحة settings في usePageNav. openSettings توجّه للصفحة بالقسم المطلوب،
+ * وcloseSettings تعود لمساحة المحادثة — كل نقاط الدخول القديمة تعمل كما هي.
+ */
 export const useSettingsDialog = create(() => ({
-  open: false,
   section: 'general' as SettingsSection,
 }))
 
-export const openSettings = (section: SettingsSection) =>
-  useSettingsDialog.setState({ open: true, section })
+export const openSettings = (section: SettingsSection) => {
+  useSettingsDialog.setState({ section })
+  openPage('settings')
+}
 
-export const closeSettings = () => useSettingsDialog.setState({ open: false })
+export const closeSettings = () => backToChat()
 
 export const hasApiKey = (): boolean => Boolean(getProviderContext().apiKey)
 

@@ -9,6 +9,7 @@ import {
   useUsage,
 } from '../../services/usage/store.js'
 import { imageQuotaView, useImageQuota } from '../../services/chat/imageQuota.js'
+import { useChatStore } from '../../services/chat/store/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { useState } from 'react'
@@ -41,6 +42,7 @@ const formatCost = (cost: number | null, known: boolean): string => {
 export const UsageIntelligence = () => {
   const t = useTranslate()
   const records = useUsage((state) => state.records)
+  const sessions = useChatStore((state) => state.sessions)
   const feedback = useUsage((state) => state.feedback)
   const imageQuota = useImageQuota(imageQuotaView)
   const [confirming, setConfirming] = useState(false)
@@ -48,6 +50,31 @@ export const UsageIntelligence = () => {
   const byModel = getUsageByModel(records)
   const byDay = getUsageByDay(records, 14)
   const maxDayTokens = Math.max(1, ...byDay.map((day) => day.tokens))
+  // الجولة 7 — تفصيل الجلسات: تجميع السجلات حسب الجلسة (الأحدث استهلاكاً أولاً) مع
+  // عنوان الجلسة من متجر الشات — يجعل استهلاك "مليون توكن في 5 ساعات" مرئياً ومحدداً
+  const sessionRows = Object.values(
+    records.reduce<Record<string, { id: string; requests: number; tokens: number; costUsd: number; lastAt: number }>>(
+      (map, record) => {
+        const row = (map[record.sessionId ?? "unknown"] ??= {
+          id: record.sessionId ?? "unknown",
+          requests: 0,
+          tokens: 0,
+          costUsd: 0,
+          lastAt: 0,
+        })
+        row.requests += 1
+        row.tokens += record.promptTokens + record.completionTokens
+        row.costUsd += record.costUsd ?? 0
+        row.lastAt = Math.max(row.lastAt, record.at)
+        return map
+      },
+      {}
+    )
+  )
+    .sort((a, b) => b.tokens - a.tokens)
+    .slice(0, 8)
+  const sessionTitle = (id: string): string =>
+    sessions.find((session) => session.id === id)?.title ?? t('sessionUntitled')
 
   return (
     <div className={styles.panel}>
@@ -190,6 +217,23 @@ export const UsageIntelligence = () => {
           </div>
         )}
       </div>
+
+      {sessionRows.length > 0 ? (
+        <div className={clsx(settingsStyles.cell, styles.sessionBlock)}>
+          <div className={styles.subtitle}>{t('usageSessionsTitle')}</div>
+          <div className={styles.sessionRows}>
+            {sessionRows.map((row) => (
+              <div key={row.id} className={styles.sessionRow}>
+                <span className={styles.sessionTitle}>{sessionTitle(row.id)}</span>
+                <span className={styles.sessionMeta}>
+                  {formatTokens(row.tokens)} · {row.requests} {t('usageSessionRequests')} ·{' '}
+                  {formatCost(row.costUsd, row.costUsd > 0)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.footer}>
         <ChartNoAxesColumn size={14} strokeWidth={1.8} aria-hidden />

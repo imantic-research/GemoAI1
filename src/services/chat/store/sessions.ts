@@ -30,7 +30,6 @@ import {
   pendingFiles,
   resetInitTask,
   retrySaveSessions,
-  sameSummary,
   sessionAccess,
   sessionLoads,
   set,
@@ -109,7 +108,14 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
         throw new Error(`Session ${id} is missing from local storage`)
       }
       const settled = settleInterrupted(normalizeSession(stored))
-      const session = sameSummary(settled, summary) ? settled : { ...settled, ...summary }
+      // الجولة 7: الملخص القديم لم يعد يعيد كتابة الجلسة المستعادة الأحدث (فقدان تحديث —
+      // كان يرجّع عنواناً/وقتاً قديمين فوق الأحدث). المحتوى (رسائل/ملفات) يبقى من المخزن
+      // دائماً؛ حقول الميتا فقط تأتي من المصدر الأحدث في الوقت.
+      const fresherMeta =
+        summary.updatedAt > settled.updatedAt
+          ? { title: summary.title, updatedAt: summary.updatedAt, mode: summary.mode, plan: summary.plan, agentId: summary.agentId }
+          : { title: settled.title, updatedAt: settled.updatedAt, mode: settled.mode, plan: settled.plan, agentId: settled.agentId }
+      const session = { ...settled, ...fresherMeta }
       touchSession(id)
       set((state) => ({ sessionCache: { ...state.sessionCache, [id]: session } }))
       if (session !== stored) {

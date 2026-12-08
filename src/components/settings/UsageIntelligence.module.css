@@ -428,3 +428,48 @@
 :global(body.motion-reduced) .tickOn {
   animation: none;
 }
+
+/* الجولة 7 — تفصيل الجلسات: أعلى المستهلكات أولاً (يجعل الاستهلاك المرتفع مرئياً) */
+.sessionBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.subtitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.sessionRows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sessionRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+
+.sessionTitle {
+  font-size: 13px;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.sessionMeta {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}

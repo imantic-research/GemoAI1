@@ -23,7 +23,7 @@ import { usePageNav } from '../services/nav.js'
 import { PluginCenter } from '../components/plugins/PluginCenter.js'
 import { SkillDetailPage } from '../components/plugins/SkillDetailPage.js'
 import { SignInCard } from '../components/auth/SignInCard.js'
-import { SettingsDialog } from '../components/settings/SettingsDialog.js'
+import { SettingsPage } from '../components/settings/SettingsDialog.js'
 import { NotificationCenter } from '../components/notifications/NotificationCenter.js'
 import { FilePreviewModal } from '../components/files/FilePreview.js'
 import { FilesPanel } from '../components/files/FilesPanel.js'
@@ -201,6 +201,8 @@ export const App = () => {
               <PluginCenter />
             ) : page === 'skill-detail' && detailSkillId ? (
               <SkillDetailPage skillId={detailSkillId} />
+            ) : page === 'settings' ? (
+              <SettingsPage />
             ) : session ? (
               <SessionView session={session} streaming={streaming} />
             ) : (
@@ -217,7 +219,7 @@ export const App = () => {
         {}
         <TerminalPanel />
       </div>
-      <SettingsDialog />
+      {}
       {}
       <FilePreviewModal />
       <NotificationCenter />

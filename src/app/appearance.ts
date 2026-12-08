@@ -7,27 +7,31 @@ import {
 
 const CN_SANS = "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif"
 
+// الجولة 7 — خط النظام الوحيد: DM Sans (قرار تصميمي: ميزة اختيار الخط حُذفت).
+// كل مفاتيح FontFamilyChoice القديمة تُطبَّق DM Sans حتى تبقى التفضيلات المخزنة غير مؤذية.
+const DM_SANS_STACK = `'DM Sans', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`
+// خط الأكواد الوحيد — monospace وظيفي للكود (DM Sans ليس mono؛ محاذاة الأكواد تتعطل بدونه)
+const MONO_STACK =
+  "'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace"
+
 const FONT_STACKS: Record<FontFamilyChoice, string> = {
-  system:
-    "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif",
-  sans: "'Segoe UI', 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif",
-  serif: "Georgia, 'Times New Roman', 'Noto Serif SC', 'Source Han Serif SC', serif",
-  mono: "'Cascadia Mono', Menlo, Consolas, 'Ubuntu Mono', 'Courier New', monospace",
-  geist: `'Geist', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`,
-  inter: `'Inter', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`,
-  'space-grotesk': `'Space Grotesk', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`,
-  satoshi: `'Satoshi', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`,
-  manrope: `'Manrope', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`,
-  'dm-sans': `'DM Sans', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`,
-  newsreader: `'Newsreader', Georgia, 'Times New Roman', 'Noto Serif SC', serif`,
+  system: DM_SANS_STACK,
+  sans: DM_SANS_STACK,
+  serif: DM_SANS_STACK,
+  mono: DM_SANS_STACK,
+  geist: DM_SANS_STACK,
+  inter: DM_SANS_STACK,
+  'space-grotesk': DM_SANS_STACK,
+  satoshi: DM_SANS_STACK,
+  manrope: DM_SANS_STACK,
+  'dm-sans': DM_SANS_STACK,
+  newsreader: DM_SANS_STACK,
 }
 
 const CODE_STACKS: Record<CodeFontChoice, string> = {
-  mono: "Menlo, Monaco, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', 'JetBrains Mono', 'Fira Code', Cousine, 'Roboto Mono', 'Courier New', Courier, sans-serif, system-ui",
-  'jetbrains-mono':
-    "'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono', monospace",
-  'geist-mono':
-    "'Geist Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, 'Ubuntu Mono', monospace",
+  mono: MONO_STACK,
+  'jetbrains-mono': MONO_STACK,
+  'geist-mono': MONO_STACK,
 }
 
 export const isMotionOff = (): boolean => useSettings.getState().motion === 'off'

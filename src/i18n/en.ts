@@ -646,6 +646,9 @@ export const en = {
     'All locally stored usage and cost records will be deleted permanently.',
   usageFooterNote:
     'Costs are estimated from model pricing (USD per 1M tokens) and may differ from provider billing.',
+  usageSessionsTitle: 'By session',
+  usageSessionRequests: 'requests',
+  sessionUntitled: 'Untitled session',
 
   // ---------- Notification Center ----------
   notificationCenterTitle: 'Notifications',

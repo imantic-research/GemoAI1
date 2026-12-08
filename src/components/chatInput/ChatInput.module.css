@@ -321,8 +321,9 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  /* v1.44.0：默认 2.5 行起步（旧 2 行）—— 发送框回到参考的舒展高度 */
-  min-height: calc(var(--line-height) * 2.5 + var(--input-padding-top));
+  /* الجولة 7 (مرجع ChatGPT/DeepSeek): سطر ونصف عند الفتح بدل 2.5 — الصندوق يبقى
+     مركّزاً وينمو فقط مع المحتوى الفعلي */
+  min-height: calc(var(--line-height) * 1.5 + var(--input-padding-top));
   margin: 0;
   padding: var(--input-padding-top) 16px 0 18px;
   border: none;
@@ -365,7 +366,8 @@
 .mirror {
   visibility: hidden;
   pointer-events: none;
-  max-height: 336px;
+  /* الجولة 7: سقف النمو ~6.5 أسطر (كان 13) — بعد ذلك تمرير داخلي كما في ChatGPT/DeepSeek */
+  max-height: 168px;
 }
 
 @media not all and (min-width: 768px) {

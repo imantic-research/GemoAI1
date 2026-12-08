@@ -1,0 +1,102 @@
+#!/usr/bin/env node
+// Round 7 contract tests — برومبت أرشق، جلسات حية، خط واحد، إعدادات صفحة كاملة
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync, readdirSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+
+globalThis.localStorage ??= {
+  store: new Map(),
+  getItem(key) {
+    return this.store.get(key) ?? null
+  },
+  setItem(key, value) {
+    this.store.set(key, String(value))
+  },
+  removeItem(key) {
+    this.store.delete(key)
+  },
+}
+globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+
+const extractBacktick = (src, name) =>
+  src.match(new RegExp('const ' + name + ' = `((?:[^`\\\\]|\\\\.)*)`', 'm'))?.[1] ?? ''
+
+test('برومبت: سقوف الحجم — لا نموّ صامت لSystem Prompt', () => {
+  const engine = read('src/services/chat/store/engine.ts')
+  const policy = read('src/services/policy/responsePolicy.ts')
+  const core = extractBacktick(engine, 'GEMO_CORE_EN')
+  const interactive = extractBacktick(engine, 'GEMO_INTERACTIVE_EN')
+  const respPolicy = extractBacktick(policy, 'RESPONSE_POLICY_EN')
+  assert.ok(core.length > 3000, 'core must keep its substance')
+  assert.ok(core.length <= 8500, `GEMO_CORE_EN regrew: ${core.length} (cap 8500, was 14180)`)
+  assert.ok(interactive.length <= 2600, `INTERACTIVE regrew: ${interactive.length} (cap 2600)`)
+  assert.ok(respPolicy.length <= 1500, `RESPONSE_POLICY regrew: ${respPolicy.length} (cap 1500)`)
+  // قواعد الجودة الحاملة يجب ألا تضيع في الضغط
+  for (const must of ['Imantic Research', 'gemo-interactive', 'I don', 'certain/likely/uncertain']) {
+    assert.ok(core.includes(must) || interactive.includes(must), `core lost rule marker: ${must}`)
+  }
+})
+
+test('برومبت: توجيه تصميم الملفات — مكون/صفحة لكل ملف (أمر المستخدم)', () => {
+  const engine = read('src/services/chat/store/engine.ts')
+  assert.ok(engine.includes('ONE component per file and ONE page per file'), 'design file organization rule missing')
+  assert.ok(engine.includes('never pack a component and its page'), 'anti-mega-file rule missing')
+})
+
+test('خطوط: خط نظام واحد DM Sans — لا منتقي ولا خطوط قديمة', () => {
+  const appearance = read('src/app/appearance.ts')
+  assert.equal((appearance.match(/DM_SANS_STACK/g) ?? []).length >= 11, true, 'every font choice must map to DM Sans')
+  assert.ok(!appearance.includes("'Geist'") && !appearance.includes("'Inter'"), 'old font stacks still referenced')
+  const fontsCss = read('src/app/fonts.css')
+  assert.equal((fontsCss.match(/^@font-face/gm) ?? []).length, 2, 'only DM Sans + JetBrains Mono may ship')
+  assert.ok(fontsCss.includes('DM Sans'), 'DM Sans font-face missing')
+  const themeCss = read('src/app/theme.css')
+  assert.ok(themeCss.includes("'DM Sans'"), 'theme.css default stack must be DM Sans')
+  const dir = resolve(root, 'src/assets/fonts')
+  const files = existsSync(dir) ? readdirSync(dir) : []
+  assert.deepEqual(files.sort(), ['dm-sans.woff2', 'jetbrains-mono.woff2'], 'unused font files must be deleted')
+  const settingsUi = read('src/components/settings/AppearanceSettings.tsx')
+  assert.ok(!settingsUi.includes('TEXT_FONTS') && !settingsUi.includes('<Select'), 'font picker must stay deleted')
+})
+
+test('جلسات: الملخص حي والاستعادة بلا فقدان تحديث (خلل تحديث الجلسات)', () => {
+  const core = read('src/services/chat/store/core.ts')
+  assert.ok(core.includes('updatedAt: Date.now()'), 'updateReply must bump updatedAt (live sidebar)')
+  assert.ok(core.includes('a.plan === b.plan') && core.includes('a.agentId === b.agentId'), 'sameSummary must compare plan/agentId')
+  const sessions = read('src/services/chat/store/sessions.ts')
+  assert.ok(sessions.includes('fresherMeta'), 'restore must use fresher-wins meta merge')
+  assert.ok(!sessions.includes('{ ...settled, ...summary }'), 'old lossy restore merge still present')
+})
+
+test('إعدادات: صفحة كاملة لا نافذة منبثقة + بطاقات المظهر الثلاث', () => {
+  const state = read('src/components/settings/settingsDialogState.ts')
+  assert.ok(state.includes("openPage('settings')"), 'openSettings must navigate to the settings page')
+  const dialog = read('src/components/settings/SettingsDialog.tsx')
+  assert.ok(dialog.includes('export const SettingsPage'), 'SettingsPage export missing')
+  assert.ok(dialog.includes("page === 'settings'"), 'page gating missing')
+  assert.ok(dialog.includes('<ThemeCards />'), 'General must render ThemeCards')
+  assert.ok(!dialog.includes('DarkModeRow') && !dialog.includes('FollowSystemRow'), 'old dark/system rows still present')
+  const nav = read('src/services/nav.ts')
+  assert.ok(nav.includes("'settings'"), 'settings must be an AppPage')
+  const app = read('src/app/App.tsx')
+  assert.ok(app.includes('<SettingsPage />') && !app.includes('<SettingsDialog />'), 'App must render the settings page in its switch')
+  assert.ok(read('src/components/settings/ThemeCards.tsx').includes('system'), 'three theme cards required')
+})
+
+test('composer: سقف النمو المركّز (ChatGPT-style)', () => {
+  const css = read('src/components/chatInput/ChatInput.module.css')
+  assert.ok(css.includes('max-height: 168px'), 'mirror growth cap missing')
+  assert.ok(css.includes('* 1.5 +'), 'focused single-line start missing')
+  assert.ok(!css.includes('max-height: 336px'), 'old 13-line cap still present')
+})
+
+test('usage: تفصيل الجلسات مرئي', () => {
+  const usage = read('src/components/settings/UsageIntelligence.tsx')
+  assert.ok(usage.includes('sessionRows'), 'session breakdown missing')
+  assert.ok(usage.includes('useChatStore'), 'session titles must come from chat store')
+})
