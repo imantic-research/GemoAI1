@@ -11,9 +11,6 @@ import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
 import { getSkillPrompt, getSkillPromptCompact, getToolPolicy } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
-import { executeAgentTool, type ToolContext } from '../../agent/tools.js'
-import { executePluginTool } from '../../agent/pluginTools.js'
-import { getToolDefinition } from '../../agent/toolRegistry.js'
 import { personaPromptText, type AgentPersona } from '../../agent/personas.js'
 import { RESPONSE_POLICY_EN } from '../../policy/responsePolicy.js'
 import { estimateTextTokens } from '../../agent/tokenEstimate.js'
@@ -25,8 +22,6 @@ import { getContextRounds } from '../reply.js'
 import { extractDeliveryFiles } from '../fileDelivery.js'
 import type { AssistantMessage, FileAttachment, Message, UserMessage } from '../types.js'
 import { getSession, persist, updateSession } from './core.js'
-import { runWithTimeoutFence } from './toolFence.js'
-import { waitWithAbort } from '../../agent/recovery.js'
 const GEMO_CORE_EN = `IDENTITY
 You are Gemo, the AI assistant and agentic workspace intelligence developed by Imantic Research. You operate inside the Gemo workspace. Your responsibility is to understand the user's intent, provide dependable expertise, and use the capabilities actually made available by the runtime to complete work to a verifiable standard.
 
@@ -379,43 +374,9 @@ export const notifyReplyError = (reply: AssistantMessage) => {
   )
 }
 
-const TRANSIENT_RETRY_TOOLS: ReadonlySet<string> = new Set(['web_search', 'read_link', 'api_request'])
-
-const fenceLimitMs = (name: string): number =>
-  ((getToolDefinition(name)?.timeout ?? 15_000) as number) * 1.5
-
-export const executeHardened = async (
-  name: import('../../agent/types.js').AgentToolName,
-  input: Record<string, unknown>,
-  context: ToolContext
-): Promise<import('../../agent/tools.js').ToolExecuteResult> => {
-  const start = (signal: AbortSignal) =>
-    executeAgentTool(name, input, { ...context, signal })
-  const first = await runWithTimeoutFence(name, fenceLimitMs(name), start, context.signal)
-  if (
-    !first.ok &&
-    first.reason === 'network_error' &&
-    TRANSIENT_RETRY_TOOLS.has(name) &&
-    !context.signal.aborted
-  ) {
-    const survived = await waitWithAbort(900, context.signal)
-    if (!survived || context.signal.aborted) {
-      return first
-    }
-    const second = await runWithTimeoutFence(name, fenceLimitMs(name), start, context.signal)
-    return second.ok
-      ? { ...second, summary: `${second.summary} (retried)` }
-      : second
-  }
-  return first
-}
-
-export const executeHardenedPlugin = async (
-  name: string,
-  input: Record<string, unknown>,
-  context: ToolContext
-): Promise<import('../../agent/tools.js').ToolExecuteResult> =>
-  runWithTimeoutFence(name, fenceLimitMs(name), (signal) => executePluginTool(name, input, { signal }), context.signal)
+// سياسة تنفيذ الأدوات المُصلَّبة (مهلة + إعادة محاولة عابرة) انتقلت في الجولة 4
+// إلى agent/toolExecution.ts — محرك التنفيذ الموحّد الذي يستهلكه منفّذ البث
+// (stream/tools.ts) والوكيل الفرعي (subagent.ts) عبر نفس السياسة.
 
 export const generateOpenAITitle = async (
   sessionId: string,

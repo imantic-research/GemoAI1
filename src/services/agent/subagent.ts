@@ -3,7 +3,8 @@ import { streamOpenAIMessage } from '../api/openai.js'
 import { getToolPolicy, type ToolKey } from '../integrations/store.js'
 import { READONLY_TOOLS, resolvePermission } from './permissions.js'
 import type { AgentReason, BuiltinToolName } from './types.js'
-import { executeAgentTool, stepLabel, type ToolContext } from './tools.js'
+import { stepLabel, type ToolContext } from './tools.js'
+import { executeHardened } from './toolExecution.js'
 import { validateToolInput } from './toolSchema.js'
 import { scanTextToolCalls } from './textToolCall.js'
 import { dedupeToolSpecs } from './toolContract.js'
@@ -215,7 +216,8 @@ export const executeSubagentToolCalls = async (
         policy: getToolPolicy(call.name as ToolKey),
         args: validation.input,
         timeoutMs: ((getToolDefinition(call.name)?.timeout ?? 15_000) as number) * 1.5,
-        start: (signal) => executeAgentTool(call.name as BuiltinToolName, validation.input, { ...context, signal }),
+        start: (signal) =>
+          executeHardened(call.name as BuiltinToolName, validation.input, { ...context, signal }),
         outerSignal: context.signal,
       })
       if (guarded.blocked) {

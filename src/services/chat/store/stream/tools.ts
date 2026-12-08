@@ -27,7 +27,8 @@ import { recordFileWrite } from '../../../agent/fileTracker.js'
 import { requestToolApproval } from '../../../notifications/store.js'
 import { toolActivity } from '../../activity.js'
 import { translate } from '../../../../i18n/index.js'
-import { collectProjectFiles, executeHardened, executeHardenedPlugin } from '../engine.js'
+import { collectProjectFiles } from '../engine.js'
+import { executeHardened, executeHardenedPlugin } from '../../../agent/toolExecution.js'
 import {
   emitStage,
   settleStage,
