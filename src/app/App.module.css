@@ -66,9 +66,11 @@
   0% {
     transform: translate3d(0, 0, 0) scale(1);
   }
+
   50% {
     transform: translate3d(1.8%, 1.6%, 0) scale(1.06);
   }
+
   100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
@@ -90,12 +92,15 @@
   0% {
     transform: translate3d(-1.2%, -1%, 0) rotate(0deg) scale(1);
   }
+
   33% {
     transform: translate3d(1.4%, 1.2%, 0) rotate(2.6deg) scale(1.05);
   }
+
   66% {
     transform: translate3d(-0.8%, 1.8%, 0) rotate(-2.2deg) scale(1.03);
   }
+
   100% {
     transform: translate3d(-1.2%, -1%, 0) rotate(0deg) scale(1);
   }
@@ -132,6 +137,7 @@
   0% {
     transform: translate3d(-3.5%, -2%, 0) rotate(-2.4deg) scale(1);
   }
+
   100% {
     transform: translate3d(3.5%, 2.4%, 0) rotate(2.2deg) scale(1.08);
   }
@@ -142,6 +148,7 @@
   0% {
     transform: translate3d(3.2%, 2.2%, 0) rotate(2deg) scale(1.06);
   }
+
   100% {
     transform: translate3d(-3.2%, -2.2%, 0) rotate(-2.4deg) scale(1);
   }
@@ -293,10 +300,20 @@
 }
 
 @media not all and (min-width: 768px) {
+  /* v1.60.0 — الهاتف/أندرويد من الجذور:
+   * ① ارتفاع الإطار = dvh (مع 100vh كاحتياط للمحرّكات القديمة) لا 100vh الثابت؛
+   *    dvh يستبعد شريط النظام/العنوان الديناميكي فلا يمتد التطبيق تحته ولا يترك
+   *    فراغاً أزرق تحته.
+   * ② box-sizing حتى لا يُضاف أي حشو إلى الارتفاع.
+   * ③ أثناء لوحة المفاتيح يبقى متغيّر visualViewport هو المتحكّم (نفس المنطق).
+   * ④ الوصول إلى حافة الشاشة يبقى للطبقة الداكنة (.frame base) — شريط تنقّل
+   *    أندرويد يأخذ لونه من theme-color/المانيفست (كان #0059f8 الأزرق الساطع). */
   .frame {
     position: fixed;
     top: var(--app-viewport-top, 0px);
     bottom: auto;
+    box-sizing: border-box;
+    height: var(--app-viewport-height, 100vh);
     height: var(--app-viewport-height, 100dvh);
   }
 }
