@@ -86,3 +86,16 @@
   color: var(--dsw-alias-label-tertiary);
   user-select: none;
 }
+
+/* v1.60.0 — أندرويد: شريط التنقّل/الإيماءات النظامي لا يغطّي آخر سطر في الواجهة.
+ * المساحة الآمنة تُحسب مرة واحدة فقط (هنا) — لا تُضاف إلى .inputContainer ولا
+ * إلى .frame حتى لا تُحسب مرتين. */
+@media not all and (min-width: 768px) {
+  .inputContainer {
+    padding-bottom: 0;
+  }
+
+  .caveat {
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+}
