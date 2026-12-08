@@ -1,19 +1,41 @@
 /* Provider Center（极简版）：头部 + 一行一卡的服务商列表 + 默认模型行 + 添加/编辑弹窗 */
 
 .header {
+  /* الجولة 8 — رأس بطاقة بقاعدة متدرجة خفيفة وهوية بصرية */
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 10px;
+  padding: 14px 16px;
+  margin-top: 4px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent), transparent 55%),
+    var(--dsw-alias-bg-elevated);
+}
+
+.titleWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .title {
-  flex: 1 0 0;
+  flex: none;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
-  color: var(--dsw-alias-label-secondary);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-primary);
+}
+
+.subtitle {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 /* 服务商列表：细边框行卡；超过 4 个时整体可滚动 */
@@ -33,21 +55,46 @@
 }
 
 .item {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
-  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out);
+  border-radius: 13px;
+  background: var(--dsw-alias-bg-elevated);
+  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out), transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* شريط علامة على الحافة للنشط — تدرّج هوية أنيق */
+.item::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--dsw-alias-brand-primary), color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent));
+  opacity: 0;
+  transition: opacity 0.15s ease;
 }
 
 .item:hover {
   border-color: var(--dsw-alias-button-ghost-active-border);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(15, 17, 26, 0.06);
 }
 
 .itemActive {
   border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent), transparent 60%),
+    var(--dsw-alias-bg-elevated);
+}
+
+.itemActive::before {
+  opacity: 1;
 }
 
 .row {
@@ -732,4 +779,17 @@
 
 .imageModelStatusFail {
   color: var(--dsw-alias-status-danger, #ef4444);
+}
+
+/* الجولة 8 — حاشية الخصوصية: المفاتيح على هذا الجهاز فقط */
+.securityNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
 }
