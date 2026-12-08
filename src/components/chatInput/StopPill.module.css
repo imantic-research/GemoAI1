@@ -1,8 +1,11 @@
+/* v1.60.0 — حارة محجوزة للسان حالة Gemo الملتصق بأعلى صندوق الإرسال (40px):
+   بدونها كان زر التوقف العائم يسقط فوق اللسان في نفس الشريط ويتداخلان.
+   48px = 40px لسان Gemo + 8px فاصل — لا تقاطع، ولا فراغ زائد. */
 .wrapper {
   display: flex;
   justify-content: center;
   width: 100%;
-  padding-bottom: 8px;
+  padding-bottom: 48px;
   pointer-events: none;
 }
 

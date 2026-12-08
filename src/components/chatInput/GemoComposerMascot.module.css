@@ -1,114 +1,58 @@
-/* الجولة 10 — لسان التميمة بلا أي فراغ جانبي (شكوى «قرب ليش تباعد» — الدائرة
-   الحمراء كانت على فجوة inset-inline:10px): يلتصق بحافتي الصندوق تماماً فيبدوان
-   غطاءً له، والتميمة تطل من خلف حافته العلوية. سطر حالة روماني واحد مضغوط
-   (خط DM Sans الدقيق — لا تباعد شعار) + إيموجي حديثة نابضة بدل النقاط الثلاث. */
+/* الجولة 10/11 — لسان التميمة بلا أي فراغ جانبي (شكوى «قرب ليش تباعد» — الدائرة
+   الحمراء كانت على فجوة inset-inline:10px): يلتصق بحافتي صندوق الإرسال تماماً
+   (inset-inline: 0 على حاوية بعرض 100% بلا حشوة أفقية) ويتداخل 1px مع حده العلوي
+   فيبدوان قطعة واحدة، والتميمة تطل من خلف حافته العلوية.
+
+   الطبقات مقصودة (z-index): التميمة 0 → خلفية اللسان 1 → النص 2. التميمة ليست
+   فوق الخلفية بل تحتها، لذلك جسدها يُحجب بالحافة العليا ورأسها فقط يظهر فوقها.
+   لا overflow:hidden هنا — القصّ سيقصّ التميمة نفسها. */
 
 .tab {
-  /* ملصوق تماماً بالحافة العلوية لصندوق الإرسال (تداخل 1px يذيب خط الحد) وبعرضه
-     الكامل — بلا فجوة جانبية */
   position: absolute;
-  bottom: calc(100% - 1px);
-  inset-inline: 0;
+  bottom: calc(100% - 1px); /* تداخل 1px يذيب خط الحد المشترك */
+  inset-inline: 0; /* leftGap = 0px / rightGap = 0px — بلا أي إزاحة أفقية */
   z-index: 6;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  box-sizing: border-box;
   height: 40px;
+  border-radius: 22px 22px 0 0;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  /* خروج ناعم بالضبط 210ms (المدة في TSX = EXIT_MS) */
+  transition:
+    opacity 210ms cubic-bezier(0.32, 0.72, 0.24, 1),
+    transform 210ms cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+/* خلفية اللسان طبقة مستقلة حتى تجلس التميمة خلفها */
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
   border: 1px solid rgba(72, 78, 58, 0.16);
   border-bottom: none;
-  border-radius: 22px 22px 0 0;
+  border-radius: inherit;
   background: linear-gradient(180deg, #efecdb 0%, #e6e3cf 100%);
   box-shadow: 0 -2px 10px rgba(42, 46, 32, 0.08);
   pointer-events: none;
-  /* انتقال الاختفاء — يظهر ويرجع بنعومة، لا قصّ مفاجئ */
-  transition:
-    opacity 0.21s cubic-bezier(0.32, 0.72, 0.24, 1),
-    transform 0.21s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
 /* الليل: نفس اللسان الدافئ بنسخة معتمة تحافظ على طابع الملصق؛ وثيم Soft
    الدافئ يجلس داخل هذه العائلة نفسها بتوافق تام */
-:global(body[data-ds-dark-theme]) .tab {
+:global(body[data-ds-dark-theme]) .tab::before {
   border-color: rgba(222, 214, 180, 0.14);
   background: linear-gradient(180deg, #36332a 0%, #2c2a22 100%);
   box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.35);
 }
 
-/* حالة الخروج: fade + انزلال قصير ثم يُفكَّك المكوّن فعلياً (EXIT_MS في tsx) */
-.closing {
-  opacity: 0;
-  transform: translateY(10px);
+/* الظهور: pop-in + ارتفاع بسيط + opacity 0→1 + scale لطيف */
+.enter {
+  animation: mascot-pill-in 0.26s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
-/* التميمة تطل من خلف الحافة العلوية — الرأس فوق اللسان والجسد خلفه (Monty) */
-.mascot {
-  position: absolute;
-  bottom: 4px;
-  inset-inline-start: 14px;
-  height: 56px;
-  width: auto;
-  max-width: 66px;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 5px rgba(42, 46, 32, 0.22));
-}
-
-/* سطر الحالة: روماني واحد دقيق — حجم هادئ، تباعد طبيعي، سطر واحد لا يلتف */
-.label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-inline-start: 90px;
-  padding-bottom: 10px;
-  color: #46503a;
-  font-size: 13px;
-  line-height: 1;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-:global(body[data-ds-dark-theme]) .label {
-  color: #ddd7bd;
-}
-
-.name {
-  font-weight: 700;
-  font-size: 13.5px;
-  letter-spacing: 0.01em;
-}
-
-.rest {
-  font-weight: 500;
-  opacity: 0.92;
-}
-
-/* الإيموجي الحديثة بدل النقاط الثلاث — نبضة طفو ناعمة بطيئة تُشعرك أن Gemo
-   حيّ ويعمل، بلا وميض ولا إزعاج */
-.emoji {
-  font-size: 15px;
-  line-height: 1;
-  filter: drop-shadow(0 1px 4px rgba(42, 46, 32, 0.2));
-}
-
-.emojiLive {
-  animation: mascot-emoji 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-@keyframes mascot-emoji {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-
-  50% {
-    transform: translateY(-2px) scale(1.14);
-  }
-}
-
-.popIn {
-  animation: mascot-pop 0.26s cubic-bezier(0.32, 0.72, 0.24, 1) both;
-}
-
-@keyframes mascot-pop {
+@keyframes mascot-pill-in {
   from {
     opacity: 0;
     transform: translateY(8px) scale(0.96);
@@ -120,20 +64,203 @@
   }
 }
 
+/* الاختفاء: fade + انزلال للأسفل — ثم يُفكَّك المكوّن بعد اكتمالها */
+.closing {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+/* التميمة تطل من خلف الحافة العلوية — الرأس فوق اللسان والجسد خلفه.
+   الغلاف يحمل الطفو (transform)، والصورة تحمل التنفّس (scale) فلا يتعارضان. */
+.mascotWrap {
+  position: absolute;
+  bottom: 4px;
+  inset-inline-start: 12px;
+  z-index: 0;
+  height: 62px;
+  width: auto;
+  max-width: 70px;
+  animation: mascot-float 6.4s ease-in-out infinite;
+}
+
+.mascot {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 68px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(42, 46, 32, 0.22));
+  animation: mascot-breathe 4.8s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+/* حركة صغيرة عند تغيير الحالة (انحراف خفيف — ليست نطّة) */
+.mascotNudge {
+  animation: mascot-nudge 0.42s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+@keyframes mascot-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes mascot-breathe {
+  0%,
+  100% {
+    scale: 1;
+  }
+
+  50% {
+    scale: 1.035;
+  }
+}
+
+@keyframes mascot-nudge {
+  0% {
+    transform: rotate(0deg) translateY(0);
+  }
+
+  35% {
+    transform: rotate(-4deg) translateY(-2px);
+  }
+
+  70% {
+    transform: rotate(2deg) translateY(0);
+  }
+
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+}
+
+/* سطر الحالة: روماني واحد دقيق — خط مقطعي رفيع (Roman-inspired serif) للسان فقط،
+   بقية الواجهة تبقى DM Sans. حجم 13.2–13.5px، تباعد طبيعي، سطر واحد لا يلتف. */
+.labelWrap {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  margin-inline-start: 82px;
+}
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #46503a;
+  font-family:
+    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
+    'Noto Serif', serif;
+  font-size: 13.4px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  white-space: nowrap;
+  font-variant-ligatures: none;
+  font-feature-settings: 'kern';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:global(body[data-ds-dark-theme]) .label {
+  color: #ddd7bd;
+}
+
+/* crossfade: الجديد يظهر في مكانه، والقديم يذوب فوق نفس الموضع (بلا قفزة أبعاد) */
+.labelSwap {
+  animation: mascot-label-in 0.19s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.labelPrev {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  animation: mascot-label-out 0.17s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+@keyframes mascot-label-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mascot-label-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+.name {
+  font-weight: 600;
+  font-size: 13.5px;
+  letter-spacing: 0.005em;
+}
+
+.rest {
+  font-weight: 400;
+  opacity: 0.94;
+}
+
+/* الإيموجي الحديثة بدل النقاط الثلاث — نبضة طفو ناعمة بطيئة تُشعرك أن Gemo
+   حيّ ويعمل، بلا وميض ولا إزعاج */
+.emoji {
+  font-size: 15px;
+  line-height: 1;
+  filter: drop-shadow(0 1px 4px rgba(42, 46, 32, 0.2));
+  animation: mascot-emoji 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes mascot-emoji {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  50% {
+    transform: translateY(-2px) scale(1.12);
+  }
+}
+
+/* الهاتف: نفس البنية بقياسات أصغر قليلاً — النص يبقى 13px في المدى المطلوب */
 @media (max-width: 520px) {
   .tab {
     height: 36px;
   }
 
+  .mascotWrap {
+    inset-inline-start: 8px;
+    bottom: 3px;
+    height: 54px;
+    max-width: 62px;
+  }
+
   .mascot {
-    inset-inline-start: 10px;
-    height: 50px;
+    max-width: 58px;
+  }
+
+  .labelWrap {
+    margin-inline-start: 68px;
   }
 
   .label {
-    margin-inline-start: 68px;
-    padding-bottom: 8px;
-    font-size: 12.5px;
+    font-size: 13px;
+    gap: 5px;
   }
 
   .name {
@@ -145,19 +272,36 @@
   }
 }
 
+/* احترام تقليل الحركة — الحركة تُلغى ويظل كل شيء ثابتًا ومقروءًا */
 @media (prefers-reduced-motion: reduce) {
-  .popIn,
-  .emojiLive {
+  .enter,
+  .mascotWrap,
+  .mascot,
+  .mascotNudge,
+  .emoji,
+  .labelSwap,
+  .labelPrev {
     animation: none;
+  }
+
+  .tab {
+    transition-duration: 0.01ms;
   }
 }
 
-:global(body.motion-off) .popIn,
-:global(body.motion-off) .emojiLive {
-  animation: none;
-}
-
-:global(body.motion-reduced) .popIn,
-:global(body.motion-reduced) .emojiLive {
+:global(body.motion-off) .enter,
+:global(body.motion-off) .mascotWrap,
+:global(body.motion-off) .mascot,
+:global(body.motion-off) .mascotNudge,
+:global(body.motion-off) .emoji,
+:global(body.motion-off) .labelSwap,
+:global(body.motion-off) .labelPrev,
+:global(body.motion-reduced) .enter,
+:global(body.motion-reduced) .mascotWrap,
+:global(body.motion-reduced) .mascot,
+:global(body.motion-reduced) .mascotNudge,
+:global(body.motion-reduced) .emoji,
+:global(body.motion-reduced) .labelSwap,
+:global(body.motion-reduced) .labelPrev {
   animation: none;
 }
