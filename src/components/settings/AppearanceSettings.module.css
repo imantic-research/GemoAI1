@@ -61,6 +61,8 @@
 }
 
 .seg {
+  white-space: nowrap;
+  flex-shrink: 0;
   flex: 1;
   min-height: 30px;
   padding: 0 10px;
