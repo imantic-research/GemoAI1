@@ -1841,6 +1841,15 @@ const remoteExecutionTool = async (
     },
   })
   const remote = createRemoteExecutor(readRemoteSandboxConfig())
+  const { createCloudExecutor } = await import('./execution/cloudExecutor.js')
+  const { cloudWorkspaceStatus, refreshCloudWorkspaceStatus } = await import('./cloudWorkspace.js')
+  const cloudWorkspaceId = context.workspaceSessionId ?? 'default'
+  const cloud = createCloudExecutor(cloudWorkspaceId)
+  if (!cloud.isConfigured() && cloudWorkspaceStatus() === 'unknown') {
+    // First turn after sign-in: resolve the probe once so the executor choice
+    // is honest instead of defaulting to "not configured".
+    await refreshCloudWorkspaceStatus().catch(() => undefined)
+  }
   const request = buildExecutionRequest(kind, input, context.signal)
   const { createProcessBackendExecutor, isProcessBackendConfigured } = await import('../localBackend/processClient.js')
   const processBackend = createProcessBackendExecutor({
@@ -1853,7 +1862,9 @@ const remoteExecutionTool = async (
   const processBackendActive = isProcessBackendConfigured() && processBackend.describe().capabilities.includes(kind as 'terminal')
   const chosen = processBackendActive
     ? { executor: processBackend, reason: 'local process backend (real execution on the user machine)' }
-    : chooseExecutor(local, remote, request)
+    : cloud.isConfigured()
+      ? { executor: cloud, reason: 'Gemo Cloud workspace (Archil disk) — real Linux execution, files persist across calls' }
+      : chooseExecutor(local, remote, request)
   const choice = chosen
   const commandDigest = `${kind}:${request.command.slice(0, 120)}`
   const idempotencyKey = `exec:${context.workspaceSessionId ?? 'unscoped'}:${commandDigest}`
@@ -1874,7 +1885,9 @@ const remoteExecutionTool = async (
   const job = createJob({
     sessionId: context.workspaceSessionId ?? 'unscoped',
     taskId: `exec_${kind}`,
-    workspaceId: readRemoteSandboxConfig()?.workspaceId ?? 'local-browser',
+    workspaceId: cloud.isConfigured()
+      ? `gemo-cloud:${cloudWorkspaceId}`
+      : readRemoteSandboxConfig()?.workspaceId ?? 'local-browser',
     permissionMode: getPermissionMode(),
     providerSnapshot: {
       providerId: context.provider?.id ?? '',

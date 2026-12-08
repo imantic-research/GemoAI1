@@ -187,7 +187,7 @@ const GEMO_DESIGN_STANDARDS_EN = [
 
 export const getSystemPrompt = (
   persona?: AgentPersona,
-  opts?: { developmentLoop?: boolean; lean?: boolean; responseShape?: ResponseShape; slides?: boolean }
+  opts?: { developmentLoop?: boolean; lean?: boolean; responseShape?: ResponseShape; slides?: boolean; cloudWorkspace?: boolean }
 ) => {
   if (opts?.lean === true && !persona) {
     const leanSections: string[] = [GEMO_CORE_LEAN_EN, RESPONSE_POLICY_LEAN_EN]
@@ -218,6 +218,9 @@ export const getSystemPrompt = (
   if (opts?.developmentLoop === true) {
     sections.push(GEMO_DEV_LOOP_EN)
   }
+  if (opts?.cloudWorkspace === true) {
+    sections.push(GEMO_CLOUD_WORKSPACE_EN)
+  }
   const custom = getCustomInstructionsPrompt()
   if (custom) {
     sections.push(custom)
@@ -228,6 +231,18 @@ export const getSystemPrompt = (
   }
   return sections.join('\n\n')
 }
+
+const GEMO_CLOUD_WORKSPACE_EN = [
+  'CLOUD WORKSPACE (available this turn — verified, not simulated):',
+  'You have a REAL Linux cloud workspace on the deployment\'s Archil disk, scoped to this chat session. The remote tools (remote_terminal, remote_python, remote_node, git_command) execute there:',
+  '- Runtimes: bash, CPython 3.10 with pip, Node.js 24 with npm, git 2.34. Package installs work; installed packages persist in the workspace.',
+  '- Files persist across tool calls, messages and days, per chat session, in the session\'s own directory. Write code there with the file tools or shell heredocs; run it with remote_python / remote_node / remote_terminal.',
+  '- Each command runs in a fresh isolated microVM with the workspace mounted (max 5 minutes per command). There is no interactive session state between commands beyond the files on disk — write scripts to files when a task needs multiple steps.',
+  '- The user also has an interactive Terminal panel connected to the persistent sandbox of this deployment; processes the user starts there are theirs.',
+  '- Deleting this chat deletes its whole cloud workspace automatically — do not warn the user about cleanup.',
+  '- Prefer these tools over browser-only execution whenever the task needs a real runtime, real packages, real file semantics or reproducible execution results (data processing, real tests, compiling, scraping with real HTTP, running generated apps).',
+  '- Still report honestly what ran: quote exit codes and errors verbatim; never claim a result the tool output does not show.',
+].join('\n')
 
 const CHAT_SKILL_PROMPT_BUDGET = 6_000
 
@@ -462,6 +477,7 @@ type RequestInjections = {
   disableReasoning?: boolean
   toolsReserveTokens?: number
   developmentLoop?: boolean
+  cloudWorkspace?: boolean
   trailReserveTokens?: number
   contextWindowScale?: number
   capabilityNote?: string
@@ -635,6 +651,7 @@ export const buildOpenAIRequest = async (
     lean,
     responseShape,
     slides: SLIDE_INTENT_RE.test(question.content),
+    cloudWorkspace: injections.cloudWorkspace === true && !lean,
   })
   const contextReserve =
     [

@@ -90,6 +90,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "2.1.1",
     "cn": "^0.5.2",
+    "disk": "^1.19.1",
     "fflate": "0.8.3",
     "firebase": "^11.10.0",
     "idb": "8.0.3",

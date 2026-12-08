@@ -58,6 +58,13 @@ import { resolveIntegrationStates } from './state';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
 import {
+  handleExecExecution,
+  handleExecFileOp,
+  handleExecStatus,
+  handleSessionsPurge,
+  handleTerminalUpgrade,
+} from './archilRoutes';
+import {
   REQUEST_ID_HEADER,
   WORKER_NAME,
   apiSecurityHeaders,
@@ -78,6 +85,11 @@ export interface Env {
   CF_ACCOUNT_ID?: string;
   BROWSER_RUN_API_TOKEN?: string;
   ADMIN_TOKEN?: string;
+  /** Archil cloud execution (serverless exec on the account's disk + sandbox). */
+  ARCHIL_API_KEY?: string;
+  ARCHIL_DISK_ID?: string;
+  ARCHIL_SANDBOX_ID?: string;
+  ARCHIL_REGION?: string;
   /** Comma-separated extra origins allowed to call /v1 (unset = same-origin). */
   ALLOWED_ORIGINS?: string;
   /** Burst cap per identity per 60s (default 30). */
@@ -1125,6 +1137,27 @@ const handleRequest = async (
         return await handleProviderTest(request);
       }
 
+      // ---- Archil cloud execution (serverless exec + workspace objects) ----
+      if (path === '/v1/exec/status' && request.method === 'GET') {
+        return await handleExecStatus(request, env);
+      }
+      if (path === '/v1/exec/executions' && request.method === 'POST') {
+        return await handleExecExecution(request, env);
+      }
+      if (path.startsWith('/v1/exec/files/') && request.method === 'POST') {
+        return await handleExecFileOp(request, env, path.slice('/v1/exec/files/'.length));
+      }
+
+      // ---- Interactive cloud terminal (WebSocket bridge to the sandbox) ----
+      if (path === '/v1/terminal/ws' && request.method === 'GET') {
+        return await handleTerminalUpgrade(request, env, ctx);
+      }
+
+      // ---- Smart session cleanup: delete chat -> delete its cloud workspace ----
+      if (path === '/v1/sessions/purge' && request.method === 'POST') {
+        return await handleSessionsPurge(request, env);
+      }
+
       if (path === '/v1/admin/flags') {
         if (!adminTokenMatches(url.searchParams.get('token') ?? request.headers.get('x-admin-token'), env.ADMIN_TOKEN)) {
           return errorPayload('admin token required', 'forbidden', 403);
@@ -1330,6 +1363,12 @@ export default {
       shellUrl.search = '';
       const shell = await env.ASSETS.fetch(new Request(shellUrl.toString(), request));
       return shell.status === 404 ? asset : shell;
+    }
+    // A 101 Switching Protocols response cannot be re-wrapped: the binding to
+    // the upgraded socket lives on the Response object itself, so pass it
+    // through without touching headers or body.
+    if (response.status === 101) {
+      return response;
     }
     return finalizeResponse(response, origin, requestId, startedAt, path, request.method);
   },

@@ -549,6 +549,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           agentEffort: ctx.agentEffort,
           disableReasoning: ctx.sendReasoningOff,
           developmentLoop: ctx.isAgentSession && ctx.toolsEnabled,
+          cloudWorkspace: ctx.remoteSandboxReady === true,
           projectContext: ctx.isAgentSession
             ? (() => {
                 const context = getProjectContext(ctx.sessionId)
@@ -633,7 +634,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               })
               try {
                 const { planContextBudget } = await import('../../../agent/contextBudget.js')
-                const systemPrompt = getSystemPrompt(ctx.persona, { developmentLoop: ctx.isAgentSession && ctx.toolsEnabled })
+                const systemPrompt = getSystemPrompt(ctx.persona, {
+                  developmentLoop: ctx.isAgentSession && ctx.toolsEnabled,
+                  cloudWorkspace: ctx.remoteSandboxReady === true,
+                })
                 const plan = planContextBudget(
                   [
                     { kind: 'system_instructions', content: systemPrompt, protectRank: 0 },
