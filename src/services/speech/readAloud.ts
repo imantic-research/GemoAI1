@@ -4,7 +4,7 @@ import { ApiError } from '../api/client.js'
 import { classifyApiError } from '../api/errors.js'
 import { synthesize, TTS_SAMPLE_RATE } from '../api/speech.js'
 import { useSettings } from '../settings.js'
-import { isBrowserTtsAvailable, speakWithBrowserVoice, splitForSpeaking } from './browserSpeech.js'
+import { isBrowserTtsAvailable, detectSpeechLang, speakWithBrowserVoice, splitForSpeaking } from './browserSpeech.js'
 
 export type ReadAloudStatus = 'idle' | 'loading' | 'playing'
 
@@ -157,8 +157,9 @@ export const toggleReadAloud = (
         (error instanceof ApiError && (error.status === 404 || error.status === 405)) ||
         (error instanceof ApiError && error.kind === 'protocol')
       if (noEndpoint && isBrowserTtsAvailable()) {
-        const locale = useSettings.getState().locale
-        const speech = speakWithBrowserVoice(text, locale, (completed) => {
+        // الجولة 10 — القراءة المتصفحية تتبع لغة النص نفسه لا لغة الواجهة:
+        // رد عربي يُقرأ بصوت عربي حتى لو كانت واجهة التطبيق إنجليزية.
+        const speech = speakWithBrowserVoice(text, detectSpeechLang(text), (completed) => {
           void completed
           finish(controller)
         })

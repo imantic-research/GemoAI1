@@ -6,6 +6,7 @@ import {
   BookOpen,
   Brain,
   Database,
+  AudioLines,
   Hand,
   Moon,
   Palette,
@@ -30,12 +31,15 @@ import { regionCodes, getRegionName, provinces } from '../../services/location.j
 import {
   isChineseBrowser,
   setAutoSave,
+  setAutoReadAloud,
   setBrowserNotifications,
   setLocale,
   setLocation,
   setSoundEnabled,
   setTtsVoice,
+  setVoiceInputLang,
   useSettings,
+  type VoiceInputLang,
 } from '../../services/settings.js'
 import { usePageNav } from '../../services/nav.js'
 import { setEngineSetting, useEngineSettings } from '../../services/agent/engineSettings.js'
@@ -164,6 +168,8 @@ const SettingsContent = () => {
                 <EvolutionRow />
                 <ApprovalPolicySetting />
                 <LocaleSetting />
+                <VoiceInputLangSetting />
+                <AutoReadAloudRow />
                 <TtsVoiceSetting />
                 <LocationSetting />
               </>
@@ -567,6 +573,49 @@ const LocaleSetting = () => {
           onChange={setLocale}
         />
       }
+    />
+  )
+}
+
+/** الجولة 10 — توحيد نظام الصوت في General (أمر «وحد نضام صوت»): لغة الإدخال
+    الصوتي تجاور القراءة التلقائية وصوت Read-aloud — ثلاثة صفوف متسلسلة تحكي
+    نظاماً واحداً: ما يقوله المستخدم ← ما يقرؤه Gemo ← بالصوت الذي اختاره */
+const VoiceInputLangSetting = () => {
+  const t = useTranslate()
+  const voiceInputLang = useSettings((state) => state.voiceInputLang)
+  return (
+    <SettingCell
+      label={t('settingsVoiceInputLang')}
+      description={t('settingsVoiceInputLangDesc')}
+      status={null}
+      action={
+        <Select
+          ariaLabel={t('settingsVoiceInputLang')}
+          value={voiceInputLang}
+          options={[
+            { value: 'auto', label: t('settingsVoiceLangAuto') },
+            { value: 'ar', label: t('settingsVoiceLangAr'), lang: 'ar' },
+            { value: 'en', label: t('settingsVoiceLangEn'), lang: 'en' },
+          ]}
+          onChange={(value) => setVoiceInputLang(value as VoiceInputLang)}
+        />
+      }
+    />
+  )
+}
+
+/** القراءة التلقائية للردود — كانت تعمل في المحرك بلا أي مفتاح ظاهر؛ الآن صف
+    حقيقي بجانب صوت Read-aloud نفسه (لا زر مخفي ولا وهمي) */
+const AutoReadAloudRow = () => {
+  const t = useTranslate()
+  const autoReadAloud = useSettings((state) => state.autoReadAloud)
+  return (
+    <SettingRow
+      Icon={AudioLines}
+      label={t('settingsAutoReadAloud')}
+      description={t('settingsAutoReadAloudDesc')}
+      checked={autoReadAloud}
+      onChange={setAutoReadAloud}
     />
   )
 }

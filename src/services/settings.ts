@@ -12,6 +12,11 @@ export type Density = 'comfortable' | 'compact'
 export type BackgroundStyle = 'solid' | 'gradient' | 'glow'
 export type AccentColor = 'blue' | 'purple' | 'green' | 'red'
 
+/** الجولة 10 — لغة الإدخال الصوتي (أمر «ضيف ميزه تبع voice input يكون عربي او
+    انجليزي يعني لغات»): auto يتبع لغة النظام/الواجهة كما كانت، أو تثبيت صريح
+    بوسم BCP-47 (ar-SA للعربية، en-US للإنجليزية — وثيقة MDN للـ lang) */
+export type VoiceInputLang = 'auto' | 'ar' | 'en'
+
 export type FontFamilyChoice =
   | 'system'
   | 'sans'
@@ -50,6 +55,7 @@ type Settings = {
   location: UserLocation | null
   ttsVoice: TtsVoice
   autoReadAloud: boolean
+  voiceInputLang: VoiceInputLang
   thinking: boolean
   botCharacter: 'clover' | 'pill' | 'cloud' | 'star'
   siderCollapsed: boolean
@@ -84,6 +90,7 @@ const KEYS = {
   themePreference: 'chat-demo:theme-preference',
   ttsVoice: 'chat-demo:tts-voice',
   autoReadAloud: 'chat-demo:auto-read-aloud',
+  voiceInputLang: 'chat-demo:voice-input-lang',
   thinking: 'chat-demo:thinking',
   botCharacter: 'chat-demo:bot-character',
   siderCollapsed: 'chat-demo:sider-collapsed',
@@ -168,6 +175,11 @@ const initialTtsVoice = (): TtsVoice => {
   return saved && VOICE_VALUES.includes(saved) ? saved : 'stella'
 }
 
+const initialVoiceInputLang = (): VoiceInputLang => {
+  const saved = read(KEYS.voiceInputLang)
+  return saved === 'ar' || saved === 'en' ? saved : 'auto'
+}
+
 const initialMotion = (): MotionSpeed => {
   const saved = read(KEYS.motion)
   const migrated: MotionSpeed = saved === 'off' ? 'off' : 'on'
@@ -223,6 +235,7 @@ export const useSettings = create<Settings>(() => ({
   themePreference: initialThemePreference(),
   ttsVoice: initialTtsVoice(),
   autoReadAloud: read(KEYS.autoReadAloud) === 'true',
+  voiceInputLang: initialVoiceInputLang(),
   thinking: read(KEYS.thinking) === 'true',
   botCharacter: (
     ['clover', 'pill', 'cloud', 'star'] as const
@@ -284,6 +297,11 @@ export const setTtsVoice = (ttsVoice: TtsVoice) => {
 export const setAutoReadAloud = (autoReadAloud: boolean) => {
   write(KEYS.autoReadAloud, String(autoReadAloud))
   useSettings.setState({ autoReadAloud })
+}
+
+export const setVoiceInputLang = (voiceInputLang: VoiceInputLang) => {
+  write(KEYS.voiceInputLang, voiceInputLang)
+  useSettings.setState({ voiceInputLang })
 }
 
 export const setApiKey = (apiKey: string | null) => {
