@@ -20,6 +20,7 @@ import {
   type ComposerTool,
   type ComposerToolId,
 } from './Mentions.js'
+import { GemoComposerMascot } from './GemoComposerMascot.js'
 import { chipColorOf, parseTextChips, type TextChipSegment } from '../../utils/textChips.js'
 import {
   addDraftFiles,
@@ -392,6 +393,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         />
       ) : null}
       {!voiceActive ? (
+      <>
+      {/* الجولة 8 — تميمة Gemo المتحركة فوق صندوق الإرسال أثناء عمل الوكيل */}
+      <GemoComposerMascot active={Boolean(streaming && sessionId)} />
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
@@ -496,6 +500,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             : [...renderChipSegments(text, 'm'), '\n']}
         </div>
       </div>
+      </>
       ) : null}
       {}
       {palettePhase !== 'closed' && lastPalettePos.current ? (

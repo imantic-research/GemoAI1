@@ -1,0 +1,42 @@
+/* الجولة 8 — منصة التميمة فوق صندوق الإرسال: شارة صغيرة تنبثق أثناء العمل */
+
+.stage {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 44px;
+  margin-bottom: -6px;
+  pointer-events: none;
+}
+
+.mascot {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(15, 17, 26, 0.18));
+}
+
+.popIn {
+  animation: mascot-pop 0.28s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+@keyframes mascot-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popIn {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .popIn {
+  animation: none;
+}
