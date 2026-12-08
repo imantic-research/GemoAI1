@@ -11,7 +11,10 @@ import {
   type MemoryCategory,
   type MemoryEntry,
 } from '../../services/memory/store.js'
+import { useMemoryActivity } from '../../services/memory/extract.js'
+import { setEngineSetting, useEngineSettings } from '../../services/agent/engineSettings.js'
 import { Button } from '../base/Button.js'
+import { Switch } from '../base/Switch.js'
 import { IconBrain } from '../base/icons.js'
 import { showToast } from '../base/toastState.js'
 import {
@@ -118,6 +121,78 @@ const MemoryContent = ({ content }: { content: string }) => (
   </div>
 )
 
+/**
+ * الجولة 8 — المفتاح الرئيسي للذاكرة (كان مخفياً في المحرك بلا واجهة — شكوى
+ * «الأزرار اللي أنت مخبيهم»): تشغيل/إيقاف الاستخراج التلقائي + شرح ما يفعله.
+ */
+const MemoryMasterSwitch = () => {
+  const t = useTranslate()
+  const memoryEnabled = useEngineSettings((state) => state.memoryEnabled)
+  return (
+    <div className={styles.masterSwitch}>
+      <div className={styles.masterText}>
+        <div className={styles.masterTitle}>{t('memoryMasterSwitch')}</div>
+        <div className={styles.masterHint}>{t('memoryMasterSwitchHint')}</div>
+      </div>
+      <Switch
+        checked={memoryEnabled}
+        label={t('memoryMasterSwitch')}
+        onChange={(value) => setEngineSetting('memoryEnabled', value)}
+      />
+    </div>
+  )
+}
+
+/**
+ * الجولة 8 — سجل ما يفعله وكيل الذاكرة حرفياً (بدل التشغيل الصامت/الحالة
+ * الخافتة المجهولة): كل تشغيل استخراج يظهر — قيد المراجعة الآن، ماذا قرأ،
+ * كم مرشحاً، وما حُفظ فعلاً بمحتواه.
+ */
+const MemoryActivityLog = () => {
+  const t = useTranslate()
+  const activity = useMemoryActivity((state) => state.entries)
+  if (activity.length === 0) {
+    return null
+  }
+  return (
+    <div className={styles.activityBlock}>
+      <div className={styles.activityTitle}>{t('memoryActivityTitle')}</div>
+      <ul className={styles.activityList}>
+        {activity.slice(0, 6).map((entry) => (
+          <li key={entry.id} className={clsx(styles.activityRow, entry.status === 'running' && styles.activityRunning)}>
+            <span className={clsx(styles.activityDot, entry.status === 'running' && styles.activityDotLive)} aria-hidden />
+            <div className={styles.activityBody}>
+              <div className={styles.activityHead}>
+                {entry.status === 'running' ? (
+                  <span className={styles.activityState}>
+                    {t('memoryActivityRunning')}
+                    <span className={styles.activityDots} aria-hidden>···</span>
+                  </span>
+                ) : entry.status === 'error' ? (
+                  <span className={clsx(styles.activityState, styles.activityStateError)}>{t('memoryActivityError')}</span>
+                ) : (
+                  <span className={styles.activityState}>{t('memoryActivityDone', { saved: entry.saved, candidates: entry.candidates })}</span>
+                )}
+                <span className={styles.activityTime}>
+                  {new Date(entry.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+              <div className={styles.activityPreview}>{entry.preview}</div>
+              {entry.savedContents.length > 0 ? (
+                <ul className={styles.activitySaved}>
+                  {entry.savedContents.map((content, index) => (
+                    <li key={index} className={styles.activitySavedItem}>+ {content}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 export const MemoryStudio = () => {
   const t = useTranslate()
   const entries = useMemoryBank((state) => state.entries)
@@ -189,11 +264,17 @@ export const MemoryStudio = () => {
       </header>
 
       {}
+      <MemoryMasterSwitch />
+
+      {}
       <div className={styles.statsBar}>
         <span className={styles.statPill}>
           {t('memoryStatsLine', { pinned: stats.pinned, active: stats.active })}
         </span>
       </div>
+
+      {}
+      <MemoryActivityLog />
 
       {}
       <div className={styles.addRow}>

@@ -63,6 +63,77 @@ export const parseFactsJson = (raw: string): RawFact[] => {
   return []
 }
 
+
+/**
+ * الجولة 8 — سجل نشاط الاستخراج الحي (طلب المستخدم: «توريني شنو بالضبط الآج ماخذ»):
+ * كل تشغيل استخراج يُسجل هنا (قيد التشغيل/النتيجة/المحفوظ فعلاً) ليظهر في MemoryStudio
+ * بدل التشغيل الصامت. آخر 14 تشغيلاً، محفوظة في localStorage.
+ */
+import { create } from 'zustand'
+
+export type MemoryActivityStatus = 'running' | 'done' | 'error'
+
+export type MemoryActivityEntry = {
+  id: string
+  at: number
+  status: MemoryActivityStatus
+  preview: string
+  candidates: number
+  saved: number
+  savedContents: string[]
+}
+
+const ACTIVITY_KEY = 'gemo.memory.activity.v1'
+const ACTIVITY_LIMIT = 14
+
+const readActivity = (): MemoryActivityEntry[] => {
+  try {
+    const raw = localStorage.getItem(ACTIVITY_KEY)
+    const parsed = raw ? (JSON.parse(raw) as MemoryActivityEntry[]) : []
+    return Array.isArray(parsed) ? parsed.slice(0, ACTIVITY_LIMIT) : []
+  } catch {
+    return []
+  }
+}
+
+const persistActivity = (entries: MemoryActivityEntry[]) => {
+  try {
+    localStorage.setItem(ACTIVITY_KEY, JSON.stringify(entries.slice(0, ACTIVITY_LIMIT)))
+  } catch {
+  }
+}
+
+export const useMemoryActivity = create<{ entries: MemoryActivityEntry[] }>(() => ({
+  entries: readActivity(),
+}))
+
+const setActivity = (entries: MemoryActivityEntry[]) => {
+  useMemoryActivity.setState({ entries })
+  persistActivity(entries)
+}
+
+const startActivity = (preview: string): string => {
+  const entry: MemoryActivityEntry = {
+    id: `ma_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+    at: Date.now(),
+    status: 'running',
+    preview,
+    candidates: 0,
+    saved: 0,
+    savedContents: [],
+  }
+  setActivity([entry, ...useMemoryActivity.getState().entries].slice(0, ACTIVITY_LIMIT))
+  return entry.id
+}
+
+const finishActivity = (id: string, patch: Partial<MemoryActivityEntry>) => {
+  setActivity(
+    useMemoryActivity.getState().entries.map((entry) =>
+      entry.id === id ? { ...entry, ...patch, status: (patch.status ?? 'done') as MemoryActivityStatus } : entry
+    )
+  )
+}
+
 export const extractAndStoreMemories = async (
   context: ProviderContext,
   model: string,
@@ -74,6 +145,7 @@ export const extractAndStoreMemories = async (
   if (!user || !model) {
     return 0
   }
+  const activityId = startActivity(userText.trim().slice(0, 160))
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 25_000)
   try {
@@ -95,6 +167,7 @@ export const extractAndStoreMemories = async (
     )
     const facts = parseFactsJson(raw)
     let stored = 0
+    const savedContents: string[] = []
     for (const fact of facts.slice(0, 3)) {
       const content = typeof fact.content === 'string' ? fact.content.trim() : ''
       const category =
@@ -107,10 +180,13 @@ export const extractAndStoreMemories = async (
       const result = addMemory(content, category, { source: 'auto', baseScore: 0.75 })
       if (result === 'added' || result === 'merged' || result === 'duplicate-refreshed') {
         stored += 1
+        savedContents.push(content)
       }
     }
+    finishActivity(activityId, { status: 'done', candidates: facts.length, saved: stored, savedContents })
     return stored
   } catch {
+    finishActivity(activityId, { status: 'error', candidates: 0, saved: 0 })
     return 0
   } finally {
     clearTimeout(timer)
