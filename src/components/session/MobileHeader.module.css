@@ -17,3 +17,13 @@
   font: var(--dsw-font-s-strong-14);
   color: var(--dsw-alias-label-primary);
 }
+
+/* الجولة 10 — شريحة منتقي النموذج في رأس الهاتف: مساندة على الترحيب (بعد
+   فراغ مرن)، مضغوطة على الجلسة (العنوان يلتف قبله)، والزر نفسه قصير الأحرف */
+.spacer {
+  flex: 1;
+}
+
+.header > [class*='trigger'] {
+  margin-inline-start: 2px;
+}

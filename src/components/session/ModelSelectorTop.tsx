@@ -52,50 +52,58 @@ export const ModelSelectorTop = () => {
   const [highlight, setHighlight] = useState(0)
   const [effortHighlight, setEffortHighlight] = useState(0)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
+  // الجولة 10 — إصلاح «الشريحة المقصوصة»: عند تفعيل DeepThink والقائمة مفتوحة
+  // ينمو المحتوى (~85px شرائح قوة التفكير) لكن القياس القديم يبقى → الشريحة
+  // تحت طيّ التمرير. الحسابات الصافية رُفعت فوق الخطافات وmeasureKey يجبر
+  // إعادة القياس كلما تغيّر المحتوى الفعلي للقائمة.
+  const isCloud = active ? active.id === GEMO_CLOUD_PROVIDER_ID : false
+  const models = active
+    ? isCloud
+      ? [
+          {
+            id: 'super-gemo',
+            name: t('modelGemoMaxName'),
+            tag: t('modelGemoMaxTag'),
+            desc: t('modelGemoMaxDesc'),
+          },
+          {
+            id: 'gemo-free',
+            name: t('modelGemoFlashName'),
+            tag: t('modelGemoFlashTag'),
+            desc: t('modelGemoFlashDesc'),
+          },
+          {
+            id: 'gemo-lite',
+            name: t('modelGemoLiteName'),
+            tag: t('modelGemoLiteTag'),
+            desc: t('modelGemoLiteDesc'),
+          },
+        ]
+      : active.models
+          .filter((model) => model.ready !== false)
+          .slice(0, 8)
+          .map((model) => ({ id: model.id, name: model.name, tag: '', desc: '' }))
+    : []
+  const currentId = getActiveModelId()
+  const currentModelMeta = active ? (getActiveModelInfo(currentId) ?? undefined) : undefined
+  const thinkingSupported = active ? supportsThinking(active, currentModelMeta) : false
+  const supportedEfforts =
+    active && currentModelMeta ? getSupportedEfforts(active.id, currentModelMeta) : []
+  const measureKey = `${thinking}:${open}:${thinkingSupported}:${supportedEfforts.length}:${active?.id ?? ''}:${currentId}`
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
     anchor: anchorRef,
     side: 'bottom' as Side,
     align: 'start' as Align,
     offset: 6,
-    maxHeight: 440,
+    maxHeight: 460,
+    measureKey,
   })
   useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
   if (!active) return null
 
-  const isCloud = active.id === GEMO_CLOUD_PROVIDER_ID
-  const models = isCloud
-    ? [
-        {
-          id: 'super-gemo',
-          name: t('modelGemoMaxName'),
-          tag: t('modelGemoMaxTag'),
-          desc: t('modelGemoMaxDesc'),
-        },
-        {
-          id: 'gemo-free',
-          name: t('modelGemoFlashName'),
-          tag: t('modelGemoFlashTag'),
-          desc: t('modelGemoFlashDesc'),
-        },
-        {
-          id: 'gemo-lite',
-          name: t('modelGemoLiteName'),
-          tag: t('modelGemoLiteTag'),
-          desc: t('modelGemoLiteDesc'),
-        },
-      ]
-    : active.models
-        .filter((model) => model.ready !== false)
-        .slice(0, 8)
-        .map((model) => ({ id: model.id, name: model.name, tag: '', desc: '' }))
-  const currentId = getActiveModelId()
   const displayId =
     currentId === 'gemo-max' ? 'super-gemo' : currentId === 'gemo-flash' ? 'gemo-free' : currentId
   const current = models.find((model) => model.id === displayId)
-
-  const currentModelMeta = getActiveModelInfo(currentId) ?? undefined
-  const thinkingSupported = supportsThinking(active, currentModelMeta)
-  const supportedEfforts = active && currentModelMeta ? getSupportedEfforts(active.id, currentModelMeta) : []
   const currentEffort = effortMap[`${active.id}::${currentId}`]
   const activeLevel =
     currentEffort !== undefined && supportedEfforts.includes(currentEffort) ? currentEffort : undefined
