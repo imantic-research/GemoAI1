@@ -34,14 +34,17 @@ const OPTIONS: ThemeOption[] = [
     value: 'soft',
     labelKey: 'avatarMenuSettingsDialogThemeSelectSoftOption',
     Icon: Coffee,
-    palette: { bg: '#1a1917', bar: '#4d4b44', barSoft: '#3a3932', toggle: '#e6e3dc', knob: '#1a1917' },
+    /* الجولة 9: لوحة Soft أدفأ وأفتح من Dark بدرجة واضحة — القياس البصري أثبت
+       أن 151517 مقابل 1a1917 متجاورتان تذوب الحدود بينهما */
+    palette: { bg: '#242019', bar: '#6a6154', barSoft: '#4a443a', toggle: '#efe7d8', knob: '#242019' },
   },
   {
     value: 'system',
     labelKey: 'avatarMenuSettingsDialogThemeSelectSystemOption',
     Icon: Monitor,
+    /* الجولة 9: تقسيم عمودي حاد 50/50 بدل القطرية المتشعبة التي بدت كخلل بصري */
     palette: {
-      bg: 'linear-gradient(105deg, #f4f5f7 50%, #151517 50%)',
+      bg: 'linear-gradient(90deg, #f4f5f7 50%, #151517 50%)',
       bar: '#9a9ba3',
       barSoft: '#c4c6cc',
       toggle: '#3d3e45',

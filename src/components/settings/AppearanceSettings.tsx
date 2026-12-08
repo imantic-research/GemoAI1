@@ -1,12 +1,10 @@
 import clsx from 'clsx'
-import { Palette, Sparkles, Type, Scaling, Image as ImageIcon } from 'lucide-react'
+import { Palette, Sparkles, Scaling, Image as ImageIcon } from 'lucide-react'
 import { Switch } from '../base/Switch.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   setAccent,
   setDensity,
-  setFontSize,
-  setLineHeight,
   setMotion,
   setBackgroundStyle,
   useSettings,
@@ -16,12 +14,6 @@ import {
 } from '../../services/settings.js'
 import settingsStyles from './Settings.module.css'
 import styles from './AppearanceSettings.module.css'
-
-const FONT_SIZE_STOPS = [
-  { value: 14, labelKey: 'fontSizeSmall' as const },
-  { value: 16, labelKey: 'fontSizeMedium' as const },
-  { value: 18, labelKey: 'fontSizeLarge' as const },
-]
 
 const ACCENT_SWATCHES: { value: AccentColor; color: string; labelKey: 'accentBlue' | 'accentPurple' | 'accentGreen' | 'accentRed' }[] = [
   { value: 'blue', color: '#3964fe', labelKey: 'accentBlue' },
@@ -36,11 +28,13 @@ const BACKGROUND_OPTIONS: { value: BackgroundStyle; labelKey: 'backgroundSolid' 
   { value: 'glow', labelKey: 'backgroundGlow' },
 ]
 
+// الجولة 9 — إعادة ترتيب صفحة المظهر (طلب «زيلها Typography ونظّم الصفحة»):
+// حُذف قسم Typography بالكامل (الخط وحيد منذ الجولة 7 والمقاس يتكيف تلقائياً)
+// والصفحة أربعة أقسام نظيفة: الحركة → الكثافة → الخلفية → لون العلامة.
 export const AppearanceSettings = () => {
   return (
     <>
       <Motion />
-      <Typography />
       <Density />
       <Background />
       <AccentColor />
@@ -94,65 +88,6 @@ const Motion = () => {
         </span>
       }
     />
-  )
-}
-
-// الجولة 7 — ميزة اختيار الخط حُذفت (قرار المستخدم: خط النظام الوحيد DM Sans).
-// يبقى هنا التحكم بالمقاس وتباعد الأسطر فقط.
-const Typography = () => {
-  const t = useTranslate()
-  const fontSize = useSettings((state) => state.fontSize)
-  const lineHeight = useSettings((state) => state.lineHeight)
-
-  return (
-    <div className={clsx(settingsStyles.cell, styles.section)}>
-      <div className={styles.sectionHead}>
-        <span className={styles.sectionIcon}>
-          <Type size={16} strokeWidth={1.8} />
-        </span>
-        <div className={styles.sectionText}>
-          <div className={settingsStyles.label}>{t('typographyStudioTitle')}</div>
-        </div>
-      </div>
-      <div className={styles.typeRow}>
-        <span className={styles.typeLabel}>{t('typographyFontSize')}</span>
-        <div className={styles.segGroup} role="radiogroup" aria-label={t('typographyFontSize')}>
-          {FONT_SIZE_STOPS.map((stop) => (
-            <button
-              key={stop.value}
-              type="button"
-              role="radio"
-              aria-checked={fontSize === stop.value}
-              className={clsx(styles.seg, fontSize === stop.value && styles.segActive)}
-              onClick={() => setFontSize(stop.value)}
-            >
-              {t(stop.labelKey)}
-            </button>
-          ))}
-        </div>
-      </div>
-      <label className={styles.typeRow}>
-        <span className={styles.typeLabel}>{t('typographyLineHeight')}</span>
-        <span className={styles.sliderRow}>
-          <input
-            type="range"
-            className={styles.slider}
-            min={1.4}
-            max={2}
-            step={0.05}
-            value={lineHeight}
-            onChange={(event) => setLineHeight(Number(event.target.value))}
-          />
-          <span className={styles.sliderValue}>{lineHeight.toFixed(2)}</span>
-        </span>
-      </label>
-      <div className={styles.preview}>
-        <div className={styles.previewTitle}>{t('typographyPreviewTitle')}</div>
-        <div className={styles.previewBody} style={{ fontSize: `${fontSize}px`, lineHeight: String(lineHeight) }}>
-          {t('typographyPreviewBody')}
-        </div>
-      </div>
-    </div>
   )
 }
 
