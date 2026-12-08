@@ -6,7 +6,6 @@ import {
   ChevronDownIcon,
   BrainIcon,
   ZapIcon,
-  ChevronRightIcon,
 } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import {
@@ -41,7 +40,6 @@ const effortLabelKey = (level: EffortLevel) =>
 type MenuRow =
   | { kind: 'model'; id: string; name: string; tag: string; desc: string; index: number }
   | { kind: 'thinking' }
-  | { kind: 'effort' }
 
 export const ModelSelectorTop = () => {
   const t = useTranslate()
@@ -52,10 +50,8 @@ export const ModelSelectorTop = () => {
   const thinking = useSettings((state) => state.thinking)
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
-  const [effortOpen, setEffortOpen] = useState(false)
   const [effortHighlight, setEffortHighlight] = useState(0)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
-  const effortRowRef = useRef<HTMLButtonElement | null>(null)
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
     anchor: anchorRef,
     side: 'bottom' as Side,
@@ -63,25 +59,7 @@ export const ModelSelectorTop = () => {
     offset: 6,
     maxHeight: 440,
   })
-  const {
-    floatingRef: effortFloatingRef,
-    position: effortPosition,
-  } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(effortOpen, {
-    anchor: effortRowRef,
-    placement: 'right' as const,
-    horizontalFrom: floatingRef,
-    offset: 6,
-  })
-  const effortOpenRef = useRef(false)
-  effortOpenRef.current = effortOpen
-  useDismiss(open, [anchorRef, floatingRef, effortFloatingRef], () => {
-    if (effortOpenRef.current) {
-      setEffortOpen(false)
-      return
-    }
-    setOpen(false)
-  })
-  useDismiss(effortOpen, [effortRowRef, effortFloatingRef], () => setEffortOpen(false))
+  useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
   if (!active) return null
 
   const isCloud = active.id === GEMO_CLOUD_PROVIDER_ID
@@ -122,24 +100,26 @@ export const ModelSelectorTop = () => {
   const activeLevel =
     currentEffort !== undefined && supportedEfforts.includes(currentEffort) ? currentEffort : undefined
 
-  /** صفوف اللوحة المسطّحة للتنقل بلوحة المفاتيح (نماذج + DeepThink + قوة) */
+  /** صفوف اللوحة المسطّحة للتنقل بلوحة المفاتيح (نماذج + DeepThink) — قوة التفكير
+      أصبحت شرائح مدمجة تحتها (الجولة 10، المرجع: منزلق Effort داخل القائمة) */
   const rows: MenuRow[] = [
     ...models.map((model, index): MenuRow => ({ kind: 'model', ...model, index })),
     { kind: 'thinking' },
-    ...(thinking && thinkingSupported && supportedEfforts.length > 0 ? [{ kind: 'effort' as const }] : []),
   ]
 
   const closeMenu = () => {
     setOpen(false)
-    setEffortOpen(false)
   }
 
   const effortChoices: (EffortLevel | undefined)[] = [undefined, ...supportedEfforts]
+  const effortActiveIndex = Math.max(0, effortChoices.indexOf(activeLevel))
 
-  const selectEffort = (level: EffortLevel | undefined) => {
-    setModelEffort(active.id, currentId, level)
-    closeMenu()
-    anchorRef.current?.focus()
+  const selectEffort = (index: number) => {
+    const level = effortChoices[index]
+    if (level !== undefined && active && currentId) {
+      setModelEffort(active.id, currentId, level)
+      setEffortHighlight(index)
+    }
   }
 
   const activateRow = (row: MenuRow) => {
@@ -147,12 +127,8 @@ export const ModelSelectorTop = () => {
       setProviderDefaultModel(active.id, row.id)
       closeMenu()
       anchorRef.current?.focus()
-    } else if (row.kind === 'thinking') {
-      if (thinkingSupported) {
-        setThinking(!thinking)
-      }
-    } else {
-      setEffortOpen((value) => !value)
+    } else if (thinkingSupported) {
+      setThinking(!thinking)
     }
   }
 
@@ -174,36 +150,38 @@ export const ModelSelectorTop = () => {
     }
   }
 
-  const onEffortKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+  /** لوحة مفاتيح شرائح قوة التفكير: أسهم يمين/يسار تتنقل، Enter/مسافة تختار */
+  const onEffortTrackKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
       event.preventDefault()
-      const delta = event.key === 'ArrowDown' ? 1 : -1
-      setEffortHighlight((value) => (value + delta + effortChoices.length) % effortChoices.length)
+      setEffortHighlight((value) => (value + 1) % effortChoices.length)
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      setEffortHighlight((value) => (value - 1 + effortChoices.length) % effortChoices.length)
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      setEffortHighlight(0)
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      setEffortHighlight(effortChoices.length - 1)
     } else if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
-      const level = effortChoices[effortHighlight]
-      selectEffort(level)
+      selectEffort(effortHighlight)
     } else if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      setEffortOpen(false)
-      effortRowRef.current?.focus()
+      closeMenu()
+      anchorRef.current?.focus()
     }
   }
 
   useEffect(() => {
     if (open) {
       setHighlight(0)
-      setEffortOpen(false)
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (effortOpen) {
-      setEffortHighlight(Math.max(0, effortChoices.indexOf(activeLevel)))
+      setEffortHighlight(effortActiveIndex)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effortOpen])
+  }, [open])
 
   return (
     <>
@@ -319,80 +297,57 @@ export const ModelSelectorTop = () => {
                       </span>
                     )
                   }
-                  return (
-                    <span key="effort-wrap">
-                      <button
-                        type="button"
-                        ref={effortRowRef}
-                        role="option"
-                        aria-expanded={effortOpen}
-                        className={clsx(
-                          styles.option,
-                          styles.optionCompact,
-                          index === highlight && styles.optionHighlight,
-                          effortOpen && styles.optionEffortOpen
-                        )}
-                        onMouseEnter={() => setHighlight(index)}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => activateRow(row)}
-                      >
-                        <span className={styles.optionGlyph}>
-                          <ZapIcon aria-hidden />
-                        </span>
-                        <span className={styles.optionText}>
-                          <span className={styles.optionHead}>
-                            <span className={styles.optionName}>{t('modelEffortLabel')}</span>
-                          </span>
-                        </span>
-                        <span className={styles.optionState}>
-                          {activeLevel !== undefined ? t(effortLabelKey(activeLevel)) : t('modelEffortAuto')}
-                          <ChevronRightIcon className={clsx(styles.effortChevron, effortOpen && styles.effortChevronOpen)} aria-hidden />
-                        </span>
-                      </button>
-                    </span>
-                  )
+                  return null
                 })}
               </div>
-            </div>,
-            document.body,
-          )
-        : null}
-      {}
-      {open && effortOpen && active && currentId
-        ? createPortal(
-            <div
-              ref={(node) => {
-                effortFloatingRef.current = node
-                if (node && !node.contains(document.activeElement)) {
-                  node.focus()
-                }
-              }}
-              className={styles.effortPopover}
-              style={anchoredFloatingStyle(effortPosition)}
-              role="radiogroup"
-              aria-label={t('modelEffortLabel')}
-              tabIndex={-1}
-              onKeyDown={onEffortKeyDown}
-            >
-              {effortChoices.map((level, choiceIndex) => (
-                <button
-                  key={level ?? 'auto'}
-                  type="button"
-                  role="radio"
-                  aria-checked={activeLevel === level}
-                  className={clsx(
-                    styles.effortOption,
-                    activeLevel === level && styles.effortOptionSelected,
-                    choiceIndex === effortHighlight && styles.effortOptionHighlight
-                  )}
-                  onMouseEnter={() => setEffortHighlight(choiceIndex)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => selectEffort(level)}
-                >
-                  {level === undefined ? t('modelEffortAuto') : t(effortLabelKey(level))}
-                  {activeLevel === level ? <CheckIcon size={14} aria-hidden /> : null}
-                </button>
-              ))}
+              {}
+              {/* الجولة 10 — شرائح قوة التفكير المدمجة (المرجع: «Effort Max» بمنزلق
+                  ثلاثي داخل القائمة نفسها) — بلا قائمة فرعية تنكسر على الهاتف */}
+              {thinking && thinkingSupported && supportedEfforts.length > 0 ? (
+                <div className={styles.effortBlock}>
+                  <div className={styles.effortHead}>
+                    <span className={styles.effortTitle}>
+                      <ZapIcon aria-hidden />
+                      {t('modelEffortLabel')}
+                    </span>
+                    <span className={clsx(styles.effortValue, activeLevel !== undefined && styles.effortValueActive)}>
+                      {activeLevel !== undefined ? t(effortLabelKey(activeLevel)) : t('modelEffortAuto')}
+                    </span>
+                  </div>
+                  <div
+                    className={styles.effortTrack}
+                    role="radiogroup"
+                    aria-label={t('modelEffortLabel')}
+                    tabIndex={-1}
+                    onKeyDown={onEffortTrackKeyDown}
+                  >
+                    <span
+                      className={styles.effortThumb}
+                      style={{
+                        left: `calc(3px + ${effortActiveIndex} * ((100% - 6px) / ${effortChoices.length}))`,
+                        width: `calc((100% - 6px) / ${effortChoices.length})`,
+                      }}
+                      aria-hidden
+                    />
+                    {effortChoices.map((level, index) => (
+                      <button
+                        key={level ?? 'auto'}
+                        type="button"
+                        role="radio"
+                        aria-checked={activeLevel === level}
+                        tabIndex={index === effortHighlight ? 0 : -1}
+                        className={clsx(styles.effortSeg, activeLevel === level && styles.effortSegActive)}
+                        onFocus={() => setEffortHighlight(index)}
+                        onMouseEnter={() => setEffortHighlight(index)}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => selectEffort(index)}
+                      >
+                        {level === undefined ? t('modelEffortAuto') : t(effortLabelKey(level))}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>,
             document.body,
           )
