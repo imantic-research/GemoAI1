@@ -1,42 +1,150 @@
-/* الجولة 8 — منصة التميمة فوق صندوق الإرسال: شارة صغيرة تنبثق أثناء العمل */
+/* الجولة 9 — لسان التميمة بتصميم town-monty-poster المرجعي:
+   لسان دافئ ملصوق بأعلى صندوق الإرسال + تميمة تطل من خلف حافته العلوية */
 
-.stage {
+.tab {
+  /* ملصوق تماماً بالحافة العلوية لصندوق الإرسال — التداخل 1px يذيب خط الحد
+     بين اللسان والصندوق فيبدوان قطعة واحدة (التصميم المرجعي بالضبط) */
+  position: absolute;
+  bottom: calc(100% - 1px);
+  inset-inline: 10px;
+  z-index: 6;
   display: flex;
-  justify-content: center;
   align-items: flex-end;
-  height: 44px;
-  margin-bottom: -6px;
+  height: 42px;
+  border: 1px solid rgba(72, 78, 58, 0.16);
+  border-bottom: none;
+  border-radius: 16px 16px 0 0;
+  background: linear-gradient(180deg, #efecdb 0%, #e6e3cf 100%);
+  box-shadow: 0 -2px 10px rgba(42, 46, 32, 0.08);
   pointer-events: none;
 }
 
+/* الليل: نفس اللسان الدافئ بنسخة معتمة تحافظ على طابع الملصق */
+:global(body[data-ds-dark-theme]) .tab {
+  border-color: rgba(222, 214, 180, 0.14);
+  background: linear-gradient(180deg, #36332a 0%, #2c2a22 100%);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* التميمة تطل من خلف الحافة العلوية — الرأس فوق اللسان والجسد خلفه (Monty) */
 .mascot {
-  width: 40px;
-  height: 40px;
+  position: absolute;
+  bottom: 4px;
+  inset-inline-start: 16px;
+  height: 60px;
+  width: auto;
+  max-width: 72px;
   object-fit: contain;
-  filter: drop-shadow(0 2px 6px rgba(15, 17, 26, 0.18));
+  filter: drop-shadow(0 2px 5px rgba(42, 46, 32, 0.22));
+}
+
+.label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-inline-start: 96px;
+  padding-bottom: 11px;
+  color: #46503a;
+  font-size: 15px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+:global(body[data-ds-dark-theme]) .label {
+  color: #ddd7bd;
+}
+
+/* اسم GEMO بحرفية مرجع Monty: شعار عريض متباعد */
+.name {
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+}
+
+.rest {
+  font-weight: 500;
+  opacity: 0.92;
+}
+
+/* النقط المتحركة الثلاث — نبض تسلسلي هادئ (نمط is typing المعروف) */
+.dots {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.dots i {
+  font-style: normal;
+  font-weight: 800;
+  animation: mascot-dot 1.2s ease-in-out infinite;
+}
+
+.dots i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.dots i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+@keyframes mascot-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+  }
+
+  30% {
+    opacity: 1;
+  }
 }
 
 .popIn {
-  animation: mascot-pop 0.28s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  animation: mascot-pop 0.26s cubic-bezier(0.32, 0.72, 0.24, 1) both;
 }
 
 @keyframes mascot-pop {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.85);
+    transform: translateY(8px) scale(0.96);
   }
+
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
 }
 
+@media (max-width: 520px) {
+  .tab {
+    inset-inline: 6px;
+    height: 38px;
+  }
+
+  .mascot {
+    inset-inline-start: 10px;
+    height: 52px;
+  }
+
+  .label {
+    margin-inline-start: 76px;
+    padding-bottom: 9px;
+    font-size: 13.5px;
+  }
+
+  .name {
+    font-size: 14.5px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .popIn {
+  .popIn,
+  .dots i {
     animation: none;
   }
 }
 
-:global(body.motion-off) .popIn {
+:global(body.motion-off) .popIn,
+:global(body.motion-off) .dots i {
   animation: none;
 }
