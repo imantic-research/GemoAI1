@@ -6,7 +6,9 @@
   gap: 10px;
   padding: 16px;
   border-radius: 14px;
-  background: var(--dsw-alias-bg-elevated);
+  /* الجولة 8: قاعدة بمزيج العلامة — layer-2 أبيض في الوضع الفاتح فلم يكفِ؛
+   خلط 5% من لون العلامة على قاعدة الوضع يضمن تمايز الحاوية عن بطاقة Light */
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-base));
   border: 1px solid var(--dsw-alias-border-l1);
 }
 

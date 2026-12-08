@@ -177,6 +177,12 @@ const readProviders = (): Provider[] | null => {
     })
     byId.delete(OFFICIAL_PROVIDER_ID)
     byId.delete(DEEPSEEK_PROVIDER_ID)
+    // الجولة 8 — إصلاح تكرار المزود المدمج: بعد دمج النسخة المحلية في builtin
+    // يجب حذف مفاتيح builtin من byId وإلا صار المزود المدمج يُرسَم مرتين
+    // ([builtin, local]) كل إقلاع بعد أول جلسة محفوظة.
+    for (const preset of builtinProviders()) {
+      byId.delete(preset.id)
+    }
     for (const provider of [...builtins, ...byId.values()]) {
       if ((provider as { kind?: string }).kind === 'deepseek') {
         (provider as { kind: string }).kind = 'openai'
