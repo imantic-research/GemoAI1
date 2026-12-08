@@ -319,7 +319,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     )
 
   return (
-    <>
+    <div className={styles.host}>
+    {/* الجولة 9 — تميمة Monty: لسان ملصوق بأعلى الصندوق، خارج wrapper (overflow:hidden
+        كان يقصّها) وعلى مضيف نسبي — تظهر أثناء البث وتُرفع كلياً عند انتهائه */}
+    <GemoComposerMascot active={Boolean(streaming && sessionId)} />
     <div
       ref={composerRef}
       className={clsx(
@@ -394,8 +397,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
       {!voiceActive ? (
       <>
-      {/* الجولة 8 — تميمة Gemo المتحركة فوق صندوق الإرسال أثناء عمل الوكيل */}
-      <GemoComposerMascot active={Boolean(streaming && sessionId)} />
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
@@ -639,8 +640,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
       {dragging ? <DragMask /> : null}
     </div>
-    {}
-    </>
+    </div>
   )
 }
 
