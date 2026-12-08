@@ -1686,6 +1686,8 @@ export const zh = {
   improvementsTaskLabel: '任务',
 
   pcTitle: '服务商',
+  pcSubtitle: '连接 Gemo 对话所用的模型 API — 同一时间只有一个生效。',
+  pcSecurityNote: 'API 密钥只保存在本设备 — 仅发送给你选择的服务商。',
   pcCustomPreset: '自定义服务商',
   pcCustomPresetHint: '任意 OpenAI 兼容端点',
   pcModelFieldLabel: '模型 ID（可选）',

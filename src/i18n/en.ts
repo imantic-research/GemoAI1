@@ -1735,6 +1735,8 @@ export const en = {
 
   // ---------- Provider Center minimal redesign (pc*) ----------
   pcTitle: 'Providers',
+  pcSubtitle: 'Connect the model APIs Gemo talks to — one active provider at a time.',
+  pcSecurityNote: 'API keys never leave this device — stored locally, sent only to the provider you choose.',
   pcCustomPreset: 'Custom provider',
   pcCustomPresetHint: 'Any OpenAI-compatible endpoint',
   pcModelFieldLabel: 'Model ID (optional)',

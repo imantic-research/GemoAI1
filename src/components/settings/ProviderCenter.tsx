@@ -104,7 +104,10 @@ export const ProviderCenter = () => {
   return (
     <>
       <div className={clsx(settingsStyles.cell, styles.header)}>
-        <div className={styles.title}>{t('pcTitle')}</div>
+        <div className={styles.titleWrap}>
+          <div className={styles.title}>{t('pcTitle')}</div>
+          <div className={styles.subtitle}>{t('pcSubtitle')}</div>
+        </div>
         <Button
           variant="primary"
           size="m"
@@ -132,6 +135,7 @@ export const ProviderCenter = () => {
       </div>
       <DefaultModelSection />
       <ImageModelSection />
+      <div className={styles.securityNote}>{t('pcSecurityNote')}</div>
       {edit.mode !== 'closed' ? (
         <ProviderEditDialog edit={edit} onClose={() => setEdit({ mode: 'closed' })} />
       ) : null}

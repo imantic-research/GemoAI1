@@ -82,15 +82,16 @@
 }
 
 .personalityCard {
+  /* الجولة 8 — بطاقة شخصية بلمسة كرياتيف: رفعة عند المرور، شارة أيقونة، تدرج للنشطة */
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: 6px;
   box-sizing: border-box;
-  min-height: 86px;
-  padding: 10px 12px;
+  min-height: 92px;
+  padding: 12px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
+  border-radius: 13px;
   background: var(--dsw-specific-login-input);
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -100,10 +101,13 @@
   transition:
     border-color var(--ds-transition-duration) var(--ds-ease-in-out),
     background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform 0.15s ease;
 
   &:hover {
     border-color: var(--dsw-alias-button-ghost-active-border);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px rgba(15, 17, 26, 0.06);
   }
 
   &:focus-visible {
@@ -123,15 +127,10 @@
   justify-content: center;
   width: 26px;
   height: 26px;
-  margin-bottom: 2px;
   border-radius: 8px;
-  background: var(--dsw-alias-interactive-bg-hover-accent);
-  color: var(--dsw-alias-label-secondary);
-
-  svg {
-    width: 14px;
-    height: 14px;
-  }
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
+}
 
   .personalityCardActive & {
     background: var(--dsw-alias-interactive-bg-selected);
