@@ -620,6 +620,9 @@ export const zh = {
   usageClearConfirmTitle: '清空用量记录？',
   usageClearConfirmDescription: '本地保存的全部用量与费用记录将被删除，且无法恢复。',
   usageFooterNote: '费用按模型定价（USD/百万 Token）估算，仅供参考，实际以服务商账单为准。',
+  usageSessionsTitle: '按会话',
+  usageSessionRequests: '次请求',
+  sessionUntitled: '未命名会话',
 
   notificationCenterTitle: '通知中心',
   joinDiscord: '加入 Discord',

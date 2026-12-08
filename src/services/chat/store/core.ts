@@ -118,7 +118,10 @@ export const sameSummary = (a: SessionSummary, b: SessionSummary) =>
   a.title === b.title &&
   a.createdAt === b.createdAt &&
   a.updatedAt === b.updatedAt &&
-  a.mode === b.mode
+  a.mode === b.mode &&
+  // الجولة 7: plan/agentId جزء من الملخص — تجاهلهما كان يجمّد القائمة الحية عند توجيه وكيل/خطة
+  a.plan === b.plan &&
+  a.agentId === b.agentId
 
 export const sessionAccess = new Map<string, number>()
 export const unsavedSessions = new Set<string>()
@@ -186,6 +189,9 @@ export const updateSession = (id: string, update: (session: Session) => Session)
 export const updateReply = (sessionId: string, reply: AssistantMessage) =>
   updateSession(sessionId, (session) => ({
     ...session,
+    // الجولة 7: كل تحديث رد يرفع updatedAt — القائمة الجانبية تبقى حية أثناء البث
+    // (كانت تتجمد على وقت آخر إرسال ثم تقفز بعد إعادة التحميل — خلل "تحديث الجلسات")
+    updatedAt: Date.now(),
     messages: session.messages.map((message) =>
       message.id === reply.id
         ? { ...reply, parentId: message.parentId, selectedChildId: message.selectedChildId }

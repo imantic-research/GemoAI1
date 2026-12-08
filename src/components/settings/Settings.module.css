@@ -577,3 +577,105 @@
 :global(body.motion-off) .engineDisclosureChevron {
   transition: none;
 }
+
+/* ================= الجولة 7 — الإعدادات صفحة كاملة ================= */
+/* تحل محل حاوية النافذة المنبثقة (.dialog/.dialogMain): رأس + عمود جانبي + لوحة
+   محتوى تملأ منطقة المحتوى، والعمود الجانبي يتحول لرقائق أفقية على الضيق */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  height: 100%;
+  min-height: 0;
+  padding: 20px clamp(12px, 4vw, 32px) 24px;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.pageHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.pageTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-primary);
+}
+
+.pageClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.pageClose:hover {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+}
+
+.pageClose:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
+}
+
+.pageBody {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pageNav {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 220px;
+  max-height: none;
+  overflow: visible;
+}
+
+.pageContent {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: none;
+}
+
+@media (max-width: 860px) {
+  .pageBody {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pageNav {
+    flex-direction: row;
+    flex: 0 0 auto;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .pageNav .navItem {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .pageTitle {
+    font-size: 19px;
+  }
+}
