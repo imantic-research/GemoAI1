@@ -43,6 +43,15 @@ export const useVoiceInput = (onText: (text: string) => void) => {
   }, [])
 
   const recognitionLang = useCallback((): string => {
+    // الجولة 10 — الإعداد الصريح يسبق كل شيء («ضيف ميزه تبع voice input يكون
+    // عربي او انجليزي»): تثبيت المستخدم للغة يغلب الاكتشاف التلقائي.
+    const fixed = useSettings.getState().voiceInputLang
+    if (fixed === 'ar') {
+      return 'ar-SA'
+    }
+    if (fixed === 'en') {
+      return 'en-US'
+    }
     const system = typeof navigator !== 'undefined' ? navigator.language : ''
     const systemLower = system.toLowerCase()
     // v0.6.1 second pass（«تبع صوت ادعم عربيه في إدخال و حسن نضامها»）:

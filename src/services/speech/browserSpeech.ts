@@ -147,6 +147,26 @@ export const startBrowserDictation = (handlers: {
 export const isBrowserTtsAvailable = (): boolean =>
   typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
 
+/**
+ * الجولة 10 — ربط القراءة بلغة المحتوى الفعلي (أمر «اربط تبع reading بي تبع
+ * Read-aloud voice و بي دقه»): بدل قراءة النص بلغة واجهة التطبيق، نكتشف لغة
+ * النص نفسه من محارفه — عربي → ar-SA، CJK → zh-CN، وإلا en-US. وسوم BCP-47
+ * كما توثّق MDN لواجهتي التعرّف والتخليق.
+ */
+export const detectSpeechLang = (text: string): string => {
+  const samples = text.slice(0, 4000)
+  const arabic = (samples.match(/[\u0600-\u06FF\u0750-\u077F]/g) ?? []).length
+  const cjk = (samples.match(/[\u4E00-\u9FFF\u3400-\u4DBF]/g) ?? []).length
+  const latin = (samples.match(/[A-Za-z]/g) ?? []).length
+  if (arabic > 0 && arabic * 2 >= latin) {
+    return 'ar-SA'
+  }
+  if (cjk > 0 && cjk * 2 >= latin) {
+    return 'zh-CN'
+  }
+  return 'en-US'
+}
+
 const pickVoice = (lang: string): SpeechSynthesisVoice | null => {
   const voices = window.speechSynthesis.getVoices()
   if (voices.length === 0) {
