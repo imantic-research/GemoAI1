@@ -9,15 +9,16 @@ import styles from './GemoComposerMascot.module.css'
 const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
 
 /**
- * الجولة 10 — نظام حالات التميمة (أمر «ضيف مربوطه بي نظام مش فقط Gemo typing …
- * اسامي سهل قراء مثل Gemo Creating or Gemo Analysing and Gemo 💬»):
- * اللسان يقرأ طور الوكيل الحقيقي من useAgentRuntime (planning / working /
- * streaming / waiting) ويصيغه بسطر روماني واحد سهل القراءة + إيموجي حديثة.
+ * الجولة 10 — نظام حالات التميمة: يقرأ طور الوكيل الحقيقي من useAgentRuntime
+ * (planning / working / streaming / waiting) ويصيغه بسطر روماني واحد + إيموجي.
  *
- * الجولة 11 (تدقيق دقة): الانتقال بين الحالات صار crossfade حقيقيًا (طبقتان:
- * السطر السابق يذوب والسطر الجديد يظهر بنفس الموضع) بدل الاستبدال المفاجئ،
- * والظهور/الاختفاء يبقيان داخل المكوّن — التفكيك الفعلي لا يحدث قبل انتهاء
- * أنيميشن الخروج (210ms).
+ * الجولة 11 (تدقيق دقة): الانتقال بين الحالات crossfade حقيقي، والتفكيك لا
+ * يحدث قبل انتهاء أنيميشن الخروج (210ms).
+ *
+ * الجولة 12 (إعادة تصميم من الجذور — «مثل انت عندك حديث»): كبسولة مدمجة متوسطة
+ * فوق صندوق الإرسال بخامة الصندوق نفسها، التميمة بجانب النص (لا في الزاوية
+ * البعيدة) ورأسها يطل من خلف الحافة العلوية، وعرض السطر مثبّت على أوسع عبارة
+ * عبر حشوة قياس مخفية فلا يقفز العرض عند تبديل الحالات.
  */
 type MascotStatus = { id: MascotStatusId; key: TranslationKey; emoji: string }
 
@@ -27,6 +28,10 @@ const STATUS_BY_PHASE: Record<'planning' | 'working' | 'streaming' | 'waiting', 
   streaming: { id: 'typing', key: 'mascotStatusTyping', emoji: '💬' },
   waiting: { id: 'waiting', key: 'mascotStatusWaiting', emoji: '🫶' },
 }
+
+/* كل الحالات الأربع بالترتيب — تُستخدم لحشوة القياس المخفية التي تثبّت عرض
+   السطر على أوسع عبارة (بلا قفز عرض عند تبديل الحالة) */
+const ALL_STATUSES: readonly MascotStatus[] = Object.values(STATUS_BY_PHASE)
 
 const statusOfPhase = (phase: AgentPhase | undefined): MascotStatus => {
   if (phase === 'planning' || phase === 'working' || phase === 'waiting') {
@@ -139,22 +144,33 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
 
   return (
     <div className={clsx(styles.tab, closing ? styles.closing : styles.enter)} aria-hidden>
-      <span className={styles.mascotWrap}>
-        <img
-          src={GEMO_MASCOT_ANIMATED_URL}
-          alt=""
-          className={clsx(styles.mascot, nudging && styles.mascotNudge)}
-          draggable={false}
-        />
-      </span>
-      <span className={styles.labelWrap}>
-        {previous ? (
-          <span className={clsx(styles.label, styles.labelPrev)}>{renderStatus(previous)}</span>
-        ) : null}
-        <span key={shown.id} className={clsx(styles.label, styles.labelSwap)}>
-          {renderStatus(shown)}
+      <div className={styles.capsule}>
+        <span className={styles.mascotWrap}>
+          <img
+            src={GEMO_MASCOT_ANIMATED_URL}
+            alt=""
+            className={clsx(styles.mascot, nudging && styles.mascotNudge)}
+            draggable={false}
+          />
         </span>
-      </span>
+        <span className={styles.labelWrap}>
+          {/* حشوة القياس: الصفحات الأربع مخفية — أوسعها يثبّت عرض السطر فلا
+              يقفز عرض الكبسولة عند تبديل الحالة (crossfade يبقى في مكانه) */}
+          <span className={styles.sizer}>
+            {ALL_STATUSES.map((status) => (
+              <span key={status.id} className={styles.sizerRow}>
+                {renderStatus(status)}
+              </span>
+            ))}
+          </span>
+          {previous ? (
+            <span className={clsx(styles.label, styles.labelPrev)}>{renderStatus(previous)}</span>
+          ) : null}
+          <span key={shown.id} className={clsx(styles.label, styles.labelSwap)}>
+            {renderStatus(shown)}
+          </span>
+        </span>
+      </div>
     </div>
   )
 }
