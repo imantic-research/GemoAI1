@@ -91,21 +91,37 @@
   margin-right: -24px;
   padding: 0 24px;
   overflow-y: auto;
-  /* 细滚动条常显：提示内容可滚动 */
+  /* v1.60.0 — الخط الرمادي العمودي (شكوى المستخدم على حافة الإعدادات):
+     لم يعد الشريط «ظاهرًا دائمًا». المسار شفاف، والمقبض يظهر فقط أثناء
+     المرور فوق الحاوية — فلا خط يقطع التصميم ولا شريط عائم بلا حاجة. */
   scrollbar-width: thin;
-  scrollbar-color: var(--scroll-color) transparent;
+  scrollbar-color: transparent transparent;
+
+  &:hover {
+    scrollbar-color: var(--scroll-color) transparent;
+  }
 
   &::-webkit-scrollbar {
-    width: 6px;
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   &::-webkit-scrollbar-thumb {
-    border-radius: 3px;
-    background: var(--scroll-color);
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: transparent;
+    background-clip: padding-box;
+  }
+
+  &:hover::-webkit-scrollbar-thumb {
+    background-color: var(--scroll-color);
   }
 
   &::-webkit-scrollbar-thumb:hover {
-    background: var(--scroll-color-hover);
+    background-color: var(--scroll-color-hover);
   }
 }
 
