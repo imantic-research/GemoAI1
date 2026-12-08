@@ -1,10 +1,12 @@
+/* v1.60.0 — الشريط العلوي يحترم المساحة الآمنة العلوية (viewport-fit=cover)
+   بدل أن ينزلق تحت شريط حالة أندرويد. */
 .header {
   display: flex;
   align-items: center;
   flex-shrink: 0;
   box-sizing: border-box;
-  height: 60px;
-  padding: 12px 10px 4px;
+  height: calc(60px + env(safe-area-inset-top, 0px));
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 10px 4px;
 }
 
 .title {
