@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { getEngineSettings } from '../agent/engineSettings.js'
-import { BUILTIN_SKILL_LIBRARY } from './builtinSkillLibrary.js'
+import { applyBuiltinSkillPrompts, BUILTIN_SKILL_SEEDS, loadBuiltinSkillPrompts } from './builtinSkillLibrary.js'
 import {
   getAppDefinition,
   type AppConnection,
@@ -827,8 +827,10 @@ const builtinTools = (): ToolEntry[] => [
 // v0.6.1 design pass (user command «جيب سكيلز صح من مواقع» — نفس أمر الجذور):
 // المهارات اليدوية القديمة (16) أُبعدت من الجذر وأحلت مكانها مكتبة المهارات الحقيقية (29 SKILL.md
 // كاملة من anthropics/skills + obra/superpowers) المولّدة بـ scripts/gen-builtin-skills.mjs.
+// الجولة 5 (قياساً: 317.5KB كانت في الحزمة الابتدائية): الRegistry (metadata) ثابت هنا،
+// والأجسام (prompts) في ملف مؤجل مستقل تُحمَّل على الطلب عبر hydrateBuiltinSkillPrompts.
 // لا تحرّر النصوص يدويًا — أعد التوليد بالمولّد فقط.
-const builtinSkills = (): Skill[] => BUILTIN_SKILL_LIBRARY.map((seed) => ({ ...seed }))
+const builtinSkills = (): Skill[] => BUILTIN_SKILL_SEEDS.map((seed) => ({ prompt: '', ...seed }) as Skill)
 
 const SKILLS_LIBRARY_MIGRATION_KEY = 'chat-demo:skills-real-library-migration'
 
@@ -887,6 +889,8 @@ type IntegrationsState = {
   mcpServers: McpServer[]
   plugins: Plugin[]
   skills: Skill[]
+  /** الجولة 5: أجسام المهارات المدمجة حُمّلت على الطلب (true بعد أول hydrate ناجح) */
+  skillPromptsReady: boolean
   tools: ToolEntry[]
   connections: Connection[]
   appConnections: AppConnection[]
@@ -984,6 +988,7 @@ export const useIntegrations = create<IntegrationsState>(() => ({
     : [],
   plugins: mergeBuiltin(builtinPlugins(), stored.plugins),
   skills: mergeBuiltin(builtinSkills(), skillsMigration.list),
+  skillPromptsReady: false,
   tools: policyMigration.tools,
   connections: Array.isArray(stored.connections)
     ? (stored.connections.filter(
@@ -1006,6 +1011,28 @@ export const useIntegrations = create<IntegrationsState>(() => ({
 }))
 
 const { getState, setState } = useIntegrations
+
+/**
+ * الجولة 5 — تحميل أجسام المهارات المدمجة على الطلب (لا شيء عند فتح Chat):
+ * تُستدعى عند أول حاجة فعلية (فتح لوحة المهارات/صفحة تفاصيل مهارة).
+ * كاش داخل loadBuiltinSkillPrompts + إعادة محاولة عند الفشل؛ تطبّق دالة نقية
+ * تملأ المدمجات الفارغة فقط (تعديلات المستخدم المحفوظة لا تُلمس — mergeBuiltin).
+ */
+export const hydrateBuiltinSkillPrompts = async (): Promise<boolean> => {
+  if (getState().skillPromptsReady) {
+    return true
+  }
+  try {
+    const prompts = await loadBuiltinSkillPrompts()
+    setState((state) => ({
+      skills: applyBuiltinSkillPrompts(state.skills, prompts),
+      skillPromptsReady: true,
+    }))
+    return true
+  } catch {
+    return false
+  }
+}
 
 const persist = () => {
   writeStored(getState())

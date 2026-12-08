@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
-import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
+import { hydrateBuiltinSkillPrompts, toggleSkill, useIntegrations } from '../../services/integrations/store.js'
 import { openPage } from '../../services/nav.js'
 import { newChat } from '../../services/chat/store/index.js'
 import { setDraftSkill } from '../../services/chat/drafts.js'
@@ -39,6 +39,10 @@ export const SkillDetailPage = ({ skillId }: { skillId: string }) => {
   const isMobile = useIsMobile()
   const skill = useIntegrations((state) => state.skills.find((entry) => entry.id === skillId))
   const cacheKey = useMemo(() => `skill-detail:${skillId}`, [skillId])
+  // الجولة 5: ضمان hydration أجسام المهارات حتى لو فُتحت الصفحة مباشرة (نفس الكاش، بلا إعادة تحميل)
+  useEffect(() => {
+    void hydrateBuiltinSkillPrompts()
+  }, [])
 
   if (!skill) {
     return (

@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
-import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
+import { hydrateBuiltinSkillPrompts, toggleSkill, useIntegrations } from '../../services/integrations/store.js'
 import { SkillIconTile } from './IconTile.js'
 import { openPage } from '../../services/nav.js'
 import { Switch } from '../base/Switch.js'
@@ -66,6 +66,10 @@ export const PluginCenter = () => {
   const [searchOpen, setSearchOpen] = useState(false)
   const [tab, setTab] = useState<SkillTab>('all')
   const skills = useIntegrations((state) => state.skills)
+  // الجولة 5: أجسام المهارات تُحمَّل عند فتح اللوحة فقط (لا شيء عند فتح Chat)
+  useEffect(() => {
+    void hydrateBuiltinSkillPrompts()
+  }, [])
 
   const normalizedQuery = query.trim().toLowerCase()
   const visibleSkills = useMemo(
