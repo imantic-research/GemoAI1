@@ -51,7 +51,6 @@ import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
-import { ApprovalSelector } from './ApprovalSelector.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
@@ -568,8 +567,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               <PlusIcon className={styles.plusIcon} aria-hidden />
             </button>
           </Tooltip>
-          {}
-          <ApprovalSelector />
+          {/* الجولة 10 — متحكم الموافقات (يد الـ tool approval) انتقل من صندوق الإرسال
+              إلى Settings → General (أمر «زيلها من صندوق إرسال و غيرها في settings
+              هناك افضل») — الموافقات المعلّقة تُحل من مركز الإشعارات ومن الخط الزمني */}
           {}
         </div>
         <div className={styles.right}>
