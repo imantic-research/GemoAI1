@@ -207,6 +207,7 @@ export const buildAndGet = async () => {
     memoryIO: await load('services/memory/memoryIO'),
     intentClassifier: await load('services/chat/intentClassifier'),
     clarify: await load('services/chat/clarify'),
+    engineRouting: await load('services/chat/engineRouting'),
     reflect: await load('services/chat/reflect'),
     background: await load('services/agent/background'),
     projectGraph: await load('services/agent/projectGraph'),

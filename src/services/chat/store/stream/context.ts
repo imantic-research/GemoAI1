@@ -67,6 +67,9 @@ const createState = (
 
   const sessionRecord = getSession(sessionId)
 
+  // عقد المود: قرار واحد هنا في createState — يُحمل في TurnState (engineDecision /
+  // isAgentSession) ويُستهلك في كل مراحل البث، ولا يُعاد تصنيفه في أي مرحلة لاحقة.
+  // Work في الواجهة = 'agent' هنا؛ Chat = 'chat' بلا أي ترقية أو تراجع داخلي.
   const engineDecision = resolveEngineForTurn(
     sessionRecord?.mode,
     request.forceAgent === true ? 'agent' : 'auto',
