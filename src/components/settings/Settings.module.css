@@ -586,6 +586,10 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  /* الجولة 9 — الجذر الكامل لفيض الإعدادات (ديسكتوب 8px وموبايل 30px مقصوص):
+     .page بلا box-sizing:border-box كان يضيف الحشوة فوق width:100% فيصبح
+     العرض الحقيقي 100%+2×حشوة — المفاتيح على 375px كانت تُقص نصفين */
+  box-sizing: border-box;
   max-width: 1080px;
   margin: 0 auto;
   height: 100%;
