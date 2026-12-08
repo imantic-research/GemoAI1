@@ -137,15 +137,9 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
     : isDynamicToolName(name)
       ? getDynamicToolPolicy(name)
       : getToolPolicy(name === 'agent_delegate' ? 'delegate_task' : name)
-  const apiRequestReadMethod =
-    name === 'api_request' &&
-    ['GET', 'HEAD'].includes(
-      String((input as { method?: unknown })?.method ?? 'GET').toUpperCase()
-    )
-  const decision =
-    apiRequestReadMethod && resolvePermission(name, policy, toolOrigin).action === 'approve'
-      ? ({ action: 'run', reason: 'GET/HEAD api_request is a read-only fetch (no body, no auth headers)' } as const)
-      : resolvePermission(name, policy, toolOrigin)
+  // الجولة 6: قرار واحد من resolvePermission — استثناء قراءة GET/HEAD مركزي هناك،
+  // وسياسة ask الصريحة للمستخدم بقت محترمة (الكود القديم كان يتجاوزها على GET)
+  const decision = resolvePermission(name, policy, toolOrigin, input)
   if (decision.action === 'block') {
     bumpEngineCounter('permission_denied')
     const readonlyBlock = decision.reason.includes('Read Only')

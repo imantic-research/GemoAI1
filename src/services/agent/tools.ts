@@ -651,7 +651,8 @@ export const executeAgentTool = async (
         return {
           ok: false,
           summary: 'File not found',
-          output: `File "${path}" was not found in this project.${nearFromSnapshot.length > 0 ? ` Closest match: ${nearFromSnapshot.join(', ')} — call read_project_file with that exact path.` : ` Available files: ${files.map((item) => item.name).join(', ') || '(none)'}.`}`,
+          // الجولة 6: دليل استرداد — فشل الجولة كان يقرأ ملفاً غير موجود بدل إنشائه
+          output: `File "${path}" was not found in this project.${nearFromSnapshot.length > 0 ? ` Closest match: ${nearFromSnapshot.join(', ')} — call read_project_file with that exact path.` : ` Available files: ${files.map((item) => item.name).join(', ') || '(none)'}. The file does not exist yet — if the goal is a NEW file, create it directly with write_file (complete content) instead of reading it.`}`,
           reason: 'aborted',
         }
       }

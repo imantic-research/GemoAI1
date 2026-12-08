@@ -30,7 +30,7 @@ export const READONLY_TOOLS: ReadonlySet<string> = new Set([
 export const HARD_CONFIRM_EVEN_IN_FULL: ReadonlySet<string> = new Set([
   'delete_file', // حذف ملف/مجلد حقيقي — غير قابل للاسترجاع
   'process_kill', // قتل عملية نظام حقيقية
-  'api_request', // شبكة خارجية (الكتابة POST/PUT/DELETE؛ القراءة GET/HEAD معفاة)
+  'api_request', // شبكة خارجية: POST يُعتمد دائماً (كتابة خارجية فعلية)؛ GET/HEAD قراءة — معفاة من الأرضية الصلبة (تظل خاضعة لسياسة الأداة) — الجولة 6
   'remote_terminal', // تنفيذ أوامر على نظام خارجي
   'remote_python', // تنفيذ كود على نظام خارجي
   'remote_node', // تنفيذ كود على نظام خارجي
@@ -116,10 +116,22 @@ export type PermissionDecision = {
   reason: string
 }
 
+/**
+ * الجولة 6 — استثناء قراءة api_request مركزي هنا (كان في مسار البث فقط):
+ *   GET/HEAD = جلب قراءة بلا كتابة خارجية → يُنفَّذ مباشرة في كل المسارات
+ *   (الوكلاء الفرعيون كانوا يعتمدون كل GET رغم هذا التصميم). سياسة ask تُطبَّق
+ *   على POST فقط — والافتراضي المصنعي لـapi_request هو ask، فبدون هذا الاستثناء
+ *   لكل GET كان سيُولَّد احتكاك اعتماد جديد (انحدار سلوكي). deny يمنح كل شيء أعلاه.
+ */
+const apiRequestReadFetch = (name: string, args?: Record<string, unknown>): boolean =>
+  name === 'api_request' &&
+  ['GET', 'HEAD'].includes(String((args as { method?: unknown } | undefined)?.method ?? 'GET').toUpperCase())
+
 export const resolvePermission = (
   name: string,
   policy: ToolPolicy,
-  origin: ToolOrigin = 'builtin'
+  origin: ToolOrigin = 'builtin',
+  args?: Record<string, unknown>
 ): PermissionDecision => {
   if (!policy.enabled || policy.permission === 'deny') {
     return { action: 'block', reason: 'tool disabled or denied (per-tool policy)' }
@@ -130,6 +142,12 @@ export const resolvePermission = (
       return { action: 'block', reason: `blocked by Read Only mode ("${name}" is not a read-only tool)` }
     }
     return { action: policy.permission === 'ask' ? 'approve' : 'run', reason: 'read-only tool allowed' }
+  }
+  const readFetch = origin === 'builtin' && apiRequestReadFetch(name, args)
+  if (readFetch) {
+    // جلب قراءة آمنة — التصميم الأصلي لمسار البث محفوظاً مركزياً: GET/HEAD تُنفَّذ
+    // مباشرة (deny أو تعطيل الأداة يحجبان أعلاه؛ سياسة ask تُطبَّق على POST فقط)
+    return { action: 'run', reason: 'read-only api fetch (GET/HEAD) — hard floor and per-tool ask waived' }
   }
   if (mode === 'full') {
     if (origin === 'mcp') {

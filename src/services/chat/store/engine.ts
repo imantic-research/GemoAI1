@@ -243,7 +243,7 @@ const CHAT_SKILL_PROMPT_BUDGET = 6_000
 
 const GEMO_DEV_LOOP_EN = [
   'PROJECT DEVELOPMENT LOOP (multi-file tasks only — skip steps the task does not need, never skip REQUIRED verification):',
-  '1. Understand the project first: for any task touching 2+ existing files, call project_analyze (and task_context for the goal) BEFORE editing. Treat the workspace as ONE project with a dependency graph, not isolated files.',
+  '1. Understand the project first: for any task touching 2+ existing files, call project_analyze (and task_context for the goal) BEFORE editing. Treat the workspace as ONE project with a dependency graph, not isolated files. For a NEW file the user asked to create, skip reads entirely — go straight to write_file with the complete content (never read a path that does not exist yet; a failed read wastes a turn).',
   '2. Impact before edit: call change_impact with the planned content when modifying a shared module (2+ importers) or removing/renaming any export.',
   '3. Edit, then verify: after edit_file/apply_patch on an existing project, call verify_edit on the changed path. A file without syntax errors is NOT a fixed project — unresolved imports and broken dependents count as failure.',
   '4. Run what proves the change: use the existing test/preview tools (run_tests for in-workspace tests; browser_verify for web projects — real run, interactions, console errors, network failures, screenshots). Use start_app (real local process) only when the user asked to run the project and the local process backend is paired.',
