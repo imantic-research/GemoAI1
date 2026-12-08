@@ -1,7 +1,9 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { useSettings } from '../../services/settings.js'
 import type { AgentPhase } from '../../services/agent/types.js'
+import { MASCOT_STATUS_PHRASE, type MascotStatusId } from './mascotStatusText.js'
 import styles from './GemoComposerMascot.module.css'
 
 const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
@@ -17,13 +19,13 @@ const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animate
  * والظهور/الاختفاء يبقيان داخل المكوّن — التفكيك الفعلي لا يحدث قبل انتهاء
  * أنيميشن الخروج (210ms).
  */
-type MascotStatus = { key: TranslationKey; emoji: string }
+type MascotStatus = { id: MascotStatusId; key: TranslationKey; emoji: string }
 
 const STATUS_BY_PHASE: Record<'planning' | 'working' | 'streaming' | 'waiting', MascotStatus> = {
-  planning: { key: 'mascotStatusAnalysing', emoji: '🫧' },
-  working: { key: 'mascotStatusCreating', emoji: '🪄' },
-  streaming: { key: 'mascotStatusTyping', emoji: '💬' },
-  waiting: { key: 'mascotStatusWaiting', emoji: '🫶' },
+  planning: { id: 'analysing', key: 'mascotStatusAnalysing', emoji: '🫧' },
+  working: { id: 'creating', key: 'mascotStatusCreating', emoji: '🪄' },
+  streaming: { id: 'typing', key: 'mascotStatusTyping', emoji: '💬' },
+  waiting: { id: 'waiting', key: 'mascotStatusWaiting', emoji: '🫶' },
 }
 
 const statusOfPhase = (phase: AgentPhase | undefined): MascotStatus => {
@@ -46,6 +48,7 @@ const NUDGE_MS = 420
 
 export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?: AgentPhase }) => {
   const t = useTranslate()
+  const locale = useSettings((state) => state.locale)
   const [mounted, setMounted] = useState(active)
   const [closing, setClosing] = useState(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -83,7 +86,7 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
   // crossfade بين السطور: القديم يذوب في مكانه والجديد يظهر فوقه —
   // بلا تغيير في أبعاد اللسان ولا قفزة تخطيط.
   useEffect(() => {
-    if (shown.key === next.key) {
+    if (shown.id === next.id) {
       return
     }
     setPrevious(shown)
@@ -121,10 +124,15 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
     return null
   }
 
+  // الصينية تبقى على مفاتيح i18n الخاصة بها، وبقية اللغات تستخدم العبارات
+  // الأربع المعتمدة حرفيًا (مواصفة المنتج) من mascotStatusText.ts.
+  const phraseOf = (status: MascotStatus) =>
+    locale === 'zh-CN' ? t(status.key) : MASCOT_STATUS_PHRASE[status.id]
+
   const renderStatus = (status: MascotStatus) => (
     <>
       <b className={styles.name}>Gemo</b>
-      <span className={styles.rest}>{t(status.key)}</span>
+      <span className={styles.rest}>{phraseOf(status)}</span>
       <span className={styles.emoji}>{status.emoji}</span>
     </>
   )
@@ -143,7 +151,7 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
         {previous ? (
           <span className={clsx(styles.label, styles.labelPrev)}>{renderStatus(previous)}</span>
         ) : null}
-        <span key={shown.key} className={clsx(styles.label, styles.labelSwap)}>
+        <span key={shown.id} className={clsx(styles.label, styles.labelSwap)}>
           {renderStatus(shown)}
         </span>
       </span>

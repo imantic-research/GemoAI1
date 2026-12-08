@@ -80,3 +80,12 @@ test('الإيموجي الحديثة بدل النقاط الثلاث + الف�
   const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
   assert.ok(tsx.includes('🫧') && tsx.includes('🪄') && tsx.includes('💬'), 'status emojis present')
 })
+
+test('نصوص حالات Gemo الأربع مطابقة للمواصفة', () => {
+  const phrases = read('src/components/chatInput/mascotStatusText.ts')
+  for (const phrase of ['Analysing', 'Creating', 'is typing', 'Waiting for your approval']) {
+    assert.ok(phrases.includes(phrase), `missing status phrase: ${phrase}`)
+  }
+  const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
+  assert.ok(tsx.includes('MASCOT_STATUS_PHRASE'), 'status pill must render the product phrases')
+})
