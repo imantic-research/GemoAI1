@@ -214,16 +214,6 @@ body[data-ds-dark-theme] {
   --dsw-alias-bg-elevated: var(--dsw-static-neutral-bluish-900);
   --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
   --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-800);
-
-/* الجولة 8 — الثيم «الناعم»: عائلة داكنة بقاعدة دافئة مستخرجة من لقطات المستخدم،
-   تتبع الواجهة كاملة (كل متغيرات الداكن تصح وتموّه الدافئ فوقها) */
-body[data-ds-dark-theme][data-ds-soft-theme] {
-  --dsw-alias-bg-base: rgb(26, 25, 23);
-  --dsw-alias-bg-elevated: rgb(34, 33, 30);
-  --dsw-alias-bg-layer-2: rgb(44, 42, 39);
-  --dsw-alias-bg-layer-3: rgb(54, 52, 48);
-}
-
   --dsw-alias-bg-skeleton: rgba(255, 255, 255, 0.08);
   --dsw-alias-border-inverted: rgba(255, 255, 255, 0.06);
   --dsw-alias-border-l1: rgba(255, 255, 255, 0.06);
@@ -284,6 +274,37 @@ body[data-ds-dark-theme][data-ds-soft-theme] {
   --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-850);
   /* 智能体会话的 Claude 风格用户气泡：深色主题下稍亮一档，与背景拉开 */
   --app-agent-bubble: #3b3c42;
+}
+
+/* ==================================================================
+   الجولة 10 — الثيم «الناعم» من الجذور: الجولة 8 وضعت هذه الكتلة خطأً
+   *داخل* قاعدة الداكن (nesting) فترجمها lightningcss إلى سلالي ميت
+   `body[data-ds-dark-theme] body[...][data-ds-soft-theme]` لا يطابق شيئاً —
+   لذا كانت Soft تعرض ألوان الداكن العارية (شكوى «تبع سوفت تخرب لون»).
+   الآن: قاعدة جذرية مستقلة بعد الداكن (أعلى خصوصية + لاحقة)، وعائلة
+   دافئة كاملة تطابق لون معاينة بطاقة Soft (#242019) — المعاينة = الواقع.
+   ================================================================== */
+body[data-ds-dark-theme][data-ds-soft-theme] {
+  --dsw-alias-bg-base: rgb(36, 32, 25);
+  --dsw-alias-bg-elevated: rgb(44, 40, 33);
+  --dsw-alias-bg-layer-2: rgb(52, 47, 39);
+  --dsw-alias-bg-layer-3: rgb(62, 56, 46);
+  --dsw-alias-bg-skeleton: rgba(255, 244, 214, 0.08);
+  --dsw-alias-tooltip-bg: rgb(62, 56, 46);
+  --dsw-alias-toast-bg: rgb(62, 56, 46);
+  --dsw-specific-bubble: rgba(247, 173, 49, 0.08);
+  --dsw-specific-sidebar-fill: rgb(32, 28, 22);
+  --dsw-specific-sidebar-nav-item-hover: rgb(44, 40, 33);
+  --dsw-specific-sidebar-nav-item-active-accent: rgba(247, 173, 49, 0.18);
+  --dsw-specific-input-major: rgb(44, 40, 33);
+  --dsw-specific-login-input: rgb(38, 34, 27);
+  --dsw-specific-selector: rgb(58, 52, 43);
+  --dsw-alias-markdown-citation: rgb(44, 40, 33);
+  --dsw-alias-markdown-code-block-banner: rgb(48, 43, 35);
+  --dsw-alias-markdown-code-block: rgb(38, 34, 27);
+  --dsw-alias-markdown-inline-code: rgb(58, 52, 43);
+  --dsw-alias-markdown-placeholder: rgb(48, 43, 35);
+  --dsw-alias-markdown-tag: rgb(48, 43, 35);
 }
 
 body {
