@@ -1,23 +1,40 @@
-/* الجولة 10/11 — لسان التميمة بلا أي فراغ جانبي (شكوى «قرب ليش تباعد» — الدائرة
-   الحمراء كانت على فجوة inset-inline:10px): يلتصق بحافتي صندوق الإرسال تماماً
-   (inset-inline: 0 على حاوية بعرض 100% بلا حشوة أفقية) ويتداخل 1px مع حده العلوي
-   فيبدوان قطعة واحدة، والتميمة تطل من خلف حافته العلوية.
+/* الجولة 12 — إعادة بناء لسان حالة التميمة من الجذور وفق ملاحظة «مثل انت عندك حديث»:
+   اللسان القديم كان لوحاً بعرض الصندوق كامل (slab) يغطي الحافة العلوية ويترك
+   نصه ملتصقاً باليسار وبقية المساحة فارغة، والتميمة معزولة في الزاوية البعيدة —
+   مظهر ثقيل غير حديث. التصميم الجديد:
 
-   الطبقات مقصودة (z-index): التميمة 0 → خلفية اللسان 1 → النص 2. التميمة ليست
-   فوق الخلفية بل تحتها، لذلك جسدها يُحجب بالحافة العليا ورأسها فقط يظهر فوقها.
-   لا overflow:hidden هنا — القصّ سيقصّ التميمة نفسها. */
+   • كبسولة مدمجة (fit-content) تتوسط فوق صندوق الإرسال تماماً وتلمس حافته
+     العلوية بتداخل 1px يذيب خط الحد المشترك — لا فجوة يسار/يمين ولا تحويلة.
+   • خامة الكبسولة = خامة صندوق الإرسال نفسها (نفس المتغيرات في كل الثيمات
+     فتتطابق تلقائياً: Light / Dark / Soft) بلا أي لوح بلون منفصل.
+   • الطبقات (z-index داخل سياق .tab): خلفية الكبسولة 1 → التميمة 0 خلفها
+     (جسدها يُحجب بالحافة العلوية ورأسها فقط يطل فوقها) → النص 2.
+     لا overflow:hidden في أي طبقة — القصّ سيقصّ رأس التميمة.
+   • عرض السطر ثابت عبر الحالات الأربع (أوسع عبارة تقاس داخل الصفحة نفسها
+     عبر حشوة مخفية) فلا يقفز عرض الكبسولة عند تبديل الحالة — النص يتوسّط
+     داخل هذا العرض الثابت، والتبديل crossfade في مكانه.
+   • RTL/LTR: كل الإزاحات منطقية (inset-inline) فتنعكس تلقائياً. */
 
 .tab {
   position: absolute;
-  bottom: calc(100% - 1px); /* تداخل 1px يذيب خط الحد المشترك */
-  inset-inline: 0; /* leftGap = 0px / rightGap = 0px — بلا أي إزاحة أفقية */
+  bottom: calc(100% - 1px); /* تداخل 1px يذيب خط الحد المشترك مع الصندوق */
+  inset-inline: 0; /* يمتد بعرض المضيف ليتوسط الكبسولة فوق الصندوق */
   z-index: 6;
   display: flex;
+  justify-content: center; /* الكبسولة نفسها تتوسط، لا يتوسط النص وحده */
+  align-items: flex-end; /* قاع الكبسولة يلتصق بحافة الصندوق تماماً */
+  pointer-events: none;
+}
+
+/* الكبسولة المدمجة — هدف أنيميشن الظهور/الاختفاء */
+.capsule {
+  position: relative;
+  display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  height: 40px;
-  border-radius: 22px 22px 0 0;
-  pointer-events: none;
+  height: 36px;
+  padding-inline: 16px 18px;
+  border-radius: 999px 999px 0 0; /* قبة نصف دائرية فوق، قاع مسطح يندمج بالحافة */
   transform-origin: 50% 100%;
   /* خروج ناعم بالضبط 210ms (المدة في TSX = EXIT_MS) */
   transition:
@@ -25,30 +42,22 @@
     transform 210ms cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
-/* خلفية اللسان طبقة مستقلة حتى تجلس التميمة خلفها */
-.tab::before {
+/* خلفية الكبسولة = خامة صندوق الإرسال نفسها (تتطابق مع كل ثيم تلقائياً) */
+.capsule::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 1;
-  border: 1px solid rgba(72, 78, 58, 0.16);
+  border: 1px solid var(--dsw-alias-border-l2);
   border-bottom: none;
   border-radius: inherit;
-  background: linear-gradient(180deg, #efecdb 0%, #e6e3cf 100%);
-  box-shadow: 0 -2px 10px rgba(42, 46, 32, 0.08);
+  background: var(--dsw-alias-bg-elevated);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.14);
   pointer-events: none;
 }
 
-/* الليل: نفس اللسان الدافئ بنسخة معتمة تحافظ على طابع الملصق؛ وثيم Soft
-   الدافئ يجلس داخل هذه العائلة نفسها بتوافق تام */
-:global(body[data-ds-dark-theme]) .tab::before {
-  border-color: rgba(222, 214, 180, 0.14);
-  background: linear-gradient(180deg, #36332a 0%, #2c2a22 100%);
-  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.35);
-}
-
 /* الظهور: pop-in + ارتفاع بسيط + opacity 0→1 + scale لطيف */
-.enter {
+.enter .capsule {
   animation: mascot-pill-in 0.26s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
@@ -65,29 +74,30 @@
 }
 
 /* الاختفاء: fade + انزلال للأسفل — ثم يُفكَّك المكوّن بعد اكتمالها */
-.closing {
+.closing .capsule {
   opacity: 0;
   transform: translateY(10px);
 }
 
-/* التميمة تطل من خلف الحافة العلوية — الرأس فوق اللسان والجسد خلفه.
-   الغلاف يحمل الطفو (transform)، والصورة تحمل التنفّس (scale) فلا يتعارضان. */
+/* خانة التميمة عنصر داخل التدفق (بجانب النص لا في الزاوية البعيدة) —
+   الصورة مطلقة فوقه وتفيض للأعلى فيطل رأسها من خلف حافة الكبسولة */
 .mascotWrap {
-  position: absolute;
-  bottom: 4px;
-  inset-inline-start: 12px;
+  position: relative;
   z-index: 0;
-  height: 62px;
-  width: auto;
-  max-width: 70px;
+  flex-shrink: 0;
+  width: 46px;
+  height: 100%;
   animation: mascot-float 6.4s ease-in-out infinite;
 }
 
 .mascot {
+  position: absolute;
+  bottom: 1px;
+  inset-inline-start: 0;
   display: block;
-  height: 100%;
+  height: 52px;
   width: auto;
-  max-width: 68px;
+  max-width: none;
   object-fit: contain;
   filter: drop-shadow(0 2px 5px rgba(42, 46, 32, 0.22));
   animation: mascot-breathe 4.8s ease-in-out infinite;
@@ -140,21 +150,52 @@
 }
 
 /* سطر الحالة: روماني واحد دقيق — خط مقطعي رفيع (Roman-inspired serif) للسان فقط،
-   بقية الواجهة تبقى DM Sans. حجم 13.2–13.5px، تباعد طبيعي، سطر واحد لا يلتف. */
+   بقية الواجهة تبقى DM Sans. حجم 13.4px، تباعد طبيعي، سطر واحد لا يلتف.
+   labelWrap يأخذ عرض أوسع عبارة من الحشوة المخفية فيبقى ثابتاً عبر الحالات،
+   والنص الظاهر يتوسط داخل هذا العرض (كابسولة هادئة متزنة في الحالات الأربع). */
 .labelWrap {
   position: relative;
   z-index: 2;
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   height: 100%;
-  margin-inline-start: 82px;
+  margin-inline-start: 10px;
+}
+
+/* حشوة قياس مخفية: الصفحات الأربع مكدسة بلا ظهور — أعرضها يحدد عرض السطر
+   بقياس الخط الفعلي داخل المتصفح نفسه (لا أرقام معتاة تكسر على خطوط مختلفة).
+   كل صف flex بنفس بنية .label وبنفس الخط — وإلا كان القياس يضيع فجوة 6px
+   بين الأجزاء فيصغر العرض المحجوز عن أوسع عبارة فعلًا. */
+.sizer {
+  display: block;
+  height: 0;
+  visibility: hidden;
+  pointer-events: none;
+  font-family:
+    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
+    'Noto Serif', serif;
+  font-size: 13.4px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.sizerRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 0;
+  white-space: nowrap;
 }
 
 .label {
+  position: absolute;
+  inset: 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  color: #46503a;
+  color: var(--dsw-alias-label-secondary);
   font-family:
     'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
     'Noto Serif', serif;
@@ -169,20 +210,12 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-:global(body[data-ds-dark-theme]) .label {
-  color: #ddd7bd;
-}
-
 /* crossfade: الجديد يظهر في مكانه، والقديم يذوب فوق نفس الموضع (بلا قفزة أبعاد) */
 .labelSwap {
   animation: mascot-label-in 0.19s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
 .labelPrev {
-  position: absolute;
-  inset-inline-start: 0;
-  top: 50%;
-  transform: translateY(-50%);
   animation: mascot-label-out 0.17s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
@@ -217,7 +250,7 @@
   opacity: 0.94;
 }
 
-/* الإيموجي الحديثة بدل النقاط الثلاث — نبضة طفو ناعمة بطيئة تُشعرك أن Gemo
+/* الإيموجي الحديثة بدل النقاط الثلاث — نبضة طفو ناعمة بطيئة تُشعر أن Gemo
    حيّ ويعمل، بلا وميض ولا إزعاج */
 .emoji {
   font-size: 15px;
@@ -239,23 +272,25 @@
 
 /* الهاتف: نفس البنية بقياسات أصغر قليلاً — النص يبقى 13px في المدى المطلوب */
 @media (max-width: 520px) {
-  .tab {
-    height: 36px;
+  .capsule {
+    height: 34px;
+    padding-inline: 13px 15px;
   }
 
   .mascotWrap {
-    inset-inline-start: 8px;
-    bottom: 3px;
-    height: 54px;
-    max-width: 62px;
+    width: 40px;
   }
 
   .mascot {
-    max-width: 58px;
+    height: 50px;
   }
 
   .labelWrap {
-    margin-inline-start: 68px;
+    margin-inline-start: 8px;
+  }
+
+  .sizer {
+    font-size: 13px;
   }
 
   .label {
@@ -272,9 +307,9 @@
   }
 }
 
-/* احترام تقليل الحركة — الحركة تُلغى ويظل كل شيء ثابتًا ومقروءًا */
+/* احترام تقليل الحركة — الحركة تُلغى ويظل كل شيء ثابتاً ومقروءاً */
 @media (prefers-reduced-motion: reduce) {
-  .enter,
+  .enter .capsule,
   .mascotWrap,
   .mascot,
   .mascotNudge,
@@ -284,19 +319,19 @@
     animation: none;
   }
 
-  .tab {
+  .capsule {
     transition-duration: 0.01ms;
   }
 }
 
-:global(body.motion-off) .enter,
+:global(body.motion-off) .enter .capsule,
 :global(body.motion-off) .mascotWrap,
 :global(body.motion-off) .mascot,
 :global(body.motion-off) .mascotNudge,
 :global(body.motion-off) .emoji,
 :global(body.motion-off) .labelSwap,
 :global(body.motion-off) .labelPrev,
-:global(body.motion-reduced) .enter,
+:global(body.motion-reduced) .enter .capsule,
 :global(body.motion-reduced) .mascotWrap,
 :global(body.motion-reduced) .mascot,
 :global(body.motion-reduced) .mascotNudge,
