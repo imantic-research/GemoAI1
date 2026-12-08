@@ -11,6 +11,7 @@ import {
   Server,
   Settings as SettingsIcon,
   Sparkles,
+  TrendingUp,
   User,
   Volume2,
   X,
@@ -35,6 +36,7 @@ import {
   useSettings,
 } from '../../services/settings.js'
 import { usePageNav } from '../../services/nav.js'
+import { setEngineSetting, useEngineSettings } from '../../services/agent/engineSettings.js'
 import { OPENAI_VOICES, type TtsVoice } from '../../services/api/voices.js'
 import { getSpeechStatus } from '../../services/api/speech.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
@@ -150,6 +152,9 @@ const SettingsContent = () => {
                 <SoundRow />
                 <AutoSaveRow />
                 <BrowserNotificationsRow />
+                {/* الجولة 9 — «ميزة التطور» التي كانت بلا زر (شكوى الأزرار المخفية):
+                    مفتاح تطور مهارات الوكيل ظاهر الآن في General مباشرة */}
+                <EvolutionRow />
                 <LocaleSetting />
                 <TtsVoiceSetting />
                 <LocationSetting />
@@ -320,6 +325,22 @@ const AutoSaveRow = () => {
       description={t('autoSaveDesc')}
       checked={autoSave}
       onChange={setAutoSave}
+    />
+  )
+}
+
+/** الجولة 9 — مفتاح «تطور الوكيل» (skillEvolution): كان يعمل في المحرك بلا أي
+    واجهة — الآن زر ظاهر في General بشرح ما يفعله بالضبط */
+const EvolutionRow = () => {
+  const t = useTranslate()
+  const skillEvolution = useEngineSettings((state) => state.skillEvolution)
+  return (
+    <SettingRow
+      Icon={TrendingUp}
+      label={t('engineSkillEvolution')}
+      description={t('engineSkillEvolutionHint')}
+      checked={skillEvolution}
+      onChange={(value) => setEngineSetting('skillEvolution', value)}
     />
   )
 }
