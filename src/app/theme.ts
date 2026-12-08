@@ -13,7 +13,7 @@ const subscribeOsTheme = (listener: () => void) => {
 const getOsTheme = (): Theme => (query.matches ? 'dark' : 'light')
 
 const resolveTheme = (preference: ThemePreference, osTheme: Theme): Theme =>
-  preference === 'system' ? osTheme : preference
+  preference === 'system' ? osTheme : preference === 'soft' ? 'dark' : preference
 
 export const useTheme = (): Theme => {
   const preference = useSettings((state) => state.themePreference)
@@ -27,7 +27,7 @@ const syncPageBackground = () => {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', backgroundColor)
 }
 
-const applyTheme = (theme: Theme) => {
+const applyTheme = (theme: Theme, soft = false) => {
   const body = document.body
   body.classList.add('change-theme')
   body.classList.toggle('dark', theme === 'dark')
@@ -36,6 +36,12 @@ const applyTheme = (theme: Theme) => {
     body.setAttribute('data-ds-dark-theme', 'dark')
   } else {
     body.removeAttribute('data-ds-dark-theme')
+  }
+  // الجولة 8: الثيم «الناعم» — عائلة داكنة بقاعدة دافئة مريحة للعين، تتبع الواجهة كاملة
+  if (soft) {
+    body.setAttribute('data-ds-soft-theme', 'soft')
+  } else {
+    body.removeAttribute('data-ds-soft-theme')
   }
   document.documentElement.style.colorScheme = theme
   if (document.readyState === 'complete') {
@@ -47,12 +53,16 @@ const applyTheme = (theme: Theme) => {
 }
 
 let appliedTheme: Theme | null = null
+let appliedSoft = false
 
 const syncTheme = () => {
-  const theme = resolveTheme(useSettings.getState().themePreference, getOsTheme())
-  if (theme !== appliedTheme) {
+  const preference = useSettings.getState().themePreference
+  const theme = resolveTheme(preference, getOsTheme())
+  const soft = preference === 'soft'
+  if (theme !== appliedTheme || soft !== appliedSoft) {
     appliedTheme = theme
-    applyTheme(theme)
+    appliedSoft = soft
+    applyTheme(theme, soft)
   }
 }
 

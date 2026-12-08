@@ -4,7 +4,7 @@ import { normalizeLocation, type UserLocation } from './location.js'
 
 export type Locale = 'zh-CN' | 'en-US' | 'ar' | 'ku'
 
-export type ThemePreference = 'light' | 'dark' | 'system'
+export type ThemePreference = 'light' | 'dark' | 'soft' | 'system'
 
 export type MotionSpeed = 'on' | 'off'
 
@@ -159,7 +159,7 @@ const initialLocation = (): UserLocation | null => {
 
 const initialThemePreference = (): ThemePreference => {
   const saved = read(KEYS.themePreference)
-  return saved === 'light' || saved === 'dark' ? saved : 'system'
+  return saved === 'light' || saved === 'dark' || saved === 'soft' ? saved : 'system'
 }
 
 const VOICE_VALUES: readonly TtsVoice[] = [...DEEPSEEK_VOICES, ...OPENAI_VOICES]

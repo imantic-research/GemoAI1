@@ -1771,6 +1771,20 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       void extractAndStoreMemories(extractionContext, extractionModel, userText, assistantText)
     }
   }
+  // الجولة 8 — جسر البريفيو: تسليم ويب في الشات يفتح البريفيو الحي تلقائياً
+  // ويحدّثه على كل إعادة كتابة (الكود الأحدث يتبعه البريفيو بلا نقرات)
+  if (ctx.reply.status === 'done' && ctx.sessionId && !ctx.controller.signal.aborted) {
+    const delivered = extractDeliveryFiles(getReplyText(ctx.reply))
+    if (delivered.length > 0) {
+      void import('../../../preview/chatPreviewSync.js').then(({ syncChatDeliveryPreview }) =>
+        syncChatDeliveryPreview(
+          ctx.sessionId,
+          ctx.request.question.content.replace(/\s+/g, ' ').slice(0, 48),
+          delivered
+        )
+      )
+    }
+  }
   if (ctx.reply.status === 'done' && ctx.isAgentSession && ctx.toolsEnabled && ctx.agentSteps > 0 && !ctx.controller.signal.aborted) {
     const taskSummary = ctx.request.question.content
     if (ctx.pathVerificationTriggered) {

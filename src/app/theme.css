@@ -208,12 +208,22 @@ body[data-ds-dark-theme] {
      —— 深底需要明显更强的品牌水洗才不读作黑色；叠层永远在内容之下 */
   --gemo-bg-accent-wash: 38%;
   --gemo-bg-accent-glow: 42%;
-  /* الجولة 7 (أمر المستخدم «لون خلفية Claude من الصور»): اللوحة الداكنة أصبحت درجات
-     Claude الدافئة المستخرجة من لقطات تطبيق Claude (#1a1917 أساس + طبقات أدكن تدرجاً) */
+  /* الجولة 8 (أمر المستخدم): الداكن يعود للوحة التطبيق الأصلية — والألوان الدافئة
+     أصبحت ثيماً منفصلاً باسمه «ناعم» (body[data-ds-soft-theme]) لا تعديلاً على الداكن */
+  --dsw-alias-bg-base: var(--dsw-static-neutral-bluish-950);
+  --dsw-alias-bg-elevated: var(--dsw-static-neutral-bluish-900);
+  --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
+  --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-800);
+
+/* الجولة 8 — الثيم «الناعم»: عائلة داكنة بقاعدة دافئة مستخرجة من لقطات المستخدم،
+   تتبع الواجهة كاملة (كل متغيرات الداكن تصح وتموّه الدافئ فوقها) */
+body[data-ds-dark-theme][data-ds-soft-theme] {
   --dsw-alias-bg-base: rgb(26, 25, 23);
   --dsw-alias-bg-elevated: rgb(34, 33, 30);
   --dsw-alias-bg-layer-2: rgb(44, 42, 39);
   --dsw-alias-bg-layer-3: rgb(54, 52, 48);
+}
+
   --dsw-alias-bg-skeleton: rgba(255, 255, 255, 0.08);
   --dsw-alias-border-inverted: rgba(255, 255, 255, 0.06);
   --dsw-alias-border-l1: rgba(255, 255, 255, 0.06);

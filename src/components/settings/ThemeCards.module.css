@@ -12,8 +12,9 @@
 
 .head {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  /* الجولة 8: 4 بطاقات — minmax(0,1fr) يمنع تمدد الأعمدة فوق الحاوية (سبب التداخل المقصوص) */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .item {
@@ -60,6 +61,7 @@
   padding: 12px 10px 10px;
   border-radius: 11px;
   overflow: hidden;
+  min-width: 0;
 }
 
 .previewBars {
@@ -94,6 +96,10 @@
 
 .previewToggleKnobOn {
   transform: translateX(11px);
+}
+
+.cardSelected .previewToggle {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
 }
 
 .label {
