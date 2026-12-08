@@ -5,7 +5,7 @@ export const DELEGATE_TASK_SPEC: OpenAIToolSpec = {
   function: {
     name: 'delegate_task',
     description:
-      'Delegate a self-contained subtask to an independent specialist subagent that runs with its own context and tool budget (alias: agent_delegate — same tool). Use to parallelize work (e.g. one subagent researches while another codes, a third reviews or tests) or to isolate a focused effort. The subagent cannot spawn further subagents. Issue multiple delegate_task calls in the SAME round to run them in parallel. Returns a structured result: status, steps used, tools used, files delivered and the final report.',
+      'Delegate a self-contained subtask to an independent specialist subagent with its own context and tool budget (alias: agent_delegate). Use to parallelize (research while coding, review after) or isolate focused work. Subagents cannot spawn further subagents. Issue multiple calls in the SAME round to run them in parallel. Returns status, steps/tools used, files delivered and the final report.',
     parameters: {
       type: 'object',
       properties: {
@@ -23,7 +23,7 @@ export const DELEGATE_TASK_SPEC: OpenAIToolSpec = {
           type: 'array',
           items: { type: 'string' },
           description:
-            'Optional restriction of the tool set, e.g. ["web_search", "read_link"]. Default: web_search, read_link, python_run, run_js, write_file, web_download, list_project_files, read_project_file, plus the v9.7 expansion set (edit_file, search_files, code_analysis, run_tests, image_*, gif_*, memory_search, api_request).',
+            'Optional tool restriction, e.g. ["web_search", "read_link"]. Default: the standard web/code/file set plus the v9.7 expansion (edit_file, search_files, code_analysis, run_tests, image_*, gif_*, memory_search, api_request).',
         },
         max_steps: {
           type: 'integer',

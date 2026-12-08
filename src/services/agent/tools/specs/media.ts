@@ -9,7 +9,7 @@ export const mediaSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'image_generate',
         description:
-          "Generate a high-quality image from a text prompt using the configured image model (real image generation via the provider's /images/generations API — NOT SVG, canvas or CSS drawing). Call this whenever the user asks to create, draw, paint, design or make a picture, photo, illustration, artwork, anime, render, or poster. Pass the user's visual request in the prompt VERBATIM (any language is fine — v1.49 automatically rewrites it into a rich English scene prompt with faithful semantics before generation). If you add visual details the user asked for (style, colors, subject), include them exactly. Also use it to produce FRAMES for an animated GIF: call it several times with the same scene but small progressive changes (pose / position / expression), then pass the generated frame images to gif_assemble. If it reports that no image model is configured, tell the user honestly and point them to Settings → Providers → Image Model — never write an SVG/HTML drawing as a substitute for a requested photo or artwork.",
+          "Generate a real image from text via the configured image model (provider's /images/generations — not SVG/canvas drawing). Call whenever the user asks to create/draw/design a picture, photo, illustration, artwork or poster. Pass the user's request verbatim in prompt (any language; auto-rewritten into a rich English scene) plus any requested visual details exactly. For GIF frames of a real subject: call 4-8 times with small progressive changes, then gif_assemble. If no image model is configured, say so honestly and point to Settings → Providers → Image Model — never substitute an SVG/HTML drawing.",
         parameters: {
           type: 'object',
           properties: {
@@ -168,7 +168,7 @@ export const mediaSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'gif_generate',
         description:
-          'Generate a REAL animated GIF (GIF89a, real per-frame rendering + LZW encoding) from an animation PRESET: bounce | pulse | orbit | wave | typing | spinner | countdown | progress | particles | marquee. Presets render geometric shapes and text only — they CANNOT draw custom subjects. If the user wants an animated GIF of a real subject (a cat, a logo, a character): do NOT use presets and do NOT web-search — call image_generate 4-8 times with the same scene and small progressive changes to create frames, then gif_assemble those frames into the GIF.',
+          'Generate a REAL animated GIF (GIF89a, per-frame rendering + LZW) from a preset: bounce|pulse|orbit|wave|typing|spinner|countdown|progress|particles|marquee — geometric shapes/text only. For a custom subject (cat, logo, character): do NOT use presets or web-search; call image_generate 4-8 times for frames, then gif_assemble.',
         parameters: {
           type: 'object',
           properties: {
@@ -228,7 +228,7 @@ export const mediaSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'gif_assemble',
         description:
-          'Assemble multiple images into one animated GIF (each image becomes a frame, normalized to the first image size). THIS IS THE WAY to create an animated GIF of any custom subject (a cat, a logo, a character): first generate 4-8 frames with image_generate (same scene, small progressive changes in pose / position / expression), then pass the frame URLs here. Never fetch GIFs from the web when the user asks you to MAKE one — the user wants your own creation.',
+          'Assemble images into one animated GIF (each image = one frame, normalized to the first size). The way to animate a custom subject: 4-8 image_generate frames (same scene, small progressive changes) passed here. Never fetch a web GIF when the user asks you to MAKE one.',
         parameters: {
           type: 'object',
           properties: {

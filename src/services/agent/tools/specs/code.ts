@@ -10,7 +10,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'python_run',
         description:
-          'Run Python code in the browser (Pyodide/WASM) and return stdout and the last expression value. Use for math, data processing, algorithms, verification, or any precise computation. Print results with print() to see them. Common packages from the Pyodide distribution (numpy, pandas, matplotlib, scipy, sympy, PIL/Pillow, scikit-learn, requests-free modules and more) ARE available and load automatically when you import them - just import and use; the first import of a heavy package (matplotlib/pandas) may take a few seconds to load. No network access and no pip install beyond these prebuilt packages.',
+          'Run Python 3 in the browser (Pyodide/WASM); returns stdout + last value. numpy/pandas/matplotlib/scipy/sympy/PIL auto-load on import (heavy first import may take seconds). No network or pip. Use print() to inspect.',
         parameters: {
           type: 'object',
           properties: { code: { type: 'string', description: 'Python source code to execute' } },
@@ -26,7 +26,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'run_js',
         description:
-          'Run JavaScript code in a sandboxed Web Worker (pure logic, no DOM) and return captured console output plus the result value. Use to verify logic, test algorithms, format data, or compute values. document, window, localStorage and all DOM/UI APIs are UNAVAILABLE in this worker - never create elements, canvases or render graphics here; to build UI deliver an HTML/SVG file with write_file instead, and use python_run for plotting data (matplotlib). console.log/warn/error are captured. Async code is awaited (5s limit).',
+          'Run JS in a sandboxed Web Worker (no DOM): returns console output + result. document/window/localStorage are unavailable — never render UI here; deliver HTML/SVG via write_file and plot with python_run (matplotlib). console.* captured; async awaited (5s limit).',
         parameters: {
           type: 'object',
           properties: { code: { type: 'string', description: 'JavaScript source code to execute' } },
@@ -78,7 +78,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'remote_terminal',
         description:
-          'Execute a shell command in the REAL cloud workspace: a genuine Linux environment (bash) on the deployment\'s Archil disk, with CPython 3.10 + pip, Node.js 24 + npm and git. Files persist across calls in this chat\'s own workspace directory. Available by default on Gemo Cloud (or through a user-configured sandbox provider); when neither exists, the result says so honestly. In Read Only mode execution is refused. Destructive commands are reported verbatim and bounded by the permission mode.',
+          'Execute a shell command in the real cloud Linux workspace (bash, CPython 3.10 + pip, Node 24 + npm, git). Files persist per chat. Needs Gemo Cloud or a sandbox provider — the result says so honestly when absent; refused in Read Only mode. Destructive commands are bounded by the permission mode.',
         parameters: {
           type: 'object',
           properties: {
@@ -98,7 +98,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'remote_python',
         description:
-          'Run Python code in the REAL cloud workspace with a genuine CPython 3.10 runtime, pip installs and file access — NOT the browser Pyodide (python_run stays available for local, network-less execution). Provided by Gemo Cloud by default; when no cloud workspace or sandbox provider exists, the result says so honestly. Stdout, stderr, exit code and pip availability are all real.',
+          'Run real CPython 3.10 in the cloud workspace with pip and file access (unlike browser-based python_run). Needs Gemo Cloud/sandbox provider; the result is honest when absent.',
         parameters: {
           type: 'object',
           properties: {
@@ -122,7 +122,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'remote_node',
         description:
-          'Run Node.js code (or npm scripts) in the REAL cloud workspace with a genuine Node.js 24 runtime and npm installs — NOT the browser JS worker (run_js stays available for local pure-logic execution). Provided by Gemo Cloud by default; when no cloud workspace or sandbox provider exists, the result says so honestly. Stdout, stderr and exit code are real.',
+          'Run real Node.js 24 (inline code or npm script) in the cloud workspace (unlike browser-based run_js). Needs Gemo Cloud/sandbox provider; the result is honest when absent.',
         parameters: {
           type: 'object',
           properties: {
@@ -147,7 +147,7 @@ export const codeSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'git_command',
         description:
-          'Run a Git operation in the REAL remote sandbox workspace (status, diff, log, branch, add, commit, checkout, apply). Read-only operations (status/diff/log/branch) are safe to run freely. Mutating operations (add/commit/checkout) operate on the sandbox workspace only. NEVER pushes to a remote repository — pushing always requires an explicit user request and approval; the tool refuses push/pull to remotes unless the user asked for it.',
+          'Run a Git operation (status/diff/log/branch/add/commit/checkout/apply) in the remote sandbox. Read-only ops are safe; mutating ops affect the sandbox only. Never pushes — push/pull to remotes is refused unless the user explicitly asked.',
         parameters: {
           type: 'object',
           properties: {
