@@ -282,91 +282,121 @@
   color: var(--dsw-alias-brand-primary);
 }
 
-.effortChevron {
-  width: 13px;
-  height: 13px;
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0.24, 1);
+/* v1.48.3 → الجولة 10：档位内联滑块（见下方 effortBlock 区块说明） */
+
+/* v1.48.3 → الجولة 10（用户命令 «مثل تبع انت بي دقه … حتي تبع effort اعمل نفس
+   تبعك»）：档位选择从二级浮层改为菜单内联的分段滑块（参考截图同款）——
+   二级浮层在手机上从屏幕右缘溢出（用户报告的 «مشكله علي هواتف»），
+   内联滑块从根上消灭该问题；滑块拇指随选中档平滑滑动。 */
+
+.effortBlock {
+  margin-top: 5px;
+  padding: 9px 10px 11px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
 }
 
-.effortChevronOpen {
-  transform: rotate(90deg);
-}
-
-/* v1.48.3（用户命令 «تبع Reasoning effort تلك غير تصميمه و طريقه فتحها من جذور
-   تكون خارج صندوق افضل و انميشين فتح»）：档位选择不再内嵌展开 —— 它是真正的
-   二级浮层：独立锚定卡出现在菜单盒【外侧】（submenu 侧挂，horizontalFrom =
-   菜单右缘，右侧放不下自动翻左侧），z 901 压于菜单之上；开启动画 = 从行侧
-   fade + scale(0.94→1)，motion-off / reduced-motion 退化为瞬现。 */
-.optionEffortOpen {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.effortPopover {
-  position: fixed;
-  z-index: 901;
-  box-sizing: border-box;
-  min-width: 150px;
-  padding: 5px;
-  border-radius: 14px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-elevated);
-  box-shadow:
-    0 20px 52px rgba(0, 0, 0, 0.26),
-    0 2px 10px rgba(0, 0, 0, 0.12);
-  outline: none;
-  transform-origin: left center;
-  animation: effortPopoverIn 0.18s var(--ds-ease-out, ease-out) both;
-}
-
-@keyframes effortPopoverIn {
-  from {
-    opacity: 0;
-    transform: scale(0.94);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.effortOption {
+.effortHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 0 3px 8px;
+}
+
+.effortTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.effortTitle svg {
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.effortValue {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.effortValueActive {
+  color: var(--dsw-alias-brand-text);
+}
+
+/* المقطع المنزلق: مضلع رمادي هادئ، المقسومات متساوية، والنابة البيضاء تنزلق
+   إلى الشريحة المختارة (نفس لغة المرجع) */
+.effortTrack {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  box-sizing: border-box;
+  height: 34px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-skeleton);
+  outline: none;
+}
+
+.effortThumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 8px;
+  background: var(--dsw-alias-button-elevated-fill);
+  box-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.18),
+    0 0 0 1px var(--dsw-alias-border-l2);
+  transition:
+    left 0.22s cubic-bezier(0.32, 0.72, 0.24, 1),
+    width 0.22s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.effortSeg {
+  position: relative;
+  z-index: 1;
   border: none;
-  border-radius: 9px;
+  border-radius: 8px;
   background: none;
   font: inherit;
-  font-size: 12.5px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  text-align: start;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
   outline: none;
   user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
   transition:
-    background var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out),
     color var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out);
 }
 
-.effortOptionHighlight,
-.effortOption:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+.effortSeg:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+.effortSegActive {
   color: var(--dsw-alias-label-primary);
+  font-weight: 700;
 }
 
-.effortOption:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: -2px;
-}
-
-.effortOptionSelected {
-  color: var(--dsw-alias-brand-primary);
-  font-weight: 600;
+/* الهاتف: القائمة تمد عرض الشاشة بهوامش 8px بدل الارتكاز على نقطة قد تقصها */
+@media (max-width: 520px) {
+  .menu {
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
 }
 
 @keyframes modelMenuIn {
@@ -385,9 +415,8 @@
   .menu,
   .chevron,
   .checkDraw,
-  .effortPopover,
-  .effortOption,
-  .effortChevron {
+  .effortThumb,
+  .effortSeg {
     animation: none;
     transition: none;
   }
@@ -396,9 +425,8 @@
 :global(body.motion-off) .menu,
 :global(body.motion-off) .chevron,
 :global(body.motion-off) .checkDraw,
-:global(body.motion-off) .effortPopover,
-:global(body.motion-off) .effortOption,
-:global(body.motion-off) .effortChevron {
+:global(body.motion-off) .effortThumb,
+:global(body.motion-off) .effortSeg {
   animation: none;
   transition: none;
 }
@@ -406,9 +434,8 @@
 :global(body.motion-reduced) .menu,
 :global(body.motion-reduced) .chevron,
 :global(body.motion-reduced) .checkDraw,
-:global(body.motion-reduced) .effortPopover,
-:global(body.motion-reduced) .effortOption,
-:global(body.motion-reduced) .effortChevron {
+:global(body.motion-reduced) .effortThumb,
+:global(body.motion-reduced) .effortSeg {
   animation: none;
   transition: none;
 }
