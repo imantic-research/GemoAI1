@@ -214,6 +214,27 @@ export const setDynamicToolSpecsProvider = (provider: (() => OpenAIToolSpec[]) |
   dynamicToolSpecsProvider = provider
 }
 
+/**
+ * عقد الأدوات لكل مود (الجولة 4) — نقطة التخصيص الوحيدة لقائمة الأدوات:
+ *   Chat → CHAT_CORE_TOOLS (+ CHAT_DELIVERY_TOOLS عند تفعيل الكتابة)
+ *   Work/Agent → DOMAIN_CORE[domain] (النطاق يوسّع القائمة لا يبدّل المود)
+ * إضافة أدوات مستقبلية (وقت/تاريخ، بحث مباشر، معلومات الجهاز، Google Drive،
+ * Work، Student) = إضافة اسم للقائمة المناسبة هنا فقط دون لمس محرك التنفيذ.
+ */
+export const resolveToolListForMode = (
+  mode: 'chat' | 'agent',
+  options?: { domain?: TaskDomain; includeWriteTools?: boolean }
+): { builtin: readonly BuiltinToolName[] } => {
+  if (mode === 'chat') {
+    return {
+      builtin: options?.includeWriteTools
+        ? [...CHAT_CORE_TOOLS, ...CHAT_DELIVERY_TOOLS]
+        : CHAT_CORE_TOOLS,
+    }
+  }
+  return { builtin: DOMAIN_CORE[options?.domain ?? 'general'] }
+}
+
 export const buildProgressiveTools = (
   domain: TaskDomain,
   policies: (tool: BuiltinToolName) => { enabled: boolean; permission: string },
@@ -252,13 +273,8 @@ export const buildProgressiveTools = (
     specs.push(spec.spec)
     declared.add(name)
   }
-  for (const name of chatMode ? CHAT_CORE_TOOLS : DOMAIN_CORE[domain]) {
+  for (const name of resolveToolListForMode(chatMode ? 'chat' : 'agent', { domain, includeWriteTools }).builtin) {
     pushBuiltin(name)
-  }
-  if (chatMode && includeWriteTools) {
-    for (const name of CHAT_DELIVERY_TOOLS) {
-      pushBuiltin(name)
-    }
   }
   for (const name of discovery.used) {
     if (name in TOOL_SPECS) {
