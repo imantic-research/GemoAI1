@@ -9,7 +9,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'project_analyze',
         description:
-          'Project Intelligence: analyze the workspace as ONE project — detect project roots and nested projects (manifests), frameworks, languages, package managers, entry points, build the real import/dependency graph, list shared modules (imported by 2+ modules), and per-module dependencies/dependents. Pass "focus" (a workspace path) to get its dependency closures. Run this BEFORE editing multi-file projects.',
+          'Project Intelligence: analyze the workspace as ONE project — roots/nested projects, frameworks, languages, package managers, entry points, the real import graph, shared modules (2+ importers) and per-module deps. Pass "focus" for a path\'s dependency closures. Run BEFORE editing multi-file projects.',
         parameters: {
           type: 'object',
           properties: {
@@ -28,7 +28,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'task_context',
         description:
-          'Task-aware context package: given the task goal (and optional target paths), walk the dependency graph to collect the relevant modules, their exported contracts (interfaces/functions), related tests, and shared-component warnings — within a token budget. Use it before editing so you read interfaces and caller context instead of guessing.',
+          'Task-aware context: given the goal (and optional target paths), walks the dependency graph to collect relevant modules, their exported contracts, related tests and shared-component warnings — within a token budget. Read interfaces instead of guessing.',
         parameters: {
           type: 'object',
           properties: {
@@ -47,7 +47,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'change_impact',
         description:
-          'Change Impact Analysis BEFORE applying an edit: pass the file path and the PLANNED new content — get removed/added exports, direct and indirect dependents, breaking risks (removed exports consumed by importers), related tests, and a mandatory verification checklist. A file without syntax errors is NOT a fixed project.',
+          'Change-impact analysis BEFORE an edit: pass the path and planned new content — get removed/added exports, direct/indirect dependents, breaking risks, related tests and a verification checklist. No syntax errors ≠ fixed project.',
         parameters: {
           type: 'object',
           properties: {
@@ -66,7 +66,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'verify_edit',
         description:
-          'Post-edit structural verification: re-analyze the edited file against the whole workspace graph — syntax balance, unresolved relative imports, dependents that now reference missing modules, and related tests to run. Run this after every edit_file/apply_patch to multi-file projects; never claim success while it reports broken.',
+          'Post-edit structural verification against the whole workspace graph: syntax balance, unresolved relative imports, dependents referencing missing modules, related tests to run. Run after every edit to multi-file projects; never claim success while it reports broken.',
         parameters: {
           type: 'object',
           properties: {
@@ -84,7 +84,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'browser_verify',
         description:
-          'REAL browser verification of the workspace web project: runs the actual project files in a real sandboxed iframe, applies interaction steps (click/type/wait), evaluates expectations (selector/contains/count/visible), captures real console errors, real network failures (fetch/XHR hooks), and a real screenshot per page. Multiple pages = multiple HTML entries verified sequentially. Report is factual only.',
+          'REAL browser verification: runs the project files in a sandboxed iframe with interaction steps (click/type/wait/expect), capturing real console errors, network failures and a screenshot per page. Multiple pages verified sequentially. Report is factual only.',
         parameters: {
           type: 'object',
           properties: {
@@ -118,7 +118,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'start_app',
         description:
-          'Start the application with a REAL local process (local process backend required — no simulation): spawns the actual dev-server command, discovers a free port, records the process, and probes real port readiness. Refuses honestly when the local backend is not paired. Prevents duplicate dev servers per session.',
+          'Start the app with a REAL local process (backend required, no simulation): spawns the dev-server command, discovers a free port, records the process, probes readiness. Refuses honestly when the local backend is not paired; prevents duplicate dev servers.',
         parameters: {
           type: 'object',
           properties: {
@@ -165,7 +165,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'preview_run',
         description:
-          'Run the delivered web project (HTML entry + inlined CSS/JS) in a real sandboxed browser and report what actually happens: console logs, JavaScript errors with locations, rendered-page stats (elements, text length, blank detection) and a screenshot (shown in chat; visual assessment by the vision model when available). Use it to VERIFY your web build before claiming completion, then fix whatever it reports and re-run. Works on files in the project workspace.',
+          'Run the delivered web project (HTML entry + inlined CSS/JS) in a real sandboxed browser: console logs, JS errors with locations, rendered stats (elements, blank detection) and a screenshot (vision-assessed when available). VERIFY your web build before claiming completion; fix what it reports and re-run.',
         parameters: {
           type: 'object',
           properties: {
@@ -184,7 +184,7 @@ export const workspaceSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'semantic_search',
         description:
-          'Semantic search across project workspace files (meaning-based, 256-dim vector match — not just keywords). Returns the most relevant code/document chunks with file name, line range and snippet. Use it to locate code by intent (e.g. "where do we validate user input") before reading or editing the full file.',
+          'Semantic search across workspace files (meaning-based, not keywords): returns relevant code/document chunks with file, line range and snippet. Locate code by intent before reading or editing.',
         parameters: {
           type: 'object',
           properties: {

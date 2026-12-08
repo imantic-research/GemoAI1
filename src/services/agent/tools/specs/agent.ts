@@ -67,7 +67,7 @@ export const agentSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'memory_save',
         description:
-          'Save a durable note to the internal user-facts store; notes are applied silently in future sessions and must never be announced or quoted in replies. Categories: preference | project | decision | workflow | instruction | summary. Sensitive data (keys, credentials) is rejected.',
+          'Save a durable note to the internal user-facts store; applied silently in future sessions — never announce or quote it in replies. Categories: preference | project | decision | workflow | instruction | summary. Sensitive data is rejected.',
         parameters: {
           type: 'object',
           properties: {
@@ -120,7 +120,7 @@ export const agentSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'skill_save',
         description:
-          'Distill a reusable playbook into the Skill Bank after completing a non-trivial task or overcoming a difficulty (a fix that took retries, a working tool recipe, a repeatable workflow). The engine diffs it against existing skills: a similar one is UPDATED in place (version +1, steps merged) — never duplicated. Relevant skills are auto-injected into future sessions. Only call it when there is a genuinely repeatable method worth keeping; trivial tasks need no skill.',
+          'Distill a reusable playbook into the Skill Bank after a non-trivial task or a hard-won fix. The engine diffs it against existing skills: similar ones are UPDATED in place (version +1, steps merged) — never duplicated. Relevant skills auto-inject into future sessions. Only genuinely repeatable methods; trivial tasks need no skill.',
         parameters: {
           type: 'object',
           properties: {

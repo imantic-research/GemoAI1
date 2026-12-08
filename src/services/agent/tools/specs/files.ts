@@ -9,7 +9,7 @@ export const filesSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'write_file',
         description:
-          'Save a NEW file to the chat project (Claude Code style delivery). The user can download each file individually, get all files as ZIP, and preview HTML/SVG in-app. Use when the user asks for a website, document, code project or any file deliverable. For MODIFYING an existing file, ALWAYS use edit_file or apply_patch with the smallest targeted diff instead — write_file on an existing path is REJECTED by the anti-rewrite guard unless the content is genuinely new, or you pass overwrite: true for an intentional full rewrite. Never paste the same content as a normal code block afterwards.',
+          'Save a NEW file to the chat project (downloadable individually or as ZIP; HTML/SVG previewable). To MODIFY an existing file always use edit_file/apply_patch with the smallest diff — write_file on an existing path is rejected by the anti-rewrite guard unless genuinely new, or overwrite: true for an intentional rewrite. Never repeat the content as a code block afterwards.',
         parameters: {
           type: 'object',
           properties: {
@@ -33,7 +33,7 @@ export const filesSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'read_project_file',
         description:
-          'Read the full content of a file in this session\'s workspace by its real path (files saved with write_file/edit_file, or files inside an attached ZIP\'s extracted folder, e.g. "my-project/package.json"). Use before updating or extending an existing file so you keep all its parts. For very large files pass offset/limit to read a specific line range (chunked reading) instead of re-reading everything.',
+          'Read a workspace file by real path (saved files or ZIP-extracted, e.g. "my-project/package.json"). Read before updating an existing file. Large files: pass offset/limit for chunked reading instead of re-reading everything.',
         parameters: {
           type: 'object',
           properties: {
@@ -53,7 +53,7 @@ export const filesSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'list_project_files',
         description:
-          "List the real files in this session's workspace: everything saved with write_file/edit_file AND everything extracted from ZIP archives the user attached (each archive lives in its own folder, e.g. my-project/src/app.ts). Paths are real nested paths. Call before writing or updating files to see what already exists, and before answering questions about an attached archive's contents. For large trees use the optional prefix filter (e.g. \"my-project/src\") instead of reading the whole listing.",
+          'List real workspace files (saved via write_file/edit_file + ZIP-extracted, nested paths). Call before writing/updating files and before answering questions about an attached archive. Large trees: use the prefix filter instead of the full listing.',
         parameters: {
           type: 'object',
           properties: {
@@ -75,7 +75,7 @@ export const filesSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'edit_file',
         description:
-          'Edit an existing workspace file with exact search-and-replace. Use for targeted changes to a file previously written with write_file — much cheaper than rewriting the whole file. old_text must match exactly (including whitespace/indentation).',
+          'Exact search-and-replace in a workspace file — cheapest targeted change. old_text must match exactly (whitespace/indentation included).',
         parameters: {
           type: 'object',
           properties: {
@@ -96,7 +96,7 @@ export const filesSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'apply_patch',
         description:
-          'Apply multiple search-and-replace hunks to one workspace file ATOMICALLY: every old_text must be found exactly once, otherwise nothing is written. Use for multi-part edits in one call.',
+          'Apply multiple search-and-replace hunks to one workspace file atomically: every old_text must match exactly once, otherwise nothing is written. Use for multi-part edits in one call.',
         parameters: {
           type: 'object',
           properties: {
@@ -126,7 +126,7 @@ export const filesSpecs: Partial<Record<BuiltinToolName, ToolSpec>> = {
       function: {
         name: 'delete_file',
         description:
-          'Delete a file (or directory, recursively) from the workspace. Destructive — only call when the user asked to remove something.',
+          'Delete a workspace file (or directory, recursively). Destructive — only call when the user asked to remove something.',
         parameters: {
           type: 'object',
           properties: { path: { type: 'string', description: 'File or directory path to delete' } },
