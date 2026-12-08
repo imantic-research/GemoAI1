@@ -38,7 +38,7 @@ const src = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   check('身份：核心系统提示词声明 Gemo × Imantic Research', storeSrc.includes('developed by Imantic Research'))
   check('身份：provider 身份替换分支已移除（DeepSeek 专属身份不存在）', !storeSrc.includes('该助手为DeepSeek'))
   check('身份：getSystemPrompt 不再引用任何 locale 变量切换身份段', !storeSrc.includes('GEMO_CORE_ZH') && !storeSrc.includes('THINKING_DISCIPLINE_ZH') && !storeSrc.includes('RENDER_CAPABILITY_ZH'))
@@ -79,7 +79,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   check('语言：核心提示词含跟随用户语言规则（含阿拉伯语）', storeSrc.includes('Reply in the language the user writes in (including Arabic)'))
   check('语言：规则明确「系统指令语言不决定回复语言」', storeSrc.includes('The language of these system instructions does not determine the response language'))
   const planSrc = storeSrc
@@ -100,7 +100,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   check('执行现实：Agent 指令层存在 EXECUTION REALITY 段', storeSrc.includes('EXECUTION REALITY'))
   check('执行现实：Python → Pyodide（python_run）', storeSrc.includes('python_run (Pyodide'))
   check('执行现实：run_js 非 Node.js', storeSrc.includes('NOT Node.js'))
@@ -113,24 +113,24 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   const viewSrc = src('src/services/chat/view.ts')
   const discoverySrc = src('src/services/agent/toolDiscovery.ts')
   const trackerSrc = src('src/services/agent/fileTracker.ts')
   check('交付可见：isDelivery 块仍被排除出正文文本（不进 pendingText）', viewSrc.includes('block.isDelivery'))
   check('交付去墙：交付代码块不再拼进聊天正文（v1.0.3 用户指令：Agent 模式不贴代码墙）', !viewSrc.includes('const deliveryMarkdown = deliveries.map'))
-  check('交付去墙：修改既有文件不再整段进聊天（Files 面板 / 步骤卡 Diff 承担展示）', storeSrc.includes("const op = recordFileWrite(sessionId, result.fileBlock.name"))
+  check('交付去墙：修改既有文件不再整段进聊天（Files 面板 / 步骤卡 Diff 承担展示）', storeSrc.includes("const op = recordFileWrite(ctx.sessionId, result.fileBlock.name"))
   check('交付去墙：一揽子剥离（stripLargeCodeBlocks）已移除，仅保留内容级去重', !storeSrc.includes('stripLargeCodeBlocks') && storeSrc.includes('stripDuplicateDeliveries'))
   check('交付去墙：FILE DELIVERY 指令指向 Files 面板与 Diff（与真实行为一致）', storeSrc.includes('appear automatically in the Files panel and delivery cards'))
   check('文件追踪：fileTracker 存在（created/modified/deleted/renamed 折叠态）', trackerSrc.includes("op: FileTrackOp") || trackerSrc.includes('recordFileWrite'))
   check('文件追踪：智能 Diff（LCS 统一 diff：hunk 头 + 上下文）', src('src/services/agent/toolExecutors.ts').includes('lcsUnifiedDiff'))
   check('工具认知：TOOL USE 指令为自适应声明（声明集 + 使用/晋升单调增长）', storeSrc.includes('ADAPTIVE TOOLS: the tools declared in this request') && storeSrc.includes('already-used and promoted tools stay declared'))
-  check('工具认知：toolDiscovery 自适应声明（chat 轻量核心 / 域核心 + used + promoted）', discoverySrc.includes('CHAT_CORE_TOOLS') && discoverySrc.includes('Adaptive Declaration') && discoverySrc.includes('noteToolUsage'))
-  check('工具认知：插件工具保持声明（用户显式接入的集成）', discoverySrc.includes('已连接的插件工具（用户显式接入的集成，保持声明）'))
+  check('工具认知：toolDiscovery 自适应声明（chat 轻量核心 / 域核心 + used + promoted）', discoverySrc.includes('CHAT_CORE_TOOLS') && discoverySrc.includes('noteToolUsage') && discoverySrc.includes('getToolPolicy'))
+  check('工具认知：插件工具保持声明（用户显式接入的集成）', discoverySrc.includes('getPluginToolSpecs()') && discoverySrc.includes('isPluginEnabled(spec.pluginGate)'))
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   const planSrc = src('src/services/agent/plan.ts')
   const routingSrc = src('src/services/chat/engineRouting.ts')
   check('计划语义：所有计划一律待批准（approvePlan 只由用户点击触发，不再自动开跑）',
@@ -150,7 +150,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
   check('权限对齐：edit_file / apply_patch 默认与 write_file 同级（allow，工作区写同一风险等级）', /key: 'edit_file',[\s\S]{0,420}permission: 'allow'/.test(integrationsSrc) && /key: 'apply_patch',[\s\S]{0,420}permission: 'allow'/.test(integrationsSrc))
   check('权限对齐：一次性迁移把 9.7.5 强制的 ask 拨回 allow（新迁移键）', integrationsSrc.includes("gemocode:policy-migration-101"))
   check('权限对齐：delete_file 仍需审批（破坏性操作保持 ask）', /key: 'delete_file',[\s\S]{0,420}permission: 'ask'/.test(integrationsSrc))
-  check('救援阈值：任意非 mermaid 围栏触发交付救援（两行小文件不再漏网）', storeSrc.includes('hasUndeliveredCodeBlock(getReplyText(reply))') && !storeSrc.includes('hasLargeCodeBlock'))
+  check('救援阈值：任意非 mermaid 围栏触发交付救援（两行小文件不再漏网）', storeSrc.includes('hasUndeliveredCodeBlock(getReplyText(ctx.reply))') && !storeSrc.includes('hasLargeCodeBlock'))
   check('快照真源：项目文件快照只认 isDelivery 交付块（模型粘贴不再伪装成文件）', /collectProjectFiles[\s\S]{0,700}isDelivery === true/.test(storeSrc))
 }
 
@@ -180,7 +180,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
   const promptSources = [
     'src/services/chat/store/engine.ts',
     'src/services/chat/store/send.ts',
-    'src/services/chat/store/stream.ts',
+    'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts',
     'src/services/agent/personas.ts',
     'src/services/agent/subagent.ts',
     'src/services/memory/extract.ts',

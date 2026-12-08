@@ -154,14 +154,19 @@ const entry = (id, lastUsedAt, extra = {}) => ({
 
 // ============ 6) إثبات التوصيل في مصادر الإنتاج (البوابة الهيكلية) ============
 {
-  const stream = readFileSync(resolve(root, 'src/services/chat/store/stream.ts'), 'utf8')
+  // v0.6.1 split stream.ts into stream/{index,context,research,tools}.ts —
+  // the wiring gate now reads the split files as one stream surface.
+  const streamDir = resolve(root, 'src/services/chat/store/stream')
+  const stream = ['index.ts', 'context.ts', 'research.ts', 'tools.ts']
+    .map((f) => readFileSync(resolve(streamDir, f), 'utf8'))
+    .join('\n')
   const publishes = (stream.match(/cognitiveBus\.publish\(/g) ?? []).length
-  check('W1 exactly 5 publish call sites in stream.ts', publishes === 5, `sites=${publishes}`)
-  check('W2 five labelled points present', ['1/5 · route', '2/5 · tool', '3/5 · judge', '4/5 · memory', '5/5 · task'].every((m) => stream.includes(m)))
-  check('W3 route uses real decision', stream.includes('cognitiveBus.publish(routeEvent({ mode: engineDecision'))
-  check('W4 tool uses real ok + measured ms', stream.includes('toolDoneEvent(name, result.ok, Date.now() - execStartedAt, sessionId)'))
+  check('W1 exactly 5 publish call sites across stream/*', publishes === 5, `sites=${publishes}`)
+  check('W2 every bus-publishing stream file imports cognitiveBus', ['index.ts', 'context.ts', 'tools.ts'].every((f) => readFileSync(resolve(streamDir, f), 'utf8').includes('import { cognitiveBus }')))
+  check('W3 route uses real decision', stream.includes('cognitiveBus.publish(routeEvent({ mode: ctx.engineDecision'))
+  check('W4 tool uses real ok + measured ms', stream.includes('toolDoneEvent(name, result.ok, Date.now() - execStartedAt, ctx.sessionId)'))
   check('W5 memory writes go through rememberTraced (no bare addMemory left)', (stream.match(/\baddMemory\(/g) ?? []).length === 0 && (stream.match(/rememberTraced\(/g) ?? []).length >= 3)
-  check('W6 task settle covers all statuses', stream.includes('cognitiveBus.publish(taskSettleEvent(sessionId, reply.status))'))
+  check('W6 task settle covers all statuses', stream.includes('cognitiveBus.publish(taskSettleEvent(ctx.sessionId, ctx.reply.status))'))
   const store = readFileSync(resolve(root, 'src/services/memory/store.ts'), 'utf8')
   check('W7 persist writes through to idb', store.includes('writeThroughIdb(next)') && store.includes('void hydrateBankFromIdb()'))
   check('W8 addMemory contract unchanged (wrapper over detailed)', store.includes('addMemoryDetailed(content, category, options).status'))

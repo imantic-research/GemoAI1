@@ -43,7 +43,7 @@ runs on every push and pull request.
 | `worker/src` | Cloudflare Worker: `/v1` proxy, auth, quota, flags, Composio, Browser Run |
 | `migrations/` | D1 schema (`npm run db:migrate`, `npm run db:migrate:remote`) |
 | `public/` | static files copied as-is (`_headers`, `manifest.webmanifest`) |
-| `scripts/` | the historical per-release check scripts |
+| `scripts/` | live test suites (`test-*`), mocks and deploy utilities |
 
 ## Configuration
 
