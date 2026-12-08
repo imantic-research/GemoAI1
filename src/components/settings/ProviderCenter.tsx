@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
+import { Server } from 'lucide-react'
 import {
   IconCheckOutline16,
   IconCloseOutline16,
@@ -42,6 +43,16 @@ import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
 import settingsStyles from './Settings.module.css'
 import styles from './ProviderCenter.module.css'
+
+/* الجولة 9 — لوحة ألوان هوية المزود: لون ثابت لكل اسم (hash بسيط ومستقر) */
+const AVATAR_HUES = ['#3964fe', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#14b8a6', '#f97316', '#6366f1']
+const avatarHue = (name: string) => {
+  let sum = 0
+  for (const ch of name) {
+    sum += ch.charCodeAt(0)
+  }
+  return AVATAR_HUES[sum % AVATAR_HUES.length]
+}
 
 type EditState = { mode: 'closed' } | { mode: 'add' } | { mode: 'edit'; provider: Provider }
 
@@ -104,6 +115,10 @@ export const ProviderCenter = () => {
   return (
     <>
       <div className={clsx(settingsStyles.cell, styles.header)}>
+        {/* الجولة 9 — شارة رأس بتدرج هوية (لغة التصميم الكرياتيف الموحدة) */}
+        <span className={styles.headerIcon} aria-hidden>
+          <Server size={16} strokeWidth={1.8} />
+        </span>
         <div className={styles.titleWrap}>
           <div className={styles.title}>{t('pcTitle')}</div>
           <div className={styles.subtitle}>{t('pcSubtitle')}</div>
@@ -240,6 +255,15 @@ const ProviderRow = ({
             {active ? <IconCheckOutline16 /> : null}
           </span>
         </button>
+        {/* الجولة 9 — قرص هوية المزود: أول حرف الاسم بلون ثابت مشتق من الاسم
+            (نفس المزود = نفس اللون دائماً) — لمسة Canva-like بلا مساس بالمنطق */}
+        <span
+          className={clsx(styles.avatar, active && styles.avatarActive)}
+          style={{ '--avatar-c': avatarHue(provider.name) } as React.CSSProperties}
+          aria-hidden
+        >
+          {provider.name.trim().charAt(0).toUpperCase() || 'G'}
+        </span>
         <span className={styles.name}>{provider.name}</span>
         {provider.builtIn ? <span className={styles.pill}>{t('providerBuiltIn')}</span> : null}
         {active ? (

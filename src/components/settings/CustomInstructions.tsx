@@ -41,16 +41,18 @@ const PERSONALITIES: {
     | 'personalityCreativeDesc'
     | 'personalityCustomDesc'
   icon: React.ReactNode
+  /** الجولة 9 — لون هوية لكل شخصية (شارة الأيقونة + هالة البطاقة النشطة) */
+  hue: string
 }[] = [
-  { value: 'default', labelKey: 'personalityDefault', descKey: 'personalityDefaultDesc', icon: <IconAutoSparkles16 /> },
-  { value: 'professional', labelKey: 'personalityProfessional', descKey: 'personalityProfessionalDesc', icon: <IconUserOutline16 /> },
-  { value: 'friendly', labelKey: 'personalityFriendly', descKey: 'personalityFriendlyDesc', icon: <IconSparkOutline16 /> },
-  { value: 'concise', labelKey: 'personalityConcise', descKey: 'personalityConciseDesc', icon: <IconBoltFill16 /> },
-  { value: 'detailed', labelKey: 'personalityDetailed', descKey: 'personalityDetailedDesc', icon: <IconBookOutline16 /> },
-  { value: 'playful', labelKey: 'personalityPlayful', descKey: 'personalityPlayfulDesc', icon: <IconPaletteOutline16 /> },
-  { value: 'academic', labelKey: 'personalityAcademic', descKey: 'personalityAcademicDesc', icon: <IconThinkOutline16 /> },
-  { value: 'creative', labelKey: 'personalityCreative', descKey: 'personalityCreativeDesc', icon: <IconFlameOutline16 /> },
-  { value: 'custom', labelKey: 'personalityCustom', descKey: 'personalityCustomDesc', icon: <IconFeatherOutline16 /> },
+  { value: 'default', labelKey: 'personalityDefault', descKey: 'personalityDefaultDesc', icon: <IconAutoSparkles16 />, hue: '#3964fe' },
+  { value: 'professional', labelKey: 'personalityProfessional', descKey: 'personalityProfessionalDesc', icon: <IconUserOutline16 />, hue: '#4f6df5' },
+  { value: 'friendly', labelKey: 'personalityFriendly', descKey: 'personalityFriendlyDesc', icon: <IconSparkOutline16 />, hue: '#10b981' },
+  { value: 'concise', labelKey: 'personalityConcise', descKey: 'personalityConciseDesc', icon: <IconBoltFill16 />, hue: '#f59e0b' },
+  { value: 'detailed', labelKey: 'personalityDetailed', descKey: 'personalityDetailedDesc', icon: <IconBookOutline16 />, hue: '#6366f1' },
+  { value: 'playful', labelKey: 'personalityPlayful', descKey: 'personalityPlayfulDesc', icon: <IconPaletteOutline16 />, hue: '#ec4899' },
+  { value: 'academic', labelKey: 'personalityAcademic', descKey: 'personalityAcademicDesc', icon: <IconThinkOutline16 />, hue: '#14b8a6' },
+  { value: 'creative', labelKey: 'personalityCreative', descKey: 'personalityCreativeDesc', icon: <IconFlameOutline16 />, hue: '#f97316' },
+  { value: 'custom', labelKey: 'personalityCustom', descKey: 'personalityCustomDesc', icon: <IconFeatherOutline16 />, hue: '#8b5cf6' },
 ]
 
 export const CustomInstructions = () => {
@@ -116,6 +118,7 @@ export const CustomInstructions = () => {
               role="radio"
               aria-checked={personality === item.value}
               disabled={!enabled}
+              style={{ '--persona-c': item.hue } as React.CSSProperties}
               className={clsx(
                 styles.personalityCard,
                 personality === item.value && styles.personalityCardActive

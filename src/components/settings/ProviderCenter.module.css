@@ -4,7 +4,6 @@
   /* الجولة 8 — رأس بطاقة بقاعدة متدرجة خفيفة وهوية بصرية */
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
   margin-top: 4px;
@@ -15,8 +14,46 @@
     var(--dsw-alias-bg-elevated);
 }
 
+/* الجولة 9 — شارة رأس: أيقونة الخدمات في صندوق متدرج هوية (بلغة rowIcon الموحدة) */
+.headerIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--dsw-alias-brand-primary), color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, #8b5cf6));
+  color: #fff;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
+}
+
+/* الجولة 9 — قرص هوية المزود: أول حرف الاسم بلون ثابت مشتق من الاسم */
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 16%, transparent);
+  color: var(--avatar-c, var(--dsw-alias-brand-text));
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+.avatarActive {
+  background: var(--avatar-c, var(--dsw-alias-brand-primary));
+  color: #fff;
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 40%, transparent);
+}
+
 .titleWrap {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
