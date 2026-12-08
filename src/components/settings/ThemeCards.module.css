@@ -3,8 +3,9 @@
 .cell {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 16px;
+  /* الجولة 9: حشوة 14px + فجوات 12px — البطاقات لا تلمس حافة الحاوية أبداً */
+  gap: 12px;
+  padding: 14px;
   border-radius: 14px;
   /* الجولة 8: قاعدة بمزيج العلامة — layer-2 أبيض في الوضع الفاتح فلم يكفِ؛
    خلط 5% من لون العلامة على قاعدة الوضع يضمن تمايز الحاوية عن بطاقة Light */
@@ -16,7 +17,7 @@
   display: grid;
   /* الجولة 8: 4 بطاقات — minmax(0,1fr) يمنع تمدد الأعمدة فوق الحاوية (سبب التداخل المقصوص) */
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 
 .item {
@@ -52,14 +53,18 @@
   box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary);
 }
 
-/* نافذة المعاينة المصغّرة داخل البطاقة */
+/* نافذة المعاينة المصغّرة داخل البطاقة — الجولة 9: ارتفاع محدد بدل aspect-ratio
+   (القياس الحي أثبت أن aspect-ratio انفجر لـ207px داخل بطاقة 189px وفاض عن الصفحة)،
+   وmax-width حاجز بنيوي لا يسمح للمعاينة بتجاوز بطاقتها مهما حدث */
 .preview {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  aspect-ratio: 1.9;
+  max-width: 100%;
+  height: 92px;
+  box-sizing: border-box;
   padding: 12px 10px 10px;
   border-radius: 11px;
   overflow: hidden;
