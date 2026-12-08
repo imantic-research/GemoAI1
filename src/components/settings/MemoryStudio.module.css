@@ -843,6 +843,88 @@
   color: var(--dsw-alias-brand-text);
 }
 
+/* ---------- الجولة 9 — بطل التوليد الحي (تميمة + Generating لامعة) ---------- */
+
+.activityHero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-2));
+}
+
+/* الأيقونة الكرتونية المتحركة — تميمة Gemo بنبض خفيف فوق قاعدة دائرية */
+.activityMascot {
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+  animation: memory-mascot-bob 1.8s ease-in-out infinite;
+  filter: drop-shadow(0 2px 6px rgba(20, 24, 40, 0.18));
+}
+
+@keyframes memory-mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.activityHeroBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.activityHeroLabel {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--dsw-alias-label-primary);
+}
+
+.activityHeroHint {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.activityHeroPreview {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* الحالة الخاملة — الإطار ظاهر دائماً (شكوى «ما تظهرليش إطاراتك») */
+.activityIdle {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activityMascot {
+    animation: none;
+  }
+}
+
+:global(body.motion-off) .activityMascot {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .activityDotLive,
   .activityDots {

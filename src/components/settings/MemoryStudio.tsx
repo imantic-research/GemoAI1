@@ -16,6 +16,7 @@ import { setEngineSetting, useEngineSettings } from '../../services/agent/engine
 import { Button } from '../base/Button.js'
 import { Switch } from '../base/Switch.js'
 import { IconBrain } from '../base/icons.js'
+import { ShineText } from '../ui/ShineText.js'
 import { showToast } from '../base/toastState.js'
 import {
   AlertDialog,
@@ -28,6 +29,10 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.js'
 import styles from './MemoryStudio.module.css'
+
+/* تميمة Gemo الكرتونية — أيقونة حالة التوليد الحيّة (طلب «أيقونة كرتونية فوق
+   كلمة generating» بتصميم town-monty-poster) */
+const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
 
 const MANUAL_CATEGORY = 'preference' as const
 
@@ -147,48 +152,68 @@ const MemoryMasterSwitch = () => {
  * الجولة 8 — سجل ما يفعله وكيل الذاكرة حرفياً (بدل التشغيل الصامت/الحالة
  * الخافتة المجهولة): كل تشغيل استخراج يظهر — قيد المراجعة الآن، ماذا قرأ،
  * كم مرشحاً، وما حُفظ فعلاً بمحتواه.
+ * الجولة 9 — شكوى «ما تظهرليش إطاراتك»: السجل ظاهر دائماً الآن، وعند التشغيل
+ * بطل «Generating» بأيقونة التميمة الكرتونية + نص لامع (shimmer) بدل الحالة
+ * الخافتة المجهولة — وتحته ما يفعله الوكيل بالضبط (يقرأ → يرشّح → يحفظ بالمحتوى).
  */
 const MemoryActivityLog = () => {
   const t = useTranslate()
   const activity = useMemoryActivity((state) => state.entries)
-  if (activity.length === 0) {
-    return null
-  }
+  const running = activity.find((entry) => entry.status === 'running')
+  const completed = running ? activity.filter((entry) => entry.id !== running.id) : activity
   return (
     <div className={styles.activityBlock}>
       <div className={styles.activityTitle}>{t('memoryActivityTitle')}</div>
-      <ul className={styles.activityList}>
-        {activity.slice(0, 6).map((entry) => (
-          <li key={entry.id} className={clsx(styles.activityRow, entry.status === 'running' && styles.activityRunning)}>
-            <span className={clsx(styles.activityDot, entry.status === 'running' && styles.activityDotLive)} aria-hidden />
-            <div className={styles.activityBody}>
-              <div className={styles.activityHead}>
-                {entry.status === 'running' ? (
-                  <span className={styles.activityState}>
-                    {t('memoryActivityRunning')}
-                    <span className={styles.activityDots} aria-hidden>···</span>
+      {running ? (
+        <div className={styles.activityHero}>
+          <img
+            src={GEMO_MASCOT_ANIMATED_URL}
+            alt=""
+            draggable={false}
+            className={styles.activityMascot}
+          />
+          <div className={styles.activityHeroBody}>
+            <ShineText className={styles.activityHeroLabel} duration={1600}>
+              {t('memoryGeneratingTitle')}
+            </ShineText>
+            <div className={styles.activityHeroHint}>{t('memoryGeneratingHint')}</div>
+            {running.preview ? (
+              <div className={styles.activityHeroPreview}>{running.preview}</div>
+            ) : null}
+          </div>
+        </div>
+      ) : activity.length === 0 ? (
+        <div className={styles.activityIdle}>{t('memoryActivityIdle')}</div>
+      ) : null}
+      {completed.length > 0 ? (
+        <ul className={styles.activityList}>
+          {completed.slice(0, 6).map((entry) => (
+            <li key={entry.id} className={styles.activityRow}>
+              <span className={clsx(styles.activityDot, entry.status === 'running' && styles.activityDotLive)} aria-hidden />
+              <div className={styles.activityBody}>
+                <div className={styles.activityHead}>
+                  {entry.status === 'error' ? (
+                    <span className={clsx(styles.activityState, styles.activityStateError)}>{t('memoryActivityError')}</span>
+                  ) : (
+                    <span className={styles.activityState}>{t('memoryActivityDone', { saved: entry.saved, candidates: entry.candidates })}</span>
+                  )}
+                  <span className={styles.activityTime}>
+                    {new Date(entry.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
                   </span>
-                ) : entry.status === 'error' ? (
-                  <span className={clsx(styles.activityState, styles.activityStateError)}>{t('memoryActivityError')}</span>
-                ) : (
-                  <span className={styles.activityState}>{t('memoryActivityDone', { saved: entry.saved, candidates: entry.candidates })}</span>
-                )}
-                <span className={styles.activityTime}>
-                  {new Date(entry.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-                </span>
+                </div>
+                <div className={styles.activityPreview}>{entry.preview}</div>
+                {entry.savedContents.length > 0 ? (
+                  <ul className={styles.activitySaved}>
+                    {entry.savedContents.map((content, index) => (
+                      <li key={index} className={styles.activitySavedItem}>+ {content}</li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
-              <div className={styles.activityPreview}>{entry.preview}</div>
-              {entry.savedContents.length > 0 ? (
-                <ul className={styles.activitySaved}>
-                  {entry.savedContents.map((content, index) => (
-                    <li key={index} className={styles.activitySavedItem}>+ {content}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }
