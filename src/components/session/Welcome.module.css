@@ -317,7 +317,8 @@
     justify-content: center;
     max-width: none;
     margin: 0;
-    padding: 0 16px env(safe-area-inset-bottom);
+    /* المساحة الآمنة السفلية تُحسب في .caveat فقط (مرة واحدة) */
+    padding: 0 16px;
   }
 
   .mascot {
@@ -349,7 +350,7 @@
   .caveat {
     flex-shrink: 0;
     width: 100%;
-    padding: 6px 0;
+    padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
     font-size: 11px;
     line-height: 16px;
     text-align: center;

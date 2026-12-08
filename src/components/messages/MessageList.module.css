@@ -22,9 +22,36 @@
   overflow-x: hidden;
   overflow-x: clip;
   overflow-y: auto;
+  /* v1.60.0 — الخط الرمادي الثابت على الحافة: المقبض صار شفافًا في وضع السكون
+     ولا يظهر إلا عند المرور فوق منطقة المحادثة (overlay-like). gutter يبقى
+     ثابتًا حتى لا يقفز عرض المحتوى عند ظهور المقبض. */
   scrollbar-gutter: stable;
-  scrollbar-color: var(--scroll-color) transparent;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
   overscroll-behavior-y: contain;
+}
+
+.scroll:hover {
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: transparent;
+  background-clip: padding-box;
+}
+
+.scroll:hover::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-color);
 }
 
 .column {
