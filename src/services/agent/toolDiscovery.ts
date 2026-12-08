@@ -29,6 +29,8 @@ const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
     'run_js',
     'web_search',
     'read_link',
+    // الجولة 6: agent coding بلا list كان يخمّن المسارات (فشل read لملف غير موجود في الواقع)
+    'list_project_files',
     'write_file',
     'edit_file',
     'read_project_file',
@@ -52,7 +54,8 @@ const DOMAIN_CORE: Record<TaskDomain, readonly BuiltinToolName[]> = {
     'semantic_search',
     'preview_run',
   ],
-  data: ['python_run', 'run_js', 'write_file', 'api_request', 'semantic_search'],
+  // الجولة 6: data كانت تكتب بلا قراءة/سرد — تناقض (لا يمكن التحقق مما كُتب)
+  data: ['python_run', 'run_js', 'list_project_files', 'read_project_file', 'write_file', 'api_request', 'semantic_search'],
   media: [
     'image_generate',
     'image_edit',

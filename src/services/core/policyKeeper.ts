@@ -29,7 +29,9 @@ export type GuardInput = {
 }
 
 export const guardToolCall = async (input: GuardInput): Promise<GuardOutcome> => {
-  const decision = resolvePermission(input.name, input.policy)
+  // الجولة 6: تمرير الوسائط — استثناء قراءة api_request (GET/HEAD) يعمل في مسار
+  // الوكلاء الفرعيين أيضاً (كان يُعتمد كل GET هنا رغم وعد المعفاة في permissions)
+  const decision = resolvePermission(input.name, input.policy, 'builtin', input.args)
   if (decision.action === 'block') {
     return { stage: 'permission', blocked: true, decision }
   }
