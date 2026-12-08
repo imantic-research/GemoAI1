@@ -9,7 +9,7 @@ import { getActiveModelInfo, getProviderContext } from '../../providers/store.js
 import { type EffortLevel } from '../../providers/capabilities.js'
 import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
-import { getSkillPrompt, getSkillPromptCompact, getToolPolicy } from '../../integrations/store.js'
+import { getSkillPrompt, getSkillPromptCompact, getToolPolicy, hydrateBuiltinSkillPrompts } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
 import { personaPromptText, type AgentPersona } from '../../agent/personas.js'
 import { RESPONSE_POLICY_EN } from '../../policy/responsePolicy.js'
@@ -607,6 +607,9 @@ export const buildOpenAIRequest = async (
   const historyCap = lean ? LEAN_HISTORY_MESSAGES : windowHistoryCap
   const leanHistory = history.length > historyCap ? history.slice(-historyCap) : history
   const responseShape = detectResponseShape(question.content)
+  // الجولة 5: أجسام المهارات تُحمَّل على الطلب — مرة واحدة قبل أول بناء نظام نصي
+  // (كاش لاحق فوري؛ الفشل لا يرمي — يُعاد المحاولة في الطلب القادم)
+  await hydrateBuiltinSkillPrompts()
   const systemPrompt = getSystemPrompt(injections.persona, {
     developmentLoop: injections.developmentLoop === true,
     lean,

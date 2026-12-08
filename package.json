@@ -17,7 +17,7 @@
     "ci": "npm run type && npm run lint && npm run test:unit && npm run build",
     "test": "npm run test:unit && npm run test:e2e && npm run test:all",
     "test:watch": "node --test --watch tests/",
-    "test:unit": "node --test tests/unit.test.mjs tests/security.test.mjs tests/mode-contract.test.mjs tests/tool-contract.test.mjs",
+    "test:unit": "node --test tests/unit.test.mjs tests/security.test.mjs tests/mode-contract.test.mjs tests/tool-contract.test.mjs tests/skill-registry.test.mjs",
     "test:e2e": "node --test tests/e2e.pipeline.mjs",
     "db:migrate": "wrangler d1 execute gemo-db --file=./migrations/0001_init.sql --local",
     "db:migrate:remote": "wrangler d1 execute gemo-db --file=./migrations/0001_init.sql --remote",

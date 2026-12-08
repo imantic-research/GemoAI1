@@ -24,7 +24,7 @@ import { recordImageGenerationOutcome } from '../../../providers/operationRegist
 import { isChatCapableModel, validateOperation } from '../../../providers/modelModality.js'
 import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
 import { markEffortUnsupported } from '../../../providers/capabilities.js'
-import { getToolPolicy } from '../../../integrations/store.js'
+import { getToolPolicy, hydrateBuiltinSkillPrompts } from '../../../integrations/store.js'
 import { buildProgressiveTools, classifyTaskDomain, noteToolUsage, resetToolDiscovery } from '../../../agent/toolDiscovery.js'
 import { estimateToolSpecsTokens } from '../../../agent/tokenEstimate.js'
 import { scanTextToolCalls } from '../../../agent/textToolCall.js'
@@ -51,7 +51,8 @@ import { computeBackoff, isRecoverableNetworkError, isRecoverableRateLimit, read
 import { selectFallback } from '../../../providers/fallbackSelection.js'
 import { compactAgentTrail, sanitizeTrailForResume, summarizeTrailForToollessFallback, trimTrailToSafeBoundary } from '../../../agent/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
-import { runSelfCheck, deepCheckTs } from '../../../agent/selfCheck.js'
+// الجولة 5: selfCheck (ومعه acorn ~240KB) يُحمَّل مؤجلاً عند مسار التحقق فقط —
+// لا يوجد أي استيراد ثابت له في البث (بوابة الاختبار تمنع عودته للحزمة الابتدائية)
 import { verifyClaimedPaths } from '../../../agent/pathVerify.js'
 import { listWorkspaceTree } from '../../../agent/workspaceFsTools.js'
 import { recordImprovementObservation } from '../../../agent/improvements.js'
@@ -634,6 +635,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               })
               try {
                 const { planContextBudget } = await import('../../../agent/contextBudget.js')
+                await hydrateBuiltinSkillPrompts()
                 const systemPrompt = getSystemPrompt(ctx.persona, {
                   developmentLoop: ctx.isAgentSession && ctx.toolsEnabled,
                   cloudWorkspace: ctx.remoteSandboxReady === true,
@@ -1061,6 +1063,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   }
                 } catch {
                 }
+                // الجولة 5: استيراد ديناميكي — acorn لا يدخل الحزمة الابتدائية، ويُحمَّل
+                // فقط عند التحقق من ملفات مُسلّمة (مسار Work)
+                const { runSelfCheck, deepCheckTs } = await import('../../../agent/selfCheck.js')
                 const check = runSelfCheck(toCheck)
                 ctx.lastSelfCheck = check
                 settleStage(ctx, 

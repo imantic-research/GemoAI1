@@ -170,38 +170,69 @@ for (const source of SOURCES) {
   }
 }
 
-const asJsString = (value) => JSON.stringify(value)
+// الجولة 5 — التقسيم المقاس: أجسام الـprompt (الثقيلة) في chunk مؤجل مستقل،
+// والRegistry (metadata) ثابت خفيف في builtinSkillLibrary.ts.
+// القياس: 317.5KB كانت داخل الحزمة الابتدائية (main.js) — الفصل أخرجها منها.
+const repoRoot = new URL('..', import.meta.url).pathname
+const skillDir = join(repoRoot, 'src/services/integrations')
 
-const blocks = skills.map((skill) => {
-  const header = `  {\n    id: ${asJsString(skill.id)},\n    name: ${asJsString(skill.name)},\n    category: ${asJsString(skill.category)},`
-  const prompt = skill.prompt
-    .split('\n')
-    .map((line) => `      ${JSON.stringify(line)},`)
-    .join('\n')
-  return `${header}\n    prompt: [\n${prompt}\n    ].join('\\n'),\n    enabled: false,\n    builtIn: true,\n    createdAt: 0,\n  },`
-})
+const promptsRecord = {}
+for (const skill of skills) {
+  promptsRecord[skill.id] = skill.prompt
+}
+const bodiesFile = `// أجسام المهارات المدمجة — نصوص الـprompt فقط (chunk مؤجل).
+// مولَّد آليًّا (scripts/gen-builtin-skills.mjs) — لا تحرّره يدويًّا.
+// ممنوع استيراده ثابتاً في أي ملف (بوابة الاختبار تمنع عودته للحزمة الابتدائية).
+export const BUILTIN_SKILL_PROMPTS: Record<string, string> = ${JSON.stringify(promptsRecord)}
+`
 
-const file = `import type { Skill } from './store.js'
+const seeds = skills.map(({ prompt, ...meta }) => ({ ...meta, builtIn: true }))
+const registryFile = `import type { Skill } from './store.js'
 
 /**
- * مكتبة المهارات المدمجة الحقيقية (v1.59.0 — أمر المستخدم «جيب سكيلز صح من مواقع»):
- * كل مهارة هنا هي SKILL.md حقيقية بنصها الكامل من مستودعات GitHub عامة:
+ * سجل المهارات المدمجة (Skill Registry) — v1.59.0 + الجولة 5:
+ * كل مهارة هنا هي SKILL.md حقيقية من مستودعات GitHub عامة:
  *   - anthropics/skills — المهارات الرسمية من Anthropic (${skills.filter((s) => s.source === 'anthropics/skills').length} مهارة)
  *   - obra/superpowers — مهارات هندسة البرمجيات المجتمعية (${skills.filter((s) => s.source === 'obra/superpowers').length} مهارات)
  * الملف مولَّد آليًّا (scripts/gen-builtin-skills.mjs) — لا تحرّره يدويًّا.
- * حقول Skill متوافقة مع services/integrations/store.ts (Skill type)؛
- * الحقن في system prompt يبقى مع سقف الميزانية نفسه (getSkillPrompt).
+ * Metadata فقط هنا؛ الأجسام في builtinSkillPromptBodies.ts تُحمَّل على الطلب
+ * عبر loadBuiltinSkillPrompts (كاش + إعادة محاولة)، وتُطبَّق بدالة نقية
+ * تملأ المدمجات الفارغة فقط (تعديلات المستخدم لا تُلمس — mergeBuiltin).
  */
+export type BuiltinSkillSeed = Omit<Skill, 'prompt' | 'builtIn'> & { builtIn?: boolean }
 
-export type BuiltinSkillSeed = Pick<Skill, 'id' | 'name' | 'category' | 'prompt' | 'enabled' | 'builtIn' | 'createdAt'>
+export const BUILTIN_SKILL_SEEDS: BuiltinSkillSeed[] = ${JSON.stringify(seeds)}
 
-export const BUILTIN_SKILL_LIBRARY: BuiltinSkillSeed[] = [
-${blocks.join('\n')}
-]
+let promptsPromise: Promise<Record<string, string>> | null = null
+
+export const loadBuiltinSkillPrompts = (): Promise<Record<string, string>> => {
+  if (!promptsPromise) {
+    promptsPromise = import('./builtinSkillPromptBodies.js')
+      .then((module) => module.BUILTIN_SKILL_PROMPTS)
+      .catch((error: unknown) => {
+        // إعادة المحاولة: الفشل يصفّر الكاش فيُسمح بمحاولة عند الطلب القادم
+        promptsPromise = null
+        throw error
+      })
+  }
+  return promptsPromise
+}
+
+/** تطابق نقية: تملأ prompt المدمجات الفارغة فقط — بلا لمس تعديلات المستخدم أو المهارات الخاصة */
+export const applyBuiltinSkillPrompts = (
+  skills: Skill[],
+  prompts: Record<string, string>
+): Skill[] =>
+  skills.map((skill) =>
+    skill.builtIn && !skill.prompt && typeof prompts[skill.id] === 'string' && prompts[skill.id].length > 0
+      ? { ...skill, prompt: prompts[skill.id] }
+      : skill
+  )
 `
 
-writeFileSync('/home/z/my-project/gemo-chat/src/services/integrations/builtinSkillLibrary.ts', file)
-console.log(`generated ${skills.length} skills:`)
+writeFileSync(join(skillDir, 'builtinSkillPromptBodies.ts'), bodiesFile)
+writeFileSync(join(skillDir, 'builtinSkillLibrary.ts'), registryFile)
+console.log(`generated ${skills.length} skills (registry + deferred bodies):`)
 for (const skill of skills) {
   console.log(`  ${skill.id.padEnd(38)} ${String(skill.chars).padStart(6)} chars  ${skill.truncated ? '(truncated)' : ''}`)
 }
