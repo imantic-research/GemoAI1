@@ -93,9 +93,9 @@
     "disk": "^1.19.1",
     "fflate": "0.8.3",
     "firebase": "^11.10.0",
-    "idb": "8.0.3",
+    "idb": "^8.0.4",
     "katex": "0.16.22",
-    "lucide-react": "^1.78.0",
+    "lucide-react": "^1.89.0",
     "mdast-util-find-and-replace": "3.0.2",
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-gfm": "3.1.0",
@@ -113,15 +113,21 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
-    "@rspack/cli": "2.0.2",
-    "@rspack/core": "2.0.2",
-    "@rspack/dev-server": "2.0.1",
+    "@rspack/cli": "^2.3.7",
+    "@rspack/core": "^2.3.7",
+    "@rspack/dev-server": "^2.2.3",
     "@swc/helpers": "0.5.23",
     "@types/node": "~20.9.2",
     "@types/three": "^0.182.0",
-    "oxfmt": "0.48.0",
-    "oxlint": "1.63.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "typescript": "^7.0.2",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.171.1"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "protobufjs@7.6.6": true,
+    "@firebase/util@1.12.1": true,
+    "workerd@1.20261203.1": true
   }
 }
