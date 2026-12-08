@@ -59,7 +59,11 @@ test('منتقي النماذج: شرائح قوة مدمجة بلا قائمة 
 
 test('الأيقونة: أصول جديدة بلون علامة السبلاش', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest'))
-  assert.equal(manifest.background_color, '#0059f8', 'splash color = the new icon blue')
+  // v1.60.0: the splash/window color follows the app's dark base, not the icon blue —
+  // Android paints any uncovered window area (system navigation strip) with this color,
+  // which is where the bright blue band at the bottom came from.
+  assert.equal(manifest.background_color, '#151517', 'window color matches the app base')
+  assert.equal(manifest.theme_color, '#151517', 'theme color must not be the bright brand blue')
   for (const size of ['32', '64', '192', '512']) {
     const png = readFileSync(resolve(root, `src/assets/appicon-${size}.png`))
     assert.ok(png.length > 200, `appicon-${size} must exist`)
@@ -75,4 +79,13 @@ test('الإيموجي الحديثة بدل النقاط الثلاث + الف�
   assert.ok(css.includes('mascot-emoji'), 'modern breathing emoji animation required')
   const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
   assert.ok(tsx.includes('🫧') && tsx.includes('🪄') && tsx.includes('💬'), 'status emojis present')
+})
+
+test('نصوص حالات Gemo الأربع مطابقة للمواصفة', () => {
+  const phrases = read('src/components/chatInput/mascotStatusText.ts')
+  for (const phrase of ['Analysing', 'Creating', 'is typing', 'Waiting for your approval']) {
+    assert.ok(phrases.includes(phrase), `missing status phrase: ${phrase}`)
+  }
+  const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
+  assert.ok(tsx.includes('MASCOT_STATUS_PHRASE'), 'status pill must render the product phrases')
 })

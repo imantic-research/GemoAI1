@@ -1,7 +1,9 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { useSettings } from '../../services/settings.js'
 import type { AgentPhase } from '../../services/agent/types.js'
+import { MASCOT_STATUS_PHRASE, type MascotStatusId } from './mascotStatusText.js'
 import styles from './GemoComposerMascot.module.css'
 
 const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
@@ -9,36 +11,57 @@ const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animate
 /**
  * الجولة 10 — نظام حالات التميمة (أمر «ضيف مربوطه بي نظام مش فقط Gemo typing …
  * اسامي سهل قراء مثل Gemo Creating or Gemo Analysing and Gemo 💬»):
- * اللسان يقرأ طور الوكيل الحقيقي من useAgentRuntime ويصيغه بسطر روماني واحد
- * سهل القراءة + إيموجي حديثة مكان النقاط الثلاث القديمة.
+ * اللسان يقرأ طور الوكيل الحقيقي من useAgentRuntime (planning / working /
+ * streaming / waiting) ويصيغه بسطر روماني واحد سهل القراءة + إيموجي حديثة.
+ *
+ * الجولة 11 (تدقيق دقة): الانتقال بين الحالات صار crossfade حقيقيًا (طبقتان:
+ * السطر السابق يذوب والسطر الجديد يظهر بنفس الموضع) بدل الاستبدال المفاجئ،
+ * والظهور/الاختفاء يبقيان داخل المكوّن — التفكيك الفعلي لا يحدث قبل انتهاء
+ * أنيميشن الخروج (210ms).
  */
-type MascotStatus = { key: TranslationKey; emoji: string }
+type MascotStatus = { id: MascotStatusId; key: TranslationKey; emoji: string }
 
 const STATUS_BY_PHASE: Record<'planning' | 'working' | 'streaming' | 'waiting', MascotStatus> = {
-  planning: { key: 'mascotStatusAnalysing', emoji: '🫧' },
-  working: { key: 'mascotStatusCreating', emoji: '🪄' },
-  streaming: { key: 'mascotStatusTyping', emoji: '💬' },
-  waiting: { key: 'mascotStatusWaiting', emoji: '🫶' },
+  planning: { id: 'analysing', key: 'mascotStatusAnalysing', emoji: '🫧' },
+  working: { id: 'creating', key: 'mascotStatusCreating', emoji: '🪄' },
+  streaming: { id: 'typing', key: 'mascotStatusTyping', emoji: '💬' },
+  waiting: { id: 'waiting', key: 'mascotStatusWaiting', emoji: '🫶' },
 }
 
 const statusOfPhase = (phase: AgentPhase | undefined): MascotStatus => {
   if (phase === 'planning' || phase === 'working' || phase === 'waiting') {
     return STATUS_BY_PHASE[phase]
   }
-  // كتابة الرد = الحالة الافتراضية أثناء البث (وضع المحادثة الصافي بلا طور وكيل)
+  // كتابة الرد = الحالة الافتراضية أثناء البث (وضع المحادثة الصافي بلا طور وكيل).
+  // الأطوار النهائية (done/blocked/idle) لا تُعرض أبدًا كحالة كاذبة — البث نفسه
+  // هو ما يُبقي اللسان ظاهرًا، ويتوقف معه فورًا.
   return STATUS_BY_PHASE.streaming
 }
 
+/* مدة أنيميشن الخروج بالضبط (مواصفة المستخدم) — التفكيك بعده بإطار واحد
+   إضافي حتى يكتمل الانتقال بصريًا قبل إزالة العنصر من الـ DOM. */
 const EXIT_MS = 210
+const UNMOUNT_MS = EXIT_MS + 20
+/* مدة تبادل السطر (crossfade) + مدة النطّة الصغيرة للتميمة عند التغيير */
+const LABEL_SWAP_MS = 190
+const NUDGE_MS = 420
 
 export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?: AgentPhase }) => {
   const t = useTranslate()
+  const locale = useSettings((state) => state.locale)
   const [mounted, setMounted] = useState(active)
   const [closing, setClosing] = useState(false)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const swapTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const nudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // انتقالات ظهور/اختفاء حقيقية (أمر «ترنسلسسيون تضهر و ترجع») — لا قصّ مفاجئ:
-  // الظهور = pop-in، والاختفاء = fade + انزلال للأسفل ثم تفكيك فعلي بعد EXIT_MS.
+  const next = statusOfPhase(phase)
+  const [shown, setShown] = useState<MascotStatus>(next)
+  const [previous, setPrevious] = useState<MascotStatus | null>(null)
+  const [nudging, setNudging] = useState(false)
+
+  // انتقالات ظهور/اختفاء حقيقية — لا قصّ مفاجئ:
+  // الظهور = pop-in، والاختفاء = fade + انزلال للأسفل ثم تفكيك فعلي بعد الخروج.
   useEffect(() => {
     if (active) {
       if (hideTimer.current) {
@@ -57,14 +80,41 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
       hideTimer.current = null
       setMounted(false)
       setClosing(false)
-    }, EXIT_MS)
+    }, UNMOUNT_MS)
   }, [active, mounted])
+
+  // crossfade بين السطور: القديم يذوب في مكانه والجديد يظهر فوقه —
+  // بلا تغيير في أبعاد اللسان ولا قفزة تخطيط.
+  useEffect(() => {
+    if (shown.id === next.id) {
+      return
+    }
+    setPrevious(shown)
+    setShown(next)
+    setNudging(true)
+    if (swapTimer.current) {
+      clearTimeout(swapTimer.current)
+    }
+    swapTimer.current = setTimeout(() => {
+      swapTimer.current = null
+      setPrevious(null)
+    }, LABEL_SWAP_MS)
+    if (nudgeTimer.current) {
+      clearTimeout(nudgeTimer.current)
+    }
+    nudgeTimer.current = setTimeout(() => {
+      nudgeTimer.current = null
+      setNudging(false)
+    }, NUDGE_MS)
+  }, [next, shown])
 
   useEffect(
     () => () => {
-      if (hideTimer.current) {
-        clearTimeout(hideTimer.current)
-        hideTimer.current = null
+      for (const timer of [hideTimer, swapTimer, nudgeTimer]) {
+        if (timer.current) {
+          clearTimeout(timer.current)
+          timer.current = null
+        }
       }
     },
     []
@@ -73,19 +123,37 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
   if (!mounted) {
     return null
   }
-  const status = statusOfPhase(phase)
+
+  // الصينية تبقى على مفاتيح i18n الخاصة بها، وبقية اللغات تستخدم العبارات
+  // الأربع المعتمدة حرفيًا (مواصفة المنتج) من mascotStatusText.ts.
+  const phraseOf = (status: MascotStatus) =>
+    locale === 'zh-CN' ? t(status.key) : MASCOT_STATUS_PHRASE[status.id]
+
+  const renderStatus = (status: MascotStatus) => (
+    <>
+      <b className={styles.name}>Gemo</b>
+      <span className={styles.rest}>{phraseOf(status)}</span>
+      <span className={styles.emoji}>{status.emoji}</span>
+    </>
+  )
+
   return (
-    <div className={clsx(styles.tab, closing && styles.closing)} aria-hidden>
-      <img
-        src={GEMO_MASCOT_ANIMATED_URL}
-        alt=""
-        className={clsx(styles.mascot, !closing && styles.popIn)}
-        draggable={false}
-      />
-      <span className={clsx(styles.label, !closing && styles.popIn)}>
-        <b className={styles.name}>Gemo</b>
-        <span className={styles.rest}>{t(status.key)}</span>
-        <span className={clsx(styles.emoji, !closing && styles.emojiLive)}>{status.emoji}</span>
+    <div className={clsx(styles.tab, closing ? styles.closing : styles.enter)} aria-hidden>
+      <span className={styles.mascotWrap}>
+        <img
+          src={GEMO_MASCOT_ANIMATED_URL}
+          alt=""
+          className={clsx(styles.mascot, nudging && styles.mascotNudge)}
+          draggable={false}
+        />
+      </span>
+      <span className={styles.labelWrap}>
+        {previous ? (
+          <span className={clsx(styles.label, styles.labelPrev)}>{renderStatus(previous)}</span>
+        ) : null}
+        <span key={shown.id} className={clsx(styles.label, styles.labelSwap)}>
+          {renderStatus(shown)}
+        </span>
       </span>
     </div>
   )
