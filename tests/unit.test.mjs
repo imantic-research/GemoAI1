@@ -107,18 +107,21 @@ test('tokenEstimate: grows with text and is denser for CJK', () => {
 
 const engine = await loadUnit('src/services/chat/engineRouting')
 
-test('engine: a plain question stays a conversation', () => {
-  assert.equal(engine.classifyEngineIntent('ما هو الفرق بين TCP و UDP؟').mode, 'chat')
-  assert.equal(engine.classifyEngineIntent('explain how vectors work').mode, 'chat')
-  assert.equal(engine.classifyEngineIntent('hey').mode, 'chat')
-  assert.equal(engine.classifyEngineIntent('').mode, 'chat')
+test('engine: a plain question stays a conversation (mode contract)', () => {
+  // questions never escalate the mode — the choice comes from the UI, not the text
+  assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'ما هو الفرق بين TCP و UDP؟'), 'chat')
+  assert.equal(engine.resolveEngineForTurn(undefined, 'auto', 'explain how vectors work'), 'chat')
+  assert.equal(engine.resolveEngineForTurn('auto', 'auto', 'hey'), 'chat')
+  assert.equal(engine.resolveEngineForTurn('auto', 'auto', ''), 'chat')
 })
 
-test('engine: an actionable request routes to the agent pipeline', () => {
-  assert.equal(engine.classifyEngineIntent('اعمل لي ملف PDF فيه تقرير عن السوق').mode, 'agent')
-  assert.equal(engine.classifyEngineIntent('create a landing page with html and css').mode, 'agent')
-  assert.equal(engine.classifyEngineIntent('حلل هذا الرابط https://example.com ولخصه').mode, 'agent')
-  assert.equal(engine.classifyEngineIntent('fix the bug in src/app/main.ts').mode, 'agent')
+test('engine: actionable text never escalates Chat — Work/forceAgent route agent (mode contract)', () => {
+  // in a Chat session the same action text stays chat: no keyword escalation
+  assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'اعمل لي ملف PDF فيه تقرير عن السوق'), 'chat')
+  assert.equal(engine.resolveEngineForTurn('chat', 'auto', 'fix the bug in src/app/main.ts'), 'chat')
+  // Work session and one-turn forceAgent route to the agent pipeline
+  assert.equal(engine.resolveEngineForTurn('agent', 'auto', 'اعمل لي ملف PDF فيه تقرير عن السوق'), 'agent')
+  assert.equal(engine.resolveEngineForTurn(undefined, 'agent', 'create a landing page with html and css'), 'agent')
 })
 
 test('engine: session pin and explicit override win over the classifier', () => {
