@@ -1,122 +1,110 @@
-/* الجولة 14 — الامتداد الكامل («يا عم مدده… مش فقط تحطه في وسط… نزل فيه
-   شوي… مدد فيه يعني مثل لي انت عندك»): اللسان لم يعد كبسولة ضيقة تتوسط فوق
-   الصندوق — صار **شريط الحالة بعرض الصندوق كامل**، جزء من الصدفة نفسها:
-
-   • العرض = عرض الصندوق بالضبط (inset-inline: 0 على المضيف والشريط يمدّه) —
-     لا وسط ولا أكتاف عائمة؛ أطرافه هي أطراف الصندوق نفسها (الخط الأحمر في
-     الصورة: من طرف اللسان إلى حافة الصندوق ثم نزولاً على ضلعها).
-   • زواياه العلوية 24px = زوايا الصندوق تماماً — الصندوق والشريط يقرآن
-     صدفة واحدة: الشريط هو رأس الصندوق. لا أكتاف = لا حاجة لأي قوس مقعّر
-     (أُزيلت فلترة الجولة 13 بالكامل).
-   • «نزل فيه شوي»: الارتفاع نزل من 38px إلى 30px (هاتف 28px) والتميمة من
-     56px إلى 46px (هاتف 42px) — حضور أخفض وأهدأ، والطفو من ±3px إلى ±2px.
-   • التميمة عند الحافة البادئة للصندوق نفسه (12px من طرفه)، أمام الشريط
-     (z 3 فوق اللوح 1 والنص 2)، قدماها على الحافة السفلية ورأسها يتجاوز
-     الشريط قليلاً — لا قصّ في أي طبقة.
-   • النص يتوسط الشريط بعرضه الكامل (مثبت على أوسع عبارة عبر الحشوة
-     المخفية — لا قفز عرض عند تبديل الحالة).
-   • خامة الشريط = خامة الصندوق نفسها؛ حد التركيز يتبع الصندوق عبر متغير
-     المضيف. RTL: كل الإزاحات منطقية (inset-inline) فتنعكس تلقائياً. */
+/* الجولة 15 — بنية «لسان خلف الصندوق» بالمواصفة الحرفية (اللقطة المرجعية:
+   تبويب Plugins يجلس خلف صندوق الرسالة):
+   • بلا ظلال نهائياً: صفر box-shadow على اللسان والصندوق — الطبقتان تفصل
+     بينهما خامة الخلفية + حد الصندوق 1px فقط، ولا خط داكن أو ضباب عند
+     نقطة الالتقاء.
+   • الترتيب (خلف ← أمام): اللسان z1 ← الصندوق z2 يغطي قاع اللسان ← التميمة z3
+     فوق الكل. الأب .host نسبي، واللسان والتميمة مطلقان داخله.
+   • اللسان: 16px من كل طرف (أضيق من الصندوق بـ32px — لا يتجاوزه أبداً)،
+     الارتفاع الكلي 64px، الظاهر فوق الصندوق 40px، والمخفي تحت حافته 24px.
+     زوايا علوية 20px، بلا حد سفلي، خامة أفتح درجة من الصندوق في الداكن
+     وأغمق في الفاتح (color-mix من خامة الصندوق نفسها — يتبع كل الثيمات).
+   • النص «Gemo is typing 💬» يتوسط أفقياً داخل الـ40px الظاهرة (padding-top
+     11px)، حجم 15px — وعرض السطر مثبت عبر الحشوة المخفية بلا قفز.
+   • التميمة مثبتة على اللسان لا الصندوق: 20px من طرفه البادئ، حافتها
+     السفلية على الحافة العلوية لللسان تماماً (واقفة عليه)، 34×40px، ولا
+     تتداخل مع «Ask anything» ولا نص اللسان. ز 3 فوق الكل.
+   • الظهور: انزلاق من خلف الصندوق translateY(24px)→0 + opacity 0→1 خلال
+     250ms ease-out؛ الاختفاء عكسه. الصندوق والمحادثة لا يتحركان إطلاقاً
+     (كل شيء مطلق فوق التخطيط).
+   • RTL: كل الإزاحات منطقية (inset-inline) فتنعكس تلقائياً.
+   • الهاتف <600px: الإزاحة 12px بدل 16px. */
 
 .tab {
   position: absolute;
-  bottom: calc(100% - 1px); /* تداخل 1px يذيب خط الحد المشترك مع الصندوق */
-  inset-inline: 0; /* بعرض المضيف = بعرض الصندوق كامل */
-  z-index: 6;
+  bottom: calc(100% - 24px); /* 24px مخفية تحت الحافة العلوية للصندوق */
+  inset-inline: 16px; /* أضيق من الصندوق 16px من كل طرف */
+  height: 64px; /* 40px ظاهرة + 24px مغطاة */
+  z-index: 1; /* خلف الصندوق (z2) */
   display: flex;
-  align-items: flex-end; /* قاع الشريط يلتصق بحافة الصندوق تماماً */
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 11px; /* النص داخل الـ40px الظاهرة */
   pointer-events: none;
-}
-
-/* شريط الحالة — هدف أنيميشن الظهور/الاختفاء */
-.capsule {
-  position: relative;
-  width: 100%;
-  display: flex;
-  justify-content: center; /* النص يتوسط الشريط كله */
-  align-items: center;
   box-sizing: border-box;
-  height: 30px;
-  border-radius: 24px 24px 0 0; /* = زوايا الصندوق — صدفة واحدة */
-  transform-origin: 50% 100%;
-  /* خروج ناعم بالضبط 210ms (المدة في TSX = EXIT_MS) */
-  transition:
-    opacity 210ms cubic-bezier(0.32, 0.72, 0.24, 1),
-    transform 210ms cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
-/* خلفية الشريط = خامة صندوق الإرسال نفسها (تتطابق مع كل ثيم تلقائياً) */
-.capsule::before {
-  content: '';
+/* لوح اللسان: خامة مختلفة الدرجة عن الصندوق + حد علوي/جانبي فقط */
+.plate {
   position: absolute;
   inset: 0;
-  z-index: 1;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-bottom: none;
-  border-radius: inherit;
-  background: var(--dsw-alias-bg-elevated);
-  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.14);
+  border-bottom: none; /* لا حد سفلي — الصندوق يغطي القاع */
+  border-radius: 20px 20px 0 0;
+  background: color-mix(
+    in srgb,
+    var(--dsw-alias-bg-elevated) 88%,
+    var(--dsw-alias-label-primary) 12%
+  );
+  box-shadow: none;
   pointer-events: none;
 }
 
-/* تناسق حالة التركيز: حين يرتفع حد الصندوق (focus-within) يرتفع حد الشريط
-   بنفس القيمة عبر متغير المضيف — لا تباين عند الالتقاء */
-:global([data-composer-focus]) .capsule::before {
+/* تناسق التركيز: حد اللسان يتبع حد الصندوق عند التركيز (نفس متغير المضيف) */
+:global([data-composer-focus]) .plate {
   border-color: var(--gemo-composer-focus-border, var(--dsw-alias-border-l2));
 }
 
-/* الظهور: pop-in + ارتفاع بسيط + opacity 0→1 + scale لطيف */
-.enter .capsule {
-  animation: mascot-pill-in 0.26s cubic-bezier(0.32, 0.72, 0.24, 1);
+/* الظهور: انزلاق من خلف الصندوق — 250ms ease-out بالضبط (المدة في TSX) */
+.enter .tab,
+.enter .mascot {
+  animation: gemo-tab-in 0.25s cubic-bezier(0, 0, 0.2, 1);
 }
 
-@keyframes mascot-pill-in {
+@keyframes gemo-tab-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(24px);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
-/* الاختفاء: fade + انزلال للأسفل داخل الصندوق — ثم يُفكَّك المكوّن */
-.closing .capsule {
+/* الاختفاء: عكس الظهور — ثم يُفكَّك المكوّن بعد اكتمالها */
+.closing .tab,
+.closing .mascot {
   opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(24px);
+  transition:
+    opacity 0.25s cubic-bezier(0, 0, 0.2, 1),
+    transform 0.25s cubic-bezier(0, 0, 0.2, 1);
 }
 
-/* التميمة: مطلقة عند الحافة البادئة للشريط (= طرف الصندوق)، أمام الشريط
-   بكل طبقاته، وقدماها على حافة الصندوق */
-.mascotWrap {
-  position: absolute;
-  z-index: 3;
-  bottom: 0;
-  inset-inline-start: 12px;
-  width: 38px;
-  height: 100%;
-  animation: mascot-float 6.4s ease-in-out infinite;
-}
-
+/* التميمة: شقيقة اللسان داخل المضيف — z3 فوق الصندوق واللسان، موضعها
+   مشتق من موضع اللسان (20px من طرفه البادئ + واقفة على حافته العلوية) */
 .mascot {
   position: absolute;
-  bottom: -1px; /* قدماها على حافة الصندوق تماماً */
-  inset-inline-start: 0;
+  z-index: 3; /* فوق الكل */
+  bottom: calc(100% + 40px); /* حافتها السفلية = الحافة العلوية لللسان */
+  inset-inline-start: calc(16px + 20px);
+  width: 34px;
+  height: 40px;
   display: block;
-  height: 46px;
-  width: auto;
-  max-width: none;
   object-fit: contain;
-  filter: drop-shadow(0 2px 5px rgba(42, 46, 32, 0.22));
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
   animation: mascot-breathe 4.8s ease-in-out infinite;
   transform-origin: 50% 100%;
+  pointer-events: none;
 }
 
 /* حركة صغيرة عند تغيير الحالة (انحراف خفيف — ليست نطّة) */
 .mascotNudge {
-  animation: mascot-nudge 0.42s cubic-bezier(0.32, 0.72, 0.24, 1);
+  animation:
+    mascot-nudge 0.42s cubic-bezier(0.32, 0.72, 0.24, 1),
+    mascot-breathe 4.8s ease-in-out infinite;
 }
 
 @keyframes mascot-float {
@@ -159,21 +147,17 @@
   }
 }
 
-/* سطر الحالة: روماني واحد دقيق — خط مقطعي رفيع (Roman-inspired serif) للشريط فقط،
-   بقية الواجهة تبقى DM Sans. حجم 13.4px، تباعد طبيعي، سطر واحد لا يلتف.
-   labelWrap يتوسط بعرض الشريط كامل، وعرض السطر مثبت على أوسع عبارة عبر
-   الحشوة المخفية فلا يقفز عند تبديل الحالات. */
+/* سطر الحالة: يتوسط اللسان أفقياً، روماني واحد دقيق — حجم 15px بالمواصفة.
+   labelWrap يأخذ عرض أوسع عبارة من الحشوة المخفية فيبقى ثابتاً عبر الحالات. */
 .labelWrap {
   position: relative;
   z-index: 2;
   display: inline-block;
-  height: 100%;
+  height: 29px; /* ضمن الـ40px الظاهرة */
 }
 
 /* حشوة قياس مخفية: الصفحات الأربع مكدسة بلا ظهور — أعرضها يحدد عرض السطر
-   بقياس الخط الفعلي داخل المتصفح نفسه (لا أرقام معتاة تكسر على خطوط مختلفة).
-   كل صف flex بنفس بنية .label وبنفس الخط — وإلا كان القياس يضيع فجوة 6px
-   بين الأجزاء فيصغر العرض المحجوز عن أوسع عبارة فعلًا. */
+   بقياس الخط الفعلي داخل المتصفح نفسه (لا أرقام معتاة تكسر على خطوط مختلفة) */
 .sizer {
   display: block;
   height: 0;
@@ -182,7 +166,7 @@
   font-family:
     'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
     'Noto Serif', serif;
-  font-size: 13.4px;
+  font-size: 15px;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.005em;
@@ -192,7 +176,7 @@
 .sizerRow {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   height: 0;
   white-space: nowrap;
 }
@@ -203,12 +187,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 7px;
   color: var(--dsw-alias-label-secondary);
   font-family:
     'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
     'Noto Serif', serif;
-  font-size: 13.4px;
+  font-size: 15px;
   font-weight: 400;
   line-height: 1;
   letter-spacing: 0.005em;
@@ -250,7 +234,7 @@
 
 .name {
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 15px;
   letter-spacing: 0.005em;
 }
 
@@ -259,12 +243,10 @@
   opacity: 0.94;
 }
 
-/* الإيموجي الحديثة بدل النقاط الثلاث — نبضة طفو ناعمة بطيئة تُشعر أن Gemo
-   حيّ ويعمل، بلا وميض ولا إزعاج */
+/* الإيموجي — نبضة طفو ناعمة بطيئة تُشعر أن Gemo حيّ ويعمل */
 .emoji {
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1;
-  filter: drop-shadow(0 1px 4px rgba(42, 46, 32, 0.2));
   animation: mascot-emoji 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
@@ -279,43 +261,38 @@
   }
 }
 
-/* الهاتف: نفس البنية بقياسات أخفض — النص يبقى 13px في المدى المطلوب */
-@media (max-width: 520px) {
-  .capsule {
-    height: 28px;
-  }
-
-  .mascotWrap {
-    inset-inline-start: 10px;
-    width: 34px;
+/* الهاتف <600px: الإزاحة 12px بدل 16px (والتميمة تتبع طرف اللسان نفسه) */
+@media (max-width: 600px) {
+  .tab {
+    inset-inline: 12px;
   }
 
   .mascot {
-    height: 42px;
+    inset-inline-start: calc(12px + 20px);
   }
 
   .sizer {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .label {
-    font-size: 13px;
-    gap: 5px;
+    font-size: 14px;
+    gap: 6px;
   }
 
   .name {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .emoji {
-    font-size: 14px;
+    font-size: 15px;
   }
 }
 
 /* احترام تقليل الحركة — الحركة تُلغى ويظل كل شيء ثابتاً ومقروءاً */
 @media (prefers-reduced-motion: reduce) {
-  .enter .capsule,
-  .mascotWrap,
+  .enter .tab,
+  .enter .mascot,
   .mascot,
   .mascotNudge,
   .emoji,
@@ -324,20 +301,21 @@
     animation: none;
   }
 
-  .capsule {
+  .closing .tab,
+  .closing .mascot {
     transition-duration: 0.01ms;
   }
 }
 
-:global(body.motion-off) .enter .capsule,
-:global(body.motion-off) .mascotWrap,
+:global(body.motion-off) .enter .tab,
+:global(body.motion-off) .enter .mascot,
 :global(body.motion-off) .mascot,
 :global(body.motion-off) .mascotNudge,
 :global(body.motion-off) .emoji,
 :global(body.motion-off) .labelSwap,
 :global(body.motion-off) .labelPrev,
-:global(body.motion-reduced) .enter .capsule,
-:global(body.motion-reduced) .mascotWrap,
+:global(body.motion-reduced) .enter .tab,
+:global(body.motion-reduced) .enter .mascot,
 :global(body.motion-reduced) .mascot,
 :global(body.motion-reduced) .mascotNudge,
 :global(body.motion-reduced) .emoji,

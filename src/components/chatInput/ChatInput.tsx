@@ -62,6 +62,7 @@ export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: str
 })
 
 
+
 const Input = ({ sessionId }: { sessionId: string | null }) => {
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)

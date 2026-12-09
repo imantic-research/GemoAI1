@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
 import type { AgentPhase } from '../../services/agent/types.js'
@@ -9,28 +9,22 @@ import styles from './GemoComposerMascot.module.css'
 const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
 
 /**
- * الجولة 10 — نظام حالات التميمة: يقرأ طور الوكيل الحقيقي من useAgentRuntime
- * (planning / working / streaming / waiting) ويصيغه بسطر روماني واحد + إيموجي.
+ * الجولة 15 — بنية «لسان خلف الصندوق» بالمواصفة الحرفية (اللقطة المرجعية:
+ * تبويب يجلس خلف صندوق الرسالة):
  *
- * الجولة 11 (تدقيق دقة): الانتقال بين الحالات crossfade حقيقي، والتفكيك لا
- * يحدث قبل انتهاء أنيميشن الخروج (210ms).
+ * • الترتيب (خلف ← أمام): اللسان z1 ← الصندوق z2 (يغطي قاع اللسان) ← التميمة z3.
+ *   المكوّن يعيد شقيقتين داخل المضيف النسبي: div.اللسان + img.التميمة.
+ * • اللسان: 16px من كل طرف (هاتف 12px)، ارتفاع كلي 64px (40 ظاهرة + 24 مغطاة)،
+ *   زوايا 20px، بلا ظلال نهائياً — الفصل بخامة مختلفة الدرجة + حد الصندوق 1px.
+ * • النص «Gemo is typing 💬» يتوسط أفقياً داخل الـ40px الظاهرة (padding-top 11px
+ *   عبر CSS)، حجم 15px، وعرض السطر مثبت عبر الحشوة المخفية بلا قفز.
+ * • التميمة مثبتة على اللسان: 20px من طرفه البادئ، واقفة على حافته العلوية،
+ *   34×40px، فوق كل الطبقات، ولا تتداخل مع أي شيء.
+ * • الظهور: translateY(24px)→0 + opacity 0→1 خلال 250ms ease-out؛ الاختفاء
+ *   عكسه — الصندوق والمحادثة لا يتحركان إطلاقاً (كل شيء مطلق فوق التخطيط).
  *
- * الجولة 12 (إعادة تصميم من الجذور — «مثل انت عندك حديث»): كبسولة مدمجة متوسطة
- * فوق صندوق الإرسال بخامة الصندوق نفسها، التميمة بجانب النص (لا في الزاوية
- * البعيدة) ورأسها يطل من خلف الحافة العلوية، وعرض السطر مثبّت على أوسع عبارة
- * عبر حشوة قياس مخفية فلا يقفز العرض عند تبديل الحالات.
- *
- * الجولة 13 (دقة المقاسات — «مقاساتها ماهي دقيق و متكمال الإمتداد… صلح بل
- * امامه»): التاج بنصف قطر نصف الارتفاع بالضبط، وأكتاف اللفص اكتملت بقوسين
- * مقعّرين، والتميمة صارت أمام اللفص ظاهرة كاملة.
- *
- * الجولة 14 (الامتداد الكامل — «يا عم مدده… مش فقط تحطه في وسط… نزل فيه شوي…
- * مدد فيه يعني مثل لي انت عندك»): اللسان لم يبقَ كبسولة ضيقة تتوسط — صار
- * **شريط الحالة بعرض الصندوق كامل**، رأس الصدفة نفسها: زواياه العلوية 24px
- * = زوايا الصندوق، أطرافه = أطراف الصندوق (لا أكتاف عائمة ولا قوسان مقعّران —
- * أُزيلا مع عدم الحاجة)، الارتفاع نزل إلى 30px (هاتف 28px) والتميمة إلى 46px
- * (هاتف 42px)، التميمة عند الطرف البادئ للصندوق نفسه أمام الشريط، والنص
- * يتوسط الشريط بعرضه الكامل.
+ * الحالات: تقرأ طور الوكيل الحقيقي (planning/working/streaming/waiting) —
+ * الأطوار النهائية لا تُعرض كحالة كاذبة؛ البث نفسه يُبقي اللسان ظاهراً.
  */
 type MascotStatus = { id: MascotStatusId; key: TranslationKey; emoji: string }
 
@@ -55,9 +49,9 @@ const statusOfPhase = (phase: AgentPhase | undefined): MascotStatus => {
   return STATUS_BY_PHASE.streaming
 }
 
-/* مدة أنيميشن الخروج بالضبط (مواصفة المستخدم) — التفكيك بعده بإطار واحد
-   إضافي حتى يكتمل الانتقال بصريًا قبل إزالة العنصر من الـ DOM. */
-const EXIT_MS = 210
+/* مدة أنيميشن الظهور/الاختفاء بالضبط (مواصفة المستخدم: 250ms ease-out) —
+   التفكيك بعدها بإطار إضافي حتى يكتمل الانتقال بصريًا قبل الإزالة من DOM. */
+const EXIT_MS = 250
 const UNMOUNT_MS = EXIT_MS + 20
 /* مدة تبادل السطر (crossfade) + مدة النطّة الصغيرة للتميمة عند التغيير */
 const LABEL_SWAP_MS = 190
@@ -78,7 +72,7 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
   const [nudging, setNudging] = useState(false)
 
   // انتقالات ظهور/اختفاء حقيقية — لا قصّ مفاجئ:
-  // الظهور = pop-in، والاختفاء = fade + انزلال للأسفل ثم تفكيك فعلي بعد الخروج.
+  // الظهور = انزلاق من خلف الصندوق، والاختفاء عكسه ثم تفكيك فعلي بعد الخروج.
   useEffect(() => {
     if (active) {
       if (hideTimer.current) {
@@ -154,22 +148,16 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
     </>
   )
 
+  const motion = clsx(closing ? styles.closing : styles.enter)
+
   return (
-    <div className={clsx(styles.tab, closing ? styles.closing : styles.enter)} aria-hidden>
-      <div className={styles.capsule}>
-        {/* الجولة 14 — الشريط بعرض الصندوق كامل: لا أكتاف ولا قوسان مقعّران
-            (أزيلت فلترة الجولة 13) — أطراف الشريط هي أطراف الصندوق نفسها */}
-        <span className={styles.mascotWrap}>
-          <img
-            src={GEMO_MASCOT_ANIMATED_URL}
-            alt=""
-            className={clsx(styles.mascot, nudging && styles.mascotNudge)}
-            draggable={false}
-          />
-        </span>
+    <Fragment>
+      {/* اللسان z1 — خلف الصندوق (z2)؛ نصه يتوسط داخل الـ40px الظاهرة */}
+      <div className={clsx(styles.tab, motion)} aria-hidden>
+        <span className={styles.plate} />
         <span className={styles.labelWrap}>
           {/* حشوة القياس: الصفحات الأربع مخفية — أوسعها يثبّت عرض السطر فلا
-              يقفز عرض الكبسولة عند تبديل الحالة (crossfade يبقى في مكانه) */}
+              يقفز عرض اللسان عند تبديل الحالة (crossfade يبقى في مكانه) */}
           <span className={styles.sizer}>
             {ALL_STATUSES.map((status) => (
               <span key={status.id} className={styles.sizerRow}>
@@ -185,6 +173,14 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
           </span>
         </span>
       </div>
-    </div>
+      {/* التميمة z3 — شقيقة اللسان (خارجه) حتى تطفو فوق الصندوق أيضاً:
+          20px من طرف اللسان البادئ وواقفة على حافته العلوية تماماً */}
+      <img
+        src={GEMO_MASCOT_ANIMATED_URL}
+        alt=""
+        className={clsx(styles.mascot, motion, nudging && styles.mascotNudge)}
+        draggable={false}
+      />
+    </Fragment>
   )
 }

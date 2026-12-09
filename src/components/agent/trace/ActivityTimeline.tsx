@@ -1,16 +1,13 @@
-"use client"
-
 import { memo, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { useTranslate } from '../../../i18n/index.js'
-import type { Step } from '../../../services/chat/view.js'
-import type { PlanStepPart, ResearchStepPart } from '../../../services/agent/types.js'
-import { useEngineSettings } from '../../../services/agent/engineSettings.js'
-import { cancelSubagentRun } from '../../../services/agent/subagentControl.js'
 import {
   BookOpenIcon,
   BrainIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CircleXIcon,
+  CopyIcon,
   DatabaseIcon,
   DownloadIcon,
   FileCodeIcon,
@@ -21,12 +18,13 @@ import {
   FolderIcon,
   FolderPlusIcon,
   GlobeIcon,
+  HourglassIcon,
   Image as ImageIcon,
   ListChecksIcon,
   LockIcon,
   LifeBuoyIcon,
-  MinusIcon,
   Minimize2Icon,
+  MonitorIcon,
   PuzzleIcon,
   SearchIcon,
   SearchXIcon,
@@ -36,6 +34,12 @@ import {
   UsersIcon,
   Wand2Icon,
 } from 'lucide-react'
+
+import { useTranslate } from '../../../i18n/index.js'
+import type { Step } from '../../../services/chat/view.js'
+import type { PlanStepPart, ResearchStepPart } from '../../../services/agent/types.js'
+import { useEngineSettings } from '../../../services/agent/engineSettings.js'
+import { cancelSubagentRun } from '../../../services/agent/subagentControl.js'
 
 import { Diamond } from '@/components/ui/diamond.js'
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
@@ -49,29 +53,42 @@ import { copyText } from '../../../utils/clipboard.js'
 import { showToast } from '../../base/toastState.js'
 import { resolveApproval, useNotifications } from '../../../services/notifications/store.js'
 import {
+  commandOfStep,
+  deriveActivityHeader,
   deriveActivityTimeline,
+  executionStatusOf,
+  exitCodeOf,
   formatActivityDuration,
+  formatDurationMs,
+  redactSecrets,
   type ActivityIcon,
   type ActivityItem,
-  type ActivityStatus,
   type ActivityTimeline as TimelineModel,
 } from '../../../services/chat/activity.js'
 import { DiffDetail, toReasonSafe, toolDisplayLabel, useReasonLabel } from './shared.js'
 
-import styles from './GemoActivityTimeline.module.css'
+import styles from './ActivityTimeline.module.css'
 
-/** صفوف النشاط الظاهرة بعد الانتهاء قبل الطي (الأحدث تبقى، الأقدم تحت الوسطة) */
-const DONE_VISIBLE_ROWS = 8
+/**
+ * الجولة 15 — نظام النشاط الموحّد (استبدال كامل لـ GemoActivityTimeline):
+ * لغة مرجعية واحدة من اللقطات — رأس مدة قابل للطي («Working for 1m 22s ⌄» /
+ * «Worked for 24s ⌄»)، سكة عمودية رفيعة متصلة، صفوف مضغوطة بأيقونات Lucide
+ * متسقة (15px / خط 1.8)، عنوان قصير مفهوم + اسم الملف عريض، سهم طيّ يتبع
+ * العنوان، وحاوية Command/Output مستديرة بتبويبين حقيقيين. كل الحالات من
+ * أحداث التنفيذ الفعلية — لا بيانات استعراضية ولا نجاح قبل نجاح حقيقي.
+ */
 
 type Translate = ReturnType<typeof useTranslate>
 
+/* أيقونات العمليات — مكتبة واحدة (Lucide) بوزن ومقاس موحّدين عبر CSS */
 const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
-  thinking: SparklesIcon,
+  thinking: HourglassIcon,
   plan: ListChecksIcon,
   search: SearchIcon,
   'search-x': SearchXIcon,
   globe: GlobeIcon,
   book: BookOpenIcon,
+  monitor: MonitorIcon,
   'file-code': FileCodeIcon,
   'file-image': FileImageIcon,
   'file-text': FileTextIcon,
@@ -94,7 +111,6 @@ const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
   puzzle: PuzzleIcon,
 }
 
-/** أيقونة العملية الملموسة (Part 4): FileCode/FileImage/Terminal/Search… */
 const OpIcon = ({ icon, className }: { icon: ActivityIcon; className?: string }) => {
   const Component = OP_ICONS[icon] ?? PuzzleIcon
   return <Component className={className} />
@@ -111,10 +127,7 @@ const labelOf = (item: ActivityItem, t: Translate): string => {
   return interpolate(t(item.label.key), item.label.params ?? item.params)
 }
 
-const formatSeconds = (seconds: number): string =>
-  seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
-
-/** نبضة ثانية واحدة أثناء البث فقط — قاعدة زمنية واحدة للرأس (Part 12: بلا إعادة رسم مستمرة) */
+/** نبضة ثانية واحدة أثناء البث فقط — قاعدة زمنية واحدة للرأس (بلا إعادة رسم مستمرة) */
 const useNowTick = (active: boolean): number => {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -142,33 +155,176 @@ const CheckDraw = () => (
   </svg>
 )
 
-const StatusBadge = ({
-  status,
-  since,
-  thinking,
-}: {
-  status: ActivityStatus
-  since?: number
-  thinking?: boolean
-}) => (
-  <span className={clsx(styles.badge, styles[`badge_${status}`])}>
-    {status === 'active' ? (
-      thinking ? (
-        <SquaresLoader />
-      ) : (
-        <Diamond since={since} />
+/* ---------------- حاوية Command / Output — التبويبان الحقيقيان ---------------- */
+
+/** تلوين هيكلية الأمر بدرجة هادئة: الأمر ← لون العلامة، الرايات والتحويلات ← درجات رمادية/دافئة */
+const highlightCommand = (command: string): ReactNode => {
+  const tokens = command.split(/(\s+)/)
+  let commandBoundary = true
+  return tokens.map((token, index) => {
+    if (/^\s+$/.test(token)) {
+      return token
+    }
+    const boundary = commandBoundary
+    commandBoundary = /[;|&]$/.test(token)
+    if (/^(2>|&>|>>?|<)$/.test(token)) {
+      return (
+        <span key={index} className={styles.tokRedirect}>
+          {token}
+        </span>
       )
-    ) : status === 'completed' ? (
-      <CheckDraw />
-    ) : status === 'failed' ? (
-      <CircleXIcon className={styles.badgeFailIcon} />
-    ) : status === 'cancelled' ? (
-      <MinusIcon />
-    ) : status === 'pending' ? (
-      <span className={styles.badgePending} aria-hidden />
-    ) : null}
-  </span>
-)
+    }
+    if (/^--?[A-Za-z][\w-]*$/.test(token)) {
+      return (
+        <span key={index} className={styles.tokFlag}>
+          {token}
+        </span>
+      )
+    }
+    if (boundary) {
+      return (
+        <span key={index} className={styles.tokCommand}>
+          {token}
+        </span>
+      )
+    }
+    return token
+  })
+}
+
+const CommandOutput = ({
+  command,
+  detail,
+  errorText,
+  status,
+  idPrefix,
+}: {
+  command: string
+  /** المخرجات الحقيقية كما كتبها المحرك (stdout) */
+  detail: string
+  /** الخطأ الحقيقي (stderr) إن وُجد */
+  errorText: string
+  status: 'exited' | 'running' | 'failed' | 'cancelled'
+  idPrefix: string
+}) => {
+  const t = useTranslate()
+  const hasOutput = Boolean(detail || errorText)
+  const [tab, setTab] = useState<'command' | 'output'>(hasOutput && !command ? 'output' : 'command')
+  const exitCode = exitCodeOf(detail, status === 'running' ? 'active' : status === 'failed' ? 'failed' : 'completed')
+  const stdout = redactSecrets(detail)
+  const stderr = redactSecrets(errorText)
+  const tabs: Array<{ id: 'command' | 'output'; label: string; enabled: boolean }> = [
+    { id: 'command', label: t('timelineTabCommand'), enabled: Boolean(command) },
+    { id: 'output', label: t('timelineTabOutput'), enabled: true },
+  ]
+  const moveTab = (from: 'command' | 'output', direction: 1 | -1) => {
+    const enabled = tabs.filter((entry) => entry.enabled)
+    const index = enabled.findIndex((entry) => entry.id === from)
+    const next = enabled[(index + direction + enabled.length) % enabled.length]
+    setTab(next.id)
+    document.getElementById(`${idPrefix}-${next.id}`)?.focus()
+  }
+  return (
+    <div className={styles.execCard}>
+      <div className={styles.execTabsRow}>
+        <div
+          className={styles.execTabs}
+          role="tablist"
+          aria-label={t('actDetailsAria')}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+              event.preventDefault()
+              moveTab(tab, event.key === 'ArrowRight' ? 1 : -1)
+            }
+          }}
+        >
+          {tabs
+            .filter((entry) => entry.enabled)
+            .map((entry) => (
+              <button
+                key={entry.id}
+                id={`${idPrefix}-${entry.id}`}
+                type="button"
+                role="tab"
+                className={clsx(styles.execTab, tab === entry.id && styles.execTabActive)}
+                aria-selected={tab === entry.id}
+                aria-controls={`${idPrefix}-${entry.id}-panel`}
+                tabIndex={tab === entry.id ? 0 : -1}
+                onClick={() => setTab(entry.id)}
+              >
+                {entry.label}
+              </button>
+            ))}
+        </div>
+        {tab === 'command' && command ? (
+          <button
+            type="button"
+            className={styles.execCopy}
+            onClick={async () => {
+              const ok = await copyText(command)
+              showToast({ key: ok ? 'copied' : 'copyFailed' })
+            }}
+          >
+            <CopyIcon aria-hidden />
+            {t('copy')}
+          </button>
+        ) : null}
+      </div>
+      {tab === 'command' ? (
+        <div
+          role="tabpanel"
+          id={`${idPrefix}-command-panel`}
+          aria-labelledby={`${idPrefix}-command`}
+          className={styles.execPanel}
+        >
+          <pre className={clsx(styles.execCode, styles.execCommand)}>
+            {highlightCommand(redactSecrets(command))}
+          </pre>
+        </div>
+      ) : (
+        <div
+          role="tabpanel"
+          id={`${idPrefix}-output-panel`}
+          aria-labelledby={`${idPrefix}-output`}
+          className={clsx(styles.execPanel, styles.execOut)}
+        >
+          <div className={styles.execOutLine}>
+            <span className={styles.execOutKey}>{t('timelineOutputStatus')}</span>
+            <span className={clsx(status === 'failed' && styles.execOutFailed)}>
+              {status === 'running'
+                ? t('timelineOutputRunning')
+                : status === 'exited'
+                  ? t('timelineOutputExited')
+                  : status === 'failed'
+                    ? t('actStatusFailed')
+                    : t('actStatusCancelled')}
+            </span>
+          </div>
+          {exitCode !== null ? (
+            <div className={styles.execOutLine}>
+              <span className={styles.execOutKey}>{t('timelineOutputExit')}</span>
+              <span className={clsx(exitCode !== 0 && styles.execOutFailed)}>{exitCode}</span>
+            </div>
+          ) : null}
+          {stdout ? (
+            <>
+              <div className={styles.execOutKey}>{t('timelineOutputStdout')}</div>
+              <pre className={styles.execStd}>{stdout}</pre>
+            </>
+          ) : null}
+          {stderr ? (
+            <>
+              <div className={styles.execOutKey}>{t('timelineOutputStderr')}</div>
+              <pre className={clsx(styles.execStd, styles.execStdErr)}>{stderr}</pre>
+            </>
+          ) : null}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- جسم التفاصيل العام (ملخص / diff / خطأ / معاينة ملف) ---------------- */
 
 const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) => {
   const t = useTranslate()
@@ -203,7 +359,7 @@ const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) =
             </span>
             <span className={styles.fileLang}>{result.file.language}</span>
           </div>
-          <pre className={styles.fileCode}>{result.file.content}</pre>
+          <pre className={styles.fileCode}>{redactSecrets(result.file.content)}</pre>
           {result.file.truncated ? (
             <div className={styles.detailNote}>{t('toolFilePreviewTruncated')}</div>
           ) : null}
@@ -216,41 +372,48 @@ const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) =
   )
 }
 
-const ActivityRow = ({
-  item,
-  now,
-  rail,
-  nested,
-}: {
-  item: ActivityItem
-  /** زمن الرأس المشترك (نبضة واحدة) — لمدة الصف النشط الحيّة */
-  now?: number
-  /** سكة الوكيل: خط عمودي متصل + مؤشر تدفّق للصف النشط (Part 4) */
-  rail?: boolean
-  nested?: boolean
-}) => {
+/* ---------------- صف الأداة العام — العنوان + اسم الملف عريض + السهم ---------------- */
+
+/** يبرز اسم الملف داخل التسمية («Viewed fix2.png») كما في المرجع */
+const RowTitle = ({ item, t }: { item: ActivityItem; t: Translate }) => {
+  const label = labelOf(item, t)
+  const resource = item.description ?? ''
+  if (resource && label.includes(resource)) {
+    const [before, after] = label.split(resource)
+    return (
+      <span className={styles.rowTitleText}>
+        {before}
+        <b className={styles.rowFile}>{resource}</b>
+        {after}
+      </span>
+    )
+  }
+  return <span className={styles.rowTitleText}>{label}</span>
+}
+
+const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const active = item.status === 'active'
   const failed = item.status === 'failed'
+  const cancelled = item.status === 'cancelled'
+  const event = item.event
+  const command = commandOfStep(event?.step)
+  const hasCommandOutput = Boolean(command)
   const expandable =
-    item.event !== undefined &&
-    (item.event.result !== undefined || item.event.error !== undefined || item.event.stage !== undefined)
-  const meta = active
-    ? item.startedAt && now
-      ? formatActivityDuration(item.startedAt, now)
-      : undefined
-    : item.status === 'failed'
-      ? t('actStatusFailed')
-      : item.status === 'cancelled'
-        ? t('actStatusCancelled')
-        : item.startedAt
-          ? formatActivityDuration(item.startedAt, item.endedAt)
-          : undefined
-  const label = labelOf(item, t)
+    Boolean(command) || (event !== undefined && (event.result !== undefined || event.error !== undefined || event.stage !== undefined))
+  const statusText = failed
+    ? t('actStatusFailed')
+    : cancelled
+      ? t('actStatusCancelled')
+      : active && item.startedAt && now
+        ? formatActivityDuration(item.startedAt, now)
+        : undefined
+  const detail = event?.result?.detail ?? ''
+  const errorText = event?.error ?? ''
+  const executionStatus = executionStatusOf(item.status)
   return (
-    <div className={clsx(styles.row, nested && styles.rowNested, rail && styles.rowRail)} role="listitem">
-      {rail && active ? <span className={styles.flow} aria-hidden /> : null}
+    <li className={clsx(styles.row, active && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
         className={clsx(styles.rowMain, expandable && styles.rowClickable)}
         onClick={expandable ? () => setOpen((value) => !value) : undefined}
@@ -269,30 +432,45 @@ const ActivityRow = ({
         aria-expanded={expandable ? open : undefined}
         aria-label={expandable ? t('actDetailsAria') : undefined}
       >
-        <StatusBadge status={item.status} since={item.startedAt} />
-        <OpIcon icon={item.icon} className={clsx(styles.opIcon, active && styles.opIconActive)} />
-        <span className={clsx(styles.rowTitle, active && styles.rowTitleActive, failed && styles.rowTitleFailed)}>
-          <span className={styles.truncate}>{label}</span>
-        </span>
-        {}
-        {item.description && item.operation !== 'recovery' && !label.includes(item.description) ? (
-          <span className={styles.rowDesc} title={item.description}>
-            {item.description}
+        <OpIcon icon={item.icon} className={clsx(styles.opIcon, active && styles.opIconActive, failed && styles.opIconFailed)} />
+        <RowTitle item={item} t={t} />
+        {expandable ? (
+          open ? (
+            <ChevronDownIcon className={styles.chev} aria-hidden />
+          ) : (
+            <ChevronRightIcon className={styles.chev} aria-hidden />
+          )
+        ) : null}
+        {statusText ? (
+          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed, cancelled && styles.rowMetaFailed)}>
+            {statusText}
           </span>
         ) : null}
-        {meta ? <span className={styles.rowMeta}>{meta}</span> : null}
       </div>
-      {expandable && open ? <DetailBody item={item} failed={failed} /> : null}
-    </div>
+      {open && expandable ? (
+        hasCommandOutput ? (
+          <CommandOutput
+            command={command ?? ''}
+            detail={detail}
+            errorText={errorText}
+            status={executionStatus}
+            idPrefix={`exec-${item.id}`}
+          />
+        ) : (
+          <DetailBody item={item} failed={failed} />
+        )
+      ) : null}
+    </li>
   )
 }
 
+/** مجموعة عمليات الملفات المتتالية — تتوسع لأعضائها الحقيقيين */
 const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const children = item.children ?? []
   return (
-    <div className={clsx(styles.row, styles.rowRail)} role="listitem">
+    <li className={styles.row} role="listitem">
       <div
         className={clsx(styles.rowMain, styles.rowClickable)}
         onClick={() => setOpen((value) => !value)}
@@ -307,56 +485,26 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        <StatusBadge status="completed" />
-        <OpIcon icon={item.icon} className={clsx(styles.opIcon)} />
-        <span className={styles.rowTitle}>
-          <span className={styles.truncate}>{labelOf(item, t)}</span>
-        </span>
-        {item.startedAt ? (
-          <span className={styles.rowMeta}>{formatActivityDuration(item.startedAt, item.endedAt ?? now)}</span>
-        ) : null}
+        <OpIcon icon={item.icon} className={styles.opIcon} />
+        <RowTitle item={item} t={t} />
+        {open ? (
+          <ChevronDownIcon className={styles.chev} aria-hidden />
+        ) : (
+          <ChevronRightIcon className={styles.chev} aria-hidden />
+        )}
       </div>
       {open ? (
-        <div className={styles.group}>
+        <ol className={styles.group}>
           {children.map((child) => (
-            <ActivityRow key={child.id} item={child} nested />
+            <ToolRow key={child.id} item={child} now={now} />
           ))}
-        </div>
+        </ol>
       ) : null}
-    </div>
+    </li>
   )
 }
 
-/** رابط صفحة: فشل = رمادي + tooltip؛ نجاح = رابط حقيقي */
-const PageLink = ({
-  page,
-  failedTip,
-}: {
-  page: import('../../../services/chat/view.js').PageItem
-  failedTip?: string
-}) => (
-  <span className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs">
-    {page.status === 'failed' ? (
-      <span className={styles.linkFailed} title={failedTip}>
-        {page.title}
-      </span>
-    ) : (
-      <a className={styles.pageLink} href={page.url} target="_blank" rel="noreferrer">
-        <span className={styles.truncate}>{page.title}</span>
-        <svg viewBox="0 0 24 24" className={styles.externalIcon} aria-hidden>
-          <path
-            d="M15 3h6v6M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </a>
-    )}
-  </span>
-)
+/* ---------------- صف التفكير — ملخص التقدّم الآمن (بثّ سلس) ---------------- */
 
 const ThinkingRow = ({
   step,
@@ -377,21 +525,13 @@ const ThinkingRow = ({
   const [open, setOpen] = useState(false)
   const lastBlock = step.blocks.at(-1)
   const active = streaming && lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
-  const seconds = Math.round(
-    step.blocks.reduce((total, block) => {
-      if (block.startedAt === undefined) {
-        return total
-      }
-      return total + Math.max(0, (block.endedAt ?? now) - block.startedAt)
-    }, 0) / 1000
-  )
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
   const smooth = useSmoothStream(rawContent, active)
   const generatingPhase = carryPhase && !active && streaming
   const phaseLabel = generatingPhase ? t('actGeneratingResponse') : t('messageThinking')
   const phaseKey = generatingPhase ? 'generating' : 'thinking'
   return (
-    <div className={styles.row} role="listitem">
+    <li className={clsx(styles.row, active && styles.rowActive)} role="listitem">
       <div
         className={clsx(styles.rowMain, styles.rowClickable)}
         onClick={() => setOpen((value) => !value)}
@@ -406,34 +546,28 @@ const ThinkingRow = ({
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        {}
-        <span key={`badge-${phaseKey}`} className={styles.phaseSwap}>
-          {generatingPhase ? (
-            <span className={styles.headerIcon}>
-              <SquaresLoader />
-            </span>
-          ) : (
-            <StatusBadge status={active ? 'active' : 'completed'} thinking since={lastBlock?.startedAt} />
-          )}
-        </span>
-        <span className={clsx(styles.rowTitle, active && styles.rowTitleActive)}>
-          {}
-          <span key={phaseKey} className={clsx(styles.truncate, styles.phaseSwap)}>
+        <OpIcon
+          icon="thinking"
+          className={clsx(styles.opIcon, active && styles.opIconActive, generatingPhase && styles.opIconPhase)}
+        />
+        <span className={styles.rowTitleText}>
+          <span key={phaseKey} className={clsx(styles.phaseSwap)}>
             {phaseLabel}
           </span>
         </span>
-        {reason && !generatingPhase ? <span className={styles.rowReasonInline}>{reason}</span> : null}
-        {seconds > 0 && !generatingPhase ? <span className={styles.rowMeta}>{formatSeconds(seconds)}</span> : null}
-        {}
+        {reason && !generatingPhase ? <span className={styles.rowReason}>{reason}</span> : null}
+        {open ? (
+          <ChevronDownIcon className={styles.chev} aria-hidden />
+        ) : (
+          <ChevronRightIcon className={styles.chev} aria-hidden />
+        )}
         {generatingPhase && lastBlock?.endedAt !== undefined && now > lastBlock.endedAt ? (
           <span className={styles.rowMeta}>{formatActivityDuration(lastBlock.endedAt, now)}</span>
         ) : null}
       </div>
-      {}
-      <div className={clsx(styles.thinkingCollapse, open && styles.thinkingCollapseOpen)} aria-hidden={!open}>
-        <div className={styles.thinkingCollapseClip}>
+      <div className={clsx(styles.collapse, open && styles.collapseOpen)} aria-hidden={!open}>
+        <div className={styles.collapseClip}>
           <div className={styles.thinkingBody}>
-            {}
             <Markdown
               className={clsx(active || smooth.catching ? 'ds-streaming-tail' : undefined)}
               content={smooth.display}
@@ -444,7 +578,7 @@ const ThinkingRow = ({
           </div>
         </div>
       </div>
-    </div>
+    </li>
   )
 }
 
@@ -460,8 +594,10 @@ const NarrationRow = ({
 }) => {
   const smooth = useSmoothStream(step.markdown, streaming)
   return (
-    <div className={styles.narration}>
-      {}
+    <li className={styles.row} role="listitem">
+      <div className={styles.rowMain}>
+        <OpIcon icon="sparkles" className={clsx(styles.opIcon, streaming && styles.opIconActive)} />
+      </div>
       <Markdown
         className={streaming || smooth.catching ? 'ds-streaming-tail' : undefined}
         content={smooth.display}
@@ -469,7 +605,7 @@ const NarrationRow = ({
         cacheKey={`${messageId}-${step.key}`}
         disableLink
       />
-    </div>
+    </li>
   )
 }
 
@@ -487,13 +623,7 @@ const useQueryTicker = (active: boolean) => {
 }
 
 /** صف البحث: استعلام حي ← «Found N sources» + النقرة تفتح لوحة النتائج */
-const SearchRow = ({
-  item,
-  messageId,
-}: {
-  item: ActivityItem
-  messageId: string
-}) => {
+const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string }) => {
   const t = useTranslate()
   const step = item.event?.step
   if (!step || step.type !== 'search') {
@@ -508,9 +638,9 @@ const SearchRow = ({
   const failed = step.status === 'failed'
   const label = labelOf(item, t)
   return (
-    <div className={styles.row} role="listitem">
+    <li className={clsx(styles.row, wip && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
-        className={clsx(styles.rowMain, clickable && styles.rowClickable, failed && styles.rowFailed)}
+        className={clsx(styles.rowMain, clickable && styles.rowClickable, entry === panelEntry && styles.rowActive)}
         onClick={clickable ? () => toggleSearchPanel(panelEntry, step.results) : undefined}
         onKeyDown={
           clickable
@@ -524,12 +654,12 @@ const SearchRow = ({
         }
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
+        aria-label={clickable ? t('searchResult') : undefined}
       >
-        <StatusBadge status={wip ? 'active' : failed ? 'failed' : 'completed'} />
-        <OpIcon icon={item.icon} className={clsx(styles.opIcon, wip && styles.opIconActive)} />
-        <span className={clsx(styles.rowTitle, wip && styles.rowTitleActive, failed && styles.rowTitleFailed, entry === panelEntry && styles.rowTitleActive)}>
+        <OpIcon icon={item.icon} className={clsx(styles.opIcon, wip && styles.opIconActive, failed && styles.opIconFailed)} />
+        <span className={styles.rowTitleText}>
           {wip ? (
-            <span className={styles.truncate}>
+            <span className={styles.searchLive}>
               <span className={styles.searchIntro}>{label}</span>
               {step.queries[tick % Math.max(1, step.queries.length)] ? (
                 <span key={tick} className={styles.searchQuery}>
@@ -538,23 +668,51 @@ const SearchRow = ({
               ) : null}
             </span>
           ) : (
-            <span className={styles.truncate}>{failed ? label : interpolate(label, { count: String(count) })}</span>
+            interpolate(label, { count: String(count) })
           )}
         </span>
         {clickable ? <SiteThumbnails sources={step.results} /> : null}
+        {clickable ? (
+          <ChevronRightIcon className={styles.chev} aria-hidden />
+        ) : null}
       </div>
-    </div>
+    </li>
   )
 }
 
-/** صف فتح/قراءة الصفحات/البحث داخلها: توسيع inline بلا صناديق */
-const PagesRow = ({
-  item,
+/** رابط صفحة: فشل = رمادي + tooltip؛ نجاح = رابط حقيقي */
+const PageLink = ({
+  page,
   failedTip,
 }: {
-  item: ActivityItem
+  page: import('../../../services/chat/view.js').PageItem
   failedTip?: string
-}) => {
+}) => (
+  <span className={styles.pageLine}>
+    {page.status === 'failed' ? (
+      <span className={styles.pageFailed} title={failedTip}>
+        {page.title}
+      </span>
+    ) : (
+      <a className={styles.pageLink} href={page.url} target="_blank" rel="noreferrer">
+        <span className={styles.pageLinkText}>{page.title}</span>
+        <svg viewBox="0 0 24 24" className={styles.externalIcon} aria-hidden>
+          <path
+            d="M15 3h6v6M21 3l-9 9M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </a>
+    )}
+  </span>
+)
+
+/** صف فتح/قراءة الصفحات/البحث داخلها: توسيع inline بلا صناديق */
+const PagesRow = ({ item, failedTip }: { item: ActivityItem; failedTip?: string }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const step = item.event?.step
@@ -573,9 +731,9 @@ const PagesRow = ({
         ? t('readingLink')
         : t('toolFindIntro')
   return (
-    <div className={styles.row} role="listitem">
+    <li className={clsx(styles.row, failed && styles.rowFailed)} role="listitem">
       <div
-        className={clsx(styles.rowMain, styles.rowClickable, failed && styles.rowFailed)}
+        className={clsx(styles.rowMain, styles.rowClickable)}
         onClick={() => setOpen((value) => !value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
@@ -588,11 +746,13 @@ const PagesRow = ({
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        <StatusBadge status={failed ? 'failed' : 'completed'} />
         <OpIcon icon={item.icon} className={clsx(styles.opIcon, failed && styles.opIconFailed)} />
-        <span className={clsx(styles.rowTitle, failed && styles.rowTitleFailed)}>
-          <span className={styles.truncate}>{label}</span>
-        </span>
+        <span className={styles.rowTitleText}>{label}</span>
+        {open ? (
+          <ChevronDownIcon className={styles.chev} aria-hidden />
+        ) : (
+          <ChevronRightIcon className={styles.chev} aria-hidden />
+        )}
       </div>
       {open ? (
         <div className={clsx(styles.detail, styles.pagesList)}>
@@ -601,13 +761,13 @@ const PagesRow = ({
           ))}
           {(patterns ?? []).map((pattern) => (
             <span key={pattern.id} className={clsx(styles.findChip, pattern.status === 'failed' && styles.findChipFailed)}>
-              {pattern.status === 'failed' ? <CircleXIcon className={styles.chipFail} /> : null}
-              <span className={styles.truncate}>{pattern.pattern}</span>
+              {pattern.status === 'failed' ? <CircleXIcon className={styles.chipFailIcon} /> : null}
+              <span className={styles.pageLinkText}>{pattern.pattern}</span>
             </span>
           ))}
         </div>
       ) : null}
-    </div>
+    </li>
   )
 }
 
@@ -645,10 +805,10 @@ const ResearchRow = ({
     }
   })()
   const title = `${t('researchCardTitle')} — ${phaseLabel}`
-  const researchSources = (block.sourceMap ?? []).map((entry, index) => ({
-    url: entry.url,
-    title: entry.title,
-    siteName: entry.site,
+  const researchSources = (block.sourceMap ?? []).map((source, index) => ({
+    url: source.url,
+    title: source.title,
+    siteName: source.site,
     publishedAt: null,
     snippet: null,
     siteIcon: null,
@@ -660,9 +820,9 @@ const ResearchRow = ({
     }
   }
   return (
-    <div className={styles.row} role="listitem">
+    <li className={clsx(styles.row, active && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
-        className={clsx(styles.rowMain, styles.rowClickable, failed && styles.rowFailed)}
+        className={clsx(styles.rowMain, styles.rowClickable)}
         onClick={openSourcesPanel}
         role="button"
         tabIndex={0}
@@ -674,20 +834,13 @@ const ResearchRow = ({
           }
         }}
       >
-        <StatusBadge
-          status={active ? 'active' : failed ? 'failed' : 'completed'}
-          thinking={active && block.phase === 'planning'}
-          since={block.startedAt}
-        />
-        <OpIcon icon="book" className={clsx(styles.opIcon, active && styles.opIconActive)} />
-        <span className={clsx(styles.rowTitle, active && styles.rowTitleActive, failed && styles.rowTitleFailed)}>
-          <span className={styles.truncate}>{title}</span>
-        </span>
+        <OpIcon icon="book" className={clsx(styles.opIcon, active && styles.opIconActive, failed && styles.opIconFailed)} />
+        <span className={styles.rowTitleText}>{title}</span>
         <span className={styles.rowMeta}>
           {active ? `${block.searched}/${block.queries.length}` : `${block.sources}`}
         </span>
+        <ChevronRightIcon className={styles.chev} aria-hidden />
       </div>
-      {}
       {block.verification || (block.sourceMap?.length ?? 0) > 0 ? (
         <div className={styles.researchChips}>
           <span className={styles.researchChip}>
@@ -710,7 +863,7 @@ const ResearchRow = ({
           ) : null}
         </div>
       ) : null}
-    </div>
+    </li>
   )
 }
 
@@ -727,7 +880,7 @@ const PlanRow = ({ item, streaming }: { item: ActivityItem; streaming: boolean }
   const done = block.items.filter((planItem) => planItem.status === 'done' || planItem.status === 'failed').length
   const title = `${t('workStepsPlanningTitle')} — ${done}/${block.items.length}`
   return (
-    <div className={styles.row} role="listitem">
+    <li className={clsx(styles.row, active && styles.rowActive)} role="listitem">
       <div
         className={clsx(styles.rowMain, styles.rowClickable)}
         onClick={() => setOpen((value) => !value)}
@@ -742,11 +895,13 @@ const PlanRow = ({ item, streaming }: { item: ActivityItem; streaming: boolean }
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        <StatusBadge status={active ? 'active' : 'completed'} since={block.startedAt} />
         <OpIcon icon="plan" className={clsx(styles.opIcon, active && styles.opIconActive)} />
-        <span className={clsx(styles.rowTitle, active && styles.rowTitleActive)}>
-          <span className={styles.truncate}>{title}</span>
-        </span>
+        <span className={styles.rowTitleText}>{title}</span>
+        {open ? (
+          <ChevronDownIcon className={styles.chev} aria-hidden />
+        ) : (
+          <ChevronRightIcon className={styles.chev} aria-hidden />
+        )}
       </div>
       {open ? (
         <div className={styles.detail}>
@@ -756,17 +911,17 @@ const PlanRow = ({ item, streaming }: { item: ActivityItem; streaming: boolean }
                 {planItem.status === 'active' ? (
                   <Diamond size={12} />
                 ) : planItem.status === 'failed' ? (
-                  <CircleXIcon className={styles.badgeFailIcon} />
+                  <CircleXIcon className={styles.chipFailIcon} />
                 ) : planItem.status === 'done' ? (
-                  <CheckDraw />
+                  <CheckIcon className={styles.planItemDone} aria-hidden />
                 ) : null}
               </span>
-              <span className={styles.truncate}>{planItem.text}</span>
+              <span className={styles.pageLinkText}>{planItem.text}</span>
             </div>
           ))}
         </div>
       ) : null}
-    </div>
+    </li>
   )
 }
 
@@ -784,14 +939,14 @@ const SubagentRow = ({
   const [open, setOpen] = useState(false)
   const block = item.event?.step?.type === 'agent_tool' ? item.event.step.block : null
   if (!block) {
-    return <ActivityRow item={item} now={now} />
+    return <ToolRow item={item} now={now} />
   }
   const running = block.status === 'running' && streaming
   const failed = block.status !== 'running' && block.status !== 'done'
   const hasResult = !running && block.result && (block.result.summary || block.result.detail || block.result.file)
   const label = labelOf(item, t)
   return (
-    <div className={clsx(styles.row, styles.rowRail)} role="listitem">
+    <li className={clsx(styles.row, running && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
         className={clsx(styles.rowMain, hasResult && styles.rowClickable)}
         onClick={hasResult ? () => setOpen((value) => !value) : undefined}
@@ -810,25 +965,23 @@ const SubagentRow = ({
         aria-expanded={hasResult ? open : undefined}
         aria-label={t('actDetailsAria')}
       >
-        <StatusBadge status={running ? 'active' : failed ? 'failed' : 'completed'} since={block.startedAt} />
-        <OpIcon icon="users" className={clsx(styles.opIcon, running && styles.opIconActive)} />
-        <span className={clsx(styles.rowTitle, running && styles.rowTitleActive, failed && styles.rowTitleFailed)}>
-          <span className={styles.truncate}>{label}</span>
-        </span>
+        <OpIcon icon="users" className={clsx(styles.opIcon, running && styles.opIconActive, failed && styles.opIconFailed)} />
+        <span className={styles.rowTitleText}>{label}</span>
         {block.label ? (
-          <span className={styles.rowDesc} title={block.label}>
+          <span className={styles.rowReason} title={block.label}>
             {block.label}
           </span>
         ) : null}
-        {running ? (
-          block.startedAt && now ? (
-            <span className={styles.rowMeta}>{formatActivityDuration(block.startedAt, now)}</span>
-          ) : null
-        ) : failed ? (
-          <span className={styles.rowMetaFailed}>{reasonLabel(toReasonSafe(block.status))}</span>
-        ) : (
-          <span className={styles.rowMeta}>{formatActivityDuration(block.startedAt, block.endedAt)}</span>
-        )}
+        {hasResult ? (
+          open ? (
+            <ChevronDownIcon className={styles.chev} aria-hidden />
+          ) : (
+            <ChevronRightIcon className={styles.chev} aria-hidden />
+          )
+        ) : null}
+        {running ? null : failed ? (
+          <span className={clsx(styles.rowMeta, styles.rowMetaFailed)}>{reasonLabel(toReasonSafe(block.status))}</span>
+        ) : null}
       </div>
       {/* الوكيل الفرعي الحي: خطواته تُبثّ مباشرة تحت السطر */}
       {running && block.subSteps && block.subSteps.length > 0 ? (
@@ -839,12 +992,12 @@ const SubagentRow = ({
                 {sub.status === 'running' ? (
                   <Diamond size={12} />
                 ) : sub.status === 'failed' ? (
-                  <CircleXIcon className={styles.badgeFailIcon} />
+                  <CircleXIcon className={styles.chipFailIcon} />
                 ) : (
                   <CheckDraw />
                 )}
               </span>
-              <span className={styles.truncate} title={sub.label}>
+              <span className={styles.pageLinkText} title={sub.label}>
                 {sub.label || toolDisplayLabel(sub.tool, t)}
               </span>
             </div>
@@ -858,10 +1011,11 @@ const SubagentRow = ({
         </button>
       ) : null}
       {hasResult && open ? <DetailBody item={item} failed={failed} /> : null}
-    </div>
+    </li>
   )
 }
 
+/** موافقة الأذونات داخل الخط الزمني (سلوك محفوظ كما هو) */
 const InlineApproval = ({ sessionId }: { sessionId?: string }) => {
   const t = useTranslate()
   const pending = useNotifications((state) => {
@@ -908,7 +1062,45 @@ const InlineApproval = ({ sessionId }: { sessionId?: string }) => {
   )
 }
 
-export const GemoActivityTimeline = memo(function GemoActivityTimeline({
+/** وسطة الطي: «Show N earlier steps» */
+const FoldRow = ({ count, onShow }: { count: number; onShow: () => void }) => {
+  const t = useTranslate()
+  return (
+    <li className={styles.foldItem} role="listitem">
+      <button type="button" className={styles.foldRow} onClick={onShow}>
+        {t('showEarlierSteps', { count: String(count) })}
+      </button>
+    </li>
+  )
+}
+
+/** عدّادات وضع «كلام فقط»: من الخطوات الحقيقية فقط — لا سطر بلا عدّاد */
+const speechCountersOf = (steps: Step[]) => {
+  const counters = { searched: 0, read: 0, toolSteps: 0, deliverables: 0 }
+  for (const step of steps) {
+    if (step.type === 'search') {
+      counters.searched += step.results.length
+    } else if (step.type === 'read_link') {
+      counters.read += step.links.length
+    } else if (step.type === 'open') {
+      counters.read += step.pages.length
+    } else if (step.type === 'agent_tool') {
+      counters.toolSteps += 1
+    } else if (step.type === 'execution') {
+      counters.toolSteps += step.items.reduce((sum, item) => sum + item.tools.length, 0)
+    } else if (step.type === 'image' && step.block.image.url) {
+      counters.deliverables += 1
+    }
+  }
+  return counters
+}
+
+/* ---------------- المكوّن الرئيسي — رأس واحد + سكة واحدة + صفوف موحّدة ---------------- */
+
+/** صفوف النشاط الظاهرة بعد الانتهاء قبل الطي (الأحدث تبقى، الأقدم تحت الوسطة) */
+const DONE_VISIBLE_ROWS = 8
+
+export const ActivityTimeline = memo(function ActivityTimeline({
   steps,
   streaming,
   variant,
@@ -916,26 +1108,34 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
   thinkingReason,
   messageId,
   sessionId,
+  outcome,
   renderPassThrough,
 }: {
   steps: Step[]
   streaming: boolean
-  /** نمط العرض: chat = أسطر مدمجة بلا سكة؛ agent = الخط الكامل المتصل (Part 1) */
+  /** نمط العرض: chat = بلا سكة؛ agent = السكة الكاملة المتصلة */
   variant: 'chat' | 'agent'
   /** عنوان الحالة عندما لا عملية ملموسة نشطة («Generating response…») */
   liveTitle?: string
   thinkingReason?: string
   messageId: string
   sessionId?: string
+  /** نتيجة الرسالة الفعلية (خطأ/إيقاف مستخدم) — تصحو رأس «Failed/Cancelled» */
+  outcome?: 'failed' | 'cancelled'
   renderPassThrough: (step: Step) => ReactNode
 }) {
   const t = useTranslate()
   const speechMode = useEngineSettings((state) => state.traceDisplay) === 'speech'
   const [showAll, setShowAll] = useState(false)
+  const [open, setOpen] = useState(true)
   const now = useNowTick(streaming)
   const model: TimelineModel = useMemo(
     () => deriveActivityTimeline(steps, { streaming, variant }),
     [steps, streaming, variant]
+  )
+  const header = useMemo(
+    () => deriveActivityHeader(steps, { streaming, outcome, now }),
+    [steps, streaming, outcome, now]
   )
 
   if (steps.length === 0) {
@@ -978,37 +1178,21 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
     )
   }
 
-  const active = model.active
-  const headerLabel = active ? labelOf(active, t) : streaming ? liveTitle : undefined
-  const lastEventAt = useMemo(() => {
-    let latest = 0
-    for (const item of model.items) {
-      for (const child of item.children ?? []) {
-        const childAt = child.endedAt ?? child.startedAt ?? 0
-        if (childAt > latest) {
-          latest = childAt
-        }
-      }
-      const at = item.endedAt ?? item.startedAt ?? 0
-      if (at > latest) {
-        latest = at
-      }
+  const headerTime = header.durationMs > 0 ? formatDurationMs(header.durationMs) : undefined
+  const headerLabel = (() => {
+    switch (header.phase) {
+      case 'working':
+        return headerTime ? t('actHeaderWorking', { time: headerTime }) : liveTitle ?? t('actHeaderWorking', { time: '0s' })
+      case 'worked':
+        return t('actHeaderWorked', { time: headerTime ?? '' })
+      case 'failed':
+        return t('actStatusFailed')
+      case 'cancelled':
+        return t('actStatusCancelled')
+      default:
+        return t('actHeaderCompleted')
     }
-    return latest > 0 ? latest : undefined
-  }, [model.items])
-  const headerSince = active?.startedAt ?? (streaming ? lastEventAt : undefined)
-  const imageOnlyInFlight =
-    streaming &&
-    steps.length === 1 &&
-    steps[0].type === 'image' &&
-    !steps[0].block.image.url
-  const lastThinkingItemId = [...model.items].reverse().find((item) => item.operation === 'thinking')?.id
-  const thinkingCarriesPhase =
-    !active && streaming && !imageOnlyInFlight && headerLabel === t('actGeneratingResponse') && lastThinkingItemId !== undefined
-  const headerElapsed =
-    streaming && headerSince !== undefined && now > headerSince
-      ? formatActivityDuration(headerSince, now)
-      : undefined
+  })()
 
   const rows = model.items.map((item) => {
     if (item.operation === 'recovery' && item.status !== 'active') {
@@ -1025,7 +1209,7 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
             reason={thinkingReason}
             messageId={messageId}
             now={now}
-            carryPhase={thinkingCarriesPhase && item.id === lastThinkingItemId}
+            carryPhase={item.id === model.items.filter((entry) => entry.operation === 'thinking').at(-1)?.id && streaming && !model.active}
           />
         ) : null
       case 'narration':
@@ -1036,14 +1220,13 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
         return step?.type === 'search' ? (
           <SearchRow key={item.id} item={item} messageId={messageId} />
         ) : (
-          <ActivityRow key={item.id} item={item} now={now} rail={variant === 'agent'} />
+          <ToolRow key={item.id} item={item} now={now} />
         )
       case 'web.read':
-        return step &&
-          (step.type === 'open' || step.type === 'read_link' || step.type === 'find') ? (
+        return step && (step.type === 'open' || step.type === 'read_link' || step.type === 'find') ? (
           <PagesRow key={item.id} item={item} failedTip={t('toolOpenFailTooltip')} />
         ) : (
-          <ActivityRow key={item.id} item={item} now={now} rail={variant === 'agent'} />
+          <ToolRow key={item.id} item={item} now={now} />
         )
       case 'research':
         return <ResearchRow key={item.id} item={item} streaming={streaming} sessionId={sessionId} />
@@ -1053,13 +1236,13 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
         return <SubagentRow key={item.id} item={item} streaming={streaming} now={now} />
       case 'image.generate':
         return step?.type === 'image' ? null : (
-          <ActivityRow key={item.id} item={item} now={now} rail={variant === 'agent'} />
+          <ToolRow key={item.id} item={item} now={now} />
         )
       default:
         return item.children ? (
           <GroupRow key={item.id} item={item} now={now} />
         ) : (
-          <ActivityRow key={item.id} item={item} now={now} rail={variant === 'agent'} />
+          <ToolRow key={item.id} item={item} now={now} />
         )
     }
   }).filter((row) => row !== null)
@@ -1073,57 +1256,37 @@ export const GemoActivityTimeline = memo(function GemoActivityTimeline({
         )
 
   return (
-    <div className={clsx(styles.timeline, variant === 'chat' && styles.timelineChat)} aria-label={t('actTimelineAria')}>
+    <div className={clsx(styles.timeline, variant === 'chat' && styles.chat)} aria-label={t('actTimelineAria')}>
       <InlineApproval sessionId={sessionId} />
-      {streaming && headerLabel && !imageOnlyInFlight && !thinkingCarriesPhase ? (
-        <div className={styles.header} aria-live="polite">
-          <span className={styles.headerIcon}>
-            <SquaresLoader />
-          </span>
-          <ShineText className={styles.headerTitle}>{headerLabel}</ShineText>
-          {headerElapsed ? <span className={styles.headerMeta}>{headerElapsed}</span> : null}
-          {model.doneCount > 0 ? (
-            <span className={styles.headerMeta}>{t('actCompletedCount', { count: String(model.doneCount) })}</span>
+      <section className={styles.block}>
+        <button
+          type="button"
+          className={clsx(styles.header, styles.headerButton)}
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-label={t('actDetailsAria')}
+        >
+          {header.phase === 'working' ? (
+            <span className={styles.headerIcon} aria-hidden>
+              <SquaresLoader />
+            </span>
           ) : null}
-        </div>
-      ) : null}
-      <div className={clsx(styles.items, variant === 'agent' && styles.rail)} role="list">
-        {visible}
-      </div>
+          {header.phase === 'working' ? (
+            <ShineText className={clsx(styles.headerLabel, styles.headerLive)}>{headerLabel}</ShineText>
+          ) : (
+            <span className={styles.headerLabel}>{headerLabel}</span>
+          )}
+          <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} aria-hidden />
+        </button>
+        {open ? (
+          <ol className={clsx(styles.list)} role="list">
+            {visible}
+          </ol>
+        ) : null}
+      </section>
       {passThroughSteps.map((step) => (
         <div key={step.key}>{renderPassThrough(step)}</div>
       ))}
     </div>
   )
 })
-
-/** وسطة الطي: «Show N earlier steps» */
-const FoldRow = ({ count, onShow }: { count: number; onShow: () => void }) => {
-  const t = useTranslate()
-  return (
-    <button type="button" className={styles.foldRow} onClick={onShow}>
-      {t('showEarlierSteps', { count: String(count) })}
-    </button>
-  )
-}
-
-/** عدّادات وضع «كلام فقط»: من الخطوات الحقيقية فقط — لا سطر بلا عدّاد */
-const speechCountersOf = (steps: Step[]) => {
-  const counters = { searched: 0, read: 0, toolSteps: 0, deliverables: 0 }
-  for (const step of steps) {
-    if (step.type === 'search') {
-      counters.searched += step.results.length
-    } else if (step.type === 'read_link') {
-      counters.read += step.links.length
-    } else if (step.type === 'open') {
-      counters.read += step.pages.length
-    } else if (step.type === 'agent_tool') {
-      counters.toolSteps += 1
-    } else if (step.type === 'execution') {
-      counters.toolSteps += step.items.reduce((sum, item) => sum + item.tools.length, 0)
-    } else if (step.type === 'image' && step.block.image.url) {
-      counters.deliverables += 1
-    }
-  }
-  return counters
-}

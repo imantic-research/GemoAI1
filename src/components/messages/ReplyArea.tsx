@@ -14,7 +14,7 @@ import {
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { ShineText } from '@/components/ui/ShineText.js'
 import { InteractiveProvider } from './InteractiveCards.js'
-import { GemoActivityTimeline } from '../agent/trace/GemoActivityTimeline.js'
+import { ActivityTimeline } from '../agent/trace/ActivityTimeline.js'
 import { useAgentLiveStatus } from '../agent/trace/agentLiveStatus.js'
 import { AgentTracePlan } from '../agent/trace/AgentTracePlan.js'
 import { ConnectionAppIcon } from '../settings/connectionIcons.js'
@@ -83,7 +83,7 @@ export const ReplyArea = memo(function ReplyArea({
     <InteractiveProvider sessionId={sessionId} messageId={message.id}>
       <div className={styles.area}>
         {}
-        <GemoActivityTimeline
+        <ActivityTimeline
           steps={view.steps}
           streaming={streaming}
           variant={variant}
@@ -91,6 +91,7 @@ export const ReplyArea = memo(function ReplyArea({
           thinkingReason={hasThinking ? thinkingReason : undefined}
           messageId={message.id}
           sessionId={sessionId}
+          outcome={message.error ? 'failed' : message.status === 'stopped' ? 'cancelled' : undefined}
           renderPassThrough={(step: Step) => (
             <StepItem
               step={step}
