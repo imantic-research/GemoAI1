@@ -111,3 +111,94 @@ export const screenReplyText = (raw: string): ScreenedReply => {
     .join('')
   return { text: processed, clausesRemoved, linesRemoved }
 }
+
+// ---------------------------------------------------------------------------
+// كاشف الادعاءات الكاذبة — P2 (جودة الإخراج): يفحص الرد النهائي مقابل ما نُفّذ
+// فعلاً في الجولة (الأدوات التي اشتغلت، الملفات المسلّمة) ويُخرج قائمة تحذيرات
+// تُعرض تحت الرد بدل تغيير نصه. لا يُحوّل الشك إلى حكم: الأنماط مؤشرات صادقة.
+// ---------------------------------------------------------------------------
+
+export type ClaimEvidence = {
+  /** أسماء الأدوات التي نُفّذت فعلاً هذه الجولة (من سجل المحرك) */
+  executedTools: string[]
+  /** عدد ملفات الـartifact المسلّمة فعلاً هذه الجولة */
+  deliveredFiles: number
+}
+
+export type ClaimFlag = {
+  /** مفتاح ترجمة يعرض التحذير */
+  key: 'claimFlagActions' | 'claimFlagFiles' | 'claimFlagLinks'
+  detail?: string
+}
+
+const FENCE_RE = /```[^\n]*\n[\s\S]*?(?:```|$)/g
+
+const ACTION_CLAIM_RES: RegExp[] = [
+  /\bI (?:have )?(?:ran|run) the tests?\b/i,
+  /\bI (?:have )?tested\b/i,
+  /\b(?:all|the) tests? pass(?:ed|ing)?\b/i,
+  /\bI (?:have )?verified\b/i,
+  /\bI (?:have )?(?:ran|executed|built|compiled)\b/i,
+  /\bI (?:have )?searched (?:the (?:web|internet)|online)\b/i,
+  /\bI (?:have )?(?:checked|looked up) (?:the )?(?:docs|documentation|source)\b/i,
+  // العربية: «شغّلت/اختبرت/تحققت/بحثت في النت»
+  /(?:شغّلت|شغلت|اختبرت|تحقّقت|تحققت|بحثت في النت|بحثت في الإنترنت|نَفّذت|نفّذت)/,
+]
+
+const FILE_CLAIM_RES: RegExp[] = [
+  /\bI (?:have )?(?:created|generated|attached|delivered|saved) (?:the )?(?:file|document|report|page|deck) [a-z0-9._-]*/i,
+  /\bhere(?:'s| is) (?:the|your) (?:file|document|report|page)\b/i,
+  /أنشأت (?:ال)?(?:ملف|مستند|تقرير|صفحة)/,
+  /هذا هو (?:ال)?(?:ملف|مستند|تقرير|صفحة)/,
+]
+
+const LINK_RE = /\bhttps?:\/\/[^\s<>)"']+/g
+
+/** الكشف — لا يبدّل النص أبداً؛ يُرجع تحذيرات للعرض فقط. */
+export const detectFalseClaims = (reply: string, evidence: ClaimEvidence): ClaimFlag[] => {
+  const flags: ClaimFlag[] = []
+  const fences = reply.match(FENCE_RE) ?? []
+  const prose = reply.replace(FENCE_RE, '\n')
+
+  // 1) ادعاءات تنفيذ لم تحدث: يقول «شغّلت/اختبرت/بحثت» وما نُفّذ لا يدعمها.
+  const ranSearch = evidence.executedTools.some((name) => /search|research|read_url|browser/i.test(name))
+  const ranExecution = evidence.executedTools.some((name) =>
+    /python|node|terminal|run_test|verify|preview|remote_/i.test(name)
+  )
+  const actionClaims: string[] = []
+  for (const pattern of ACTION_CLAIM_RES) {
+    const match = prose.match(pattern)
+    if (match) {
+      actionClaims.push(match[0])
+    }
+  }
+  if (actionClaims.length > 0 && evidence.executedTools.length === 0) {
+    flags.push({ key: 'claimFlagActions', detail: actionClaims[0] })
+  } else {
+    const claimsSearch = actionClaims.some((claim) => /search|بحثت|checked|looked up|docs|source/i.test(claim))
+    if (claimsSearch && !ranSearch && !ranExecution) {
+      flags.push({ key: 'claimFlagActions', detail: actionClaims.find((claim) => /search|بحثت|checked|docs/i.test(claim)) })
+    }
+  }
+
+  // 2) ادعاء تسليم ملف بلا محتوى فعلي في الرد.
+  const fileClaim = FILE_CLAIM_RES.some((pattern) => pattern.test(prose))
+  const deliveredInReply = fences.length > 0 || evidence.deliveredFiles > 0
+  if (fileClaim && !deliveredInReply) {
+    flags.push({ key: 'claimFlagFiles' })
+  }
+
+  // 3) روابط معروضة كنتيجة بحث لم يحدث: «وجدت/هذا المصدر» + رابط، بلا أداة بحث.
+  const foundSourceClaim =
+    /\bI (?:have )?found\b|\bthis (?:source|article|link) (?:says|states|confirms)\b|\baccording to this\b/i.test(
+      prose
+    ) || /وجدت (?:هذا|المصدر|الرابط)|هذا المصدر يقول/.test(prose)
+  if (foundSourceClaim && !ranSearch && evidence.executedTools.length === 0) {
+    const links = [...prose.matchAll(LINK_RE)].map((match) => match[0])
+    if (links.length > 0) {
+      flags.push({ key: 'claimFlagLinks', detail: links.slice(0, 2).join(' ، ') })
+    }
+  }
+
+  return flags.slice(0, 3)
+}

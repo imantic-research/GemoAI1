@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Skill Registry Contract tests — v0.6.3 (Round 5)
-// العقد: أجسام المهارات (prompts) لا تدخل الحزمة الابتدائية — Registry خفيف ثابت،
-// أجسام على الطلب (كاش + إعادة محاولة)، ولا تغيير في سلوك الاختيار/الترتيب/النتائج.
-// + بوابة selfCheck/acorn: لا استيراد ثابت في البث (acorn خارج main.js).
+// Skill Registry Contract tests — v0.7.0 (P0.2/P0.3)
+// العقد الجديد: مكتبة Gemo فقط (7 مهارات شات بلا أدوات ملفات)، الأجسام
+// مشمولة في البذور مباشرة (لا ملف أجسام مؤجل)، ولا أثر لمهارات
+// Claude/Superpowers في الواجهة أو مخزن المستخدم.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -26,82 +26,52 @@ globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const { skillLibrary } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
-const { BUILTIN_SKILL_SEEDS, loadBuiltinSkillPrompts, applyBuiltinSkillPrompts } = skillLibrary
+const { BUILTIN_SKILL_SEEDS, LEGACY_CLAUDE_SKILL_IDS } = skillLibrary
 
-test('السجل الخفيف: 29 مهارة metadata بلا أجسام (لا prompt في الحزمة الابتدائية)', () => {
-  assert.equal(BUILTIN_SKILL_SEEDS.length, 29)
+test('مكتبة Gemo فقط: 7 مهارات مدمجة بأجسامها مباشرة', () => {
+  assert.equal(BUILTIN_SKILL_SEEDS.length, 7)
   const ids = BUILTIN_SKILL_SEEDS.map((s) => s.id)
-  assert.equal(new Set(ids).size, 29, 'duplicate ids')
+  assert.equal(new Set(ids).size, 7, 'duplicate ids')
   for (const seed of BUILTIN_SKILL_SEEDS) {
-    assert.equal('prompt' in seed, false, `seed ${seed.id} carries a prompt body`)
-    assert.equal(typeof seed.name, 'string')
+    assert.equal(typeof seed.prompt, 'string', `seed ${seed.id} carries its prompt body`)
+    assert.ok(seed.prompt.length > 200, `seed ${seed.id} prompt is suspiciously short`)
+    assert.ok(seed.prompt.length <= 4000, `seed ${seed.id} prompt too heavy for the bundle`)
     assert.equal(['dev', 'writing', 'analysis', 'learning', 'custom'].includes(seed.category), true)
     assert.equal(seed.builtIn, true)
   }
 })
 
-test('الأجسام مؤجلة وتكتمل: كل مهارة لها نص غير فارغ (لا مهارة مفقودة)', async () => {
-  const prompts = await loadBuiltinSkillPrompts()
+test('مهارات شات بلا أدوات ملفات: لا grep ولا أوامر نظام ولا أدوات ملفات', () => {
   for (const seed of BUILTIN_SKILL_SEEDS) {
-    assert.equal(typeof prompts[seed.id], 'string', `missing body for ${seed.id}`)
-    assert.ok(prompts[seed.id].length > 0, `empty body for ${seed.id}`)
+    assert.doesNotMatch(seed.prompt, /\bgrep\b|\bbash\b|\bread_file\b|\bwrite_file\b|\bapply_patch\b|\bterminal\b/i, `skill ${seed.id} asks for file tools`)
   }
 })
 
-test('الكاش: الاستدعاءات اللاحقة تعيد نفس الوعد (لا إعادة تحميل)', async () => {
-  const first = loadBuiltinSkillPrompts()
-  const second = loadBuiltinSkillPrompts()
-  assert.equal(first, second, 'cache busted between calls')
-  await first
+test('قائمة التنظيف: الـ29 مهارة Claude/Superpowers معروفة للتنقية', () => {
+  assert.equal(LEGACY_CLAUDE_SKILL_IDS.length, 29)
+  assert.ok(LEGACY_CLAUDE_SKILL_IDS.includes('skill-claude-api'))
+  assert.ok(LEGACY_CLAUDE_SKILL_IDS.includes('skill-docx'))
+  assert.ok(LEGACY_CLAUDE_SKILL_IDS.includes('skill-writing-skills'))
 })
 
-test('applyBuiltinSkillPrompts نقية: تملأ المدمجات الفارغة فقط وتحفظ الترتيب', async () => {
-  const prompts = await loadBuiltinSkillPrompts()
-  const [builtinId, builtinId2] = BUILTIN_SKILL_SEEDS.slice(0, 2).map((s) => s.id)
-  const skills = [
-    { id: builtinId, name: 'A', prompt: '', enabled: true, builtIn: true, category: 'dev', createdAt: 0 },
-    { id: 'custom-user', name: 'Mine', prompt: 'my own', enabled: true, builtIn: false, category: 'custom', createdAt: 99 },
-    { id: builtinId2, name: 'B', prompt: 'user edited this', enabled: true, builtIn: true, category: 'dev', createdAt: 0 },
-    { id: 'skill-unknown-id', name: 'X', prompt: '', enabled: false, builtIn: true, category: 'dev', createdAt: 0 },
-  ]
-  const out = applyBuiltinSkillPrompts(skills, prompts)
-  // الترتيب والعدد كما هما
-  assert.equal(out.length, skills.length)
-  assert.deepEqual(out.map((s) => s.id), skills.map((s) => s.id))
-  // المدمجة الفارغة امتلأت من الأجسام
-  assert.equal(out[0].prompt, prompts[builtinId])
-  // المهارة الخاصة وتعديل المستخدم لم يُمسّا
-  assert.equal(out[1].prompt, 'my own')
-  assert.equal(out[2].prompt, 'user edited this')
-  // معرف غير موجود في الأجسام يبقى فارغاً (لا اختلاق)
-  assert.equal(out[3].prompt, '')
-})
-
-// ---- بوابات بنيوية: ما يمنع الانحدار مستقبلاً ----
-test('بوابة: store.ts لا يستورد الأجسام ثابتاً (الRegistry فقط)', () => {
+test('بوابة: لا ملف أجسام مؤجل ولا hydration بعد الآن', () => {
   const storeSrc = read('src/services/integrations/store.ts')
-  assert.equal(storeSrc.includes('builtinSkillPromptBodies'), false)
-  assert.equal(storeSrc.includes('BUILTIN_SKILL_LIBRARY'), false)
-  assert.equal(storeSrc.includes('hydrateBuiltinSkillPrompts'), true)
-})
-
-test('بوابة: الRegistry يستورد الأجسام ديناميكياً فقط', () => {
+  assert.equal(storeSrc.includes('builtinSkillPromptBodies'), false, 'deferred bodies import still present in store')
+  assert.equal(storeSrc.includes('hydrateBuiltinSkillPrompts'), false, 'hydration removed in 0.7.0')
   const registrySrc = read('src/services/integrations/builtinSkillLibrary.ts')
-  assert.equal(registrySrc.includes("import('./builtinSkillPromptBodies.js')"), true)
-  assert.equal((registrySrc.match(/from '\.\/builtinSkillPromptBodies/g) ?? []).length, 0)
+  assert.equal(registrySrc.includes("import('./builtinSkillPromptBodies.js')"), false)
 })
 
-test('بوابة: لوحة المهارات وصفحة التفاصيل تستدعيان hydration عند الفتح', () => {
-  assert.equal(read('src/components/plugins/PluginCenter.tsx').includes('void hydrateBuiltinSkillPrompts()'), true)
-  assert.equal(read('src/components/plugins/SkillDetailPage.tsx').includes('void hydrateBuiltinSkillPrompts()'), true)
+test('بوابة: تنظيف مخزن المستخدم من مهارات Claude يعمل مرة واحدة', () => {
+  const storeSrc = read('src/services/integrations/store.ts')
+  assert.ok(storeSrc.includes('chat-demo:skills-gemo-library-migration'), 'purge migration key missing')
+  assert.ok(storeSrc.includes('purgeLegacyClaudeSkills'), 'purge function missing')
 })
 
-test('بوابة: بناء الطلب يضمن hydration قبل حقن المهارات في system prompt', () => {
-  const engineSrc = read('src/services/chat/store/engine.ts')
-  // hydration قبل استدعاء getSystemPrompt في buildOpenAIRequest
-  const hydratePos = engineSrc.indexOf('await hydrateBuiltinSkillPrompts()')
-  const promptPos = engineSrc.indexOf('getSystemPrompt(injections.persona')
-  assert.ok(hydratePos > -1 && promptPos > hydratePos, 'hydrate must precede getSystemPrompt in engine')
+test('بوابة: تبويب Bank ظاهر في مركز المهارات (نظام واحد)', () => {
+  const center = read('src/components/plugins/PluginCenter.tsx')
+  assert.ok(center.includes('useSkillBank'), 'Bank store not wired into the skills center')
+  assert.ok(center.includes("'bank'"), 'Bank tab missing')
 })
 
 test('بوابة: لا selfCheck ولا qualityGate في البث إطلاقاً (شات فقط)', () => {

@@ -106,7 +106,8 @@ const gemoCloudSnapshot = (): DiscoveredModel[] => [
 const builtinProviders = (): Provider[] => [
   {
     id: GEMO_CLOUD_PROVIDER_ID,
-    name: 'Claude Gemo IA',
+    // P0.1 — اسم محايد بلا أي علامة مزوّد خارجي (كان "Claude Gemo IA")
+    name: 'Gemo Cloud',
     baseUrl: GEMO_CLOUD_BASE_URL,
     kind: 'openai',
     builtIn: true,

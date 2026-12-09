@@ -99,6 +99,8 @@ export type AssistantMessage = MessageBranch & {
   stopDetails?: StopDetails
   usage?: MessageUsage
   feedback?: 'up' | 'down'
+  /** P2 — تحذيرات كاشف الادعاءات (ملفات/روابط/أفعال غير مثبتة) للعرض فقط */
+  claimFlags?: { key: string; detail?: string }[]
   error?: {
     kind: ApiErrorKind | 'upload'
     message: string

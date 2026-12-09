@@ -40,3 +40,32 @@ export const useSignInDialog = create<SignInDialogState>((set) => ({
 
 export const openSignIn = (mode?: 'signin' | 'signup') =>
   useSignInDialog.getState().openSignIn(mode)
+
+/**
+ * v0.7.0 (P1.10) — «Sign in and retry»: فعل يُنفَّذ مرة واحدة بعد نجاح الدخول
+ * (إعادة إرسال الرسالة المعلّقة). openSignInWithFollowUp يسجّله، ويستهلكه
+ * consumeAfterAuth بعد أن يصبح المستخدم داخل الحساب فعلاً.
+ */
+let afterAuthAction: (() => void) | null = null
+
+export const openSignInWithFollowUp = (action: () => void, mode: 'signin' | 'signup' = 'signin') => {
+  afterAuthAction = action
+  useSignInDialog.getState().openSignIn(mode)
+}
+
+/** يستهلك الفعل المعلّق إن كان المستخدم داخلاً — يُستدعى عند تغيّر حالة الحساب. */
+export const consumeAfterAuth = (signedIn: boolean) => {
+  if (!signedIn) {
+    return
+  }
+  const action = afterAuthAction
+  afterAuthAction = null
+  if (action) {
+    action()
+  }
+}
+
+/** للإلغاء الصريح (إغلاق نافذة الدخول دون دخول يبقي الفعل مسجلاً للمحاولة القادمة). */
+export const clearAfterAuth = () => {
+  afterAuthAction = null
+}

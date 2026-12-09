@@ -9,7 +9,8 @@ import { isContextOverflowError, isRetryableApiError } from '../../../api/errors
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
 import { hasImageIntent } from '../../../search/webSearch.js'
 import { prepareImagePrompt } from '../../imagePrompt.js'
-import { canGenerateImage, recordImageGenerated } from '../../imageQuota.js'
+import { canGenerateImage, recordImageGenerated, refreshImageQuota } from '../../imageQuota.js'
+import { detectFalseClaims } from '../../../policy/responsePolicy.js'
 import { finishLiveProjectBuild } from '../../../preview/webProjectState.js'
 import { buildThreeDPrompt } from '../../threeD.js'
 import { describeUploadError } from '../../../attachments.js'
@@ -241,7 +242,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             })
             rememberGeneratedImage(result.src, prompt)
             ctx.imagesGenerated += 1
-            recordImageGenerated()
+            recordImageGenerated(result.quota)
             ctx.reply = {
               ...ctx.reply,
               blocks: [
@@ -259,6 +260,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 ? imageError
                 : new ApiError('network', imageError instanceof Error ? imageError.message : String(imageError))
             const imageFailureInfo = classifyImageError(error)
+            // P0.6 — حصة السيرفر هي الحكم: عند رفض حصة الصور نُحدّث العرض من السيرفر
+            if (error instanceof ApiError && /image[_ ]?quota/i.test(error.message ?? '')) {
+              void refreshImageQuota()
+            }
             recordImageGenerationOutcome(imageTarget.context.id, imageTarget.modelId, {
               ok: false,
               kind: imageFailureInfo.kind,
@@ -1161,6 +1166,20 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       .trim()
     if (text) {
       maybeAutoReadAloud(ctx.reply.id, text)
+      // P2 — كاشف الادعاءات الكاذبة: يفحص الرد النهائي مقابل الأدوات التي
+      // اشتغلت فعلاً هذه الجولة؛ النتيجة تحذير عرضي، لا تعديل للنص.
+      try {
+        const claimFlags = detectFalseClaims(text, {
+          executedTools: ctx.executedTools,
+          deliveredFiles: 0,
+        })
+        if (claimFlags.length > 0) {
+          ctx.reply = { ...ctx.reply, claimFlags }
+          updateReply(ctx.sessionId, ctx.reply)
+        }
+      } catch {
+        // الكاشف لا يكسر الرد أبداً
+      }
     }
   }
   if (ctx.reply.usage && (ctx.reply.status === 'done' || ctx.reply.status === 'stopped')) {

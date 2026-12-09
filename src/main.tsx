@@ -6,6 +6,8 @@ import { setupAppearance } from './app/appearance.js'
 import { ensureKatex } from './services/markdown/katex.js'
 
 import { bindAuth } from './services/auth/store.js'
+import { initRouter } from './services/nav.js'
+import { applySettingsSection } from './components/settings/settingsDialogState.js'
 import { getToolEngineDiagnostics, setRegistryCountsProvider } from './services/tools/toolDiagnostics.js'
 import { listAllToolDefinitions, isDynamicTool } from './services/tools/toolRegistry.js'
 import { mcpDiagnostics } from './services/tools/mcpManager.js'
@@ -20,6 +22,10 @@ setupTheme()
 setupAppearance()
 
 bindAuth()
+
+// v0.7.0 (P1.11) — نظام الروابط: يُقرأ الرابط الأول قبل العرض حتى لا تومض الصفحة
+// الرئيسية قبل صفحة الإعدادات/المهارة عند فتح رابط مباشرة أو تحديث الصفحة.
+initRouter(applySettingsSection)
 
 void Promise.all([
   import('./services/preview/previewServer.js'),

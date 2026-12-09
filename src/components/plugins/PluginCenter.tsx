@@ -1,9 +1,10 @@
 import clsx from 'clsx'
-import { useEffect, useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Search, Sparkles, Trash2 } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
-import { hydrateBuiltinSkillPrompts, toggleSkill, useIntegrations } from '../../services/integrations/store.js'
+import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
+import { removeSkill as removeBankSkill, useSkillBank } from '../../services/tools/skills.js'
 import { SkillIconTile } from './IconTile.js'
 import { openPage } from '../../services/nav.js'
 import { Switch } from '../base/Switch.js'
@@ -24,7 +25,7 @@ const skillPromptSummary = (prompt: string): string => {
   return line.length > SKILL_SUMMARY_MAX ? `${line.slice(0, SKILL_SUMMARY_MAX).trimEnd()}…` : line
 }
 
-type SkillTab = 'all' | 'created' | 'personal' | 'builtin'
+type SkillTab = 'all' | 'created' | 'personal' | 'builtin' | 'bank'
 
 const SkillRow = ({ id }: { id: string }) => {
   const t = useTranslate()
@@ -59,6 +60,56 @@ const SkillRow = ({ id }: { id: string }) => {
   )
 }
 
+/** v0.7.0 (P0.3) — Bank: المهارات المتعلَّمة تلقائياً من المحادثات، مرئية في نفس
+ *  مركز المهارات (نظام واحد)، مع حذف فردي لكل خطة. */
+const BankRow = ({ id }: { id: string }) => {
+  const t = useTranslate()
+  const skill = useSkillBank((state) => state.skills.find((entry) => entry.id === id))
+  if (!skill) {
+    return null
+  }
+  const uses = skill.uses > 0 ? ` · ${t('skillsBankUses', { count: skill.uses })}` : ''
+  return (
+    <div className={clsx(styles.row, styles.rowInteractive)}>
+      <span className={styles.rowIcon}>
+        <SkillIconTile size={34} />
+      </span>
+      <button
+        type="button"
+        className={styles.rowOpen}
+        onClick={() => openPage('skill-detail', `bank:${skill.id}`)}
+        aria-label={t('skillOpenAria', { name: skill.name })}
+        title={skill.name}
+      >
+        <span className={styles.rowText}>
+          <span className={styles.rowName}>
+            {skill.name}
+            <span className={styles.bankBadge}>
+              <Sparkles size={11} aria-hidden />
+              {t('skillsBankBadge')}
+            </span>
+          </span>
+          <span className={styles.rowDesc}>
+            {skill.description}
+            {uses ? <span className={styles.bankMeta}>{uses}</span> : null}
+          </span>
+        </span>
+      </button>
+      <span className={styles.rowActions} onClick={(event) => event.stopPropagation()}>
+        <button
+          type="button"
+          className={styles.bankDelete}
+          aria-label={t('skillsBankDeleteAria', { name: skill.name })}
+          title={t('skillsBankDeleteAria', { name: skill.name })}
+          onClick={() => removeBankSkill(skill.id)}
+        >
+          <Trash2 size={15} aria-hidden />
+        </button>
+      </span>
+    </div>
+  )
+}
+
 export const PluginCenter = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
@@ -66,10 +117,7 @@ export const PluginCenter = () => {
   const [searchOpen, setSearchOpen] = useState(false)
   const [tab, setTab] = useState<SkillTab>('all')
   const skills = useIntegrations((state) => state.skills)
-  // الجولة 5: أجسام المهارات تُحمَّل عند فتح اللوحة فقط (لا شيء عند فتح Chat)
-  useEffect(() => {
-    void hydrateBuiltinSkillPrompts()
-  }, [])
+  const bankSkills = useSkillBank((state) => state.skills)
 
   const normalizedQuery = query.trim().toLowerCase()
   const visibleSkills = useMemo(
@@ -96,8 +144,24 @@ export const PluginCenter = () => {
     [skills, normalizedQuery, tab]
   )
 
+  const visibleBank = useMemo(
+    () =>
+      tab === 'bank' || tab === 'all'
+        ? bankSkills
+            .filter(
+              (skill) =>
+                normalizedQuery.length === 0 ||
+                skill.name.toLowerCase().includes(normalizedQuery) ||
+                skill.description.toLowerCase().includes(normalizedQuery)
+            )
+            .map((skill) => skill.id)
+        : [],
+    [bankSkills, normalizedQuery, tab]
+  )
+
   const tabs: { id: SkillTab; label: string }[] = [
     { id: 'all', label: t('skillsTabAll') },
+    { id: 'bank', label: t('skillsTabBank') },
     { id: 'created', label: t('skillsTabCreated') },
     { id: 'personal', label: t('skillsTabPersonal') },
     { id: 'builtin', label: t('skillsTabBuiltin') },
@@ -162,7 +226,17 @@ export const PluginCenter = () => {
           ))}
         </div>
 
-        {visibleSkills.length === 0 ? (
+        {tab === 'bank' ? (
+          visibleBank.length === 0 ? (
+            <div className={styles.empty}>{t('skillsBankEmpty')}</div>
+          ) : (
+            <div className={styles.list}>
+              {visibleBank.map((id) => (
+                <BankRow key={id} id={id} />
+              ))}
+            </div>
+          )
+        ) : visibleSkills.length === 0 && visibleBank.length === 0 ? (
           <div className={styles.empty}>
             {query.trim()
               ? t('skillsEmptyTitle')
@@ -175,6 +249,14 @@ export const PluginCenter = () => {
             {visibleSkills.map((id) => (
               <SkillRow key={id} id={id} />
             ))}
+            {tab === 'all' && visibleBank.length > 0 ? (
+              <>
+                <div className={styles.bankSectionLabel}>{t('skillsBankSection')}</div>
+                {visibleBank.map((id) => (
+                  <BankRow key={id} id={id} />
+                ))}
+              </>
+            ) : null}
           </div>
         )}
       </div>

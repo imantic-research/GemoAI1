@@ -20,13 +20,14 @@ import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { openSettings } from '../settings/settingsDialogState.js'
-import { openSignIn } from '../auth/signInDialogState.js'
+import { openSignInWithFollowUp } from '../auth/signInDialogState.js'
 import { IconButton } from '../base/IconButton.js'
 import { Button } from '../base/Button.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { showToast } from '../base/toastState.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { convertProseQuestionsToCard } from '../../services/chat/clarifyCards.js'
+import type { TranslationKey } from '../../i18n/index.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
 import { ReadAloudButton } from './ReadAloudButton.js'
@@ -156,6 +157,32 @@ export const AssistantMessage = memo(function AssistantMessage({
           cacheKey={`${message.id}-template`}
           disableLink={false}
         />
+      ) : notice?.action === 'signIn' ? (
+        // P1.10 — بطاقة خطأ الدخول: الرسالة محفوظة في هذه المحادثة، وزر واحد
+        // «Sign in and retry» يعيد إرسالها تلقائياً بعد نجاح الدخول.
+        <div className={styles.signInCard} role="alert">
+          <div className={styles.signInCardIcon}>
+            <IconWarningOutline16 />
+          </div>
+          <div className={styles.signInCardBody}>
+            <div className={styles.signInCardTitle}>{t('replySignInCardTitle')}</div>
+            <p className={styles.signInCardText}>{t('replySignInCardText')}</p>
+          </div>
+          <Button
+            variant="primary"
+            size="s"
+            disabled={busy}
+            onClick={() => {
+              stopReadAloud()
+              openSignInWithFollowUp(() => {
+                showToast({ key: 'replySignInDone' })
+                regenerateReply(sessionId, message.id)
+              })
+            }}
+          >
+            {t('replySignInRetry')}
+          </Button>
+        </div>
       ) : notice ? (
         <div className={styles.notice}>
           <IconWarningOutline16 />
@@ -173,18 +200,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                 </button>
               </>
             ) : null}
-            {notice.action === 'signIn' ? (
-              <>
-                {' '}
-                <button
-                  type="button"
-                  className={styles.noticeAction}
-                  onClick={() => openSignIn('signin')}
-                >
-                  {t('replySignInAction')}
-                </button>
-              </>
-            ) : null}
+            {/* v0.7.0 — إجراء signIn يُعرض كبطاقة كاملة أعلاه (P1.10) */}
             {notice.action === 'topUp' ? (
               <>
                 {' '}
@@ -232,6 +248,20 @@ export const AssistantMessage = memo(function AssistantMessage({
           {notice.detail ? (
             <span className={styles.noticeDetail}>{notice.detail}</span>
           ) : null}
+        </div>
+      ) : null}
+      {!streaming && !refused && message.claimFlags && message.claimFlags.length > 0 ? (
+        <div className={styles.claimFlags} role="note" aria-label={t('claimFlagsTitle')}>
+          <span className={styles.claimFlagsIcon} aria-hidden>
+            <IconWarningOutline16 />
+          </span>
+          <div className={styles.claimFlagsBody}>
+            {message.claimFlags.map((flag, index) => (
+              <div key={index} className={styles.claimFlagRow}>
+                {t(flag.key as TranslationKey, { detail: flag.detail ?? '' })}
+              </div>
+            ))}
+          </div>
         </div>
       ) : null}
       {!streaming && !refused && view.searchResults.length > 0 ? (

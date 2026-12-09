@@ -62,7 +62,10 @@ import { ProfileCard } from './ProfileCard.js'
 import { ProviderCenter } from './ProviderCenter.js'
 import { ThemeCards } from './ThemeCards.js'
 import { UsageIntelligence } from './UsageIntelligence.js'
-import { closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
+import { applySettingsSection, closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
+import { replacePath, setActiveSettingsSection } from '../../services/nav.js'
+import { openSignIn } from '../auth/signInDialogState.js'
+import { useAuth } from '../../services/auth/store.js'
 import styles from './Settings.module.css'
 
 /**
@@ -120,6 +123,7 @@ const SettingsContent = () => {
   // محلياً يُهيّأ مرة واحدة، فكان openSettings('providers') من ensureApiKey أو
   // قائمة الحساب لا يغيّر شيئاً إذا كانت صفحة الإعدادات مفتوحة أصلاً على قسم آخر
   const section = useSettingsDialog((state) => state.section)
+  const user = useAuth((state) => state.user)
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
@@ -151,7 +155,12 @@ const SettingsContent = () => {
                 role="tab"
                 aria-selected={section === item.value}
                 className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
-                onClick={() => useSettingsDialog.setState({ section: item.value })}
+                onClick={() => {
+                  // v0.7.0 (P1.11) — تبديل القسم يحدّث الرابط أيضاً (/settings/…)
+                  applySettingsSection(item.value)
+                  setActiveSettingsSection(item.value)
+                  replacePath(item.value === 'general' ? '/settings' : `/settings/${item.value === 'profile' ? 'account' : item.value}`)
+                }}
               >
                 {item.icon}
                 {t(item.label)}
@@ -176,7 +185,19 @@ const SettingsContent = () => {
               </>
             ) : null}
           {section === 'profile' ? (
-            <ProfileCard />
+            // v0.7.0 (P1.11) — /settings/account محمي: بلا دخول يُعرض مطلب
+            // الدخول بدل محتوى حساب فارغ (الرابط يبقى كما هو).
+            user ? (
+              <ProfileCard />
+            ) : (
+              <div className={styles.accountGate}>
+                <div className={styles.accountGateTitle}>{t('settingsAccountSigninTitle')}</div>
+                <p className={styles.accountGateText}>{t('settingsAccountSigninText')}</p>
+                <Button variant="primary" size="m" onClick={() => openSignIn('signin')}>
+                  {t('settingsAccountSigninAction')}
+                </Button>
+              </div>
+            )
           ) : null}
           {section === 'personality' ? <CustomInstructions /> : null}
           {section === 'providers' ? (

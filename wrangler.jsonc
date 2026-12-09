@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "gemo-ai",
+  // v0.7.0 — اسم الـWorker يطابق النشر الحي (gemo-chat.imanticresearch.workers.dev)
+  "name": "gemo-chat",
   "build": {
     "command": "npm run build",
     "cwd": "."

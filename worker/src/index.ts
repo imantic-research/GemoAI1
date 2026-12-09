@@ -24,8 +24,13 @@ import {
 } from './browserRun';
 import {
   QuotaExceededError,
+  ImageQuotaExceededError,
+  DAILY_IMAGE_LIMIT,
   ensureWithinQuota,
   getQuota,
+  getImageQuota,
+  ensureWithinImageQuota,
+  recordImageGenerated,
   recordUsage,
   touchUser,
   estimatePromptTokens,
@@ -915,6 +920,21 @@ const handleImageGeneration = async (request: Request, env: Env): Promise<Respon
     throw error;
   }
 
+  // P0.6 — the daily image allowance is enforced in D1, server-side: the
+  // localStorage counter the client used before is display-only history.
+  try {
+    await ensureWithinImageQuota(env.DB, user.uid, DAILY_IMAGE_LIMIT);
+  } catch (error) {
+    if (error instanceof ImageQuotaExceededError) {
+      return errorPayload(
+        `Daily image limit reached: ${error.snapshot.used} of ${error.snapshot.limit} images used today. Your allowance resets at 00:00 UTC.`,
+        'image_quota_exceeded',
+        429,
+      );
+    }
+    throw error;
+  }
+
   if (!env.AI) return missingAiResponse('Built-in image generation');
 
   let result: unknown;
@@ -962,11 +982,13 @@ const handleImageGeneration = async (request: Request, env: Env): Promise<Respon
   }
 
   await recordUsage(env.DB, user.uid, IMAGE_COST_TOKENS, 0).catch(() => undefined);
+  const imageQuota = await recordImageGenerated(env.DB, user.uid).catch(() => null);
 
   return json({
     created: Math.floor(Date.now() / 1000),
     model: publicModel,
     data: [{ b64_json: b64, revised_prompt: null }],
+    ...(imageQuota ? { quota: { images: imageQuota } } : {}),
   });
 };
 
@@ -1039,10 +1061,11 @@ const handleBrowserRun = async (request: Request, env: Env): Promise<Response> =
   }
 };
 
-/** Routes that read or write D1 (`users`, `usage_daily`, `feature_flags`). */
+/** Routes that read or write D1 (`users`, `usage_daily`, `images_daily`, `feature_flags`). */
 const DB_BACKED_PATHS = new Set([
   '/v1/chat/completions',
   '/v1/images/generations',
+  '/v1/images/quota',
   '/v1/me',
   '/v1/quota',
   '/v1/flags',
@@ -1082,6 +1105,17 @@ const handleRequest = async (
         return await handleImageGeneration(request, env);
       }
 
+      // P0.6 — authoritative daily image quota from D1 ("0/5 today").
+      if (path === '/v1/images/quota' && request.method === 'GET') {
+        const user = await requireAuth(request, env);
+        const images = await getImageQuota(env.DB, user.uid, DAILY_IMAGE_LIMIT);
+        return json({
+          images,
+          resetsInSeconds: secondsUntilUtcMidnight(),
+          day: utcDayFor(),
+        });
+      }
+
       if (path === '/v1/me' && request.method === 'POST') {
         const user = await requireAuth(request, env);
         await touchUser(env.DB, user.uid, user.email, user.displayName);
@@ -1091,11 +1125,13 @@ const handleRequest = async (
           country: request.cf?.country ?? null,
         });
         const quota = await getQuota(env.DB, user.uid, limit);
+        const images = await getImageQuota(env.DB, user.uid, DAILY_IMAGE_LIMIT);
         return json({
           uid: user.uid,
           email: user.email,
           displayName: user.displayName,
           quota,
+          images,
           resetsInSeconds: secondsUntilUtcMidnight(),
         });
       }
@@ -1108,7 +1144,13 @@ const handleRequest = async (
           country: request.cf?.country ?? null,
         });
         const quota = await getQuota(env.DB, user.uid, limit);
-        return json({ quota, resetsInSeconds: secondsUntilUtcMidnight(), day: utcDayFor() });
+        const images = await getImageQuota(env.DB, user.uid, DAILY_IMAGE_LIMIT);
+        return json({
+          quota,
+          images,
+          resetsInSeconds: secondsUntilUtcMidnight(),
+          day: utcDayFor(),
+        });
       }
 
       if (path === '/v1/flags' && request.method === 'GET') {
@@ -1230,6 +1272,14 @@ const handleRequest = async (
       if (error instanceof AuthError) return errorPayload(error.message, 'auth_session', error.status);
       if (error instanceof QuotaExceededError) {
         return errorPayload('Daily token quota exceeded', 'quota_exceeded', 429);
+      }
+      if (error instanceof ImageQuotaExceededError) {
+        return errorPayload(
+          `Daily image limit reached: ${error.snapshot.used} of ${error.snapshot.limit} images used today. Your allowance resets at 00:00 UTC.`,
+          'image_quota_exceeded',
+          429,
+          { 'Retry-After': String(error.retryAfterSeconds) },
+        );
       }
       if (error instanceof ComposioError) {
         return errorPayload(error.message, error.code, error.status);

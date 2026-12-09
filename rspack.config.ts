@@ -40,7 +40,9 @@ export const createConfig = ({
   },
   output: {
     path: path.resolve(root, 'dist'),
-    publicPath: 'auto',
+    // v0.7.0 (P1.11) — مسار جذري ثابت: 'auto' يحلّ الأصول نسبياً مقابل مسار
+    // المستند، فتتعطل الروابط العميقة (/settings/providers…static/js → 404).
+    publicPath: '/',
     filename: 'static/js/[name].[contenthash:8].js',
     chunkFilename: 'static/js/async/[name].[contenthash:8].js',
     cssFilename: 'static/css/[name].[contenthash:8].css',
@@ -166,6 +168,9 @@ export default defineConfig(
       allowedHosts: process.env.GEMO_DEV_ALLOWED_HOSTS
         ? process.env.GEMO_DEV_ALLOWED_HOSTS.split(',').map((host) => host.trim()).filter(Boolean)
         : undefined,
+      // v0.7.0 (P1.11) — مسارات SPA (/chat/:id، /settings/providers…) ترجع
+      // index.html محلياً مثلما يفعل الـWorker في الإنتاج، فلا 404 عند التحديث.
+      historyApiFallback: true,
       proxy: [
         {
           context: ['/intern-ai-proxy'],

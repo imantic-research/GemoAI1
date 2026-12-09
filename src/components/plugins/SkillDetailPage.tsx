@@ -1,12 +1,13 @@
 import clsx from 'clsx'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
-import { hydrateBuiltinSkillPrompts, toggleSkill, useIntegrations } from '../../services/integrations/store.js'
+import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
+import { useSkillBank, type Skill as BankSkill } from '../../services/tools/skills.js'
 import { openPage } from '../../services/nav.js'
 import { newChat } from '../../services/chat/store/index.js'
-import { setDraftSkill } from '../../services/chat/drafts.js'
+import { setDraftSkill, setDraftText } from '../../services/chat/drafts.js'
 import { closeMobileSider } from '../sider/mobileSiderState.js'
 import { showToast } from '../base/toastState.js'
 import { SkillIconTile } from './IconTile.js'
@@ -15,36 +16,50 @@ import { MobileHeader } from '../session/MobileHeader.js'
 import styles from './SkillDetailPage.module.css'
 
 /**
- * Skill 详情页 — v0.6.1 design pass（两条根需求 + 新命令）：
+ * Skill 详情页 — v0.7.0 (P1.8/P1.9 + P0.3):
  *
- * 1. «لما اضغط علي اسم سكيلز … اقدر ادخل صفحه وتضهرلي شنوا مكتوب في سكيلز»：
- *    从 Skills Center 点名字进来，整页展示该技能真实 SKILL.md 的全文
- *    （Markdown 渲染 —— 与聊天正文同一条渲染链路）。
- *
- * 2. «من اسفل نفس تصميم Mistral ai طريقه Try skill و زر اخر Disable skill»：
- *    底部吸底操作条 —— 次级在上、主级在下，胶囊形占满宽。
- *
- * 3. v0.6.1 新命令：
- *    «try Skill or Disabled skill خليها زر زجاجي» → 两枚按钮玻璃化
- *      （半透明底 + backdrop blur + 细描边 + 顶部内高光）；
- *    «صلح كلمه try skill and disable skill لازمهم في وسط» → 文字强制水平垂直居中。
- *    «لما اضغط علي try skill … لازم تضهر اسم سكيلز في صندوق ارسال محاط بي صندوق
- *      رمادي خفيف» → Try skill 还会把 {id, name} 写进新会话草稿（setDraftSkill），
- *      composer 里出现带电光扫过动画的技能名 chip。
+ * 1. P1.8: صفحة يسارية — الوصف والنص بعمود 65ch محاذاة يسار (لا توسيط)،
+ *    وشريط الإجراءات السفلي صار غير شفاف (خلفية صلبة) مع padding سفلي
+ *    يشمل المساحة الآمنة للهواتف.
+ * 2. P1.9: «Try skill» يفعّل المهارة ويبدأ الشات فوراً: جلسة جديدة + شريحة
+ *    المهارة في صندوق الإرسال + نص افتتاحي جاهز + تركيز على الصندوق — لا
+ *    يدوّر المستخدم على شيء.
+ * 3. P0.3: يدعم مهارات الـBank (المعرف "bank:<id>") — عرض الخطة المتعلَّمة
+ *    مع زر «Use in chat» وحذف.
  */
 const firstLineOf = (prompt: string): string => prompt.split('\n').find((row) => row.trim()) ?? ''
+
+const focusComposer = () => {
+  window.setTimeout(() => {
+    document.querySelector<HTMLTextAreaElement>('[data-chat-input]')?.focus()
+  }, 120)
+}
+
+const startChatWithSkill = (skillId: string, name: string, starterKey: 'skillTried' | 'skillBankUsed', starterText: string) => {
+  // P1.9 — تفعيل + بدء الشات فوراً: الجلسة الجديدة ترث شريحة المهارة والنص الافتتاحي
+  setDraftSkill(null, { id: skillId, name })
+  setDraftText(null, starterText)
+  newChat()
+  openPage('chat')
+  closeMobileSider()
+  focusComposer()
+  showToast({ key: starterKey, params: { name } })
+}
 
 export const SkillDetailPage = ({ skillId }: { skillId: string }) => {
   const t = useTranslate()
   const isMobile = useIsMobile()
-  const skill = useIntegrations((state) => state.skills.find((entry) => entry.id === skillId))
+  const isBankSkill = skillId.startsWith('bank:')
+  const plainId = isBankSkill ? skillId.slice('bank:'.length) : skillId
+  const skill = useIntegrations((state) =>
+    isBankSkill ? undefined : state.skills.find((entry) => entry.id === skillId)
+  )
+  const bankSkill = useSkillBank((state) =>
+    isBankSkill ? state.skills.find((entry) => entry.id === plainId) : undefined
+  )
   const cacheKey = useMemo(() => `skill-detail:${skillId}`, [skillId])
-  // الجولة 5: ضمان hydration أجسام المهارات حتى لو فُتحت الصفحة مباشرة (نفس الكاش، بلا إعادة تحميل)
-  useEffect(() => {
-    void hydrateBuiltinSkillPrompts()
-  }, [])
 
-  if (!skill) {
+  if (!skill && !bankSkill) {
     return (
       <div className={styles.container}>
         {isMobile ? <MobileHeader /> : null}
@@ -67,16 +82,35 @@ export const SkillDetailPage = ({ skillId }: { skillId: string }) => {
   }
 
   const trySkill = () => {
-    if (!skill.enabled) {
-      toggleSkill(skill.id, true)
+    if (skill) {
+      if (!skill.enabled) {
+        toggleSkill(skill.id, true)
+      }
+      startChatWithSkill(
+        skill.id,
+        skill.name,
+        'skillTried',
+        t('skillTryStarter', { name: skill.name })
+      )
+      return
     }
-    // «لازم تضهر اسم سكيلز في صندوق ارسال» — 挂到新会话草稿上，composer 渲染 chip。
-    setDraftSkill(null, { id: skill.id, name: skill.name })
-    newChat()
-    openPage('chat')
-    closeMobileSider()
-    showToast({ key: 'skillTried', params: { name: skill.name } })
   }
+
+  const useBankSkill = (entry: BankSkill) => {
+    // «Use in chat»: نفس بدء الشات الفوري — الخطة تُلصق كنص افتتاحي قابل للتحرير
+    startChatWithSkill(
+      `bank:${entry.id}`,
+      entry.name,
+      'skillBankUsed',
+      t('skillBankStarter', {
+        name: entry.name,
+        steps: entry.steps.map((step, index) => `${index + 1}. ${step}`).join('\n'),
+      })
+    )
+  }
+
+  const name = skill?.name ?? bankSkill?.name ?? ''
+  const summary = skill ? firstLineOf(skill.prompt) : (bankSkill?.description ?? '')
 
   return (
     <div className={styles.container}>
@@ -94,40 +128,84 @@ export const SkillDetailPage = ({ skillId }: { skillId: string }) => {
           <h1 className={styles.headerTitle}>{t('skillDetailTitle')}</h1>
         </div>
 
+        {/* P1.8 — Hero يساري: العمود 65ch، الوصف محاذاة يسار */}
         <div className={styles.hero}>
           <span className={styles.heroIcon}>
             <SkillIconTile size={52} />
           </span>
-          <h2 className={styles.name}>{skill.name}</h2>
-          <p className={styles.summary}>{firstLineOf(skill.prompt)}</p>
-          <span className={clsx(styles.stateBadge, skill.enabled ? styles.stateOn : styles.stateOff)}>
-            {skill.enabled ? t('skillStateOn') : t('skillStateOff')}
-          </span>
+          <div className={styles.heroText}>
+            <h2 className={styles.name}>{name}</h2>
+            <p className={styles.summary}>{summary}</p>
+            <span
+              className={clsx(
+                styles.stateBadge,
+                (skill?.enabled ?? false) && styles.stateOn,
+                !(skill?.enabled ?? false) && styles.stateOff
+              )}
+            >
+              {isBankSkill
+                ? t('skillsBankBadge')
+                : skill?.enabled
+                  ? t('skillStateOn')
+                  : t('skillStateOff')}
+            </span>
+          </div>
         </div>
 
-        <div className={styles.instructions}>
-          <h3 className={styles.sectionTitle}>{t('skillDetailInstructions')}</h3>
-          {/* 真实 SKILL.md 全文（内库已存整篇 markdown）—— 与聊天正文同一渲染链 */}
-          <Markdown content={skill.prompt} loading={false} cacheKey={cacheKey} disableLink />
-        </div>
+        {bankSkill ? (
+          <div className={styles.instructions}>
+            <h3 className={styles.sectionTitle}>{t('skillDetailInstructions')}</h3>
+            <Markdown
+              content={[
+                bankSkill.description,
+                '',
+                ...bankSkill.steps.map((step, index) => `${index + 1}. ${step}`),
+                bankSkill.triggers.length > 0
+                  ? `\n**${t('skillBankTriggers')}:** ${bankSkill.triggers.join(', ')}`
+                  : '',
+                `\n**${t('skillBankVersion')}:** v${bankSkill.version} · **${t(
+                  'skillsBankUses'
+                )}:** ${bankSkill.uses}`,
+              ]
+                .filter(Boolean)
+                .join('\n')}
+              loading={false}
+              cacheKey={cacheKey}
+              disableLink
+            />
+          </div>
+        ) : skill ? (
+          <div className={styles.instructions}>
+            <h3 className={styles.sectionTitle}>{t('skillDetailInstructions')}</h3>
+            <Markdown content={skill.prompt} loading={false} cacheKey={cacheKey} disableLink />
+          </div>
+        ) : null}
       </div>
 
-      {/* 吸底操作条（Mistral 同款 + 玻璃化）：毛玻璃底 + 上缘细灰线 + 胶囊按钮纵排 */}
+      {/* P1.8 — 吸底操作条 غير شفاف: خلفية صلبة + padding سفلي مع المساحة الآمنة */}
       <div className={styles.actionBar}>
-        <button
-          type="button"
-          className={clsx(styles.actionButton, styles.secondaryButton)}
-          aria-pressed={skill.enabled}
-          onClick={() => toggleSkill(skill.id, !skill.enabled)}
-        >
-          {skill.enabled ? t('skillDisable') : t('skillEnable')}
-        </button>
+        {skill ? (
+          <button
+            type="button"
+            className={clsx(styles.actionButton, styles.secondaryButton)}
+            aria-pressed={skill.enabled}
+            onClick={() => toggleSkill(skill.id, !skill.enabled)}
+          >
+            {skill.enabled ? t('skillDisable') : t('skillEnable')}
+          </button>
+        ) : null}
         <button
           type="button"
           className={clsx(styles.actionButton, styles.primaryButton)}
-          onClick={trySkill}
+          onClick={() => {
+            if (skill) {
+              trySkill()
+            } else if (bankSkill) {
+              useBankSkill(bankSkill)
+            }
+          }}
         >
-          {t('skillTry')}
+          {skill ? t('skillTry') : t('skillBankUse')}
         </button>
       </div>
     </div>

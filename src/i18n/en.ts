@@ -1375,11 +1375,11 @@ export const en = {
   resumeTaskAction: 'Resume task',
   memoryMasterSwitch: 'Memory',
   memoryMasterSwitchHint: 'When enabled, Gemo extracts durable preferences and decisions from your conversations, and retrieves only the relevant ones to personalize future answers. This adapts app-level context — it does not change or train the underlying model.',
-  memoryActivityTitle: 'What the memory agent did',
+  memoryActivityTitle: 'What Gemo remembered',
   memoryActivityRunning: 'Reviewing your conversation now',
   memoryActivityDone: 'Reviewed {candidates} candidates · saved {saved}',
   memoryActivityError: 'Extraction failed (skipped — will retry next turn)',
-  memoryActivityIdle: 'The memory agent runs quietly after replies — each review, and exactly what it saved, appears here.',
+  memoryActivityIdle: 'Gemo quietly picks up useful facts from your chats after replies — each review, and exactly what was saved, appears here. Auto-learn from chats can be turned off in General settings.',
   memoryGeneratingTitle: 'Generating…',
   memoryGeneratingHint: 'Reading your latest exchange, picking durable facts, then saving them.',
   memoryBankTitle: 'Memory bank',
@@ -1430,8 +1430,8 @@ export const en = {
   engineQualityGateHint: 'An independent judge reviews the final answer against your request before it is shown; material issues are auto-fixed first.',
   engineMaxAutoFixRounds: 'Judge auto-fix rounds',
   engineMaxAutoFixRoundsHint: 'How many times the agent may fix-and-re-review after a failed judge verdict (0–10).',
-  engineSkillEvolution: 'Skill Evolution',
-  engineSkillEvolutionHint: 'Let the agent distill reusable playbooks after successes and hard-won fixes; relevant skills are auto-injected into future sessions.',
+  engineSkillEvolution: 'Auto-learn from chats',
+  engineSkillEvolutionHint: 'After a successful task, Gemo can distill the method into a reusable playbook (visible in Skills → Bank) and re-apply it when a similar task appears. Turn it off to stop saving new playbooks.',
   memorySaved: 'Saved to memory.',
   memoryRejectedSensitive: 'This looks like a secret (API key / token / password) — for safety it was NOT stored.',
   memoryRejectedInvalid: 'Memory needs 8–600 characters.',
@@ -1624,4 +1624,135 @@ export const en = {
   pcCatalogLocal: 'Local',
   pcCatalogEmpty: 'No provider matches the search.',
   pcCatalogPlaceholder: 'Template endpoint — replace {…} with your own resource name before saving',
+
+  // ---------- v0.7.0 — Skills Bank (P0.3) ----------
+  skillsTabBank: 'Bank',
+  skillsBankBadge: 'Auto-learned',
+  skillsBankEmpty: 'Nothing learned yet. After a successful task, Gemo can save the method here automatically.',
+  skillsBankSection: 'Learned from your chats (Bank)',
+  skillsBankUses: 'used {count}×',
+  skillsBankDeleteAria: 'Delete learned skill {name}',
+  skillBankUse: 'Use in chat',
+  skillBankUsed: 'Learned skill "{name}" is ready in a new chat',
+  skillBankTriggers: 'Triggers',
+  skillBankVersion: 'Version',
+  skillTryStarter: "Let's use the {name} skill — ",
+  skillBankStarter: 'Apply the learned playbook "{name}":\n{steps}\n\nMy task: ',
+
+  // ---------- v0.7.0 — Legal pages (P0.7) ----------
+  legalLastUpdated: 'Last updated with version {version}',
+  termsTitle: 'Terms of Service',
+  termsAcceptHeading: '1. Accepting these terms',
+  termsAcceptBody:
+    'By using Gemo AI you agree to these Terms of Service. If you do not agree, please do not use the app. You must be at least 13 years old (or the minimum digital age in your country) to use Gemo.',
+  termsServiceHeading: '2. What Gemo is',
+  termsServiceBody:
+    'Gemo AI is an AI chat application that connects to language models through the Gemo Cloud service or through providers you configure yourself. AI output can be inaccurate or incomplete — you are responsible for reviewing generated content before relying on it.',
+  termsAccountsHeading: '3. Accounts',
+  termsAccountsBody:
+    'Some features (cloud models, image generation, saved quotas) require a free Gemo account. You are responsible for keeping your credentials safe and for the activity that happens in your account.',
+  termsUsageHeading: '4. Fair use',
+  termsUsageFair: 'Use Gemo lawfully and respect other people\'s rights and privacy.',
+  termsUsageQuota:
+    'Cloud features have daily quotas (for example 5 images per day) that reset at 00:00 UTC — enforced server-side.',
+  termsUsageNoAbuse:
+    'Do not attempt to bypass quotas or rate limits, resell access, or use the service to build competing AI services.',
+  termsContentHeading: '5. Your content',
+  termsContentBody:
+    'Your chats and files remain yours. Gemo stores them on your device (and your own provider accounts, if used) to provide the service — see the Privacy page for details. Do not input content you do not have the rights to use.',
+  termsAvailabilityHeading: '6. Availability',
+  termsAvailabilityBody:
+    'We aim for a reliable service, but Gemo is provided "as is". Features, models and quotas may change; the service may be paused for maintenance or discontinued.',
+  termsLiabilityHeading: '7. Liability',
+  termsLiabilityBody:
+    'To the maximum extent permitted by law, Imantic Research is not liable for indirect damages or for decisions made based on AI-generated content. Nothing here limits your mandatory consumer rights.',
+  termsChangesHeading: '8. Changes to these terms',
+  termsChangesBody:
+    'We may update these terms with new versions of the app. Continued use after an update means you accept the updated terms. The current version always lives at /terms.',
+  termsContactHeading: '9. Contact',
+  termsContactBody: 'Questions about these terms? Reach us via the Help page or the community Discord.',
+  privacyTitle: 'Privacy Policy',
+  privacyOverviewHeading: 'Overview',
+  privacyOverviewBody:
+    'Gemo AI is built so your data stays yours: chat history and files are stored locally in your browser by default, and the app works without an account.',
+  privacyDataHeading: 'What data is handled',
+  privacyDataAccount:
+    'Account basics (name, email, profile photo) — only if you sign in, handled by the authentication provider.',
+  privacyDataChats:
+    'Your chats and attachments — stored locally on your device; cloud model requests send the conversation to the model you chose, as needed to answer.',
+  privacyDataUsage:
+    'Daily usage counts (tokens and images) per account — stored server-side only to enforce quotas; no message content.',
+  privacyDataNot:
+    'What we never collect: your custom provider API keys (they stay in your browser), advertising identifiers, or your contacts.',
+  privacyStorageHeading: 'Where things are stored',
+  privacyStorageBody:
+    'Local storage (IndexedDB / localStorage) on your device for chats, settings and skills; a Cloudflare D1 database for quota counters keyed by your anonymous account id. Deleting a chat deletes its content from your device.',
+  privacyProvidersHeading: 'Model providers',
+  privacyProvidersBody:
+    'When you use Gemo Cloud, your messages are processed by the upstream model providers we route to. When you configure your own provider, your key and requests go directly from your device to that provider under their privacy policy.',
+  privacyRightsHeading: 'Your rights',
+  privacyRightsBody:
+    'You can export your history from Settings → Data, delete any chat at any time, and clear all local data. If you signed in and want your account data deleted, contact us and we will remove the quota records.',
+  privacyChildrenHeading: 'Children',
+  privacyChildrenBody: 'Gemo is not directed at children under 13, and we do not knowingly collect their data.',
+  privacyChangesHeading: 'Changes',
+  privacyChangesBody: 'This policy may change with app updates; the current version always lives at /privacy.',
+  privacyContactHeading: 'Contact',
+  privacyContactBody: 'For privacy questions use the Help page or the community Discord.',
+  helpTitle: 'Help & FAQ',
+  helpGettingStartedHeading: 'Getting started',
+  helpGettingStartedChats:
+    'Type a message in the composer to start a chat; every conversation gets its own link (/chat/…) that survives refresh and can be shared.',
+  helpGettingStartedModels:
+    'Gemo Cloud works out of the box. To use another provider, open Settings → Providers and add any OpenAI-compatible endpoint with your key.',
+  helpGettingStartedSkills:
+    'Skills are ready-made modes for writing, summarizing, translation and more — enable one in Skills, then press "Try skill" to start a chat with it instantly. The Bank tab shows what Gemo learned from your chats.',
+  helpQuotaHeading: 'Limits and quotas',
+  helpQuotaBody:
+    'Signed-in users get daily allowances: a token budget for cloud models and 5 images per day. Quotas are enforced server-side and reset at 00:00 UTC — the account menu shows today\'s usage in real time.',
+  helpShortcutsHeading: 'Tips',
+  helpShortcutsLinks:
+    'Every page has a direct link: /skills, /settings/providers, /settings/account, and this Help page. Browser Back and Forward work everywhere.',
+  helpShortcutsShare:
+    'Sharing a chat link shares only a path to that conversation — access still requires your device or account; nothing is exposed publicly.',
+  helpContactHeading: 'Contact & community',
+  helpContactBody: 'Need a hand or want to report an issue? Join the community Discord from the account menu.',
+
+  // ---------- v0.7.0 — 404 (P1.11) ----------
+  notFoundTitle: 'Not found',
+  notFoundHeading: 'This page went missing',
+  notFoundText:
+    'The link "{path}" does not exist — it may have been mistyped, or the conversation was deleted. Everything else is one tap away.',
+  notFoundBackHome: 'Back to Gemo',
+
+  // ---------- v0.7.0 — Greeting per account state (P1.13) ----------
+  greetingMorning: 'Good morning',
+  greetingAfternoon: 'Good afternoon',
+  greetingEvening: 'Good evening',
+  greetingWithName: '{greeting}, {name}',
+  welcomeBackShort: 'Welcome back',
+
+  // ---------- v0.7.0 — Sign in and retry (P1.10) ----------
+  replySignInRetry: 'Sign in and retry',
+  replySignInCardTitle: 'Sign in to continue',
+  replySignInCardText:
+    'Your message is saved in this chat. Sign in and it will be sent again automatically — nothing is lost.',
+  replySignInDone: 'Signed in — sending your message…',
+
+  // ---------- v0.7.0 — Account settings protection (P1.11) ----------
+  settingsAccountSigninTitle: 'Sign in to manage your account',
+  settingsAccountSigninText:
+    'Account settings need a signed-in Gemo account. Your draft settings stay on this device until you sign in.',
+  settingsAccountSigninAction: 'Sign in',
+
+  // ---------- v0.7.0 — Welcome footer ----------
+  welcomeFooterTerms: 'Terms',
+  welcomeFooterPrivacy: 'Privacy',
+  welcomeFooterHelp: 'Help',
+
+  // ---------- v0.7.0 — P2: كاشف الادعاءات الكاذبة ----------
+  claimFlagsTitle: 'Gemo check — unverified claims detected',
+  claimFlagActions: 'The reply claims actions (e.g. "{detail}") that were not executed this turn — treat them as unverified and ask Gemo to actually run or verify them.',
+  claimFlagFiles: 'A file is claimed to be delivered but its content is not actually in the reply — ask for the full file.',
+  claimFlagLinks: 'Links presented as search results ({detail}) were not produced by a live search this turn — verify them before relying on them.',
 }

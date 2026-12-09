@@ -287,7 +287,7 @@ const asStringArray = (value: unknown): string[] =>
 
 const skillSave = (input: Record<string, unknown>): ToolExecuteResult => {
   if (!useEngineSettings.getState().skillEvolution) {
-    return fail('Skill Evolution disabled', 'The user turned Skill Evolution off in Agent Engine settings. Do not call skill_save; finish the task without persisting skills.')
+    return fail('Auto-learn from chats disabled', 'The user turned Auto-learn from chats off in settings. Do not call skill_save; finish the task without persisting skills.')
   }
   const result = saveSkill({
     name: asText(input.name),

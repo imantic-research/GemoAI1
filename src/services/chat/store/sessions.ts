@@ -1,5 +1,5 @@
 import * as db from '../db.js'
-import { backToChat } from '../../nav.js'
+import { backToChat, replacePath, setActiveSessionId } from '../../nav.js'
 import { normalizeSession, selectVersion } from '../branches.js'
 import { settleReply } from '../reply.js'
 import { clearAllDrafts, clearDraft } from '../drafts.js'
@@ -168,6 +168,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
       sessionSaveErrors: {},
       activeId: null,
     })
+    setActiveSessionId(null)
     return summaries.length
   } finally {
     set({ importingHistory: false })
@@ -185,6 +186,8 @@ export const newChat = () => {
     set({ activeId: null })
     trimSessionCache()
   }
+  // v0.7.0 (P1.11): الرابط يعود للمحادثة الرئيسية "/"
+  setActiveSessionId(null)
   backToChat()
 }
 
@@ -194,7 +197,9 @@ export const selectSession = (id: string) => {
     set({ activeId: id })
     void ensureSessionLoaded(id)
     trimSessionCache()
-    backToChat()
+    // v0.7.0 (P1.11): كل جلسة لها رابطها /chat/:id (يستبدل الحالي — بلا إغراق التاريخ)
+    setActiveSessionId(id)
+    replacePath(`/chat/${id}`)
   }
 }
 
@@ -280,6 +285,10 @@ const removeSessionData = async (id: string): Promise<boolean> => {
       ),
       activeId: state.activeId === id ? null : state.activeId,
     }))
+    // v0.7.0 (P1.11): حذف الجلسة النشطة يعيد الرابط للمحادثة الرئيسية
+    if (get().activeId === null) {
+      setActiveSessionId(null)
+    }
     return true
   } catch (error) {
     db.reportStorageError('delete session')(error)

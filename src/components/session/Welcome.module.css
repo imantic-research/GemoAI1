@@ -305,7 +305,43 @@
   }
 }
 
-/* 窄屏（<768px）：卡片回到自然换行的胶囊（3+2 居中），不再强撑等宽 */
+/* ---------- v0.7.0 (P0.7): تذييل الترحيب — روابط المساعدة/الشروط/الخصوصية ---------- */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.footerLink {
+  padding: 4px 6px;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color var(--ds-transition-duration) var(--ds-ease-in-out), background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.footerLink:hover {
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.footerLink:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.footerDot {
+  color: var(--dsw-alias-label-quaternary, var(--dsw-alias-label-tertiary));
+  user-select: none;
+}
+
+/* 窄屏（<768px）：بطاقات的自然换行 + الماسكوت يبقى مرئياً (P1.12) + مسافات أضيق */
 @media not all and (min-width: 768px) {
   .container {
     flex-direction: column;
@@ -321,15 +357,41 @@
     padding: 0 16px;
   }
 
+  /* P1.12 — «أظهر الماسكوت»: بدل الإخفاء نهائياً، يظهر بحجم مضغوط
+     حتى لا يأكل مساحة الشاشة الصغيرة */
   .mascot {
-    display: none;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .mascotToggle {
+    transform: scale(0.66);
+    transform-origin: center;
+  }
+
+  .greetingIcon {
+    width: 68px;
+    height: 68px;
+  }
+
+  .greetingIcon img {
+    width: 68px;
+    height: 68px;
+  }
+
+  .greetingSparkle {
+    top: 0;
+    right: -1px;
+    width: 12px;
+    height: 12px;
   }
 
   .title {
     flex-shrink: 0;
-    margin: auto 0 18px;
-    font-size: 22px;
-    line-height: 30px;
+    /* P1.12 — تقليل الفراغ: بدل margin auto الذي يوسّع المسافة العلوية */
+    margin: 0 0 12px;
+    font-size: 21px;
+    line-height: 28px;
   }
 
   .cards {
@@ -337,7 +399,7 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }
 
   .card {
@@ -347,10 +409,23 @@
     font-size: 12px;
   }
 
+  .composer {
+    flex-shrink: 0;
+  }
+
+  .footer {
+    margin-top: 10px;
+    gap: 10px;
+  }
+
+  .footerLink {
+    font-size: 11.5px;
+  }
+
   .caveat {
     flex-shrink: 0;
     width: 100%;
-    padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 0 calc(6px + env(safe-area-inset-bottom, 0px));
     font-size: 11px;
     line-height: 16px;
     text-align: center;

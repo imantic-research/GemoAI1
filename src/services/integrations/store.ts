@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { getEngineSettings } from '../tools/engineSettings.js'
-import { applyBuiltinSkillPrompts, BUILTIN_SKILL_SEEDS, loadBuiltinSkillPrompts } from './builtinSkillLibrary.js'
+import { BUILTIN_SKILL_SEEDS, LEGACY_CLAUDE_SKILL_IDS } from './builtinSkillLibrary.js'
 import {
   getAppDefinition,
   type AppConnection,
@@ -394,15 +394,38 @@ const builtinTools = (): ToolEntry[] => [
   },
 ]
 
-// v0.6.1 design pass (user command «جيب سكيلز صح من مواقع» — نفس أمر الجذور):
-// المهارات اليدوية القديمة (16) أُبعدت من الجذر وأحلت مكانها مكتبة المهارات الحقيقية (29 SKILL.md
-// كاملة من anthropics/skills + obra/superpowers) المولّدة بـ scripts/gen-builtin-skills.mjs.
-// الجولة 5 (قياساً: 317.5KB كانت في الحزمة الابتدائية): الRegistry (metadata) ثابت هنا،
-// والأجسام (prompts) في ملف مؤجل مستقل تُحمَّل على الطلب عبر hydrateBuiltinSkillPrompts.
-// لا تحرّر النصوص يدويًا — أعد التوليد بالمولّد فقط.
-const builtinSkills = (): Skill[] => BUILTIN_SKILL_SEEDS.map((seed) => ({ prompt: '', ...seed }) as Skill)
+// v0.7.0 (P0.3) — نظام مهارات واحد ظاهر: بذور Gemo مع أجسامها مباشرة (صغيرة)،
+// بلا ملف أجسام مؤجل ولا تحميل عند الطلب. التبويب "Bank" في مركز المهارات يعرض
+// ما تعلّمه التطبيق تلقائياً (Skill Bank) — مصدر واحد للمستخدم.
+const builtinSkills = (): Skill[] =>
+  BUILTIN_SKILL_SEEDS.map((seed) => ({ ...seed, builtIn: true }) as Skill)
 
 const SKILLS_LIBRARY_MIGRATION_KEY = 'chat-demo:skills-real-library-migration'
+
+/** v0.7.0 (P0.2): تنظيف مهارات Claude/Superpowers (29) من مخزن المستخدم — مرة
+ * واحدة. مهارات المستخدم الخاصة (builtIn === false) لا تُمس أبداً. */
+const SKILLS_GEMO_LIBRARY_MIGRATION_KEY = 'chat-demo:skills-gemo-library-migration'
+const LEGACY_CLAUDE_IDS = new Set(LEGACY_CLAUDE_SKILL_IDS)
+
+const purgeLegacyClaudeSkills = (list: StoredSkill[]): { list: StoredSkill[]; purged: boolean } => {
+  try {
+    if (localStorage.getItem(SKILLS_GEMO_LIBRARY_MIGRATION_KEY) === '1') {
+      return { list, purged: false }
+    }
+    const filtered = list.filter((item) => {
+      const id = typeof item.id === 'string' ? item.id : ''
+      if (!LEGACY_CLAUDE_IDS.has(id)) {
+        return true
+      }
+      // نسخة حرّرها المستخدم بنفسه (builtIn === false) تبقى ملكه
+      return item.builtIn === false && Number(item.createdAt ?? 0) > 0
+    })
+    localStorage.setItem(SKILLS_GEMO_LIBRARY_MIGRATION_KEY, '1')
+    return { list: filtered, purged: filtered.length !== list.length }
+  } catch {
+    return { list, purged: false }
+  }
+}
 
 /** Legacy built-in skill ids (the old 16 hand-written placeholders). Removed from the
  *  saved store exactly once — user-created skills (builtIn === false, createdAt > 0)
@@ -452,15 +475,15 @@ const migrateLegacySkills = (saved: unknown): { list: StoredSkill[]; migrated: b
   } catch {
     // Storage unavailable — keep the saved list as-is; mergeBuiltin still prefers seeds.
   }
-  return { list, migrated }
+  // v0.7.0 (P0.2): مهارات Claude/Superpowers خارج الواجهة نهائياً
+  const purge = purgeLegacyClaudeSkills(list)
+  return { list: purge.list, migrated: migrated || purge.purged }
 }
 
 type IntegrationsState = {
   mcpServers: McpServer[]
   plugins: Plugin[]
   skills: Skill[]
-  /** الجولة 5: أجسام المهارات المدمجة حُمّلت على الطلب (true بعد أول hydrate ناجح) */
-  skillPromptsReady: boolean
   tools: ToolEntry[]
   connections: Connection[]
   appConnections: AppConnection[]
@@ -558,7 +581,6 @@ export const useIntegrations = create<IntegrationsState>(() => ({
     : [],
   plugins: mergeBuiltin(builtinPlugins(), stored.plugins),
   skills: mergeBuiltin(builtinSkills(), skillsMigration.list),
-  skillPromptsReady: false,
   tools: policyMigration.tools,
   connections: Array.isArray(stored.connections)
     ? (stored.connections.filter(
@@ -581,28 +603,6 @@ export const useIntegrations = create<IntegrationsState>(() => ({
 }))
 
 const { getState, setState } = useIntegrations
-
-/**
- * الجولة 5 — تحميل أجسام المهارات المدمجة على الطلب (لا شيء عند فتح Chat):
- * تُستدعى عند أول حاجة فعلية (فتح لوحة المهارات/صفحة تفاصيل مهارة).
- * كاش داخل loadBuiltinSkillPrompts + إعادة محاولة عند الفشل؛ تطبّق دالة نقية
- * تملأ المدمجات الفارغة فقط (تعديلات المستخدم المحفوظة لا تُلمس — mergeBuiltin).
- */
-export const hydrateBuiltinSkillPrompts = async (): Promise<boolean> => {
-  if (getState().skillPromptsReady) {
-    return true
-  }
-  try {
-    const prompts = await loadBuiltinSkillPrompts()
-    setState((state) => ({
-      skills: applyBuiltinSkillPrompts(state.skills, prompts),
-      skillPromptsReady: true,
-    }))
-    return true
-  } catch {
-    return false
-  }
-}
 
 const persist = () => {
   writeStored(getState())

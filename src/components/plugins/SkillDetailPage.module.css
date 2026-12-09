@@ -1,12 +1,10 @@
 /**
- * Skill 详情页 — v0.6.1 design pass（用户规格逐条落实）：
- * - 页面：单列内容居中（max-width 720px），顶部 back + «Skill» 标题行；
- * - Hero：52px FlaskConical squircle + 技能名 + 一句话简介 + 启用状态徽章；
- * - 全文：SKILL.md 全文 markdown（聊天正文同一渲染链的排版）；
- * - 底部操作条：sticky 吸底 + 毛玻璃（backdrop blur）底、上缘 1px 极细灰线；
- *   胶囊按钮纵排 —— 次级在上，主级在下，间距 10px，占满容器宽；
- *   v0.6.1 新命令：两枚按钮玻璃化（半透明 + blur + 细描边 + 顶部内高光），
- *   文字强制水平垂直居中（flex 居中 + text-align:center —— «لازمهم في وسط»）。
+ * Skill 详情页 — v0.7.0 (P1.8):
+ * - الصفحة يسارية: عمود محتوى بعرض 65ch محاذاة يسار (لا توسيط)؛
+ * - Hero: أيقونة + الاسم + الوصف + الحالة في عمود يساري؛
+ * - 底部操作条：吸底 غير شفاف (خلفية صلبة بلا backdrop-filter) مع padding
+ *   سفلي يشمل المساحة الآمنة للهواتف (env safe-area)؛
+ * - 胶囊按钮纵排 —— 次级在上，主级在下。
  */
 
 .container {
@@ -21,9 +19,16 @@
 
 .page {
   width: 100%;
-  max-width: 720px;
+  max-width: 860px;
   margin: 0 auto;
-  padding: 20px 24px 32px;
+  /* P1.8 — مساحة سفلية كافية تحت الشريط السفلي غير الشفاف */
+  padding: 20px 24px 150px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 14px 18px 132px;
+  }
 }
 
 /* ---------- 页头：back 箭头 + «Skill» ---------- */
@@ -70,22 +75,31 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* ---------- Hero：图标 + 名字 + 简介 + 状态徽章 ---------- */
+/* ---------- P1.8 — Hero يساري: أيقونة + عمود نص (لا توسيط) ---------- */
 
 .hero {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 22px 8px 26px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 0 22px;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
-  text-align: center;
+  text-align: start;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
 }
 
 .heroIcon {
   display: inline-flex;
-  margin-bottom: 4px;
+  flex: none;
+  margin-top: 6px;
 }
 
 .name {
@@ -100,9 +114,10 @@
 
 .summary {
   margin: 0;
-  max-width: 560px;
+  /* P1.8 — الوصف بعرض قراءة مريح: 65 حرفاً */
+  max-width: 65ch;
   font-size: 13.5px;
-  line-height: 20px;
+  line-height: 21px;
   color: var(--dsw-alias-label-secondary);
 }
 
@@ -133,6 +148,12 @@
   padding: 18px 0 8px;
 }
 
+/* P1.8 — نص المهارة أيضاً بعمود 65ch */
+.instructions :global(.ds-markdown),
+.instructions > * {
+  max-width: 65ch;
+}
+
 .sectionTitle {
   margin: 0 0 10px;
   font-size: 12px;
@@ -150,24 +171,22 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* ---------- 吸底操作条（Mistral 同款 · 玻璃化 v0.6.1） ---------- */
+/* ---------- P1.8 — 吸底操作条 غير شفاف: خلفية صلبة + padding سفلي آمن ---------- */
 
-/* 玻璃条本体：半透明底 + blur —— 后面滚过的全文在条后产生真实的磨砂折射 */
 .actionBar {
   position: sticky;
   bottom: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 10px; /* 用户规格：8–12px，取中值 */
+  gap: 10px;
   box-sizing: border-box;
   width: 100%;
   margin-top: auto;
-  padding: 14px 16px 18px;
-  border-top: 1px solid var(--dsw-alias-border-l2); /* 用户规格：极细灰线分隔 */
-  background: color-mix(in srgb, var(--dsw-alias-bg-base, #101014) 78%, transparent);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  /* غير شفاف نهائياً — لا backdrop-filter ولا color-mix شفاف (P1.8) */
+  background: var(--dsw-alias-bg-base, #101014);
 }
 
 .actionButton {
@@ -185,11 +204,7 @@
   font-weight: 600;
   cursor: pointer;
   outline: none;
-  /* 玻璃质感（«خليها زر زجاجي»）：半透明底 + 磨砂 + 细描边 + 顶部 1px 内高光 */
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid transparent;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   transition:
     background-color var(--ds-transition-duration) var(--ds-ease-in-out),
     border-color var(--ds-transition-duration) var(--ds-ease-in-out),
@@ -197,41 +212,37 @@
 }
 
 .actionButton:focus-visible {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.35));
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.35));
 }
 
-/* 次级（Disable/Enable skill）：暗玻璃 —— 白 8% 底 + 白 16% 描边 */
+/* 次级（Disable/Enable skill）：سطح خفيف فوق الشريط الصلب */
 .secondaryButton {
-  background: color-mix(in srgb, #ffffff 8%, transparent);
-  border-color: color-mix(in srgb, #ffffff 16%, transparent);
+  background: color-mix(in srgb, #ffffff 9%, transparent);
+  border-color: color-mix(in srgb, #ffffff 18%, transparent);
   color: #f5f5f5;
 }
 
 .secondaryButton:hover {
-  background: color-mix(in srgb, #ffffff 13%, transparent);
-  border-color: color-mix(in srgb, #ffffff 22%, transparent);
+  background: color-mix(in srgb, #ffffff 14%, transparent);
+  border-color: color-mix(in srgb, #ffffff 24%, transparent);
 }
 
-/* 主级（Try skill）：亮玻璃 —— 白 88% 底 + 近黑字，仍是 Flat 无投影 */
+/* 主级（Try skill）：زر مصمت فاتح فوق الشريط الداكن */
 .primaryButton {
-  background: color-mix(in srgb, #ffffff 88%, transparent);
+  background: color-mix(in srgb, #ffffff 92%, transparent);
   border-color: color-mix(in srgb, #ffffff 46%, transparent);
   color: #141414;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
 }
 
 .primaryButton:hover {
-  background: color-mix(in srgb, #ffffff 96%, transparent);
+  background: #ffffff;
 }
 
-/* 浅色主题：次级换黑玻璃，主级反转为深底白字（保持对比度） */
+/* 浅色主题：تبقى الأزرار نفسها فوق الشريط الصلب الفاتح */
 body:not([data-ds-dark-theme]) .secondaryButton {
   background: color-mix(in srgb, #000000 6%, transparent);
   border-color: color-mix(in srgb, #000000 12%, transparent);
   color: #1a1a1a;
-  box-shadow: none;
 }
 
 body:not([data-ds-dark-theme]) .secondaryButton:hover {
@@ -242,7 +253,6 @@ body:not([data-ds-dark-theme]) .primaryButton {
   background: color-mix(in srgb, #17181d 92%, transparent);
   border-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 body:not([data-ds-dark-theme]) .primaryButton:hover {
@@ -250,7 +260,12 @@ body:not([data-ds-dark-theme]) .primaryButton:hover {
 }
 
 @media (max-width: 640px) {
-  .page {
-    padding: 14px 18px 24px;
+  .hero {
+    gap: 12px;
+    padding-top: 16px;
+  }
+
+  .heroIcon {
+    margin-top: 4px;
   }
 }
