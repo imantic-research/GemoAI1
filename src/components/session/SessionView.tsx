@@ -3,7 +3,6 @@ import { useTranslate } from '../../i18n/index.js'
 import type { Session } from '../../services/chat/types.js'
 import { getPersona } from '../../services/agent/personas.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
-import { SessionStopPill } from '../chatInput/StopPill.js'
 import { MessageList } from '../messages/MessageList.js'
 import { FilesHeaderButton } from './FilesHeaderButton.js'
 import { TerminalHeaderButton } from './TerminalHeaderButton.js'
@@ -47,7 +46,9 @@ export const SessionView = ({
         streaming={streaming}
         footer={
           <div className={styles.inputContainer}>
-            <SessionStopPill sessionId={session.id} />
+            {/* الجولة 13 — لسان «Stop generating» العائم حُذف (أمر «اول شي هذه زيله
+                Stop generating»): زر الإيقاف الحقيقي يعيش داخل الصندوق نفسه،
+                ومفتاح Esc يوقف البث من ChatInput مباشرة */}
             <ChatInput sessionId={session.id} />
             <div className={styles.caveat}>{t('contentCaveat')}</div>
           </div>

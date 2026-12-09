@@ -36,6 +36,8 @@ import {
   useDrafts,
 } from '../../services/chat/drafts.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
+import { hasOpenModals } from '../base/Modal.js'
+import { useCommandPalette } from '../palette/paletteState.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { FlaskConicalIcon } from '../base/icons.js'
 import { registerComposer } from './composerAnchor.js'
@@ -278,6 +280,35 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   const [composerFocused, setComposerFocused] = useState(false)
 
+  // الجولة 13 — مفتاح Esc يوقف البث من أي مكان: كان يعيش داخل لسان «Stop
+  // generating» العائم الذي حُذف بقرار «اول شي هذه زيله Stop generating» —
+  // الاختصار وظيفة حقيقية وليست شكلًا، فانتقل إلى صندوق الإرسال نفسه بنفس
+  // قواعد الحراسة (لا إيقاف داخل حقول الكتابة أو النوافذ أو لوحة الأوامر).
+  useEffect(() => {
+    if (!streaming || sessionId === null) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || hasOpenModals() || useCommandPalette.getState().open) {
+        return
+      }
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"], [role="menu"]'))
+      ) {
+        return
+      }
+      stopReadAloud()
+      stopReply(sessionId)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [streaming, sessionId])
+
   const canSend = !importingHistory && voice.status === 'idle' && draftReady
   // v0.6.1 second pass（«نفس نمط كلود: صندوق فارغ = مايك، كتبت = زر ارسال»）:
   // 右侧动作槽单一化 —— 有内容才显示发送键，空框时显示麦克风；切换走同槽换装动画。
@@ -324,7 +355,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     )
 
   return (
-    <div className={styles.host}>
+    <div className={styles.host} data-composer-focus={composerFocused ? '' : undefined}>
     {/* الجولة 10 — تميمة بنظام حالات: تطور طور الوكيل الحقيقي (تحليل 🫧 / إنشاء 🪄 /
         كتابة 💬 / انتظارك 🫶) على سطر روماني واحد — تظهر وترجع بانتقالات */}
     <GemoComposerMascot

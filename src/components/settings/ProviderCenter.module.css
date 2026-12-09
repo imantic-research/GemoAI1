@@ -213,7 +213,8 @@
 }
 
 .host {
-  flex: 1 1 auto;
+  /* الجولة 13 — الأساس صفر: المضيف/الملاحظة يأخذان الفائض فقط ولا يسحقان الاسم */
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   font-size: 12px;
@@ -246,7 +247,8 @@
 
 /* v1.47.0：内置通道行的受管提示（Claude Gemo IA —— 无需配置，无编辑入口） */
 .builtinNote {
-  flex: 1 1 auto;
+  /* الجولة 13 — الأساس صفر: تأخذ الفائض فقط، فالاسم يبقى كاملاً عند الضيق */
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   font-size: 12px;
@@ -739,6 +741,18 @@
 @media not all and (min-width: 768px) {
   .catalogSearch {
     flex: 1 0 0;
+  }
+
+  /* الجولة 13 — رأس المزودين على الهاتف: النص يتنفس بعرض كامل وزر الإضافة
+     ينزل صفاً كاملاً بارتفاع لمس مريح بدل الانضغاط بجانب النص */
+  .header {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+
+  .header > button {
+    flex: 1 0 100%;
+    min-height: 44px;
   }
 
   .catalogList {

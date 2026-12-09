@@ -117,7 +117,10 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
 
 const SettingsContent = () => {
   const t = useTranslate()
-  const [section, setSection] = useState(() => useSettingsDialog.getState().section)
+  // الجولة 13 — القسم يُقرأ من المخزن مباشرة (مصدر واحد للحقيقة): كان نسخاً
+  // محلياً يُهيّأ مرة واحدة، فكان openSettings('providers') من ensureApiKey أو
+  // قائمة الحساب لا يغيّر شيئاً إذا كانت صفحة الإعدادات مفتوحة أصلاً على قسم آخر
+  const section = useSettingsDialog((state) => state.section)
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
@@ -149,7 +152,7 @@ const SettingsContent = () => {
                 role="tab"
                 aria-selected={section === item.value}
                 className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
-                onClick={() => setSection(item.value)}
+                onClick={() => useSettingsDialog.setState({ section: item.value })}
               >
                 {item.icon}
                 {t(item.label)}
@@ -562,6 +565,7 @@ const LocaleSetting = () => {
     <SettingCell
       label={t('settingsLocalePreference')}
       status={null}
+      className={styles.selectCell}
       action={
         <Select
           ariaLabel={t('settingsLocalePreference')}
@@ -588,6 +592,7 @@ const VoiceInputLangSetting = () => {
       label={t('settingsVoiceInputLang')}
       description={t('settingsVoiceInputLangDesc')}
       status={null}
+      className={styles.selectCell}
       action={
         <Select
           ariaLabel={t('settingsVoiceInputLang')}
@@ -642,6 +647,7 @@ const TtsVoiceSetting = () => {
       label={t('settingsTtsVoice')}
       description={t('settingsTtsVoiceProviderNote', { name: status.providerName })}
       status={null}
+      className={styles.selectCell}
       action={
         <Select
           ariaLabel={t('settingsTtsVoice')}

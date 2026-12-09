@@ -568,7 +568,6 @@ export const en = {
   typographyFollowInterface: 'Follow interface font',
 
   // ---------- Thinking / Stop / Follow-ups ----------
-  stopGenerating: 'Stop generating',
   followUpCode1: 'Explain this code step by step',
   followUpCode2: 'Add error handling',
   followUpCode3: 'Write a unit test for this',
@@ -1213,7 +1212,6 @@ export const en = {
   memoryClearConfirmTitle: 'Clear all memories?',
   memoryClearConfirmBody: 'All saved memories will be permanently removed from this device.',
   memoryCount: '{count} saved',
-  stopGeneratingQuiet: 'Working · quiet {seconds}s',
   mascotStatusTyping: 'is typing',
   mascotStatusCreating: 'is creating',
   mascotStatusAnalysing: 'is analysing',

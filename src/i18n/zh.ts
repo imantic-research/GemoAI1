@@ -549,7 +549,6 @@ export const zh = {
   typographyRoleCode: '代码',
   typographyFollowInterface: '跟随界面字体',
 
-  stopGenerating: '停止生成',
   followUpCode1: '逐步讲解这段代码',
   followUpCode2: '加上错误处理',
   followUpCode3: '为它写个单元测试',
@@ -1166,7 +1165,6 @@ export const zh = {
   memoryClearConfirmTitle: '清空所有记忆？',
   memoryClearConfirmBody: '所有已保存的记忆将从本设备永久移除。',
   memoryCount: '已保存 {count} 条',
-  stopGeneratingQuiet: '处理中 · 静默 {seconds}s',
   mascotStatusTyping: '正在输入',
   mascotStatusCreating: '正在创建',
   mascotStatusAnalysing: '正在分析',

@@ -5,6 +5,9 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  /* الجولة 13 — لسان الحالة يتبع حالة تركيز الصندوق: نفس لون حد التركيز
+     يُصدَّر كمتغير يقرؤه GemoComposerMascot للتاج والكتفين (تناسق كامل) */
+  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
 }
 
 .wrapper {
@@ -40,7 +43,7 @@
 
 /* v0.6.1 design pass：聚焦 = 描边提亮（Claude 同款），不再有品牌色光环 */
   &:focus-within {
-    border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+    border-color: var(--gemo-composer-focus-border, color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent));
     box-shadow: none;
   }
 }
