@@ -7,6 +7,9 @@ import { Globe, Presentation, Telescope, Clapperboard, ImagePlus } from 'lucide-
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
+import { useAuth } from '../../services/auth/store.js'
+import { openPage } from '../../services/nav.js'
+import type { TranslationKey } from '../../i18n/index.js'
 import styles from './Welcome.module.css'
 
 const GEMO_MASCOT = new URL('../../assets/brand/gemo-mascot.png', import.meta.url).href
@@ -50,11 +53,33 @@ const WELCOME_CARDS = [
   },
 ] as const
 
+/** P1.13 — تحية حسب حالة الحساب والوقت: داخل الحساب → «صباح الخير يا فلان»،
+ *  داخل بلا اسم → «مساء الخير!»، خارج الحساب → «مرحباً بك في Gemo AI» */
+const greetingForTime = (): TranslationKey => {
+  const hour = new Date().getHours()
+  if (hour < 12) {
+    return 'greetingMorning'
+  }
+  if (hour < 18) {
+    return 'greetingAfternoon'
+  }
+  return 'greetingEvening'
+}
+
 export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
+  const user = useAuth((state) => state.user)
   // Gemo mascot identity: default static cutout; click toggles the real animated loop.
   const [mascotAlive, setMascotAlive] = useState(false)
+  const heading = user
+    ? user.displayName?.trim()
+      ? t('greetingWithName', {
+          greeting: t(greetingForTime()),
+          name: user.displayName.trim().split(/\s+/)[0],
+        })
+      : t(greetingForTime())
+    : t('welcomeTitleGemo')
   return (
     <div className={styles.container}>
       {isMobile ? <MobileHeader /> : null}
@@ -103,7 +128,7 @@ export const Welcome = () => {
           </button>
         </div>
         {}
-        <h1 className={clsx(styles.title, styles.enterTitle)}>{t('welcomeTitleGemo')}</h1>
+        <h1 className={clsx(styles.title, styles.enterTitle)}>{heading}</h1>
         <div className={clsx(styles.cards, styles.enterCards)} role="list">
           {WELCOME_CARDS.map(({ id, Icon, tone, nameKey, draft }) => (
             <button
@@ -126,6 +151,21 @@ export const Welcome = () => {
         <div className={clsx(styles.composer, styles.enterComposer)}>
           <ChatInput sessionId={null} />
           {isMobile ? <div className={styles.caveat}>{t('contentCaveat')}</div> : null}
+        </div>
+
+        {/* v0.7.0 (P0.7) — روابط المساعدة/الشروط/الخصوصية من شاشة الترحيب */}
+        <div className={styles.footer}>
+          <button type="button" className={styles.footerLink} onClick={() => openPage('help')}>
+            {t('welcomeFooterHelp')}
+          </button>
+          <span className={styles.footerDot} aria-hidden>·</span>
+          <button type="button" className={styles.footerLink} onClick={() => openPage('terms')}>
+            {t('welcomeFooterTerms')}
+          </button>
+          <span className={styles.footerDot} aria-hidden>·</span>
+          <button type="button" className={styles.footerLink} onClick={() => openPage('privacy')}>
+            {t('welcomeFooterPrivacy')}
+          </button>
         </div>
       </div>
     </div>

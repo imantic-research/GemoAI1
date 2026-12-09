@@ -10,7 +10,8 @@ import {
 } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useAuth, signOutFromGemo } from '../../services/auth/store.js'
-import { imageQuotaView, useImageQuota } from '../../services/chat/imageQuota.js'
+import { openPage } from '../../services/nav.js'
+import { applyServerImageQuota, imageQuotaView, useImageQuota } from '../../services/chat/imageQuota.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import {
   anchoredFloatingStyle,
@@ -23,6 +24,11 @@ import styles from './AccountMenu.module.css'
 type Quota = {
   used: number
   limit: number
+}
+
+type QuotaBody = {
+  quota?: Quota
+  images?: { used?: unknown; limit?: unknown }
 }
 
 const initialsOf = (name: string | null, email: string | null): string => {
@@ -108,8 +114,10 @@ export const AccountMenu = ({
           headers: { Authorization: `Bearer ${token}` },
         })
         if (!response.ok) throw new Error('quota unavailable')
-        const body = (await response.json()) as { quota?: Quota }
+        const body = (await response.json()) as QuotaBody
         if (cancelled) return
+        // P0.6 — حصة الصور تعرض من السيرفر نفسه (نفس الاستجابة)
+        applyServerImageQuota(body.images)
         if (body.quota) {
           setQuota(body.quota)
           setQuotaState('ready')
@@ -243,7 +251,7 @@ export const AccountMenu = ({
         <Row icon={<AccountRowIcon size={16} strokeWidth={1.8} />} label={t('accountMenuAccount')} onClick={() => { openSettings('profile'); onOpenChange(false) }} />
         <Row icon={<SettingsRowIcon size={16} strokeWidth={1.8} />} label={t('settings')} onClick={() => { openSettings('general'); onOpenChange(false) }} />
         <Row icon={<MemoryRowIcon size={16} strokeWidth={1.8} />} label={t('memoryTitle')} onClick={() => { openSettings('memory'); onOpenChange(false) }} />
-        <Row icon={<HelpRowIcon size={16} strokeWidth={1.8} />} label={t('accountMenuHelp')} onClick={() => { window.open('https://discord.gg/W8QMXE7jf', '_blank', 'noopener'); onOpenChange(false) }} />
+        <Row icon={<HelpRowIcon size={16} strokeWidth={1.8} />} label={t('accountMenuHelp')} onClick={() => { onOpenChange(false); openPage('help') }} />
         <Row icon={<ExitRowIcon size={16} strokeWidth={1.8} />} label={t('accountMenuSignOut')} danger onClick={() => { onOpenChange(false); void signOutFromGemo() }} />
       </div>
     </div>,

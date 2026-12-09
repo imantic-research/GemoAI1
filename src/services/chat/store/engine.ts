@@ -9,7 +9,7 @@ import { getActiveModelInfo, getProviderContext } from '../../providers/store.js
 import { type EffortLevel } from '../../providers/capabilities.js'
 import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
-import { getSkillPrompt, getSkillPromptCompact, getToolPolicy, hydrateBuiltinSkillPrompts } from '../../integrations/store.js'
+import { getSkillPrompt, getSkillPromptCompact, getToolPolicy } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
 import { personaPromptText, type AgentPersona } from '../../tools/personas.js'
 import { RESPONSE_POLICY_EN } from '../../policy/responsePolicy.js'
@@ -156,12 +156,23 @@ const GEMO_DESIGN_STANDARDS_EN = [
   '5. Honest content: no lorem ipsum, no TODO stubs, no invented numbers - sample data is clearly labeled as sample.',
 ].join('\n')
 
+/** P2 (جودة الإخراج) — قائمة تحقق إلزامية قبل إرسال أي رد: الملفات المدّعاة،
+ * الروابط، الأرقام — كل ادعاء إما مُثبت فعلاً في الرد أو يُصرّح أنه غير مُتحقق. */
+const GEMO_VERIFY_BEFORE_SEND_EN = [
+  'VERIFY BEFORE SEND (silent quality gate - run before finishing every reply):',
+  '- Files: every file you claim to deliver must be fully present in this reply - complete content, exact filename in the fence infostring, nothing truncated or placeholder. Never mention a file you did not actually include.',
+  '- Links: every URL you present as real was either given by the user, produced by a tool this turn, or is clearly labeled as unverified/suggested. Never present a guessed or invented link as an existing page.',
+  '- Numbers: every figure you state is computed in this reply or comes from the user/tool content; recompute arithmetic before asserting it. Anything you cannot verify is labeled as an estimate - never invented statistics, prices, versions or dates.',
+  '- Actions: claim only actions you actually performed this turn with real results ("I ran", "I tested", "I searched" require that it truly happened); otherwise say plainly what was NOT done.',
+  '- If any check fails, fix the reply before sending - or state honestly what could not be verified.',
+].join('\n')
+
 export const getSystemPrompt = (
   persona?: AgentPersona,
   opts?: { developmentLoop?: boolean; lean?: boolean; responseShape?: ResponseShape; slides?: boolean; cloudWorkspace?: boolean }
 ) => {
   if (opts?.lean === true && !persona) {
-    const leanSections: string[] = [GEMO_CORE_LEAN_EN, RESPONSE_POLICY_LEAN_EN]
+    const leanSections: string[] = [GEMO_CORE_LEAN_EN, RESPONSE_POLICY_LEAN_EN, GEMO_VERIFY_BEFORE_SEND_EN]
     const custom = getCustomInstructionsPrompt()
     if (custom) {
       leanSections.push(custom)
@@ -175,6 +186,7 @@ export const getSystemPrompt = (
   }
   const sections = [GEMO_CORE_EN]
   sections.push(RESPONSE_POLICY_EN)
+  sections.push(GEMO_VERIFY_BEFORE_SEND_EN)
   if (persona) {
     sections.push(personaPromptText(persona))
   } else {
@@ -578,9 +590,7 @@ export const buildOpenAIRequest = async (
   const historyCap = lean ? LEAN_HISTORY_MESSAGES : windowHistoryCap
   const leanHistory = history.length > historyCap ? history.slice(-historyCap) : history
   const responseShape = detectResponseShape(question.content)
-  // الجولة 5: أجسام المهارات تُحمَّل على الطلب — مرة واحدة قبل أول بناء نظام نصي
-  // (كاش لاحق فوري؛ الفشل لا يرمي — يُعاد المحاولة في الطلب القادم)
-  await hydrateBuiltinSkillPrompts()
+  // v0.7.0: أجسام المهارات مشمولة في البذور مباشرة — لا تحميل عند الطلب
   const systemPrompt = getSystemPrompt(injections.persona, {
     developmentLoop: injections.developmentLoop === true,
     lean,

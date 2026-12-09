@@ -30,6 +30,19 @@ CREATE TABLE IF NOT EXISTS usage_daily (
 
 CREATE INDEX IF NOT EXISTS idx_usage_daily_day ON usage_daily (day);
 
+-- P0.6 — server-side daily image quota (5/day per user). The Worker also
+-- creates this table lazily at runtime; keeping it here makes fresh databases
+-- consistent before traffic lands.
+CREATE TABLE IF NOT EXISTS images_daily (
+  uid TEXT NOT NULL,
+  day TEXT NOT NULL,
+  images INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (uid, day)
+);
+
+CREATE INDEX IF NOT EXISTS idx_images_daily_day ON images_daily (day);
+
 CREATE TABLE IF NOT EXISTS feature_flags (
   id TEXT PRIMARY KEY,
   enabled INTEGER NOT NULL DEFAULT 1,

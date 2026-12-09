@@ -5,6 +5,8 @@ export type GeneratedImage = {
   src: string
   appliedParams?: { size?: string; quality?: string }
   endpoint?: string
+  /** P0.6 — حصة الصور من السيرفر عند التوليد عبر Gemo Cloud (إن وُجدت) */
+  quota?: { used?: unknown; limit?: unknown }
 }
 
 export type ImageOperation = 'chat.completion' | 'image.generation' | 'image.edit'
@@ -17,6 +19,7 @@ type ImageResponseItem = {
 type ImageResponseBody = {
   data?: ImageResponseItem[]
   error?: { message?: string; code?: string }
+  quota?: { images?: { used?: unknown; limit?: unknown } }
 }
 
 // eslint-disable-next-line no-restricted-syntax
@@ -317,11 +320,12 @@ const readImageResponse = async (response: Response, endpoint: string): Promise<
   }
   const body = json as ImageResponseBody
   const item = body.data?.[0]
+  const quota = body.quota?.images
   if (item?.url) {
-    return { src: item.url }
+    return { src: item.url, ...(quota ? { quota } : {}) }
   }
   if (item?.b64_json) {
-    return { src: `data:image/png;base64,${item.b64_json}` }
+    return { src: `data:image/png;base64,${item.b64_json}`, ...(quota ? { quota } : {}) }
   }
   throw new ApiError('protocol', '')
 }

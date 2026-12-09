@@ -118,7 +118,7 @@ export const regenerateImage = async (
     )
     updateReply(sessionId, { ...done, status: 'done', error: undefined, blocks: blocksDone })
     persist(sessionId)
-    recordImageGenerated()
+    recordImageGenerated(result.quota)
   } catch (error) {
     const apiError =
       error instanceof ApiError

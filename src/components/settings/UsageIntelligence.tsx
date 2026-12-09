@@ -8,11 +8,11 @@ import {
   getUsageTotals,
   useUsage,
 } from '../../services/usage/store.js'
-import { imageQuotaView, useImageQuota } from '../../services/chat/imageQuota.js'
+import { imageQuotaView, refreshImageQuota, useImageQuota } from '../../services/chat/imageQuota.js'
 import { useChatStore } from '../../services/chat/store/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import settingsStyles from './Settings.module.css'
 import styles from './UsageIntelligence.module.css'
 
@@ -46,6 +46,10 @@ export const UsageIntelligence = () => {
   const feedback = useUsage((state) => state.feedback)
   const imageQuota = useImageQuota(imageQuotaView)
   const [confirming, setConfirming] = useState(false)
+  // P0.6 — حصة الصور من السيرفر (D1) عند فتح صفحة الاستخدام
+  useEffect(() => {
+    void refreshImageQuota()
+  }, [])
   const totals = getUsageTotals(records)
   const byModel = getUsageByModel(records)
   const byDay = getUsageByDay(records, 14)

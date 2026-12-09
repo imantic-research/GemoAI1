@@ -20,10 +20,16 @@ import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
 import { AlphaWelcome } from '../components/session/AlphaWelcome.js'
 import { usePageNav } from '../services/nav.js'
+import { chatPathForSession, replacePath, setActiveSessionId } from '../services/nav.js'
+import { refreshImageQuota } from '../services/chat/imageQuota.js'
+import { useAuth } from '../services/auth/store.js'
+import { consumeAfterAuth } from '../components/auth/signInDialogState.js'
 import { PluginCenter } from '../components/plugins/PluginCenter.js'
 import { SkillDetailPage } from '../components/plugins/SkillDetailPage.js'
 import { SignInCard } from '../components/auth/SignInCard.js'
 import { SettingsPage } from '../components/settings/SettingsDialog.js'
+import { HelpPage, PrivacyPage, TermsPage } from '../components/legal/LegalPages.js'
+import { NotFoundPage } from '../components/session/NotFoundPage.js'
 import { NotificationCenter } from '../components/notifications/NotificationCenter.js'
 import { FilePreviewModal } from '../components/files/FilePreview.js'
 import { CommandPalette } from '../components/palette/CommandPalette.js'
@@ -86,6 +92,8 @@ export const App = () => {
   const backgroundStyle = useSettings((state) => state.backgroundStyle)
   const page = usePageNav((state) => state.page)
   const detailSkillId = usePageNav((state) => state.detailSkillId)
+  const routeSessionId = usePageNav((state) => state.routeSessionId)
+  const user = useAuth((state) => state.user)
 
   usePreventPageScroll(isMobile)
 
@@ -104,6 +112,60 @@ export const App = () => {
   useEffect(() => {
     void initChat()
   }, [])
+
+  // v0.7.0 (P1.11) — مزامنة الجلسة النشطة مع الرابط — فقط داخل مسارات
+  // المحادثة نفسها ('/'، '/chat/:id'، '/projects/:id') وعندما لا يوجد طلب
+  // جلسة معلّق من رابط مباشر؛ حتى لا يخطف التأثير روابط الصفحات الأخرى
+  // (المهارات/الإعدادات/المساعدة) ولا يطمس رابط /chat/:id قبل اختيار جلسته.
+  useEffect(() => {
+    if (activeId !== null) {
+      setActiveSessionId(activeId)
+    }
+    if (routeSessionId !== null && activeId === null) {
+      // رابط مباشر ينتظر تحميل قائمة الجلسات — لا نلمس الرابط
+      return
+    }
+    if (page === 'not-found') {
+      // صفحة 404 (مثل رابط محادثة غير موجودة) تبقى كما هي — لا سحب للرئيسية
+      return
+    }
+    const pathname = location.pathname
+    const isChatRoute =
+      pathname === '/' || pathname.startsWith('/chat/') || pathname.startsWith('/projects/')
+    if (!isChatRoute) {
+      return
+    }
+    const target = chatPathForSession(activeId)
+    if (pathname !== target) {
+      replacePath(target)
+    }
+  }, [activeId, routeSessionId])
+
+  // v0.7.0 (P1.11) — رابط مباشر /chat/:id (أو /projects/:id): انتظار تحميل
+  // قائمة الجلسات ثم فتح الجلسة الصحيحة؛ وإن لم توجد (أو لا وصول) → صفحة 404.
+  useEffect(() => {
+    if (!ready || routeSessionId === null) {
+      return
+    }
+    if (activeId === routeSessionId) {
+      return
+    }
+    const exists = useChatStore.getState().sessions.some((session) => session.id === routeSessionId)
+    if (exists) {
+      selectSession(routeSessionId)
+    } else {
+      usePageNav.setState({ page: 'not-found', routeSessionId: null, notFoundPath: `/chat/${routeSessionId}` })
+    }
+  }, [ready, routeSessionId, activeId])
+
+  // P0.6 — حصة الصور من السيرفر عند دخول المستخدم (وإلا تُعرض 0/5 افتراضياً)
+  // وP1.10 — استهلاك فعل «Sign in and retry» بعد نجاح الدخول
+  useEffect(() => {
+    consumeAfterAuth(Boolean(user))
+    if (user) {
+      void refreshImageQuota()
+    }
+  }, [user])
 
   return (
     <>
@@ -158,7 +220,7 @@ export const App = () => {
             </div>
           ) : null}
           <div className={styles.content}>
-            {!ready || (activeId !== null && !session) ? (
+            {!ready || (activeId !== null && !session) || (routeSessionId !== null && activeId === null && !session) ? (
               <div className={styles.loadingView}>
                 {isMobile ? <MobileHeader /> : null}
                 <div className={styles.loadingState} role="status" aria-live="polite">
@@ -190,6 +252,14 @@ export const App = () => {
               <SkillDetailPage skillId={detailSkillId} />
             ) : page === 'settings' ? (
               <SettingsPage />
+            ) : page === 'help' ? (
+              <HelpPage />
+            ) : page === 'terms' ? (
+              <TermsPage />
+            ) : page === 'privacy' ? (
+              <PrivacyPage />
+            ) : page === 'not-found' ? (
+              <NotFoundPage />
             ) : session ? (
               <SessionView session={session} streaming={streaming} />
             ) : (

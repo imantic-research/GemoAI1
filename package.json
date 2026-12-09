@@ -33,6 +33,7 @@
     "test:all": "node scripts/test-all.mjs",
     "test:security": "node scripts/test-security-permissions.mjs",
     "test:release": "node scripts/release-integrity.mjs --verify",
+    "verify:release": "node scripts/verify-release.mjs",
     "deploy": "npm run build && node scripts/deploy-prod.mjs",
     "deploy:dry": "node scripts/deploy-prod.mjs --dry-run"
   },

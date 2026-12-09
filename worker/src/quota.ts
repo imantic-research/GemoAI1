@@ -36,6 +36,16 @@ const ensureQuotaSchema = async (db: D1Database): Promise<void> => {
          PRIMARY KEY (uid, day)
        )`,
     ),
+    // P0.6 — server-side daily image quota (authoritative, per user, in D1).
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS images_daily (
+         uid TEXT NOT NULL,
+         day TEXT NOT NULL,
+         images INTEGER NOT NULL DEFAULT 0,
+         updated_at INTEGER NOT NULL DEFAULT 0,
+         PRIMARY KEY (uid, day)
+       )`,
+    ),
   ]);
   schemaReady = true;
 };
@@ -134,6 +144,78 @@ export const touchUser = async (
     )
     .bind(uid, email, displayName, Date.now(), Date.now())
     .run();
+};
+
+// ---------------------------------------------------------------------------
+// P0.6 — Image quota: the daily 5-image allowance lives in D1 (images_daily),
+// not in the client's localStorage. The server is the only source of truth:
+// the UI displays what these functions report, and generation is rejected
+// here when the allowance is spent.
+// ---------------------------------------------------------------------------
+
+export const DAILY_IMAGE_LIMIT = 5;
+
+export interface ImageQuotaSnapshot {
+  day: string;
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+export class ImageQuotaExceededError extends Error {
+  readonly snapshot: ImageQuotaSnapshot;
+  readonly retryAfterSeconds: number;
+  constructor(snapshot: ImageQuotaSnapshot, retryAfterSeconds: number) {
+    super('Daily image quota exceeded');
+    this.snapshot = snapshot;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+export const getImageQuota = async (
+  db: D1Database,
+  uid: string,
+  limit = DAILY_IMAGE_LIMIT,
+  day = utcDayFor(),
+): Promise<ImageQuotaSnapshot> => {
+  await ensureQuotaSchema(db);
+  const row = await db
+    .prepare('SELECT images FROM images_daily WHERE uid = ? AND day = ?')
+    .bind(uid, day)
+    .first<{ images: number | null }>();
+  const used = Math.max(0, row?.images ?? 0);
+  return { day, used, limit, remaining: Math.max(0, limit - used) };
+};
+
+export const ensureWithinImageQuota = async (
+  db: D1Database,
+  uid: string,
+  limit = DAILY_IMAGE_LIMIT,
+): Promise<ImageQuotaSnapshot> => {
+  const snapshot = await getImageQuota(db, uid, limit);
+  if (snapshot.remaining < 1) {
+    throw new ImageQuotaExceededError(snapshot, secondsUntilUtcMidnight());
+  }
+  return snapshot;
+};
+
+export const recordImageGenerated = async (
+  db: D1Database,
+  uid: string,
+  day = utcDayFor(),
+): Promise<ImageQuotaSnapshot> => {
+  await ensureQuotaSchema(db);
+  await db
+    .prepare(
+      `INSERT INTO images_daily (uid, day, images, updated_at)
+       VALUES (?, ?, 1, ?)
+       ON CONFLICT (uid, day) DO UPDATE SET
+         images = images + 1,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(uid, day, Date.now())
+    .run();
+  return getImageQuota(db, uid, DAILY_IMAGE_LIMIT, day);
 };
 
 // Cheap deterministic token estimate (~4 chars/token, denser for CJK) used only
