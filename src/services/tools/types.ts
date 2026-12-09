@@ -176,30 +176,6 @@ export type BuiltinToolName =
   | 'api_request'
   | 'skill_save'
   | 'skill_list'
-  /** تنفيذ أمر Terminal حقيقي داخل Sandbox بعيد (يتطلب تهيئة Sandbox Provider) */
-  | 'remote_terminal'
-  /** تنفيذ Python حقيقي مع pip داخل Sandbox بعيد (Pyodide المحلي محفوظ) */
-  | 'remote_python'
-  /** تنفيذ Node.js حقيقي مع npm داخل Sandbox بعيد (run_js المحلي محفوظ) */
-  | 'remote_node'
-  /** عمليات Git حقيقية داخل Sandbox بعيد (status/diff/log/branch/add/commit/checkout) */
-  | 'git_command'
-  /** P0: فهم المشروع كوحدة — جذور/أطر/رسم اعتماديات/مكونات مشتركة (قراءة فقط) */
-  | 'project_analyze'
-  /** P1: حزمة سياق المهمة — وحدات/عقود/اختبارات ذات صلة بميزانية (قراءة فقط) */
-  | 'task_context'
-  /** P2: تحليل أثر التغيير قبل التطبيق — متأثرون/كسور محتملة/اختبارات (قراءة فقط) */
-  | 'change_impact'
-  /** P2/P5: تحقق بعد التحرير — إعادة تحليل حقيقية وواردات ومعتمدون (قراءة فقط) */
-  | 'verify_edit'
-  /** P4: تحقق متصفح حقيقي على ملفات المشروع — تفاعل/أخطاء/شبكة/لقطة */
-  | 'browser_verify'
-  /** P3/P5: بدء التطبيق الفعلي — خادم dev حقيقي عبر الباكند المحلي */
-  | 'start_app'
-  /** P6: قائمة العمليات الحقيقية الجارية (قراءة فقط) */
-  | 'process_list'
-  /** P6: إيقاف عملية حقيقية (تأثير جانبي — ليس قراءة فقط) */
-  | 'process_kill'
 
 export type PluginToolName =
   | 'github_search'

@@ -15,7 +15,6 @@ const TOOL_OUTPUT_BUDGET: Record<string, number> = {
   api_request: 12000,
   web_search: 10000,
   web_download: 9000,
-  delegate_task: 6000,
   memory_search: 6000,
 }
 

@@ -45,62 +45,22 @@ export type ToolKey =
   | 'web_search'
   | 'read_link'
   | 'image_generate'
-  | 'python_run'
-  | 'write_file'
-  | 'run_js'
-  | 'list_project_files'
-  | 'read_project_file'
   | 'web_download'
-  | 'delegate_task'
-  | 'agent_delegate'
   | 'deep_research'
   | 'tool_search'
   | 'tool_describe'
   | 'tool_list_available'
-  | 'edit_file'
-  | 'delete_file'
-  | 'move_file'
-  | 'copy_file'
-  | 'create_directory'
-  | 'file_metadata'
-  | 'zip_inspect'
-  | 'search_files'
-  | 'apply_patch'
-  | 'code_analysis'
-  | 'run_tests'
   | 'image_edit'
   | 'image_analyze'
   | 'image_upscale'
   | 'image_variation'
   | 'image_export'
-  | 'gif_generate'
-  | 'gif_assemble'
-  | 'gif_extract_frames'
-  | 'gif_edit'
-  | 'gif_optimize'
-  | 'gif_preview'
-  | 'gif_export'
   | 'memory_save'
   | 'memory_search'
   | 'compact_context'
   | 'api_request'
-  | 'preview_run'
-  | 'semantic_search'
   | 'skill_save'
   | 'skill_list'
-  | 'remote_terminal'
-  | 'remote_python'
-  | 'remote_node'
-  | 'git_command'
-  | 'remote_execute'
-  | 'project_analyze'
-  | 'task_context'
-  | 'change_impact'
-  | 'verify_edit'
-  | 'browser_verify'
-  | 'start_app'
-  | 'process_list'
-  | 'process_kill'
 
 export type ToolEntry = {
   id: string
@@ -303,56 +263,6 @@ const builtinTools = (): ToolEntry[] => [
     createdAt: 0,
   },
   {
-    id: 'tool-python-run',
-    key: 'python_run',
-    labelKey: 'integrationToolPythonRun',
-    descriptionKey: 'integrationToolPythonRunDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-write-file',
-    key: 'write_file',
-    labelKey: 'integrationToolWriteFile',
-    descriptionKey: 'integrationToolWriteFileDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-run-js',
-    key: 'run_js',
-    labelKey: 'integrationToolRunJs',
-    descriptionKey: 'integrationToolRunJsDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-list-project-files',
-    key: 'list_project_files',
-    labelKey: 'integrationToolListProjectFiles',
-    descriptionKey: 'integrationToolListProjectFilesDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-read-project-file',
-    key: 'read_project_file',
-    labelKey: 'integrationToolReadProjectFile',
-    descriptionKey: 'integrationToolReadProjectFileDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
     id: 'tool-web-download',
     key: 'web_download',
     labelKey: 'integrationToolWebDownload',
@@ -363,130 +273,10 @@ const builtinTools = (): ToolEntry[] => [
     createdAt: 0,
   },
   {
-    id: 'tool-delegate-task',
-    key: 'delegate_task',
-    labelKey: 'integrationToolDelegateTask',
-    descriptionKey: 'integrationToolDelegateTaskDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
     id: 'tool-deep-research',
     key: 'deep_research',
     labelKey: 'integrationToolDeepResearch',
     descriptionKey: 'integrationToolDeepResearchDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-edit-file',
-    key: 'edit_file',
-    labelKey: 'integrationToolEditFile',
-    descriptionKey: 'integrationToolEditFileDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-delete-file',
-    key: 'delete_file',
-    labelKey: 'integrationToolDeleteFile',
-    descriptionKey: 'integrationToolDeleteFileDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-move-file',
-    key: 'move_file',
-    labelKey: 'integrationToolMoveFile',
-    descriptionKey: 'integrationToolMoveFileDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-copy-file',
-    key: 'copy_file',
-    labelKey: 'integrationToolCopyFile',
-    descriptionKey: 'integrationToolCopyFileDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-create-directory',
-    key: 'create_directory',
-    labelKey: 'integrationToolCreateDirectory',
-    descriptionKey: 'integrationToolCreateDirectoryDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-file-metadata',
-    key: 'file_metadata',
-    labelKey: 'integrationToolFileMetadata',
-    descriptionKey: 'integrationToolFileMetadataDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-zip-inspect',
-    key: 'zip_inspect',
-    labelKey: 'toolZipInspect',
-    descriptionKey: 'toolZipInspectDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-search-files',
-    key: 'search_files',
-    labelKey: 'integrationToolSearchFiles',
-    descriptionKey: 'integrationToolSearchFilesDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-apply-patch',
-    key: 'apply_patch',
-    labelKey: 'integrationToolApplyPatch',
-    descriptionKey: 'integrationToolApplyPatchDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-code-analysis',
-    key: 'code_analysis',
-    labelKey: 'integrationToolCodeAnalysis',
-    descriptionKey: 'integrationToolCodeAnalysisDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-run-tests',
-    key: 'run_tests',
-    labelKey: 'integrationToolRunTests',
-    descriptionKey: 'integrationToolRunTestsDescription',
     enabled: true,
     permission: 'auto',
     builtIn: true,
@@ -543,76 +333,6 @@ const builtinTools = (): ToolEntry[] => [
     createdAt: 0,
   },
   {
-    id: 'tool-gif-generate',
-    key: 'gif_generate',
-    labelKey: 'integrationToolGifGenerate',
-    descriptionKey: 'integrationToolGifGenerateDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-gif-assemble',
-    key: 'gif_assemble',
-    labelKey: 'integrationToolGifAssemble',
-    descriptionKey: 'integrationToolGifAssembleDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-gif-extract-frames',
-    key: 'gif_extract_frames',
-    labelKey: 'integrationToolGifExtractFrames',
-    descriptionKey: 'integrationToolGifExtractFramesDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-gif-edit',
-    key: 'gif_edit',
-    labelKey: 'integrationToolGifEdit',
-    descriptionKey: 'integrationToolGifEditDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-gif-optimize',
-    key: 'gif_optimize',
-    labelKey: 'integrationToolGifOptimize',
-    descriptionKey: 'integrationToolGifOptimizeDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-gif-preview',
-    key: 'gif_preview',
-    labelKey: 'integrationToolGifPreview',
-    descriptionKey: 'integrationToolGifPreviewDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-gif-export',
-    key: 'gif_export',
-    labelKey: 'integrationToolGifExport',
-    descriptionKey: 'integrationToolGifExportDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
     id: 'tool-memory-save',
     key: 'memory_save',
     labelKey: 'integrationToolMemorySave',
@@ -653,26 +373,6 @@ const builtinTools = (): ToolEntry[] => [
     createdAt: 0,
   },
   {
-    id: 'tool-preview-run',
-    key: 'preview_run',
-    labelKey: 'integrationToolPreviewRun',
-    descriptionKey: 'integrationToolPreviewRunDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-semantic-search',
-    key: 'semantic_search',
-    labelKey: 'integrationToolSemanticSearch',
-    descriptionKey: 'integrationToolSemanticSearchDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
     id: 'tool-skill-save',
     key: 'skill_save',
     labelKey: 'integrationToolSkillSave',
@@ -689,136 +389,6 @@ const builtinTools = (): ToolEntry[] => [
     descriptionKey: 'integrationToolSkillListDescription',
     enabled: true,
     permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-remote-terminal',
-    key: 'remote_terminal',
-    labelKey: 'integrationToolRemoteTerminal',
-    descriptionKey: 'integrationToolRemoteTerminalDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-remote-python',
-    key: 'remote_python',
-    labelKey: 'integrationToolRemotePython',
-    descriptionKey: 'integrationToolRemotePythonDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-remote-node',
-    key: 'remote_node',
-    labelKey: 'integrationToolRemoteNode',
-    descriptionKey: 'integrationToolRemoteNodeDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-git-command',
-    key: 'git_command',
-    labelKey: 'integrationToolGitCommand',
-    descriptionKey: 'integrationToolGitCommandDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-project-analyze',
-    key: 'project_analyze',
-    labelKey: 'integrationToolProjectAnalyze',
-    descriptionKey: 'integrationToolProjectAnalyzeDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-task-context',
-    key: 'task_context',
-    labelKey: 'integrationToolTaskContext',
-    descriptionKey: 'integrationToolTaskContextDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-change-impact',
-    key: 'change_impact',
-    labelKey: 'integrationToolChangeImpact',
-    descriptionKey: 'integrationToolChangeImpactDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-verify-edit',
-    key: 'verify_edit',
-    labelKey: 'integrationToolVerifyEdit',
-    descriptionKey: 'integrationToolVerifyEditDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-browser-verify',
-    key: 'browser_verify',
-    labelKey: 'integrationToolBrowserVerify',
-    descriptionKey: 'integrationToolBrowserVerifyDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-start-app',
-    key: 'start_app',
-    labelKey: 'integrationToolStartApp',
-    descriptionKey: 'integrationToolStartAppDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-process-list',
-    key: 'process_list',
-    labelKey: 'integrationToolProcessList',
-    descriptionKey: 'integrationToolProcessListDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-process-kill',
-    key: 'process_kill',
-    labelKey: 'integrationToolProcessKill',
-    descriptionKey: 'integrationToolProcessKillDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-remote-execute',
-    key: 'remote_execute',
-    labelKey: 'integrationToolRemoteExecute',
-    descriptionKey: 'integrationToolRemoteExecuteDescription',
-    enabled: true,
-    permission: 'ask',
     builtIn: true,
     createdAt: 0,
   },
