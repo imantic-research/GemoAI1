@@ -62,12 +62,12 @@ test('البريفيو: جسر الشات + إطار احترافي', () => {
   assert.ok(!panel.includes('0 10px 30px'), 'bloom shadow ring must stay removed')
 })
 
-test('التميمة: كبسولة حالة دائمة فوق صندوق الإرسال (v0.7.1)', () => {
+test('التميمة: لسان الحالة الدائم خلف صندوق الإرسال (v0.7.2)', () => {
   const mascot = read('src/components/chatInput/GemoComposerMascot.tsx')
   assert.ok(mascot.includes('gemo-mascot-animated.webp'), 'animated mascot asset required')
-  // v0.7.1 — الكبسولة تظهر دائماً ولا تُفكّك أبداً (أمر «يصير يظهر دائماً ما
-  // يختفي»): لا mounted/unmount — حالات تتبدل crossfade والجذر ثابت.
-  assert.ok(!mascot.includes('setMounted(false)'), 'the status capsule must never unmount')
+  // v0.7.2 — اللسان يظهر دائماً ولا يُفكّك أبداً (أمر «يظهر دائماً ما يختفي"):
+  // لا mounted/unmount — حالات تتبدل crossfade والجذر ثابت.
+  assert.ok(!mascot.includes('setMounted(false)'), 'the status tab must never unmount')
   assert.ok(mascot.includes('statusOfPhase') && mascot.includes('MASCOT_STATUS_PHRASE'), 'status system must follow the agent runtime phase')
   const input = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(input.includes('runtimePhase') && input.includes('<GemoComposerMascot'), 'mascot must be driven by streaming + runtime phase')

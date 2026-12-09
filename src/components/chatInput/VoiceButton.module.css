@@ -46,8 +46,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
+  /* v0.7.2 — DeepSeek 2026 مقايس: 32px مطابقة لزر الإرسال في نفس الفتحة */
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
   border-radius: 50%;

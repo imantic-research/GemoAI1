@@ -11,11 +11,12 @@
 }
 
 .wrapper {
-  /* v1.44.0（用户命令 «صندوق ارسال ليش صار صغير»）：发送框整体加大 ——
-     行高 25px / 首行内距 14px / 默认 2.5 行起步，功能行内距加大，
-     + 与发送钮同步放大一档（32px / 34px）；交互逻辑零改动 */
-  --line-height: 25px;
-  --input-padding-top: 14px;
+  /* v0.7.2 — مقايس DeepSeek 2026 (app + web) بأمر المستخدم «استعمل نفس
+     مقايس لي يستعملها DeepSeek 2026 في صندوق إرسال»: زوايا 16px، سطر
+     واحد مركّز يبدأ منه النمو، حشوات أضيق (12px علوي / 14px جانبي)،
+     أزرار 28-32px — صندوق مركّز رشيق بدل 130px السابقة. */
+  --line-height: 24px;
+  --input-padding-top: 12px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -23,22 +24,17 @@
   cursor: text;
   font-size: 16px;
   line-height: var(--line-height);
-  /* v0.6.1 design pass（用户命令 «تبع aske Question ui لي يعمله نموذج عيده من جذور نفس
-     نمط Claude ai بي دقه 2026»）：Composer 视觉语言从根重做成 Claude 同款 ——
-     大圆角（24px）外壳 + 1px 细描边 + 贴底色的安静底；Flat 无投影、
-     无品牌色光环：聚焦只是描边提亮一档（Claude 的 focus 语义）。
-     所有交互逻辑（@ 面板 / 附件 / 排队 / 停止 / 审批行）零改动。 */
-  border-radius: 24px;
+  /* v0.6.1 design pass: Composer 视觉语言 —— 大圆角外壳 + 1px 细描边 + 贴底色的安静底；
+     v0.7.2: الزاوية 16px (DeepSeek 2026 نفسه) — Flat بلا ظلال. */
+  border-radius: 16px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
   box-shadow: none;
-  /* الجولة 15 — مواصفة اللسان خلف الصندوق: الصندوق في الطبقة z2 فوق اللسان
-     (z1) وتحتها التميمة (z3)، نسبي حتى يحمل ترتيب الطبقات، وارتفاعه نحو
-     130px ثابتاً (منطقة الإدخال تمتص الفارق فوق صف الأزرار) */
+  /* الجولة 15 — الصندوق في الطبقة z2 فوق لسان الحالة (z1) الذي يدخل
+     أسفله خلف حافته العلوية (هامش سالب في GemoComposerMascot) */
   position: relative;
   z-index: 2;
-  min-height: 130px;
   transition:
     border-color 0.2s var(--ds-ease-out),
     box-shadow 0.2s var(--ds-ease-out);
@@ -126,10 +122,10 @@
   transition: min-height 0.22s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
-/* 紧凑时功能行收窄内边距，视觉密度更高 */
+/* 紧凑时功能行收窄内边距，视觉密度更高（DeepSeek 2026 compact） */
 .compact .functionRow {
-  padding: 6px 12px 8px;
-  min-height: 34px;
+  padding: 6px 10px 8px;
+  min-height: 32px;
 }
 
 .functionRow {
@@ -165,7 +161,7 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 12px 12px 0;
+  padding: 10px 12px 0;
   overflow-x: auto;
   cursor: default;
 }
@@ -332,7 +328,8 @@
 .textareaWrapper {
   position: relative;
   width: 100%;
-  /* الجولة 15 — تمتص فرق ارتفاع الصندوق الثابت (~130px) فوق صف الأزرار */
+  /* الصندوق مركّز DeepSeek 2026: النمو من السطر الأول بلا امتصاص فرق فوق
+     صف الأزرار (min-height الثابت أُزيل) */
   flex: 1 1 auto;
 }
 
@@ -341,11 +338,11 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  /* الجولة 7 (مرجع ChatGPT/DeepSeek): سطر ونصف عند الفتح بدل 2.5 — الصندوق يبقى
-     مركّزاً وينمو فقط مع المحتوى الفعلي */
-  min-height: calc(var(--line-height) * 1.5 + var(--input-padding-top));
+  /* v0.7.2 — DeepSeek 2026: سطر واحد مركّز عند البداية («Ask anything»)
+     وينمو فقط مع المحتوى الفعلي — بلا حجز مسبق لأسطر إضافية */
+  min-height: calc(var(--line-height) + var(--input-padding-top));
   margin: 0;
-  padding: var(--input-padding-top) 16px 0 18px;
+  padding: var(--input-padding-top) 14px 0 14px;
   border: none;
   font: inherit;
   line-height: inherit;
@@ -379,7 +376,7 @@
 @media not all and (min-width: 440px) {
   .textarea,
   .mirror {
-    min-height: calc(var(--line-height) * 1.25 + var(--input-padding-top));
+    min-height: calc(var(--line-height) + var(--input-padding-top));
   }
 }
 
@@ -409,11 +406,11 @@
 .functionRow {
   display: flex;
   align-items: center;
-  /* v1.40.0：工具条 8px 统一间距 —— 组与组之间呼吸感一致（calm composer） */
+  /* v0.7.2 — مقايس DeepSeek 2026: تباعد 8px + حشوات أضيق (8/12/10) —
+     صف أزرار مركّز هادئ بدل الحشوات الواسعة */
   gap: 8px;
-  margin-top: 4px;
-  /* v1.44.0：功能行内距加大 —— 与更高文本行匹配 */
-  padding: 10px 14px 14px;
+  margin-top: 2px;
+  padding: 8px 12px 10px;
   flex-wrap: wrap;
 }
 
@@ -521,15 +518,15 @@
 
 /* ---------- v1.13.0 Composer（Codex 参照设计）新增控件 ---------- */
 
-/* + 附件按钮：左下角的安静圆触点（20px 线性加号），hover 轻底；
-   v1.44.0：放大到 32px；v0.6.1 design pass（Claude 2026）：正圆几何（radius 999px） */
+/* + 附件按钮：左下角的安静圆触点 — DeepSeek 2026 مقايس: 28px لمسة / 18px
+   أيقونة؛hover 轻底；正圆几何（radius 999px） */
 .plusButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: none;
   border-radius: 999px;
@@ -573,8 +570,8 @@
 }
 
 .plusIcon {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   transition: transform 0.16s var(--ds-ease-out, ease-out);
 }
 
@@ -586,33 +583,45 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* v0.6.1 design pass（Claude 2026 精确复刻）：34px 正圆 + 上箭头 ——
-     深色主题 = 奶油白圆底 + 近黑箭头；浅色主题 = 近黑圆底 + 白箭头
-     （Claude.ai 同一对颜色）；Flat 无光晕：hover 只提亮一档 + 微升 1px。 */
-  width: 34px;
-  height: 34px;
-  margin-left: 6px;
+  /* v0.7.2 — مقايس DeepSeek 2026 + معالجة Liquid Glass (نمط 21st.dev
+     الشائع): زر 32px بدل 34 (DeepSeek نفسه)، بلون كريمي في الداكن /
+     شبه أسود في الفاتح، مع حافة علوية لامعة (specular rim) وظل داخلي
+     سفلي ورفع ناعم — زر حقيقي الملمس بدل دائرة مسطحة، وضغط فيزيائي
+     (scale 0.96) عند اللمس. */
+  width: 32px;
+  height: 32px;
+  margin-left: 8px;
   padding: 0;
   border: none;
   border-radius: 50%;
   background: #f0eee6;
   color: #1f1e1d;
   cursor: pointer;
-  box-shadow: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+    0 2px 8px rgba(20, 24, 34, 0.18);
   transition:
-    background-color 0.18s var(--ds-ease-out, ease-out),
-    color 0.18s var(--ds-ease-out, ease-out),
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    color 0.16s var(--ds-ease-out, ease-out),
     transform 0.15s var(--ds-ease-out, ease-out),
-    box-shadow 0.18s var(--ds-ease-out, ease-out);
+    box-shadow 0.16s var(--ds-ease-out, ease-out);
 
   &:not(.disabled):hover {
     background: #faf9f5;
     transform: translateY(-1px);
-    box-shadow: none;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+      0 3px 10px rgba(20, 24, 34, 0.22);
   }
 
   &:not(.disabled):active {
-    transform: translateY(0);
+    transform: scale(0.96);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.32),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.1),
+      0 1px 4px rgba(20, 24, 34, 0.16);
   }
 
   &.disabled {
@@ -623,14 +632,30 @@
   }
 }
 
-/* 浅色主题：近黑圆底 + 白箭头（Claude 亮色档同款） */
+/* 浅色主题：近黑圆底 + 白箭头 — نفس معالجة اللمعان بدرجة أخف
+   (الحد العاكس على الأسود لا يُرى بقوة البيض على الكريمي) */
 body:not([data-ds-dark-theme]) .sendButton {
   background: #1a1915;
   color: #faf9f5;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
+    0 2px 6px rgba(20, 24, 34, 0.28);
 }
 
 body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
   background: #2e2c26;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
+    0 3px 8px rgba(20, 24, 34, 0.32);
+}
+
+body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
+  transform: scale(0.96);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 3px rgba(20, 24, 34, 0.24);
 }
 
 /* 圆形发送钮内的上箭头（v0.6.1 second pass：精确重绘后的 2.2 圆头箭头，
@@ -658,14 +683,25 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
   }
 }
 
-/* v9.5.1：停止按钮 —— 用户要求去掉光晕，普通静态阴影即可（与发送态的品牌色光环区分） */
+/* v0.7.2：زر التوقف — نفس لغة الـ Liquid Glass (حافة لامعة + رفع ناعم)،
+   برفع أهدأ من الإرسال لأنه حالة عمل جارية بلا تفاعل */
 .stopButton {
-  box-shadow: 0 1px 2px rgba(20, 24, 34, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 1px 5px rgba(20, 24, 34, 0.2);
 
   &:not(.disabled):hover {
     background: var(--dsw-alias-button-primary-hover);
     transform: translateY(-1px);
-    box-shadow: 0 2px 4px rgba(20, 24, 34, 0.16);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.44),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+      0 3px 8px rgba(20, 24, 34, 0.24);
+  }
+
+  &:not(.disabled):active {
+    transform: scale(0.96);
   }
 }
 
@@ -788,12 +824,12 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
   gap: 6px;
   box-sizing: border-box;
   width: 100%;
-  padding: 12px 16px 0;
+  padding: 10px 14px 0;
 }
 
 @media (max-width: 520px) {
   .chipRow {
-    padding: 10px 12px 0;
+    padding: 8px 12px 0;
   }
 }
 
