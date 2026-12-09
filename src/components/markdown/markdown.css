@@ -168,13 +168,15 @@
   background: var(--dsw-alias-border-l2);
 }
 
-/* ---------- v9.6.1 引用块升级：品牌色细线 + 轻底色 + 圆角（与代码块同语言的卡片质感） ---------- */
+/* ---------- الجولة 14 — «تبع تعمل إطار حول اي نص تعمله… ماتعملها ابدا»:
+   الاقتباس لم يعد بطاقة مُحاطة بإطار (خامة ملونة + زوايا) — يكتفى بالقاعدة
+   اليسرى الهادئة والإزاحة واللون الثانوي، فالنص يبقى نصاً بلا صندوق. */
 .ds-markdown blockquote {
   margin: 16px 0;
-  padding: 6px 14px;
-  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 42%, transparent);
-  border-radius: 0 10px 10px 0;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 4%, transparent);
+  padding: 2px 16px;
+  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 55%, transparent);
+  border-radius: 0;
+  background: none;
   color: var(--dsw-alias-label-secondary);
 }
 

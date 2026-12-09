@@ -221,11 +221,31 @@ export type BrowserSpeech = {
   stop: () => void
 }
 
+/**
+ * الجولة 14 — تنظيف التخليق للقراءة الصوتية — دالة واحدة يستخدمها المسارين
+ * (TTS عبر الـ API والقراءة المتصفحية) حتى لا ينطق الصوت علامات الماركداون
+ * إطلاقاً: كتل الكود تُسكت، الكود السطري يُقرأ بنصه، الصور تُحذف، الروابط
+ * تُقرأ بنصها لا بمسارها، العناوين والاقتباسات والمهام تُنزع بادئاتها،
+ * وعلامات التخليق السطري والجداول تتحول مسافات.
+ */
+export const cleanForSpeaking = (text: string): string =>
+  text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*+]\s+\[[ xX]\]\s*/gm, '')
+    .replace(/[*_~#>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
 export const speakWithBrowserVoice = (text: string, lang: string, onDone?: (completed: boolean) => void): BrowserSpeech | null => {
   if (!isBrowserTtsAvailable()) {
     return null
   }
-  const clean = text.replace(/```[\s\S]*?```/g, ' ').replace(/`([^`]+)`/g, '$1').replace(/[*_#>|]/g, ' ').replace(/\s+/g, ' ').trim()
+  const clean = cleanForSpeaking(text)
   if (!clean) {
     let emptyDone = false
     queueMicrotask(() => {

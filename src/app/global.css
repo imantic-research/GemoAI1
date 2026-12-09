@@ -109,36 +109,27 @@ body {
   overscroll-behavior: none;
 }
 
-/* ---------- v1.60.0 شريط التمرير بلا «خط رمادي» دائم ----------
- * شكوى المستخدم: خط عمودي رمادي رفيع على حافة الشاشة يظهر ويختفي/يتحرك مع
- * التمرير. المصدر الحقيقي هو شريط تمرير عريض بمقبض مرئي دائمًا على حواف
- * حاويات التمرير. القاعدة الأساسية هنا: المسار شفاف دائمًا، والمقبض رفيع
- * ومستدير ومنخفض التباين — لا حافة/خط ممتد على حافة الواجهة إطلاقًا. */
+/* ---------- الجولة 14 لا خط تمرير نهائياً ----------
+ * «تبع خط سكرول لما تصير ما تعمله وإذا موجود زيله»: شكوى المستخدم أن خطاً
+ * رمادياً يظهر على الحافة أثناء التمرير. القرار من الجذر: لا مقبض تمرير
+ * مرئي في أي حاوية — السكون، أثناء التمرير، والمرور فوق. التمرير نفسه يعمل
+ * كما هو (عجلة / لمس / لوحة مفاتيح). */
 @layer base {
   * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scroll-color) transparent;
+    scrollbar-width: none;
+    scrollbar-color: transparent transparent;
   }
 
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   ::-webkit-scrollbar-track,
-  ::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-
+  ::-webkit-scrollbar-corner,
   ::-webkit-scrollbar-thumb {
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background-color: var(--scroll-color);
-    background-clip: padding-box;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--scroll-color-hover);
+    background: transparent;
   }
 }
 

@@ -425,9 +425,16 @@ body {
 
 /* ===== v1.2.0 补充工具（官方组件代码引用到的少量通用工具） ===== */
 
-/* 细滚动条（CodeBlock / 菜单滚动区） */
+/* الجولة 14 — «لا خط تمرير»: الutility يحفظ الاسم فقط ويخفي المقبض تماماً
+   (CodeBlock / مناطق القوائم) — التمرير يعمل بلا أي خط على الحافة */
 @utility scrollbar-thin {
-  scrollbar-width: thin;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
 }
 
 /* RTL 图标翻转（官方 DropdownMenuSubTrigger 的箭头在 RTL 下向左指） */

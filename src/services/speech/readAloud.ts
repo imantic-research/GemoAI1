@@ -4,7 +4,13 @@ import { ApiError } from '../api/client.js'
 import { classifyApiError } from '../api/errors.js'
 import { synthesize, TTS_SAMPLE_RATE } from '../api/speech.js'
 import { useSettings } from '../settings.js'
-import { isBrowserTtsAvailable, detectSpeechLang, speakWithBrowserVoice, splitForSpeaking } from './browserSpeech.js'
+import {
+  isBrowserTtsAvailable,
+  detectSpeechLang,
+  speakWithBrowserVoice,
+  splitForSpeaking,
+  cleanForSpeaking,
+} from './browserSpeech.js'
 
 export type ReadAloudStatus = 'idle' | 'loading' | 'playing'
 
@@ -125,7 +131,10 @@ export const toggleReadAloud = (
       }
     }
     try {
-      const chunks = splitForSpeaking(text, 1200)
+      /* الجولة 14 — «حسن نمط reading sound»: الصوت عبر الـ API كان يقرأ
+         الماركداون خاماً (نجوم وهاشات وشرطات جداول). التنظيف الآن في المسارين
+         عبر cleanForSpeaking المشتركة — الصوت يقرأ كلاماً لا تخليقاً. */
+      const chunks = splitForSpeaking(cleanForSpeaking(text), 1200)
       for (const chunk of chunks) {
         if (controller.signal.aborted) {
           return
