@@ -87,8 +87,7 @@
   max-height: 208px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scroll-color) transparent;
+  scrollbar-width: none;
 }
 
 .item {
@@ -676,8 +675,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--scroll-color) transparent;
+  scrollbar-width: none;
 }
 
 .catalogItem {

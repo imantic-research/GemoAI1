@@ -146,7 +146,7 @@
   min-height: 0;
   overflow-y: auto;
   padding: 10px 14px 16px;
-  scrollbar-color: var(--scroll-color) transparent;
+  scrollbar-width: none;
 }
 
 /* ---------- 空态 ---------- */

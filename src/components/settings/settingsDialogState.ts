@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { getProviderContext } from '../../services/providers/store.js'
 import { backToChat, openPage } from '../../services/nav.js'
+import { setSiderCollapsed } from '../../services/settings.js'
+import { closeMobileSider } from '../sider/mobileSiderState.js'
 
 export type SettingsSection =
   | 'general'
@@ -23,6 +25,12 @@ export const useSettingsDialog = create(() => ({
 
 export const openSettings = (section: SettingsSection) => {
   useSettingsDialog.setState({ section })
+  // الجولة 14 — «لما افتح الإعدادات لازم تلقائي تبعه سلايد بار تلقائي تتسكر»:
+  // درج الهاتف يُغلق فوراً، وعلى الديسكتوب ينعقد الشريط الجانبي — صفحة
+  // الإعدادات تفتح بعرضها الكامل بلا شريط يسحب المساحة. كل نقاط دخول
+  // الإعدادات تمر من هنا فلا مسار ينسى الإغلاق.
+  closeMobileSider()
+  setSiderCollapsed(true)
   openPage('settings')
 }
 

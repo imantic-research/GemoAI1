@@ -64,6 +64,9 @@ export const SearchPanel = () => {
   const trackRef = useRef<HTMLDivElement | null>(null)
   const [canPrev, setCanPrev] = useState(false)
   const [canNext, setCanNext] = useState(false)
+  /* الجولة 14 — «حسن طريقه ابحث»: نقاط الشريط صارت حية — النقطة النشطة تتبع
+     موضع التمرير فتدل على البطاقة المعروضة (كانت ثابتة كلها بلون واحد) */
+  const [activeDot, setActiveDot] = useState(0)
 
   useEffect(() => {
     const track = trackRef.current
@@ -73,6 +76,9 @@ export const SearchPanel = () => {
     const update = () => {
       setCanPrev(track.scrollLeft > 4)
       setCanNext(track.scrollLeft + track.clientWidth < track.scrollWidth - 4)
+      const card = track.querySelector<HTMLElement>(`.${styles.slideCard}`)
+      const step = (card?.offsetWidth ?? 240) + 12
+      setActiveDot(step > 0 ? Math.round(track.scrollLeft / step) : 0)
     }
     update()
     track.addEventListener('scroll', update, { passive: true })
@@ -86,7 +92,7 @@ export const SearchPanel = () => {
     }
     const card = track.querySelector<HTMLElement>(`.${styles.slideCard}`)
     const step = (card?.offsetWidth ?? 240) + 12
-    track.scrollBy({ left: direction * step * (direction > 0 ? 1 : 1), behavior: 'smooth' })
+    track.scrollBy({ left: direction * step, behavior: 'smooth' })
   }
 
   if (!entry) {
@@ -136,7 +142,7 @@ export const SearchPanel = () => {
             </button>
             <span className={styles.sliderDots} aria-hidden>
               {sources.slice(0, 8).map((source, index) => (
-                <i key={source.url} data-index={index} />
+                <i key={source.url} data-index={index} data-active={index === activeDot} />
               ))}
             </span>
             <button
