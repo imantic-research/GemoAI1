@@ -88,11 +88,19 @@ test('إعدادات: صفحة كاملة لا نافذة منبثقة + بطا�
   assert.ok(read('src/components/settings/ThemeCards.tsx').includes('system'), 'three theme cards required')
 })
 
-test('composer: سقف النمو المركّز (ChatGPT-style)', () => {
+test('composer: مقايس DeepSeek 2026 (سطر واحد مركّز)', () => {
   const css = read('src/components/chatInput/ChatInput.module.css')
   assert.ok(css.includes('max-height: 168px'), 'mirror growth cap missing')
-  assert.ok(css.includes('* 1.5 +'), 'focused single-line start missing')
-  assert.ok(!css.includes('max-height: 336px'), 'old 13-line cap still present')
+  // v0.7.2 — أمر المستخدم: نفس مقايس DeepSeek 2026 app + web — سطر واحد
+  // عند البداية («Ask anything») يبدأ منه النمو، بلا حجز 1.5 سطر.
+  assert.ok(
+    css.includes('calc(var(--line-height) + var(--input-padding-top))'),
+    'single-line DeepSeek 2026 start missing'
+  )
+  assert.ok(!css.includes('* 1.5 +'), 'old 1.5-line start still present')
+  assert.ok(!css.includes('* 1.25 +'), 'old 1.25-line mobile start still present')
+  assert.ok(css.includes('border-radius: 16px'), 'DeepSeek 2026 16px shell radius')
+  assert.ok(!css.includes('min-height: 130px'), 'fixed 130px shell height still present')
 })
 
 test('usage: تفصيل الجلسات مرئي', () => {

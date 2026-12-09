@@ -72,23 +72,26 @@ test('الأيقونة: أصول جديدة بلون علامة السبلاش',
   }
 })
 
-test('كبسولة «Gemo is typing» خلف الصندوق ودائمة (v0.7.1)', () => {
+test('لسان «Gemo is typing» كما كان: دائم ونازل خلف الصندوق (v0.7.2)', () => {
   const css = read('src/components/chatInput/GemoComposerMascot.module.css')
   assert.ok(!css.includes('.dots'), 'no legacy three-dot class')
-  // v0.7.1 — المواصفة الجديدة (أمر المستخدم): كبسولة مضغوطة (28px) تظهر
-  // دائماً، تنزلق أسفلها خلف حافة الصندوق العلوية بهامش سالب، والصندوق
-  // (z-index: 2) يرسم فوقها (z1) — «خلف الصندوق» بلا تموضع مطلق.
-  assert.ok(css.includes('z-index: 1'), 'capsule layer sits below the composer (z1 < z2)')
-  assert.ok(css.includes('margin-bottom: -'), 'capsule bottom slides behind the composer edge')
-  assert.ok(css.includes('.capsule') && css.includes('height: 28px'), 'compact 28px capsule')
-  assert.ok(css.includes('.layer') && css.includes('height: 30px'), 'thin 30px layer above the composer')
-  assert.ok(css.includes('gemo-dot-wave'), 'typing dots wave animation while busy')
+  // v0.7.2 — أمر المستخدم: «رجّعه نفسه، فقط نزّل فيه شوي ويصير خلف صندوق
+  // الإرسال» — التصميم السابق (لسان 40px + صف التميمة 40px + نص روماني 15px)
+  // بحروفه، مع هامش سالب يُدخل أسفل اللسان خلف حافة الصندوق، والطبقة z1
+  // تحت الصندوق (z2) — «خلف الصندوق» بلا تموضع مطلق.
+  assert.ok(css.includes('z-index: 1'), 'tab layer sits below the composer (z1 < z2)')
+  assert.ok(css.includes('margin-bottom: -12px'), 'tab bottom slides behind the composer edge (lowered)')
+  assert.ok(css.includes('.tab') && css.includes('height: 40px'), 'restored 40px typing tab')
+  assert.ok(css.includes('.mascotRow') && css.includes('height: 40px'), 'mascot row above the tab')
+  assert.ok(css.includes('.flow') && css.includes('margin-inline: 16px'), 'in-flow root with 16px side margins')
+  assert.ok(css.includes('border-radius: 20px 20px 0 0'), 'top-only 20px tab corners')
   assert.ok(css.includes('prefers-reduced-motion'), 'reduced motion respected')
   const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
-  assert.ok(tsx.includes('styles.layer') && tsx.includes('styles.capsule'), 'single in-flow root: capsule layer')
-  assert.ok(tsx.includes('styles.mascot'), 'small mascot peeks behind the composer edge')
-  assert.ok(!tsx.includes('🫧') && !tsx.includes('🪄') && !tsx.includes('💬'), 'no emoji in the capsule — bubble icon instead')
-  assert.ok(tsx.includes('busy ? MASCOT_STATUS_PHRASE[status.id]'), 'phase phrase shows only while busy')
+  assert.ok(tsx.includes('styles.flow') && tsx.includes('styles.tab'), 'single in-flow root: mascot row + tab')
+  assert.ok(tsx.includes('styles.mascotRow') && tsx.includes('styles.mascot'), 'mascot stands on the tab top edge')
+  assert.ok(tsx.includes('styles.sizer'), 'hidden sizer keeps the tab width stable')
+  assert.ok(tsx.includes('busy ? phraseOf(status)'), 'phase phrase shows only while busy — resting shows Gemo only')
+  assert.ok(!tsx.includes('setMounted(false)') && !tsx.includes('closing'), 'always visible — never unmounts')
 })
 
 test('نصوص حالات Gemo الأربع مطابقة للمواصفة', () => {
@@ -98,4 +101,23 @@ test('نصوص حالات Gemo الأربع مطابقة للمواصفة', () =
   }
   const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
   assert.ok(tsx.includes('MASCOT_STATUS_PHRASE'), 'status pill must render the product phrases')
+})
+
+test('v0.7.2: أيقونات Beta mood أكبر + مقايس DeepSeek 2026 في الإرسال', () => {
+  // 1) التعويض البصري لأيقونات Duotone (أمر «ليش تحسّها صغيرة تبع مود beta»):
+  //    رسم Freehand يُعرض بحجم أكبر 15% ليطابق الوزن البصري للمود المستقر.
+  const duotone = read('src/components/base/duotoneIcons.tsx')
+  assert.ok(duotone.includes('OPTICAL_SCALE = 1.15'), 'optical scale x1.15 required')
+  assert.ok(duotone.includes('width={px}') && duotone.includes('height={px}'), 'scaled px must drive the svg box')
+
+  // 2) مقايس DeepSeek 2026 (أمر «استعمل نفس مقايس لي يستعملها DeepSeek 2026»):
+  //    زر إرسال 32px بدل 34، + زر 28px بدل 32، زوايا صندوق 16px، ومعالجة
+  //    Liquid Glass (نمط 21st.dev): حافة علوية لامعة + ظل داخلي سفلي + رفع ناعم.
+  const css = read('src/components/chatInput/ChatInput.module.css')
+  assert.ok(css.includes('width: 32px') && css.includes('height: 32px'), '32px DeepSeek send button')
+  assert.ok(css.includes('inset 0 1px 0 rgba(255, 255, 255, 0.42)'), 'liquid glass specular rim')
+  assert.ok(css.includes('scale(0.96)'), 'physical press feedback')
+
+  const voice = read('src/components/chatInput/VoiceButton.module.css')
+  assert.ok(voice.includes('width: 32px'), 'mic slot matches the 32px send button')
 })

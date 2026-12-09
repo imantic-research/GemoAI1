@@ -18,7 +18,7 @@ export type DuotoneSpec = {
   f?: string[]
 }
 
-const SW = 1.7
+const SW = 1.8
 
 export const DUOTONE_REGISTRY: Record<string, DuotoneSpec> = {
   check: {
@@ -757,16 +757,26 @@ export type DuotoneIconProps = SVGProps<SVGSVGElement> & {
   name: string
 }
 
-/** أيقونة Duotone من السجل — size افتراضي 16 (نفس عقد الأيقونات المدمجة). */
+/** أيقونة Duotone من السجل — size افتراضي 16 (نفس عقد الأيقونات المدمجة).
+ *
+ * v0.7.2 — تعويض بصري (أمر المستخدم: «ليش تحسّها صغيرة تبع مود beta»):
+ * رسم Freehand اليدوي أنحف وأكثر انحساراً داخل مربع 24 من هندسة lucide
+ * الصارمة، فبالحجم الاسمي نفسه يبدو أصغر وأخف. يُعرض بحجم أكبر 15%
+ * ليعيد الوزن البصري المتكافئ مع أيقونات المود المستقر — مركزياً هنا
+ * فتشمل المكافأة كل مواضع الاستخدام بلا استثناء. */
+const OPTICAL_SCALE = 1.15
+
 export const DuotoneIcon = ({ size = 16, name, strokeWidth, ...rest }: DuotoneIconProps) => {
   const spec = DUOTONE_REGISTRY[name]
   if (!spec) {
     return null
   }
+  const nominal = typeof size === 'number' ? size : parseFloat(String(size)) || 16
+  const px = Math.round(nominal * OPTICAL_SCALE * 10) / 10
   return (
     <svg
-      width={size}
-      height={size}
+      width={px}
+      height={px}
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
