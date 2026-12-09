@@ -1725,6 +1725,8 @@ export const en = {
   traceDisplayFull: 'Full work',
   traceSpeechAnalyzed: 'Analyzed the request and context',
   showEarlierSteps: 'Show {count} earlier steps',
+  thinkingShowMore: 'Show more',
+  thinkingShowLess: 'Show less',
   /* الجولة 15 — رأس الخط الزمني الموحّد + تبويبات Command/Output */
   actHeaderWorking: 'Working for {time}',
   actHeaderWorked: 'Worked for {time}',

@@ -3,6 +3,22 @@
   color: var(--dsw-alias-label-primary);
 }
 
+/* الجولة 16 — إصلاح قص النص المختلط من جذوره: dir="auto" على الجذر يحسب
+   الاتجاه مرة واحدة لكل المحتوى، فتُنفّذ الفقرات الإنجليزية داخل سياق عربي
+   من اليمين وتفيض يميناً/يساراً خارج الصندوق (حروف مقصوصة كـ«odge/egacy»).
+   unicode-bidi: plaintext يجعل كل فقرة/عنصر قائمة/عنوان يتبنى اتجاهه من
+   أول حرف قوي فيها — فقرة إنجليزية ← LTR كامل بلا فيض، عربية ← RTL كامل. */
+.ds-markdown p,
+.ds-markdown li,
+.ds-markdown h1,
+.ds-markdown h2,
+.ds-markdown h3,
+.ds-markdown h4,
+.ds-markdown h5,
+.ds-markdown h6 {
+  unicode-bidi: plaintext;
+}
+
 .ds-markdown strong {
   font-weight: 600;
 }

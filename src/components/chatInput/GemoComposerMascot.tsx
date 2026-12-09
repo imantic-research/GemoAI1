@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
 import type { AgentPhase } from '../../services/agent/types.js'
@@ -9,19 +9,23 @@ import styles from './GemoComposerMascot.module.css'
 const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
 
 /**
- * الجولة 15 — بنية «لسان خلف الصندوق» بالمواصفة الحرفية (اللقطة المرجعية:
- * تبويب يجلس خلف صندوق الرسالة):
+ * الجولة 16 — إعادة بناء من الجذر: كل العناصر في التدفق الطبيعي للواجهة
+ * (لا عنصر عائم إطلاقاً) بترتيب بصري واحد:
  *
- * • الترتيب (خلف ← أمام): اللسان z1 ← الصندوق z2 (يغطي قاع اللسان) ← التميمة z3.
- *   المكوّن يعيد شقيقتين داخل المضيف النسبي: div.اللسان + img.التميمة.
- * • اللسان: 16px من كل طرف (هاتف 12px)، ارتفاع كلي 64px (40 ظاهرة + 24 مغطاة)،
- *   زوايا 20px، بلا ظلال نهائياً — الفصل بخامة مختلفة الدرجة + حد الصندوق 1px.
- * • النص «Gemo is typing 💬» يتوسط أفقياً داخل الـ40px الظاهرة (padding-top 11px
- *   عبر CSS)، حجم 15px، وعرض السطر مثبت عبر الحشوة المخفية بلا قفز.
- * • التميمة مثبتة على اللسان: 20px من طرفه البادئ، واقفة على حافته العلوية،
- *   34×40px، فوق كل الطبقات، ولا تتداخل مع أي شيء.
- * • الظهور: translateY(24px)→0 + opacity 0→1 خلال 250ms ease-out؛ الاختفاء
- *   عكسه — الصندوق والمحادثة لا يتحركان إطلاقاً (كل شيء مطلق فوق التخطيط).
+ * • المكوّن يعيد جذر .flow واحداً (flex عمودي) يوضع كأول ابن في مضيف المرسل
+ *   قبل الصندوق: صف التميمة (40px) ثم اللسان (40px). ارتفاع التجمّعة الحقيقي
+ *   80px محجوز في التخطيط — لا يغطي «Generating response» ولا أي محتوى آخر،
+ *   ودفع المحادثة عند ظهوره/اختفائه حقيقي لا وهمي.
+ * • اللسان .tab: هامش 16px من كل طرف (هاتف 12px)، ارتفاع 40px، زوايا علوية
+ *   20px، بلا حد سفلي — يلتصق بحافة الصندوق العلوية تماماً (margin-bottom: 0)
+ *   وحد الصندوق 1px هو خط الالتقاء: نفس الهوية البصرية «خلف الصندوق»
+ *   بلا أي تموضع مطلق ولا z-index ولا ظلال.
+ * • التميمة .mascot داخل صفها في التدفق: واقفة على الحافة العلوية لللسان
+ *   (أسفل الصف = أعلى اللسان)، 20px من طرفه البادئ، 34×40px.
+ * • النص «Gemo is typing 💬» يتوسط اللسان أفقياً ورأسياً (40px)، حجم 15px،
+ *   وعرض السطر مثبت عبر الحشوة المخفية بلا قفز.
+ * • الظهور: translateY(24px)→0 + opacity 0→1 خلال 250ms ease-out على الجذر؛
+ *   الاختفاء عكسه ثم التفكيك. المسافة إلى المرسل مضبوطة بالضبط: 0px (التصاق).
  *
  * الحالات: تقرأ طور الوكيل الحقيقي (planning/working/streaming/waiting) —
  * الأطوار النهائية لا تُعرض كحالة كاذبة؛ البث نفسه يُبقي اللسان ظاهراً.
@@ -150,11 +154,19 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
 
   const motion = clsx(closing ? styles.closing : styles.enter)
 
+  // جذر واحد في التدفق الطبيعي: صف التميمة (واقفة على حافة اللسان العلوية)
+  // ثم اللسان الملتصق بحافة الصندوق العلوية — لا مطلق ولا z-index ولا تغطية.
   return (
-    <Fragment>
-      {/* اللسان z1 — خلف الصندوق (z2)؛ نصه يتوسط داخل الـ40px الظاهرة */}
-      <div className={clsx(styles.tab, motion)} aria-hidden>
-        <span className={styles.plate} />
+    <div className={clsx(styles.flow, motion)} aria-hidden>
+      <div className={styles.mascotRow}>
+        <img
+          src={GEMO_MASCOT_ANIMATED_URL}
+          alt=""
+          className={clsx(styles.mascot, nudging && styles.mascotNudge)}
+          draggable={false}
+        />
+      </div>
+      <div className={styles.tab}>
         <span className={styles.labelWrap}>
           {/* حشوة القياس: الصفحات الأربع مخفية — أوسعها يثبّت عرض السطر فلا
               يقفز عرض اللسان عند تبديل الحالة (crossfade يبقى في مكانه) */}
@@ -173,14 +185,6 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
           </span>
         </span>
       </div>
-      {/* التميمة z3 — شقيقة اللسان (خارجه) حتى تطفو فوق الصندوق أيضاً:
-          20px من طرف اللسان البادئ وواقفة على حافته العلوية تماماً */}
-      <img
-        src={GEMO_MASCOT_ANIMATED_URL}
-        alt=""
-        className={clsx(styles.mascot, motion, nudging && styles.mascotNudge)}
-        draggable={false}
-      />
-    </Fragment>
+    </div>
   )
 }

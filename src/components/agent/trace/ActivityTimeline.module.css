@@ -1,3 +1,13 @@
+/* الجولة 16 — إصلاحات الجذور فوق النظام الموحّد (الجولة 15):
+   • كل جسم موسّع (نص التفكير / تفاصيل الأدوات / بطاقة Command / سطر الشرح)
+     يبدأ الآن من عمود العنوان نفسه (بعد الأيقونة) — كانت تُسحب بمُخلّص سالب
+     إلى عمود السكة فتظهر محاذية يسار العنوان بمسافة متفاوتة.
+   • الجداول داخل الخط الزمني تلتزم عرض الحاوية (min-width:0 للخلايا) —
+     كانت min-width:100px للخلية تُجبر الجدول على الفيض والقصّ من الطرفين.
+   • نص التفكير الطويل: سقف معاينة 340px + زر «عرض المزيد / عرض أقل» —
+     لا قصّ صامت ولا ارتفاع مفروض على المحتوى نفسه.
+   • سطر الشرح (Narration) بغلاف خاص: تباعد منتظم + التفاف آمن. */
+
 /* الجولة 15 — النظام البصري الموحّد للخط الزمني (من اللقطات المرجعية):
    رأس مدة هادئ قابل للطي، سكة عمودية رفيعة 1px على الجهة البادئة، صفوف
    32px بأيقونات Lucide 15px متسقة، عنوان رمادي 15px واسم الملف عريض بلون
@@ -243,11 +253,79 @@
 }
 
 .thinkingBody {
-  margin-inline-start: -26px; /* محاذاة نص التفكير مع العنوان (بعد حشوة الصف) */
+  /* عمود العنوان = 34px حشوة الصف + 15px أيقونة + 8px فجوة = 57px ⇒ إزاحة 23px */
+  margin-inline-start: 23px;
   padding: 2px 0 8px 0;
   font-size: 14.5px;
   line-height: 1.55;
   color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+/* معاينة التفكير الطويل: سقف ثابت + تدرّج شفاف فوق الزر — المحتوى كامل
+   متاح عبر «عرض المزيد»، ولا يُطبَّق السقف إطلاقاً بعد التوسيع */
+.thinkingPreview {
+  max-height: 340px;
+  overflow: hidden;
+  position: relative;
+  padding-bottom: 26px;
+}
+
+.thinkingPreview::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 64px;
+  background: linear-gradient(180deg, transparent, var(--dsw-alias-bg-base) 82%);
+  pointer-events: none;
+}
+
+.thinkingMoreRow {
+  display: flex;
+  margin-inline-start: 23px;
+  padding-bottom: 8px;
+}
+
+.thinkingMore {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: none;
+  padding: 3px 8px;
+  margin-inline-start: -8px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dsw-alias-brand-text);
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 1px;
+  }
+}
+
+.thinkingMoreChev {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
+
+.narrationBody {
+  /* سطر الشرح: بمحاذاة عمود العنوان + تباعد منتظم؛ min-width:0 يمنع أي
+     جدول/كود عريض من توسيع الصف، والالتفاف يمنع القصّ */
+  margin-inline-start: 23px;
+  padding: 2px 0 10px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -356,7 +434,7 @@
 
 .execCard {
   margin: 2px 0 8px;
-  margin-inline-start: -26px;
+  margin-inline-start: 23px; /* محاذاة عمود العنوان — جولة 16 */
   max-width: 680px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 14px;
@@ -511,6 +589,21 @@
 
 .execStdErr {
   color: var(--dsw-alias-status-danger, #e5484d);
+}
+
+/* ---------- الجداول داخل الخط الزمني (جولة 16): الالتزام بعرض الحاوية ----------
+   min-width:100px للخلية (من نظام الماركداون العام) تُجبر الجدول على الفيض
+   خارج الصف ثم القصّ عند حافة المحادثة. هنا: الخلايا تلتفّ والجدول يملأ
+   العرض المتاح — والجداول العريضة فعلاً ما زالت تمرّ أفقياً داخل غلافها. */
+.timeline :global(.ds-markdown table) {
+  width: 100%;
+}
+
+.timeline :global(.ds-markdown th),
+.timeline :global(.ds-markdown td) {
+  min-width: 0;
+  padding-block: 8px;
+  padding-inline: 10px;
 }
 
 /* ---------- الصفوف الخاصة: بحث / صفحات / بحث عميق / خطة / وكيل فرعي ---------- */
@@ -870,8 +963,10 @@
   }
 
   .thinkingBody,
+  .narrationBody,
+  .thinkingMoreRow,
   .execCard {
-    margin-inline-start: -22px;
+    margin-inline-start: 23px;
   }
 
   .execCard {
