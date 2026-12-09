@@ -33,6 +33,8 @@ export type Skill = {
   id: string
   name: string
   prompt: string
+  /** v0.7.1 — وصف سطر واحد: شرط التفعيل + الغرض (يعرض في صف المهارات ويقرأه النموذج) */
+  description?: string
   enabled: boolean
   builtIn: boolean
   category: 'dev' | 'writing' | 'analysis' | 'learning' | 'custom'
@@ -525,7 +527,7 @@ const mergeBuiltin = <T extends { id: string; builtIn: boolean }>(
       return preset
     }
     const overrides: Record<string, unknown> = {}
-    for (const field of ['enabled', 'permission', 'labelKey', 'descriptionKey', 'name', 'prompt'] as const) {
+    for (const field of ['enabled', 'permission', 'labelKey', 'descriptionKey', 'name', 'prompt', 'description'] as const) {
       if (local && field in (local as Record<string, unknown>)) {
         overrides[field] = (local as Record<string, unknown>)[field]
       }
@@ -632,6 +634,25 @@ export const listEnabledSkillNames = (): string[] =>
     .skills.filter((skill) => skill.enabled && skill.prompt.trim())
     .map((skill) => skill.name)
 
+/** v0.7.1 — «كيف يقرأها النموذج»: كل مهارة تُعرض للنموذج كعنوان مهيكل
+ *  (الاسم + الوصف) ثم جسدها، مع تعليمات تطبيق واحدة في رأس القسم —
+ *  بدل كتلة نص ملتصقة. النموذج يعرف متى تُطبَّق المهارة من وصفها قبل جسدها. */
+const SKILL_USAGE_HEADER = [
+  'ACTIVE SKILLS — the user enabled these. Behavior contract:',
+  '- Apply the skill whose description matches the current request; if several match, follow the most relevant one.',
+  '- A skill refines HOW you work; it never overrides honesty: no invented sources, numbers, or claims.',
+  '- Skills apply silently — never mention the skill system unless the user asks.',
+].join('\n')
+
+const renderSkillForModel = (skill: Skill): string => {
+  const trimmed = skill.prompt.trim()
+  const description = skill.description?.trim()
+  if (description) {
+    return `## ${skill.name} — ${description}\n${trimmed}`
+  }
+  return `## ${skill.name}\n${trimmed}`
+}
+
 export const getSkillPromptCompact = (): string => {
   const PER_SKILL_CHARS = 400
   const TOTAL_CHARS = 2_400
@@ -650,13 +671,10 @@ export const getSkillPromptCompact = (): string => {
     if (total + capped.length > TOTAL_CHARS && sections.length > 0) {
       break
     }
-    sections.push(`- ${skill.name}: ${capped}`)
+    sections.push(renderSkillForModel({ ...skill, prompt: capped }))
     total += capped.length
   }
-  return [
-    `Active skills (${enabled.length}) — the user enabled these; follow them throughout the conversation:`,
-    ...sections,
-  ].join('\n')
+  return [SKILL_USAGE_HEADER, `Enabled: ${enabled.length}`, ...sections].join('\n\n')
 }
 
 export const getSkillPrompt = (options?: { maxTotalChars?: number }): string => {
@@ -676,14 +694,14 @@ export const getSkillPrompt = (options?: { maxTotalChars?: number }): string => 
         : trimmed
     if (total + capped.length > MAX_TOTAL && sections.length > 0) {
       sections.push(
-        `[+${enabled.length - sections.length} more enabled skill(s) omitted to keep the context budget — manage them in Plugin Center → Skills]`
+        `[+${enabled.length - sections.length} more enabled skill(s) omitted to keep the context budget — manage them in Skills Center]`
       )
       break
     }
-    sections.push(capped)
+    sections.push(renderSkillForModel({ ...skill, prompt: capped }))
     total += capped.length
   }
-  return `Active skills (${enabled.length}) — the user enabled these; follow them throughout the conversation:\n\n${sections.join('\n\n')}`
+  return [SKILL_USAGE_HEADER, `Enabled: ${enabled.length}`, ...sections].join('\n\n')
 }
 
 // ---------- MCP Servers ----------
@@ -737,11 +755,12 @@ export const togglePlugin = (id: string, enabled: boolean) => {
   persist()
 }
 
-export const addSkill = (input: { name: string; prompt: string }) => {
+export const addSkill = (input: { name: string; prompt: string; description?: string }) => {
   const skill: Skill = {
     id: createId(),
     name: input.name.trim() || 'Skill',
     prompt: input.prompt,
+    description: input.description?.trim() || undefined,
     enabled: true,
     builtIn: false,
     category: 'custom',
@@ -754,7 +773,7 @@ export const addSkill = (input: { name: string; prompt: string }) => {
 
 export const updateSkill = (
   id: string,
-  input: { name: string; prompt: string; enabled: boolean }
+  input: { name: string; prompt: string; enabled: boolean; description?: string }
 ) => {
   setState((state) => ({
     skills: state.skills.map((skill) => (skill.id === id ? { ...skill, ...input } : skill)),

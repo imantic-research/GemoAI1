@@ -7,11 +7,11 @@ import {
   Brain,
   CircleHelp,
   LogOut,
-} from 'lucide-react'
+} from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useAuth, signOutFromGemo } from '../../services/auth/store.js'
 import { openPage } from '../../services/nav.js'
-import { applyServerImageQuota, imageQuotaView, useImageQuota } from '../../services/chat/imageQuota.js'
+import { applyServerImageQuota, imageQuotaView, useImageQuota, useImageQuotaCountdown } from '../../services/chat/imageQuota.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import {
   anchoredFloatingStyle,
@@ -29,6 +29,7 @@ type Quota = {
 type QuotaBody = {
   quota?: Quota
   images?: { used?: unknown; limit?: unknown }
+  resetsInSeconds?: unknown
 }
 
 const initialsOf = (name: string | null, email: string | null): string => {
@@ -96,6 +97,8 @@ export const AccountMenu = ({
   const [quota, setQuota] = useState<Quota | null>(null)
   const [quotaState, setQuotaState] = useState<'loading' | 'ready' | 'hidden'>('loading')
   const imageQuota = useImageQuota(imageQuotaView)
+  // v0.7.1 — العدّ التنازلي الحي حتى تجدد الحصة (من resetsInSeconds على السيرفر)
+  const quotaCountdown = useImageQuotaCountdown()
   useEffect(() => {
     if (!open) {
       setQuota(null)
@@ -117,7 +120,7 @@ export const AccountMenu = ({
         const body = (await response.json()) as QuotaBody
         if (cancelled) return
         // P0.6 — حصة الصور تعرض من السيرفر نفسه (نفس الاستجابة)
-        applyServerImageQuota(body.images)
+        applyServerImageQuota(body.images, body.resetsInSeconds)
         if (body.quota) {
           setQuota(body.quota)
           setQuotaState('ready')
@@ -243,6 +246,9 @@ export const AccountMenu = ({
             }}
           />
         </div>
+        {/* v0.7.1 — «Renews in 4h 12m»: الوقت المتبقي لإعادة تعيين حصة الصور
+            (الـWorker يعيد resetsInSeconds أصلاً) */}
+        <div className={styles.usageRenew}>{t('accountImageUsageRenew', { time: quotaCountdown })}</div>
       </div>
 
       <div className={styles.divider} role="separator" />

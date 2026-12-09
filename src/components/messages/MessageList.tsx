@@ -1,4 +1,3 @@
-import clsx from 'clsx'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import {
@@ -50,7 +49,6 @@ export const MessageList = ({
   const restoreScrollRef = useRef<{ messageId: string; top: number } | null>(null)
   const messages = getVisibleMessages(session)
   const [windowSize, setWindowSize] = useState(WINDOW_INITIAL)
-  const [atTop, setAtTop] = useState(true)
   useEffect(() => {
     setWindowSize(WINDOW_INITIAL)
   }, [session.id])
@@ -175,8 +173,6 @@ export const MessageList = ({
         stickyRef.current = false
       }
       scrollTopRef.current = el.scrollTop
-      const atTop = el.scrollTop <= 24
-      setAtTop((previous) => (previous === atTop ? previous : atTop))
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => el.removeEventListener('scroll', onScroll)
@@ -187,8 +183,9 @@ export const MessageList = ({
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
       <div className={styles.container}>
-        {}
-        <div className={clsx(styles.topFade, !atTop && styles.topFadeOn)} aria-hidden />
+        {/* v0.7.1 (user: «في شات في الجزأ العلوي في مثل الضوء الخافت أو مائل
+            بأزرق زيله») — the frosted top curtain (blur + blue-tinted base wash)
+            is removed at the root. Content now leaves the top edge cleanly. */}
         <div ref={scrollRef} className={styles.scroll}>
           <div ref={contentRef} className={styles.column} data-message-column>
             {}

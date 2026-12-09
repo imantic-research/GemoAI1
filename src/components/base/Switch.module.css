@@ -50,3 +50,12 @@
     background: var(--dsw-static-neutral-bluish-00);
   }
 }
+
+/* v0.7.1 — مفتاح أخضر لصفحة المهارات (طراز المرجع: «مفتاح تشغيل أخضر») */
+.green.on {
+  background: #1fa463;
+}
+
+:global(body[data-ds-dark-theme]) .green.on {
+  background: #27bd76;
+}

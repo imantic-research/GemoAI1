@@ -144,6 +144,16 @@
   overflow: hidden;
 }
 
+/* v0.7.1 — «Renews in 4h 12m»: سطر العدّ التنازلي أسفل شريط حصة الصور */
+.usageRenew {
+  margin-top: 6px;
+  font-size: 10.5px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-quaternary, var(--dsw-alias-label-tertiary));
+  user-select: none;
+}
+
 .usageFill {
   display: block;
   height: 100%;

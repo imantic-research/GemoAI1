@@ -72,25 +72,23 @@ test('الأيقونة: أصول جديدة بلون علامة السبلاش',
   }
 })
 
-test('الإيموجي الحديثة بدل النقاط الثلاث + اللسان في التدفق الطبيعي (الجولة 16)', () => {
+test('كبسولة «Gemo is typing» خلف الصندوق ودائمة (v0.7.1)', () => {
   const css = read('src/components/chatInput/GemoComposerMascot.module.css')
-  assert.ok(!css.includes('.dots'), 'three-dot indicator must be gone')
-  // الجولة 16 — المواصفة: لا عنصر عائم إطلاقاً. التميمة واللسان في التدفق
-  // الطبيعي للواجهة داخل جذر .flow واحد (صف تميمة 40px + لسان 40px)؛ اللسان
-  // يلتصق بحافة الصندوق العلوية تماماً (margin-bottom: 0) بهامش 16px من كل
-  // طرف (12px على الهاتف) — لا تغطية لسطر Generating response ولا لأي محتوى.
-  assert.ok(!css.includes('z-index'), 'no floating stack anywhere — nothing may cover other content')
-  assert.ok(!css.includes('bottom: calc('), 'no absolute offsets anchored to the composer box')
-  assert.ok(css.includes('.mascotRow'), 'mascot lives in its own in-flow band')
-  assert.ok(css.includes('height: 40px'), '40px mascot band + 40px tongue, both fully in flow')
-  assert.ok(css.includes('margin-inline: 16px') && css.includes('margin-inline: 12px'), 'flow inset 16px (12px on mobile)')
-  assert.ok(css.includes('border-radius: 20px 20px 0 0'), 'tab top corners 20px')
-  assert.ok(css.includes('margin-bottom: 0'), 'tongue sits flush on the composer top edge (precise spacing)')
-  assert.ok(css.includes('mascot-emoji'), 'modern breathing emoji animation required')
+  assert.ok(!css.includes('.dots'), 'no legacy three-dot class')
+  // v0.7.1 — المواصفة الجديدة (أمر المستخدم): كبسولة مضغوطة (28px) تظهر
+  // دائماً، تنزلق أسفلها خلف حافة الصندوق العلوية بهامش سالب، والصندوق
+  // (z-index: 2) يرسم فوقها (z1) — «خلف الصندوق» بلا تموضع مطلق.
+  assert.ok(css.includes('z-index: 1'), 'capsule layer sits below the composer (z1 < z2)')
+  assert.ok(css.includes('margin-bottom: -'), 'capsule bottom slides behind the composer edge')
+  assert.ok(css.includes('.capsule') && css.includes('height: 28px'), 'compact 28px capsule')
+  assert.ok(css.includes('.layer') && css.includes('height: 30px'), 'thin 30px layer above the composer')
+  assert.ok(css.includes('gemo-dot-wave'), 'typing dots wave animation while busy')
+  assert.ok(css.includes('prefers-reduced-motion'), 'reduced motion respected')
   const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
-  assert.ok(tsx.includes('styles.flow') && tsx.includes('styles.mascotRow') && tsx.includes('styles.tab'), 'single in-flow root: mascot band + tongue')
-  assert.ok(!tsx.includes('Fragment'), 'component returns one real DOM root, not floating siblings')
-  assert.ok(tsx.includes('🫧') && tsx.includes('🪄') && tsx.includes('💬'), 'status emojis present')
+  assert.ok(tsx.includes('styles.layer') && tsx.includes('styles.capsule'), 'single in-flow root: capsule layer')
+  assert.ok(tsx.includes('styles.mascot'), 'small mascot peeks behind the composer edge')
+  assert.ok(!tsx.includes('🫧') && !tsx.includes('🪄') && !tsx.includes('💬'), 'no emoji in the capsule — bubble icon instead')
+  assert.ok(tsx.includes('busy ? MASCOT_STATUS_PHRASE[status.id]'), 'phase phrase shows only while busy')
 })
 
 test('نصوص حالات Gemo الأربع مطابقة للمواصفة', () => {

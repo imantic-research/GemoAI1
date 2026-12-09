@@ -1,21 +1,22 @@
 import clsx from 'clsx'
 import { useMemo, useState } from 'react'
-import { Search, Sparkles, Trash2 } from 'lucide-react'
+import { Search, Sparkles, Trash2, ArrowLeft } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
 import { removeSkill as removeBankSkill, useSkillBank } from '../../services/tools/skills.js'
 import { SkillIconTile } from './IconTile.js'
-import { openPage } from '../../services/nav.js'
+import { backToChat, openPage } from '../../services/nav.js'
 import { Switch } from '../base/Switch.js'
 import { MobileHeader } from '../session/MobileHeader.js'
 import styles from './PluginCenter.module.css'
 
 const SKILL_SUMMARY_MAX = 200
 
-/** وصف سطر واحد = أول سطر غير فارغ من نص المهارة (نفس مصدر التفعيل الحقيقي) */
-const skillPromptSummary = (prompt: string): string => {
-  const line = prompt
+/** وصف سطر واحد = الوصف الرسمي للمهارة، وإلا أول سطر غير فارغ من نصها */
+const skillPromptSummary = (description: string | undefined, prompt: string): string => {
+  const source = (description ?? '').trim() || prompt
+  const line = source
     .split('\n')
     .map((row) => row.trim())
     .find((row) => row.length > 0)
@@ -25,7 +26,7 @@ const skillPromptSummary = (prompt: string): string => {
   return line.length > SKILL_SUMMARY_MAX ? `${line.slice(0, SKILL_SUMMARY_MAX).trimEnd()}…` : line
 }
 
-type SkillTab = 'all' | 'created' | 'personal' | 'builtin' | 'bank'
+type SkillTab = 'all' | 'personal' | 'builtin' | 'bank'
 
 const SkillRow = ({ id }: { id: string }) => {
   const t = useTranslate()
@@ -36,9 +37,9 @@ const SkillRow = ({ id }: { id: string }) => {
   return (
     <div className={clsx(styles.row, styles.rowInteractive)}>
       <span className={styles.rowIcon}>
-        <SkillIconTile size={34} />
+        <SkillIconTile size={36} />
       </span>
-      {/* v0.6.1 design pass（用户命令 «لم ا اضغط علي اسم سكيلز مش علي زر اقدر ادخل صفحه»）:
+      {/* v0.6.1 design pass（«لم ا اضغط علي اسم سكيلز مش علي زر اقدر ادخل صفحه»）:
           文本区整体是真按钮 —— 点名字/描述打开技能详情页（全文 + 操作条）。 */}
       <button
         type="button"
@@ -49,12 +50,18 @@ const SkillRow = ({ id }: { id: string }) => {
       >
         <span className={styles.rowText}>
           <span className={styles.rowName}>{skill.name}</span>
-          <span className={styles.rowDesc}>{skillPromptSummary(skill.prompt)}</span>
+          <span className={styles.rowDesc}>{skillPromptSummary(skill.description, skill.prompt)}</span>
         </span>
       </button>
-      {/* 开关区：stopPropagation —— 点开关绝不触发进详情页（«صلح مشكله ضغط» 根修） */}
+      {/* 开关区：stopPropagation —— 点开关绝不触发进详情页；v0.7.1: مفتاح
+          أخضر (طراز المرجع) بدل الأزرق */}
       <span className={styles.rowActions} onClick={(event) => event.stopPropagation()}>
-        <Switch checked={skill.enabled} onChange={(value) => toggleSkill(id, value)} label={skill.name} />
+        <Switch
+          tone="green"
+          checked={skill.enabled}
+          onChange={(value) => toggleSkill(id, value)}
+          label={skill.name}
+        />
       </span>
     </div>
   )
@@ -72,7 +79,7 @@ const BankRow = ({ id }: { id: string }) => {
   return (
     <div className={clsx(styles.row, styles.rowInteractive)}>
       <span className={styles.rowIcon}>
-        <SkillIconTile size={34} />
+        <SkillIconTile size={36} />
       </span>
       <button
         type="button"
@@ -127,19 +134,12 @@ export const PluginCenter = () => {
           (skill) =>
             normalizedQuery.length === 0 ||
             skill.name.toLowerCase().includes(normalizedQuery) ||
+            (skill.description ?? '').toLowerCase().includes(normalizedQuery) ||
             skill.prompt.toLowerCase().includes(normalizedQuery)
         )
-        .filter((skill) =>
-          tab === 'all'
-            ? true
-            : tab === 'created'
-              ? skill.createdAt > 0 && !skill.builtIn
-              : tab === 'personal'
-                ? !skill.builtIn
-                : skill.builtIn
-        )
+        .filter((skill) => (tab === 'all' ? true : tab === 'personal' ? !skill.builtIn : skill.builtIn))
         .slice()
-        .sort((a, b) => Number(b.enabled) - Number(a.enabled))
+        .sort((a, b) => a.name.localeCompare(b.name))
         .map((skill) => skill.id),
     [skills, normalizedQuery, tab]
   )
@@ -161,9 +161,8 @@ export const PluginCenter = () => {
 
   const tabs: { id: SkillTab; label: string }[] = [
     { id: 'all', label: t('skillsTabAll') },
-    { id: 'bank', label: t('skillsTabBank') },
-    { id: 'created', label: t('skillsTabCreated') },
     { id: 'personal', label: t('skillsTabPersonal') },
+    { id: 'bank', label: t('skillsTabBank') },
     { id: 'builtin', label: t('skillsTabBuiltin') },
   ]
 
@@ -172,7 +171,16 @@ export const PluginCenter = () => {
       {isMobile ? <MobileHeader /> : null}
       <div className={clsx(styles.page, styles.skillsPage, 'motion-page')}>
         <div className={styles.topBar}>
-          <span className={styles.topBarSpacer} aria-hidden />
+          {/* v0.7.1 (أمر «اعمل مثل صورة هذه 100%») — سهم رجوع حقيقي في أول
+              الصفحة مثل المرجع: يعود لمساحة المحادثة */}
+          <button
+            type="button"
+            className={styles.backButton}
+            aria-label={t('skillsBackToChat')}
+            onClick={backToChat}
+          >
+            <ArrowLeft size={18} aria-hidden />
+          </button>
           <h1 className={styles.titleCentered}>{t('skillsCenterTitle')}</h1>
           <div className={styles.searchWrap}>
             {searchOpen ? (
@@ -240,7 +248,7 @@ export const PluginCenter = () => {
           <div className={styles.empty}>
             {query.trim()
               ? t('skillsEmptyTitle')
-              : tab === 'personal' || tab === 'created'
+              : tab === 'personal'
                 ? t('skillsEmptyTab')
                 : t('pluginsEmptySkills')}
           </div>

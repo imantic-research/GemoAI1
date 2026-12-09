@@ -8,7 +8,7 @@ import {
   Trash2Icon,
   UnlinkIcon,
   UserRoundIcon,
-} from 'lucide-react'
+} from '../base/lucideMood.js'
 import { IconCameraOutline16, IconTrashOutline16, IconUserOutline16 } from '../base/icons.js'
 import { useTranslate } from '../../i18n/index.js'
 import {

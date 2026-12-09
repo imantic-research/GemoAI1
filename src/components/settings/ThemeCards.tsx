@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Monitor, Moon, Sun, Coffee } from 'lucide-react'
+import { Monitor, Moon, Sun, Coffee } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setThemePreference, useSettings } from '../../services/settings.js'
 import styles from './ThemeCards.module.css'

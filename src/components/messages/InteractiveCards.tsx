@@ -1,6 +1,6 @@
 import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pencil } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   composeInteractiveReply,

@@ -77,25 +77,11 @@
  * 变成浮在输入框上方、上缘笔直的深色方块（照片里的「黑箱」）。输入卡片本身
  * 已是独立不透明浮卡，不需要任何幕布；背景因此从消息区到输入区连贯不断。 */
 
-.caveat {
-  width: 100%;
-  padding: 6px 0;
-  font-size: 11px;
-  line-height: 16px;
-  text-align: center;
-  color: var(--dsw-alias-label-tertiary);
-  user-select: none;
-}
+/* v0.7.1 — سطر التنويه (.caveat «AI-generated, for reference only») أُزيل من
+ * شات المحادثة كلياً (أمر «زيلها»)؛ القاعدة تبقى فقط للهاتف في Welcome إن لزم. */
 
-/* v1.60.0 — أندرويد: شريط التنقّل/الإيماءات النظامي لا يغطّي آخر سطر في الواجهة.
- * المساحة الآمنة تُحسب مرة واحدة فقط (هنا) — لا تُضاف إلى .inputContainer ولا
- * إلى .frame حتى لا تُحسب مرتين. */
 @media not all and (min-width: 768px) {
   .inputContainer {
-    padding-bottom: 0;
-  }
-
-  .caveat {
     padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   }
 }

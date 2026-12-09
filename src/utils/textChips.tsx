@@ -1,4 +1,4 @@
-import { Globe, Mail } from 'lucide-react'
+import { Globe, Mail } from '../components/base/lucideMood.js'
 import type { ReactNode } from 'react'
 import { mentionColorOf } from '../components/chatInput/Mentions.js'
 import { faviconUrlFor, siteNameFromUrl } from './siteName.js'

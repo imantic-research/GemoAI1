@@ -33,7 +33,7 @@ import {
   TerminalSquareIcon,
   UsersIcon,
   Wand2Icon,
-} from 'lucide-react'
+} from '../../base/lucideMood.js'
 
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'

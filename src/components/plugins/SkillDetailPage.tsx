@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useMemo } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { toggleSkill, useIntegrations } from '../../services/integrations/store.js'
@@ -110,7 +110,9 @@ export const SkillDetailPage = ({ skillId }: { skillId: string }) => {
   }
 
   const name = skill?.name ?? bankSkill?.name ?? ''
-  const summary = skill ? firstLineOf(skill.prompt) : (bankSkill?.description ?? '')
+  const summary = skill
+    ? (skill.description ?? firstLineOf(skill.prompt))
+    : (bankSkill?.description ?? '')
 
   return (
     <div className={styles.container}>

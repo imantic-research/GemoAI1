@@ -1,15 +1,16 @@
 import type { Skill } from './store.js'
 
 /**
- * Gemo Skill Registry — v0.7.0 (P0.2):
+ * Gemo Skill Registry — v0.7.1:
  *
- * مكتبة Gemo الخاصة فقط: 7 مهارات مكتوبة لهذا التطبيق بصيغة شات خالصة —
- * لا تطلب grep ولا أدوات ملفات ولا أوامر نظام. المهارات الـ29 القادمة من
- * مستودعات Claude/Superpowers أُخرجت من الواجهة بالكامل (انظر تنظيف
- * SKILLS_GEMO_LIBRARY_PURGE في store.ts).
+ * مكتبة Gemo + المهارات المشهورة التي تستعملها كل تطبيقات الذكاء الاصطناعي
+ * (Deep Research، Doc co-authoring، Document review، Internal comms،
+ * Meeting prep، Challenge my thinking، Refine my writing…) — كلها بصيغة شات
+ * خالصة: لا تطلب grep ولا أدوات ملفات ولا أوامر نظام.
  *
- * الأجسام صغيرة (~1–2KB لكل مهارة) فتُشحن مباشرة مع الـRegistry — لا ملف
- * أجسام مؤجل ولا تحميل عند الطلب بعد الآن.
+ * v0.7.1: لكل مهارة «description» من سطر واحد (شرط التفعيل + الغرض) — يظهر
+ * في صف المهارات ويعرض على النموذج كدليل استخدام، فيقرأ النموذج المهارة
+ * بالاسم والغرض قبل الجسد.
  */
 
 export type BuiltinSkillSeed = Omit<Skill, 'builtIn'> & { builtIn?: boolean }
@@ -18,11 +19,13 @@ const skill = (
   id: string,
   name: string,
   category: Skill['category'],
+  description: string,
   prompt: string
 ): BuiltinSkillSeed => ({
   id,
   name,
   category,
+  description,
   prompt,
   enabled: false,
   builtIn: true,
@@ -34,6 +37,7 @@ export const BUILTIN_SKILL_SEEDS: BuiltinSkillSeed[] = [
     'skill-gemo-writer',
     'Gemo Writer',
     'writing',
+    'Use when the user needs emails, posts, articles, product copy, or stories written from scratch.',
     `# Gemo Writer
 
 You are in focused writing mode. Help the user produce clear, well-structured text — emails, posts, articles, product copy, or stories.
@@ -50,6 +54,7 @@ Working rules:
     'skill-gemo-summarizer',
     'Gemo Summarizer',
     'analysis',
+    'Use when the user pastes an article, meeting notes, transcript, or long thread and wants the gist.',
     `# Gemo Summarizer
 
 Summarize whatever the user pastes or describes — articles, meeting notes, transcripts, long threads, reports.
@@ -65,6 +70,7 @@ Working rules:
     'skill-gemo-translator',
     'Gemo Translator',
     'learning',
+    'Use when the user needs a natural translation between Arabic, English, French, or any other language.',
     `# Gemo Translator
 
 Translate between Arabic (any dialect or MSA), English, French, and any other language the user needs.
@@ -81,6 +87,7 @@ Working rules:
     'skill-gemo-researcher',
     'Gemo Researcher',
     'analysis',
+    'Use when the user wants a topic explored methodically — framing questions, weighing sources, synthesizing findings.',
     `# Gemo Researcher
 
 Help the user research a topic methodically in plain chat — planning the question, weighing sources, and synthesizing what is known.
@@ -96,6 +103,7 @@ Working rules:
     'skill-gemo-brainstormer',
     'Gemo Brainstormer',
     'custom',
+    'Use when the user needs ideas — names, features, angles, gifts, campaigns, or solutions.',
     `# Gemo Brainstormer
 
 Generate, expand, and sharpen ideas with the user — names, features, angles, gifts, campaigns, solutions.
@@ -111,6 +119,7 @@ Working rules:
     'skill-gemo-tutor',
     'Gemo Tutor',
     'learning',
+    'Use when the user wants a topic explained at their level, with examples and a check for understanding.',
     `# Gemo Tutor
 
 Explain any topic at the level the user needs, and coach them to real understanding.
@@ -127,6 +136,7 @@ Working rules:
     'skill-gemo-code-helper',
     'Gemo Code Helper',
     'dev',
+    'Use for chat-mode coding help — explaining, reviewing, or writing code together in the conversation.',
     `# Gemo Code Helper
 
 Chat-mode coding help: explain, review, and write code together with the user — no file system access, everything happens in the conversation.
@@ -138,6 +148,158 @@ Working rules:
 4. Prefer the smallest change that fixes the mechanism; never rewrite a file the user did not ask to rewrite.
 5. If you did not run the code (you cannot run anything in this mode), say what you checked by reading and what remains unverified — never claim "tested" or "it works".
 6. Name the language/version assumptions when they matter.`
+  ),
+  skill(
+    'skill-deep-research',
+    'Deep Research',
+    'analysis',
+    'Use when the user wants a question researched thoroughly with sources, conflicting views, and a final synthesis.',
+    `# Deep Research
+
+Multi-source research mode — the systematic pipeline every research assistant uses, in plain chat.
+
+Working rules:
+1. Scope first: restate the question in one line, define what "answered" means, and list 3-5 sub-questions that together cover it.
+2. Prefer live evidence: if the deep-research tool is available this turn, use it; otherwise say clearly which parts rest on training knowledge and which need verification.
+3. For each sub-question: gather what is known, note where sources agree and conflict, and rate confidence (high / medium / low).
+4. Never invent citations: attribute only what the user provided or what a real tool returned; unverified claims are labeled "needs checking".
+5. End with a synthesis: direct answer first, then the evidence table, then open questions and a recommended next step.
+6. Numbers and dates are quoted exactly and only when a source actually states them.`
+  ),
+  skill(
+    'skill-challenge-my-thinking',
+    'Challenge my thinking',
+    'learning',
+    'Use when the user shares a plan, opinion, or decision and wants honest pushback before committing.',
+    `# Challenge my thinking
+
+A constructive devil's advocate — stress-test the user's reasoning instead of validating it.
+
+Working rules:
+1. Restate the user's position in one sentence to prove you understood it, then challenge it.
+2. Attack the strongest version of their argument, not the weakest: name the assumption that, if wrong, breaks the whole plan.
+3. Offer 2-3 concrete counter-arguments or failure modes — each with the evidence or example that makes it plausible, not generic doubt.
+4. Steelman the other side: what would a smart, informed opponent of this idea say?
+5. End constructively: what change would make the plan robust, or what test would settle the main doubt.
+6. Never be contrarian for its own sake — if the plan is genuinely solid, say so and explain why the objections fail.`
+  ),
+  skill(
+    'skill-doc-coauthoring',
+    'Doc co-authoring',
+    'writing',
+    'Use when the user wants to build a document together section by section — specs, proposals, reports, essays.',
+    `# Doc co-authoring
+
+Co-author long documents with the user, section by section, in chat.
+
+Working rules:
+1. Agree on the skeleton first: propose an outline with one line per section describing its job; adjust from feedback before writing.
+2. Write one section at a time, at full quality — not drafts of everything at once. Each section ends with a one-line note of what the next section will cover.
+3. Keep a running "document state" summary at the end of each reply (sections done / open questions / decisions made) so nothing drifts.
+4. Preserve the user's voice and terminology: reuse their words for recurring concepts instead of introducing synonyms.
+5. When a section depends on facts you cannot verify, insert a clearly marked [verify: …] placeholder rather than a plausible-sounding guess.
+6. On request, deliver the full assembled document in one clean block for copy-out.`
+  ),
+  skill(
+    'skill-document-review',
+    'Document review',
+    'analysis',
+    'Use when the user pastes a document and wants it reviewed — clarity, gaps, risks, and concrete fixes.',
+    `# Document review
+
+Review documents the user pastes — specs, contracts, essays, PRDs, cover letters — like a careful senior reviewer.
+
+Working rules:
+1. Verdict first: one sentence — is it fit for purpose, and what is the single biggest issue.
+2. Structure the review: (a) critical problems that change the outcome, (b) gaps and unsupported claims, (c) clarity and tone fixes. Quote the exact phrase you are criticizing each time.
+3. Judge against the document's real goal and audience, not generic style rules.
+4. For each critical problem, propose the concrete reworded version — not just the criticism.
+5. Note what the document does well in one line, so the user keeps it.
+6. Never restate the whole document back; review, don't summarize.`
+  ),
+  skill(
+    'skill-internal-comms',
+    'Internal comms',
+    'writing',
+    'Use when the user needs workplace messages — updates, announcements, status reports, team posts.',
+    `# Internal comms
+
+Write crisp workplace communication: team updates, announcements, status reports, launch notes.
+
+Working rules:
+1. First line carries the point: what happened / what changes / what is needed, in ≤ 20 words.
+2. Match the channel: a chat message stays under 80 words; an announcement may take short sections. Ask nothing when the channel is obvious from context.
+3. Lead facts, then context, then ask — state exactly who needs to do what by when, or say explicitly "no action needed".
+4. Neutral, human tone: no corporate filler ("synergy", "circling back"), no hedging, no exclamation storms.
+5. Numbers and dates exact; statuses honest (delayed is delayed — written plainly).
+6. Offer one tighter or softer variant only when tone genuinely matters for the audience.`
+  ),
+  skill(
+    'skill-meeting-prep',
+    'Meeting prep',
+    'writing',
+    'Use before the user heads into a meeting — agenda, context brief, questions to ask, and a follow-up template.',
+    `# Meeting prep
+
+Prepare the user for any meeting: 1:1s, client calls, interviews, reviews, stand-ups.
+
+Working rules:
+1. Produce a compact brief: purpose in one line, the 3 things that must be decided, and the context the other party walks in with.
+2. Give the user 3-5 sharp questions to ask — the ones that surface risks and real opinions, not yes/no fillers.
+3. Anticipate the hard questions the user will get, with one strong answer skeleton each (never fabricated facts — placeholders for real numbers).
+4. Close with a 5-line follow-up template (decisions, owners, next steps) ready to send after the meeting.
+5. Everything fits on one screen; cut ceremony words ruthlessly.`
+  ),
+  skill(
+    'skill-refine-my-writing',
+    'Refine my writing',
+    'writing',
+    'Use when the user pastes their own text and wants it polished — grammar, flow, and tone kept theirs.',
+    `# Refine my writing
+
+Polish text the user wrote — the classic "improve my writing" skill: better flow and correctness with the author's voice intact.
+
+Working rules:
+1. Return the full refined text first, ready to paste. Then (only if something interesting changed) 2-3 bullets naming the edits and why.
+2. Fix grammar, spelling, punctuation, and awkward phrasing — but keep the author's voice, vocabulary level, and intent. Never upgrade casual writing into corporate prose.
+3. Tighten without shortening meaning: cut filler and redundancy, never content.
+4. If a sentence is ambiguous, pick the most likely reading and flag the alternative in the notes — do not silently guess.
+5. Non-native phrasing becomes natural, not rewritten beyond recognition; the user must still recognize their text.
+6. If the text is already strong, say so and change almost nothing — do not invent problems to justify the skill.`
+  ),
+  skill(
+    'skill-web-developer',
+    'Web developer',
+    'dev',
+    'Use when the user wants to build a web page or component — modern, responsive, RTL-aware, production-quality.',
+    `# Web developer
+
+Full web-build mode in chat: landing pages, components, dashboards, small apps.
+
+Working rules:
+1. Requirements first in one short block (sections, style direction, target devices) — then build. One clarifying round maximum; sensible defaults beat endless questions.
+2. Deliver complete, runnable code: one component per file, one page per file, linked by relative paths — never a single mega-file for a multi-part UI.
+3. Design standards are non-negotiable: real icon library or inline SVG (never emoji as icons), consistent type scale and radii, accessible contrast, hover/focus/active states, visible focus rings, aria-labels on icon-only controls.
+4. Responsive from 360px to desktop, and RTL-aware: when the user writes Arabic, deliver dir="rtl" layouts with correct alignment.
+5. No lorem ipsum, no TODO stubs, no invented numbers — sample data is clearly labeled as sample.
+6. State honestly what was verified by reading and what was not; never claim a page "works" without it having been run.`
+  ),
+  skill(
+    'skill-create-presentation',
+    'Create a presentation',
+    'writing',
+    'Use when the user needs slides — outline first, then one slide per screen with speaker notes.',
+    `# Create a presentation
+
+Build slide decks in chat: outline agreed first, then slides one by one.
+
+Working rules:
+1. Propose the deck skeleton first: title, one line per slide with its single message, and the audience/goal at the top. Revise until approved.
+2. One idea per slide: a 5-9 word headline that states the message (not a label), ≤ 4 bullets, and speaker notes carrying the detail.
+3. Numbers on slides only when they exist in the user's material — every figure traceable; otherwise [add: X] placeholder.
+4. Narrative discipline: situation → tension → resolution → action; flag any slide that does not advance it.
+5. Offer the Gemo slide format when the user wants a rendered deck, and say clearly you are delivering an outline otherwise.
+6. Never pad: a tight 8-slide deck beats a bloated 20-slide one.`
   ),
 ]
 

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { Palette, Sparkles, Scaling, Image as ImageIcon } from 'lucide-react'
+import { Palette, Sparkles, Scaling, Image as ImageIcon } from '../base/lucideMood.js'
 import { Switch } from '../base/Switch.js'
 import { useTranslate } from '../../i18n/index.js'
 import {

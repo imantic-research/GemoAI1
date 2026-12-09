@@ -20,7 +20,7 @@ import { copyText } from '../../utils/clipboard.js'
 import { diffLines, type DiffLine } from '../../utils/format.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { injectDeckRuntime } from '../../services/preview/deckRuntime.js'
-import { Eye, Printer } from 'lucide-react'
+import { Eye, Printer } from '../base/lucideMood.js'
 import { PreviewSurface } from './PreviewSurface.js'
 import {
   closeArtifacts,

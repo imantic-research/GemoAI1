@@ -820,3 +820,44 @@
   line-height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
+
+/* ---------- v0.7.1: صفحة Data — سطر الروابط القانونية (منزلها الجديد) ----------
+ * روابط Help/Terms/Privacy خرجت من شاشة الشات (أمر «زيلهم من تبع الشات»)
+ * واستقرت أسفل صفحة Data في الإعدادات — هادئة وصغيرة كما تليق بتذييل بيانات. */
+
+.dataLegalRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 22px 0 6px;
+}
+
+.dataLegalLink {
+  padding: 4px 6px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  transition:
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.dataLegalLink:hover {
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.dataLegalLink:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.dataLegalDot {
+  color: var(--dsw-alias-label-quaternary, var(--dsw-alias-label-tertiary));
+  user-select: none;
+}

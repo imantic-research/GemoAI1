@@ -4,7 +4,7 @@ import { APP_ICON_TONE, ConnectionAppIcon, type IconTone } from '../settings/con
 import { FlaskConicalIcon } from '../base/icons.js'
 import styles from './IconTile.module.css'
 
-export type TileSize = 24 | 34 | 38 | 44 | 52
+export type TileSize = 24 | 34 | 36 | 38 | 44 | 52
 
 const DEFAULT_TONE: IconTone = { color: '#3964fe', inverted: '#94a7ff' }
 
