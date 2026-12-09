@@ -34,7 +34,6 @@ import { showToast } from '../base/toastState.js'
 import { openNotifications, useNotifications } from '../../services/notifications/store.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import { SessionItem } from './SessionItem.js'
-import { ModeSegment } from './ModeSegment.js'
 import styles from './Sider.module.css'
 
 export const PluginsNavIcon = () => (
@@ -150,7 +149,6 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
       {/* v0.6.1 design pass（用户命令 «Gemo خليه وحده … لما اضغط يضهر صندوق محيط»）:
           مبدّل Chat/Work عنصره الخاص أسفل صف الشعار — wordmark «Gemo» مستقل تماماً،
           والصندوق المحيط ينزلق بأنيميشن عند كل ضغطة. */}
-      <ModeSegment sessionId={activeId} />
       {}
       <button
         type="button"

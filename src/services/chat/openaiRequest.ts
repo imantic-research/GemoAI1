@@ -1,7 +1,7 @@
 import type { OpenAIChatMessage, OpenAIContentPart } from '../api/openai.js'
 import type { FileAttachment, AssistantMessage, Message, UserMessage } from './types.js'
 import { getContextRounds, getReplyText } from './reply.js'
-import { estimateTextTokens } from '../agent/tokenEstimate.js'
+import { estimateTextTokens } from '../tools/tokenEstimate.js'
 import { normalizeOutgoingText } from './textNormalize.js'
 import * as db from './db.js'
 

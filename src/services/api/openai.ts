@@ -3,7 +3,7 @@ import { readServerSentEvents } from './sse.js'
 import { buildCapabilityKey, getCapability } from '../providers/capabilityCache.js'
 import { ThinkTagFilter } from './thinkFilter.js'
 import type { MessageStreamEvent, MessageUsage } from './types.js'
-import { createAggregationState, applyToolCallDelta, finalizeToolCalls } from '../agent/toolCallAggregator.js'
+import { createAggregationState, applyToolCallDelta, finalizeToolCalls } from '../tools/toolCallAggregator.js'
 import type { DiscoveredModel, ProviderContext } from '../providers/types.js'
 import { currentToken } from '../../services/auth/store.js'
 

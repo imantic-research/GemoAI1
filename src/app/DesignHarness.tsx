@@ -2,45 +2,11 @@ import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CommandPalette } from '../components/palette/CommandPalette.js'
 import { openPalette } from '../components/palette/paletteState.js'
-import { AgentTracePlan } from '../components/agent/trace/AgentTracePlan.js'
 import { ToolsPalette } from '../components/chatInput/Mentions.js'
 import { COMPOSER_TOOLS } from '../components/chatInput/Mentions.js'
 import { registerComposer } from '../components/chatInput/composerAnchor.js'
 import { ArtifactsPanel } from '../components/artifacts/ArtifactsPanel.js'
 import { openArtifact } from '../components/artifacts/artifactsPanelState.js'
-import type { PlanStepPart } from '../services/agent/types.js'
-
-const draftPlan: PlanStepPart = {
-  type: 'plan_step',
-  id: 'plan_demo_draft',
-  title: 'Plan',
-  state: 'draft',
-  items: [
-    { text: 'Create the hero section with estate background', status: 'pending', tools: ['write_file'] },
-    { text: 'Build the auth page and auth.js login flow', status: 'pending', tools: ['write_file'] },
-    { text: 'Write the Docs page (docs.html)', status: 'pending' },
-    { text: 'Add News/Updates and Models/Pricing sections', status: 'pending' },
-    { text: 'Apply theme toggle and seed-data', status: 'pending', tools: ['edit_file'] },
-    { text: 'Run QC checks and zip download', status: 'pending', tools: ['run_tests'] },
-    { text: 'Push to Gemo-web and deploy to Cloudflare Workers', status: 'pending', tools: ['git_command'] },
-  ],
-  startedAt: Date.now(),
-}
-
-const runningPlan: PlanStepPart = {
-  type: 'plan_step',
-  id: 'plan_demo_running',
-  title: 'Plan',
-  state: 'running',
-  items: [
-    { text: 'Create the hero section with estate background', status: 'done' },
-    { text: 'Build the auth page and auth.js login flow', status: 'done' },
-    { text: 'Write the Docs page (docs.html)', status: 'active' },
-    { text: 'Add News/Updates and Models/Pricing sections', status: 'pending' },
-    { text: 'Apply theme toggle and seed-data', status: 'pending', tools: ['edit_file'] },
-  ],
-  startedAt: Date.now(),
-}
 
 const Harness = () => {
   const composerRefCb = (element: HTMLDivElement | null) => {
@@ -60,21 +26,11 @@ const Harness = () => {
     })
   }, [])
 
-  const demoTools = [COMPOSER_TOOLS.image, COMPOSER_TOOLS.gif, COMPOSER_TOOLS.deepresearch, COMPOSER_TOOLS['3d']]
+  const demoTools = [COMPOSER_TOOLS.image, COMPOSER_TOOLS.deepresearch, COMPOSER_TOOLS['3d']]
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 900, margin: '0 auto' }}>
       <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v1.57.0</h1>
-
-      <section>
-        <h2 style={{ font: '600 13px/18px sans-serif', color: '#888', margin: '0 0 8px' }}>1 · Plan draft（勾选审批 · Unselect all / Done）</h2>
-        <AgentTracePlan step={draftPlan} sessionId="demo" />
-      </section>
-
-      <section>
-        <h2 style={{ font: '600 13px/18px sans-serif', color: '#888', margin: '16px 0 8px' }}>2 · Plan running（进度卡）</h2>
-        <AgentTracePlan step={runningPlan} sessionId="demo" />
-      </section>
 
       <section>
         <h2 style={{ font: '600 13px/18px sans-serif', color: '#888', margin: '16px 0 8px' }}>3 · @ Tools Palette（贴发送框 · 同宽）</h2>

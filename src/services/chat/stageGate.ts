@@ -1,4 +1,4 @@
-import type { AgentStageId } from '../agent/types.js'
+import type { AgentStageId } from '../tools/types.js'
 
 export const INTERNAL_ORCHESTRATION_STAGES: ReadonlySet<AgentStageId> = new Set<AgentStageId>([
   'tool_selection',

@@ -1,3 +1,10 @@
+import {
+  continueReply,
+  hasResumableTask,
+  regenerateReply,
+  resumeAgentTask,
+  setMessageFeedback,
+} from '../../services/chat/store/index.js'
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useMemo, useRef } from 'react'
@@ -9,14 +16,6 @@ import {
 } from '../base/icons.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply } from '../../services/chat/reply.js'
-import {
-  continueReply,
-  hasResumableTask,
-  regenerateReply,
-  resumeAgentTask,
-  setMessageFeedback,
-  useChatStore,
-} from '../../services/chat/store/index.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
@@ -33,8 +32,6 @@ import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js
 import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
 import { FollowUps, type FollowUpKind } from './FollowUps.js'
-import { ProjectFiles } from './ProjectFiles.js'
-import { extractDeliveredFilesFromMessage } from '../../services/chat/fileDelivery.js'
 import { ReplyArea } from './ReplyArea.js'
 import { AnswerOutline } from './AnswerOutline.js'
 import { InteractiveProvider } from './InteractiveCards.js'
@@ -122,10 +119,6 @@ export const AssistantMessage = memo(function AssistantMessage({
       : view.searchResults.length > 0
         ? 'search'
         : 'general'
-  const deliveryFiles = !streaming ? extractDeliveredFilesFromMessage(message.blocks) : []
-  const sessionTitle = useChatStore(
-    (state) => state.sessions.find((summary) => summary.id === sessionId)?.title ?? sessionId
-  )
   const answerBodyRef = useRef<HTMLDivElement>(null)
   return (
     <div className={clsx(styles.message, animate && styles.enter)}>
@@ -154,9 +147,6 @@ export const AssistantMessage = memo(function AssistantMessage({
             </InteractiveProvider>
           </div>
         </>
-      ) : null}
-      {!streaming && deliveryFiles.length > 0 ? (
-        <ProjectFiles files={deliveryFiles} projectName={sessionTitle} sessionId={sessionId} />
       ) : null}
       {notice?.presentation === 'response' ? (
         <Markdown

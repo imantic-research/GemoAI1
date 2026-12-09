@@ -1,11 +1,11 @@
 import { createId } from '../../../utils/id.js'
 import { appendBranch, getVisibleMessages } from '../branches.js'
-import { carryDraftFlags, clearSentDraft, getDraft, prepareDraftMessage, readStoredNewChatEngine } from '../drafts.js'
+import { carryDraftFlags, clearSentDraft, getDraft, prepareDraftMessage } from '../drafts.js'
 import { enqueueQueuedSend, setQueuedSendFlusher } from './sendQueue.js'
 import { pruneSentUploads, useUploads } from '../../attachments.js'
 import { useSettings } from '../../settings.js'
 import { playSound } from '../../sounds.js'
-import { getCheckpoint, hasResumableCheckpoint } from '../../agent/checkpoints.js'
+import { getCheckpoint, hasResumableCheckpoint } from '../../tools/checkpoints.js'
 import { canContinueReply } from '../reply.js'
 import {
   deriveSnapshotFromMessage,
@@ -29,15 +29,12 @@ import {
 } from './core.js'
 import { streamReply } from './stream/index.js'
 import { THREE_D_TOKEN } from '../threeD.js'
-import { getEngineSettings } from '../../agent/engineSettings.js'
-import { startBackgroundTask } from '../../agent/backgroundRunner.js'
 import { showToast } from '../../../components/base/toastState.js'
 import { ensureSignedIn } from '../../auth/store.js'
 import { cloudChannelActive } from '../../providers/store.js'
 export const sendPlainMessage = (
   sessionId: string,
   content: string,
-  options?: { skipPlan?: boolean }
 ): string | null => {
   if (get().importingHistory || !get().ready) {
     return null
@@ -65,13 +62,12 @@ export const sendPlainMessage = (
     updatedAt: now,
   }))
   persist(sessionId)
-  void streamReply(sessionId, reply, { history, question, skipPlan: options?.skipPlan === true })
+  void streamReply(sessionId, reply, { history, question })
   return reply.id
 }
 
 export const sendPlainMessageToNewSession = (
   content: string,
-  options?: { skipPlan?: boolean }
 ): { sessionId: string; replyId: string } | null => {
   if (get().importingHistory || !get().ready) {
     return null
@@ -96,7 +92,7 @@ export const sendPlainMessageToNewSession = (
     sessionCache: { ...state.sessionCache, [session.id]: session },
     activeId: session.id,
   }))
-  const replyId = sendPlainMessage(session.id, text, options)
+  const replyId = sendPlainMessage(session.id, text)
   if (!replyId) {
     return null
   }
@@ -152,7 +148,6 @@ export const resumeAgentTask = (sessionId: string): boolean => {
   void streamReply(sessionId, reply, {
     history,
     question,
-    skipPlan: true,
     resume: {
       taskId: checkpoint.taskId,
       agentTrail: checkpoint.agentTrail,
@@ -168,7 +163,7 @@ export const hasResumableTask = (sessionId: string): boolean => hasResumableChec
 
 export const sendMessage = (
   targetSessionId: string | null,
-  options?: { forceMode?: 'auto' | 'chat' | 'agent'; engine?: 'agent'; agentId?: string }
+  options?: { forceMode?: 'auto' | 'chat' | 'agent' }
 ) => {
   if (get().importingHistory || !get().ready) {
     return false
@@ -182,48 +177,25 @@ export const sendMessage = (
   const toolToken =
     draftState.tool === 'image'
       ? '@image '
-      : draftState.tool === 'gif'
-        ? '@gif '
-        : draftState.tool === 'deepresearch'
-          ? '@deepresearch '
-          : draftState.tool === '3d'
-            ? `${THREE_D_TOKEN} `
-            :
-              draftState.tool === 'plan'
-              ? '@plan '
-              : ''
-  const activeText = `${draftState.plan ? '@plan ' : ''}${draftState.agent ? '@agent ' : ''}${toolToken}${text}`
-  const sessionPlanOn =
-    targetSessionId !== null ? getSession(targetSessionId)?.plan === true : draftState.plan === true
-  const planRequested = /@plan\b/i.test(activeText) || sessionPlanOn === true
+      : draftState.tool === 'deepresearch'
+        ? '@deepresearch '
+        : draftState.tool === '3d'
+          ? `${THREE_D_TOKEN} `
+          : ''
+  const activeText = `${toolToken}${text}`
   const searchRequested = /@(?:deepresearch|research|web)\b/i.test(activeText)
   const toolsRequested = /@tools?\b/i.test(activeText)
   const imageRequested = /@(?:image|img)\b/i.test(activeText)
-  const gifRequested = /@gif\b/i.test(activeText)
   const threeDRequested = /@3d\b/i.test(activeText)
-  const agentTyped = /@agent\b/i.test(activeText)
-  if (/@background\b/i.test(activeText) && getEngineSettings().backgroundTasks) {
-    const cleanGoal = activeText
-      .replace(/@background\b\s*/i, ' ')
-      .replace(/\s{2,}/g, ' ')
-      .trim()
-    const started = startBackgroundTask(cleanGoal || text)
-    clearSentDraft(targetSessionId)
-    showToast({ key: started.ok ? 'backgroundTaskStarted' : 'backgroundTaskRefused' })
-    return true
-  }
   const messageText = activeText
-    .replace(/@(?:plan|deepresearch|research|web|tools?|image|img|gif|agent|3d|plugin|background)\b\s*/gi, ' ')
+    .replace(/@(?:deepresearch|research|web|tools?|image|img|3d|plugin)\b\s*/gi, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim() || text
   const sentTools: import('../mentionTypes.js').ComposerToolId[] = [
     ...(imageRequested ? (['image'] as const) : []),
-    ...(gifRequested ? (['gif'] as const) : []),
     ...(searchRequested ? (['deepresearch'] as const) : []),
     ...(threeDRequested ? (['3d'] as const) : []),
-    ...(planRequested ? (['plan'] as const) : []),
   ]
-  const forceAgentThisTurn = agentTyped || threeDRequested || options?.engine === 'agent'
   const now = Date.now()
   let sessionId = targetSessionId
   if (
@@ -242,13 +214,7 @@ export const sendMessage = (
       title: '',
       createdAt: now,
       updatedAt: now,
-      mode:
-        options?.forceMode ??
-        (draftState.agent ? 'agent' : readStoredNewChatEngine() === 'chat' ? 'chat' : 'auto'),
-      plan: draftState.plan || undefined,
-      agentId:
-        options?.agentId ??
-        (options?.forceMode === 'agent' || (!options?.forceMode && draftState.agent) ? 'gemo' : undefined),
+      mode: options?.forceMode ?? 'chat',
       messages: [],
       rootMessageId: null,
     }
@@ -281,12 +247,10 @@ export const sendMessage = (
     ...(sentTools.length > 0 ? { tools: [...sentTools] } : {}),
   }
   const intent: AssistantMessage['intent'] =
-    planRequested || toolsRequested || imageRequested || gifRequested || threeDRequested
+    toolsRequested || imageRequested || threeDRequested
       ? {
-          plan: planRequested,
           tools: toolsRequested,
           image: imageRequested,
-          gif: gifRequested,
           threeD: threeDRequested,
         }
       : undefined
@@ -314,12 +278,9 @@ export const sendMessage = (
   void streamReply(sessionId, reply, {
     history,
     question,
-    plan: planRequested,
     tools: toolsRequested,
     image: imageRequested,
-    gif: gifRequested,
     threeD: threeDRequested,
-    forceAgent: forceAgentThisTurn === true,
   })
   return true
 }
@@ -369,10 +330,8 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
   void streamReply(sessionId, reply, {
     history,
     question,
-    plan: intent?.plan === true,
     tools: intent?.tools === true,
     image: intent?.image === true,
-    gif: intent?.gif === true,
     threeD: intent?.threeD === true,
   })
 }
@@ -477,10 +436,8 @@ export const retryUpload = (sessionId: string, messageId: string) => {
   void streamReply(sessionId, reply, {
     history: path.slice(0, index - 1),
     question,
-    plan: previous.intent?.plan === true,
     tools: previous.intent?.tools === true,
     image: previous.intent?.image === true,
-    gif: previous.intent?.gif === true,
     threeD: previous.intent?.threeD === true,
   })
 }

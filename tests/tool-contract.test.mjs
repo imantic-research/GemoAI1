@@ -5,7 +5,7 @@
 // (textToolCall) عرض/تحليل فقط ولا تنفّذ شيئاً؛ قوائم الأدوات لكل مود من
 // resolveToolListForMode كنقطة تخصيص وحيدة.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -47,17 +47,15 @@ test('منفّذ البث الوحيد: stream/* لا يستدعي executeAgentT
     assert.equal(src.includes('executeAgentTool('), false, `${f}: raw executor leaked into streaming`)
   }
   // stream/tools.ts هو من يستهلك المحرك الموحّد
-  assert.equal(read('src/services/chat/store/stream/tools.ts').includes("from '../../../agent/toolExecution.js'"), true)
+  assert.equal(read('src/services/chat/store/stream/tools.ts').includes("from '../../../tools/toolExecution.js'"), true)
 })
 
-test('الوكيل الفرعي يستخدم نفس السياسة المُصلَّبة (لا تنفيذ خام)', () => {
-  const subagentSrc = read('src/services/agent/subagent.ts')
-  assert.equal(subagentSrc.includes('executeHardened('), true)
-  assert.equal(subagentSrc.includes('executeAgentTool('), false)
+test('لا وكلاء فرعيون في بنية الشات فقط', () => {
+  assert.equal(existsSync('src/services/tools/subagent.ts'), false, 'subagent.ts must be removed in the chat-only build')
 })
 
 test('طبقة الحواجز النصية عرض/تحليل فقط (لا تنفيذ ولا مهلة)', () => {
-  const textToolCallSrc = read('src/services/agent/textToolCall.ts')
+  const textToolCallSrc = read('src/services/tools/textToolCall.ts')
   assert.equal(textToolCallSrc.includes('executeAgentTool'), false)
   assert.equal(textToolCallSrc.includes('runWithTimeoutFence'), false)
   assert.equal(textToolCallSrc.includes('executeHardened'), false)
@@ -79,7 +77,7 @@ test('resolveToolListForMode: Work/Agent يحصل على قائمة النطاق
 })
 
 test('بوابة: الباني يستخدم نقطة التخصيص الوحيدة (لا اختيار قوائم موازٍ)', () => {
-  const discoverySrc = read('src/services/agent/toolDiscovery.ts')
+  const discoverySrc = read('src/services/tools/toolDiscovery.ts')
   assert.equal(discoverySrc.includes('resolveToolListForMode(chatMode'), true)
   assert.equal((discoverySrc.match(/CHAT_CORE_TOOLS : DOMAIN_CORE/g) ?? []).length, 0)
 })
