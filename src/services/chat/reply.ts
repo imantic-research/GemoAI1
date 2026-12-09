@@ -14,7 +14,7 @@ import type {
   ReplyStatus,
   UserMessage,
 } from './types.js'
-import { estimateTextTokens } from '../agent/tokenEstimate.js'
+import { estimateTextTokens } from '../tools/tokenEstimate.js'
 import { selectContextRounds } from './openaiRequest.js'
 import { screenReplyText } from '../policy/responsePolicy.js'
 

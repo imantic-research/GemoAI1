@@ -61,14 +61,14 @@ export const useVoiceInput = (onText: (text: string) => void) => {
     }
     // 应用语言是阿拉伯语 → 明确请求阿拉伯语识别（默认海湾标准音，浏览器可解析）。
     const locale = useSettings.getState().locale
-    if (locale === 'ar') {
+    if (locale === ('ar' as string)) {
       return 'ar-SA'
     }
     // 库尔德语：识别引擎无原生支持，退到最接近的伊拉克阿拉伯语。
-    if (locale === 'ku') {
+    if (locale === ('ku' as string)) {
       return 'ar-IQ'
     }
-    return locale === 'zh-CN' ? 'zh-CN' : 'en-US'
+    return locale === ('zh-CN' as string) ? 'zh-CN' : 'en-US'
   }, [])
 
   const cancelOperation = useCallback(() => {

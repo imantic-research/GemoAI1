@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { DEEPSEEK_VOICES, OPENAI_VOICES, type TtsVoice } from './api/voices.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 
-export type Locale = 'zh-CN' | 'en-US' | 'ar' | 'ku'
+export type Locale = 'en-US'
 
 export type ThemePreference = 'light' | 'dark' | 'soft' | 'system'
 
@@ -140,13 +140,7 @@ const write = (key: string, value: string | null) => {
 export const isChineseBrowser = (): boolean =>
   (typeof navigator === 'undefined' ? 'zh' : navigator.language).toLowerCase().startsWith('zh')
 
-const initialLocale = (): Locale => {
-  const saved = read(KEYS.locale)
-  if (saved === 'zh-CN' || saved === 'en-US' || saved === 'ar' || saved === 'ku') {
-    return saved as Locale
-  }
-  return isChineseBrowser() ? 'zh-CN' : 'en-US'
-}
+const initialLocale = (): Locale => 'en-US'
 
 const initialLocation = (): UserLocation | null => {
   try {

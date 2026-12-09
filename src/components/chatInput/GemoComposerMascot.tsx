@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
-import type { AgentPhase } from '../../services/agent/types.js'
+import type { AgentPhase } from '../../services/tools/types.js'
 import { MASCOT_STATUS_PHRASE, type MascotStatusId } from './mascotStatusText.js'
 import styles from './GemoComposerMascot.module.css'
 
@@ -142,7 +142,7 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
   // الصينية تبقى على مفاتيح i18n الخاصة بها، وبقية اللغات تستخدم العبارات
   // الأربع المعتمدة حرفيًا (مواصفة المنتج) من mascotStatusText.ts.
   const phraseOf = (status: MascotStatus) =>
-    locale === 'zh-CN' ? t(status.key) : MASCOT_STATUS_PHRASE[status.id]
+    locale === ('zh-CN' as string) ? t(status.key) : MASCOT_STATUS_PHRASE[status.id]
 
   const renderStatus = (status: MascotStatus) => (
     <>

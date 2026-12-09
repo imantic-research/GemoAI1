@@ -14,9 +14,8 @@ import {
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { ShineText } from '@/components/ui/ShineText.js'
 import { InteractiveProvider } from './InteractiveCards.js'
-import { ActivityTimeline } from '../agent/trace/ActivityTimeline.js'
-import { useAgentLiveStatus } from '../agent/trace/agentLiveStatus.js'
-import { AgentTracePlan } from '../agent/trace/AgentTracePlan.js'
+import { ActivityTimeline } from './timeline/ActivityTimeline.js'
+import { useAgentLiveStatus } from './timeline/agentLiveStatus.js'
 import { ConnectionAppIcon } from '../settings/connectionIcons.js'
 import { getAppDefinition, type ConnectionApp } from '../../services/integrations/appConnections.js'
 import { openPage } from '../../services/nav.js'
@@ -164,7 +163,7 @@ const StepItem = ({
 }) => {
   switch (step.type) {
     case 'plan':
-      return <AgentTracePlan step={step.block} sessionId={sessionId} isLast={false} />
+      return null
     case 'plugin_auth':
       return <PluginAuthCard app={step.block.app} tool={step.block.tool} />
     case 'image':

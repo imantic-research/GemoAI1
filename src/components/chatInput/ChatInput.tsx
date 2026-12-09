@@ -21,7 +21,7 @@ import {
   type ComposerToolId,
 } from './Mentions.js'
 import { GemoComposerMascot } from './GemoComposerMascot.js'
-import { useAgentRuntime } from '../../services/agent/runtime.js'
+import { useAgentRuntime } from '../../services/tools/runtime.js'
 import { chipColorOf, parseTextChips, type TextChipSegment } from '../../utils/textChips.js'
 import {
   addDraftFiles,
@@ -46,9 +46,8 @@ import { ensureSignedIn } from '../../services/auth/store.js'
 import { cloudChannelActive } from '../../services/providers/store.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
-import { ACCEPT, MAX_ZIP_SIZE_MB, useUploads } from '../../services/attachments.js'
+import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { THREE_D_TEMPLATES } from '../../services/chat/threeD.js'
-import { isZipName, probeZipSignature } from '../../services/agent/workspaceImport.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
@@ -215,20 +214,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         showToast(error)
       }
     }
-    const zips = files.filter((file) => isZipName(file.name))
     addAll(files)
-    for (const zip of zips) {
-      if (zip.size > MAX_ZIP_SIZE_MB * 1024 * 1024) {
-        continue
-      }
-      void probeZipSignature(zip).then((looksFine) => {
-        if (!looksFine) {
-          showToast({ key: 'zipCorrupt', params: { name: zip.name } })
-          return
-        }
-        showToast({ key: 'zipQueued', params: { name: zip.name } })
-      })
-    }
   }
   const retryFile = useCallback(
     (id: string) => {

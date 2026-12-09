@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { repairModelJson } from '../agent/jsonRepair.js'
+import { repairModelJson } from '../tools/jsonRepair.js'
 
 export type InteractiveKind =
   | 'choice'

@@ -26,11 +26,6 @@ import { SignInCard } from '../components/auth/SignInCard.js'
 import { SettingsPage } from '../components/settings/SettingsDialog.js'
 import { NotificationCenter } from '../components/notifications/NotificationCenter.js'
 import { FilePreviewModal } from '../components/files/FilePreview.js'
-import { FilesPanel } from '../components/files/FilesPanel.js'
-import { closeFilesPanel } from '../components/files/filesPanelState.js'
-import { TerminalPanel } from '../components/terminal/TerminalPanel.js'
-import { closeTerminalPanel } from '../components/terminal/terminalPanelState.js'
-import { refreshCloudWorkspaceStatus } from '../services/agent/cloudWorkspace.js'
 import { CommandPalette } from '../components/palette/CommandPalette.js'
 import { Toast } from '../components/base/Toast.js'
 import { showToast } from '../components/base/toastState.js'
@@ -103,19 +98,11 @@ export const App = () => {
 
   useEffect(closeSearchPanel, [activeId])
   useEffect(closeArtifacts, [activeId])
-  useEffect(closeFilesPanel, [activeId])
-  useEffect(closeTerminalPanel, [activeId])
   useEffect(stopReadAloud, [activeId])
   useEffect(closeMobileSider, [activeId, isMobile])
 
   useEffect(() => {
     void initChat()
-  }, [])
-
-  // Probe the cloud workspace once at startup so the agent knows whether the
-  // Archil-backed execution tools and the terminal are available.
-  useEffect(() => {
-    void refreshCloudWorkspaceStatus()
   }, [])
 
   return (
@@ -215,9 +202,7 @@ export const App = () => {
         {}
         <WebProjectPanel />
         {}
-        <FilesPanel />
         {}
-        <TerminalPanel />
       </div>
       {}
       {}

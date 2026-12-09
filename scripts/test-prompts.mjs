@@ -68,7 +68,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
   check('人设：personaPromptText 与界面语言无关（同一字符串）', personaPromptText(leader) === personaPromptText(leader) && personaPromptText(leader).includes(leader.personaPrompt) && personaPromptText(leader).includes('PERSONALITY & VOICE'))
   check('人设：起手任务仍按界面语言给出（UI 层本地化保留）', personaStarters(leader, 'zh-CN')[0].label !== personaStarters(leader, 'en')[0].label)
 
-  const subSrc = src('src/services/agent/subagent.ts')
+  const subSrc = src('src/services/tools/subagent.ts')
   check('子智能体：系统提示模板含 Imantic Research', subSrc.includes('a product developed by Imantic Research'))
   check('子智能体：10 条运行规则注入（含不可再派生）', subSrc.includes('Do not spawn additional agents') && subSrc.includes('OPERATING RULES'))
   check('子智能体：白名单仍是运行时唯一工具来源（模板注入 allowedTools）', subSrc.includes('Available tools: ${allowedTools.join'))
@@ -115,15 +115,15 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 {
   const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   const viewSrc = src('src/services/chat/view.ts')
-  const discoverySrc = src('src/services/agent/toolDiscovery.ts')
-  const trackerSrc = src('src/services/agent/fileTracker.ts')
+  const discoverySrc = src('src/services/tools/toolDiscovery.ts')
+  const trackerSrc = src('src/services/tools/fileTracker.ts')
   check('交付可见：isDelivery 块仍被排除出正文文本（不进 pendingText）', viewSrc.includes('block.isDelivery'))
   check('交付去墙：交付代码块不再拼进聊天正文（v1.0.3 用户指令：Agent 模式不贴代码墙）', !viewSrc.includes('const deliveryMarkdown = deliveries.map'))
   check('交付去墙：修改既有文件不再整段进聊天（Files 面板 / 步骤卡 Diff 承担展示）', storeSrc.includes("const op = recordFileWrite(ctx.sessionId, result.fileBlock.name"))
   check('交付去墙：一揽子剥离（stripLargeCodeBlocks）已移除，仅保留内容级去重', !storeSrc.includes('stripLargeCodeBlocks') && storeSrc.includes('stripDuplicateDeliveries'))
   check('交付去墙：FILE DELIVERY 指令指向 Files 面板与 Diff（与真实行为一致）', storeSrc.includes('appear automatically in the Files panel and delivery cards'))
   check('文件追踪：fileTracker 存在（created/modified/deleted/renamed 折叠态）', trackerSrc.includes("op: FileTrackOp") || trackerSrc.includes('recordFileWrite'))
-  check('文件追踪：智能 Diff（LCS 统一 diff：hunk 头 + 上下文）', src('src/services/agent/toolExecutors.ts').includes('lcsUnifiedDiff'))
+  check('文件追踪：智能 Diff（LCS 统一 diff：hunk 头 + 上下文）', src('src/services/tools/toolExecutors.ts').includes('lcsUnifiedDiff'))
   check('工具认知：TOOL USE 指令为自适应声明（声明集 + 使用/晋升单调增长）', storeSrc.includes('ADAPTIVE TOOLS: the tools declared in this request') && storeSrc.includes('already-used and promoted tools stay declared'))
   check('工具认知：toolDiscovery 自适应声明（chat 轻量核心 / 域核心 + used + promoted）', discoverySrc.includes('CHAT_CORE_TOOLS') && discoverySrc.includes('noteToolUsage') && discoverySrc.includes('getToolPolicy'))
   check('工具认知：插件工具保持声明（用户显式接入的集成）', discoverySrc.includes('getPluginToolSpecs()') && discoverySrc.includes('isPluginEnabled(spec.pluginGate)'))
@@ -131,7 +131,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 
 {
   const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
-  const planSrc = src('src/services/agent/plan.ts')
+  const planSrc = src('src/services/tools/plan.ts')
   const routingSrc = src('src/services/chat/engineRouting.ts')
   check('计划语义：所有计划一律待批准（approvePlan 只由用户点击触发，不再自动开跑）',
     !storeSrc.includes('approvePlan(sessionId, planBlock.id)') && storeSrc.includes("state: 'draft'"))
@@ -175,18 +175,18 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
   const allPrompts = AGENT_PERSONAS.map((p) => p.personaPrompt).join('\n')
   const forbidden = ['Claude', 'ChatGPT', 'Kimi', 'DeepSeek，由', 'OpenAI,', 'Gemini', 'Copilot']
   check('合规：人设提示词无任何竞品/厂商身份引用', !forbidden.some((word) => allPrompts.includes(word)))
-  const subSrc = src('src/services/agent/subagent.ts')
+  const subSrc = src('src/services/tools/subagent.ts')
   check('合规：子智能体提示词无任何竞品/厂商身份引用', !forbidden.some((word) => subSrc.includes(word)))
   const promptSources = [
     'src/services/chat/store/engine.ts',
     'src/services/chat/store/send.ts',
     'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts',
-    'src/services/agent/personas.ts',
-    'src/services/agent/subagent.ts',
+    'src/services/tools/personas.ts',
+    'src/services/tools/subagent.ts',
     'src/services/memory/extract.ts',
-    'src/services/agent/projectRules.ts',
-    'src/services/agent/projectContext.ts',
-    'src/services/agent/skills.ts',
+    'src/services/tools/projectRules.ts',
+    'src/services/tools/projectContext.ts',
+    'src/services/tools/skills.ts',
   ]
   check('安全：全部提示词源文件无 API 密钥（sk- 串）',
     !promptSources.some((file) => /sk-[a-zA-Z0-9]{16,}/.test(src(file))))

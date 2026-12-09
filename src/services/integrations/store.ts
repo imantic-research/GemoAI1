@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
-import { getEngineSettings } from '../agent/engineSettings.js'
+import { getEngineSettings } from '../tools/engineSettings.js'
 import { applyBuiltinSkillPrompts, BUILTIN_SKILL_SEEDS, loadBuiltinSkillPrompts } from './builtinSkillLibrary.js'
 import {
   getAppDefinition,

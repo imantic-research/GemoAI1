@@ -203,7 +203,7 @@ const handlePreviewRequest = async (url: URL): Promise<Response> => {
       `<strong>404 — file not found in this project</strong>`,
       `<div>Requested: <code>${escapeHtml(`/${rawPath}`)}</code></div>`,
       `<div>Tried: <code>${escapeHtml(tried)}</code></div>`,
-      `<div>The project entry is <code>${escapeHtml(`/${meta.entry}`)}</code>. Reference the file from the entry, or write it with the agent before reloading.</div>`,
+      `<div>The project entry is <code>${escapeHtml(`/${meta.entry}`)}</code>. Reference the file from the entry, or write it in the chat before reloading.</div>`,
     ].join(''),
     runId
   )

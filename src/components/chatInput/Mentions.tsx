@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Box, ImagePlay, ImagePlus, ListChecks, Telescope, Upload, type LucideIcon } from 'lucide-react'
+import { Box, ImagePlus, Telescope, Upload, type LucideIcon } from 'lucide-react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { anchoredFloatingStyle, useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import type { ComposerToolId } from '../../services/chat/mentionTypes.js'
@@ -31,16 +31,6 @@ export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
     sendToken: '@image',
     Icon: ImagePlus,
   },
-  gif: {
-    id: 'gif',
-    token: 'gif',
-    nameKey: 'toolNameGif',
-    descKey: 'toolDescGif',
-    color: '#D64D91',
-    iconBg: '#FCE8F2',
-    sendToken: '@gif',
-    Icon: ImagePlay,
-  },
   deepresearch: {
     id: 'deepresearch',
     token: 'deepresearch',
@@ -61,24 +51,12 @@ export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
     sendToken: '@3d',
     Icon: Box,
   },
-  plan: {
-    id: 'plan',
-    token: 'plan',
-    nameKey: 'toolNamePlan',
-    descKey: 'toolDescPlan',
-    color: '#16a34a',
-    iconBg: '#DCFCE7',
-    sendToken: '@plan',
-    Icon: ListChecks,
-  },
 }
 
 export const COMPOSER_TOOL_LIST: ComposerTool[] = [
   COMPOSER_TOOLS.image,
-  COMPOSER_TOOLS.gif,
   COMPOSER_TOOLS.deepresearch,
   COMPOSER_TOOLS['3d'],
-  COMPOSER_TOOLS.plan,
 ]
 
 export const ToolGlyph = ({ id, size = 20 }: { id: ComposerToolId; size?: number }) => {
