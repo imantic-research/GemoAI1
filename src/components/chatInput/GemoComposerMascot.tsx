@@ -19,6 +19,12 @@ const GEMO_MASCOT_ANIMATED_URL = new URL('../../assets/brand/gemo-mascot-animate
  * فوق صندوق الإرسال بخامة الصندوق نفسها، التميمة بجانب النص (لا في الزاوية
  * البعيدة) ورأسها يطل من خلف الحافة العلوية، وعرض السطر مثبّت على أوسع عبارة
  * عبر حشوة قياس مخفية فلا يقفز العرض عند تبديل الحالات.
+ *
+ * الجولة 13 (دقة المقاسات — «مقاساتها ماهي دقيق و متكمال الإمتداد… صلح بل
+ * امامه»): التاج بنصف قطر نصف الارتفاع بالضبط (لم يعد 999px ينضغط لزوايا
+ * شبه حادة)، وكتفا اللفص يكتملان بقوسين مقعّرين يذوبان في الحافة العلوية
+ * للصندوق (بناء تبويب متصفح)، والتميمة أصبحت أمام اللفص (z أعلى من خلفيته)
+ * ظاهرة كاملة لا خلفه — بجسدها فوق حافة الكبسولة ورأسها فوق التاج.
  */
 type MascotStatus = { id: MascotStatusId; key: TranslationKey; emoji: string }
 
@@ -145,6 +151,10 @@ export const GemoComposerMascot = ({ active, phase }: { active: boolean; phase?:
   return (
     <div className={clsx(styles.tab, closing ? styles.closing : styles.enter)} aria-hidden>
       <div className={styles.capsule}>
+        {/* الجولة 13 — إكمال الامتداد: كتفا اللفص يذوبان في الحافة العلوية
+            للصندوق بقوسين مقعّرين (بناء تبويب متصفح حقيقي) — لا زوايا حادة */}
+        <span className={clsx(styles.fillet, styles.filletStart)} aria-hidden />
+        <span className={clsx(styles.fillet, styles.filletEnd)} aria-hidden />
         <span className={styles.mascotWrap}>
           <img
             src={GEMO_MASCOT_ANIMATED_URL}

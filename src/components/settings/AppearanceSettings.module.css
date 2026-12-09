@@ -314,3 +314,107 @@
 :global(body.motion-off) .accentDot {
   transition: none;
 }
+
+/* ================= الجولة 13 — الهاتف (≤640px) =================
+   «في appearance settings في الهواتف مره سييئه جدا — عيد تصميم مقاساتها بي
+   دقه في الهاتف ماتلمس تبع بيسي»: نفس لغة تصميم الديسكتوب (نفس البطاقات،
+   نفس الأيقونات، نفس نظام الألوان) لكن بمقاسات هاتف حقيقية:
+   • المسافات والارتفاعات سائلة clamp() على عرض الشاشة لا أرقام ثابتة.
+   • كل عنصر تحكم قابل للمس ≥ 44px (إرشادات أهداف اللمس).
+   • متحكم الكثافة ينتقل من نهاية سطر العنوان الضيقة إلى صف كامل بعرض البطاقة.
+   • خيارات الخلفية من عمودين نصف مقصوصين إلى صفوف كاملة العرض (سوابق أفقية
+     كما في صفوف الإعدادات) بدل الانكسار 2+1 المبعثر.
+   • نقاط لون العلامة تكبر لأصابع حقيقية مع نقرات أوسع.
+   ديسكتوب (>640px) لا يمسّ إطلاقاً — كل شيء داخل هذا المقبس. */
+@media (max-width: 640px) {
+  .section {
+    gap: clamp(12px, 3.2vw, 16px);
+    padding: clamp(14px, 4vw, 20px) 0;
+  }
+
+  .sectionHead {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .sectionText {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .sectionDesc {
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  .sectionIcon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  /* الكثافة: صف كامل بعرض البطاقة — شريحتان متساويتان بارتفاع لمس مريح */
+  .inlineSeg {
+    flex: 1 0 100%;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 13px;
+  }
+
+  .inlineSeg .seg {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  /* الخلفية: صفوف كاملة العرض — السوابق أفقاً بجانب الاسم (لا أعمدة ضيقة) */
+  .bgRow {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bgOption {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 64px;
+    padding: 10px clamp(12px, 3.5vw, 16px);
+    border-radius: 14px;
+  }
+
+  .bgSwatch {
+    flex: 0 0 clamp(64px, 20vw, 88px);
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .bgOptionLabel {
+    font-size: 14px;
+  }
+
+  /* لون العلامة: دوال 40px بنقرات مريحة ومسافات متساوية */
+  .accentRow {
+    gap: clamp(16px, 5vw, 24px);
+    padding: 2px 0;
+  }
+
+  .accentDot {
+    width: 40px;
+    height: 40px;
+  }
+
+  .accentDotInner {
+    width: 26px;
+    height: 26px;
+  }
+
+  .accentDotSelected {
+    box-shadow:
+      0 0 0 2.5px var(--dsw-alias-bg-base),
+      0 0 0 5px var(--swatch-c, var(--dsw-alias-brand-primary));
+  }
+}
