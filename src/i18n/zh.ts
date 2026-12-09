@@ -1677,6 +1677,8 @@ export const zh = {
   traceDisplayFull: '完整工作',
   traceSpeechAnalyzed: '分析了请求与上下文',
   showEarlierSteps: '显示较早的 {count} 步',
+  thinkingShowMore: '展开全部',
+  thinkingShowLess: '收起详情',
   /* Round 15 — unified activity timeline header + Command/Output tabs */
   actHeaderWorking: '正在工作 · {time}',
   actHeaderWorked: '已工作 {time}',

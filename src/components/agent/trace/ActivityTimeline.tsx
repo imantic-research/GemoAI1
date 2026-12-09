@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   BookOpenIcon,
@@ -523,10 +523,27 @@ const ThinkingRow = ({
 }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
+  // الجولة 16 — «عرض المزيد / عرض أقل»: عند فتح صف التفكير يظهر المعاينة داخل
+  // سقف ثابت (340px) بتدرّج شفاف، وزر صريح يوسّع النص كاملاً ثم يعيده —
+  // لا قص صامت: كل المحتوى متاح دائماً بضغطة واحدة.
+  const [showAll, setShowAll] = useState(false)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [tall, setTall] = useState(false)
   const lastBlock = step.blocks.at(-1)
   const active = streaming && lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
   const smooth = useSmoothStream(rawContent, active)
+  useEffect(() => {
+    if (!open) {
+      setTall(false)
+      return
+    }
+    const element = bodyRef.current
+    if (!element) {
+      return
+    }
+    setTall(element.scrollHeight > THINKING_PREVIEW_MAX + 24)
+  }, [open, smooth.display])
   const generatingPhase = carryPhase && !active && streaming
   const phaseLabel = generatingPhase ? t('actGeneratingResponse') : t('messageThinking')
   const phaseKey = generatingPhase ? 'generating' : 'thinking'
@@ -567,7 +584,10 @@ const ThinkingRow = ({
       </div>
       <div className={clsx(styles.collapse, open && styles.collapseOpen)} aria-hidden={!open}>
         <div className={styles.collapseClip}>
-          <div className={styles.thinkingBody}>
+          <div
+            ref={bodyRef}
+            className={clsx(styles.thinkingBody, tall && !showAll && styles.thinkingPreview)}
+          >
             <Markdown
               className={clsx(active || smooth.catching ? 'ds-streaming-tail' : undefined)}
               content={smooth.display}
@@ -576,6 +596,22 @@ const ThinkingRow = ({
               disableLink
             />
           </div>
+          {tall ? (
+            <div className={styles.thinkingMoreRow}>
+              <button
+                type="button"
+                className={styles.thinkingMore}
+                onClick={() => setShowAll((value) => !value)}
+              >
+                {showAll ? t('thinkingShowLess') : t('thinkingShowMore')}
+                {showAll ? (
+                  <ChevronDownIcon className={styles.thinkingMoreChev} aria-hidden />
+                ) : (
+                  <ChevronRightIcon className={styles.thinkingMoreChev} aria-hidden />
+                )}
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </li>
@@ -598,13 +634,17 @@ const NarrationRow = ({
       <div className={styles.rowMain}>
         <OpIcon icon="sparkles" className={clsx(styles.opIcon, streaming && styles.opIconActive)} />
       </div>
-      <Markdown
-        className={streaming || smooth.catching ? 'ds-streaming-tail' : undefined}
-        content={smooth.display}
-        loading={streaming || smooth.catching}
-        cacheKey={`${messageId}-${step.key}`}
-        disableLink
-      />
+      {/* الجولة 16 — غلاف بمحاذاة عمود العنوان: مسافة رأسية منتظمة، عرض دنيا 0
+          حتى لا يوسّع أي جدول/كود الصف، والقصّ يبقى مستحيلاً مع الالتفاف */}
+      <div className={styles.narrationBody}>
+        <Markdown
+          className={streaming || smooth.catching ? 'ds-streaming-tail' : undefined}
+          content={smooth.display}
+          loading={streaming || smooth.catching}
+          cacheKey={`${messageId}-${step.key}`}
+          disableLink
+        />
+      </div>
     </li>
   )
 }
@@ -1096,6 +1136,9 @@ const speechCountersOf = (steps: Step[]) => {
 }
 
 /* ---------------- المكوّن الرئيسي — رأس واحد + سكة واحدة + صفوف موحّدة ---------------- */
+
+/** سقف معاينة نص التفكير عند الفتح — فوقه يظهر «عرض المزيد» (بلا قص صامت) */
+const THINKING_PREVIEW_MAX = 340
 
 /** صفوف النشاط الظاهرة بعد الانتهاء قبل الطي (الأحدث تبقى، الأقدم تحت الوسطة) */
 const DONE_VISIBLE_ROWS = 8

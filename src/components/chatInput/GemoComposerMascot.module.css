@@ -1,63 +1,75 @@
-/* الجولة 15 — بنية «لسان خلف الصندوق» بالمواصفة الحرفية (اللقطة المرجعية:
-   تبويب Plugins يجلس خلف صندوق الرسالة):
-   • بلا ظلال نهائياً: صفر box-shadow على اللسان والصندوق — الطبقتان تفصل
-     بينهما خامة الخلفية + حد الصندوق 1px فقط، ولا خط داكن أو ضباب عند
-     نقطة الالتقاء.
-   • الترتيب (خلف ← أمام): اللسان z1 ← الصندوق z2 يغطي قاع اللسان ← التميمة z3
-     فوق الكل. الأب .host نسبي، واللسان والتميمة مطلقان داخله.
-   • اللسان: 16px من كل طرف (أضيق من الصندوق بـ32px — لا يتجاوزه أبداً)،
-     الارتفاع الكلي 64px، الظاهر فوق الصندوق 40px، والمخفي تحت حافته 24px.
-     زوايا علوية 20px، بلا حد سفلي، خامة أفتح درجة من الصندوق في الداكن
-     وأغمق في الفاتح (color-mix من خامة الصندوق نفسها — يتبع كل الثيمات).
-   • النص «Gemo is typing 💬» يتوسط أفقياً داخل الـ40px الظاهرة (padding-top
-     11px)، حجم 15px — وعرض السطر مثبت عبر الحشوة المخفية بلا قفز.
-   • التميمة مثبتة على اللسان لا الصندوق: 20px من طرفه البادئ، حافتها
-     السفلية على الحافة العلوية لللسان تماماً (واقفة عليه)، 34×40px، ولا
-     تتداخل مع «Ask anything» ولا نص اللسان. ز 3 فوق الكل.
-   • الظهور: انزلاق من خلف الصندوق translateY(24px)→0 + opacity 0→1 خلال
-     250ms ease-out؛ الاختفاء عكسه. الصندوق والمحادثة لا يتحركان إطلاقاً
-     (كل شيء مطلق فوق التخطيط).
-   • RTL: كل الإزاحات منطقية (inset-inline) فتنعكس تلقائياً.
-   • الهاتف <600px: الإزاحة 12px بدل 16px. */
+/* الجولة 16 — التبويبة الكتابية في التدفق الطبيعي (إعادة بناء من الجذر):
+   • جذر .flow واحد داخل مضيف المرسل (قبل الصندوق): صف التميمة 40px ثم
+     اللسان 40px — كله عناصر عادية في التخطيط؛ ارتفاع التجمّعة 80px محجوز
+     فعلياً، فلا تغطية لسطر «Generating response» ولا لأي محتوى آخر.
+   • بلا تموضع مطلق إطلاقاً وبلا ترتيب طبقات مصطنع: الترتيب البصري ناتج عن ترتيب
+     DOM الطبيعي (اللسان فوق حافة الصندوق لأنه يسبقها ويلتصق بها).
+   • اللسان .tab: هامش 16px من كل طرف (هاتف 12px)، ارتفاع 40px، زوايا علوية
+     20px، بلا حد سفلي، خامة أفتح درجة من الصندوق في الداكن وأغمق في الفاتح
+     (color-mix من خامة الصندوق نفسها — يتبع كل الثيمات)؛ يلتصق بحافة
+     الصندوق العلوية تماماً (margin-bottom: 0) وحد الصندوق 1px هو خط
+     الالتقاء — نفس هوية «خلف الصندوق» بلا أي حِيَل تموضع.
+   • التميمة داخل صفها: واقفة على الحافة العلوية لللسان (align-items:
+     flex-end وارتفاع الصف = 40px = ارتفاعها)، 20px من طرفه البادئ، 34×40px.
+   • النص «Gemo is typing 💬» يتوسط اللسان أفقياً ورأسياً، حجم 15px، وعرض
+     السطر مثبت عبر الحشوة المخفية بلا قفز.
+   • الظهور: translateY(24px)→0 + opacity 0→1 خلال 250ms ease-out على الجذر؛
+     الاختفاء عكسه ثم يُفكَّك المكوّن. المسافة إلى المرسل مضبوطة: 0px التصاق.
+   • RTL: كل الإزاحات منطقية (margin-inline) فتنعكس تلقائياً.
+   • الهاتف <600px: الهامش 12px بدل 16px. */
 
-.tab {
-  position: absolute;
-  bottom: calc(100% - 24px); /* 24px مخفية تحت الحافة العلوية للصندوق */
-  inset-inline: 16px; /* أضيق من الصندوق 16px من كل طرف */
-  height: 64px; /* 40px ظاهرة + 24px مغطاة */
-  z-index: 1; /* خلف الصندوق (z2) */
+.flow {
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 11px; /* النص داخل الـ40px الظاهرة */
+  flex-direction: column;
+  flex-shrink: 0;
+  margin-inline: 16px;
+  margin-bottom: 0; /* التصاق دقيق بالحافة العلوية للصندوق */
   pointer-events: none;
-  box-sizing: border-box;
 }
 
-/* لوح اللسان: خامة مختلفة الدرجة عن الصندوق + حد علوي/جانبي فقط */
-.plate {
-  position: absolute;
-  inset: 0;
+/* صف التميمة: 40px في التدفق — أسفل الصف = الحافة العلوية لللسان تماماً */
+.mascotRow {
+  height: 40px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding-inline-start: 20px;
+}
+
+.mascot {
+  width: 34px;
+  height: 40px;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
+  animation: mascot-breathe 4.8s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+/* اللسان: عدة عادية في التدفق تلتصق بالصندوق — بلا ظلال نهائياً */
+.tab {
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-bottom: none; /* لا حد سفلي — الصندوق يغطي القاع */
+  border-bottom: none; /* حد الصندوق العلوية هو خط الالتقاء */
   border-radius: 20px 20px 0 0;
   background: color-mix(
     in srgb,
     var(--dsw-alias-bg-elevated) 88%,
     var(--dsw-alias-label-primary) 12%
   );
-  box-shadow: none;
-  pointer-events: none;
 }
 
 /* تناسق التركيز: حد اللسان يتبع حد الصندوق عند التركيز (نفس متغير المضيف) */
-:global([data-composer-focus]) .plate {
+:global([data-composer-focus]) .tab {
   border-color: var(--gemo-composer-focus-border, var(--dsw-alias-border-l2));
 }
 
 /* الظهور: انزلاق من خلف الصندوق — 250ms ease-out بالضبط (المدة في TSX) */
-.enter .tab,
-.enter .mascot {
+.flow.enter {
   animation: gemo-tab-in 0.25s cubic-bezier(0, 0, 0.2, 1);
 }
 
@@ -74,8 +86,7 @@
 }
 
 /* الاختفاء: عكس الظهور — ثم يُفكَّك المكوّن بعد اكتمالها */
-.closing .tab,
-.closing .mascot {
+.flow.closing {
   opacity: 0;
   transform: translateY(24px);
   transition:
@@ -83,39 +94,11 @@
     transform 0.25s cubic-bezier(0, 0, 0.2, 1);
 }
 
-/* التميمة: شقيقة اللسان داخل المضيف — z3 فوق الصندوق واللسان، موضعها
-   مشتق من موضع اللسان (20px من طرفه البادئ + واقفة على حافته العلوية) */
-.mascot {
-  position: absolute;
-  z-index: 3; /* فوق الكل */
-  bottom: calc(100% + 40px); /* حافتها السفلية = الحافة العلوية لللسان */
-  inset-inline-start: calc(16px + 20px);
-  width: 34px;
-  height: 40px;
-  display: block;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
-  animation: mascot-breathe 4.8s ease-in-out infinite;
-  transform-origin: 50% 100%;
-  pointer-events: none;
-}
-
 /* حركة صغيرة عند تغيير الحالة (انحراف خفيف — ليست نطّة) */
 .mascotNudge {
   animation:
     mascot-nudge 0.42s cubic-bezier(0.32, 0.72, 0.24, 1),
     mascot-breathe 4.8s ease-in-out infinite;
-}
-
-@keyframes mascot-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-2px);
-  }
 }
 
 @keyframes mascot-breathe {
@@ -147,13 +130,13 @@
   }
 }
 
-/* سطر الحالة: يتوسط اللسان أفقياً، روماني واحد دقيق — حجم 15px بالمواصفة.
+/* سطر الحالة: يتوسط اللسان أفقياً ورأسياً — روماني واحد دقيق، حجم 15px.
    labelWrap يأخذ عرض أوسع عبارة من الحشوة المخفية فيبقى ثابتاً عبر الحالات. */
 .labelWrap {
   position: relative;
-  z-index: 2;
   display: inline-block;
-  height: 29px; /* ضمن الـ40px الظاهرة */
+  height: 29px;
+  max-width: 100%;
 }
 
 /* حشوة قياس مخفية: الصفحات الأربع مكدسة بلا ظهور — أعرضها يحدد عرض السطر
@@ -261,14 +244,10 @@
   }
 }
 
-/* الهاتف <600px: الإزاحة 12px بدل 16px (والتميمة تتبع طرف اللسان نفسه) */
+/* الهاتف <600px: الهامش 12px بدل 16px (والتميمة تتبع طرف اللسان نفسه) */
 @media (max-width: 600px) {
-  .tab {
-    inset-inline: 12px;
-  }
-
-  .mascot {
-    inset-inline-start: calc(12px + 20px);
+  .flow {
+    margin-inline: 12px;
   }
 
   .sizer {
@@ -291,8 +270,7 @@
 
 /* احترام تقليل الحركة — الحركة تُلغى ويظل كل شيء ثابتاً ومقروءاً */
 @media (prefers-reduced-motion: reduce) {
-  .enter .tab,
-  .enter .mascot,
+  .flow.enter,
   .mascot,
   .mascotNudge,
   .emoji,
@@ -301,21 +279,18 @@
     animation: none;
   }
 
-  .closing .tab,
-  .closing .mascot {
+  .flow.closing {
     transition-duration: 0.01ms;
   }
 }
 
-:global(body.motion-off) .enter .tab,
-:global(body.motion-off) .enter .mascot,
+:global(body.motion-off) .flow.enter,
 :global(body.motion-off) .mascot,
 :global(body.motion-off) .mascotNudge,
 :global(body.motion-off) .emoji,
 :global(body.motion-off) .labelSwap,
 :global(body.motion-off) .labelPrev,
-:global(body.motion-reduced) .enter .tab,
-:global(body.motion-reduced) .enter .mascot,
+:global(body.motion-reduced) .flow.enter,
 :global(body.motion-reduced) .mascot,
 :global(body.motion-reduced) .mascotNudge,
 :global(body.motion-reduced) .emoji,
