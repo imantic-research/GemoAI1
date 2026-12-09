@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowDown, ArrowUp, ChartNoAxesColumn, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChartNoAxesColumn, Trash2 } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   clearUsage,
@@ -8,7 +8,7 @@ import {
   getUsageTotals,
   useUsage,
 } from '../../services/usage/store.js'
-import { imageQuotaView, refreshImageQuota, useImageQuota } from '../../services/chat/imageQuota.js'
+import { imageQuotaView, refreshImageQuota, useImageQuota, useImageQuotaCountdown } from '../../services/chat/imageQuota.js'
 import { useChatStore } from '../../services/chat/store/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
@@ -45,6 +45,8 @@ export const UsageIntelligence = () => {
   const sessions = useChatStore((state) => state.sessions)
   const feedback = useUsage((state) => state.feedback)
   const imageQuota = useImageQuota(imageQuotaView)
+  // v0.7.1 — العدّ التنازلي الحي حتى تجدد حصة الصور (resetsInSeconds من السيرفر)
+  const quotaCountdown = useImageQuotaCountdown()
   const [confirming, setConfirming] = useState(false)
   // P0.6 — حصة الصور من السيرفر (D1) عند فتح صفحة الاستخدام
   useEffect(() => {
@@ -156,6 +158,8 @@ export const UsageIntelligence = () => {
             {t('accountImageUsageMeter', { used: imageQuota.used, limit: imageQuota.limit })}
           </span>
         </div>
+        {/* v0.7.1 — «Renews in 4h 12m»: الوقت المتبقي لإعادة تعيين حصة الصور */}
+        <div className={styles.imageQuotaRenew}>{t('accountImageUsageRenew', { time: quotaCountdown })}</div>
       </div>
 
       <div className={styles.block}>

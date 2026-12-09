@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { Server } from 'lucide-react'
+import { Server } from '../base/lucideMood.js'
 import {
   IconCheckOutline16,
   IconCloseOutline16,

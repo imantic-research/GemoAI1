@@ -18,7 +18,7 @@ import {
   User,
   Volume2,
   X,
-} from 'lucide-react'
+} from '../base/lucideMood.js'
 import { IconDownloadOutline16, IconUploadOutline14 } from '../base/icons.js'
 import {
   BackupError,
@@ -33,6 +33,7 @@ import {
   setAutoSave,
   setAutoReadAloud,
   setBrowserNotifications,
+  setIconMood,
   setLocation,
   setSoundEnabled,
   setTtsVoice,
@@ -40,7 +41,7 @@ import {
   useSettings,
   type VoiceInputLang,
 } from '../../services/settings.js'
-import { usePageNav } from '../../services/nav.js'
+import { usePageNav, openPage } from '../../services/nav.js'
 import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
 import {
   setPermissionMode,
@@ -56,6 +57,8 @@ import { Select } from '../base/Select.js'
 import { Switch } from '../base/Switch.js'
 import { showToast } from '../base/toastState.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
+import { ChatSearch } from './ChatSearch.js'
+import { DuotoneIcon } from '../base/duotoneIcons.js'
 import { CustomInstructions } from './CustomInstructions.js'
 import { MemoryStudio } from './MemoryStudio.js'
 import { ProfileCard } from './ProfileCard.js'
@@ -171,6 +174,8 @@ const SettingsContent = () => {
             {section === 'general' ? (
               <>
                 <ThemeCards />
+                {/* v0.7.1 — مفتاح منظومة الأيقونات: Stable mood UI / Beta mood UI */}
+                <IconMoodSetting />
                 <SoundRow />
                 <AutoSaveRow />
                 <BrowserNotificationsRow />
@@ -208,6 +213,10 @@ const SettingsContent = () => {
           {section === 'usage' ? <UsageIntelligence /> : null}
           {section === 'data' ? (
             <>
+              {/* v0.7.1 — بحث حقيقي في بيانات المحادثات داخل صفحة Data
+                  (أمر المستخدم: «Help/Terms/Privacy زيلهم من الشات وغيّره لي
+                  بحث في صفحة Data») */}
+              <ChatSearch />
               <ImportHistory historyImport={historyImport} disabled={historyBusy} />
               <ExportHistory disabled={historyBusy} />
               <SettingCell
@@ -225,6 +234,21 @@ const SettingsContent = () => {
                   </Button>
                 }
               />
+              {/* v0.7.1 — روابط المساعدة/الشروط/الخصوصية انتقلت إلى أسفل صفحة
+                  Data بعد إخراجها من الشاشة (تبقى أيضاً في قائمة الحساب) */}
+              <div className={styles.dataLegalRow}>
+                <button type="button" className={styles.dataLegalLink} onClick={() => openPage('help')}>
+                  {t('welcomeFooterHelp')}
+                </button>
+                <span className={styles.dataLegalDot} aria-hidden>·</span>
+                <button type="button" className={styles.dataLegalLink} onClick={() => openPage('terms')}>
+                  {t('welcomeFooterTerms')}
+                </button>
+                <span className={styles.dataLegalDot} aria-hidden>·</span>
+                <button type="button" className={styles.dataLegalLink} onClick={() => openPage('privacy')}>
+                  {t('welcomeFooterPrivacy')}
+                </button>
+              </div>
             </>
           ) : null}
           </div>
@@ -469,6 +493,65 @@ const ApprovalPolicySetting = () => {
               </button>
             )
           })}
+        </div>
+      }
+    />
+  )
+}
+
+/** v0.7.1 — مفتاح «Icon mood UI» (أمر المستخدم): زر في General يبدّل منظومة
+ *  الأيقونات كاملة — Stable mood UI (الأيقونات الحالية) أو Beta mood UI
+ *  (Streamline Freehand Duotone) في الشات وأزرار الإدخال وكل الصفحات. */
+const StablePreviewIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={20}
+    height={20}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={1.8}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    {...props}
+  >
+    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+    <path d="M19 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
+  </svg>
+)
+
+const IconMoodSetting = () => {
+  const t = useTranslate()
+  const iconMood = useSettings((state) => state.iconMood)
+  const current = iconMood === 'beta'
+  return (
+    <SettingCell
+      label={t('iconMoodTitle')}
+      description={current ? t('iconMoodBetaDesc') : t('iconMoodStableDesc')}
+      status={null}
+      className={styles.modeCell}
+      action={
+        <div className={styles.modeSeg} role="radiogroup" aria-label={t('iconMoodTitle')}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!current}
+            className={clsx(styles.modeSegItem, !current && styles.modeSegItemActive)}
+            onClick={() => setIconMood('stable')}
+          >
+            <StablePreviewIcon aria-hidden />
+            {t('iconMoodStable')}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={current}
+            className={clsx(styles.modeSegItem, current && styles.modeSegItemActive)}
+            onClick={() => setIconMood('beta')}
+          >
+            <DuotoneIcon name="sparkles" size={20} aria-hidden />
+            {t('iconMoodBeta')}
+          </button>
         </div>
       }
     />

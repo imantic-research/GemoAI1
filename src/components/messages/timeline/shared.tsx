@@ -5,7 +5,7 @@ import type {
 } from '../../../services/tools/types.js'
 import { REASON_PRESENTATION } from '../../../services/tools/types.js'
 import { useSettings } from '../../../services/settings.js'
-import { CircleCheckIcon, CircleIcon, CircleXIcon } from 'lucide-react'
+import { CircleCheckIcon, CircleIcon, CircleXIcon } from '../../base/lucideMood.js'
 
 import { Diamond } from '@/components/ui/diamond.js'
 

@@ -988,7 +988,8 @@ const handleImageGeneration = async (request: Request, env: Env): Promise<Respon
     created: Math.floor(Date.now() / 1000),
     model: publicModel,
     data: [{ b64_json: b64, revised_prompt: null }],
-    ...(imageQuota ? { quota: { images: imageQuota } } : {}),
+    // v0.7.1 — resetsInSeconds لتحديث العدّ التنازلي عند العميل بعد كل توليد
+    ...(imageQuota ? { quota: { images: imageQuota, resetsInSeconds: secondsUntilUtcMidnight() } } : {}),
   });
 };
 

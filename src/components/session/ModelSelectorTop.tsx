@@ -6,7 +6,7 @@ import {
   ChevronDownIcon,
   BrainIcon,
   ZapIcon,
-} from 'lucide-react'
+} from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   useProviders,

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ArrowLeft, FileText, ShieldCheck, LifeBuoy, Scale, Lock } from 'lucide-react'
+import { ArrowLeft, FileText, ShieldCheck, LifeBuoy, Scale, Lock } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { openPage } from '../../services/nav.js'

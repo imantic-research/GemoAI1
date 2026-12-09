@@ -3,12 +3,11 @@ import { useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setDraftText } from '../../services/chat/drafts.js'
-import { Globe, Presentation, Telescope, Clapperboard, ImagePlus } from 'lucide-react'
+import { Globe, Presentation, Telescope, Clapperboard, ImagePlus } from '../base/lucideMood.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import { useAuth } from '../../services/auth/store.js'
-import { openPage } from '../../services/nav.js'
 import type { TranslationKey } from '../../i18n/index.js'
 import styles from './Welcome.module.css'
 
@@ -150,23 +149,11 @@ export const Welcome = () => {
         </div>
         <div className={clsx(styles.composer, styles.enterComposer)}>
           <ChatInput sessionId={null} />
-          {isMobile ? <div className={styles.caveat}>{t('contentCaveat')}</div> : null}
         </div>
 
-        {/* v0.7.0 (P0.7) — روابط المساعدة/الشروط/الخصوصية من شاشة الترحيب */}
-        <div className={styles.footer}>
-          <button type="button" className={styles.footerLink} onClick={() => openPage('help')}>
-            {t('welcomeFooterHelp')}
-          </button>
-          <span className={styles.footerDot} aria-hidden>·</span>
-          <button type="button" className={styles.footerLink} onClick={() => openPage('terms')}>
-            {t('welcomeFooterTerms')}
-          </button>
-          <span className={styles.footerDot} aria-hidden>·</span>
-          <button type="button" className={styles.footerLink} onClick={() => openPage('privacy')}>
-            {t('welcomeFooterPrivacy')}
-          </button>
-        </div>
+        {/* v0.7.1 (user: «Help/Terms/Privacy — زيلهم من تبع الشات») — روابط
+            المساعدة/الشروط/الخصوصية خرجت من شاشة الشات كلياً؛ تبقى في قائمة
+            الحساب (Help) وصفحة Data في الإعدادات، ومحلّها هنا صار نظيفاً. */}
       </div>
     </div>
   )

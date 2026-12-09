@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { PlusIcon, X } from 'lucide-react'
+import { PlusIcon, X } from '../base/lucideMood.js'
 import {
   IconStopFill16,
 } from '../base/icons.js'

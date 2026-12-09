@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import clsx from 'clsx'
-import { ArrowUpIcon, X } from 'lucide-react'
+import { ArrowUpIcon, X } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import type { VoiceInputStatus } from './useVoiceInput.js'
 import styles from './VoiceRecorder.module.css'

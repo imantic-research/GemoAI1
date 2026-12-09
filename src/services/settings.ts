@@ -10,6 +10,8 @@ export type MotionSpeed = 'on' | 'off'
 
 export type Density = 'comfortable' | 'compact'
 export type BackgroundStyle = 'solid' | 'gradient' | 'glow'
+/** v0.7.1 — Icon mood UI: «stable» الأيقونات الحالية، «beta» أيقونات Freehand Duotone */
+export type IconMood = 'stable' | 'beta'
 export type AccentColor = 'blue' | 'purple' | 'green' | 'red'
 
 /** الجولة 10 — لغة الإدخال الصوتي (أمر «ضيف ميزه تبع voice input يكون عربي او
@@ -74,6 +76,8 @@ type Settings = {
   browserNotifications: boolean
   density: Density
   backgroundStyle: BackgroundStyle
+  /** v0.7.1 — Icon mood UI: stable (الأيقونات الحالية) أو beta (Freehand Duotone) */
+  iconMood: IconMood
   accent: AccentColor
   soundEnabled: boolean
   soundVolume: number
@@ -109,6 +113,7 @@ const KEYS = {
   browserNotifications: 'chat-demo:browser-notifications',
   density: 'chat-demo:density',
   backgroundStyle: 'chat-demo:background-style',
+  iconMood: 'chat-demo:icon-mood',
   accent: 'chat-demo:accent-color',
   soundEnabled: 'chat-demo:sound-enabled',
   soundVolume: 'chat-demo:sound-volume',
@@ -256,6 +261,9 @@ export const useSettings = create<Settings>(() => ({
   )
     ? (read(KEYS.backgroundStyle) as 'solid' | 'gradient' | 'glow')
     : 'solid',
+  iconMood: (['stable', 'beta'] as const).includes(read(KEYS.iconMood) as 'stable')
+    ? (read(KEYS.iconMood) as IconMood)
+    : 'stable',
   accent: (['blue', 'purple', 'green', 'red'] as const).includes(read(KEYS.accent) as 'blue')
     ? (read(KEYS.accent) as 'blue' | 'purple' | 'green' | 'red')
     : 'blue',
@@ -402,6 +410,12 @@ export const setDensity = (density: Density) => {
 export const setBackgroundStyle = (backgroundStyle: BackgroundStyle) => {
   write(KEYS.backgroundStyle, backgroundStyle)
   useSettings.setState({ backgroundStyle })
+}
+
+/** v0.7.1 — مفتاح «Icon mood UI» في General: stable (الحالي) / beta (Freehand Duotone) */
+export const setIconMood = (iconMood: IconMood) => {
+  write(KEYS.iconMood, iconMood)
+  useSettings.setState({ iconMood })
 }
 
 export const setAccent = (accent: AccentColor) => {

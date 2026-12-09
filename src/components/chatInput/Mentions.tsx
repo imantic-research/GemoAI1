@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Box, ImagePlus, Telescope, Upload, type LucideIcon } from 'lucide-react'
+import { Box, ImagePlus, Telescope, Upload, type LucideIcon } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { anchoredFloatingStyle, useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import type { ComposerToolId } from '../../services/chat/mentionTypes.js'

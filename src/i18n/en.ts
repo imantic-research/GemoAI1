@@ -1107,13 +1107,14 @@ export const en = {
   previewStalledBody: 'The preview did not finish loading. Open it in a new tab to check it.',
   skillsTabAll: 'All',
   skillsTabCreated: 'Created',
-  skillsTabPersonal: 'Personal',
   skillsTabShared: 'Shared with me',
   skillsTabBuiltin: 'Built-in',
   skillsEmptyTab: 'Nothing in this section yet',
-  skillsCenterTitle: 'Skills Center',
+  skillsCenterTitle: 'Skills',
   skillsCenterSubtitle: 'Extend Gemo with focused skill packs — enable one and it guides every reply',
   skillsTabSkills: 'Skills',
+  skillsBackToChat: 'Back to chat',
+  skillsTabPersonal: 'Personal',
   skillsTabConnections: 'Connections',
   skillsTabServers: 'Automation',
   skillsSearchPlaceholder: 'Search skills…',
@@ -1755,4 +1756,23 @@ export const en = {
   claimFlagActions: 'The reply claims actions (e.g. "{detail}") that were not executed this turn — treat them as unverified and ask Gemo to actually run or verify them.',
   claimFlagFiles: 'A file is claimed to be delivered but its content is not actually in the reply — ask for the full file.',
   claimFlagLinks: 'Links presented as search results ({detail}) were not produced by a live search this turn — verify them before relying on them.',
+
+  // ---------- v0.7.1 — البحث في المحادثات (صفحة Data) ----------
+  chatSearchTitle: 'Search chats',
+  chatSearchDescription: 'Find any conversation by title or message content — right from your data page.',
+  chatSearchPlaceholder: 'Search your chats…',
+  chatSearchClear: 'Clear search',
+  chatSearchMeta: '{count} results',
+  chatSearching: 'Searching your chats…',
+  chatSearchEmpty: 'No chats match this search.',
+
+  // ---------- v0.7.1 — العدّ التنازلي لتجدد حصة الصور ----------
+  accountImageUsageRenew: 'Renews in {time}',
+
+  // ---------- v0.7.1 — مفتاح منظومة الأيقونات (Icon mood UI) ----------
+  iconMoodTitle: 'Icon style',
+  iconMoodStable: 'Stable mood UI',
+  iconMoodBeta: 'Beta mood UI',
+  iconMoodStableDesc: 'The classic Gemo icon set — clean lines across chat, inputs and pages.',
+  iconMoodBetaDesc: 'Streamline Freehand Duotone — hand-drawn two-tone icons across chat, inputs and pages.',
 }

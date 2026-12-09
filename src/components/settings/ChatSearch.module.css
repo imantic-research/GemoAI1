@@ -1,0 +1,181 @@
+/* v0.7.1 — خلية «البحث في المحادثات» (صفحة Data في الإعدادات):
+ * نفس لغة خلايا الإعدادات (خلية بحد سفلي + أيقونة + عنوان/وصف) ثم حقل بحث
+ * نظيف وقائمة نتائج مضغوطة مع تمييز الكلمة المطابقة. */
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 0 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-top: 2px;
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.text {
+  min-width: 0;
+}
+
+.label {
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.description {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1, var(--dsw-alias-bg-base));
+  transition: border-color 0.2s var(--ds-ease-in-out);
+}
+
+.search:focus-within {
+  border-color: var(--gemo-composer-focus-border, var(--dsw-alias-border-l3));
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.clear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.clear:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resultMeta {
+  padding: 0 2px 6px;
+  font-size: 11.5px;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-quaternary, var(--dsw-alias-label-tertiary));
+}
+
+.hit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.hitInteractive:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.hitInteractive:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.hitTitle {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hitSnippet {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
+  word-break: break-word;
+}
+
+.hitMark {
+  padding: 0 1px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+
+.hitDate {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-quaternary, var(--dsw-alias-label-tertiary));
+}
+
+.empty {
+  padding: 14px 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}

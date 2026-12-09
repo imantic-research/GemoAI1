@@ -15,7 +15,7 @@ import {
   CodeBlockTitle,
 } from '@/components/ui/code-block.js'
 import { Button } from '@/components/ui/button.js'
-import { PlayIcon } from 'lucide-react'
+import { PlayIcon } from '../base/lucideMood.js'
 import { MermaidDiagram } from './MermaidDiagram.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { openArtifact, openLiveArtifact, settleLiveArtifact, type ArtifactKind } from '../artifacts/artifactsPanelState.js'

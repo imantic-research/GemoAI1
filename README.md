@@ -6,7 +6,7 @@ one authenticated `/v1` API. Every page has a real URL (`/chat/:id`,
 `/settings/providers`, `/skills/…`), so Back/Forward, refresh and sharing
 links all behave like a normal website.
 
-**Current version: 0.7.0** — verified by `npm run verify:release`.
+**Current version: 0.7.1** — verified by `npm run verify:release`.
 
 ## Requirements
 
@@ -31,7 +31,7 @@ npm run type         # tsc, strict
 npm run lint         # oxlint
 npm run test:unit    # node:test, no network
 npm run build        # production bundle in dist/
-npm run verify:release  # version 0.7.0 consistency across the app
+npm run verify:release  # version 0.7.1 consistency across the app
 ```
 
 `npm run ci` runs the first four in order — the same gates

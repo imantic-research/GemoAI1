@@ -28,16 +28,23 @@ const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const { skillLibrary } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
 const { BUILTIN_SKILL_SEEDS, LEGACY_CLAUDE_SKILL_IDS } = skillLibrary
 
-test('مكتبة Gemo فقط: 7 مهارات مدمجة بأجسامها مباشرة', () => {
-  assert.equal(BUILTIN_SKILL_SEEDS.length, 7)
+test('مكتبة Gemo + المهارات المشهورة: 16 مهارة مدمجة بأجسامها مباشرة (v0.7.1)', () => {
+  // v0.7.1 — 7 مهارات Gemo + 9 مهارات مشهورة تستعملها كل التطبيقات
+  // (Deep Research، Challenge my thinking، Doc co-authoring، Document review،
+  //  Internal comms، Meeting prep، Refine my writing، Web developer،
+  //  Create a presentation) — كلها شات خالص.
+  assert.equal(BUILTIN_SKILL_SEEDS.length, 16)
   const ids = BUILTIN_SKILL_SEEDS.map((s) => s.id)
-  assert.equal(new Set(ids).size, 7, 'duplicate ids')
+  assert.equal(new Set(ids).size, 16, 'duplicate ids')
   for (const seed of BUILTIN_SKILL_SEEDS) {
     assert.equal(typeof seed.prompt, 'string', `seed ${seed.id} carries its prompt body`)
     assert.ok(seed.prompt.length > 200, `seed ${seed.id} prompt is suspiciously short`)
     assert.ok(seed.prompt.length <= 4000, `seed ${seed.id} prompt too heavy for the bundle`)
     assert.equal(['dev', 'writing', 'analysis', 'learning', 'custom'].includes(seed.category), true)
     assert.equal(seed.builtIn, true)
+    // v0.7.1 — كل مهارة مدمجة تحمل وصفاً من سطراً (يعرض في الصف ويقرأه النموذج)
+    assert.equal(typeof seed.description, 'string', `seed ${seed.id} missing one-line description`)
+    assert.ok(seed.description.length > 20, `seed ${seed.id} description too thin`)
   }
 })
 

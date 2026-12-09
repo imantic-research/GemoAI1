@@ -1320,14 +1320,15 @@
 }
 
 /* ==========================================================================
-   v1.56.0 — Skills page (reference image 2): centred title + round search,
-   tab chips, then a flat list of rows (icon · name · one-line description ·
-   switch on the far edge). No cards, no duplicated summaries.
+   v0.7.1 — Skills page (reference image, 100%): سهم رجوع يسار + عنوان «Skills»
+   في المنتصف + بحث دائري يمين، ثم رقاقات تبويب، ثم قائمة صفوف مسطحة
+   (قارورة · اسم · وصف سطرين · مفتاح أخضر في الطرف) — بلا فواصل بين الصفوف
+   مثل المرجع تماماً: التباعد والhover هما الفاصل.
    ========================================================================== */
 
 .skillsPage {
-  max-width: 920px;
-  padding: 28px 26px 60px;
+  max-width: 760px;
+  padding: 28px 24px 60px;
 }
 
 .topBar {
@@ -1335,13 +1336,31 @@
   grid-template-columns: 36px 1fr 36px;
   align-items: center;
   gap: 12px;
-  margin-bottom: 26px;
+  margin-bottom: 22px;
 }
 
-.topBarSpacer {
-  display: block;
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out), color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.backButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.backButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
 }
 
 .titleCentered {
@@ -1370,14 +1389,14 @@
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: var(--dsw-alias-interactive-bg-hover);
+  background: none;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out), color var(--ds-transition-duration) var(--ds-ease-in-out);
 }
 
 .searchCircle:hover {
-  background: var(--dsw-alias-interactive-bg-pressed, var(--dsw-alias-interactive-bg-hover));
+  background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
 
@@ -1385,7 +1404,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 18px;
+  margin-bottom: 10px;
   flex-wrap: wrap;
 }
 
@@ -1420,15 +1439,14 @@
 .list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--dsw-alias-border-l2);
 }
 
+/* v0.7.1 (المرجع): بلا خطوط فاصلة بين الصفوف — صف واحد هادئ لكل مهارة */
 .row {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 14px 4px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  padding: 13px 4px;
 }
 
 .rowIcon {
@@ -1438,7 +1456,7 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 11px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
 }
@@ -1458,13 +1476,16 @@
   color: var(--dsw-alias-label-primary);
 }
 
+/* v0.7.1 (المرجع): الوصف سطرين بمقبض — شرط التفعيل والغرض كاملين */
 .rowDesc {
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   font-size: 13px;
   line-height: 18px;
   color: var(--dsw-alias-label-tertiary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  word-break: break-word;
 }
 
 .rowActions {
@@ -1472,15 +1493,6 @@
   flex: none;
   align-items: center;
   gap: 8px;
-}
-
-@media (max-width: 640px) {
-  .rowDesc {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    white-space: normal;
-  }
 }
 
 /* ---------- v0.6.1 design pass（«صلح مشكله ضغط عليهم» 根修）：整行可按 ----------

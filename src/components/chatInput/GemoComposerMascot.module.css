@@ -1,104 +1,50 @@
-/* الجولة 16 — التبويبة الكتابية في التدفق الطبيعي (إعادة بناء من الجذر):
-   • جذر .flow واحد داخل مضيف المرسل (قبل الصندوق): صف التميمة 40px ثم
-     اللسان 40px — كله عناصر عادية في التخطيط؛ ارتفاع التجمّعة 80px محجوز
-     فعلياً، فلا تغطية لسطر «Generating response» ولا لأي محتوى آخر.
-   • بلا تموضع مطلق إطلاقاً وبلا ترتيب طبقات مصطنع: الترتيب البصري ناتج عن ترتيب
-     DOM الطبيعي (اللسان فوق حافة الصندوق لأنه يسبقها ويلتصق بها).
-   • اللسان .tab: هامش 16px من كل طرف (هاتف 12px)، ارتفاع 40px، زوايا علوية
-     20px، بلا حد سفلي، خامة أفتح درجة من الصندوق في الداكن وأغمق في الفاتح
-     (color-mix من خامة الصندوق نفسها — يتبع كل الثيمات)؛ يلتصق بحافة
-     الصندوق العلوية تماماً (margin-bottom: 0) وحد الصندوق 1px هو خط
-     الالتقاء — نفس هوية «خلف الصندوق» بلا أي حِيَل تموضع.
-   • التميمة داخل صفها: واقفة على الحافة العلوية لللسان (align-items:
-     flex-end وارتفاع الصف = 40px = ارتفاعها)، 20px من طرفه البادئ، 34×40px.
-   • النص «Gemo is typing 💬» يتوسط اللسان أفقياً ورأسياً، حجم 15px، وعرض
-     السطر مثبت عبر الحشوة المخفية بلا قفز.
-   • الظهور: translateY(24px)→0 + opacity 0→1 خلال 250ms ease-out على الجذر؛
-     الاختفاء عكسه ثم يُفكَّك المكوّن. المسافة إلى المرسل مضبوطة: 0px التصاق.
-   • RTL: كل الإزاحات منطقية (margin-inline) فتنعكس تلقائياً.
-   • الهاتف <600px: الهامش 12px بدل 16px. */
+/* v0.7.1 — كبسولة حالة «Gemo is typing» من الجذر (مواصفة المستخدم):
+ * تظهر دائماً، خلف الصندوق، مضغوطة من الأعلى، وبطراز مرجعي أنيق.
+ *
+ * • .layer: صف واحد في التدفق الطبيعي داخل مضيف المرسل قبل الصندوق —
+ *   ارتفاع 30px فقط ثم هامش سفلي سالب (-12px) فينزلق أسفلها خلف حافة
+ *   الصندوق العلوية: الصندوق (z-index: 2، خلفية مرتفعة غير شفافة) يرسم
+ *   فوقها حيث يتقاطعان، فتُقرأ الكبسولة «خلف الصندوق» بلا أي تموضع مطلق.
+ *   الجزء المرئي فوق الحافة ≈ 18px فقط (كان 80px).
+ * • z-index: 1 على الطبقة (الصندوق z2) — نفس لغة الطبقات الموجودة.
+ * • الكبسولة: 26px، حبة ممدودة كاملة الاستدارة، خامة bg-elevated مُعتمة،
+ *   حد 1px هادئ؛ أيقونة فقاعة زرقاء (لون العلامة) بنقاط بيضاء تتراقص
+ *   أثناء البث وتسكن خافتة في الراحة.
+ * • التميمة: 30px خلف الحافة البادئة للصندوق — تطلّ برأسها مثل المرجع.
+ * • لا ظلال ولا توهجات: نفس لغة Flat المعتمة في بقية المرسل. */
 
-.flow {
+.layer {
+  position: relative;
+  z-index: 1;
   display: flex;
-  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
   flex-shrink: 0;
-  margin-inline: 16px;
-  margin-bottom: 0; /* التصاق دقيق بالحافة العلوية للصندوق */
+  height: 30px;
+  margin-inline: 18px;
+  margin-bottom: -6px; /* تنزلق خلف حافة الصندوق — الصندوق (z2) يرسم فوقها */
   pointer-events: none;
 }
 
-/* صف التميمة: 40px في التدفق — أسفل الصف = الحافة العلوية لللسان تماماً */
-.mascotRow {
-  height: 40px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  padding-inline-start: 20px;
-}
-
+/* التميمة الصغيرة خلف حافة الصندوق البادئة — تطلّ برأسها فقط */
 .mascot {
-  width: 34px;
-  height: 40px;
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: 6px;
+  width: 26px;
+  height: 30px;
   display: block;
   object-fit: contain;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.18));
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16));
   animation: mascot-breathe 4.8s ease-in-out infinite;
   transform-origin: 50% 100%;
 }
 
-/* اللسان: عدة عادية في التدفق تلتصق بالصندوق — بلا ظلال نهائياً */
-.tab {
-  height: 40px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  box-sizing: border-box;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-bottom: none; /* حد الصندوق العلوية هو خط الالتقاء */
-  border-radius: 20px 20px 0 0;
-  background: color-mix(
-    in srgb,
-    var(--dsw-alias-bg-elevated) 88%,
-    var(--dsw-alias-label-primary) 12%
-  );
-}
-
-/* تناسق التركيز: حد اللسان يتبع حد الصندوق عند التركيز (نفس متغير المضيف) */
-:global([data-composer-focus]) .tab {
-  border-color: var(--gemo-composer-focus-border, var(--dsw-alias-border-l2));
-}
-
-/* الظهور: انزلاق من خلف الصندوق — 250ms ease-out بالضبط (المدة في TSX) */
-.flow.enter {
-  animation: gemo-tab-in 0.25s cubic-bezier(0, 0, 0.2, 1);
-}
-
-@keyframes gemo-tab-in {
-  from {
-    opacity: 0;
-    transform: translateY(24px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* الاختفاء: عكس الظهور — ثم يُفكَّك المكوّن بعد اكتمالها */
-.flow.closing {
-  opacity: 0;
-  transform: translateY(24px);
-  transition:
-    opacity 0.25s cubic-bezier(0, 0, 0.2, 1),
-    transform 0.25s cubic-bezier(0, 0, 0.2, 1);
-}
-
-/* حركة صغيرة عند تغيير الحالة (انحراف خفيف — ليست نطّة) */
-.mascotNudge {
+/* أثناء البث: تنبض بهدوء أكثر حياة */
+.mascotBusy {
   animation:
     mascot-nudge 0.42s cubic-bezier(0.32, 0.72, 0.24, 1),
-    mascot-breathe 4.8s ease-in-out infinite;
+    mascot-breathe 3.6s ease-in-out infinite;
 }
 
 @keyframes mascot-breathe {
@@ -130,38 +76,82 @@
   }
 }
 
-/* سطر الحالة: يتوسط اللسان أفقياً ورأسياً — روماني واحد دقيق، حجم 15px.
-   labelWrap يأخذ عرض أوسع عبارة من الحشوة المخفية فيبقى ثابتاً عبر الحالات. */
+/* الكبسولة: مضغوطة (28px) ومركّزة في المنتصف — ارتفاع النص (17px) يبقى
+   مرئياً بالكامل والجزء السفلي المخفي (6px) هو فقط ما ينزلق خلف الصندوق */
+.capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-sizing: border-box;
+  height: 28px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-elevated);
+  transition: border-color 0.2s var(--ds-ease-in-out);
+}
+
+/* تناسق التركيز: حد الكبسولة يتبع حد الصندوق عند التركيز */
+:global([data-composer-focus]) .capsule {
+  border-color: var(--gemo-composer-focus-border, var(--dsw-alias-border-l2));
+}
+
+/* فقاعة المحادثة: زرقاء (لون العلامة) أثناء البث، خافتة في الراحة */
+.bubble {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--dsw-alias-brand-primary, #3964fe);
+  opacity: 0.55;
+  transition: opacity 0.24s var(--ds-ease-in-out);
+}
+
+.capsuleBusy .bubble {
+  opacity: 1;
+}
+
+/* النقاط الثلاث: تتحرك فقط أثناء البث (موجة تراقص لطيفة) */
+.dot {
+  opacity: 0.9;
+  transform-origin: center;
+}
+
+.capsuleBusy .dot {
+  animation: gemo-dot-wave 1.2s ease-in-out infinite;
+}
+
+.capsuleBusy .dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.capsuleBusy .dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes gemo-dot-wave {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+
+  50% {
+    transform: translateY(-1.4px);
+    opacity: 1;
+  }
+}
+
+/* سطر الحالة داخل الكبسولة */
 .labelWrap {
   position: relative;
   display: inline-block;
-  height: 29px;
+  height: 17px;
+  min-width: 3.2em; /* يثبت أرضية العرض في وضع الراحة («Gemo») فلا تنكمش */
   max-width: 100%;
-}
-
-/* حشوة قياس مخفية: الصفحات الأربع مكدسة بلا ظهور — أعرضها يحدد عرض السطر
-   بقياس الخط الفعلي داخل المتصفح نفسه (لا أرقام معتاة تكسر على خطوط مختلفة) */
-.sizer {
-  display: block;
-  height: 0;
-  visibility: hidden;
-  pointer-events: none;
-  font-family:
-    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
-    'Noto Serif', serif;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0.005em;
-  -webkit-font-smoothing: antialiased;
-}
-
-.sizerRow {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 0;
-  white-space: nowrap;
 }
 
 .label {
@@ -170,23 +160,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 5px;
   color: var(--dsw-alias-label-secondary);
-  font-family:
-    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
-    'Noto Serif', serif;
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1;
-  letter-spacing: 0.005em;
+  font-family: 'Geist', var(--dsw-font-family);
+  font-size: 12.5px;
+  line-height: 17px;
   white-space: nowrap;
-  font-variant-ligatures: none;
-  font-feature-settings: 'kern';
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-/* crossfade: الجديد يظهر في مكانه، والقديم يذوب فوق نفس الموضع (بلا قفزة أبعاد) */
 .labelSwap {
   animation: mascot-label-in 0.19s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
@@ -217,83 +199,58 @@
 
 .name {
   font-weight: 600;
-  font-size: 15px;
-  letter-spacing: 0.005em;
+  font-size: 12.5px;
+  letter-spacing: 0.002em;
 }
 
 .rest {
   font-weight: 400;
-  opacity: 0.94;
+  opacity: 0.92;
 }
 
-/* الإيموجي — نبضة طفو ناعمة بطيئة تُشعر أن Gemo حيّ ويعمل */
-.emoji {
-  font-size: 16px;
-  line-height: 1;
-  animation: mascot-emoji 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-@keyframes mascot-emoji {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-
-  50% {
-    transform: translateY(-2px) scale(1.12);
-  }
-}
-
-/* الهاتف <600px: الهامش 12px بدل 16px (والتميمة تتبع طرف اللسان نفسه) */
+/* الهاتف <600px: هوامش أضيق وحجم أصغر درجة */
 @media (max-width: 600px) {
-  .flow {
+  .layer {
     margin-inline: 12px;
+    margin-bottom: -5px;
   }
 
-  .sizer {
-    font-size: 14px;
-  }
-
-  .label {
-    font-size: 14px;
+  .capsule {
+    height: 26px;
+    padding: 0 10px;
     gap: 6px;
   }
 
+  .label,
   .name {
-    font-size: 14px;
+    font-size: 12px;
   }
 
-  .emoji {
-    font-size: 15px;
+  .mascot {
+    width: 24px;
+    height: 28px;
   }
 }
 
-/* احترام تقليل الحركة — الحركة تُلغى ويظل كل شيء ثابتاً ومقروءاً */
+/* احترام تقليل الحركة — كل الحركة تسكن ويبقى كل شيء ثابتاً ومقروءاً */
 @media (prefers-reduced-motion: reduce) {
-  .flow.enter,
   .mascot,
-  .mascotNudge,
-  .emoji,
+  .mascotBusy,
+  .dot,
   .labelSwap,
   .labelPrev {
     animation: none;
   }
-
-  .flow.closing {
-    transition-duration: 0.01ms;
-  }
 }
 
-:global(body.motion-off) .flow.enter,
 :global(body.motion-off) .mascot,
-:global(body.motion-off) .mascotNudge,
-:global(body.motion-off) .emoji,
+:global(body.motion-off) .mascotBusy,
+:global(body.motion-off) .dot,
 :global(body.motion-off) .labelSwap,
 :global(body.motion-off) .labelPrev,
-:global(body.motion-reduced) .flow.enter,
 :global(body.motion-reduced) .mascot,
-:global(body.motion-reduced) .mascotNudge,
-:global(body.motion-reduced) .emoji,
+:global(body.motion-reduced) .mascotBusy,
+:global(body.motion-reduced) .dot,
 :global(body.motion-reduced) .labelSwap,
 :global(body.motion-reduced) .labelPrev {
   animation: none;
