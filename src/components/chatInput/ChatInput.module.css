@@ -33,6 +33,12 @@
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
   box-shadow: none;
+  /* الجولة 15 — مواصفة اللسان خلف الصندوق: الصندوق في الطبقة z2 فوق اللسان
+     (z1) وتحتها التميمة (z3)، نسبي حتى يحمل ترتيب الطبقات، وارتفاعه نحو
+     130px ثابتاً (منطقة الإدخال تمتص الفارق فوق صف الأزرار) */
+  position: relative;
+  z-index: 2;
+  min-height: 130px;
   transition:
     border-color 0.2s var(--ds-ease-out),
     box-shadow 0.2s var(--ds-ease-out);
@@ -326,6 +332,8 @@
 .textareaWrapper {
   position: relative;
   width: 100%;
+  /* الجولة 15 — تمتص فرق ارتفاع الصندوق الثابت (~130px) فوق صف الأزرار */
+  flex: 1 1 auto;
 }
 
 .textarea,

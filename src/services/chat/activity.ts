@@ -82,6 +82,7 @@ export type ActivityIcon =
   | 'search-x'
   | 'globe'
   | 'book'
+  | 'monitor'
   | 'file-code'
   | 'file-image'
   | 'file-text'
@@ -229,7 +230,7 @@ export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | '
     case 'gif_generate':
       return { operation: 'image.generate', icon: 'image', label: { kind: 'key', key: settledDone ? 'actCreatedAnimation' : 'actCreatingAnimation' } }
     case 'preview_run':
-      return { operation: 'browser.preview', icon: 'globe', label: { kind: 'key', key: settledDone ? 'actOpenedPreview' : 'actOpeningPreview' } }
+      return { operation: 'browser.preview', icon: 'monitor', label: { kind: 'key', key: settledDone ? 'actOpenedPreview' : 'actOpeningPreview' } }
     case 'delegate_task':
     case 'agent_delegate': {
       const role = asText(input.role, 24)
@@ -276,6 +277,12 @@ export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | '
         label: { kind: 'text', text: tool.replace(/_/g, ' ') },
       }
   }
+}
+
+/** صياغة مدة بالمللي ثانية مباشرة: «42s» / «3m 12s» — لرأس الجدول الحي */
+export const formatDurationMs = (durationMs: number): string => {
+  const seconds = Math.max(0, Math.round(durationMs / 1000))
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 }
 
 const stepStatus = (status: AgentStepPart['status'], streaming: boolean): ActivityStatus => {
@@ -595,8 +602,7 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
 export const deriveActivityTimeline = (
   steps: Step[],
   options: { streaming: boolean; variant: 'chat' | 'agent' }
-): ActivityTimeline => {
-  const { streaming, variant } = options
+): ActivityTimeline => {  const { streaming, variant } = options
   const events: ActivityEvent[] = []
   const seen = new Set<string>()
 
@@ -860,4 +866,142 @@ export const deriveActivityTimeline = (
     summary,
     empty: items.length === 0,
   }
+}
+
+/* ==================== الجولة 15 — النظام الموحّد: رأس المدة + الأمر + التحرية ==================== */
+
+/** حالة رأس الجدول: تعمل الآن / عملت / اكتملت / فشلت / أُلغيت — من طوابع حقيقية فقط */
+export type ActivityHeaderPhase = 'working' | 'worked' | 'completed' | 'failed' | 'cancelled'
+
+export type ActivityHeader = {
+  phase: ActivityHeaderPhase
+  /** المدة الحقيقية: أول حدث ← آخر نهاية (أو الآن أثناء البث) */
+  durationMs: number
+  /** لا توجد أحداث ملموسة — لا رأس إطلاقاً */
+  empty: boolean
+}
+
+/**
+ * رأس الجدول من الأحداث الحقيقية: البث = working (تُحدَّث بالنبضة)، النهاية =
+ * worked (مدة ≥ 2s) أو completed (أقصر)، والنتيجة الفعلية للرسالة (خطأ/إيقاف
+ * مستخدم) تسبق كليهما — لا نجاح مُصنَّع ولا مدة مختلقة.
+ */
+export const deriveActivityHeader = (
+  steps: Step[],
+  options: { streaming: boolean; outcome?: 'failed' | 'cancelled'; /** زمن النبضة الحية — يجعل الرأس يتقدم ثانية بثانية */
+  now?: number }
+): ActivityHeader => {
+  const { streaming, outcome, now = Date.now() } = options
+  let first = Number.POSITIVE_INFINITY
+  let last = 0
+  for (const step of steps) {
+    // كتلة واحدة (معظم الخطوات) أو بلوكات متعددة (التفكير) — الطوابع حقيقية فقط
+    const spans: Array<{ startedAt?: number; endedAt?: number }> = []
+    if ('block' in step) {
+      spans.push((step.block as { startedAt?: number; endedAt?: number }) ?? {})
+    }
+    if ('blocks' in step) {
+      for (const block of (step.blocks as Array<{ startedAt?: number; endedAt?: number }>) ?? []) {
+        spans.push(block ?? {})
+      }
+    }
+    for (const span of spans) {
+      const started = span.startedAt
+      const ended = span.endedAt
+      if (typeof started === 'number' && started > 0) {
+        first = Math.min(first, started)
+      }
+      if (typeof ended === 'number' && ended > 0) {
+        last = Math.max(last, ended)
+      } else if (typeof started === 'number' && started > 0) {
+        last = Math.max(last, started)
+      }
+    }
+  }
+  if (!Number.isFinite(first) || last <= 0) {
+    return { phase: streaming ? 'working' : 'completed', durationMs: 0, empty: true }
+  }
+  const durationMs = Math.max(0, (streaming ? now : last) - first)
+  const phase: ActivityHeaderPhase = streaming
+    ? 'working'
+    : outcome === 'failed'
+      ? 'failed'
+      : outcome === 'cancelled'
+        ? 'cancelled'
+        : durationMs >= 2000
+          ? 'worked'
+          : 'completed'
+  return { phase, durationMs, empty: false }
+}
+
+/** مفاتيح الإدخال التي تحمل الأمر الفعلي (بترتيب الأولوية) */
+const COMMAND_INPUT_KEYS = ['command', 'cmd', 'script', 'code', 'expression'] as const
+
+/**
+ * الأمر المنفَّذ فعلياً من إدخال الخطوة الخام — لا اختراع: يُقرأ من المفتاح
+ * الحقيقي الأول الموجود، ويُعيد null لأدوات الملفات/البحث (تفاصيلها ليست أوامر).
+ */
+export const commandOfStep = (step?: Step): string | null => {
+  if (!step || step.type !== 'agent_tool') {
+    return null
+  }
+  const input = step.block.input ?? {}
+  for (const key of COMMAND_INPUT_KEYS) {
+    const value = input[key]
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim()
+    }
+  }
+  return null
+}
+
+/* تحرية الأسرار: مفاتيح API/توكنات/كلمات مرور لا تُعرض في الأمر أو المخرجات.
+   القيم الطويلة تُستبدل بـ «…» مع إبقاء أول 4 أحرف للتمييز فقط. */
+const SECRET_PATTERNS: RegExp[] = [
+  /\b(sk|pk|rk)-[A-Za-z0-9_-]{8,}/g,
+  /\bghp_[A-Za-z0-9]{8,}/g,
+  /\bgithub_pat_[A-Za-z0-9_]{8,}/g,
+  /\bglpat-[A-Za-z0-9_-]{8,}/g,
+  /\bxox[bpas]-[A-Za-z0-9-]{8,}/g,
+  /\bAKIA[0-9A-Z]{8,}/g,
+  /\beyJ[A-Za-z0-9_-]{20,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{8,}/g,
+  /(authorization|api[-_]?key|token|password|secret|bearer)\s*[:=]\s*\S+/gi,
+]
+
+export const redactSecrets = (text: string): string => {
+  let out = text
+  for (const pattern of SECRET_PATTERNS) {
+    out = out.replace(pattern, (match) => {
+      const head = match.slice(0, 4)
+      return `${head}…`
+    })
+  }
+  return out
+}
+
+/** الحالة الطرفية لأداة تنفيذ: exited / running / failed — كلمة حقيقية لا زخرفة */
+export const executionStatusOf = (
+  status: ActivityStatus
+): 'exited' | 'running' | 'failed' | 'cancelled' =>
+  status === 'completed'
+    ? 'exited'
+    : status === 'active' || status === 'pending'
+      ? 'running'
+      : status === 'cancelled' || status === 'skipped'
+        ? 'cancelled'
+        : 'failed'
+
+/** رمز الخروج الحقيقي إن وُجد في المخرجات — وإلا فلا رقم مختلق */
+export const exitCodeOf = (detail: string, status: ActivityStatus): number | null => {
+  const match = detail.match(/exit(?:\s*code)?\s*[:=]?\s*(\d{1,4})/i)
+  if (match?.[1]) {
+    return Number(match[1])
+  }
+  if (status === 'completed') {
+    return 0
+  }
+  if (status === 'failed') {
+    return 1
+  }
+  return null
 }
