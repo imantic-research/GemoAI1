@@ -1,8 +1,6 @@
-import { useSettings } from '../services/settings.js'
 import { en } from './en.js'
-import { zh } from './zh.js'
 
-export type TranslationKey = keyof typeof zh
+export type TranslationKey = keyof typeof en
 export type TranslationParams = Record<string, string | number>
 export type TranslationMessage = { key: TranslationKey; params?: TranslationParams }
 export type LinkedMessage = TranslationMessage & {
@@ -11,9 +9,9 @@ export type LinkedMessage = TranslationMessage & {
 }
 
 export const isTranslationKey = (key: unknown): key is TranslationKey =>
-  typeof key === 'string' && Object.hasOwn(zh, key)
+  typeof key === 'string' && Object.hasOwn(en, key)
 
-const createTranslate =
+const createTranslator =
   (messages: Record<TranslationKey, string>) =>
   (key: TranslationKey, params?: TranslationParams): string => {
     const template = messages[key]
@@ -26,15 +24,10 @@ const createTranslate =
     })
   }
 
-const translators = {
-  'zh-CN': createTranslate(zh),
-  'en-US': createTranslate(en),
-  // New locales fall back to English until translated
-  'ar': createTranslate(en),
-  'ku': createTranslate(en),
-}
+/** English-only product copy. All locales resolve to English. */
+const english = createTranslator(en)
 
-export const useTranslate = () => useSettings((state) => translators[state.locale])
+export const useTranslate = () => english
 
 export const translate = (key: TranslationKey, params?: TranslationParams): string =>
-  translators[useSettings.getState().locale](key, params)
+  english(key, params)

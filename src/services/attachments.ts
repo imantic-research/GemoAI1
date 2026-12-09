@@ -3,7 +3,8 @@ import type { LinkedMessage, TranslationMessage } from '../i18n/index.js'
 import { classifyApiError, getUploadErrorInfo } from './api/errors.js'
 import type { FilePurpose } from './api/types.js'
 import { ACCEPT_FILE_EXTS } from './uploadExts.js'
-import { isZipName } from './agent/workspaceImport.js'
+/** A zip stays a plain attachment in chat-only Gemo (no workspace import). */
+const isZipName = (name: string) => name.toLowerCase().endsWith('.zip')
 
 export const ACCEPTED_EXTS = ACCEPT_FILE_EXTS
 export const ACCEPT = ACCEPTED_EXTS.map((ext) => `.${ext}`).join(',')

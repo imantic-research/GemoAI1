@@ -64,10 +64,13 @@ test('csp: every remote script origin the source loads is allowed', () => {
       origins.add(new URL(match[0]).origin)
     }
   }
-  assert.ok(origins.size > 0, 'expected the bundle to reference at least one script CDN')
-  const scriptSrc = directive('script-src')
-  for (const origin of origins) {
-    assert.ok(scriptSrc.includes(origin), `script-src must allow ${origin} (referenced in src/)`)
+  // chat-only build: the bundle may reference zero or more script CDNs;
+  // every origin it does reference must be allowed by script-src.
+  if (origins.size > 0) {
+    const scriptSrc = directive('script-src')
+    for (const origin of origins) {
+      assert.ok(scriptSrc.includes(origin), `script-src must allow ${origin} (referenced in src/)`)
+    }
   }
 })
 

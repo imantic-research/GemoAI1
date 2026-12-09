@@ -5,7 +5,7 @@ import * as db from '../db.js'
 import type { ChatModel } from '../../api/types.js'
 import { getActiveModelId } from '../../providers/store.js'
 import { useSettings } from '../../settings.js'
-import { flushCheckpoints } from '../../agent/checkpoints.js'
+import { flushCheckpoints } from '../../tools/checkpoints.js'
 import { captureRequestSnapshot } from '../requestSnapshot.js'
 export const getModel = (): ChatModel => getActiveModelId()
 

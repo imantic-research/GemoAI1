@@ -1,6 +1,6 @@
 import type { TranslationKey } from '../../i18n/index.js'
 import { translate } from '../../i18n/index.js'
-import type { AgentReason, AgentStageId, AgentStepPart } from '../agent/types.js'
+import type { AgentReason, AgentStageId, AgentStepPart } from '../tools/types.js'
 import type { Step } from './view.js'
 
 export type ActivityStatus = 'pending' | 'active' | 'completed' | 'failed' | 'cancelled' | 'skipped'

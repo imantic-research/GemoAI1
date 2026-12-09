@@ -1,11 +1,10 @@
 let extractionTurnCounter = 0
 
-import { createId } from '../../../../utils/id.js'
 import { ApiError } from '../../../api/client.js'
 import type { AgentToolCall } from '../../../api/types.js'
-import { completeText, streamOpenAIMessage } from '../../../api/openai.js'
+import { streamOpenAIMessage } from '../../../api/openai.js'
 import { generateImage, classifyImageError } from '../../../api/imageGen.js'
-import { enhanceImagePrompt } from '../../../agent/imagePrompt.js'
+import { enhanceImagePrompt } from '../../../tools/imagePrompt.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
 import { hasImageIntent } from '../../../search/webSearch.js'
@@ -18,82 +17,60 @@ import { showToast } from '../../../../components/base/toastState.js'
 import { useSettings } from '../../../settings.js'
 import { playSound } from '../../../sounds.js'
 import { maybeAutoReadAloud } from '../../../speech/readAloud.js'
-import { findAnimatedModelId, getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, resolveImageGen, useProviders, type ImageGenTarget } from '../../../providers/store.js'
+import { getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, resolveImageGen, useProviders, type ImageGenTarget } from '../../../providers/store.js'
 import { refreshToken } from '../../../auth/store.js'
 import { recordImageGenerationOutcome } from '../../../providers/operationRegistry.js'
 import { isChatCapableModel, validateOperation } from '../../../providers/modelModality.js'
 import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
 import { markEffortUnsupported } from '../../../providers/capabilities.js'
-import { getToolPolicy, hydrateBuiltinSkillPrompts } from '../../../integrations/store.js'
-import { buildProgressiveTools, classifyTaskDomain, noteToolUsage, resetToolDiscovery } from '../../../agent/toolDiscovery.js'
-import { estimateToolSpecsTokens } from '../../../agent/tokenEstimate.js'
-import { scanTextToolCalls } from '../../../agent/textToolCall.js'
-import { resolveToolName } from '../../../agent/toolAliases.js'
-import { resolvePermission } from '../../../agent/permissions.js'
-import { recordStreamMetrics } from '../../../agent/streamingMetrics.js'
-import { getProjectRulesPrompt } from '../../../agent/projectRules.js'
-import { buildSemanticContextPrompt } from '../../../agent/semanticIndex.js'
-import { getSkillsPrompt } from '../../../agent/skills.js'
-import { buildFixInstruction, runJudge, type JudgeEvidence } from '../../../agent/qualityGate.js'
-import { rememberGeneratedImage } from '../../../agent/imageOps.js'
-import { parsePlanSteps, parseStructuredPlan } from '../../../agent/planCore.js'
-import { getProjectContext, toContextPrompt, updateProjectContext } from '../../../agent/projectContext.js'
-import { buildWorkspaceEnvironmentPrompt, collectZipTextInline, hasZipImports, runZipImports } from '../../../agent/workspaceImport.js'
-import { loadFile } from '../../db.js'
-import { settleAgentPhase, setAgentPhase } from '../../../agent/runtime.js'
-import type { AgentReason, PlanStepPart } from '../../../agent/types.js'
+import { getToolPolicy } from '../../../integrations/store.js'
+import { buildProgressiveTools, classifyTaskDomain, noteToolUsage, resetToolDiscovery } from '../../../tools/toolDiscovery.js'
+import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
+import { scanTextToolCalls } from '../../../tools/textToolCall.js'
+import { resolveToolName } from '../../../tools/toolAliases.js'
+import { resolvePermission } from '../../../tools/permissions.js'
+import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
+import { getSkillsPrompt } from '../../../tools/skills.js'
+import { rememberGeneratedImage } from '../../../tools/imageOps.js'
+import { settleAgentPhase, setAgentPhase } from '../../../tools/runtime.js'
+import type { AgentReason } from '../../../tools/types.js'
 import { MAX_AUTO_CONTINUE_ROUNDS, AUTO_CONTINUE_DELAY_MS } from '../streamPhases.js'
 import { extractFromAssistantReply, extractFromUserMessage } from '../../../memory/store.js'
 import { extractAndStoreMemories } from '../../../memory/extract.js'
-import { clearCheckpoint, markCheckpointConsumed } from '../../../agent/checkpoints.js'
-import { tryExtendBudget, deriveAttemptBudget } from '../../../agent/budgetEngine.js'
-import { computeBackoff, isRecoverableNetworkError, isRecoverableRateLimit, readRateLimitInfo, waitForOnline, waitWithAbort } from '../../../agent/recovery.js'
+import { clearCheckpoint, markCheckpointConsumed } from '../../../tools/checkpoints.js'
+import { computeBackoff, isRecoverableNetworkError, isRecoverableRateLimit, readRateLimitInfo, waitForOnline, waitWithAbort } from '../../../tools/recovery.js'
 import { selectFallback } from '../../../providers/fallbackSelection.js'
-import { compactAgentTrail, sanitizeTrailForResume, summarizeTrailForToollessFallback, trimTrailToSafeBoundary } from '../../../agent/contextCompact.js'
+import { compactAgentTrail, sanitizeTrailForResume, summarizeTrailForToollessFallback, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
-// الجولة 5: selfCheck (ومعه acorn ~240KB) يُحمَّل مؤجلاً عند مسار التحقق فقط —
-// لا يوجد أي استيراد ثابت له في البث (بوابة الاختبار تمنع عودته للحزمة الابتدائية)
-import { verifyClaimedPaths } from '../../../agent/pathVerify.js'
-import { listWorkspaceTree } from '../../../agent/workspaceFsTools.js'
-import { recordImprovementObservation } from '../../../agent/improvements.js'
-import { cognitiveBus } from '../../../core/cognitiveBus.js'
-import { runtimeHooks } from '../../../core/lifecycleHooks.js'
-import { judgeVerdictEvent, taskSettleEvent } from '../../../core/busEvents.js'
-import { recordDiagnosticEvent } from '../../../core/diagnostics.js'
-import { getPluginToolSpecs } from '../../../agent/pluginTools.js'
-import { isDynamicToolName, syncMcpServers } from '../../../agent/mcpManager.js'
-import { bumpEngineCounter } from '../../../agent/toolDiagnostics.js'
+import { getPluginToolSpecs } from '../../../tools/pluginTools.js'
+import { isDynamicToolName, syncMcpServers } from '../../../tools/mcpManager.js'
+import { bumpEngineCounter } from '../../../tools/toolDiagnostics.js'
 import { extractDeliveryFiles } from '../../fileDelivery.js'
-import { analyzeExecutionProgress, completionVerdict, correctiveRoundDecision, diagnoseToolRefusal, detectUnexecutedClaim, dedupeToolSpecs, classifyArtifactIntent, MAX_CORRECTIVE_ROUNDS } from '../../../agent/toolContract.js'
-import { verifyArtifactDeliveries } from '../../../agent/verificationLayer.js'
+import { dedupeToolSpecs } from '../../../tools/toolContract.js'
 import { notifySystem } from '../../../notifications/store.js'
 import { recordUsage } from '../../../usage/store.js'
 import { applyEvent, canContinueReply, getReplyText, hasRenderableContent, settleReply } from '../../reply.js'
 import { dequeueQueuedSend } from '../sendQueue.js'
 import { createLatestReminder } from '../../latestReminder.js'
-import type { AssistantMessage, ReplyBlock } from '../../types.js'
+import type { AssistantMessage } from '../../types.js'
 import { clearStreamPulse, deletingSessions, get, getSession, persist, replyWaiters, set, streamFlushes, titleRequests, toolCallHash, updateReply, updateSession } from '../core.js'
-import { buildOpenAIRequest, generateOpenAITitle, getSystemPrompt, hasUndeliveredCodeBlock, isEffortRejected, isMaxTokensRejected, mapErrorToReason, notifyReplyError, notifyReplySettled, prepareFiles, reuploadInvalidatedFiles, runtimeCapabilityNote, stripDuplicateDeliveries, waitForRetry, FILE_RETRY_WINDOW_MS, type Request } from '../engine.js'
+import { buildOpenAIRequest, generateOpenAITitle, isEffortRejected, isMaxTokensRejected, mapErrorToReason, notifyReplyError, notifyReplySettled, prepareFiles, reuploadInvalidatedFiles, runtimeCapabilityNote, waitForRetry, FILE_RETRY_WINDOW_MS, type Request } from '../engine.js'
 import {
   createTurnContext,
   emitStage,
   flush,
-  noteRouteSuggestion,
   pushTrail,
   resetTrail,
   saveLoopCheckpoint,
   settleStage,
-  computeStepBudget,
   IMAGE_KEYWORD_FALLBACK_RE,
   rememberTraced,
-  routerLatencyTableHolder,
 } from './context.js'
 import { runResearchPhase } from './research.js'
 import { runToolBatches } from './tools.js'
 
 export const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const ctx = await createTurnContext(sessionId, initial, request)
-  await noteRouteSuggestion(ctx)
   try {
     const research = await runResearchPhase(ctx)
     if (research === 'stop') {
@@ -147,19 +124,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         ctx.attemptedContext = ctx.providerContext
         ctx.attemptedModel = ctx.fallbackModel ?? ctx.requestModel
         const prepared = await prepareFiles(ctx.sessionId, ctx.request)
-        const zipSummaries = await runZipImports(ctx.sessionId, prepared.question.files, loadFile)
         ctx.controller.signal.throwIfAborted()
-        const chatZipRelevant = !ctx.isAgentSession && (zipSummaries.length > 0 || hasZipImports(ctx.sessionId))
-        const workspaceContext =
-          ctx.isAgentSession || chatZipRelevant
-            ? (
-                await buildWorkspaceEnvironmentPrompt(ctx.sessionId, {
-                  agent: ctx.isAgentSession,
-                  zipSummaries,
-                  inline: chatZipRelevant ? await collectZipTextInline(ctx.sessionId) : undefined,
-                })
-              ) ?? undefined
-            : undefined
         preparing = false
         const latestReminder = prepared.prefix
           ? prepared.prefix.latestReminder
@@ -168,13 +133,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         updateReply(ctx.sessionId, ctx.reply)
         persist(ctx.sessionId)
         ctx.model = ctx.requestModel
-        const planWanted =
-          ctx.request.skipPlan !== true && !prepared.prefix && ctx.request.plan === true
         const activeModelInfo = getModelInfoIn(ctx.snapshotProviderRecord, ctx.model)
         const imageIntentRequested =
-          ctx.request.image === true || ctx.request.gif === true || hasImageIntent(prepared.question.content)
+          ctx.request.image === true || hasImageIntent(prepared.question.content)
         const imageIntentRoutable =
-          !planWanted && !prepared.prefix && ctx.request.threeD !== true && imageIntentRequested
+          !prepared.prefix && ctx.request.threeD !== true && imageIntentRequested
         let imageRoutable = imageIntentRoutable && canGenerateImage()
         if (imageIntentRoutable && !canGenerateImage()) {
           ctx.imageHonestyNotice = [
@@ -190,12 +153,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             ? imageResolution
             : resolveImageGen({ chatModelId: ctx.model, chatModelOutputModalities: activeModelInfo?.outputModalities })
           )?.target != null
-        ctx.toolAvailability = { imageReady: imageConfigReady, remoteReady: ctx.remoteSandboxReady }
+        ctx.toolAvailability = { imageReady: imageConfigReady, remoteReady: false }
         let imageTarget: ImageGenTarget | null = imageResolution?.target ?? null
         let imageIntentDetected = imageRoutable && !imageTarget
-        if (imageTarget && ctx.request.gif === true) {
-          imageTarget = { ...imageTarget, modelId: findAnimatedModelId(imageTarget.provider) ?? imageTarget.modelId }
-        }
         if (imageIntentDetected && imageResolution?.reason === 'model-modality-incompatible') {
           ctx.imageHonestyNotice = [
             'SYSTEM NOTICE (image generation): the request was blocked locally before any network call - the explicitly selected image model is structurally incompatible with image generation.',
@@ -320,100 +280,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           }
           break
         }
-        if (!imageTarget && !ctx.searchContext && planWanted) {
-          const instruction =
-            'Analyze the user request and produce an execution plan. Output ONLY JSON (no other text): {"goal": "one-sentence goal", "steps": [{"title": "concrete action", "tools": ["tool_name"]}, ...]}. 3 to 8 steps; pick tools from the available set (e.g. write_file, web_search, python_run, run_js, image_generate, gif_generate, edit_file, search_files, code_analysis, run_tests, preview_run, semantic_search, delegate_task); tools may be an empty array. Write the goal and step titles in the same language as the user request.'
-          const planningStageId = emitStage(ctx, 'planning', prepared.question.content.slice(0, 60))
-          setAgentPhase(ctx.sessionId, 'planning')
-          let planText = ''
-          try {
-            planText = await completeText(
-              ctx.providerContext,
-              {
-                model: ctx.model,
-                messages: [
-                  { role: 'system', content: instruction },
-                  { role: 'user', content: prepared.question.content.slice(0, 2000) },
-                ],
-                max_tokens: 4000,
-                temperature: 0.3,
-              },
-              ctx.controller.signal
-            )
-          } catch {
-            planText = ''
-          }
-          let structured = parseStructuredPlan(planText)
-          let steps = structured ? structured.steps.map((step) => step.title) : parsePlanSteps(planText)
-          if (steps.length < 2 && !ctx.controller.signal.aborted) {
-            try {
-              const retryText = await completeText(
-                ctx.providerContext,
-                {
-                  model: ctx.model,
-                  messages: [
-                    {
-                      role: 'system',
-                      content:
-                        'Respond with ONLY a single JSON object, no reasoning, no markdown fences, no extra text. Schema: {"goal": string, "steps": [{"title": string, "tools": string[]}]}. The steps array must contain between 3 and 8 items. Write goal and titles in the same language as the user request.',
-                    },
-                    { role: 'user', content: prepared.question.content.slice(0, 2000) },
-                  ],
-                  max_tokens: 4000,
-                  temperature: 0,
-                },
-                ctx.controller.signal
-              )
-              const retryStructured = parseStructuredPlan(retryText)
-              const retrySteps = retryStructured
-                ? retryStructured.steps.map((step) => step.title)
-                : parsePlanSteps(retryText)
-              if (retrySteps.length >= 2) {
-                structured = retryStructured
-                steps = retrySteps
-              }
-            } catch {
-            }
-          }
-          if (steps.length >= 2 && !ctx.controller.signal.aborted) {
-            settleStage(ctx, planningStageId, 'done', `${steps.length} steps`)
-            const planBlock: PlanStepPart = {
-              type: 'plan_step',
-              id: `plan_${createId()}`,
-              title: structured?.goal || prepared.question.content.slice(0, 80),
-              items: steps.map((text, index) => ({
-                text,
-                status: 'pending' as const,
-                ...(structured?.steps[index]?.tools && structured.steps[index]!.tools!.length > 0
-                  ? { tools: structured.steps[index]!.tools!.slice(0, 5) }
-                  : {}),
-              })),
-              state: 'draft',
-              startedAt: Date.now(),
-            }
-            ctx.reply = {
-              ...ctx.reply,
-              prefix: false,
-              blocks: ctx.reply.blocks.filter((block) => block.type !== 'text' || block.text.trim()),
-            }
-            ctx.reply = settleReply(
-              { ...ctx.reply, status: 'streaming', blocks: [...ctx.reply.blocks, planBlock] },
-              'done',
-              Date.now()
-            )
-            flush(ctx)
-            titleRequests.delete(ctx.controller)
-            if (!getSession(ctx.sessionId)?.title) {
-              const fallback = prepared.question.content.slice(0, 24)
-              if (fallback) {
-                updateSession(ctx.sessionId, (session) => (session.title ? session : { ...session, title: fallback }))
-                persist(ctx.sessionId)
-              }
-            }
-            break
-          }
-          settleStage(ctx, planningStageId, 'failed', 'plan parsing failed')
-        }
         const consumeStream = async (
           events: AsyncGenerator<import('../../../api/types.js').MessageStreamEvent>,
           onToolCalls?: (calls: AgentToolCall[]) => void
@@ -473,39 +339,16 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           'Never fabricate a tool name or parameter; if a capability is not among the declared tools and tool_search finds nothing like it, it does not exist here - state the limitation honestly.',
         ].join('\n')
         const autonomyPrompt = ctx.toolsEnabled
-          ? ctx.isAgentSession
-            ? [
-                'AGENT EXECUTION CONTRACT',
-                'Work autonomously: call tools yourself, continue through inspect - plan - act - observe - verify until genuinely complete; never stop halfway to ask confirmation unless a step is destructive or truly ambiguous (then describe the exact action and wait for the approval result).',
-                'CLARIFICATION: when the user\'s decision or missing context is genuinely required, ask with the INTERACTIVE CARD, never plain text: emit the gemo-interactive fenced JSON and end your turn — ONE question = an options card (choice / permission / plan); MULTIPLE questions = ONE {"kind":"clarify"} questionnaire card. The ▸ marked answer continues this same task; never re-ask a answered clarification. Plain-text or numbered question lists are always a defect.',
-                'FILE DELIVERY: create each NEW file once with write_file; modify an EXISTING file only with edit_file / apply_patch (smallest targeted diff — never rewrite an existing file from scratch; the anti-rewrite guard rejects mostly-identical write_file, switch to edit_file / apply_patch; overwrite: true only for an intentional full rewrite). Inspect a file (read_project_file) before editing. New files and edits appear automatically in the Files panel and delivery cards — never paste complete file contents in your final message; close with a concise summary of what was built, changed, and verified.',
-                `TOOL USE: ${adaptiveToolingNote}`,
-                'DISCOVERY IS NOT EXECUTION: tool_search / tool_describe / tool_list_available only ACTIVATE tools. After discovering, call the real work tools immediately and keep going until the deliverable exists — a run ending with discovery-only steps is a failed run.',
-                'PERMISSION CONTRACT: you do not grant yourself permissions; obey the active mode and tool policies; never describe a blocked or unexecuted operation as completed; a tool call is not proof of success — inspect its real result first.',
-                'EXECUTION REALITY: python_run (Pyodide; no network, no pip); run_js is a sandboxed browser worker (NOT Node.js — no terminal, no filesystem); preview_run runs and screenshots HTML/CSS/JS projects — verify web builds with it before claiming completion; run_tests is the built-in JS runner, not Jest or Vitest. You can WRITE code in any language, but there is no compiler or interpreter for them (Rust, Go, Java, Bash, C) in this runtime: deliver the source files, verify by reading and code_analysis, state plainly that they were not executed here. Never claim to have compiled or run code that this runtime cannot execute.',
-                'WORKSPACE IS NOT A WEB SERVER: workspace files have no localhost / 127.0.0.1 / file:// server — read_link / web_download on such addresses is always wrong; verify HTML with preview_run and inspect files with read_project_file; read_link / web_download accept absolute public http(s) URLs only. To re-check something you built, use the workspace tools — never fetch it over the network.',
-              ].join('\n')
-            : [
-                'LIGHT TOOL CONTRACT',
-                `A compact toolset is declared for this chat (web search, reading public links, sandboxed Python/JS calculations, memory search, semantic workspace search${ctx.chatArtifactIntent ? ', creating and editing workspace files' : ''}). ${adaptiveToolingNote}`,
-                'SILENT MECHANICS: use tools when they genuinely help but never narrate mechanics or enumerate tool names in the answer — do the work quietly and answer naturally; the interface shows live activity lines.',
-                ...(ctx.chatArtifactIntent
-                  ? [
-                      'FILE DELIVERY: create a requested file with write_file (one call per NEW file, full content) instead of pasting code in chat; modify existing files with edit_file / apply_patch. Delivered files appear automatically in the Files panel — never repeat full contents in your answer; a tool call is not proof of success — inspect its real result first.',
-                    ]
-                  : [
-                      'For heavy workspace work (files, images, multi-step builds) suggest the Agent session. A tool call is not proof of success — inspect its real result first.',
-                    ]),
-                'URL BOUNDARY: read_link accepts absolute public http(s) URLs only — no localhost or file:// server for workspace files; workspace files are handled in the Agent session, not fetched over the network.',
-              ].join('\n')
+          ? [
+              'LIGHT TOOL CONTRACT',
+              `A compact toolset is declared for this chat (web search, reading public links, memory search, image generation). ${adaptiveToolingNote}`,
+              'SILENT MECHANICS: use tools when they genuinely help but never narrate mechanics or enumerate tool names in the answer — do the work quietly and answer naturally; the interface shows live activity lines.',
+              'URL BOUNDARY: read_link accepts absolute public http(s) URLs only — no localhost or file:// addresses.',
+            ].join('\n')
           : undefined
-        const toolPolicyFor = (tool: import('../../../agent/types.js').BuiltinToolName) => {
+        const toolPolicyFor = (tool: import('../../../tools/types.js').BuiltinToolName) => {
           const policy = getToolPolicy(tool)
-          const unified = resolvePermission(
-            tool === 'agent_delegate' ? 'delegate_task' : tool,
-            policy,
-            'builtin'
-          )
+          const unified = resolvePermission(tool, policy, 'builtin')
           if (unified.action === 'block') {
             return { enabled: false, permission: policy.permission }
           }
@@ -516,14 +359,12 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           .flatMap((message) => (message.role === 'user' ? [message.content] : []))
           .join('\n')
         const taskDomain = classifyTaskDomain(prepared.question.content, recentContext)
-        const artifactIntentDetected =
-          ctx.isAgentSession && ctx.toolsEnabled && classifyArtifactIntent(prepared.question.content)
         const pluginToolSpecs = getPluginToolSpecs()
         const declaredToolsRound1 =
           ctx.toolsEnabled && ctx.agentToolsOffered
             ? dedupeToolSpecs(
                 buildProgressiveTools(taskDomain, toolPolicyFor, pluginToolSpecs, {
-                  chatMode: !ctx.isAgentSession,
+                  chatMode: true,
                   sessionKey: ctx.sessionId,
                   includeWriteTools: ctx.chatArtifactIntent,
                 })
@@ -546,30 +387,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         const baseRequest = await buildOpenAIRequest(ctx.model, prepared.history, prepared.question, {
           prefix: prepared.prefix,
           searchContext: prepared.prefix ? undefined : ctx.searchContext,
-          persona: ctx.persona,
           agentEffort: ctx.agentEffort,
           disableReasoning: ctx.sendReasoningOff,
-          developmentLoop: ctx.isAgentSession && ctx.toolsEnabled,
-          cloudWorkspace: ctx.remoteSandboxReady === true,
-          projectContext: ctx.isAgentSession
-            ? (() => {
-                const context = getProjectContext(ctx.sessionId)
-                return context ? toContextPrompt(context) ?? undefined : undefined
-              })()
-            : undefined,
-          workspaceContext: prepared.prefix ? undefined : workspaceContext,
+          developmentLoop: false,
           autonomyPrompt,
           memoryContext: ctx.memoryContext ?? undefined,
-          projectRules:
-            ctx.isAgentSession && !prepared.prefix
-              ? (await getProjectRulesPrompt(ctx.sessionId)) ?? undefined
-              : undefined,
-          semanticContext:
-            ctx.isAgentSession && !prepared.prefix
-              ? (await buildSemanticContextPrompt(ctx.sessionId, prepared.question.content)) ?? undefined
-              : undefined,
           skillsContext:
-            ctx.isAgentSession && !prepared.prefix && ctx.engineSettings.skillEvolution
+            !prepared.prefix && ctx.engineSettings.skillEvolution
               ? getSkillsPrompt(prepared.question.content) ?? undefined
               : undefined,
           imageNotice: ctx.imageHonestyNotice ?? ctx.imageCapabilityNotice,
@@ -594,7 +418,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           const toolsDecl =
             ctx.toolsEnabled && ctx.agentToolsOffered
               ? buildProgressiveTools(taskDomain, toolPolicyFor, pluginToolSpecs, {
-                  chatMode: !ctx.isAgentSession,
+                  chatMode: true,
                   sessionKey: ctx.sessionId,
                   availability: ctx.toolAvailability,
                   includeWriteTools: ctx.chatArtifactIntent,
@@ -603,11 +427,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           const dedupedDecl = dedupeToolSpecs(toolsDecl)
           if (dedupedDecl.duplicates.length > 0) {
             bumpEngineCounter('duplicate_tools_dropped', dedupedDecl.duplicates.length)
-            recordDiagnosticEvent(
-              'toolContract',
-              'tools.duplicates.dropped',
-              dedupedDecl.duplicates.slice(0, 8).join(', ').slice(0, 160)
-            )
           }
           ctx.tools = dedupedDecl.specs
           if (ctx.engineSettings.contextCompaction && ctx.agentTrail.length > 0) {
@@ -619,43 +438,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             )
             const budget = Math.floor((contextLength > 0 ? contextLength : UNKNOWN_CONTEXT_WINDOW_TOKENS) * 0.22)
             if (ctx.trailTokens.value > budget) {
-              void runtimeHooks.emitHook('beforeCompaction', {
-                sessionId: ctx.sessionId,
-                trailMessages: ctx.agentTrail.length,
-                budgetTokens: budget,
-              })
               const compacted = compactAgentTrail(ctx.agentTrail, budget)
               if (compacted.compacted) {
                 resetTrail(ctx, compacted.trail)
-              }
-              void runtimeHooks.emitHook('afterCompaction', {
-                sessionId: ctx.sessionId,
-                compacted: compacted.compacted,
-                summary: compacted.summary ?? null,
-              })
-              try {
-                const { planContextBudget } = await import('../../../agent/contextBudget.js')
-                await hydrateBuiltinSkillPrompts()
-                const systemPrompt = getSystemPrompt(ctx.persona, {
-                  developmentLoop: ctx.isAgentSession && ctx.toolsEnabled,
-                  cloudWorkspace: ctx.remoteSandboxReady === true,
-                })
-                const plan = planContextBudget(
-                  [
-                    { kind: 'system_instructions', content: systemPrompt, protectRank: 0 },
-                    { kind: 'current_user_message', content: ctx.request.question.content, protectRank: 0 },
-                    { kind: 'agent_trail', content: ctx.agentTrail.map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n').slice(0, 200_000), protectRank: 6 },
-                    { kind: 'tool_results', content: compacted.summary ?? '', protectRank: 3 },
-                    { kind: 'active_plan', content: '', protectRank: 2 },
-                    { kind: 'checkpoint_info', content: '', protectRank: 4 },
-                  ],
-                  { contextWindow: contextLength }
-                )
-                if (plan.compactionReason) {
-                  recordDiagnosticEvent('contextBudget', 'compact.trail', plan.compactionReason.slice(0, 160))
-                }
-              } catch {
-                /* القياس لا يعطل الضغط أبدًا */
               }
             }
           }
@@ -672,14 +457,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             delete (openAIRequest as { max_tokens?: number }).max_tokens
           }
           ctx.toolCalls = [] as AgentToolCall[]
-          void runtimeHooks.emitHook('beforeModelRequest', {
-            sessionId: ctx.sessionId,
-            round: ctx.engineRound,
-            model: ctx.fallbackModel ?? ctx.model,
-            toolCount: ctx.tools.length,
-            isAgentSession: ctx.isAgentSession,
-          })
-          const modelRequestStartedAt = Date.now()
           setAgentPhase(ctx.sessionId, 'streaming')
           await consumeStream(
             streamOpenAIMessage(
@@ -692,19 +469,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               ctx.toolCalls = calls
             }
           )
-          void runtimeHooks.emitHook('afterModelResponse', {
-            sessionId: ctx.sessionId,
-            round: ctx.engineRound,
-            hasToolCalls: ctx.toolCalls.length > 0,
-            ms: Date.now() - modelRequestStartedAt,
-          })
-          if (routerLatencyTableHolder.current) {
-            void import('../../../core/modelRouter.js')
-              .then(({ recordLatency }) =>
-                recordLatency(routerLatencyTableHolder.current!, ctx.fallbackModel ?? ctx.model, Date.now() - modelRequestStartedAt)
-              )
-              .catch(() => {})
-          }
           if (ctx.toolCalls.length === 0 && !ctx.controller.signal.aborted) {
             const scanned = scanTextToolCalls(getReplyText(ctx.reply), { fenceTools: ctx.tools.length > 0 })
             if (scanned.calls.length > 0) {
@@ -734,15 +498,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 if (usable.length > 0) {
                   ctx.toolCalls = usable
                   bumpEngineCounter('text_tool_calls_parsed', usable.length)
-                  recordDiagnosticEvent(
-                    'toolContract',
-                    'tools.text_call.parsed',
-                    usable.map((call) => call.name).slice(0, 8).join(', ')
-                  )
                 }
                 if (droppedNotes.length > 0) {
                   bumpEngineCounter('unknown_tool', droppedNotes.length)
-                  recordDiagnosticEvent('toolContract', 'tools.text_call.dropped', droppedNotes.slice(0, 6).join(', '))
                   if (ctx.toolCalls.length === 0) {
                     pushTrail(ctx, {
                       role: 'user',
@@ -788,36 +546,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           if (ctx.toolCalls.length > 0) {
             ctx.toolCalls = ctx.toolCalls.map((call) => ({ ...call, name: resolveToolName(call.name) }))
           }
-          if (
-            ctx.toolCalls.length > 0 &&
-            ctx.agentSteps >= ctx.AGENT_MAX_STEPS &&
-            !ctx.controller.signal.aborted
-          ) {
-            const extension = tryExtendBudget(ctx.budgetState, {
-              nextTranche: computeStepBudget(ctx),
-              executed: ctx.executedTools.length,
-              files: ctx.filesDelivered,
-              deadlineRemainingMs: ctx.AGENT_LOOP_DEADLINE_MS - (Date.now() - ctx.loopStartedAt),
-              dynamicBudget: ctx.engineSettings.dynamicStepBudget,
-              progressExtension: ctx.engineSettings.progressBudgetExtension,
-              aborted: ctx.controller.signal.aborted,
-            })
-            if (extension.extended) {
-              ctx.budgetState = extension.state
-              ctx.AGENT_MAX_STEPS = ctx.budgetState.maxSteps
-              ctx.AGENT_ATTEMPT_BUDGET = deriveAttemptBudget(ctx.budgetState.maxSteps)
-              settleStage(ctx, 
-                emitStage(ctx, 'error_recovery', extension.reason),
-                'done',
-                'budget epoch granted'
-              )
-            } else if (ctx.budgetState.epochs === 0) {
-              settleStage(ctx, 
-                emitStage(ctx, 'error_recovery', `budget extension refused — ${extension.reason}`),
-                'failed'
-              )
-            }
-          }
           if (ctx.toolCalls.length > 0 && ctx.agentSteps >= ctx.AGENT_MAX_STEPS && !ctx.controller.signal.aborted) {
             if (ctx.finalizationRounds >= 1) {
               pushTrail(ctx, 
@@ -862,347 +590,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             continue
           }
           if (ctx.toolCalls.length === 0 || ctx.agentSteps >= ctx.AGENT_MAX_STEPS || ctx.controller.signal.aborted) {
-            if (
-              ctx.toolCalls.length === 0 &&
-              ctx.toolsEnabled &&
-              ctx.agentToolsOffered &&
-              ctx.tools.length > 0 &&
-              !prepared.prefix &&
-              !ctx.rescueUsed &&
-              ctx.filesDelivered === 0 &&
-              !ctx.controller.signal.aborted &&
-              hasUndeliveredCodeBlock(getReplyText(ctx.reply))
-            ) {
-              ctx.rescueUsed = true
-              settleStage(ctx, 
-                emitStage(ctx, 'error_recovery', 'delivery rescue: asking the model to write files via write_file'),
-                'done'
-              )
-              pushTrail(ctx, 
-                { role: 'assistant', content: getReplyText(ctx.reply).slice(0, 6000) },
-                {
-                  role: 'user',
-                  content:
-                    'You pasted complete file content as code blocks. Deliver every complete file now using the write_file tool (path + full content, one call per file). Then reply with only a short summary listing the delivered files - the runtime shows delivered files in the Files panel and delivery cards automatically, so never repeat their contents.',
-                }
-              )
-              continue
-            }
-            if (!ctx.controller.signal.aborted && ctx.isAgentSession && ctx.toolsEnabled && ctx.agentToolsOffered) {
-              const replyHasClarificationCard = getReplyText(ctx.reply).includes('```gemo-interactive')
-              if (!replyHasClarificationCard) {
-                const progress = analyzeExecutionProgress(ctx.executedTools)
-                if (ctx.toolCalls.length === 0 && artifactIntentDetected && ctx.filesDelivered === 0) {
-                  const refusal = diagnoseToolRefusal(getReplyText(ctx.reply), ctx.tools.map((spec) => spec.function.name))
-                  if (refusal.refused && refusal.reason === 'capability-misunderstanding' && !ctx.capabilityRefusalFixUsed) {
-                    ctx.capabilityRefusalFixUsed = true
-                    bumpEngineCounter('integrity_fix_round')
-                    settleStage(ctx, 
-                      emitStage(ctx, 'error_recovery', 'execution integrity: model refused to write files (capability misunderstanding) → targeted recovery instruction injected'),
-                      'done'
-                    )
-                    pushTrail(ctx, 
-                      { role: 'assistant', content: getReplyText(ctx.reply).slice(0, 6000) },
-                      { role: 'user', content: refusal.instruction ?? '' }
-                    )
-                    continue
-                  }
-                  if (refusal.refused && refusal.reason === 'permission-stated' && !ctx.permissionRefusalFixUsed) {
-                    ctx.permissionRefusalFixUsed = true
-                    bumpEngineCounter('integrity_fix_round')
-                    settleStage(ctx, 
-                      emitStage(ctx, 'error_recovery', 'execution integrity: model cited a permission block → permission clarity instruction injected'),
-                      'done'
-                    )
-                    pushTrail(ctx, 
-                      { role: 'assistant', content: getReplyText(ctx.reply).slice(0, 6000) },
-                      { role: 'user', content: refusal.instruction ?? '' }
-                    )
-                    continue
-                  }
-                }
-                if (ctx.toolCalls.length === 0 && ctx.filesDelivered === 0 && ctx.fileWriteAttempts === 0) {
-                  const claim = detectUnexecutedClaim(getReplyText(ctx.reply))
-                  if (claim.claimed) {
-                    ctx.deliveryClaimed = true
-                    const claimDecision = correctiveRoundDecision({
-                      roundsUsed: ctx.correctiveRoundsUsed,
-                      realToolCallsSinceLastRound: progress.realCalls - ctx.lastRoundRealCalls,
-                      filesDeliveredSinceLastRound: ctx.filesDelivered - ctx.lastRoundFilesDelivered,
-                    })
-                    if (claimDecision.allow && !ctx.claimFixUsed) {
-                      ctx.claimFixUsed = true
-                      ctx.correctiveRoundsUsed += 1
-                      ctx.lastRoundRealCalls = progress.realCalls
-                      ctx.lastRoundFilesDelivered = ctx.filesDelivered
-                      bumpEngineCounter('integrity_fix_round')
-                      settleStage(ctx, 
-                        emitStage(ctx, 
-                          'error_recovery',
-                          `execution integrity: unexecuted claim ("${claim.marker}") — reply narrates file changes but 0 tools ran → corrective instruction injected (round ${ctx.correctiveRoundsUsed}/${MAX_CORRECTIVE_ROUNDS})`
-                        ),
-                        'done'
-                      )
-                      pushTrail(ctx, 
-                        { role: 'assistant', content: getReplyText(ctx.reply).slice(0, 6000) },
-                        { role: 'user', content: claim.instruction ?? '' }
-                      )
-                      continue
-                    }
-                    settleStage(ctx, 
-                      emitStage(ctx, 
-                        'error_recovery',
-                        `execution integrity: unexecuted claim detected but corrective rounds stopped (${claimDecision.reason ?? 'unknown'}) — the claimed file changes were NOT executed`
-                      ),
-                      'failed',
-                      claimDecision.reason === 'no-progress'
-                        ? 'the model repeated the same narration without executing any tool'
-                        : 'corrective budget exhausted'
-                    )
-                  }
-                }
-                const integrity = completionVerdict({
-                  artifactIntent: artifactIntentDetected || ctx.deliveryClaimed,
-                  filesDelivered: ctx.filesDelivered,
-                  fileWriteAttempts: ctx.fileWriteAttempts,
-                  toolSteps: ctx.agentSteps,
-                  discoveryCalls: progress.discoveryCalls,
-                  realToolCalls: progress.realCalls,
-                  claimedDelivery: ctx.deliveryClaimed,
-                })
-                if (integrity.outcome === 'discovery-only-progress' || integrity.outcome === 'missing-artifact') {
-                  const decision = correctiveRoundDecision({
-                    roundsUsed: ctx.correctiveRoundsUsed,
-                    realToolCallsSinceLastRound: progress.realCalls - ctx.lastRoundRealCalls,
-                    filesDeliveredSinceLastRound: ctx.filesDelivered - ctx.lastRoundFilesDelivered,
-                  })
-                  if (decision.allow && integrity.instruction) {
-                    ctx.correctiveRoundsUsed += 1
-                    ctx.lastRoundRealCalls = progress.realCalls
-                    ctx.lastRoundFilesDelivered = ctx.filesDelivered
-                    bumpEngineCounter('integrity_fix_round')
-                    settleStage(ctx, 
-                      emitStage(ctx, 
-                        'error_recovery',
-                        `execution integrity: ${integrity.outcome} (${ctx.filesDelivered} file(s) delivered · ${ctx.fileWriteAttempts} write attempt(s) · corrective round ${ctx.correctiveRoundsUsed}/${MAX_CORRECTIVE_ROUNDS}) → corrective instruction injected`
-                      ),
-                      'done'
-                    )
-                    pushTrail(ctx, 
-                      { role: 'assistant', content: getReplyText(ctx.reply).slice(0, 6000) },
-                      { role: 'user', content: integrity.instruction }
-                    )
-                    continue
-                  }
-                  settleStage(ctx, 
-                    emitStage(ctx, 
-                      'error_recovery',
-                      `execution integrity: corrective rounds stopped (${decision.reason ?? 'unknown'}) — outcome remains ${integrity.outcome}`
-                    ),
-                    'failed',
-                    decision.reason === 'no-progress'
-                      ? 'no real progress since the last corrective round — further injections would repeat the same failure'
-                      : 'corrective budget exhausted'
-                  )
-                }
-                if (integrity.outcome === 'missing-artifact' && ctx.filesDelivered === 0) {
-                  settleStage(ctx, 
-                    emitStage(ctx, 'completion', `${ctx.agentSteps} tool step(s) · 0 file(s) delivered · requested artifact NOT delivered`),
-                    'failed',
-                    'execution integrity: artifact missing after correction rounds'
-                  )
-                }
-              }
-            }
-            if (ctx.filesDelivered > 0 && !ctx.controller.signal.aborted) {
-              const deliveredFiles = extractDeliveryFiles(getReplyText(ctx.reply))
-              const toCheck =
-                ctx.deliveredFileBlocks.length > 0
-                  ? ctx.deliveredFileBlocks.map((block) => ({
-                      name: block.name,
-                      language: block.language,
-                      code: block.content,
-                      bytes: new TextEncoder().encode(block.content).length,
-                    }))
-                  : deliveredFiles
-              if (toCheck.length > 0) {
-                const verifyId = emitStage(ctx, 'verification', `checking ${toCheck.length} delivered file(s)`)
-                let independentIssues: string[] = []
-                try {
-                  const { isWorkspaceAvailable, readWorkspaceEntry } = await import('../../../agent/workspaceFsTools.js')
-                  if (await isWorkspaceAvailable()) {
-                    const entries = []
-                    for (const file of toCheck) {
-                      try {
-                        const disk = await readWorkspaceEntry(ctx.sessionId, file.name)
-                        const diskText = typeof disk === 'string' ? disk : ''
-                        entries.push({
-                          name: file.name,
-                          declaredContent: file.code,
-                          existsOnDisk: diskText.length > 0,
-                          bytesOnDisk: new TextEncoder().encode(diskText).length,
-                          diskPreview: diskText,
-                        })
-                      } catch {
-                        entries.push({
-                          name: file.name,
-                          declaredContent: file.code,
-                          existsOnDisk: false,
-                          bytesOnDisk: 0,
-                          diskPreview: null,
-                        })
-                      }
-                    }
-                    const report = verifyArtifactDeliveries(prepared.question.content, entries)
-                    independentIssues = report.checks
-                      .filter((item) => !item.ok)
-                      .map((item) => `independent verification · ${item.name}: ${item.detail}`)
-                    if (!report.ok) {
-                      ctx.independentVerificationIssues = independentIssues.slice(0, 6)
-                    }
-                  }
-                } catch {
-                }
-                // الجولة 5: استيراد ديناميكي — acorn لا يدخل الحزمة الابتدائية، ويُحمَّل
-                // فقط عند التحقق من ملفات مُسلّمة (مسار Work)
-                const { runSelfCheck, deepCheckTs } = await import('../../../agent/selfCheck.js')
-                const check = runSelfCheck(toCheck)
-                ctx.lastSelfCheck = check
-                settleStage(ctx, 
-                  verifyId,
-                  check.ok && independentIssues.length === 0 ? 'done' : 'failed',
-                  check.ok && independentIssues.length === 0
-                    ? `${toCheck.length} file(s) verified`
-                    : `${check.checks.filter((item) => !item.ok).length + independentIssues.length} issue(s) found`
-                )
-                void deepCheckTs(toCheck, check.checks)
-                  .then((upgraded) => {
-                    if (upgraded !== check.checks) {
-                      const ok = upgraded.every((item) => item.ok)
-                      ctx.lastSelfCheck = {
-                        ...check,
-                        checks: upgraded,
-                        ok,
-                        allRigorous: check.allRigorous && ok,
-                        at: Date.now(),
-                      }
-                    }
-                  })
-                  .catch(() => {
-                  })
-              }
-            }
-            if (ctx.isAgentSession && !ctx.pathFixUsed && !ctx.controller.signal.aborted && getReplyText(ctx.reply).trim()) {
-              try {
-                const workspacePaths = (await listWorkspaceTree(ctx.sessionId)).map((file) => file.path)
-                if (workspacePaths.length > 0) {
-                  const verification = verifyClaimedPaths(
-                    getReplyText(ctx.reply),
-                    workspacePaths,
-                    ctx.deliveredFileBlocks.map((block) => block.name)
-                  )
-                  if (!verification.ok && verification.missing.length > 0) {
-                    ctx.pathFixUsed = true
-                    ctx.pathVerificationTriggered = true
-                    settleStage(ctx, 
-                      emitStage(ctx, 'error_recovery', `path verification: ${verification.missing.length} claimed path(s) not found`),
-                      'done'
-                    )
-                    pushTrail(ctx, 
-                      { role: 'assistant', content: getReplyText(ctx.reply).slice(0, 6000) },
-                      {
-                        role: 'user',
-                        content: `PATH VERIFICATION FAILED: your reply claims to have created/edited the following path(s), but they do NOT exist in the session workspace: ${verification.missing.join(', ')}. Either perform the claimed actions now with the real file tools (write_file / edit_file on the real paths), or correct the reply to name only paths that actually exist. Never reference a file path that is not real.`,
-                      }
-                    )
-                    continue
-                  }
-                }
-              } catch {
-              }
-            }
-            const maxQualityFixRounds = Math.max(0, ctx.engineSettings.maxAutoFixRounds ?? 2)
-            if (
-              ctx.engineSettings.qualityGate !== false &&
-              ctx.toolsEnabled &&
-              !ctx.controller.signal.aborted &&
-              (ctx.agentSteps >= 3 || (artifactIntentDetected && ctx.filesDelivered === 0))
-            ) {
-              const judgeEvidence: JudgeEvidence = {
-                request: prepared.question.content,
-                files: extractDeliveryFiles(getReplyText(ctx.reply)).map((file) => file.name),
-                checks: ctx.lastSelfCheck?.checks ?? [],
-                preview: null,
-                toolSteps: ctx.agentSteps,
-                answerExcerpt: getReplyText(ctx.reply),
-                imageRequested:
-                  imageIntentDetected ||
-                  ctx.request.image === true ||
-                  ctx.request.gif === true ||
-                  hasImageIntent(prepared.question.content),
-                imagesGenerated: ctx.imagesGenerated,
-                svgFilesWritten: ctx.deliveredFileBlocks.filter((block) =>
-                  block.name.toLowerCase().endsWith('.svg')
-                ).length,
-              }
-              const judgeId = emitStage(ctx, 
-                'judgment',
-                `judge review (round ${ctx.qualityFixRounds + 1}/${Math.max(1, maxQualityFixRounds)})`
-              )
-              const verdict = await runJudge({
-                context: ctx.providerContext,
-                model: ctx.fallbackModel ?? ctx.model,
-                evidence: judgeEvidence,
-                signal: ctx.controller.signal,
-              })
-              if (verdict) {
-                cognitiveBus.publish(judgeVerdictEvent(verdict.verdict, verdict.score, ctx.sessionId))
-              }
-              if (verdict && verdict.verdict === 'fail') {
-                if (maxQualityFixRounds === 0) {
-                  settleStage(ctx, 
-                    judgeId,
-                    'failed',
-                    `judge: fail (${verdict.score}/100)${verdict.note ? ` · ${verdict.note}` : ''} — review-only mode (auto-fix off), see final answer for the judge note`
-                  )
-                  ctx.reply = {
-                    ...ctx.reply,
-                    blocks: [
-                      ...ctx.reply.blocks,
-                      {
-                        type: 'text',
-                        isTemplate: true,
-                        text: `Quality review (judge): FAIL — ${verdict.score}/100${verdict.note ? ` · ${verdict.note}` : ''}. Auto-fix is disabled in Agent Engine settings; review the noted issues and ask for a fix if needed.`,
-                      },
-                    ],
-                  }
-                } else if (ctx.qualityFixRounds < maxQualityFixRounds) {
-                  ctx.qualityFixRounds += 1
-                  settleStage(ctx, 
-                    judgeId,
-                    'failed',
-                    `judge: fail (${verdict.score}/100)${verdict.note ? ` · ${verdict.note}` : ''} — auto-fix round ${ctx.qualityFixRounds}`
-                  )
-                  pushTrail(ctx, 
-                    { role: 'assistant', content: getReplyText(ctx.reply).slice(0, 4000) },
-                    { role: 'user', content: buildFixInstruction(verdict, ctx.qualityFixRounds, Math.max(1, maxQualityFixRounds)) }
-                  )
-                  continue
-                }
-                settleStage(ctx, 
-                  judgeId,
-                  'failed',
-                  `judge: fail (${verdict.score}/100)${verdict.note ? ` · ${verdict.note}` : ''} — auto-fix rounds exhausted, delivering with known issues`
-                )
-              }
-              settleStage(ctx, 
-                judgeId,
-                'done',
-                verdict
-                  ? `judge: pass (${verdict.score}/100)${verdict.note ? ` · ${verdict.note}` : ''}`
-                  : 'judge unavailable — gate skipped'
-              )
-            }
             if (!ctx.controller.signal.aborted && ctx.toolsEnabled) {
               settleStage(ctx, emitStage(ctx, 'final_response'), 'done')
             }
@@ -1256,27 +643,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           }
           await runToolBatches(ctx)
         }
-        if (ctx.isAgentSession && ctx.filesDelivered > 0) {
-          const deliveredBodies = new Set(
-            ctx.reply.blocks.flatMap((block) =>
-              block.type === 'text' && block.isDelivery
-                ? extractDeliveryFiles(block.text).map((file) => file.code.replace(/\s+/g, ' ').trim())
-                : []
-            )
-          )
-          if (deliveredBodies.size > 0) {
-            ctx.reply = {
-              ...ctx.reply,
-              blocks: ctx.reply.blocks.flatMap((block): ReplyBlock[] => {
-                if (block.type !== 'text' || block.isDelivery) {
-                  return [block]
-                }
-                const deduped = stripDuplicateDeliveries(block.text, deliveredBodies)
-                return deduped ? [{ ...block, text: deduped }] : []
-              }),
-            }
-          }
-        }
         if (ctx.toolsEnabled && ctx.agentSteps > 0 && !ctx.controller.signal.aborted) {
           settleStage(ctx, 
             emitStage(ctx, 
@@ -1292,15 +658,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               ? ctx.independentVerificationIssues.join(' | ').slice(0, 400)
               : undefined
           )
-          if (ctx.engineSettings.memoryEnabled && !ctx.learnedThisTask && (ctx.filesDelivered > 0 || ctx.agentSteps >= 8) && !ctx.request.prefix) {
-            const fileNames = extractDeliveryFiles(getReplyText(ctx.reply)).map((file) => file.name).slice(0, 6).join(', ')
-            const verified = ctx.lastSelfCheck ? (ctx.lastSelfCheck.ok ? 'self-check verified' : 'self-check found issues') : 'self-check not run'
-            rememberTraced(
-              `Task done: "${ctx.request.question.content.replace(/\s+/g, ' ').slice(0, 110)}" — ${ctx.filesDelivered} file(s)${fileNames ? ` (${fileNames})` : ''}, ${ctx.agentSteps} tool steps, ${verified}.`,
-              'workflow',
-              { source: 'auto', baseScore: 0.55 }
-            )
-          }
         }
         if (
           !ctx.controller.signal.aborted &&
@@ -1785,21 +1142,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       )
     }
   }
-  if (ctx.reply.status === 'done' && ctx.isAgentSession && ctx.toolsEnabled && ctx.agentSteps > 0 && !ctx.controller.signal.aborted) {
-    const taskSummary = ctx.request.question.content
-    if (ctx.pathVerificationTriggered) {
-      recordImprovementObservation('path-verification', ctx.sessionId, taskSummary, 'Path verification blocked a final answer: it referenced workspace path(s) that do not exist.')
-    }
-    if (ctx.qualityFixRounds > 0) {
-      const issues = ctx.lastSelfCheck
-        ? ctx.lastSelfCheck.checks.filter((check) => !check.ok).map((check) => `${check.name}: ${check.note ?? 'failed'}`).join('; ')
-        : ''
-      recordImprovementObservation('quality-fix', ctx.sessionId, taskSummary, `Judge auto-fix rounds: ${ctx.qualityFixRounds}.${issues ? ` Self-check issues: ${issues.slice(0, 300)}` : ''}`)
-    }
-    if (ctx.loopGuardTool && ctx.loopGuardRepeats >= 3) {
-      recordImprovementObservation('loop-guard', ctx.sessionId, taskSummary, `Tool call "${ctx.loopGuardTool}" repeated ${ctx.loopGuardRepeats} times with identical arguments (loop guard triggered).`)
-    }
-  }
   const waiter = replyWaiters.get(ctx.reply.id)
   if (waiter) {
     replyWaiters.delete(ctx.reply.id)
@@ -1849,22 +1191,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     dequeueQueuedSend(ctx.sessionId)
   }
   persist(ctx.sessionId)
-  if (ctx.reply.status === 'done' || ctx.reply.status === 'stopped' || ctx.reply.status === 'error') {
-    cognitiveBus.publish(taskSettleEvent(ctx.sessionId, ctx.reply.status))
-    void runtimeHooks.emitHook('onSessionEnd', {
-      sessionId: ctx.sessionId,
-      mode: ctx.isAgentSession ? 'agent' : 'chat',
-      status: ctx.reply.status === 'done' || ctx.reply.status === 'stopped' ? ctx.reply.status : 'error',
-    })
-  }
-  const settledSession = getSession(ctx.sessionId)
-  if (
-    settledSession &&
-    ctx.isAgentSession &&
-    (ctx.reply.status === 'done' || ctx.reply.status === 'stopped')
-  ) {
-    updateProjectContext(ctx.sessionId, settledSession)
-  }
   if (
     ctx.reply.status === 'done' &&
     ctx.reply.stopReason === 'max_tokens' &&
@@ -1872,9 +1198,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     !ctx.controller.signal.aborted &&
     hasRenderableContent(ctx.reply) &&
     !ctx.request.resume &&
-    ctx.request.plan !== true &&
     ctx.request.image !== true &&
-    ctx.request.gif !== true &&
     ctx.request.threeD !== true &&
     (ctx.request.autoContinueDepth ?? 0) < MAX_AUTO_CONTINUE_ROUNDS &&
     canContinueReply({ ...ctx.reply, status: 'done' })

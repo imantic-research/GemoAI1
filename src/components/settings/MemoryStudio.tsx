@@ -12,7 +12,7 @@ import {
   type MemoryEntry,
 } from '../../services/memory/store.js'
 import { useMemoryActivity } from '../../services/memory/extract.js'
-import { setEngineSetting, useEngineSettings } from '../../services/agent/engineSettings.js'
+import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
 import { Button } from '../base/Button.js'
 import { Switch } from '../base/Switch.js'
 import { IconBrain } from '../base/icons.js'

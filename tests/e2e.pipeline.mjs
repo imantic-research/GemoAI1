@@ -72,8 +72,8 @@ const startProvider = async () => {
                 id: 'call_1',
                 type: 'function',
                 function: {
-                  name: 'write_file',
-                  arguments: '{"path":"notes.txt","content":"hello from the e2e pipeline"}',
+                  name: 'memory_save',
+                  arguments: '{"content":"e2e pipeline note: hello from the chat pipeline","category":"workflow"}',
                 },
               },
             ],
@@ -87,7 +87,7 @@ const startProvider = async () => {
       writeSSE(res, [
         chunk({ role: 'assistant', content: '' }),
         chunk({ content: 'Created ' }),
-        chunk({ content: 'notes.txt.' }),
+        chunk({ content: 'the note.' }),
         chunk({}, { choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }),
       ])
     })
@@ -147,7 +147,7 @@ test('chat → streaming → tool execution → final answer', async () => {
           model: 'mock-e2e',
           messages: [
             { role: 'system', content: 'You are a helpful agent.' },
-            { role: 'user', content: 'Write notes.txt' },
+            { role: 'user', content: 'Remember this note' },
           ],
         },
         controller.signal,
@@ -162,19 +162,17 @@ test('chat → streaming → tool execution → final answer', async () => {
     assert.ok(callEvent, 'the stream must surface the assembled tool call')
     // The adapter normalises the wire format into { id, name, arguments }.
     const call = callEvent.calls[0]
-    assert.equal(call.name, 'write_file')
+    assert.equal(call.name, 'memory_save')
     assert.equal(call.id, 'call_1')
     const args = JSON.parse(call.arguments)
-    assert.equal(args.path, 'notes.txt')
+    assert.equal(args.content, 'e2e pipeline note: hello from the chat pipeline')
 
     const usage = round1.find((e) => e.type === 'message_delta')?.usage
     assert.equal(usage?.output_tokens, 7)
 
     // ---------- the real executor runs the tool ----------
-    const result = await tl.executeAgentTool('write_file', args, { provider: context, signal: controller.signal })
-    assert.equal(result.ok, true, `write_file failed: ${result.output}`)
-    assert.equal(result.fileBlock?.name, 'notes.txt')
-    assert.equal(result.fileBlock?.content, 'hello from the e2e pipeline')
+    const result = await tl.executeAgentTool('memory_save', args, { provider: context, signal: controller.signal })
+    assert.equal(result.ok, true, `memory_save failed: ${result.output}`)
 
     // ---------- round 2: the tool result goes back to the provider ----------
     const round2 = await collect(
@@ -184,7 +182,7 @@ test('chat → streaming → tool execution → final answer', async () => {
           model: 'mock-e2e',
           messages: [
             { role: 'system', content: 'You are a helpful agent.' },
-            { role: 'user', content: 'Write notes.txt' },
+            { role: 'user', content: 'Remember this note' },
             {
               role: 'assistant',
               content: 'Let me write that file.',
@@ -207,12 +205,12 @@ test('chat → streaming → tool execution → final answer', async () => {
     assert.equal(provider.seen.toolMessages, 1, 'the provider must receive the tool result message')
     const final = fold(round2)
     assert.equal(final.status, 'done')
-    assert.match(rp.getReplyText(final), /Created notes\.txt\./)
+    assert.match(rp.getReplyText(final), /Created the note\./)
     assert.equal(rp.hasRenderableContent(final), true)
 
     // The same message renders as one text block in the view layer.
     const view = vw.buildReplyView(final, false)
-    assert.ok(JSON.stringify(view).includes('notes.txt'), 'the view must expose the final text')
+    assert.ok(JSON.stringify(view).includes('the note'), 'the view must expose the final text')
   } finally {
     await provider.close()
   }

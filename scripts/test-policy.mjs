@@ -51,9 +51,9 @@ const check = (name, ok, detail = '') => {
     !memoryStoreSrc.includes('from previous interactions'))
   check('接线：记忆注入头改为沉默框架（USER AND PROJECT CONTEXT FACTS）',
     memoryStoreSrc.includes('USER AND PROJECT CONTEXT FACTS'))
-  const toolsSrc = src('src/services/agent/tools.ts') + src('src/services/agent/tools/specs/agent.ts')
+  const toolsSrc = src('src/services/tools/tools.ts') + src('src/services/tools/tools/specs/agent.ts')
   check('接线：memory_save 描述改为内部事实库 + 沉默契约', toolsSrc.includes('internal user-facts store'))
-  const streamRelated = src('src/services/agent/toolExecutors.ts')
+  const streamRelated = src('src/services/tools/toolExecutors.ts')
   check('接线：memory_save 输出不再说 "will be recalled in future sessions"',
     !streamRelated.includes('will be recalled in future sessions'))
   const replySrc = src('src/services/chat/reply.ts')

@@ -1,12 +1,12 @@
 import { createId } from '../../../../utils/id.js'
 import { buildSearchContext, extractSearchQuery, searchWeb } from '../../../search/webSearch.js'
 import { getToolPolicy } from '../../../integrations/store.js'
-import { resolvePermission } from '../../../agent/permissions.js'
-import { runDeepResearch } from '../../../agent/research.js'
+import { resolvePermission } from '../../../tools/permissions.js'
+import { runDeepResearch } from '../../../tools/research.js'
 import { openSearchPanel, updateSearchPanelSources } from '../../../../components/search/searchPanelState.js'
 import type { Source as PanelSource } from '../../../chat/view.js'
-import { setAgentPhase } from '../../../agent/runtime.js'
-import type { ResearchStepPart } from '../../../agent/types.js'
+import { setAgentPhase } from '../../../tools/runtime.js'
+import type { ResearchStepPart } from '../../../tools/types.js'
 import { requestToolApproval } from '../../../notifications/store.js'
 import { settleReply } from '../../reply.js'
 import { flush, type TurnState } from './context.js'
@@ -14,8 +14,7 @@ import { flush, type TurnState } from './context.js'
 export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'continue'> => {
     if (!ctx.request.prefix) {
       const researchOn = ctx.initial.search === true
-      const planAhead = ctx.request.skipPlan !== true && !researchOn && ctx.request.plan === true
-      const wantSearch = !planAhead && researchOn
+      const wantSearch = researchOn
       const deepPolicy = getToolPolicy('deep_research')
       const webSearchEnabled = getToolPolicy('web_search').enabled
       if (wantSearch && !webSearchEnabled && !ctx.controller.signal.aborted) {

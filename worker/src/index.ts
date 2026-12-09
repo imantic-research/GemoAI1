@@ -58,13 +58,6 @@ import { resolveIntegrationStates } from './state';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
 import {
-  handleExecExecution,
-  handleExecFileOp,
-  handleExecStatus,
-  handleSessionsPurge,
-  handleTerminalUpgrade,
-} from './archilRoutes';
-import {
   REQUEST_ID_HEADER,
   WORKER_NAME,
   apiSecurityHeaders,
@@ -1135,27 +1128,6 @@ const handleRequest = async (
       if (path === '/v1/provider-test' && request.method === 'POST') {
         await requireAuth(request, env);
         return await handleProviderTest(request);
-      }
-
-      // ---- Archil cloud execution (serverless exec + workspace objects) ----
-      if (path === '/v1/exec/status' && request.method === 'GET') {
-        return await handleExecStatus(request, env);
-      }
-      if (path === '/v1/exec/executions' && request.method === 'POST') {
-        return await handleExecExecution(request, env);
-      }
-      if (path.startsWith('/v1/exec/files/') && request.method === 'POST') {
-        return await handleExecFileOp(request, env, path.slice('/v1/exec/files/'.length));
-      }
-
-      // ---- Interactive cloud terminal (WebSocket bridge to the sandbox) ----
-      if (path === '/v1/terminal/ws' && request.method === 'GET') {
-        return await handleTerminalUpgrade(request, env, ctx);
-      }
-
-      // ---- Smart session cleanup: delete chat -> delete its cloud workspace ----
-      if (path === '/v1/sessions/purge' && request.method === 'POST') {
-        return await handleSessionsPurge(request, env);
       }
 
       if (path === '/v1/admin/flags') {

@@ -1,11 +1,9 @@
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import type { Session } from '../../services/chat/types.js'
-import { getPersona } from '../../services/agent/personas.js'
+import { getPersona } from '../../services/tools/personas.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MessageList } from '../messages/MessageList.js'
-import { FilesHeaderButton } from './FilesHeaderButton.js'
-import { TerminalHeaderButton } from './TerminalHeaderButton.js'
 import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import styles from './SessionView.module.css'
@@ -24,7 +22,7 @@ export const SessionView = ({
   return (
     <div className={styles.view}>
       {isMobile ? (
-        <MobileHeader title={title} sessionId={session.id} />
+        <MobileHeader title={title} />
       ) : (
         <div className={styles.header}>
           {}
@@ -36,8 +34,6 @@ export const SessionView = ({
             </span>
           ) : null}
           <div className={styles.headerActions}>
-            <TerminalHeaderButton sessionId={session.id} />
-            <FilesHeaderButton sessionId={session.id} />
           </div>
         </div>
       )}
