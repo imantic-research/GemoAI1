@@ -33,7 +33,6 @@ import {
   setAutoSave,
   setAutoReadAloud,
   setBrowserNotifications,
-  setLocale,
   setLocation,
   setSoundEnabled,
   setTtsVoice,
@@ -42,12 +41,12 @@ import {
   type VoiceInputLang,
 } from '../../services/settings.js'
 import { usePageNav } from '../../services/nav.js'
-import { setEngineSetting, useEngineSettings } from '../../services/agent/engineSettings.js'
+import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
 import {
   setPermissionMode,
   usePermissionMode,
   type PermissionMode,
-} from '../../services/agent/permissions.js'
+} from '../../services/tools/permissions.js'
 import { OPENAI_VOICES, type TtsVoice } from '../../services/api/voices.js'
 import { getSpeechStatus } from '../../services/api/speech.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
@@ -170,7 +169,6 @@ const SettingsContent = () => {
                     مفتاح تطور مهارات الوكيل ظاهر الآن في General مباشرة */}
                 <EvolutionRow />
                 <ApprovalPolicySetting />
-                <LocaleSetting />
                 <VoiceInputLangSetting />
                 <AutoReadAloudRow />
                 <TtsVoiceSetting />
@@ -553,29 +551,6 @@ const LocationSetting = () => {
             />
           )}
         </div>
-      }
-    />
-  )
-}
-
-const LocaleSetting = () => {
-  const t = useTranslate()
-  const locale = useSettings((state) => state.locale)
-  return (
-    <SettingCell
-      label={t('settingsLocalePreference')}
-      status={null}
-      className={styles.selectCell}
-      action={
-        <Select
-          ariaLabel={t('settingsLocalePreference')}
-          value={locale}
-          options={[
-            { value: 'zh-CN', label: t('settingsLocaleZhCN'), lang: 'zh-CN' },
-            { value: 'en-US', label: t('settingsLocaleEnUS'), lang: 'en' },
-          ]}
-          onChange={setLocale}
-        />
       }
     />
   )

@@ -102,15 +102,10 @@ test('بوابة: بناء الطلب يضمن hydration قبل حقن المه�
   const hydratePos = engineSrc.indexOf('await hydrateBuiltinSkillPrompts()')
   const promptPos = engineSrc.indexOf('getSystemPrompt(injections.persona')
   assert.ok(hydratePos > -1 && promptPos > hydratePos, 'hydrate must precede getSystemPrompt in engine')
-  const streamSrc = read('src/services/chat/store/stream/index.ts')
-  assert.ok(streamSrc.includes('await hydrateBuiltinSkillPrompts()'), 'stream plan path hydrates')
 })
 
-test('بوابة: acorn/selfCheck بلا استيراد ثابت في البث (خارج main.js)', () => {
+test('بوابة: لا selfCheck ولا qualityGate في البث إطلاقاً (شات فقط)', () => {
   const streamSrc = read('src/services/chat/store/stream/index.ts')
-  assert.equal((streamSrc.match(/from '\.\.\/\.\.\/\.\.\/agent\/selfCheck/g) ?? []).length, 0, 'static selfCheck import in stream')
-  assert.equal(streamSrc.includes("await import('../../../agent/selfCheck.js')"), true, 'dynamic selfCheck import missing')
-  // qualityGate وcontext استيراد نوعي فقط (يُمحى وقت الترجمة)
-  assert.equal(read('src/services/agent/qualityGate.ts').includes('import type { FileCheck }'), true)
-  assert.equal(read('src/services/chat/store/stream/context.ts').includes('import type { SelfCheckResult }'), true)
+  assert.equal(streamSrc.includes('selfCheck'), false, 'selfCheck must be fully gone from the stream')
+  assert.equal(streamSrc.includes('qualityGate'), false, 'qualityGate must be fully gone from the stream')
 })

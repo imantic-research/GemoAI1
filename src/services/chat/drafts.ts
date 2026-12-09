@@ -27,8 +27,9 @@ type Draft = {
   text: string
   attachments: DraftAttachment[]
   tool: ComposerToolId | null
-  plan: boolean
-  agent: boolean
+  /** Legacy Work-mode flags (chat-only build keeps them for storage compatibility). */
+  plan?: boolean
+  agent?: boolean
   skill: DraftSkill | null
 }
 
@@ -36,8 +37,7 @@ export const EMPTY_DRAFT: Draft = {
   text: '',
   attachments: [],
   tool: null,
-  plan: false,
-  agent: false,
+
   skill: null,
 }
 
@@ -114,42 +114,9 @@ if (autoSaveEnabled()) {
   }
 }
 
-const NEW_CHAT_AGENT_KEY = 'chat-demo:new-chat-agent'
 
-const readStoredNewChatAgent = (): boolean => {
-  try {
-    return localStorage.getItem(NEW_CHAT_AGENT_KEY) === 'agent'
-  } catch {
-    return false
-  }
-}
 
-export const readStoredNewChatEngine = (): 'agent' | 'chat' | null => {
-  try {
-    const stored = localStorage.getItem(NEW_CHAT_AGENT_KEY)
-    return stored === 'agent' || stored === 'chat' ? stored : null
-  } catch {
-    return null
-  }
-}
 
-const storeNewChatAgent = (agent: boolean) => {
-  try {
-    localStorage.setItem(NEW_CHAT_AGENT_KEY, agent ? 'agent' : 'chat')
-  } catch {
-  }
-}
-
-if (readStoredNewChatAgent()) {
-  useDrafts.setState((state) => {
-    if (state.drafts.has(null)) {
-      return state
-    }
-    const drafts = new Map(state.drafts)
-    drafts.set(null, { ...EMPTY_DRAFT, agent: true })
-    return { drafts }
-  })
-}
 
 export const getDraft = (sessionId: string | null): Draft =>
   useDrafts.getState().drafts.get(sessionId) ?? EMPTY_DRAFT
@@ -162,8 +129,6 @@ const updateDraft = (sessionId: string | null, update: (draft: Draft) => Draft) 
       draft.text ||
       draft.attachments.length > 0 ||
       draft.tool !== null ||
-      draft.plan ||
-      draft.agent ||
       /* v0.6.1 second pass（«تشتغل صح مش وهمي»）：skill 也算“活草稿”——
          Try skill 只挂 skill 时草稿不再被这里误删，chip 才能真正出现在发送框 */
       draft.skill !== null
@@ -182,16 +147,6 @@ export const setDraftText = (sessionId: string | null, text: string) => {
 
 export const setDraftTool = (sessionId: string | null, tool: ComposerToolId | null) =>
   updateDraft(sessionId, (draft) => ({ ...draft, tool }))
-
-export const setDraftPlan = (sessionId: string | null, plan: boolean) =>
-  updateDraft(sessionId, (draft) => ({ ...draft, plan }))
-
-export const setDraftAgent = (sessionId: string | null, agent: boolean) => {
-  if (sessionId === null) {
-    storeNewChatAgent(agent)
-  }
-  updateDraft(sessionId, (draft) => ({ ...draft, agent }))
-}
 
 /** تثبيت/إزالة شريحة السكيل في صندوق الإرسال (بعد «Try skill» أو إزالة يدوية). */
 export const setDraftSkill = (sessionId: string | null, skill: DraftSkill | null) =>

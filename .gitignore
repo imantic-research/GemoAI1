@@ -36,3 +36,6 @@ screenshots-out/
 /sites-deploy.json
 /artifacts/
 /.wrangler-prod.jsonc
+
+# Linux core dumps
+core

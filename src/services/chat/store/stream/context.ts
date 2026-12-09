@@ -7,32 +7,20 @@ import { ensureFreshToken } from '../../../auth/store.js'
 import type { Provider as ProviderRecord } from '../../../providers/types.js'
 import { getSupportedEfforts, type EffortLevel } from '../../../providers/capabilities.js'
 import { deriveSnapshotFromMessage, resolveSnapshotProvider, resolveRequestEffort } from '../../requestSnapshot.js'
-import { TOOL_SPECS, type ToolAvailability } from '../../../agent/tools.js'
-import { estimateTextTokens } from '../../../agent/tokenEstimate.js'
-import { resolveToolName } from '../../../agent/toolAliases.js'
-import { isRemoteSandboxConfigured } from '../../../agent/toolExecutors.js'
-import { cloudWorkspaceStatus } from '../../../agent/cloudWorkspace.js'
-import { StreamingTracker } from '../../../agent/streamingMetrics.js'
-import type { AgentStageId, AgentStagePart } from '../../../agent/types.js'
-import { useEngineSettings } from '../../../agent/engineSettings.js'
+import { TOOL_SPECS, type ToolAvailability } from '../../../tools/tools.js'
+import { resolveToolName } from '../../../tools/toolAliases.js'
+import { StreamingTracker } from '../../../tools/streamingMetrics.js'
+import type { AgentStageId, AgentStagePart } from '../../../tools/types.js'
+import { useEngineSettings } from '../../../tools/engineSettings.js'
 import { annotateStalledStages, deriveStepBudget, evaluateWatchdogTick, WATCHDOG_TICK_MS } from '../streamPhases.js'
 import { addMemoryDetailed, toMemoryPrompt, type MemoryCategory } from '../../../memory/store.js'
-import { saveCheckpointDebounced, type TaskCheckpoint } from '../../../agent/checkpoints.js'
-import { initBudgetEpochs, deriveAttemptBudget } from '../../../agent/budgetEngine.js'
-import { estimateTokens, sanitizeTrailForResume, trimTrailToSafeBoundary } from '../../../agent/contextCompact.js'
-import type { SelfCheckResult } from '../../../agent/selfCheck.js'
-import { getPersona } from '../../../agent/personas.js'
-import { resolveEngineForTurn } from '../../engineRouting.js'
-import { cognitiveBus } from '../../../core/cognitiveBus.js'
-import { runtimeHooks } from '../../../core/lifecycleHooks.js'
-import { memoryWriteEvent, routeEvent } from '../../../core/busEvents.js'
-import { classifyMode } from '../../../core/orchestrator.js'
+import { saveCheckpointDebounced, type TaskCheckpoint } from '../../../tools/checkpoints.js'
+import { estimateTokens, sanitizeTrailForResume, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
 import { classifyChatIntent } from '../../intentClassifier.js'
-import { recordDiagnosticEvent } from '../../../core/diagnostics.js'
-import { getPluginToolSpecs } from '../../../agent/pluginTools.js'
-import { isDynamicToolName } from '../../../agent/mcpManager.js'
+import { getPluginToolSpecs } from '../../../tools/pluginTools.js'
+import { isDynamicToolName } from '../../../tools/mcpManager.js'
 import { shouldEmitAgentStage } from '../../stageGate.js'
-import { dedupeToolSpecs, classifyArtifactIntent } from '../../../agent/toolContract.js'
+import { dedupeToolSpecs, classifyArtifactIntent } from '../../../tools/toolContract.js'
 import type { AssistantMessage } from '../../types.js'
 import { get, getSession, set, noteStreamPulse, streamFlushes, titleRequests, updateReply } from '../core.js'
 import type { Request } from '../engine.js'
@@ -45,17 +33,7 @@ export const rememberTraced = (
   content: string,
   category: MemoryCategory,
   options?: { source?: 'user' | 'auto'; baseScore?: number; expiresAt?: number; pinned?: boolean; sessionId?: string }
-): string => {
-  const result = addMemoryDetailed(content, category, options)
-  const event = result.id && result.layer ? memoryWriteEvent(result.status, result.layer, result.id) : null
-  if (event) {
-    cognitiveBus.publish(event)
-  }
-  return result.status
-}
-
-
-export const routerLatencyTableHolder = { current: null as import('../../../core/modelRouter.js').LatencyTable | null }
+): string => addMemoryDetailed(content, category, options).status
 
 
 const createState = (
@@ -67,18 +45,11 @@ const createState = (
 
   const sessionRecord = getSession(sessionId)
 
-  // عقد المود: قرار واحد هنا في createState — يُحمل في TurnState (engineDecision /
-  // isAgentSession) ويُستهلك في كل مراحل البث، ولا يُعاد تصنيفه في أي مرحلة لاحقة.
-  // Work في الواجهة = 'agent' هنا؛ Chat = 'chat' بلا أي ترقية أو تراجع داخلي.
-  const engineDecision = resolveEngineForTurn(
-    sessionRecord?.mode,
-    request.forceAgent === true ? 'agent' : 'auto',
-    request.question.content
-  )
+  // Chat-only engine: every turn runs the chat pipeline (tools stay available).
+  const engineDecision = 'chat' as const
 
-  const isAgentSession = engineDecision === 'agent'
+  const isAgentSession = false as const
 
-  const persona = isAgentSession ? getPersona(sessionRecord?.agentId ?? 'gemo') : undefined
 
   const requestThinking = initial.thinking === true
 
@@ -103,7 +74,7 @@ const createState = (
     modelId: requestModel,
   })
 
-  const agentPipeline = isAgentSession || request.tools === true || request.plan === true
+  const agentPipeline = request.tools === true
 
   const engineSettings = useEngineSettings.getState()
 
@@ -120,7 +91,7 @@ const createState = (
 
   const deliveredFileBlocks: { name: string; language: string; content: string }[] = []
 
-  const toolHistory: import('../../../agent/checkpoints.js').CheckpointToolRecord[] = []
+  const toolHistory: import('../../../tools/checkpoints.js').CheckpointToolRecord[] = []
 
   const checkpointTaskId = request.resume?.taskId ?? `task_${createId()}`
 
@@ -139,16 +110,7 @@ const createState = (
         chatIntent.needTools &&
         chatIntent.confidence >= 0.6))
 
-  const orchestratorDecision = classifyMode({
-    mode: isAgentSession ? 'agent' : 'chat',
-    forceTools: request.tools === true,
-    intent: chatIntent,
-    adaptiveChatTools: engineSettings.adaptiveChatTools,
-    backgroundEnabled: engineSettings.backgroundTasks,
-  })
-
-  const toolsEnabled =
-    isAgentSession || request.tools === true || chatSilentTools || orchestratorDecision.mode !== 'chat_direct'
+  const toolsEnabled = request.tools === true || chatSilentTools
 
     const AGENT_TOOL_NAMES = new Set<string>([
       ...Object.keys(TOOL_SPECS),
@@ -162,10 +124,6 @@ const createState = (
 
     const AGENT_LOOP_DEADLINE_MS = engineSettings.loopDeadlineMinutes * 60_000
 
-    const MAX_PARALLEL_SUBAGENTS = 4
-
-    const remoteSandboxReady = isRemoteSandboxConfigured() || cloudWorkspaceStatus() === 'available'
-
     const loopStartedAt = Date.now()
 
     const repeatedCallCounts = new Map<string, number>()
@@ -178,7 +136,6 @@ const createState = (
     sessionRecord,
     engineDecision,
     isAgentSession,
-    persona,
     requestThinking,
     requestSnapshot,
     snapshotProviderRecord,
@@ -197,13 +154,10 @@ const createState = (
     chatArtifactIntent,
     chatIntent,
     chatSilentTools,
-    orchestratorDecision,
     toolsEnabled,
     AGENT_TOOL_NAMES,
     isKnownTool,
     AGENT_LOOP_DEADLINE_MS,
-    MAX_PARALLEL_SUBAGENTS,
-    remoteSandboxReady,
     loopStartedAt,
     repeatedCallCounts,
     searchContext: undefined as string | undefined,
@@ -216,7 +170,6 @@ const createState = (
     agentEffort: undefined as EffortLevel | undefined,
     requestEffort: undefined as EffortLevel | undefined,
     AGENT_MAX_STEPS: 0,
-    budgetState: null as unknown as ReturnType<typeof initBudgetEpochs>,
     AGENT_ATTEMPT_BUDGET: 0,
     turnWatchdog: null as unknown as number | NodeJS.Timeout,
 reply: initial,
@@ -244,7 +197,6 @@ reply: initial,
     searchNotice: undefined as string | undefined,
     engineRound: 0,
     qualityFixRounds: 0,
-    lastSelfCheck: null as SelfCheckResult | null,
     learnedThisTask: false,
     independentVerificationIssues: [] as string[],
     loopGuardTool: '',
@@ -273,8 +225,8 @@ reply: initial,
   ctx.agentEffort = ctx.requestThinking ? clampEffortToModel(ctx, resolveRequestEffort(ctx.initial, ctx.requestSnapshot, getActiveModelEffort())) : undefined
   ctx.requestEffort = ctx.agentEffort
   ctx.AGENT_MAX_STEPS = computeStepBudget(ctx)
-  ctx.budgetState = initBudgetEpochs(ctx.AGENT_MAX_STEPS)
-  ctx.AGENT_ATTEMPT_BUDGET = deriveAttemptBudget(ctx.AGENT_MAX_STEPS)
+  // Attempt budget mirrors the old budget engine: 75% of steps, floor of 12 (retries incl.).
+  ctx.AGENT_ATTEMPT_BUDGET = Math.max(12, Math.ceil(ctx.AGENT_MAX_STEPS * 0.75))
   return ctx
 }
 
@@ -387,7 +339,7 @@ export const saveLoopCheckpoint = (
   failure?: TaskCheckpoint['failure'],
   trail?: OpenAIChatMessage[]
 ) => {
-  if (!ctx.engineSettings.taskCheckpoints || !ctx.isAgentSession || !ctx.toolsEnabled) {
+  if (!ctx.engineSettings.taskCheckpoints || !ctx.toolsEnabled) {
     return
   }
   saveCheckpointDebounced({
@@ -409,44 +361,6 @@ export const saveLoopCheckpoint = (
   })
 }
 
-export const noteRouteSuggestion = async (ctx: TurnState): Promise<void> => {
-try {
-  const { routeFor, createLatencyTable } = await import('../../../core/modelRouter.js')
-  routerLatencyTableHolder.current ??= createLatencyTable()
-  const estCost = (modelId: string): number => {
-    const id = modelId.toLowerCase()
-    if (/^(o1|o3|gpt-4|claude-3|claude-4|glm-4\.6|deepseek-r)/.test(id)) return 0.01
-    if (/mini|flash|lite|small|8b|7b/.test(id)) return 0.0006
-    return 0.002
-  }
-  const candidates = ctx.snapshotProviderRecord.models.slice(0, 12).map((m) => ({
-    providerId: ctx.snapshotProviderRecord.id,
-    modelId: m.id,
-    effortSupport: getSupportedEfforts(ctx.snapshotProviderRecord.id, m).length > 0
-      ? new Set<string>(getSupportedEfforts(ctx.snapshotProviderRecord.id, m))
-      : null,
-    estCostPer1k: estCost(m.id),
-    qualityTier: getSupportedEfforts(ctx.snapshotProviderRecord.id, m).length > 0 ? 0.85 : 0.6,
-  }))
-  const routeDecision = routeFor(
-    {
-      taskId: ctx.checkpointTaskId,
-      kind: ctx.isAgentSession ? 'tool_heavy' : 'chat',
-      complexity: ctx.request.question.content.length > 800 ? 3 : ctx.request.question.content.length > 200 ? 2 : 1,
-      estTokens: estimateTextTokens(ctx.request.question.content) * 4,
-    },
-    candidates,
-    ctx.engineSettings.routingPolicy,
-    routerLatencyTableHolder.current,
-  )
-  if (routeDecision) {
-    recordDiagnosticEvent('modelRouter', 'route.suggested', routeDecision.reason.slice(0, 160))
-  }
-} catch {
-  /* التوجيه استكشافي فقط — أي فشل لا يمس الطلب */
-}
-}
-
 export const createTurnContext = async (
   sessionId: string,
   initial: AssistantMessage,
@@ -462,11 +376,6 @@ export const createTurnContext = async (
   }
   set((state) => ({ streaming: { ...state.streaming, [sessionId]: controller } }))
   const ctx = createState(sessionId, initial, request, controller)
-  cognitiveBus.publish(routeEvent({ mode: ctx.engineDecision, forceAgent: request.forceAgent === true }))
-  void runtimeHooks.emitHook('onSessionStart', {
-    sessionId,
-    mode: ctx.isAgentSession ? 'agent' : 'chat',
-  })
   if (ctx.snapshotProviderRecord.id === GEMO_CLOUD_PROVIDER_ID) {
     await ensureFreshToken()
   }

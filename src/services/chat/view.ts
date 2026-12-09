@@ -6,7 +6,7 @@ import type {
   WebSearchToolResultBlock,
 } from '../api/types.js'
 import type { AssistantMessage, ImagePart, ThinkingPart } from './types.js'
-import type { AgentStagePart, AgentStepPart, PlanStepPart, PluginAuthPart, ResearchStepPart } from '../agent/types.js'
+import type { AgentStagePart, AgentStepPart, PlanStepPart, PluginAuthPart, ResearchStepPart } from '../tools/types.js'
 
 export type Source = {
   url: string

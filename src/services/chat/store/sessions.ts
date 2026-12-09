@@ -4,16 +4,12 @@ import { normalizeSession, selectVersion } from '../branches.js'
 import { settleReply } from '../reply.js'
 import { clearAllDrafts, clearDraft } from '../drafts.js'
 import { forgetInteractiveCardsForMessages } from '../interactive.js'
-import { hasResumableCheckpoint } from '../../agent/checkpoints.js'
+import { hasResumableCheckpoint } from '../../tools/checkpoints.js'
 import { maybeAutoResume } from './autoResume.js'
-import { clearAgentSession } from '../../agent/runtime.js'
-import { clearToolDiscoverySession } from '../../agent/toolDiscovery.js'
+import { clearAgentSession } from '../../tools/runtime.js'
+import { clearToolDiscoverySession } from '../../tools/toolDiscovery.js'
 import { discardQueuedSend } from './sendQueue.js'
-import { clearSessionTrackedFiles } from '../../agent/fileTracker.js'
-import { clearProjectContext } from '../../agent/projectContext.js'
-import { deleteWorkspaceSession } from '../../agent/workspaceFsTools.js'
-import { purgeCloudSessions } from '../../agent/cloudWorkspace.js'
-import { forgetZipImports } from '../../agent/workspaceImport.js'
+import { clearSessionTrackedFiles } from '../../tools/fileTracker.js'
 import { recordFeedback } from '../../usage/store.js'
 import type { SessionSummary } from '../types.js'
 import type { Session } from '../types.js'
@@ -264,14 +260,6 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     unsavedSessions.delete(id)
     pendingFiles.delete(id)
     clearDraft(id)
-    clearProjectContext(id)
-    forgetZipImports(id)
-    void deleteWorkspaceSession(id)
-    // Smart cloud cleanup: when a chat is deleted, its whole workspace subtree
-    // on the Archil disk (and its sandbox shells) is removed too, so cloud
-    // storage never accumulates dead sessions. Fire-and-forget: the local
-    // deletion has already completed and never waits on the network.
-    purgeCloudSessions([id])
     const sessionRecord = getSession(id)
     if (sessionRecord) {
       forgetInteractiveCardsForMessages(sessionRecord.messages.map((message) => message.id))

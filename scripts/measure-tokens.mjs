@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 const ROOT = new URL('../src/', import.meta.url)
 const read = (p) => readFileSync(new URL(p, ROOT), 'utf8')
 
-// ---- verbatim copy of estimateTextTokens (src/services/agent/tokenEstimate.ts) ----
+// ---- verbatim copy of estimateTextTokens (src/services/tools/tokenEstimate.ts) ----
 const estimateTextTokens = (text) => {
   if (!text) return 0
   let ascii = 0, arabic = 0, cjk = 0, other = 0

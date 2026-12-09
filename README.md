@@ -1,8 +1,8 @@
 # Gemo
 
-Gemo is an AI chat and agent workspace: a React single-page app served from the
-same origin as a Cloudflare Worker that proxies chat, images and integrations
-behind one authenticated `/v1` API.
+Gemo is an AI chat app: a React single-page app served from the same origin
+as a Cloudflare Worker that proxies chat, images and integrations behind one
+authenticated `/v1` API.
 
 ## Requirements
 

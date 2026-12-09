@@ -11,10 +11,10 @@ import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
 import { getSkillPrompt, getSkillPromptCompact, getToolPolicy, hydrateBuiltinSkillPrompts } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
-import { personaPromptText, type AgentPersona } from '../../agent/personas.js'
+import { personaPromptText, type AgentPersona } from '../../tools/personas.js'
 import { RESPONSE_POLICY_EN } from '../../policy/responsePolicy.js'
-import { estimateTextTokens } from '../../agent/tokenEstimate.js'
-import type { AgentReason } from '../../agent/types.js'
+import { estimateTextTokens } from '../../tools/tokenEstimate.js'
+import type { AgentReason } from '../../tools/types.js'
 import { notifyProviderError, notifyTaskDone } from '../../notifications/store.js'
 import { getVisibleMessages } from '../branches.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, selectContextRounds, toOpenAIMessages } from '../openaiRequest.js'
@@ -268,13 +268,9 @@ export type Request = {
   history: Message[]
   question: UserMessage
   prefix?: AssistantMessage
-  plan?: boolean
   tools?: boolean
   image?: boolean
-  gif?: boolean
   threeD?: boolean
-  skipPlan?: boolean
-  forceAgent?: boolean
   resume?: {
     taskId: string
     agentTrail: OpenAIChatMessage[]
@@ -404,8 +400,6 @@ type RequestInjections = {
   searchContext?: string
   persona?: AgentPersona
   agentEffort?: EffortLevel
-  projectContext?: string
-  workspaceContext?: string
   autonomyPrompt?: string
   memoryContext?: string
   projectRules?: string
@@ -570,9 +564,7 @@ export const buildOpenAIRequest = async (
     persona: injections.persona !== undefined,
     developmentLoop: injections.developmentLoop === true,
     hasHeavyInjections: Boolean(
-      injections.projectContext ||
-        injections.workspaceContext ||
-        injections.autonomyPrompt ||
+      injections.autonomyPrompt ||
         injections.searchContext ||
         injections.projectRules ||
         injections.semanticContext ||
@@ -598,13 +590,9 @@ export const buildOpenAIRequest = async (
   })
   const contextReserve =
     [
-      injections.projectContext,
-      injections.workspaceContext,
       injections.memoryContext,
       injections.autonomyPrompt,
       injections.searchContext,
-      injections.projectRules,
-      injections.semanticContext,
       injections.skillsContext,
       injections.imageNotice,
       injections.searchNotice,
@@ -652,11 +640,7 @@ export const buildOpenAIRequest = async (
   const injectedSystem = [
     earlierContext,
     pinnedCodeContext,
-    injections.projectRules,
-    injections.workspaceContext,
-    injections.projectContext,
     injections.memoryContext,
-    injections.semanticContext,
     injections.skillsContext,
     injections.searchContext,
     injections.autonomyPrompt,

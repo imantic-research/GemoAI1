@@ -66,11 +66,11 @@ export type ReplyBlock =
   | TextPart
   | ImagePart
   | ServerToolBlock
-  | import('../agent/types.js').AgentStepPart
-  | import('../agent/types.js').ResearchStepPart
-  | import('../agent/types.js').PlanStepPart
-  | import('../agent/types.js').PluginAuthPart
-  | import('../agent/types.js').AgentStagePart
+  | import('../tools/types.js').AgentStepPart
+  | import('../tools/types.js').ResearchStepPart
+  | import('../tools/types.js').PlanStepPart
+  | import('../tools/types.js').PluginAuthPart
+  | import('../tools/types.js').AgentStagePart
 
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 

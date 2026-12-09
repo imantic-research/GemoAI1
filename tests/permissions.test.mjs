@@ -91,28 +91,27 @@ test('اتساق القوائم: لا ميتا في READONLY وكل الأسما
   }
 })
 
-test('بوابة: النطاقات متسقة — coding يسرد، وdata تقرأ ما تكتبه', () => {
-  const src = read('src/services/agent/toolDiscovery.ts')
-  const coding = src.match(/coding: \[([^\]]+)\]/)?.[1] ?? ''
-  assert.ok(coding.includes("'list_project_files'"), 'coding domain must list files')
-  const data = src.match(/data: \[([^\]]+)\]/)?.[1] ?? ''
-  assert.ok(data.includes("'read_project_file'") && data.includes("'list_project_files'"), 'data must read what it writes')
+test('بوابة: النطاقات متسقة — كل نطاقات الشات بلا أدوات مساحة عمل', () => {
+  const src = read('src/services/tools/toolDiscovery.ts')
+  for (const domain of ['research', 'coding', 'files', 'data', 'media', 'general']) {
+    const list = src.match(new RegExp(`${domain}: \\[([^\\]]+)\\]`))?.[1] ?? ''
+    assert.ok(list.length > 0, `domain ${domain} must not be empty`)
+    assert.ok(!list.includes("'write_file'") && !list.includes("'edit_file'") && !list.includes("'python_run'"), `domain ${domain} must stay workspace-free`)
+  }
 })
 
 test('بوابة: استثناء GET/HEAD مركزي في resolvePermission — لا منطق مكرر في المسارات', () => {
-  const permSrc = read('src/services/agent/permissions.ts')
+  const permSrc = read('src/services/tools/permissions.ts')
   assert.ok(permSrc.includes('apiRequestReadFetch'), 'centralized read-fetch waiver missing')
   // مسار البث: قرار واحد بالوسائط — لا استثناء محلي ولا تجاوز ask
   const streamTools = read('src/services/chat/store/stream/tools.ts')
   assert.equal(streamTools.includes('apiRequestReadMethod'), false, 'local waiver logic still in stream')
   assert.ok(streamTools.includes('resolvePermission(name, policy, toolOrigin, input)'), 'stream must pass args')
-  // مسار الوكلاء الفرعيين: الوسائط تمر عبر guardToolCall
-  assert.ok(read('src/services/core/policyKeeper.ts').includes('resolvePermission(input.name, input.policy, \'builtin\', input.args)'))
 })
 
-test('بوابة: فشل القراءة لملف غير موجود يوجّه للإنشاء (إصلاح سيناريو الصورة)', () => {
-  const toolsSrc = read('src/services/agent/tools.ts')
-  assert.ok(toolsSrc.includes('The file does not exist yet — if the goal is a NEW file, create it directly with write_file'))
+test('بوابة: لا توجيه لكتابة ملفات مساحة العمل في كود الأدوات (شات فقط)', () => {
+  const toolsSrc = read('src/services/tools/tools.ts')
+  assert.equal(toolsSrc.includes('create it directly with write_file'), false, 'write_file guidance must be gone')
 })
 
 test('بوابة: دليل Work يمنع القراءة قبل إنشاء ملف جديد', () => {
