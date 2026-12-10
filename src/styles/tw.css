@@ -76,7 +76,6 @@ body {
   [data-slot="dropdown-menu-content"] button,
   [data-slot="hover-card-content"] button,
   [data-slot="alert-dialog-content"] button,
-  [data-slot="code-block"] button,
   [data-slot="message"] button {
     font: inherit;
     color: inherit;

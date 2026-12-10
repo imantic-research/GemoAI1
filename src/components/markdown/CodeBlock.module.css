@@ -1,7 +1,8 @@
-/* Code Block — v0.7.4 من الجذور (تصميم الصورة بالحرفية):
- * صندوق موحّد: رأس [أيقونة + اسم ملف | تبويبات Code/Preview | نسخ + ملء
- * الشاشة] ثم الجسم (كود / معاينة / فرق / ميريمايد). لا ظلال، لا زخارف —
- * حدود خفيفة فقط، كل الألوان من رموز ثيم التطبيق فتتكامل تلقائياً. */
+/* Code Block — v0.7.5 (تصميم الصورة بالحرفية + إصلاح الجودة):
+ * صندوق موحّد مسطح كالمرجع: رأس [أيقونة + اسم ملف | تبويبات Code/Preview |
+ * نسخ + ملء الشاشة] ثم الجسم (كود / معاينة / فرق / ميريمايد) — لا ظلال، لا
+ * فواصل، لا زخارف؛ الفصل بالخلفية الأفتح من الصفحة فقط، والكود يخرج
+ * مرتباً بعرض الصندوق كاملاً (حماية data-slot="code-block" في TSX). */
 
 .block {
   --cb-radius: 12px;
@@ -16,16 +17,15 @@
   overflow: hidden;
 }
 
-/* ---------- الرأس ---------- */
+/* ---------- الرأس (كالمرجع: نفس سطح الصندوق، بلا خط فاصل) ---------- */
 
 .header {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
-  min-height: 42px;
-  padding: 6px 8px 6px 12px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2, rgba(20, 24, 34, 0.1));
+  min-height: 44px;
+  padding: 8px 8px 4px 14px;
 }
 
 .file {
@@ -51,7 +51,7 @@
   line-height: 20px;
 }
 
-/* ---------- التبويبات (Code | Preview) ---------- */
+/* ---------- التبويبات (Code | Preview) — كبسولة كالمرجع، بلا حدود مضافة ---------- */
 
 .tabs {
   display: inline-flex;
@@ -87,7 +87,6 @@
   &[aria-selected='true'] {
     background: var(--dsw-alias-bg-elevated, #ffffff);
     color: var(--dsw-alias-label-primary, #1f2430);
-    box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2, rgba(20, 24, 34, 0.1));
   }
 }
 
@@ -125,7 +124,7 @@
   }
 }
 
-/* ---------- الجسم: الكود ---------- */
+/* ---------- الجسم: الكود (مرتباً بعرض الصندوق كاملاً كالمرجع) ---------- */
 
 .body {
   min-width: 0;
@@ -133,18 +132,24 @@
 
 .pre {
   margin: 0;
-  padding: 14px 16px;
+  padding: 16px 20px 18px;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
   max-height: 560px;
   font-family: var(--ds-font-family-code, ui-monospace, monospace);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.7;
   tab-size: 2;
 }
 
 .code {
   display: block;
   white-space: pre;
+  /* حماية مضاعفة: حتى لو خرق سطرٌ خارجي قاعدة، يبقى الكود كتلة بعرض
+     الصندوق لا بطاقة رمادية بحجم المحتوى (عيب الصورة 1) */
+  width: 100%;
+  background: none;
+  padding: 0;
 }
 
 /* ---------- الجسم: المعاينة ---------- */
@@ -180,7 +185,7 @@
   background: var(--dsw-alias-bg-base, #ffffff);
 }
 
-/* ---------- ملء الشاشة ---------- */
+/* ---------- ملء الشاشة (يحسم نفسه على المحتوى — لا تمطّط فارغاً) ---------- */
 
 .fullscreenLayer {
   position: fixed;
@@ -192,7 +197,7 @@
   padding: 24px;
   background: color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 72%, rgba(10, 12, 16, 0.55));
   backdrop-filter: blur(2px);
-  animation: cb-fs-in 0.18s ease both;
+  animation: cb-fs-in 0.16s ease both;
 }
 
 @keyframes cb-fs-in {
@@ -209,48 +214,62 @@
   display: flex;
   flex-direction: column;
   width: min(1100px, 100%);
-  height: min(86vh, 900px);
+  /* v0.7.5 «ما يتمطّط»: الطبقة تتحجم على المحتوى نفسه (كود قصير = صندوق
+     صغير مرتب) وتتوقف عند سقف 86vh — الكود الأطول يمرّر داخلياً لا
+     يفرّغ الصندوق بتمطّط عمودي. */
+  height: auto;
+  min-height: 0;
+  max-height: min(86vh, 900px);
   border: 1px solid var(--dsw-alias-border-l2, rgba(20, 24, 34, 0.1));
   border-radius: 14px;
   background: var(--dsw-alias-markdown-code-block, #f7f8fa);
   overflow: hidden;
-  animation: cb-fs-panel-in 0.2s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  /* v0.7.5 «دقيق ما يتمطّط»: ظهور بتعتيم خالص بلا تحجيم ولا إزاحة —
+     الطبقة تُفتح نظيفة كالمرجع تماماً */
+  animation: cb-fs-panel-in 0.16s ease both;
 }
 
 @keyframes cb-fs-panel-in {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.985);
   }
 
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
 .fullscreenBody {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 
+  /* الكود: يأخذ مساحة محتواه، وإن تجاوز سقف الطبقة (86vh) يتقلص
+     (min-height: 0) ويمرّر داخلياً — لا فراغ ولا تمطّط */
   > pre {
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
     max-height: none;
   }
 
+  /* معاينة HTML: ارتفاع معقول داخل طبقة تتحجم على المحتوى */
   > iframe {
-    flex: 1;
-    height: auto;
+    flex: none;
+    height: min(70vh, 720px);
+  }
+
+  > div {
+    flex: 1 1 auto;
+    min-height: 0;
   }
 }
 
-:global(body.motion-off) .fullscreenLayer,
-:global(body.motion-reduced) .fullscreenLayer,
-:global(body.motion-off) .fullscreenPanel,
-:global(body.motion-reduced) .fullscreenPanel {
-  animation: none;
+@media (prefers-reduced-motion: reduce) {
+  .fullscreenLayer,
+  .fullscreenPanel {
+    animation: none;
+  }
 }
 
 @media (max-width: 640px) {
@@ -264,7 +283,11 @@
 
   .fullscreenPanel {
     width: 100%;
-    height: 94vh;
+    max-height: 94vh;
+  }
+
+  .fullscreenBody > iframe {
+    height: 72vh;
   }
 
   .previewFrame,

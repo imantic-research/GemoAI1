@@ -1,14 +1,20 @@
-/* Text Generate Effect — from-the-roots (v0.7.4).
+/* Text Generate Effect — v0.7.5 «القفل من الجذور + ربط بـ Beta mood UI».
    كل كلمة: شفافية 0 → 1، ضبابية 3px → 0، صعود 3px → 0، بمدة 0.4s
    و easing نبضي ناعم. التتابع بين الكلمات يأتي من animation-delay
-   (سطر inline من المكوّن: 0.04s للعرض الساكن، 0 أثناء البث). */
+   (سطر inline من المكوّن: 0.04s للعرض الساكن، 0 أثناء البث).
 
-.root {
-  display: block;
-}
+   القفل: مقفلة على كل الأجهزة افتراضياً — الكلمات تظهر فوراً بلونها
+   الطبيعي. تُفتح فقط عند تفعيل Beta mood UI (data-icon-mood على body). */
 
 .word {
   display: inline-block;
+  /* الحالة المقفلة: كلمة عادية مرئية فوراً */
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+:global(body[data-icon-mood='beta']) .word {
   opacity: 0;
   animation: text-generate-word 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -27,17 +33,9 @@
   }
 }
 
-/* إيقاف الحركة: الكلمات تظهر فوراً بلونها الطبيعي */
-:global(body.motion-off) .word,
-:global(body.motion-reduced) .word {
-  animation: none;
-  opacity: 1;
-  filter: none;
-  transform: none;
-}
-
+/* إيقاف الحركة حتى داخل Beta mood إن طلب النظام تقليلها (إتاحة فقط) */
 @media (prefers-reduced-motion: reduce) {
-  .word {
+  :global(body[data-icon-mood='beta']) .word {
     animation: none;
     opacity: 1;
     filter: none;

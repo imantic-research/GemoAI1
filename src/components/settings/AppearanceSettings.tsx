@@ -1,11 +1,9 @@
 import clsx from 'clsx'
 import { Palette, Sparkles, Scaling, Image as ImageIcon } from '../base/lucideMood.js'
-import { Switch } from '../base/Switch.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   setAccent,
   setDensity,
-  setMotion,
   setBackgroundStyle,
   useSettings,
   type AccentColor,
@@ -28,13 +26,12 @@ const BACKGROUND_OPTIONS: { value: BackgroundStyle; labelKey: 'backgroundSolid' 
   { value: 'glow', labelKey: 'backgroundGlow' },
 ]
 
-// الجولة 9 — إعادة ترتيب صفحة المظهر (طلب «زيلها Typography ونظّم الصفحة»):
-// حُذف قسم Typography بالكامل (الخط وحيد منذ الجولة 7 والمقاس يتكيف تلقائياً)
-// والصفحة أربعة أقسام نظيفة: الحركة → الكثافة → الخلفية → لون العلامة.
+// الجولة 9 — إعادة ترتيب صفحة المظهر، وv0.7.5 — «زيل القفل من الجذور»:
+// قسم Motion حُذف بالكامل — الحركات مقفلة على كل الأجهزة ومرتبطة بـ
+// Beta mood UI (General) لا بمفتاح منفصل. الصفحة ثلاثة أقسام نظيفة.
 export const AppearanceSettings = () => {
   return (
     <>
-      <Motion />
       <Density />
       <Background />
       <AccentColor />
@@ -69,27 +66,6 @@ const SectionShell = ({
     {children}
   </div>
 )
-
-const Motion = () => {
-  const t = useTranslate()
-  const motion = useSettings((state) => state.motion)
-  return (
-    <SectionShell
-      Icon={Sparkles}
-      title={t('motionStudioTitle')}
-      description={t('motionStudioDesc')}
-      trailing={
-        <span className={styles.sectionSwitch}>
-          <Switch
-            checked={motion === 'on'}
-            onChange={(value) => setMotion(value ? 'on' : 'off')}
-            label={t('motionStudioTitle')}
-          />
-        </span>
-      }
-    />
-  )
-}
 
 const Density = () => {
   const t = useTranslate()

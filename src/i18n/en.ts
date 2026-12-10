@@ -845,9 +845,6 @@ export const en = {
   linkedProviderDisabled: 'This sign-in provider is not enabled for Gemo yet — enable it in the Firebase console, or try another one.',
   linkedNetwork: 'Network hiccup while linking — check your connection and try again.',
 
-  motionStudioTitle: 'Motion',
-  motionStudioHint: 'One switch for every animation in the app.',
-  motionStudioDesc: 'Enable smooth animations across the app',
   motionStateOn: 'Animations on',
   motionStateOff: 'Animations off',
 

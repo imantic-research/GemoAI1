@@ -6,8 +6,6 @@ export type Locale = 'en-US'
 
 export type ThemePreference = 'light' | 'dark' | 'soft' | 'system'
 
-export type MotionSpeed = 'on' | 'off'
-
 export type Density = 'comfortable' | 'compact'
 export type BackgroundStyle = 'solid' | 'gradient' | 'glow'
 /** v0.7.1 — Icon mood UI: «stable» الأيقونات الحالية، «beta» أيقونات Freehand Duotone */
@@ -61,7 +59,6 @@ type Settings = {
   thinking: boolean
   botCharacter: 'clover' | 'pill' | 'cloud' | 'star'
   siderCollapsed: boolean
-  motion: MotionSpeed
   fontFamily: FontFamilyChoice
   chatFontFamily?: FontFamilyChoice
   codeFontFamily: CodeFontChoice
@@ -98,7 +95,6 @@ const KEYS = {
   thinking: 'chat-demo:thinking',
   botCharacter: 'chat-demo:bot-character',
   siderCollapsed: 'chat-demo:sider-collapsed',
-  motion: 'chat-demo:motion',
   fontFamily: 'chat-demo:font-family',
   chatFontFamily: 'chat-demo:chat-font-family',
   codeFontFamily: 'chat-demo:code-font-family',
@@ -179,14 +175,20 @@ const initialVoiceInputLang = (): VoiceInputLang => {
   return saved === 'ar' || saved === 'en' ? saved : 'auto'
 }
 
-const initialMotion = (): MotionSpeed => {
-  const saved = read(KEYS.motion)
-  const migrated: MotionSpeed = saved === 'off' ? 'off' : 'on'
-  if (saved !== migrated) {
-    write(KEYS.motion, migrated)
+/* v0.7.5 — «قفل الحركة من الجذور»: مفتاح Motion القديم أُزيل من الجذور —
+   كل حركات النص (TextShimmer + ولادة الكلمات + ذيل البث) مقفلة على كل
+   الأجهزة ولا تعمل إلا عند تفعيل Beta mood UI (iconMood). أي مفتاح
+   motion محفوظ قديماً يُنظّف من التخزين. */
+const purgeLegacyMotionKey = () => {
+  try {
+    localStorage.removeItem('chat-demo:motion')
+  } catch {
+    /* ignore */
   }
-  return migrated
 }
+
+purgeLegacyMotionKey()
+
 
 const initialFontFamily = (): FontFamilyChoice => {
   const saved = read(KEYS.fontFamily)
@@ -242,7 +244,6 @@ export const useSettings = create<Settings>(() => ({
     ? (read(KEYS.botCharacter) as 'clover' | 'pill' | 'cloud' | 'star')
     : 'clover',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
-  motion: initialMotion(),
   fontFamily: initialFontFamily(),
   chatFontFamily: initialChatFontFamily(),
   codeFontFamily: initialCodeFontFamily(),
@@ -333,10 +334,6 @@ const removeLegacyAccentKey = () => {
   }
 }
 
-export const setMotion = (motion: MotionSpeed) => {
-  write(KEYS.motion, motion)
-  useSettings.setState({ motion })
-}
 
 export const setFontFamily = (fontFamily: FontFamilyChoice) => {
   write(KEYS.fontFamily, fontFamily)
