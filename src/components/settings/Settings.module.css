@@ -312,6 +312,123 @@
   font-weight: 600;
 }
 
+/* v0.7.9 — زر Icon mood: ضغطة واحدة تبدّل أيقونات التطبيق إلى Freehand
+   Duotone. الزر يُظهر حالة التشغيل بصرياً (مسار + مقبض) ونصياً (On / Off). */
+
+.iconMoodButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-skeleton);
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 16px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.iconMoodButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.iconMoodButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+.iconMoodButtonOn {
+  border-color: var(--dsw-alias-border-l1, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--ds-color-prime-blue-500, #5b8def) 12%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+
+.iconMoodGlyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.iconMoodGlyph svg {
+  width: 18px;
+  height: 18px;
+}
+
+.iconMoodText {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.iconMoodLabel {
+  font-weight: 600;
+}
+
+.iconMoodState {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.iconMoodButtonOn .iconMoodState {
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-label-secondary));
+}
+
+.iconMoodTrack {
+  position: relative;
+  display: inline-block;
+  width: 26px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-base-contrast-low, rgba(0, 0, 0, 0.14));
+  transition: background-color 0.18s var(--ds-ease-in-out);
+}
+
+.iconMoodKnob {
+  position: absolute;
+  top: 2px;
+  inset-inline-start: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dsw-alias-bg-base, #fff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  transition: transform 0.18s var(--ds-ease-in-out);
+}
+
+.iconMoodButtonOn .iconMoodTrack {
+  background: var(--dsw-alias-brand-primary);
+}
+
+.iconMoodButtonOn .iconMoodKnob {
+  transform: translateX(12px);
+}
+
+@media (max-width: 640px) {
+  .iconMoodButton {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+:global(body.motion-off) .iconMoodTrack,
+:global(body.motion-off) .iconMoodKnob {
+  transition: none;
+}
+
 @media (max-width: 640px) {
   .modeSeg {
     width: 100%;

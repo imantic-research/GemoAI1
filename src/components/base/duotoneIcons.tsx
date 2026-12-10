@@ -767,7 +767,10 @@ export type DuotoneIconProps = SVGProps<SVGSVGElement> & {
 const OPTICAL_SCALE = 1.15
 
 export const DuotoneIcon = ({ size = 16, name, strokeWidth, ...rest }: DuotoneIconProps) => {
-  const spec = DUOTONE_REGISTRY[name]
+  // v0.7.9 — اسم ناقص كان يُرجع null فتبقى فجوة صامتة في الواجهة. الآن
+  // يُسقط إلى دائرة عامة، ويضمن scripts/audit-duotone-icons.mjs عدم وجود
+  // اسم ناقص أصلاً (كل أغلفة lucide مرتبطة بسجل موجود).
+  const spec = DUOTONE_REGISTRY[name] ?? DUOTONE_REGISTRY.circle
   if (!spec) {
     return null
   }

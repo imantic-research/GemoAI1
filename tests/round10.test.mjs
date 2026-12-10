@@ -113,15 +113,15 @@ test('v0.7.4: TextShimmer/TextGenerateEffect من الجذور ومتكاملة 
   const shimmer = read('src/components/ui/TextShimmer.tsx')
   assert.ok(shimmer.includes('duration = 2'), 'ShiningText default 2s duration')
 
-  // TextGenerateEffect بالمعايير المضبوطة: 0.4s مدة، 0.04s تتابع، 3px ضبابية، 3px صعود.
+  // TextGenerateEffect: 0.28s مدة (v0.7.9 أسرع)، 0.04s تتابع، 3px ضبابية، 3px صعود.
   const generate = read('src/components/ui/text-generate-effect.tsx')
   assert.ok(generate.includes('stagger = 0.04'), 'word stagger 0.04s (LLM typing speed)')
-  assert.ok(generate.includes('duration = 0.4'), 'word duration 0.4s')
+  assert.ok(generate.includes('duration = 0.28'), 'word duration 0.28s')
   assert.ok(generate.includes('TextGenerateEffect'), 'TextGenerateEffect component exported')
   const generateCss = read('src/components/ui/text-generate-effect.module.css')
   assert.ok(generateCss.includes('blur(3px)'), '3px blur')
   assert.ok(generateCss.includes('translateY(3px)'), '3px rise')
-  assert.ok(generateCss.includes('0.4s'), '0.4s duration in CSS')
+  assert.ok(generateCss.includes('0.28s'), '0.28s duration in CSS')
   // البث: عقد النص في المحادثة تغلّف الكلمات بصنف الحركة نفسه.
   const renderer = read('src/components/markdown/MarkdownAstRenderer.tsx')
   assert.ok(renderer.includes('generateWordClass'), 'streaming words animate with the generate effect')
@@ -192,10 +192,11 @@ test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood 
   assert.ok(!mdCss.includes('animation: ds-block-in') && !mdCss.includes('@keyframes ds-block-in'), 'whole-block animation removed (words only)')
   assert.ok(!read('src/components/messages/timeline/ActivityTimeline.tsx').includes('ds-streaming-tail'), 'tail class gone from the thinking row')
 
-  // 4) البث: useSmoothStream يعمل دائماً أثناء البث.
+  // 4) البث: بلا قفل mood وبلا مؤقّت تمهيد اصطناعي.
   const stream = read('src/components/messages/useSmoothStream.ts')
   assert.ok(!stream.includes('iconMood'), 'smooth stream works without mood gate')
-  assert.ok(stream.includes('const enabled = active'), 'smooth stream enabled while streaming')
+  assert.ok(!stream.includes('setInterval') && !stream.includes('requestAnimationFrame'), 'no artificial reveal timer')
+  assert.ok(stream.includes('display: text'), 'text follows model output directly')
 })
 
 test('v0.7.5: صندوق الكود — زيل الشفافية و البطاقة الرمادية و الفراغ (أمر الصورة 1)', () => {
@@ -282,4 +283,23 @@ test('v0.7.8: عقد حركة واحد — لا قفل نظام تشغيل يق�
   const word = read('src/components/ui/text-generate-effect.module.css')
   assert.ok(word.includes('animation: text-generate-word'), 'word animation always on')
   assert.ok(word.includes('body.motion-off'), 'word stays visible when switched off')
+})
+
+test('v0.7.9: أيقونات Freehand Duotone، زر واحد، نص أسرع بلا مؤقّت، وطيّ Notion', () => {
+  // 1) زر Icon mood صار زراً واحداً (role=switch) يبدّل المنظومة بضغطة.
+  const settingsUi = read('src/components/settings/SettingsDialog.tsx')
+  assert.ok(settingsUi.includes('role="switch"'), 'single toggle switch for icon mood')
+  assert.ok(settingsUi.includes("setIconMood(current ? 'stable' : 'beta')"), 'one press flips the whole icon set')
+
+  // 2) الاسم الناقص لا يُخفي الأيقونة (كان DuotoneIcon يُرجع null).
+  const duotone = read('src/components/base/duotoneIcons.tsx')
+  assert.ok(duotone.includes('DUOTONE_REGISTRY.circle'), 'missing name falls back to a visible icon')
+
+  // 3) الخط الزمني: طيّ بارتفاع منساب (grid 0fr→1fr) وصفوف تهبط عند الفتح.
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  assert.ok(timeline.includes('styles.collapse') && timeline.includes('styles.collapseOpen'), 'collapse wrapper wired')
+  const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css')
+  assert.ok(timelineCss.includes('grid-template-rows: 0fr') && timelineCss.includes('grid-template-rows: 1fr'), 'height eases 0fr→1fr')
+  assert.ok(timelineCss.includes('translateY(-5px)'), 'rows drop down from above')
+  assert.ok(!timelineCss.includes('motion-reduced'), 'no dead motion-reduced contract in the timeline')
 })
