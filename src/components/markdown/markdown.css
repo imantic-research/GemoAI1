@@ -519,7 +519,11 @@
  * 0.4s، شفافية 0→1، صعود 3px — الضبابية انتقلت إلى مستوى الكلمة (blur 3px
  * في text-generate-effect) فلا تتحرك كل كتلة كبيرة بفلتر مكلف؛ الكلمات
  * داخل الكتلة تنبثق بتتابع 0.04s نفسه لحظة ظهورها (TextContent). */
-.ds-markdown.ds-streaming > * {
+/* v0.7.5 «القفل من الجذور»: كل حركات البث (ولادة الكتلة + ذيل التلاشي)
+   مقفلة على كل الأجهزة، وتُفتح فقط عند تفعيل Beta mood UI
+   (body[data-icon-mood='beta'] من appearance.ts) — لا مفتاح Motion
+   منفصل بعد اليوم، والربط بالثيمات واحد عبر رموز الثيم نفسها. */
+body[data-icon-mood='beta'] .ds-markdown.ds-streaming > * {
   animation: ds-block-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -535,11 +539,6 @@
   }
 }
 
-/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
-body.motion-reduced .ds-markdown.ds-streaming > * {
-  animation: none;
-}
-
 /* v1.48.4：行尾硬光标已移除 —— 旧“分隔线最后一块不显示光标”的例外随之作废 */
 
 /* ---------- v1.45.0 Progressive Streaming Tail（Claude 质感 · 用户规格） ----------
@@ -553,16 +552,21 @@ body.motion-reduced .ds-markdown.ds-streaming > * {
  *     渐弱，mask-composite: intersect）→ 模糊强度沿行尾递增、不外溢上一行；
  *  C. dir="auto"（MarkdownAstRenderer 根）+ :dir(rtl) 方向变体 —— 阿语行尾在
  *     左、英语在右，各取正确方向；
- *  D. Thinking / Narration 行用 .ds-streaming-tail（同一效果、无光标）。 */
-.ds-markdown.ds-streaming > :last-child,
-.ds-markdown.ds-streaming-tail > :last-child {
+ *  D. Thinking / Narration 行用 .ds-streaming-tail（同一效果、无光标）。
+ * v0.7.5 — قفل من الجذور (أمر «زيل الشفافية عن الكود»):
+ *  1) صناديق الكود (.md-code-block) مستثناة نهائياً — لا شفافية ولا ضبابية
+ *     فوق الكود أبداً على أي جهاز وفي أي مود (كانت الصورة 1 تظهرها فوق أسطر
+ *     الكود فتبدو مكسورة)؛
+ *  2) الذيل كله مقفل افتراضياً ويعمل فقط مع Beta mood UI. */
+body[data-icon-mood='beta'] .ds-markdown.ds-streaming > :last-child:not(.md-code-block),
+body[data-icon-mood='beta'] .ds-markdown.ds-streaming-tail > :last-child:not(.md-code-block) {
   position: relative;
   -webkit-mask-image: linear-gradient(to bottom, #000 55%, rgba(0, 0, 0, 0.25) 97%);
   mask-image: linear-gradient(to bottom, #000 55%, rgba(0, 0, 0, 0.25) 97%);
 }
 
-.ds-markdown.ds-streaming > :last-child::before,
-.ds-markdown.ds-streaming-tail > :last-child::before {
+body[data-icon-mood='beta'] .ds-markdown.ds-streaming > :last-child:not(.md-code-block)::before,
+body[data-icon-mood='beta'] .ds-markdown.ds-streaming-tail > :last-child:not(.md-code-block)::before {
   content: '';
   position: absolute;
   inset-inline-end: -3px;
@@ -585,8 +589,8 @@ body.motion-reduced .ds-markdown.ds-streaming > * {
 }
 
 /* RTL（dir="auto" 推导出的阿语回复）：行尾在 inline-end = 左侧 → 渐变反向 */
-.ds-markdown:dir(rtl).ds-streaming > :last-child::before,
-.ds-markdown:dir(rtl).ds-streaming-tail > :last-child::before {
+body[data-icon-mood='beta'] .ds-markdown:dir(rtl).ds-streaming > :last-child:not(.md-code-block)::before,
+body[data-icon-mood='beta'] .ds-markdown:dir(rtl).ds-streaming-tail > :last-child:not(.md-code-block)::before {
   -webkit-mask-image:
     linear-gradient(to right, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
     linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
@@ -595,22 +599,6 @@ body.motion-reduced .ds-markdown.ds-streaming > * {
     linear-gradient(to right, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
     linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
   mask-composite: intersect;
-}
-
-/* Reduce Motion / Motion Off：静态效果一并退役（规格 5 «احترم تقليل الحركة»） */
-body.motion-reduced .ds-markdown.ds-streaming > :last-child,
-body.motion-reduced .ds-markdown.ds-streaming-tail > :last-child,
-body.motion-off .ds-markdown.ds-streaming > :last-child,
-body.motion-off .ds-markdown.ds-streaming-tail > :last-child {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-body.motion-reduced .ds-markdown.ds-streaming > :last-child::before,
-body.motion-reduced .ds-markdown.ds-streaming-tail > :last-child::before,
-body.motion-off .ds-markdown.ds-streaming > :last-child::before,
-body.motion-off .ds-markdown.ds-streaming-tail > :last-child::before {
-  display: none;
 }
 
 /* v1.0.8 Interactive Response Engine：gemo-interactive 围栏流式闭合前的极轻占位 */

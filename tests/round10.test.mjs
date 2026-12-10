@@ -164,3 +164,57 @@ test('v0.7.2: أيقونات Beta mood أكبر + مقايس DeepSeek 2026 في 
   const voice = read('src/components/chatInput/VoiceButton.module.css')
   assert.ok(voice.includes('width: 32px'), 'mic slot matches the 32px send button')
 })
+
+test('v0.7.5: قفل الحركة من الجذور + ربطها بـ Beta mood UI (أمر «زيل القفل و اربطه بـ Beta mood»)', () => {
+  // 1) مفتاح Motion أُزيل من الجذور: لا حقل ولا دوّال في settings ولا قسم في
+  //    صفحة المظهر — القفل الوحيد الآن هو Beta mood UI.
+  const settings = read('src/services/settings.ts')
+  assert.ok(!settings.includes('MotionSpeed'), 'MotionSpeed type removed from the roots')
+  assert.ok(!settings.includes('setMotion'), 'setMotion removed from the roots')
+  assert.ok(!settings.includes("'chat-demo:motion'") || settings.includes("removeItem('chat-demo:motion')"), 'legacy motion key purged, not read')
+  const appearance = read('src/components/settings/AppearanceSettings.tsx')
+  assert.ok(!appearance.includes('setMotion') && !appearance.includes('motionStudio'), 'Motion section deleted from Appearance settings')
+
+  // 2) الربط من الجذور: appearance.ts يضبط data-icon-mood على body من iconMood،
+  //    وكل أنماط حركة النص تقرأها — مفتاح واحد لا شروط مشتتة.
+  const apply = read('src/app/appearance.ts')
+  assert.ok(apply.includes("setAttribute('data-icon-mood', 'beta')"), 'body carries data-icon-mood=beta')
+  assert.ok(!apply.includes('classList.toggle(\'motion-off\''), 'old motion-off lock plumb removed')
+
+  // 3) الحركات مقفلة افتراضياً وتُفتح فقط مع Beta mood UI:
+  const shimmerCss = read('src/components/ui/TextShimmer.module.css')
+  assert.ok(shimmerCss.includes("body[data-icon-mood='beta']"), 'shimmer animated only under Beta mood')
+  const generateCss = read('src/components/ui/text-generate-effect.module.css')
+  assert.ok(generateCss.includes("body[data-icon-mood='beta']"), 'word animation only under Beta mood')
+  assert.ok(generateCss.includes('blur(3px)') && generateCss.includes('translateY(3px)'), '3px blur + 3px rise kept')
+  const mdCss = read('src/components/markdown/markdown.css')
+  assert.ok(mdCss.includes("body[data-icon-mood='beta'] .ds-markdown.ds-streaming"), 'streaming block-in gated on Beta mood')
+
+  // 4) البث: useSmoothStream يتبع iconMood لا مفتاح Motion المحذوف.
+  const stream = read('src/components/messages/useSmoothStream.ts')
+  assert.ok(stream.includes("state.iconMood !== 'beta'"), 'smooth stream gated on Beta mood')
+})
+
+test('v0.7.5: صندوق الكود — زيل الشفافية و البطاقة الرمادية و الفراغ (أمر الصورة 1)', () => {
+  // 1) data-slot="code-block" على الجذر يحمي الكود من أنماط code الخطية
+  //    (البطاقة الرمادية inline-flex بحجم المحتوى + فراغ يمين الكود).
+  const codeBlock = read('src/components/markdown/CodeBlock.tsx')
+  assert.ok(codeBlock.includes('data-slot="code-block"'), 'code block root carries data-slot guard')
+
+  // 2) شفافية ذيل البث (mask + blur) مستثنية عن صناديق الكود نهائياً وعلى
+  //    كل المودات — لا ضبابية ولا تلاشٍ فوق الكود أبداً (عيب الصورة 1).
+  const mdCss = read('src/components/markdown/markdown.css')
+  assert.ok(mdCss.includes(':last-child:not(.md-code-block)'), 'streaming tail never touches code blocks')
+
+  // 3) الجودة كالمرجع: رأس بلا خط فاصل، تبويب نظيف بلا حدود مضافة، كود
+  //    مرتب بعرض الصندوق، وطبقة ملء الشاشة تتحسم على المحتوى لا تمطّط.
+  const css = read('src/components/markdown/CodeBlock.module.css')
+  assert.ok(!css.includes('border-bottom'), 'flat header like the reference (no divider)')
+  assert.ok(!css.includes('box-shadow: inset'), 'active tab pill has no inset border')
+  assert.ok(css.includes('width: 100%') && css.includes('background: none'), 'code renders full width, never a gray content-sized card')
+  assert.ok(css.includes('line-height: 1.7'), 'roomy 1.7 line height like the reference')
+  assert.ok(css.includes('height: auto') && css.includes('max-height: min(86vh, 900px)'), 'fullscreen fits content up to 86vh cap (no stretch)')
+
+  // 4) إزالة القفل الميت: لا motion-off في ملف الصندوق (المفتاح مُزيل).
+  assert.ok(!css.includes('motion-off'), 'dead motion-off rules purged from the code block')
+})

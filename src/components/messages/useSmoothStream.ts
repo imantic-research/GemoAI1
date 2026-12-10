@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useSettings } from '../../services/settings.js'
 
 export const useSmoothStream = (text: string, active: boolean): { display: string; catching: boolean } => {
-  const motionOff = useSettings((state) => state.motion === 'off')
+  // v0.7.5 — القفل من الجذور: تمهيد البث يتحرك فقط مع Beta mood UI
+  const motionOff = useSettings((state) => state.iconMood !== 'beta')
   const enabled = active && !motionOff
   const [display, setDisplay] = useState(enabled ? '' : text)
   const stateRef = useRef({ shown: enabled ? 0 : text.length, raf: 0, last: 0, target: text })

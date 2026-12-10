@@ -81,5 +81,6 @@ export function ReadingBars({ mode }: { mode: 'loading' | 'playing' }) {
 }
 
 function useMotionOff() {
-  return useSettings((state) => state.motion === 'off')
+  // v0.7.5 — القفل من الجذور: الحركات تعمل فقط مع Beta mood UI
+  return useSettings((state) => state.iconMood !== 'beta')
 }

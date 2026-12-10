@@ -21,16 +21,21 @@ import { copyText } from '../../utils/clipboard.js'
 import styles from './CodeBlock.module.css'
 
 /**
- * Code Block — v0.7.4 من الجذور (تصميم الصورة بالحرفية):
+ * Code Block — v0.7.5 (تصميم الصورة بالحرفية + إصلاح الجودة من الجذور):
  *
  * صندوق واحد موحّد: رأس بيسارٍه اسم الملف (بأيقونة ملف) ثم تبويبات
  * Code | Preview (أو Diagram | Code للميريمايد)، وفي يمين الرأس زرّا
  * النسخ وملء الشاشة — لا شيء آخر، لا ظلال ولا زخارف.
  *
- * - المعاينة القديمة عبر لوحة artifacts أُزيلت من الجذور (زر التشغيل
- *   ومسار اللوحات الحيّ) — المعاينة الآن مدمجة داخل
- *   الصندوق نفسه: تبويب Preview يعرض HTML في إطار sandbox أو SVG كصورة
- *   أو Markdown مرسوماً، وزر ملء الشاشة يفتح الصندوق كطبقة كاملة.
+ * - v0.7.5 «زيل الرمادي و الفراغ»: السمة data-slot="code-block" على الجذر
+ *   تحمي الكود من أنماط code الخطية في markdown.css التي كانت تجعل
+ *   <code> صندوقاً رمادياً inline-flex بحجم المحتوى (البطاقة الرمادية
+ *   الداخلية + الفراغ العملاق على يمين الكود في الصورة 1) — الآن الكود
+ *   يخرج مرتباً بعرض الصندوق كاملاً كالمرجع تماماً.
+ * - المعاينة القديمة عبر لوحة artifacts أُزيلت من الجذور — المعاينة مدمجة
+ *   داخل الصندوق نفسه: تبويب Preview يعرض HTML في إطار sandbox أو SVG
+ *   كصورة أو Markdown مرسوماً، وزر ملء الشاشة يفتح الصندوق كطبقة كاملة
+ *   تتحجم على المحتوى (لا تمطّط فارغة) حتى سقف 86vh.
  * - diff يبقى عرضاً خاصاً بلا تبويبات (إحصاءات +n/−n في الرأس).
  * - Prism والتحميل عند الطلب كما هما.
  */
@@ -342,7 +347,11 @@ export const CodeBlock = memo(function CodeBlock({
   )
 
   return (
-    <div className={`${styles.block} md-code-block`} data-fullscreen={fullscreen ? '' : undefined}>
+    <div
+      className={`${styles.block} md-code-block`}
+      data-slot="code-block"
+      data-fullscreen={fullscreen ? '' : undefined}
+    >
       <div className={styles.header}>
         <span className={styles.file}>
           <FileCodeIcon size={14} strokeWidth={1.8} aria-hidden />
@@ -403,7 +412,7 @@ export const CodeBlock = memo(function CodeBlock({
                 }
               }}
             >
-              <div className={styles.fullscreenPanel}>
+              <div className={styles.fullscreenPanel} data-slot="code-block">
                 <div className={styles.header}>
                   <span className={styles.file}>
                     <FileCodeIcon size={14} strokeWidth={1.8} aria-hidden />

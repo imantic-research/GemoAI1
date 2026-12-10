@@ -2,7 +2,6 @@ import {
   useSettings,
   type CodeFontChoice,
   type FontFamilyChoice,
-  type MotionSpeed,
 } from '../services/settings.js'
 
 const CN_SANS = "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif"
@@ -34,14 +33,22 @@ const CODE_STACKS: Record<CodeFontChoice, string> = {
   'geist-mono': MONO_STACK,
 }
 
-export const isMotionOff = (): boolean => useSettings.getState().motion === 'off'
+/* v0.7.5 — «قفل الحركة من الجذور + ربطها بـ Beta mood UI» (أمر المستخدم):
+   مفتاح Motion القديم أُزيل من الجذور تماماً. كل حركات النص (وميض
+   TextShimmer، ولادة الكلمات TextGenerateEffect، ذيل البث المتلاشي) مقفلة
+   على كل الأجهزة، وتُفتح فقط عند تفعيل Beta mood UI — عبر خاصية واحدة
+   على body تقرأها كل أنماط الحركة، فالربط من الجذور وليس شرطاً مشتتاً. */
+export const isMotionOff = (): boolean => useSettings.getState().iconMood !== 'beta'
 
-const applyMotion = (motion: MotionSpeed) => {
+const applyIconMood = (iconMood: 'stable' | 'beta') => {
   const body = document.body
-  body.classList.toggle('motion-off', motion === 'off')
-  body.classList.remove('motion-reduced', 'motion-full')
-  body.style.removeProperty('--ds-transition-duration')
-  body.style.removeProperty('--ds-transition-duration-slow')
+  if (iconMood === 'beta') {
+    body.setAttribute('data-icon-mood', 'beta')
+  } else {
+    body.removeAttribute('data-icon-mood')
+  }
+  /* تنظيف صنفَي القفل القديمَين إن بقيا من جلسة سابقة (مفتاح Motion مُزيل) */
+  body.classList.remove('motion-off', 'motion-reduced', 'motion-full')
 }
 
 const applyDensity = (density: 'comfortable' | 'compact') => {
@@ -102,7 +109,6 @@ const applyTypography = (
 
 const applyAppearance = () => {
   const {
-    motion,
     fontFamily,
     chatFontFamily,
     codeFontFamily,
@@ -111,8 +117,9 @@ const applyAppearance = () => {
     density,
     backgroundStyle,
     accent,
+    iconMood,
   } = useSettings.getState()
-  applyMotion(motion)
+  applyIconMood(iconMood)
   applyTypography(fontFamily, chatFontFamily, codeFontFamily, fontSize, lineHeight)
   applyDensity(density)
   applyBackgroundStyle(backgroundStyle)
