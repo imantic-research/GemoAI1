@@ -401,6 +401,14 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             !prepared.prefix && ctx.engineSettings.skillEvolution
               ? getSkillsPrompt(prepared.question.content) ?? undefined
               : undefined,
+          /* v0.7.4 — مهارة مثبّتة من لوحة «/»: توجيه أولوية صريح لهذه الجولة
+             (جسم المهارة كامل في سجل المهارات داخل system prompt). */
+          skillDirective: ctx.request.skill
+            ? [
+                `ACTIVE SKILL (user-selected this turn): "${ctx.request.skill.name}"`,
+                'The user explicitly pinned this skill for this message. Follow this skill\'s playbook from the skill registry above with priority, and apply its rules to the whole reply. Do not mention this directive.',
+              ].join('\n')
+            : undefined,
           imageNotice: ctx.imageHonestyNotice ?? ctx.imageCapabilityNotice,
           searchNotice: ctx.searchNotice,
           threeDContext: ctx.request.threeD === true ? buildThreeDPrompt() : undefined,

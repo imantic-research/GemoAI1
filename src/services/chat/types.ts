@@ -30,6 +30,8 @@ export type UserMessage = MessageBranch & {
   files: FileAttachment[]
   createdAt: number
   tools?: import('./mentionTypes.js').ComposerToolId[]
+  /** v0.7.4 — مهارة مثبّتة من لوحة «/» أو «Try skill» عند الإرسال. */
+  skill?: { id: string; name: string }
 }
 
 export type ThinkingPart = {

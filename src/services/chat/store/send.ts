@@ -245,6 +245,8 @@ export const sendMessage = (
     })),
     createdAt: now,
     ...(sentTools.length > 0 ? { tools: [...sentTools] } : {}),
+    /* v0.7.4 — المهارة المثبّتة تُرسل مع الرسالة: شريحة في المحادثة + توجيه أولوية للنموذج */
+    ...(draftState.skill ? { skill: draftState.skill } : {}),
   }
   const intent: AssistantMessage['intent'] =
     toolsRequested || imageRequested || threeDRequested
@@ -281,6 +283,7 @@ export const sendMessage = (
     tools: toolsRequested,
     image: imageRequested,
     threeD: threeDRequested,
+    ...(draftState.skill ? { skill: draftState.skill } : {}),
   })
   return true
 }

@@ -96,9 +96,54 @@ test('v0.7.3: Reasoning/Source/TextShimmer من جذور prompt-kit', () => {
   assert.ok(source.includes('SourceContext') && source.includes('SourceTrigger') && source.includes('SourceContent'), 'prompt-kit Source trio')
   const cite = read('src/components/search/CitationLink.tsx')
   assert.ok(cite.includes('showFavicon'), 'citation pill carries a favicon')
-  // TextShimmer نفس واجهة prompt-kit (duration/spread).
+})
+
+test('v0.7.4: TextShimmer/TextGenerateEffect من الجذور ومتكاملة مع الثيمات', () => {
+  // ShiningText بالحرفية (110deg + 200%×100% + مسحة 200%→-200%) لكن بألوان
+  // رموز ثيم التطبيق مباشرة (لا --muted-foreground المنكسر مع الثيمات).
+  const shimmerCss = read('src/components/ui/TextShimmer.module.css')
+  assert.ok(shimmerCss.includes('110deg'), 'ShiningText 110deg gradient')
+  assert.ok(shimmerCss.includes('200% 100%'), 'background-size 200% 100%')
+  assert.ok(shimmerCss.includes('text-shimmer-sweep'), 'sweep keyframes 200%→-200%')
+  assert.ok(
+    shimmerCss.includes('--dsw-alias-label-secondary') && shimmerCss.includes('--dsw-alias-label-primary'),
+    'theme-integrated colors (secondary→primary), not broken tailwind tokens'
+  )
+  assert.ok(shimmerCss.includes('prefers-reduced-motion'), 'reduced-motion fallback')
   const shimmer = read('src/components/ui/TextShimmer.tsx')
-  assert.ok(shimmer.includes('spread = 20') && shimmer.includes('dynamicSpread'), 'prompt-kit spread clamping 5-45')
+  assert.ok(shimmer.includes('duration = 2'), 'ShiningText default 2s duration')
+
+  // TextGenerateEffect بالمعايير المضبوطة: 0.4s مدة، 0.04s تتابع، 3px ضبابية، 3px صعود.
+  const generate = read('src/components/ui/text-generate-effect.tsx')
+  assert.ok(generate.includes('stagger = 0.04'), 'word stagger 0.04s (LLM typing speed)')
+  assert.ok(generate.includes('duration = 0.4'), 'word duration 0.4s')
+  assert.ok(generate.includes('TextGenerateEffect'), 'TextGenerateEffect component exported')
+  const generateCss = read('src/components/ui/text-generate-effect.module.css')
+  assert.ok(generateCss.includes('blur(3px)'), '3px blur')
+  assert.ok(generateCss.includes('translateY(3px)'), '3px rise')
+  assert.ok(generateCss.includes('0.4s'), '0.4s duration in CSS')
+  // البث: عقد النص في المحادثة تغلّف الكلمات بصنف الحركة نفسه.
+  const renderer = read('src/components/markdown/MarkdownAstRenderer.tsx')
+  assert.ok(renderer.includes('generateWordClass'), 'streaming words animate with the generate effect')
+
+  // Code block من الجذور: اسم ملف + تبويبات Code|Preview + نسخ + ملء شاشة،
+  // والمعاينة القديمة (artifacts/PlayIcon) أُزيلت.
+  const codeBlock = read('src/components/markdown/CodeBlock.tsx')
+  assert.ok(!codeBlock.includes('openArtifact') && !codeBlock.includes('openLiveArtifact'), 'old artifact preview removed from the code block')
+  assert.ok(codeBlock.includes('codeBlockTabCode') && codeBlock.includes('codeBlockTabPreview'), 'Code|Preview tabs')
+  assert.ok(codeBlock.includes('fullscreen'), 'fullscreen overlay')
+  assert.ok(!exists('src/components/ui/code-block.tsx'), 'dead shadcn shell deleted')
+
+  // لوحة «/» للمهارات المفعّلة + شرائح الأدوات/المهارات في المحادثة.
+  const slash = read('src/components/chatInput/SkillSlash.tsx')
+  assert.ok(slash.includes('readSlashState') && slash.includes('filterSkills'), 'slash detect + filter')
+  assert.ok(slash.includes('skill.enabled') || read('src/components/chatInput/ChatInput.tsx').includes('skill.enabled'), 'enabled-only skills source')
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(chatInput.includes('SkillSlashPalette') && chatInput.includes('selectSkill'), 'slash palette wired into the composer')
+  const userMessage = read('src/components/messages/UserMessage.tsx')
+  assert.ok(userMessage.includes('sentSkillChip'), 'pinned skill chip shows on the sent message')
+  const userCss = read('src/components/messages/UserMessage.module.css')
+  assert.ok(userCss.includes('sentToolChip') && userCss.includes('brand-primary'), 'light blue/gray tool chips in chat')
 })
 
 test('v0.7.2: أيقونات Beta mood أكبر + مقايس DeepSeek 2026 في الإرسال', () => {

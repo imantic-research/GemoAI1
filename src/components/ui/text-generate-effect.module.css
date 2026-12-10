@@ -1,0 +1,46 @@
+/* Text Generate Effect — from-the-roots (v0.7.4).
+   كل كلمة: شفافية 0 → 1، ضبابية 3px → 0، صعود 3px → 0، بمدة 0.4s
+   و easing نبضي ناعم. التتابع بين الكلمات يأتي من animation-delay
+   (سطر inline من المكوّن: 0.04s للعرض الساكن، 0 أثناء البث). */
+
+.root {
+  display: block;
+}
+
+.word {
+  display: inline-block;
+  opacity: 0;
+  animation: text-generate-word 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes text-generate-word {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+/* إيقاف الحركة: الكلمات تظهر فوراً بلونها الطبيعي */
+:global(body.motion-off) .word,
+:global(body.motion-reduced) .word {
+  animation: none;
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}

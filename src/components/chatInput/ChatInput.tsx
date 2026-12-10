@@ -20,6 +20,13 @@ import {
   type ComposerTool,
   type ComposerToolId,
 } from './Mentions.js'
+import {
+  readSlashState,
+  filterSkills,
+  useSlashIndex,
+  SkillSlashPalette,
+} from './SkillSlash.js'
+import type { Skill } from '../../services/integrations/store.js'
 import { chipColorOf, parseTextChips, type TextChipSegment } from '../../utils/textChips.js'
 import {
   addDraftFiles,
@@ -80,6 +87,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   useIntegrations((state) => state.plugins)
+  /* v0.7.4 — مهارات مركز المهارات المفعّلة فقط: مصدر لوحة «/». عند تفعيلها
+     كلها نعيد مرجع المتجر نفسه (مستقر)؛ وإلا فلترة مفعّلة فقط. */
+  const enabledSkills = useIntegrations((state) =>
+    state.skills.every((skill) => skill.enabled)
+      ? state.skills
+      : state.skills.filter((skill) => skill.enabled)
+  )
   const voiceEnabled = isPluginEnabled('plugin-voice-input')
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -122,29 +136,52 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     !importingHistory
   const [mentionIndex, setMentionIndex] = useMentionIndex(mentionTools.length)
 
+  /* ---------- v0.7.4 — لوحة «/» للمهارات المفعّلة ---------- */
+  const [slashDismissed, setSlashDismissed] = useState<string | null>(null)
+  const slashState = readSlashState(text, caret)
+  const slashSkills = useMemo(
+    () => (slashState ? filterSkills(enabledSkills, slashState.query) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [slashState?.query, slashState?.start, enabledSkills]
+  )
+  const slashVisible =
+    slashState !== null &&
+    slashSkills.length > 0 &&
+    slashDismissed !== `${slashState.start}:${slashState.query}` &&
+    !importingHistory
+  const [slashIndex, setSlashIndex] = useSlashIndex(slashSkills.length)
+  const anyPaletteVisible = paletteVisible || slashVisible
+
   const [palettePhase, setPalettePhase] = useState<'closed' | 'open' | 'closing'>('closed')
   const lastPalettePos = useRef<{ bottom: number; left: number; width?: number } | null>(null)
   const lastPaletteTools = useRef<ComposerTool[]>([])
+  const lastSlashSkills = useRef<Skill[]>([])
   if (paletteVisible) {
     lastPaletteTools.current = mentionTools
     if (palettePos) {
       lastPalettePos.current = palettePos
     }
   }
+  if (slashVisible) {
+    lastSlashSkills.current = slashSkills
+    if (palettePos) {
+      lastPalettePos.current = palettePos
+    }
+  }
   useEffect(() => {
-    if (paletteVisible) {
+    if (anyPaletteVisible) {
       setPalettePhase('open')
       return
     }
     setPalettePhase((phase) => (phase === 'open' ? 'closing' : phase))
     const timer = setTimeout(() => setPalettePhase('closed'), 180)
     return () => clearTimeout(timer)
-  }, [paletteVisible])
+  }, [anyPaletteVisible])
 
   useLayoutEffect(() => {
     const marker = caretMarkerRef.current
     const mirror = mirrorRef.current
-    if (!paletteVisible || !marker || !mirror) {
+    if (!anyPaletteVisible || !marker || !mirror) {
       setPalettePos(null)
       return
     }
@@ -156,7 +193,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     )
     const bottom = Math.max(8, window.innerHeight - (box ? box.top : marker.getBoundingClientRect().top) + 8)
     setPalettePos({ bottom, left, width })
-  }, [paletteVisible, text, caret])
+  }, [anyPaletteVisible, text, caret])
 
   const selectTool = (tool: ComposerTool) => {
     const fragment = mentionState
@@ -175,6 +212,27 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       })
     }
     setDraftTool(sessionId, tool.id)
+  }
+
+  /* v0.7.4 — اختيار مهارة من لوحة «/»: يُزال نص «/…» وتُثبّت شريحة المهارة
+     (نفس مسار «Try skill» فتظهر في صندوق الإرسال وتُرسل مع الرسالة). */
+  const selectSkill = (skill: Skill) => {
+    const fragment = slashState
+    if (fragment) {
+      const next = text.slice(0, fragment.start) + text.slice(fragment.end)
+      setSlashDismissed(null)
+      setText(next)
+      const caretNext = fragment.start
+      requestAnimationFrame(() => {
+        const textarea = textareaRef.current
+        if (textarea) {
+          textarea.focus({ preventScroll: true })
+          textarea.setSelectionRange(caretNext, caretNext)
+          setCaret(caretNext)
+        }
+      })
+    }
+    setDraftSkill(sessionId, { id: skill.id, name: skill.name })
   }
 
   useLayoutEffect(() => {
@@ -478,6 +536,36 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
                 return
               }
             }
+            /* v0.7.4 — لوحة «/» للمهارات: نفس اختصارات لوحة الأدوات مع التفاف دائري */
+            if (slashVisible) {
+              if (event.key === 'ArrowDown') {
+                event.preventDefault()
+                setSlashIndex((slashIndex + 1) % slashSkills.length)
+                return
+              }
+              if (event.key === 'ArrowUp') {
+                event.preventDefault()
+                setSlashIndex((slashIndex - 1 + slashSkills.length) % slashSkills.length)
+                return
+              }
+              if (
+                (event.key === 'Enter' || event.key === 'Tab') &&
+                !event.nativeEvent.isComposing &&
+                event.keyCode !== 229
+              ) {
+                event.preventDefault()
+                selectSkill(slashSkills[Math.min(slashIndex, slashSkills.length - 1)])
+                return
+              }
+              if (event.key === 'Escape') {
+                event.preventDefault()
+                event.stopPropagation()
+                if (slashState) {
+                  setSlashDismissed(`${slashState.start}:${slashState.query}`)
+                }
+                return
+              }
+            }
             if (
               event.key === 'Enter' &&
               !event.shiftKey &&
@@ -503,7 +591,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           className={clsx(styles.mirror, styles.mirrorHighlight, composing && styles.mirrorHidden)}
           aria-hidden
         >
-          {paletteVisible && mentionState
+          {anyPaletteVisible && (mentionState || slashState)
             ? [
                 ...renderChipSegments(text.slice(0, caret), 'a'),
                 <span key="marker" ref={caretMarkerRef} className={styles.caretMarker}>
@@ -523,12 +611,28 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           tools={mentionTools.length > 0 ? mentionTools : lastPaletteTools.current}
           activeIndex={Math.min(mentionIndex, Math.max(mentionTools.length - 1, 0))}
           position={palettePos ?? lastPalettePos.current}
-          closing={palettePhase === 'closing'}
+          closing={palettePhase === 'closing' && !slashVisible}
           onHover={setMentionIndex}
           onSelect={selectTool}
           onClose={() => {
             if (mentionState) {
               setMentionDismissed(`${mentionState.start}:${mentionState.query}`)
+            }
+          }}
+        />
+      ) : null}
+      {/* v0.7.4 — لوحة «/»: مهارات مفعّلة فقط، فلترة حية، تحديد بالأسهم/Enter */}
+      {palettePhase !== 'closed' && lastPalettePos.current ? (
+        <SkillSlashPalette
+          skills={slashSkills.length > 0 ? slashSkills : lastSlashSkills.current}
+          activeIndex={Math.min(slashIndex, Math.max(slashSkills.length - 1, 0))}
+          position={palettePos ?? lastPalettePos.current}
+          closing={palettePhase === 'closing' && !paletteVisible}
+          onHover={setSlashIndex}
+          onSelect={selectSkill}
+          onClose={() => {
+            if (slashState) {
+              setSlashDismissed(`${slashState.start}:${slashState.query}`)
             }
           }}
         />
