@@ -524,6 +524,9 @@ const IconMoodSetting = () => {
   const t = useTranslate()
   const iconMood = useSettings((state) => state.iconMood)
   const current = iconMood === 'beta'
+  // v0.7.9 — زر واحد (أمر المستخدم: «زر لما أضغط عليه يغيّر تصميم الأيقونات
+  // إلى Freehand Duotone»): ضغطة واحدة تبدّل المنظومة كاملة، والحالة تظهر
+  // على الزر نفسه (رسم Duotone مصغّر + On/Off) بدل خياري نصوص متجاورين.
   return (
     <SettingCell
       label={t('iconMoodTitle')}
@@ -531,28 +534,25 @@ const IconMoodSetting = () => {
       status={null}
       className={styles.modeCell}
       action={
-        <div className={styles.modeSeg} role="radiogroup" aria-label={t('iconMoodTitle')}>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={!current}
-            className={clsx(styles.modeSegItem, !current && styles.modeSegItemActive)}
-            onClick={() => setIconMood('stable')}
-          >
-            <StablePreviewIcon aria-hidden />
-            {t('iconMoodStable')}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={current}
-            className={clsx(styles.modeSegItem, current && styles.modeSegItemActive)}
-            onClick={() => setIconMood('beta')}
-          >
-            <DuotoneIcon name="sparkles" size={20} aria-hidden />
-            {t('iconMoodBeta')}
-          </button>
-        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={current}
+          aria-label={t('iconMoodTitle')}
+          className={clsx(styles.iconMoodButton, current && styles.iconMoodButtonOn)}
+          onClick={() => setIconMood(current ? 'stable' : 'beta')}
+        >
+          <span className={styles.iconMoodGlyph} aria-hidden>
+            {current ? <DuotoneIcon name="sparkles" size={18} /> : <StablePreviewIcon />}
+          </span>
+          <span className={styles.iconMoodText}>
+            <span className={styles.iconMoodLabel}>{t('iconMoodBeta')}</span>
+            <span className={styles.iconMoodState}>{current ? t('iconMoodOn') : t('iconMoodOff')}</span>
+          </span>
+          <span className={styles.iconMoodTrack} aria-hidden>
+            <span className={styles.iconMoodKnob} />
+          </span>
+        </button>
       }
     />
   )

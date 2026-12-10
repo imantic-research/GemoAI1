@@ -1261,11 +1261,15 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           )}
           <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} aria-hidden />
         </button>
-        {open ? (
-          <ol className={clsx(styles.list)} role="list">
-            {visible}
-          </ol>
-        ) : null}
+        {/* v0.7.9 — طيّ بأسلوب Notion: القائمة تبقى مركّبة، والارتفاع ينساب
+            (grid 0fr→1fr) والصفوف تهبط 5px بتتابع خفيف عند كل فتح. */}
+        <div className={clsx(styles.collapse, open && styles.collapseOpen)} aria-hidden={!open}>
+          <div className={styles.collapseInner}>
+            <ol className={styles.list} role="list">
+              {visible}
+            </ol>
+          </div>
+        </div>
       </section>
       {passThroughSteps.map((step) => (
         <div key={step.key}>{renderPassThrough(step)}</div>

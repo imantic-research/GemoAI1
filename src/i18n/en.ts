@@ -1779,4 +1779,6 @@ export const en = {
   iconMoodBeta: 'Beta mood UI',
   iconMoodStableDesc: 'The classic Gemo icon set — clean lines across chat, inputs and pages.',
   iconMoodBetaDesc: 'Streamline Freehand Duotone — hand-drawn two-tone icons across chat, inputs and pages.',
+  iconMoodOn: 'On',
+  iconMoodOff: 'Off',
 }

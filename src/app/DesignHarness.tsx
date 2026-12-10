@@ -96,7 +96,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v0.7.8</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v0.7.9</h1>
 
       <Section title="1 · TextShimmer (ShiningText 110deg — theme colors)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
@@ -104,7 +104,7 @@ const Harness = () => {
         </div>
       </Section>
 
-      <Section title="2 · TextGenerateEffect (0.4s · 0.04s stagger · blur 3px · rise 3px)">
+      <Section title="2 · TextGenerateEffect (0.28s · 0.04s stagger · blur 3px · rise 3px)">
         <TextGenerateEffect as="h1" className="max-w-2xl" style={{ fontSize: 21, fontWeight: 620 }}>
           The best way to predict the future is to build it, one component at a time.
         </TextGenerateEffect>

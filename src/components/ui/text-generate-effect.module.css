@@ -1,5 +1,5 @@
-/* Text Generate Effect — v0.7.6 «إصلاح من الجذور: بلا قفل mood».
-   كل كلمة: شفافية 0 → 1، ضبابية 3px → 0، صعود 3px → 0، بمدة 0.4s
+/* Text Generate Effect — v0.7.9 «أسرع وبلا مؤقّت».
+   كل كلمة: شفافية 0 → 1، ضبابية 3px → 0، صعود 3px → 0، بمدة 0.28s
    و easing نبضي ناعم. التتابع بين الكلمات يأتي من animation-delay
    (سطر inline من المكوّن: 0.04s للعرض الساكن، 0 أثناء البث).
 
@@ -10,7 +10,7 @@
 .word {
   display: inline-block;
   opacity: 0;
-  animation: text-generate-word 0.4s ease-out both;
+  animation: text-generate-word 0.28s ease-out both;
 }
 
 @keyframes text-generate-word {
