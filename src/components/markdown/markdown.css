@@ -341,38 +341,9 @@
   font-family: var(--ds-font-family-code);
 }
 
-.ds-markdown-cite {
-  position: relative;
-  top: -5px;
-  height: 14px;
-  padding: 0 4px;
-  min-width: 14px;
-  font-variant: tabular-nums;
-  border-radius: 6px 6px 6px 0;
-  box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1);
-  box-sizing: border-box;
-  user-select: none;
-  white-space: nowrap;
-
-  background: var(--dsw-alias-markdown-placeholder);
-  font: 500 9px/14px var(--ds-font-family-code);
-  color: var(--dsw-alias-label-tertiary);
-
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  flex-shrink: 0;
-
-  margin: 0 2px;
-  cursor: pointer;
-  + .ds-markdown-cite {
-    margin-left: 0;
-  }
-}
-
-.ds-markdown-cite:hover {
-  background: var(--dsw-alias-markdown-citation);
-}
+/* v0.7.3 — اقتباسات المصادر انتقلت إلى ثلاثية prompt-kit Source
+   (قرص h-5 rounded-full بفافيكون + بطاقة تعويم w-80): أنماط
+   ds-markdown-cite القديمة أُزيلت من الجذور مع مكوّنها. */
 
 .ds-markdown .md-code-block {
   margin: 16px 0;
@@ -563,7 +534,7 @@
  * 行尾蓝色竖条光标已整个移除 —— 蓝色硬块在深色正文里始终读作「坏了的界面」，
  * 且与逐字释出的淡入节奏互相打架。生成中的视觉信号由三处承担：
  * ① 新块以轻位移 + 轻模糊淡入（下方 ds-block-in，动画本身已足够表达“在写”）；
- * ② 活动头部 SquaresLoader 九宫格 + ShineText 流光标题（GemoActivityTimeline）；
+ * ② 活动头部 SquaresLoader 九宫格 + TextShimmer 流光标题（GemoActivityTimeline）；
  * ③ 输入框上方的 Stop 胶囊。不再在正文里放任何硬光标。 */
 /* v1.22.5 → v1.48.4：块入场更绵密 —— 更轻的位移/模糊起点 + 消散更完整，
  * 正文字显不跳不脏；duration 0.3s → 0.32s 与逐字释出的 33fps 节奏对齐

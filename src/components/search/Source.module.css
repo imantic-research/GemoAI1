@@ -1,0 +1,142 @@
+/* prompt-kit Source (latest) — CSS-module adaptation.
+   https://www.prompt-kit.com/docs/source
+   القرص: h-5 rounded-full خلفية muted — البطاقة: w-80 فافيكون + نطاق + عنوان + وصف. */
+
+.trigger {
+  display: inline-flex;
+  height: 20px;
+  max-width: 128px;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  padding: 0 5px;
+  margin: 0 1px;
+  background: var(--dsw-alias-markdown-placeholder);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  vertical-align: baseline;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s var(--ds-ease-in-out),
+    color 0.15s var(--ds-ease-in-out);
+  user-select: none;
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.triggerFavicon {
+  padding-inline: 5px 8px;
+}
+
+.triggerLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- الفافيكون (prompt-kit: size-3.5 للقرص، size-4 للبطاقة) ---------- */
+
+.favicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+}
+
+.faviconSm {
+  width: 14px;
+  height: 14px;
+}
+
+.faviconMd {
+  width: 16px;
+  height: 16px;
+}
+
+.faviconImg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 999px;
+}
+
+.faviconSkeleton {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+}
+
+.faviconFallback {
+  color: var(--dsw-alias-label-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- بطاقة التعويم (prompt-kit: w-80 p-0، داخلها p-3) ---------- */
+
+.card {
+  width: 320px;
+  padding: 0;
+}
+
+.cardLink {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.cardDomainRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cardDomain {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.cardTitle {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--dsw-alias-label-primary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.cardDescription {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}

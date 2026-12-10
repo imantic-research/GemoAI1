@@ -23,6 +23,7 @@ globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+const exists = (rel) => existsSync(resolve(root, rel))
 
 test('الصوت: لغة إدخال صوتي صريحة + قراءة تتبع لغة المحتوى + مفتاح قراءة تلقائية ظاهر', () => {
   const settings = read('src/services/settings.ts')
@@ -72,35 +73,32 @@ test('الأيقونة: أصول جديدة بلون علامة السبلاش',
   }
 })
 
-test('لسان «Gemo is typing» كما كان: دائم ونازل خلف الصندوق (v0.7.2)', () => {
-  const css = read('src/components/chatInput/GemoComposerMascot.module.css')
-  assert.ok(!css.includes('.dots'), 'no legacy three-dot class')
-  // v0.7.2 — أمر المستخدم: «رجّعه نفسه، فقط نزّل فيه شوي ويصير خلف صندوق
-  // الإرسال» — التصميم السابق (لسان 40px + صف التميمة 40px + نص روماني 15px)
-  // بحروفه، مع هامش سالب يُدخل أسفل اللسان خلف حافة الصندوق، والطبقة z1
-  // تحت الصندوق (z2) — «خلف الصندوق» بلا تموضع مطلق.
-  assert.ok(css.includes('z-index: 1'), 'tab layer sits below the composer (z1 < z2)')
-  assert.ok(css.includes('margin-bottom: -12px'), 'tab bottom slides behind the composer edge (lowered)')
-  assert.ok(css.includes('.tab') && css.includes('height: 40px'), 'restored 40px typing tab')
-  assert.ok(css.includes('.mascotRow') && css.includes('height: 40px'), 'mascot row above the tab')
-  assert.ok(css.includes('.flow') && css.includes('margin-inline: 16px'), 'in-flow root with 16px side margins')
-  assert.ok(css.includes('border-radius: 20px 20px 0 0'), 'top-only 20px tab corners')
-  assert.ok(css.includes('prefers-reduced-motion'), 'reduced motion respected')
-  const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
-  assert.ok(tsx.includes('styles.flow') && tsx.includes('styles.tab'), 'single in-flow root: mascot row + tab')
-  assert.ok(tsx.includes('styles.mascotRow') && tsx.includes('styles.mascot'), 'mascot stands on the tab top edge')
-  assert.ok(tsx.includes('styles.sizer'), 'hidden sizer keeps the tab width stable')
-  assert.ok(tsx.includes('busy ? phraseOf(status)'), 'phase phrase shows only while busy — resting shows Gemo only')
-  assert.ok(!tsx.includes('setMounted(false)') && !tsx.includes('closing'), 'always visible — never unmounts')
+test('v0.7.3: التميمة ونص Gemo أُزيلا تماماً من فوق صندوق الإرسال', () => {
+  // v0.7.3 — أمر المستخدم: «زيلهن من هناك تمام — الزوز لي بي اطار تبع
+  // gemo in text and gemo gif» — الملفات كلها محذوفة ولا أثر بصري فوق الصندوق.
+  assert.ok(!exists('src/components/chatInput/GemoComposerMascot.tsx'), 'mascot component deleted')
+  assert.ok(!exists('src/components/chatInput/GemoComposerMascot.module.css'), 'mascot css deleted')
+  const input = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(!input.includes('GemoComposerMascot') && !input.includes('gemo-mascot'), 'composer area is mascot-free')
 })
 
-test('نصوص حالات Gemo الأربع مطابقة للمواصفة', () => {
-  const phrases = read('src/components/chatInput/mascotStatusText.ts')
-  for (const phrase of ['Analysing', 'Creating', 'is typing', 'Waiting for your approval']) {
-    assert.ok(phrases.includes(phrase), `missing status phrase: ${phrase}`)
-  }
-  const tsx = read('src/components/chatInput/GemoComposerMascot.tsx')
-  assert.ok(tsx.includes('MASCOT_STATUS_PHRASE'), 'status pill must render the product phrases')
+test('v0.7.3: Reasoning/Source/TextShimmer من جذور prompt-kit', () => {
+  // صف التفكير الجديد: مكون Reasoning (prompt-kit) + TextShimmer + مدة «Thought for».
+  const reasoning = read('src/components/messages/timeline/Reasoning.tsx')
+  assert.ok(reasoning.includes('ReasoningContext') && reasoning.includes('wasAutoOpened'), 'prompt-kit auto open/close logic')
+  assert.ok(reasoning.includes('ResizeObserver'), 'max-height animated via ResizeObserver (prompt-kit)')
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  assert.ok(timeline.includes('<Reasoning isStreaming={active}>'), 'thinking row uses the new Reasoning')
+  assert.ok(timeline.includes('reasoningThoughtFor'), 'Thought for {time} label')
+  assert.ok(timeline.includes('TextShimmer'), 'prompt-kit TextShimmer in the timeline')
+  // المصادر: ثلاثية Source (prompt-kit) داخل اقتباسات الرد.
+  const source = read('src/components/search/Source.tsx')
+  assert.ok(source.includes('SourceContext') && source.includes('SourceTrigger') && source.includes('SourceContent'), 'prompt-kit Source trio')
+  const cite = read('src/components/search/CitationLink.tsx')
+  assert.ok(cite.includes('showFavicon'), 'citation pill carries a favicon')
+  // TextShimmer نفس واجهة prompt-kit (duration/spread).
+  const shimmer = read('src/components/ui/TextShimmer.tsx')
+  assert.ok(shimmer.includes('spread = 20') && shimmer.includes('dynamicSpread'), 'prompt-kit spread clamping 5-45')
 })
 
 test('v0.7.2: أيقونات Beta mood أكبر + مقايس DeepSeek 2026 في الإرسال', () => {
