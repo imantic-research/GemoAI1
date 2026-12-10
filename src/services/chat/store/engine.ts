@@ -283,6 +283,8 @@ export type Request = {
   tools?: boolean
   image?: boolean
   threeD?: boolean
+  /** v0.7.4 — مهارة مثبّتة من لوحة «/» أو «Try skill»: توجيه أولوية لهذه الجولة + شريحة في الرسالة. */
+  skill?: { id: string; name: string }
   resume?: {
     taskId: string
     agentTrail: OpenAIChatMessage[]
@@ -417,6 +419,7 @@ type RequestInjections = {
   projectRules?: string
   semanticContext?: string
   skillsContext?: string
+  skillDirective?: string
   imageNotice?: string
   searchNotice?: string
   threeDContext?: string
@@ -604,6 +607,7 @@ export const buildOpenAIRequest = async (
       injections.autonomyPrompt,
       injections.searchContext,
       injections.skillsContext,
+      injections.skillDirective,
       injections.imageNotice,
       injections.searchNotice,
       injections.threeDContext,
@@ -652,6 +656,7 @@ export const buildOpenAIRequest = async (
     pinnedCodeContext,
     injections.memoryContext,
     injections.skillsContext,
+    injections.skillDirective,
     injections.searchContext,
     injections.autonomyPrompt,
     injections.threeDContext,

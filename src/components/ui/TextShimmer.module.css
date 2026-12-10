@@ -1,32 +1,54 @@
-/* prompt-kit Text Shimmer (latest) — CSS-module adaptation.
-   تدرّج بعرض 200% مقصوص على الحروف يمسح خطياً عبر النص. */
+/* Text Shimmer — from-the-roots rebuild (v0.7.4).
+   ShiningText بالحرفية: linear-gradient(110deg, dim 35%, bright 50%, dim 75%, dim)
+   بخلفية 200%×100% مقصوصة على الحروف، background-position يدور من 200% 0
+   إلى -200% 0 بخطية تامة — الألوان من رموز ثيم التطبيق مباشرة. */
 
 .shimmer {
-  /* bg-size-[200%_auto] + bg-clip-text + text-transparent */
-  background-size: 200% auto;
+  /* #404040 → لون النص الثانوي للثيم، #fff → لون النص الأساسي للثيم */
+  background-image: linear-gradient(
+    110deg,
+    var(--dsw-alias-label-secondary, #6e7480) 35%,
+    var(--dsw-alias-label-primary, #1f2430) 50%,
+    var(--dsw-alias-label-secondary, #6e7480) 75%,
+    var(--dsw-alias-label-secondary, #6e7480) 100%
+  );
+  background-size: 200% 100%;
+  background-position: 200% 0;
+  /* لا تضع no-repeat أبداً: التكرار اللانهائي هو ما يبقي التدرّج يغطي
+     النص كاملاً في كل لحظة بينما تمرّ المسحة اللامعة عبره (ShiningText). */
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
-  font-weight: 500;
-  animation: text-shimmer 4s infinite linear;
+  animation: text-shimmer-sweep 2s linear infinite;
 }
 
-@keyframes text-shimmer {
+@keyframes text-shimmer-sweep {
   from {
-    background-position: 200% center;
+    background-position: 200% 0;
   }
 
   to {
-    background-position: -200% center;
+    background-position: -200% 0;
   }
+}
+
+/* إيقاف الحركة: النص يظل مقروءاً بلونه الثانوي الثابت */
+:global(body.motion-off) .shimmer,
+:global(body.motion-reduced) .shimmer {
+  animation: none;
+  background-image: none;
+  background-position: 0 0;
+  color: var(--dsw-alias-label-secondary, #6e7480);
+  -webkit-text-fill-color: currentcolor;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .shimmer {
     animation: none;
-    background: none;
-    color: var(--muted-foreground);
+    background-image: none;
+    background-position: 0 0;
+    color: var(--dsw-alias-label-secondary, #6e7480);
     -webkit-text-fill-color: currentcolor;
   }
 }

@@ -7,6 +7,7 @@ import { editMessage, retryUpload } from '../../services/chat/store/index.js'
 import { stopReadAloud } from '../../services/speech/readAloud.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
 import { COMPOSER_TOOLS, ToolGlyph } from '../chatInput/Mentions.js'
+import { FlaskConicalIcon } from '../base/lucideMood.js'
 import { parseTextChips, RichChip } from '../../utils/textChips.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -127,20 +128,21 @@ export const UserMessage = memo(function UserMessage({
                   {message.tools.map((tool) => {
                     const def = COMPOSER_TOOLS[tool]
                     return (
-                      <span
-                        key={tool}
-                        className={styles.sentToolChip}
-                        style={{
-                          color: def.color,
-                          background: `color-mix(in srgb, ${def.color} 10%, transparent)`,
-                          borderColor: `color-mix(in srgb, ${def.color} 26%, transparent)`,
-                        }}
-                      >
+                      <span key={tool} className={styles.sentToolChip}>
                         <ToolGlyph id={tool} size={12} />
                         {t(def.nameKey)}
                       </span>
                     )
                   })}
+                </span>
+              ) : null}
+              {/* v0.7.4 — شريحة المهارة المثبّتة تظهر مع الرسالة (حاوية رمادية خفيفة) */}
+              {message.skill ? (
+                <span className={styles.toolChipsRow} aria-label={message.skill.name}>
+                  <span className={styles.sentSkillChip}>
+                    <FlaskConicalIcon size={12} strokeWidth={1.8} aria-hidden />
+                    {message.skill.name}
+                  </span>
                 </span>
               ) : null}
               <span className={styles.bubbleText}>

@@ -559,6 +559,14 @@ export const en = {
   artifactPrintPdf: 'Print / PDF',
   artifactRefresh: 'Refresh preview',
   artifactMore: 'More actions',
+  // ---------- Code block (v0.7.4 from-the-roots) ----------
+  codeBlockTabCode: 'Code',
+  codeBlockTabPreview: 'Preview',
+  codeBlockPreviewFrame: 'Live preview',
+  codeBlockFullscreen: 'Fullscreen',
+  // ---------- Slash skills palette (v0.7.4) ----------
+  slashSkillsLabel: 'Skills',
+
 
   // ---------- Integration Hub ----------
   pluginVoiceInput: 'Voice input',

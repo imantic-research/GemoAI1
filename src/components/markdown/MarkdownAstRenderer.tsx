@@ -1,4 +1,4 @@
-import { createElement, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createElement, Fragment, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import clsx from 'clsx'
 import type {
   BlockContent,
@@ -15,6 +15,7 @@ import { InlineMath, MathBlock } from './MathFormula.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { INTERACTIVE_FENCE, parseInteractiveSpec, type InteractiveSpec } from '../../services/chat/interactive.js'
 import { InteractiveCards } from '../messages/InteractiveCards.js'
+import { generateWordClass } from '../ui/text-generate-effect.js'
 
 const interactiveSpecCache = new Map<string, InteractiveSpec | null>()
 const parseInteractiveSpecCached = (raw: string): InteractiveSpec | null => {
@@ -118,13 +119,15 @@ const Table = memo(function Table({ node }: { node: TableNode }) {
 
 const MarkdownPhrasingContent = memo(function MarkdownPhrasingContent({
   nodes,
+  loading,
 }: {
   nodes: PhrasingContent[]
+  loading?: boolean
 }) {
   return (
     <>
       {nodes.map((node, index) => {
-        return <MarkdownPhrasingContentItem key={index} node={node} />
+        return <MarkdownPhrasingContentItem key={index} node={node} loading={loading} />
       })}
     </>
   )
@@ -132,8 +135,10 @@ const MarkdownPhrasingContent = memo(function MarkdownPhrasingContent({
 
 const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
   node,
+  loading,
 }: {
   node: PhrasingContent
+  loading?: boolean
 }) {
   useIntegrations((state) => state.plugins)
   const mathEnabled = isPluginEnabled('plugin-math')
@@ -145,7 +150,7 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'emphasis':
       return (
         <em>
-          <MarkdownPhrasingContent nodes={node.children} />
+          <MarkdownPhrasingContent nodes={node.children} loading={loading} />
         </em>
       )
     case 'image':
@@ -157,17 +162,17 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'link':
       return (
         <Link node={node}>
-          <MarkdownPhrasingContent nodes={node.children} />
+          <MarkdownPhrasingContent nodes={node.children} loading={loading} />
         </Link>
       )
     case 'strong':
       return (
         <strong>
-          <MarkdownPhrasingContent nodes={node.children} />
+          <MarkdownPhrasingContent nodes={node.children} loading={loading} />
         </strong>
       )
     case 'text':
-      return <TextContent>{node.value}</TextContent>
+      return <TextContent loading={loading}>{node.value}</TextContent>
     case 'citation':
       return <CitationLink source={node.source} />
     default:
@@ -175,13 +180,37 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
   }
 })
 
-const TextContent = memo(function TextContent({ children }: { children: string }) {
-  const result: ReactNode[] = []
-  children.split(/\r?\n/).forEach((line, index) => {
-    result.push(<span key={index + 's'}>{line}</span>, <br key={index + 'br'} />)
+/* TextContent — v0.7.4 من الجذور (TextGenerateEffect):
+ * أثناء البث يُغلَّف كل كلمة بوسم مستقل بصنف الحركة (شفافية→1، ضبابية
+ * 3px→0، صعود 3px→0، مدة 0.4s، تتابع 0 — الكلمة الجديدة تتحرك لحظة
+ * ظهورها فلا يزاحم البث ولا يعاد تشغيل ما ظهر). بعد البث يُعرض النص
+ * كسطر متصل كما كان — نفس المسافات ونفس سلوك الأسطر تماماً. */
+const TextContent = memo(function TextContent({
+  children,
+  loading = false,
+}: {
+  children: string
+  loading?: boolean
+}) {
+  if (!loading) {
+    const result: ReactNode[] = []
+    children.split(/\r?\n/).forEach((line, index) => {
+      result.push(<span key={index + 's'}>{line}</span>, <br key={index + 'br'} />)
+    })
+    result.pop()
+    return result
+  }
+  const lines = children.split(/\r?\n/)
+  return lines.flatMap((line, lineIndex) => {
+    const words = line.split(' ')
+    const spans: ReactNode[] = words.map((word, wordIndex) => (
+      <Fragment key={wordIndex}>
+        <span className={generateWordClass}>{word}</span>
+        {wordIndex < words.length - 1 ? ' ' : null}
+      </Fragment>
+    ))
+    return lineIndex < lines.length - 1 ? [...spans, <br key={`br-${lineIndex}`} />] : spans
   })
-  result.pop()
-  return result
 })
 
 const MarkdownBlockContentOrDefinitionContent = memo(
@@ -218,12 +247,12 @@ const MarkdownBlockContentOrDefinitionContent = memo(
             : createElement(
                 `h${node.depth}`,
                 { key: index },
-                <MarkdownPhrasingContent nodes={node.children} />
+                <MarkdownPhrasingContent nodes={node.children} loading={loading} />
               )
         case 'paragraph':
           return (
             <p key={index} className="ds-markdown-paragraph">
-              <MarkdownPhrasingContent nodes={node.children} />
+              <MarkdownPhrasingContent nodes={node.children} loading={loading} />
             </p>
           )
         case 'code':

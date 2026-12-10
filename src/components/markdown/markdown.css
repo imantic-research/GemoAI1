@@ -350,9 +350,7 @@
 }
 
 .md-code-block {
-  --dsl-code-block-banner-background-color: var(--dsw-alias-markdown-code-block-banner);
   --dsl-code-block-border-radius: 12px;
-  --dsl-code-block-banner-font: var(--dsw-font-xs-13);
   --dsl-code-block-content-font: var(--dsw-font-markdown-code-block);
 
   color: var(--dsw-alias-label-primary);
@@ -362,15 +360,6 @@
 
 .md-code-block:not(:last-child) {
   margin-bottom: 11px;
-}
-
-.md-code-block-banner {
-  background: var(--dsl-code-block-banner-background-color);
-  display: flex;
-  justify-content: space-between;
-  font: var(--dsl-code-block-banner-font);
-  border-top-left-radius: var(--dsl-code-block-border-radius);
-  border-top-right-radius: var(--dsl-code-block-border-radius);
 }
 
 /* v1.58.0（用户截图 «صندوق كود مقطوع» — RTL 页面里代码块从左端被截断的根修）:
@@ -393,16 +382,6 @@
 .markdown-table-wrapper {
   overflow-x: auto;
   margin: 16px 0;
-}
-
-.md-code-block-switch {
-  display: flex;
-  gap: 4px;
-
-  [aria-pressed='true'] {
-    background: var(--dsw-alias-markdown-code-block);
-    color: var(--dsw-alias-label-primary);
-  }
 }
 
 /* Mermaid 图表画布：玻璃质感 + 点阵网格底纹（高于普通代码块的展示规格） */
@@ -536,29 +515,23 @@
  * ① 新块以轻位移 + 轻模糊淡入（下方 ds-block-in，动画本身已足够表达“在写”）；
  * ② 活动头部 SquaresLoader 九宫格 + TextShimmer 流光标题（GemoActivityTimeline）；
  * ③ 输入框上方的 Stop 胶囊。不再在正文里放任何硬光标。 */
-/* v1.22.5 → v1.48.4：块入场更绵密 —— 更轻的位移/模糊起点 + 消散更完整，
- * 正文字显不跳不脏；duration 0.3s → 0.32s 与逐字释出的 33fps 节奏对齐
- * v1.48.7（用户命令 «حسن تصميم ضهور نص»）：模糊起点 1px → 0.7px、透明起点
- * 0.12 → 0.18 —— 新块「更准地出现」（更少鬼影），打字感保持、文字更清楚 */
+/* v0.7.4 من الجذور (TextGenerateEffect — المعايير المضبوطة): مدة الكتلة
+ * 0.4s، شفافية 0→1، صعود 3px — الضبابية انتقلت إلى مستوى الكلمة (blur 3px
+ * في text-generate-effect) فلا تتحرك كل كتلة كبيرة بفلتر مكلف؛ الكلمات
+ * داخل الكتلة تنبثق بتتابع 0.04s نفسه لحظة ظهورها (TextContent). */
 .ds-markdown.ds-streaming > * {
-  animation: ds-block-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: ds-block-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes ds-block-in {
   from {
-    opacity: 0.18;
-    transform: translateY(2.5px);
-    filter: blur(0.7px);
-  }
-
-  60% {
-    opacity: 0.86;
+    opacity: 0;
+    transform: translateY(3px);
   }
 
   to {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
   }
 }
 
