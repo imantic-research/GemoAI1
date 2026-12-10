@@ -1,12 +1,11 @@
-/* الجولة 9 — مضيف المرسل: يمنح التميمة (لسان Monty) سياق تموضع نسبياً خارج
-   .wrapper الذي يقصّ كل ما يفيض (overflow:hidden) — نفس العرض والتخطيط تماماً */
+/* v0.7.3 — مضيف المرسل: نفس العرض والتخطيط — بلا تميمة ولا نص «Gemo» فوق
+   الصندوق إطلاقاً (أمر المستخدم: «زيلهن من هناك تمام»). */
 .host {
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  /* الجولة 13 — لسان الحالة يتبع حالة تركيز الصندوق: نفس لون حد التركيز
-     يُصدَّر كمتغير يقرؤه GemoComposerMascot للتاج والكتفين (تناسق كامل) */
+  /* الجولة 13 — لون حد التركيز يُصدَّر كمتغير يقرؤه الصندوق (تناسق كامل) */
   --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
 }
 
@@ -31,10 +30,8 @@
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
   box-shadow: none;
-  /* الجولة 15 — الصندوق في الطبقة z2 فوق لسان الحالة (z1) الذي يدخل
-     أسفله خلف حافته العلوية (هامش سالب في GemoComposerMascot) */
+  /* v0.7.3 — تموضع نسبي داخل المضيف (بلا طبقات التميمة بعد إزالتها) */
   position: relative;
-  z-index: 2;
   transition:
     border-color 0.2s var(--ds-ease-out),
     box-shadow 0.2s var(--ds-ease-out);

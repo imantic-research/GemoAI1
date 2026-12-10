@@ -1,3 +1,38 @@
+# 0.7.3 — إزالة التميمة فوق الإرسال، Reasoning/Source/TextShimmer من جذور prompt-kit
+
+**التاريخ:** 2026-12-10
+
+كل بنود هذه الجولة أوامر مباشرة من المستخدم، منفذة بدقة عالية:
+
+## التميمة ونص «Gemo» — أُزيلت تماماً من فوق صندوق الإرسال
+- **أمر المستخدم**: «زيلهن من هناك تمام — الزوز لي بي اطار تبع gemo in text and gemo gif»: صف التميمة المتحركة (gemo-mascot-animated.webp) ولسان «Gemo is typing 💬» أُزيلا من الجذر — لا أثر بصري فوق الصندوق إطلاقاً.
+- **حذف كامل من الجذور**: ملفات `GemoComposerMascot.tsx` + `GemoComposerMascot.module.css` + `mascotStatusText.ts` محذوفة، وتغذية `runtimePhase` ومفاتيح i18n (`mascotStatus*`) أُزيلت معها — نظيف بلا كود ميت.
+
+## تصميم التفكير (Thinking/Reasoning) — من الجذور بأسلوب prompt-kit
+- **المصدر**: https://www.prompt-kit.com/docs/reasoning (آخر نسخة، الكود من سجل shadcn الرسمي `prompt-kit.com/c/reasoning.json`).
+- **بنية ثلاثية جديدة** `Reasoning` / `ReasoningTrigger` / `ReasoningContent` في `src/components/messages/timeline/Reasoning.tsx`: سياق React (مفتوح/مغلق) + سلوك prompt-kit حرفياً — **يُفتح تلقائياً أثناء بثّ التفكير ويُطوى تلقائياً عند اكتماله** (isStreaming + wasAutoOpened)، مع تحكم يدوي كامل.
+- **التفعيل**: زر نصي بلون primary + chevron يدور 180° بانتقال، والمحتوى طيّ `max-height` متحرّك (150ms ease-out) عبر **ResizeObserver** — نفس المنطق حرفياً.
+- **التسمية**: أثناء العمل «Thinking» بنص متلألئ (TextShimmer)، وبعد الاكتمال «Thought for Xs» (مدة حقيقية من طوابع الكتل) مع سبب/جهد التفكير بلون خافت.
+- تقاعد التصميم القديم: أيقونة الساعة الرملية، سقف المعاينة 340px وزرا «عرض المزيد/أقل».
+
+## اقتباسات المصادر (بحث) — من الجذور بأسلوب prompt-kit
+- **المصدر**: https://www.prompt-kit.com/docs/source (آخر نسخة، من `prompt-kit.com/c/source.json`).
+- **ثلاثية جديدة** `Source` / `SourceTrigger` / `SourceContent` في `src/components/search/Source.tsx`: سياق (href/domain/icon) + بطاقة تعويم.
+- **قرص الاقتباس الجديد داخل نص الرد**: h-5، rounded-full، خلفية muted، **فافيكون 14px + رقم المصدر** — بدل شارة 9px القديمة (ds-markdown-cite).
+- **بطاقة التعويم**: w-80 (320px) — فافيكون 16px + النطاق ثم العنوان ثم الوصف (line-clamp-2) — نفس لغة prompt-kit.
+- **بطاقة المصدر في لوحة البحث** (`SourceCard`) أُعيدت من الجذور بنفس اللغة: صف نطاق (فافيكون + نطاق + تاريخ خافت) ثم عنوان ثم وصف. الفافيكون يسقط إلى favicon google s2 ثم أيقونة رابط عند الفشل.
+
+## Text Shimmer — آخر نسخة prompt-kit
+- **المصدر**: https://www.prompt-kit.com/docs/text-shimmer (من `prompt-kit.com/c/text-shimmer.json`).
+- مكوّن جديد `src/components/ui/TextShimmer.tsx` بنفس واجهة prompt-kit: `as` / `duration` (ثوانٍ، افتراضي 4) / `spread` (5–45%، افتراضي 20) — تدرّج بعرض 200% مقصوص على الحروف (background-clip: text) يمسح خطياً بين muted-foreground واللون الأمامي، مع احترام prefers-reduced-motion.
+- حل محل `ShineText` القديم في كل مواضعه: رأس الخط الزمني («Working for Xs»)، سطر الحالة الحي في الرد، وضع الكلام، وMemory Studio.
+
+## فحوصات الجودة
+- `npm run type` + `npm run lint` + `npm run test:unit` (115 اختبار) + `npm run build` — كلها خضراء.
+- اختبارات الجولات 8 و10 حُدّثت لمواصفة 0.7.3 الجديدة (إزالة التميمة + بنية prompt-kit الثلاثية).
+
+---
+
 # 0.7.2 — إرجاع لسان الحالة كما كان خلف الصندوق، مقايس DeepSeek 2026 للإرسال، وأيقونات Beta أكبر
 
 **التاريخ:** 2026-12-10

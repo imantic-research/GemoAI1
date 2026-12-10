@@ -20,8 +20,6 @@ import {
   type ComposerTool,
   type ComposerToolId,
 } from './Mentions.js'
-import { GemoComposerMascot } from './GemoComposerMascot.js'
-import { useAgentRuntime } from '../../services/tools/runtime.js'
 import { chipColorOf, parseTextChips, type TextChipSegment } from '../../utils/textChips.js'
 import {
   addDraftFiles,
@@ -80,11 +78,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   })
   const agentPressed = sessionId === null ? draft.agent : sessionMode === 'agent'
   const importingHistory = useChatStore((state) => state.importingHistory)
-  // الجولة 10 — طور الوكيل الحقيقي للجلسة (planning/working/streaming/waiting):
-  // يغذي نظام حالات التميمة (Gemo is analysing/creating/typing/waiting)
-  const runtimePhase = useAgentRuntime((state) =>
-    sessionId !== null ? state.sessions[sessionId]?.phase : undefined
-  )
   const isMobile = useIsMobile()
   useIntegrations((state) => state.plugins)
   const voiceEnabled = isPluginEnabled('plugin-voice-input')
@@ -344,12 +337,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   return (
     <div className={styles.host} data-composer-focus={composerFocused ? '' : undefined}>
-    {/* الجولة 10 — تميمة بنظام حالات: تطور طور الوكيل الحقيقي (تحليل 🫧 / إنشاء 🪄 /
-        كتابة 💬 / انتظارك 🫶) على سطر روماني واحد — تظهر وترجع بانتقالات */}
-    <GemoComposerMascot
-      active={Boolean(streaming && sessionId)}
-      phase={sessionId !== null ? runtimePhase : undefined}
-    />
     <div
       ref={composerRef}
       className={clsx(

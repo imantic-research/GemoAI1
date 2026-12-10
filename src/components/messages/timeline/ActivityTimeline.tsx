@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   BookOpenIcon,
@@ -42,7 +42,8 @@ import { useEngineSettings } from '../../../services/tools/engineSettings.js'
 
 import { Diamond } from '@/components/ui/diamond.js'
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
-import { ShineText } from '@/components/ui/ShineText.js'
+import { TextShimmer } from '@/components/ui/TextShimmer.js'
+import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
 import { Markdown } from '../../markdown/Markdown.js'
 import { useSmoothStream } from '../../messages/useSmoothStream.js'
@@ -503,116 +504,65 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   )
 }
 
-/* ---------------- صف التفكير — ملخص التقدّم الآمن (بثّ سلس) ---------------- */
+/* ---------------- صف التفكير — Reasoning من الجذور (prompt-kit) ---------------- */
 
 const ThinkingRow = ({
   step,
   streaming,
   reason,
   messageId,
-  now,
   carryPhase = false,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   streaming: boolean
   reason?: string
   messageId: string
-  now: number
   carryPhase?: boolean
 }) => {
   const t = useTranslate()
-  const [open, setOpen] = useState(false)
-  // الجولة 16 — «عرض المزيد / عرض أقل»: عند فتح صف التفكير يظهر المعاينة داخل
-  // سقف ثابت (340px) بتدرّج شفاف، وزر صريح يوسّع النص كاملاً ثم يعيده —
-  // لا قص صامت: كل المحتوى متاح دائماً بضغطة واحدة.
-  const [showAll, setShowAll] = useState(false)
-  const bodyRef = useRef<HTMLDivElement>(null)
-  const [tall, setTall] = useState(false)
   const lastBlock = step.blocks.at(-1)
   const active = streaming && lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
   const smooth = useSmoothStream(rawContent, active)
-  useEffect(() => {
-    if (!open) {
-      setTall(false)
-      return
-    }
-    const element = bodyRef.current
-    if (!element) {
-      return
-    }
-    setTall(element.scrollHeight > THINKING_PREVIEW_MAX + 24)
-  }, [open, smooth.display])
   const generatingPhase = carryPhase && !active && streaming
-  const phaseLabel = generatingPhase ? t('actGeneratingResponse') : t('messageThinking')
-  const phaseKey = generatingPhase ? 'generating' : 'thinking'
+  // v0.7.3 — «Thought for Xs»: مدة التفكير من أول بداية إلى آخر نهاية
+  const startedAt = step.blocks.find((block) => block.startedAt !== undefined)?.startedAt
+  const endedAt = [...step.blocks]
+    .reverse()
+    .find((block) => block.endedAt !== undefined)?.endedAt
+  const duration =
+    startedAt !== undefined ? formatDurationMs((endedAt ?? Date.now()) - startedAt) : undefined
+  // تسمية التفعيل: أثناء العمل = نص متلألئ (prompt-kit TextShimmer)، وبعد
+  // الانتهاء = «Thought for Xs» + سبب/جهد التفكير بلون خافت عند توفره.
+  const triggerLabel =
+    active || generatingPhase ? (
+      <TextShimmer duration={2}>
+        {generatingPhase ? t('actGeneratingResponse') : t('messageThinking')}
+      </TextShimmer>
+    ) : duration ? (
+      t('reasoningThoughtFor', { time: duration })
+    ) : (
+      t('messageThinking')
+    )
   return (
-    <li className={clsx(styles.row, active && styles.rowActive)} role="listitem">
-      <div
-        className={clsx(styles.rowMain, styles.rowClickable)}
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            setOpen((value) => !value)
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-expanded={open}
-        aria-label={t('actDetailsAria')}
-      >
-        <OpIcon
-          icon="thinking"
-          className={clsx(styles.opIcon, active && styles.opIconActive, generatingPhase && styles.opIconPhase)}
-        />
-        <span className={styles.rowTitleText}>
-          <span key={phaseKey} className={clsx(styles.phaseSwap)}>
-            {phaseLabel}
-          </span>
-        </span>
-        {reason && !generatingPhase ? <span className={styles.rowReason}>{reason}</span> : null}
-        {open ? (
-          <ChevronDownIcon className={styles.chev} aria-hidden />
-        ) : (
-          <ChevronRightIcon className={styles.chev} aria-hidden />
-        )}
-        {generatingPhase && lastBlock?.endedAt !== undefined && now > lastBlock.endedAt ? (
-          <span className={styles.rowMeta}>{formatActivityDuration(lastBlock.endedAt, now)}</span>
-        ) : null}
-      </div>
-      <div className={clsx(styles.collapse, open && styles.collapseOpen)} aria-hidden={!open}>
-        <div className={styles.collapseClip}>
-          <div
-            ref={bodyRef}
-            className={clsx(styles.thinkingBody, tall && !showAll && styles.thinkingPreview)}
-          >
-            <Markdown
-              className={clsx(active || smooth.catching ? 'ds-streaming-tail' : undefined)}
-              content={smooth.display}
-              loading={active || smooth.catching}
-              cacheKey={`${messageId}-${step.key}`}
-              disableLink
-            />
-          </div>
-          {tall ? (
-            <div className={styles.thinkingMoreRow}>
-              <button
-                type="button"
-                className={styles.thinkingMore}
-                onClick={() => setShowAll((value) => !value)}
-              >
-                {showAll ? t('thinkingShowLess') : t('thinkingShowMore')}
-                {showAll ? (
-                  <ChevronDownIcon className={styles.thinkingMoreChev} aria-hidden />
-                ) : (
-                  <ChevronRightIcon className={styles.thinkingMoreChev} aria-hidden />
-                )}
-              </button>
-            </div>
-          ) : null}
-        </div>
-      </div>
+    <li className={styles.row} role="listitem">
+      {/* v0.7.3 — Reasoning (prompt-kit) من الجذور: زر نصي بأسلوب prompt-kit
+          مع chevron يدور 180°، يُفتح تلقائياً أثناء بثّ التفكير ويُطوى تلقائياً
+          عند اكتماله، والمحتوى طيّ maxHeight متحرّك عبر ResizeObserver. */}
+      <Reasoning isStreaming={active}>
+        <ReasoningTrigger>
+          {triggerLabel}
+          {reason && !generatingPhase ? <span className={styles.rowReason}>{reason}</span> : null}
+        </ReasoningTrigger>
+        <ReasoningContent
+          markdown
+          cacheKey={`${messageId}-${step.key}`}
+          loading={active || smooth.catching}
+          contentClassName={clsx(active || smooth.catching ? 'ds-streaming-tail' : undefined)}
+        >
+          {smooth.display}
+        </ReasoningContent>
+      </Reasoning>
     </li>
   )
 }
@@ -1130,9 +1080,6 @@ const speechCountersOf = (steps: Step[]) => {
 
 /* ---------------- المكوّن الرئيسي — رأس واحد + سكة واحدة + صفوف موحّدة ---------------- */
 
-/** سقف معاينة نص التفكير عند الفتح — فوقه يظهر «عرض المزيد» (بلا قص صامت) */
-const THINKING_PREVIEW_MAX = 340
-
 /** صفوف النشاط الظاهرة بعد الانتهاء قبل الطي (الأحدث تبقى، الأقدم تحت الوسطة) */
 const DONE_VISIBLE_ROWS = 8
 
@@ -1199,7 +1146,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
             <span className={styles.headerIcon}>
               <SquaresLoader />
             </span>
-            <ShineText className={styles.shine}>{liveTitle}</ShineText>
+            <TextShimmer className={styles.shine} duration={2}>{liveTitle}</TextShimmer>
           </div>
         ) : null}
         {lines.map((line) => (
@@ -1244,7 +1191,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
             streaming={streaming}
             reason={thinkingReason}
             messageId={messageId}
-            now={now}
             carryPhase={item.id === model.items.filter((entry) => entry.operation === 'thinking').at(-1)?.id && streaming && !model.active}
           />
         ) : null
@@ -1308,7 +1254,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
             </span>
           ) : null}
           {header.phase === 'working' ? (
-            <ShineText className={clsx(styles.headerLabel, styles.headerLive)}>{headerLabel}</ShineText>
+            <TextShimmer className={clsx(styles.headerLabel, styles.headerLive)} duration={2}>{headerLabel}</TextShimmer>
           ) : (
             <span className={styles.headerLabel}>{headerLabel}</span>
           )}

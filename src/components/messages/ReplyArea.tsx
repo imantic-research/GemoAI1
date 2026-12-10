@@ -12,7 +12,7 @@ import {
   type Step,
 } from '../../services/chat/view.js'
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
-import { ShineText } from '@/components/ui/ShineText.js'
+import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
 import { useAgentLiveStatus } from './timeline/agentLiveStatus.js'
@@ -52,7 +52,7 @@ export const ReplyArea = memo(function ReplyArea({
       <div className={styles.area}>
         <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')}>
           <SquaresLoader />
-          <ShineText className="max-w-full truncate">{liveStatus.title}</ShineText>
+          <TextShimmer className="max-w-full truncate" duration={2}>{liveStatus.title}</TextShimmer>
         </div>
       </div>
     )

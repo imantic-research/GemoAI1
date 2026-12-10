@@ -1,0 +1,86 @@
+/* prompt-kit Reasoning (latest) — CSS-module adaptation.
+   https://www.prompt-kit.com/docs/reasoning
+   زر التفعيل: نص بأساسي + chevron يدور — والمحتوى طيّ maxHeight (150ms). */
+
+.reasoning {
+  min-width: 0;
+}
+
+.trigger {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+  border-radius: 8px;
+  text-align: start;
+  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 2px;
+  }
+}
+
+/* نص التفعيل بلون primary كما في prompt-kit (text-primary) */
+.triggerLabel {
+  min-width: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.chevronWrap {
+  display: flex;
+  flex-shrink: 0;
+  transform: rotate(0deg);
+  transition: transform 0.15s var(--ds-ease-out);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* المحتوى المطوي — overflow-hidden + انتقال maxHeight (نفس prompt-kit) */
+.content {
+  overflow: hidden;
+  transition: max-height 0.15s ease-out;
+}
+
+/* نص التفكير: muted-foreground prose-sm (نفس لغة prompt-kit) — يبدأ
+   من عمود نص التفعيل نفسه (بلا إزاحة إضافية: الصف يستكمل المحاذاة) */
+.contentInner {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 6px 0 10px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevronWrap,
+  .content {
+    transition: none;
+  }
+}

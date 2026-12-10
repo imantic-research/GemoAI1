@@ -16,7 +16,7 @@ import { setEngineSetting, useEngineSettings } from '../../services/tools/engine
 import { Button } from '../base/Button.js'
 import { Switch } from '../base/Switch.js'
 import { IconBrain } from '../base/icons.js'
-import { ShineText } from '../ui/ShineText.js'
+import { TextShimmer } from '../ui/TextShimmer.js'
 import { showToast } from '../base/toastState.js'
 import {
   AlertDialog,
@@ -173,9 +173,9 @@ const MemoryActivityLog = () => {
             className={styles.activityMascot}
           />
           <div className={styles.activityHeroBody}>
-            <ShineText className={styles.activityHeroLabel} duration={1600}>
+            <TextShimmer className={styles.activityHeroLabel} duration={1.6}>
               {t('memoryGeneratingTitle')}
-            </ShineText>
+            </TextShimmer>
             <div className={styles.activityHeroHint}>{t('memoryGeneratingHint')}</div>
             {running.preview ? (
               <div className={styles.activityHeroPreview}>{running.preview}</div>

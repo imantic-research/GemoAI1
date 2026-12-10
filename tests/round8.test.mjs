@@ -22,6 +22,8 @@ globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+import { existsSync } from 'node:fs'
+const exists = (rel) => existsSync(resolve(root, rel))
 
 test('الثيمات: رباعية — الدارك أصلي والناعم ثيم منفصل يتبع الواجهة', () => {
   const settings = read('src/services/settings.ts')
@@ -62,15 +64,15 @@ test('البريفيو: جسر الشات + إطار احترافي', () => {
   assert.ok(!panel.includes('0 10px 30px'), 'bloom shadow ring must stay removed')
 })
 
-test('التميمة: لسان الحالة الدائم خلف صندوق الإرسال (v0.7.2)', () => {
-  const mascot = read('src/components/chatInput/GemoComposerMascot.tsx')
-  assert.ok(mascot.includes('gemo-mascot-animated.webp'), 'animated mascot asset required')
-  // v0.7.2 — اللسان يظهر دائماً ولا يُفكّك أبداً (أمر «يظهر دائماً ما يختفي"):
-  // لا mounted/unmount — حالات تتبدل crossfade والجذر ثابت.
-  assert.ok(!mascot.includes('setMounted(false)'), 'the status tab must never unmount')
-  assert.ok(mascot.includes('statusOfPhase') && mascot.includes('MASCOT_STATUS_PHRASE'), 'status system must follow the agent runtime phase')
+test('التميمة: أُزيلت تماماً من فوق صندوق الإرسال (v0.7.3)', () => {
+  // v0.7.3 — أمر المستخدم: لا تميمة ولا نص «Gemo» فوق صندوق الإرسال إطلاقاً.
   const input = read('src/components/chatInput/ChatInput.tsx')
-  assert.ok(input.includes('runtimePhase') && input.includes('<GemoComposerMascot'), 'mascot must be driven by streaming + runtime phase')
+  assert.ok(!input.includes('GemoComposerMascot'), 'mascot must not render above the composer')
+  assert.ok(!input.includes('runtimePhase'), 'runtime phase feed retired with the mascot')
+  assert.ok(!exists('src/components/chatInput/GemoComposerMascot.tsx'), 'mascot component deleted')
+  assert.ok(!exists('src/components/chatInput/mascotStatusText.ts'), 'status phrases file deleted')
+  const en = read('src/i18n/en.ts')
+  assert.ok(!en.includes('mascotStatus'), 'mascot status i18n keys removed')
 })
 
 test('Providers: تصميم كرياتيف + حاشية الخصوصية', () => {

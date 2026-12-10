@@ -1,0 +1,32 @@
+/* prompt-kit Text Shimmer (latest) — CSS-module adaptation.
+   تدرّج بعرض 200% مقصوص على الحروف يمسح خطياً عبر النص. */
+
+.shimmer {
+  /* bg-size-[200%_auto] + bg-clip-text + text-transparent */
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  font-weight: 500;
+  animation: text-shimmer 4s infinite linear;
+}
+
+@keyframes text-shimmer {
+  from {
+    background-position: 200% center;
+  }
+
+  to {
+    background-position: -200% center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer {
+    animation: none;
+    background: none;
+    color: var(--muted-foreground);
+    -webkit-text-fill-color: currentcolor;
+  }
+}

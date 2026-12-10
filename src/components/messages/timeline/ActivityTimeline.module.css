@@ -220,22 +220,7 @@
   text-overflow: ellipsis;
 }
 
-/* تبديل طور صف التفكير (crossfade بلا قفزة) */
-.phaseSwap {
-  animation: timeline-phase-in 0.19s var(--ds-ease-out);
-}
-
-@keyframes timeline-phase-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-/* ---------- جسم صف التفكير (بثّ سلس) والتفاصيل المنزاحة ---------- */
+/* ---------- طيّ التفاصيل (grid 0fr→1fr) — صفوف الأدوات/الصفحات ---------- */
 
 .collapse {
   display: grid;
@@ -250,74 +235,6 @@
 
 .collapseOpen {
   grid-template-rows: 1fr;
-}
-
-.thinkingBody {
-  /* عمود العنوان = 34px حشوة الصف + 15px أيقونة + 8px فجوة = 57px ⇒ إزاحة 23px */
-  margin-inline-start: 23px;
-  padding: 2px 0 8px 0;
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: var(--dsw-alias-label-secondary);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-/* معاينة التفكير الطويل: سقف ثابت + تدرّج شفاف فوق الزر — المحتوى كامل
-   متاح عبر «عرض المزيد»، ولا يُطبَّق السقف إطلاقاً بعد التوسيع */
-.thinkingPreview {
-  max-height: 340px;
-  overflow: hidden;
-  position: relative;
-  padding-bottom: 26px;
-}
-
-.thinkingPreview::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 64px;
-  background: linear-gradient(180deg, transparent, var(--dsw-alias-bg-base) 82%);
-  pointer-events: none;
-}
-
-.thinkingMoreRow {
-  display: flex;
-  margin-inline-start: 23px;
-  padding-bottom: 8px;
-}
-
-.thinkingMore {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: none;
-  background: none;
-  padding: 3px 8px;
-  margin-inline-start: -8px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--dsw-alias-brand-text);
-  cursor: pointer;
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
-
-  &:hover {
-    background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--dsw-alias-brand-text);
-    outline-offset: 1px;
-  }
-}
-
-.thinkingMoreChev {
-  width: 13px;
-  height: 13px;
-  stroke-width: 2;
 }
 
 .narrationBody {
@@ -962,9 +879,7 @@
     font-size: 14.5px;
   }
 
-  .thinkingBody,
   .narrationBody,
-  .thinkingMoreRow,
   .execCard {
     margin-inline-start: 23px;
   }
@@ -982,7 +897,6 @@
 
 /* احترام تقليل الحركة */
 @media (prefers-reduced-motion: reduce) {
-  .phaseSwap,
   .searchQuery {
     animation: none;
   }
@@ -995,9 +909,7 @@
   }
 }
 
-:global(body.motion-off) .phaseSwap,
 :global(body.motion-off) .searchQuery,
-:global(body.motion-reduced) .phaseSwap,
 :global(body.motion-reduced) .searchQuery {
   animation: none;
 }

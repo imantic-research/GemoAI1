@@ -179,7 +179,7 @@ body:not(.dark) .text-sweep::after {
 
 /* ---------- v1.48.4：流式硬光标已从系统移除 ----------
  * 聊天正文的生成信号由块入场淡入（markdown.css ds-block-in）+ 活动头部
- * SquaresLoader/ShineText 承担；motion.css 里旧的 .motion-cursor（蓝色呼吸竖条）
+ * SquaresLoader/TextShimmer 承担；motion.css 里旧的 .motion-cursor（蓝色呼吸竖条）
  * 已无任何引用，随系统清理一并删除（用户命令 «زيلها تراه مخرب»）。
  */
 /* ---------- 可达性：两种降级开关都完全停止 ---------- */
