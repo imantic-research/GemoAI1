@@ -149,9 +149,10 @@ function ReasoningContent({
     return () => observer.disconnect()
   }, [isOpen])
 
-  /* مسار Markdown: contentClassName يطبَّق على جذر Markdown نفسه
-     (كـds-streaming-tail)؛ مسار النص الخام: على الحاوية الداخلية —
-     نفس تقسيم prompt-kit مع تكييف الجذر الصحيح لمسار التطبيق. */
+  /* مسار Markdown: contentClassName يطبَّق على جذر Markdown نفسه؛
+     مسار النص الخام: على الحاوية الداخلية — نفس تقسيم prompt-kit مع
+     تكييف الجذر الصحيح لمسار التطبيق. (v0.7.6: لا طبقة ضبابية لذيل البث
+     بعد اليوم — الحركة الوحيدة هي ولادة الكلمات TextGenerateEffect.) */
   const content = markdown ? (
     <Markdown
       className={contentClassName ?? undefined}
