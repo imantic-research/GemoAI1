@@ -17,7 +17,7 @@
  * Motion safety (v1.5.0 binary contract, v1.8.0 device policy): the app-wide
  * Motion switch is the single source of truth — body.motion-off holds the
  * pixels steady visible; animations play on EVERY device (the OS
- * prefers-reduced-motion query never gates app motion; five-level system
+ * the OS motion query never gates app motion; five-level system
  * retired with v1.5.0).
  */
 

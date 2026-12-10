@@ -48,7 +48,7 @@
   cursor: pointer;
   user-select: none;
   outline: none;
-  /* 160ms ease-out 统一节奏（prefers-reduced-motion / body.motion-off 全局停帧兜底） */
+  /* 160ms ease-out 统一节奏（المفتاح الوحيد body.motion-off） */
   transition:
     background-color 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
     color 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
@@ -72,11 +72,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .navItem {
-    transition: none;
-  }
-}
 
 :global(body.motion-off) .navItem {
   transition: none;
@@ -665,12 +660,6 @@
   padding: 0 12px 12px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .engineDisclosureSummary,
-  .engineDisclosureChevron {
-    transition: none;
-  }
-}
 
 :global(body.motion-off) .engineDisclosureSummary,
 :global(body.motion-off) .engineDisclosureChevron {

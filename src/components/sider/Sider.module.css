@@ -780,12 +780,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .accountLoadingDot,
-  .accountLoadingLine {
-    animation: none;
-  }
-}
 
 :global(body.motion-off) .accountLoadingDot,
 :global(body.motion-off) .accountLoadingLine {

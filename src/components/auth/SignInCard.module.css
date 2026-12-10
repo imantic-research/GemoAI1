@@ -1,6 +1,6 @@
 /* SignInCard — v1.48.4 split layout（用户参考图同构，Gemo 设计语言）：
    左表单面板 + 右点阵艺术图；全部走系统变量（--dsw-alias-*）跟随深浅主题，
-   Motion System 动画 + body.motion-off / prefers-reduced-motion 尊重不变。 */
+   Motion System 动画；唯一的开关是 body.motion-off（v0.7.8 — لا قفل نظام تشغيل）。 */
 
 .dialog {
   /* v1.48.4：分栏卡 —— 左表单 55% + 右艺术图 45%；窄视口自动收窄，<640px 艺术列隐藏 */
@@ -372,18 +372,6 @@
 }
 
 /* Reduced Motion (النظام أو مفتاح المشروع) */
-@media (prefers-reduced-motion: reduce) {
-  .hero,
-  .providers,
-  .form,
-  .formError,
-  .art {
-    animation: none;
-  }
-  .mascot {
-    animation: none;
-  }
-}
 
 :global(body.motion-off) .hero,
 :global(body.motion-off) .providers,

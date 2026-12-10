@@ -109,7 +109,7 @@ test('v0.7.4: TextShimmer/TextGenerateEffect من الجذور ومتكاملة 
     shimmerCss.includes('--dsw-alias-label-secondary') && shimmerCss.includes('--dsw-alias-label-primary'),
     'theme-integrated colors (secondary→primary), not broken tailwind tokens'
   )
-  assert.ok(shimmerCss.includes('prefers-reduced-motion'), 'reduced-motion fallback')
+  assert.ok(shimmerCss.includes('body.motion-off'), 'single-switch fallback')
   const shimmer = read('src/components/ui/TextShimmer.tsx')
   assert.ok(shimmer.includes('duration = 2'), 'ShiningText default 2s duration')
 
@@ -176,11 +176,11 @@ test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood 
   assert.ok(!appearance.includes('setMotion') && !appearance.includes('motionStudio'), 'Motion section deleted from Appearance settings')
 
   // 2) الحركات لا تقرأ مود الأيقونات إطلاقاً — تعمل دائماً، والقفل الوحيد
-  //    هو prefers-reduced-motion (إتاحة).
+  //    هو مفتاح Reduce Motion (v0.7.8).
   const shimmerCss = read('src/components/ui/TextShimmer.module.css')
   assert.ok(!shimmerCss.includes('data-icon-mood'), 'shimmer must not be gated on Beta mood')
   assert.ok(shimmerCss.includes('text-shimmer-sweep 2s linear infinite'), 'shimmer always animates')
-  assert.ok(shimmerCss.includes('prefers-reduced-motion'), 'reduced-motion fallback kept')
+  assert.ok(shimmerCss.includes('body.motion-off'), 'switch fallback kept')
   const generateCss = read('src/components/ui/text-generate-effect.module.css')
   assert.ok(!generateCss.includes('data-icon-mood'), 'word animation must not be gated on Beta mood')
   assert.ok(generateCss.includes('blur(3px)') && generateCss.includes('translateY(3px)'), '3px blur + 3px rise kept')
@@ -247,4 +247,39 @@ test('v0.7.7: Reduce Motion واحد + صندوق الإدخال ينمو + كو
   assert.ok(timelineCss.includes('tl-row-in') && timelineCss.includes('tl-list-in'), 'timeline entry animations')
   const reasoningCss = read('src/components/messages/timeline/Reasoning.module.css')
   assert.ok(reasoningCss.includes(':global(.ds-markdown)') && reasoningCss.includes('font: inherit'), 'reasoning markdown inherits one font size')
+})
+
+test('v0.7.8: عقد حركة واحد — لا قفل نظام تشغيل يقتل الحركات', () => {
+  // 1) لا كتلة @media (prefers-reduced-motion: reduce) في أي ملف CSS:
+  //    كانت 26 كتلة توقف الحركة بنفسها فتموت كل الحركات على جهاز فيه
+  //    «تقليل الحركة» مفعّل بينما الزر في التطبيق مطفأ.
+  for (const rel of [
+    'src/app/App.module.css',
+    'src/app/motion.css',
+    'src/components/ui/text-generate-effect.module.css',
+    'src/components/ui/TextShimmer.module.css',
+    'src/components/messages/timeline/ActivityTimeline.module.css',
+    'src/components/chatInput/ChatInput.module.css',
+    'src/components/session/Welcome.module.css',
+    'src/components/session/ModelSelectorTop.module.css',
+  ]) {
+    const css = read(rel).replace(/\/\*[\s\S]*?\*\//g, '')
+    assert.ok(!/@media[^{]*prefers-reduced-motion/.test(css), `no OS reduce-motion gate in ${rel}`)
+  }
+
+  // 2) الدوال لا تقرأ media query إطلاقاً — المفتاح وحده.
+  const appearance = read('src/app/appearance.ts')
+  assert.ok(!appearance.includes('matchMedia'), 'isMotionOff reads the switch only')
+  const bars = read('src/components/messages/ReadingBars.tsx')
+  assert.ok(!bars.includes('matchMedia') && bars.includes("contains('motion-off')"), 'reading bars follow the switch')
+
+  // 3) عقد motion-off واحد بلا الصنف الميت motion-reduced.
+  const motion = read('src/app/motion.css')
+  assert.ok(!motion.includes('body.motion-reduced'), 'dead motion-reduced contract purged')
+  assert.ok(motion.includes('body.motion-off *'), 'wildcard stop stays on the real switch')
+
+  // 4) الكلمة تبقى ظاهرة عند الإطفاء والحركة تعمل بلا قفل.
+  const word = read('src/components/ui/text-generate-effect.module.css')
+  assert.ok(word.includes('animation: text-generate-word'), 'word animation always on')
+  assert.ok(word.includes('body.motion-off'), 'word stays visible when switched off')
 })

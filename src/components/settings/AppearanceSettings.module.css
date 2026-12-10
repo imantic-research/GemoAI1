@@ -241,12 +241,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bgSwatch_gradient,
-  .bgSwatch_glow {
-    animation: none;
-  }
-}
 
 :global(body.motion-off) .bgSwatch_gradient,
 :global(body.motion-off) .bgSwatch_glow {
@@ -301,13 +295,6 @@
   box-shadow: 0 0 0 2px var(--dsw-alias-bg-base), 0 0 0 4px var(--swatch-c, var(--dsw-alias-brand-primary));
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .seg,
-  .bgOption,
-  .accentDot {
-    transition: none;
-  }
-}
 
 :global(body.motion-off) .seg,
 :global(body.motion-off) .bgOption,

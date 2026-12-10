@@ -611,11 +611,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .saveBar {
-    transition: none;
-  }
-}
 
 :global(body.motion-off) .saveBar {
   transition: none;

@@ -187,7 +187,7 @@
 
 /* ---------- v1.40 Skills Center：页签面板切换（180ms 交叉淡入） ----------
  * key={tab} 重挂载面板触发淡入 + 轻微上移；系统级减弱动效
- * （prefers-reduced-motion）与全局动效总关（body.motion-off / motion-reduced）
+ * 与全局动效总关（body.motion-off — v0.7.8 无 قفل نظام）
  * 下退化为瞬切 —— 可达性不变。 */
 .tabPanel {
   animation: skills-tab-in 180ms cubic-bezier(0.32, 0.72, 0.24, 1) both;
@@ -205,22 +205,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .tabPanel {
-    animation: none;
-  }
-
-  /* 卡片 hover 抬升在减弱动效下只保留边框 / 阴影染色，不做位移 */
-  .card {
-    transition:
-      border-color 0.2s ease,
-      box-shadow 0.2s ease;
-  }
-
-  .card:hover {
-    transform: none;
-  }
-}
 
 :global(body.motion-off) .tabPanel,
 :global(body.motion-reduced) .tabPanel {
