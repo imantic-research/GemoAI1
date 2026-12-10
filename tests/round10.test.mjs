@@ -221,3 +221,30 @@ test('v0.7.5: صندوق الكود — زيل الشفافية و البطاق�
   // 4) إزالة القفل الميت: لا motion-off في ملف الصندوق (المفتاح مُزيل).
   assert.ok(!css.includes('motion-off'), 'dead motion-off rules purged from the code block')
 })
+
+test('v0.7.7: Reduce Motion واحد + صندوق الإدخال ينمو + كود بلا اسم ملف', () => {
+  // 1) مفتاح Reduce Motion في settings وappearance يضبط body.motion-off.
+  const settings = read('src/services/settings.ts')
+  assert.ok(settings.includes('reduceMotion') && settings.includes('setReduceMotion'), 'reduceMotion setting + setter')
+  const appearance = read('src/app/appearance.ts')
+  assert.ok(appearance.includes("classList.toggle('motion-off'"), 'switch drives body.motion-off')
+  assert.ok(appearance.includes('useSettings.getState().reduceMotion'), 'isMotionOff reads the switch')
+  const appearanceUi = read('src/components/settings/AppearanceSettings.tsx')
+  assert.ok(appearanceUi.includes('<Motion />') && appearanceUi.includes('setReduceMotion'), 'Reduce Motion section wired')
+
+  // 2) صندوق الإدخال: textarea في التدفّق ويقاس من scrollHeight (نمو حقيقي).
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(chatInput.includes('textarea.scrollHeight'), 'textarea height measured from content')
+  const chatCss = read('src/components/chatInput/ChatInput.module.css')
+  assert.ok(chatCss.includes('max-height: 168px'), 'growth cap at 168px then inner scroll')
+
+  // 3) صندوق الكود بلا اسم ملف — التبويبات اليسار والأزرار اليمين.
+  const codeBlock = read('src/components/markdown/CodeBlock.tsx')
+  assert.ok(!codeBlock.includes('FileCodeIcon') && !codeBlock.includes('fileName'), 'file name label removed from the code header')
+
+  // 4) الخط الزمني له حركة فتح/تحديث، وصندوق التفكير يرث خطاً واحداً.
+  const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css')
+  assert.ok(timelineCss.includes('tl-row-in') && timelineCss.includes('tl-list-in'), 'timeline entry animations')
+  const reasoningCss = read('src/components/messages/timeline/Reasoning.module.css')
+  assert.ok(reasoningCss.includes(':global(.ds-markdown)') && reasoningCss.includes('font: inherit'), 'reasoning markdown inherits one font size')
+})

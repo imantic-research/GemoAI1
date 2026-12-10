@@ -7,13 +7,7 @@ import {
   isHighlightLoaded,
   loadHighlight,
 } from '../../services/markdown/highlight.js'
-import {
-  CheckIcon,
-  CopyIcon,
-  FileCodeIcon,
-  Maximize2,
-  Minimize2Icon,
-} from '../base/lucideMood.js'
+import { CheckIcon, CopyIcon, Maximize2, Minimize2Icon } from '../base/lucideMood.js'
 import { MermaidDiagram } from './MermaidDiagram.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { Markdown } from './Markdown.js'
@@ -353,16 +347,6 @@ export const CodeBlock = memo(function CodeBlock({
       data-fullscreen={fullscreen ? '' : undefined}
     >
       <div className={styles.header}>
-        <span className={styles.file}>
-          <FileCodeIcon size={14} strokeWidth={1.8} aria-hidden />
-          <span className={styles.fileName}>{headerTitle}</span>
-          {diffSummary ? (
-            <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
-              <span className="md-diff-statAdd">+{diffSummary.added}</span>
-              <span className="md-diff-statDel">−{diffSummary.removed}</span>
-            </span>
-          ) : null}
-        </span>
         {tabs ? (
           <div className={styles.tabs} role="tablist" aria-label={headerTitle}>
             {tabs.map((entry) => (
@@ -384,6 +368,16 @@ export const CodeBlock = memo(function CodeBlock({
               </button>
             ))}
           </div>
+        ) : (
+          <div className={styles.tabs} aria-hidden>
+            <span className={`${styles.tab} ${styles.tabStatic}`}>{t('codeBlockTabCode')}</span>
+          </div>
+        )}
+        {diffSummary ? (
+          <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
+            <span className="md-diff-statAdd">+{diffSummary.added}</span>
+            <span className="md-diff-statDel">−{diffSummary.removed}</span>
+          </span>
         ) : null}
         <div className={styles.actions}>
           <CopyButton code={code} tooltip={t('copy')} />
@@ -414,16 +408,6 @@ export const CodeBlock = memo(function CodeBlock({
             >
               <div className={styles.fullscreenPanel} data-slot="code-block">
                 <div className={styles.header}>
-                  <span className={styles.file}>
-                    <FileCodeIcon size={14} strokeWidth={1.8} aria-hidden />
-                    <span className={styles.fileName}>{headerTitle}</span>
-                    {diffSummary ? (
-                      <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
-                        <span className="md-diff-statAdd">+{diffSummary.added}</span>
-                        <span className="md-diff-statDel">−{diffSummary.removed}</span>
-                      </span>
-                    ) : null}
-                  </span>
                   {tabs ? (
                     <div className={styles.tabs} role="tablist" aria-label={headerTitle}>
                       {tabs.map((entry) => (
@@ -445,6 +429,16 @@ export const CodeBlock = memo(function CodeBlock({
                         </button>
                       ))}
                     </div>
+                  ) : (
+                    <div className={styles.tabs} aria-hidden>
+                      <span className={`${styles.tab} ${styles.tabStatic}`}>{t('codeBlockTabCode')}</span>
+                    </div>
+                  )}
+                  {diffSummary ? (
+                    <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
+                      <span className="md-diff-statAdd">+{diffSummary.added}</span>
+                      <span className="md-diff-statDel">−{diffSummary.removed}</span>
+                    </span>
                   ) : null}
                   <div className={styles.actions}>
                     <CopyButton code={code} tooltip={t('copy')} />

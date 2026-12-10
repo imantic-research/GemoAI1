@@ -10,7 +10,7 @@
 .word {
   display: inline-block;
   opacity: 0;
-  animation: text-generate-word 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: text-generate-word 0.4s ease-out both;
 }
 
 @keyframes text-generate-word {
@@ -35,4 +35,13 @@
     filter: none;
     transform: none;
   }
+}
+
+/* v0.7.7 — زر Reduce Motion يوقف الحركة ويُبقي الكلمة ظاهرة دائماً
+   (بدون هذا السطر تبقى opacity:0 لأن الحركة تحمل الحالة النهائية). */
+:global(body.motion-off) .word {
+  animation: none !important;
+  opacity: 1;
+  filter: none;
+  transform: none;
 }

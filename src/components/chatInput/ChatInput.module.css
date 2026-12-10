@@ -115,8 +115,6 @@
 .compact .textarea,
 .compact .mirror {
   min-height: calc(var(--line-height) + var(--input-padding-top));
-  max-height: calc(var(--line-height) * 3 + var(--input-padding-top));
-  transition: min-height 0.22s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
 /* 紧凑时功能行收窄内边距，视觉密度更高（DeepSeek 2026 compact） */
@@ -349,9 +347,14 @@
   overflow: auto;
 }
 
+/* v0.7.7 — النمو من الجذور: textarea في التدفّق بارتفاع تلقائي يقيسه
+   useLayoutEffect (scrollHeight حتى سقف 168px)، والمMirror يصبح طبقة
+   خلفية مطلقة للحركة اللونية. سابقاً height:100% داخل حاوية يقيسها
+   mirror ثابت السقف فبدا الصندوق بمقاس ثابت لا ينمو مع الكتابة. */
 .textarea {
-  position: absolute;
-  height: 100%;
+  position: relative;
+  height: auto;
+  max-height: 168px;
   resize: none;
   outline: none;
   overscroll-behavior: contain;
@@ -378,10 +381,14 @@
 }
 
 .mirror {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  height: 100%;
+  max-height: none;
   visibility: hidden;
   pointer-events: none;
-  /* الجولة 7: سقف النمو ~6.5 أسطر (كان 13) — بعد ذلك تمرير داخلي كما في ChatGPT/DeepSeek */
-  max-height: 168px;
+  overflow: hidden;
 }
 
 @media not all and (min-width: 768px) {

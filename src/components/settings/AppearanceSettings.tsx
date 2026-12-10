@@ -1,10 +1,12 @@
 import clsx from 'clsx'
-import { Palette, Sparkles, Scaling, Image as ImageIcon } from '../base/lucideMood.js'
+import { Palette, Sparkles, Scaling, Image as ImageIcon, ZapIcon } from '../base/lucideMood.js'
+import { Switch } from '../base/Switch.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   setAccent,
   setDensity,
   setBackgroundStyle,
+  setReduceMotion,
   useSettings,
   type AccentColor,
   type BackgroundStyle,
@@ -26,13 +28,13 @@ const BACKGROUND_OPTIONS: { value: BackgroundStyle; labelKey: 'backgroundSolid' 
   { value: 'glow', labelKey: 'backgroundGlow' },
 ]
 
-// الجولة 9 — إعادة ترتيب صفحة المظهر، وv0.7.5 — «زيل القفل من الجذور»:
-// قسم Motion حُذف بالكامل — الحركات مقفلة على كل الأجهزة ومرتبطة بـ
-// Beta mood UI (General) لا بمفتاح منفصل. الصفحة ثلاثة أقسام نظيفة.
+// v0.7.7 — صفحة المظهر: كثافة، زر Reduce Motion واحد، خلفية، لون التمييز.
+// الحركات في كل الأجهزة تتبع هذا الزر أو إعداد النظام — لا قفل مخفي.
 export const AppearanceSettings = () => {
   return (
     <>
       <Density />
+      <Motion />
       <Background />
       <AccentColor />
     </>
@@ -66,6 +68,21 @@ const SectionShell = ({
     {children}
   </div>
 )
+
+const Motion = () => {
+  const t = useTranslate()
+  const reduceMotion = useSettings((state) => state.reduceMotion)
+  return (
+    <SectionShell
+      Icon={ZapIcon}
+      title={t('motionLabel')}
+      description={t('motionDesc')}
+      trailing={
+        <Switch checked={reduceMotion} onChange={setReduceMotion} label={t('motionLabel')} />
+      }
+    />
+  )
+}
 
 const Density = () => {
   const t = useTranslate()
