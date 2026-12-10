@@ -847,6 +847,8 @@ export const en = {
 
   motionStateOn: 'Animations on',
   motionStateOff: 'Animations off',
+  motionLabel: 'Reduce motion',
+  motionDesc: 'Turn off all animations across the app',
 
   fontSizeSmall: 'Small',
   fontSizeMedium: 'Medium',

@@ -38,12 +38,12 @@
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
-.triggerOpen {
-  border-color: var(--dsw-alias-border-l2);
-}
-
+/* v0.7.7 — لا إطار يظهر عند الضغط/الفتح (أمر المستخدم «زيل تبع إطار يضهر
+   لما تضغط»): الحالة تُعبَّر بالخلفية الهادئة وحدها، والتركيز بحلقة لونية
+   خفيفة بلا حد ولا ظل صندوقي. */
 .trigger:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  outline: 2px solid var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  outline-offset: 1px;
 }
 
 .triggerLabel {
@@ -70,6 +70,7 @@
 }
 
 .menu {
+  /* v0.7.7 — سطح مرتفع هادئ: حد رقيق وظل واحد ناعم بلا حلقات سوداء. */
   /* v1.41.0 根修: fixed + z900 —— inline top/left 对 static 盒无效（破损根因） */
   position: fixed;
   box-sizing: border-box;
@@ -84,9 +85,8 @@
      صريح، فالنافذة مقروءة كسطح مرتفع فوق المحتوى خلفها. */
   isolation: isolate;
   box-shadow:
-    0 28px 64px rgba(0, 0, 0, 0.46),
-    0 8px 24px rgba(0, 0, 0, 0.3),
-    0 0 0 1px rgba(0, 0, 0, 0.28);
+    0 16px 40px rgba(0, 0, 0, 0.22),
+    0 3px 10px rgba(0, 0, 0, 0.14);
   overflow-y: auto;
   overscroll-behavior: contain;
   z-index: 900;
@@ -163,9 +163,10 @@
   cursor: not-allowed;
 }
 
+/* v0.7.7 — الصف المختار بلا إطار (كالمرجع): لون خلفية هادئ + علامة صح فقط. */
 .optionSelected {
   background: var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.08));
-  border-color: var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.14));
+  border-color: transparent;
 }
 
 /* أيقونة صف التفكير/القوة (لوسايد، محايدة كالمرجع) */
@@ -344,11 +345,10 @@
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   box-sizing: border-box;
-  height: 34px;
+  height: 32px;
   padding: 3px;
-  border-radius: 11px;
+  border-radius: 10px;
   background: var(--dsw-alias-bg-skeleton);
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-border-l2);
   outline: none;
 }
 
@@ -358,12 +358,10 @@
   bottom: 3px;
   border-radius: 8px;
   background: var(--dsw-alias-button-elevated-fill);
-  box-shadow:
-    0 1px 4px rgba(0, 0, 0, 0.22),
-    0 0 0 1px var(--dsw-alias-border-l2);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
   transition:
-    left 0.22s cubic-bezier(0.32, 0.72, 0.24, 1),
-    width 0.22s cubic-bezier(0.32, 0.72, 0.24, 1);
+    left 0.2s cubic-bezier(0.32, 0.72, 0.24, 1),
+    width 0.2s cubic-bezier(0.32, 0.72, 0.24, 1);
   pointer-events: none;
 }
 

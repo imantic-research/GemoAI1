@@ -25,31 +25,10 @@
   gap: 12px;
   min-width: 0;
   min-height: 44px;
-  padding: 8px 8px 4px 14px;
+  padding: 8px;
 }
 
-.file {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--dsw-alias-label-secondary, #6e7480);
-
-  svg {
-    flex-shrink: 0;
-  }
-}
-
-.fileName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 260px;
-  font-family: var(--ds-font-family-code, ui-monospace, monospace);
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 20px;
-}
+/* v0.7.7 — بلا اسم ملف في الرأس (كالمرجع): التبويبات يساراً والأزرار يميناً. */
 
 /* ---------- التبويبات (Code | Preview) — كبسولة كالمرجع، بلا حدود مضافة ---------- */
 
@@ -88,6 +67,13 @@
     background: var(--dsw-alias-bg-elevated, #ffffff);
     color: var(--dsw-alias-label-primary, #1f2430);
   }
+}
+
+/* لسان «Code» ثابت للكتل بلا معاينة: نفس شكل التبويب النشط بلا تفاعل */
+.tabStatic {
+  background: var(--dsw-alias-bg-elevated, #ffffff);
+  color: var(--dsw-alias-label-primary, #1f2430);
+  cursor: default;
 }
 
 /* ---------- الأزرار (نسخ + ملء الشاشة) ---------- */
@@ -273,10 +259,6 @@
 }
 
 @media (max-width: 640px) {
-  .fileName {
-    max-width: 120px;
-  }
-
   .fullscreenLayer {
     padding: 10px;
   }

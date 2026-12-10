@@ -49,3 +49,12 @@
     -webkit-text-fill-color: currentcolor;
   }
 }
+
+/* v0.7.7 — زر Reduce Motion: نص ثانوي ثابت بلا مسحة */
+:global(body.motion-off) .shimmer {
+  animation: none !important;
+  background-image: none;
+  background-position: 0 0;
+  color: var(--dsw-alias-label-secondary, #6e7480);
+  -webkit-text-fill-color: currentcolor;
+}

@@ -33,13 +33,14 @@ const CODE_STACKS: Record<CodeFontChoice, string> = {
   'geist-mono': MONO_STACK,
 }
 
-/* v0.7.6 — إصلاح من الجذور: الحركة لا تتبع مود الأيقونات.
-   سبب الجذر: v0.7.5 ربط كل حركات النص بمفتاح Beta mood UI فبدت وميضة
-   TextShimmer وولادة الكلمات ميتة على الإعداد الافتراضي. الآن الحركة
-   تعمل دائماً، والقفل الوحيد هو تقليل الحركة في نظام التشغيل (إتاحة). */
+/* v0.7.7 — الحركة تتبع مفتاح Reduce Motion واحداً في الإعدادات.
+   سبب الجذر: v0.7.5 ربط حركات النص بمفتاح Beta mood UI فبدت ميتة، وv0.7.6
+   ترك القفل على نظام التشغيل وحده فلم يجد المستخدم زراً. الآن:
+   المفتاح = reduceMotion (كل الأجهزة) أو تقليل الحركة في نظام التشغيل. */
 export const isMotionOff = (): boolean =>
   typeof window !== 'undefined' &&
-  window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  (useSettings.getState().reduceMotion ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 
 const applyIconMood = (iconMood: 'stable' | 'beta') => {
   const body = document.body
@@ -48,8 +49,14 @@ const applyIconMood = (iconMood: 'stable' | 'beta') => {
   } else {
     body.removeAttribute('data-icon-mood')
   }
-  /* تنظيف صنفَي القفل القديمَين إن بقيا من جلسة سابقة (مفتاح Motion مُزيل) */
-  body.classList.remove('motion-off', 'motion-reduced', 'motion-full')
+}
+
+/* v0.7.7 — Switch واحد يوقف كل الحركات: body.motion-off يغطي كل ملفات CSS
+   عبر القاعدة الشاملة في motion.css، ومعه تعمل e.g. TextShimmer/TextGenerateEffect
+   بنص ثابت مقروء. */
+const applyMotion = (reduceMotion: boolean) => {
+  document.body.classList.toggle('motion-off', reduceMotion)
+  document.body.classList.remove('motion-reduced', 'motion-full')
 }
 
 const applyDensity = (density: 'comfortable' | 'compact') => {
@@ -119,8 +126,10 @@ const applyAppearance = () => {
     backgroundStyle,
     accent,
     iconMood,
+    reduceMotion,
   } = useSettings.getState()
   applyIconMood(iconMood)
+  applyMotion(reduceMotion)
   applyTypography(fontFamily, chatFontFamily, codeFontFamily, fontSize, lineHeight)
   applyDensity(density)
   applyBackgroundStyle(backgroundStyle)

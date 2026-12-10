@@ -320,6 +320,18 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   const [composerFocused, setComposerFocused] = useState(false)
 
+  /* v0.7.7 — النمو الحقيقي لصندوق الإدخال: ارتفاع textarea يُقاس من
+     scrollHeight بعد كل تغيير نص/تركيز، حتى سقف 168px (~6.5 أسطر)
+     ثم يمرّر داخلياً. لا مقاس ثابت ولا قصّ أثناء الكتابة. */
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 168)}px`
+  }, [text, composerFocused, streaming, voiceActive, composing])
+
   // الجولة 13 — مفتاح Esc يوقف البث من أي مكان: كان يعيش داخل لسان «Stop
   // generating» العائم الذي حُذف بقرار «اول شي هذه زيله Stop generating» —
   // الاختصار وظيفة حقيقية وليست شكلًا، فانتقل إلى صندوق الإرسال نفسه بنفس

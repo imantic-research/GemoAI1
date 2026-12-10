@@ -82,6 +82,8 @@ type Settings = {
   soundReply: boolean
   soundError: boolean
   soundMode: boolean
+  /** v0.7.7 — زر Reduce Motion: يوقف كل حركات التطبيق على كل الأجهزة. */
+  reduceMotion: boolean
 }
 
 const KEYS = {
@@ -117,6 +119,7 @@ const KEYS = {
   soundReply: 'chat-demo:sound-reply',
   soundError: 'chat-demo:sound-error',
   soundMode: 'chat-demo:sound-mode',
+  reduceMotion: 'chat-demo:reduce-motion',
 } as const
 
 const read = (key: string) => {
@@ -274,6 +277,7 @@ export const useSettings = create<Settings>(() => ({
   soundReply: read(KEYS.soundReply) !== 'false',
   soundError: read(KEYS.soundError) !== 'false',
   soundMode: read(KEYS.soundMode) !== 'false',
+  reduceMotion: read(KEYS.reduceMotion) === 'true',
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -479,4 +483,10 @@ export const setSoundError = (soundError: boolean) => {
 export const setSoundMode = (soundMode: boolean) => {
   write(KEYS.soundMode, String(soundMode))
   useSettings.setState({ soundMode })
+}
+
+/** v0.7.7 — مفتاح Reduce Motion الوحيد: يتحكم بكل الحركات في كل الأجهزة. */
+export const setReduceMotion = (reduceMotion: boolean) => {
+  write(KEYS.reduceMotion, String(reduceMotion))
+  useSettings.setState({ reduceMotion })
 }

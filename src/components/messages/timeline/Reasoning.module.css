@@ -72,10 +72,35 @@
 .contentInner {
   color: var(--dsw-alias-label-secondary);
   font-size: 14px;
-  line-height: 1.55;
-  padding: 6px 0 10px;
+  line-height: 1.6;
+  padding: 4px 0 8px;
   overflow-wrap: anywhere;
   min-width: 0;
+}
+
+/* v0.7.7 — صندوق التفكير بخط واحد ثابت: محرك Markdown كان يفرض خط
+   المحادثة (16px) فوق 14px فيبدو السطر مرة كبيراً ومرة صغيراً بين النص
+   والماركداون. الآن كل المحتوى يرث 14px/1.6، والفقرة بلا هوامش متضخمة. */
+.contentInner :global(.ds-markdown) {
+  font: inherit;
+  color: inherit;
+}
+
+.contentInner :global(.ds-markdown .ds-markdown-paragraph) {
+  margin: 0 0 8px !important;
+}
+
+.contentInner :global(.ds-markdown > *:last-child) {
+  margin-bottom: 0 !important;
+}
+
+.contentInner :global(.ds-markdown ul),
+.contentInner :global(.ds-markdown ol) {
+  margin: 6px 0;
+}
+
+.contentInner :global(.ds-markdown li:not(:first-child)) {
+  margin-top: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {
