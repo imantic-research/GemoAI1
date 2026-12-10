@@ -554,11 +554,13 @@ const ThinkingRow = ({
           {triggerLabel}
           {reason && !generatingPhase ? <span className={styles.rowReason}>{reason}</span> : null}
         </ReasoningTrigger>
+        {/* v0.7.6 — طبقة الذيل المضبّبة أُزيلت من الجذور: كانت تضع ظلاً
+            أسود متلاشياً تحت آخر سطر في صندوق التفكير. الحركة الوحيدة
+            الآن هي ولادة الكلمات (TextGenerateEffect) عبر loading. */}
         <ReasoningContent
           markdown
           cacheKey={`${messageId}-${step.key}`}
           loading={active || smooth.catching}
-          contentClassName={clsx(active || smooth.catching ? 'ds-streaming-tail' : undefined)}
         >
           {smooth.display}
         </ReasoningContent>
@@ -587,7 +589,6 @@ const NarrationRow = ({
           حتى لا يوسّع أي جدول/كود الصف، والقصّ يبقى مستحيلاً مع الالتفاف */}
       <div className={styles.narrationBody}>
         <Markdown
-          className={streaming || smooth.catching ? 'ds-streaming-tail' : undefined}
           content={smooth.display}
           loading={streaming || smooth.catching}
           cacheKey={`${messageId}-${step.key}`}

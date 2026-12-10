@@ -33,12 +33,13 @@ const CODE_STACKS: Record<CodeFontChoice, string> = {
   'geist-mono': MONO_STACK,
 }
 
-/* v0.7.5 — «قفل الحركة من الجذور + ربطها بـ Beta mood UI» (أمر المستخدم):
-   مفتاح Motion القديم أُزيل من الجذور تماماً. كل حركات النص (وميض
-   TextShimmer، ولادة الكلمات TextGenerateEffect، ذيل البث المتلاشي) مقفلة
-   على كل الأجهزة، وتُفتح فقط عند تفعيل Beta mood UI — عبر خاصية واحدة
-   على body تقرأها كل أنماط الحركة، فالربط من الجذور وليس شرطاً مشتتاً. */
-export const isMotionOff = (): boolean => useSettings.getState().iconMood !== 'beta'
+/* v0.7.6 — إصلاح من الجذور: الحركة لا تتبع مود الأيقونات.
+   سبب الجذر: v0.7.5 ربط كل حركات النص بمفتاح Beta mood UI فبدت وميضة
+   TextShimmer وولادة الكلمات ميتة على الإعداد الافتراضي. الآن الحركة
+   تعمل دائماً، والقفل الوحيد هو تقليل الحركة في نظام التشغيل (إتاحة). */
+export const isMotionOff = (): boolean =>
+  typeof window !== 'undefined' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const applyIconMood = (iconMood: 'stable' | 'beta') => {
   const body = document.body

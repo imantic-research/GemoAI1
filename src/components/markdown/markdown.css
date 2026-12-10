@@ -512,94 +512,29 @@
  * v1.48.4（用户命令 «لما يكتب و يضهر بي ازرق في شات هاذك … زيلها تراه مخرب»）：
  * 行尾蓝色竖条光标已整个移除 —— 蓝色硬块在深色正文里始终读作「坏了的界面」，
  * 且与逐字释出的淡入节奏互相打架。生成中的视觉信号由三处承担：
- * ① 新块以轻位移 + 轻模糊淡入（下方 ds-block-in，动画本身已足够表达“在写”）；
+ * ① 新块不做整块入场（v0.7.6: ds-block-in أُزيل) — ولادة الكلمات وحدها تعبّر عن «الكتابة»؛
  * ② 活动头部 SquaresLoader 九宫格 + TextShimmer 流光标题（GemoActivityTimeline）；
  * ③ 输入框上方的 Stop 胶囊。不再在正文里放任何硬光标。 */
 /* v0.7.4 من الجذور (TextGenerateEffect — المعايير المضبوطة): مدة الكتلة
  * 0.4s، شفافية 0→1، صعود 3px — الضبابية انتقلت إلى مستوى الكلمة (blur 3px
  * في text-generate-effect) فلا تتحرك كل كتلة كبيرة بفلتر مكلف؛ الكلمات
  * داخل الكتلة تنبثق بتتابع 0.04s نفسه لحظة ظهورها (TextContent). */
-/* v0.7.5 «القفل من الجذور»: كل حركات البث (ولادة الكتلة + ذيل التلاشي)
-   مقفلة على كل الأجهزة، وتُفتح فقط عند تفعيل Beta mood UI
-   (body[data-icon-mood='beta'] من appearance.ts) — لا مفتاح Motion
-   منفصل بعد اليوم، والربط بالثيمات واحد عبر رموز الثيم نفسها. */
-body[data-icon-mood='beta'] .ds-markdown.ds-streaming > * {
-  animation: ds-block-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
+/* v0.7.6 — إصلاح من الجذور (أمر المستخدم «تبقى على كل كلام شات انميشن دقيق
+ * Text Generate Effect وحده»):
+ *  1) حركة ظهور الكتلة (ds-block-in) أُزيلت من الجذور — كانت تضيف انزياحاً
+ *     وضبابية على كل فقرة فوق حركة الكلمات فتبدو الحركة مضاعفة وغير دقيقة.
+ *     الحركة الوحيدة الآن هي ولادة كل كلمة في TextContent (word class).
+ *  2) قفل Beta mood أُزيل أيضاً: الحركة تعمل دائماً وتتوقف فقط عند طلب
+ *     النظام تقليل الحركة (prefers-reduced-motion).
+ */
 
-@keyframes ds-block-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* v1.48.4：行尾硬光标已移除 —— 旧“分隔线最后一块不显示光标”的例外随之作废 */
-
-/* ---------- v1.45.0 Progressive Streaming Tail（Claude 质感 · 用户规格） ----------
- * 规格要求：旧文字 100% 清晰；最新文字沿行尾方向渐进模糊（至 3–4px）+ 渐进
- * 半透明（至 ~0.25）；过渡区随新词到来平滑前移；无盒子、无玻璃底、无逐字
- * 打字机、无整条消息重放；可选可复制；尊重 Reduce Motion。
- * 实现（零 DOM 改动、零逐帧 React 开销，GPU 合成）：
- *  A. 行内遮罩（mask-image 垂直渐变）—— 最后一个块底部 ~45% 透明度渐落到 0.25，
- *     旧块不受影响（遮罩只挂在 last-child）；
- *  B. 行尾 backdrop-filter 模糊叠加层 —— 双轴 mask（行尾方向渐弱 × 垂直向上
- *     渐弱，mask-composite: intersect）→ 模糊强度沿行尾递增、不外溢上一行；
- *  C. dir="auto"（MarkdownAstRenderer 根）+ :dir(rtl) 方向变体 —— 阿语行尾在
- *     左、英语在右，各取正确方向；
- *  D. Thinking / Narration 行用 .ds-streaming-tail（同一效果、无光标）。
- * v0.7.5 — قفل من الجذور (أمر «زيل الشفافية عن الكود»):
- *  1) صناديق الكود (.md-code-block) مستثناة نهائياً — لا شفافية ولا ضبابية
- *     فوق الكود أبداً على أي جهاز وفي أي مود (كانت الصورة 1 تظهرها فوق أسطر
- *     الكود فتبدو مكسورة)؛
- *  2) الذيل كله مقفل افتراضياً ويعمل فقط مع Beta mood UI. */
-body[data-icon-mood='beta'] .ds-markdown.ds-streaming > :last-child:not(.md-code-block),
-body[data-icon-mood='beta'] .ds-markdown.ds-streaming-tail > :last-child:not(.md-code-block) {
-  position: relative;
-  -webkit-mask-image: linear-gradient(to bottom, #000 55%, rgba(0, 0, 0, 0.25) 97%);
-  mask-image: linear-gradient(to bottom, #000 55%, rgba(0, 0, 0, 0.25) 97%);
-}
-
-body[data-icon-mood='beta'] .ds-markdown.ds-streaming > :last-child:not(.md-code-block)::before,
-body[data-icon-mood='beta'] .ds-markdown.ds-streaming-tail > :last-child:not(.md-code-block)::before {
-  content: '';
-  position: absolute;
-  inset-inline-end: -3px;
-  bottom: -0.12em;
-  width: min(200px, 86%);
-  height: 1.9em;
-  /* v1.48.7（«حسن تصميم ضهور نص»）：行尾模糊 3.5px → 2.6px —— 渐进效果保留，
-   * 但行尾文字更清晰可读（老值在浅色主题下把最后几个词洗得太淡） */
-  backdrop-filter: blur(2.6px);
-  -webkit-backdrop-filter: blur(2.6px);
-  pointer-events: none;
-  -webkit-mask-image:
-    linear-gradient(to left, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
-    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to left, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
-    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
-  mask-composite: intersect;
-}
-
-/* RTL（dir="auto" 推导出的阿语回复）：行尾在 inline-end = 左侧 → 渐变反向 */
-body[data-icon-mood='beta'] .ds-markdown:dir(rtl).ds-streaming > :last-child:not(.md-code-block)::before,
-body[data-icon-mood='beta'] .ds-markdown:dir(rtl).ds-streaming-tail > :last-child:not(.md-code-block)::before {
-  -webkit-mask-image:
-    linear-gradient(to right, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
-    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, rgba(0, 0, 0, 0.95) 4%, transparent 94%),
-    linear-gradient(to top, rgba(0, 0, 0, 1) 72%, transparent 100%);
-  mask-composite: intersect;
-}
+/* v0.7.6 — ذيل البث المضبّب أُزيل من الجذور (أمر المستخدم: «في انميشن شادوا
+ * فيه تحت خط زيله في صندوق التفكير … مهم في تأثر مش انميشن بل تأثر يعمل شوي
+ * ضبابي متلاشي اسود تحت الجملة»).
+ * السبب: طبقة ::before بـ backdrop-filter blur(2.6px) + mask متدرّج على
+ * آخر عنصر في كل رسالة/تفكير — تُقرأ ظلاً أسود ضبابياً تحت السطر الأخير.
+ * الحذف كامل: لا mask ولا backdrop-filter ولا pseudo-element على نص الشات
+ * أو التفكير. الحركة الوحيدة لظهور النص هي ولادة الكلمات TextGenerateEffect. */
 
 /* v1.0.8 Interactive Response Engine：gemo-interactive 围栏流式闭合前的极轻占位 */
 .ds-markdown .ds-markdown-interactive-pending {

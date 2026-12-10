@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSettings } from '../../services/settings.js'
 
 export const useSmoothStream = (text: string, active: boolean): { display: string; catching: boolean } => {
-  // v0.7.5 — القفل من الجذور: تمهيد البث يتحرك فقط مع Beta mood UI
-  const motionOff = useSettings((state) => state.iconMood !== 'beta')
-  const enabled = active && !motionOff
+  /* v0.7.6 — إصلاح من الجذور: تمهيد البث يعمل دائماً أثناء البث ولا يتعلق
+     بمود الأيقونات (قفل v0.7.5 كان يوقف كل التمهيد على الإعداد الافتراضي). */
+  const enabled = active
   const [display, setDisplay] = useState(enabled ? '' : text)
   const stateRef = useRef({ shown: enabled ? 0 : text.length, raf: 0, last: 0, target: text })
   stateRef.current.target = text

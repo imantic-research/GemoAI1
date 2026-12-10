@@ -1,21 +1,15 @@
-/* Text Shimmer — v0.7.5 «القفل من الجذور + ربط بـ Beta mood UI».
+/* Text Shimmer — v0.7.6 «إصلاح من الجذور: بلا قفل mood».
    ShiningText بالحرفية: linear-gradient(110deg, dim 35%, bright 50%, dim 75%)
    بخلفية 200%×100% مقصوصة على الحروف، background-position يدور من 200% 0
    إلى -200% 0 بخطية تامة — الألوان من رموز ثيم التطبيق مباشرة (secondary →
    primary) فتتكامل مع كل الثيمات (فاتح/داكن/ناعم) بلا ألوان ثابتة.
 
-   القفل: على كل الأجهزة الحركة مقفلة افتراضياً — النص بلون الثيم الثانوي
-   الثابت. تُفتح فقط عند تفعيل Beta mood UI (body[data-icon-mood='beta']
-   يضبطها appearance.ts من iconMood) — مفتاح واحد من الجذور. */
+   سبب الجذر في v0.7.5: الوميض كان مقيّداً بمود الأيقونات التجريبي فبدا
+   ميتاً على الإعداد الافتراضي (الأيقونات المستقرة). الوميض الآن يعمل
+   دائماً ولا علاقة له بمود الأيقونات — القفل الوحيد هو تقليل الحركة في
+   نظام التشغيل (إتاحة). */
 
-/* الحالة المقفلة (الافتراضية على كل الأجهزة): نص ثانوي ثابت هادئ */
 .shimmer {
-  color: var(--dsw-alias-label-secondary, #6e7480);
-  -webkit-text-fill-color: currentcolor;
-}
-
-/* الحالة المفتوحة: فقط مع Beta mood UI */
-:global(body[data-icon-mood='beta']) .shimmer {
   /* #404040 → لون النص الثانوي للثيم، #fff → لون النص الأساسي للثيم */
   background-image: linear-gradient(
     110deg,
@@ -45,9 +39,9 @@
   }
 }
 
-/* إيقاف الحركة حتى داخل Beta mood إن طلب النظام تقليلها (إتاحة فقط) */
+/* إتاحة فقط: نص ثانوي ثابت عند طلب النظام تقليل الحركة */
 @media (prefers-reduced-motion: reduce) {
-  :global(body[data-icon-mood='beta']) .shimmer {
+  .shimmer {
     animation: none;
     background-image: none;
     background-position: 0 0;

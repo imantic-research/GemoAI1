@@ -58,6 +58,7 @@ import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
+import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
@@ -469,6 +470,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
       {!voiceActive ? (
       <>
+      {/* v0.7.6 — صندوق الإدخال: شريط حالة حي بالنص المتلألئ (نفس TextShimmer
+          الذي يعمل الآن دائماً بلا قفل mood) أثناء توليد الرد. */}
+      {streaming ? (
+        <div className={styles.liveRow} role="status" aria-live="polite">
+          <TextShimmer duration={2}>{t('actGeneratingResponse')}</TextShimmer>
+        </div>
+      ) : null}
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
