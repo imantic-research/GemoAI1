@@ -2,7 +2,7 @@
    كبسولة هادئة أعلى الجهة المقابلة بجوار السلايدبار + بطاقة نماذج عائمة نظيفة
    (بلا عنوان علوي) منسوجة من هوية Gemo (--dsw-alias-*) وتتبع الثيم تلقائياً؛
    شارة القدرة رمادية محايدة مثل المرجع، صفوف DeepThink/Effort موحّدة أسفل
-   فاصل رقيق؛ حركات Motion System مع احترام prefers-reduced-motion و body.motion-off.
+   فاصل رقيق؛ حركات Motion System — المفتاح الوحيد body.motion-off (v0.7.8).
    v1.41.0 根修 يبقى: position:fixed + z900 (البطاقة لا تنهار لزاوية الصفحة). */
 
 .trigger {
@@ -430,16 +430,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .menu,
-  .chevron,
-  .checkDraw,
-  .effortThumb,
-  .effortSeg {
-    animation: none;
-    transition: none;
-  }
-}
 
 :global(body.motion-off) .menu,
 :global(body.motion-off) .chevron,

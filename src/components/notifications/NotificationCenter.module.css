@@ -444,17 +444,6 @@
 
 /* ---------- 动效关闭（系统 reduce-motion 与应用内 motion-off 双保险） ---------- */
 
-@media (prefers-reduced-motion: reduce) {
-  .dialog,
-  .segThumb,
-  .segTab,
-  .item,
-  .remove,
-  .empty {
-    animation: none;
-    transition: none;
-  }
-}
 
 :global(body.motion-off) .dialog,
 :global(body.motion-off) .segThumb,

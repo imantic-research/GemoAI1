@@ -339,11 +339,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
 
 :global(body.motion-off) .spinner {
   animation: none;

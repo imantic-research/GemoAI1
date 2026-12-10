@@ -283,19 +283,6 @@
 }
 
 /* Reduced Motion / motion-off：停帧但不失功能 */
-@media (prefers-reduced-motion: reduce) {
-  .panel,
-  .timerDot,
-  .liveText,
-  .confirmRecording,
-  .transcribing .bar {
-    animation: none;
-  }
-
-  .bar {
-    transition: none;
-  }
-}
 
 :global(body.motion-off) .panel,
 :global(body.motion-off) .timerDot,

@@ -33,14 +33,13 @@ const CODE_STACKS: Record<CodeFontChoice, string> = {
   'geist-mono': MONO_STACK,
 }
 
-/* v0.7.7 — الحركة تتبع مفتاح Reduce Motion واحداً في الإعدادات.
-   سبب الجذر: v0.7.5 ربط حركات النص بمفتاح Beta mood UI فبدت ميتة، وv0.7.6
-   ترك القفل على نظام التشغيل وحده فلم يجد المستخدم زراً. الآن:
-   المفتاح = reduceMotion (كل الأجهزة) أو تقليل الحركة في نظام التشغيل. */
+/* v0.7.8 — عقد حركة واحد: مفتاح Reduce Motion في الإعدادات فقط.
+   سبب الجذر: v0.7.7 كان هذا الدال يقرأ prefers-reduced-motion من النظام أيضاً،
+   و26 كتلة @media في ملفات CSS كانت توقف الحركة بنفسها. على جهاز فيه
+   «تقليل الحركة» مفعّل ماتت كل الحركات والزر في التطبيق مطفأ — عقدان متعارضان.
+   الكتل أُزيلت، وهذا الدال يقرأ المفتاح وحده. */
 export const isMotionOff = (): boolean =>
-  typeof window !== 'undefined' &&
-  (useSettings.getState().reduceMotion ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  typeof window !== 'undefined' && useSettings.getState().reduceMotion
 
 const applyIconMood = (iconMood: 'stable' | 'beta') => {
   const body = document.body
@@ -51,9 +50,9 @@ const applyIconMood = (iconMood: 'stable' | 'beta') => {
   }
 }
 
-/* v0.7.7 — Switch واحد يوقف كل الحركات: body.motion-off يغطي كل ملفات CSS
+/* v0.7.8 — Switch واحد يوقف كل الحركات: body.motion-off يغطي كل ملفات CSS
    عبر القاعدة الشاملة في motion.css، ومعه تعمل e.g. TextShimmer/TextGenerateEffect
-   بنص ثابت مقروء. */
+   بنص ثابت مقروء. الأصناف القديمة motion-reduced/motion-full تُنظَّف عند الإقلاع. */
 const applyMotion = (reduceMotion: boolean) => {
   document.body.classList.toggle('motion-off', reduceMotion)
   document.body.classList.remove('motion-reduced', 'motion-full')

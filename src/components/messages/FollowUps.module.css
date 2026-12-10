@@ -76,9 +76,3 @@
 :global(body.motion-reduced) .chip {
   animation: none;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .chip {
-    animation: none;
-  }
-}

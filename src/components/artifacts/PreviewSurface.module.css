@@ -78,9 +78,3 @@
 .fallbackAction:hover {
   background: var(--dsw-alias-interactive-bg-hover);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .reveal {
-    animation: none;
-  }
-}

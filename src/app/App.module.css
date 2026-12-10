@@ -32,7 +32,7 @@
  * ④ 层盒放大出画（inset 负值）后只跑 transform（translate/rotate/scale，
  *   GPU 合成，零重绘），色相/位置不改、对比度不动 —— 好看的观感保留，
  *   只是真正「活」起来且整幅可见。
- * body.motion-off / prefers-reduced-motion → animation:none 静止不动。 */
+ * body.motion-off → animation:none 静止不动（v0.7.8: 系统查询不再参与）。 */
 .bgLayer {
   position: absolute;
   inset: 0;
@@ -154,14 +154,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bgLayerGradient,
-  .bgLayerGlow,
-  .bgLayerWaveA,
-  .bgLayerWaveB {
-    animation: none;
-  }
-}
 
 :global(body.motion-off) .bgLayerGradient,
 :global(body.motion-off) .bgLayerGlow,

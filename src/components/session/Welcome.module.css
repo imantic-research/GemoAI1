@@ -26,7 +26,7 @@
 /* ---------- v1.43.0 入场动画（用户命令 «حسن انميشين عن دخول كا انميشين event»） ----------
  * 三段错峰：吉祥物 → 标题 → 卡片 → 发送框，各段 fade + rise 16px，
  * 弹性收尾曲线（cubic-bezier(0.22, 1, 0.36, 1)），stagger 70ms；
- * motion-off / motion-reduced / prefers-reduced-motion 全部停帧。 */
+ * المفتاح الوحيد body.motion-off يوقف كل الحركات (v0.7.8). */
 .enterMascot {
   animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -287,16 +287,6 @@
   animation: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .greetingIcon,
-  .greetingSparkle,
-  .enterMascot,
-  .enterTitle,
-  .enterCards,
-  .enterComposer {
-    animation: none;
-  }
-}
 
 @media (max-width: 439px) {
   .title {

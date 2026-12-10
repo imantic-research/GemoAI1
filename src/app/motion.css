@@ -14,9 +14,12 @@
  *   Composer 180–260ms · Message Reveal 180–300ms · Page 200–300ms ·
  *   Text Shine 2–3s · Thinking Loop 1.5–2.5s · Skeleton Shimmer 1.4–2s。
  * - 只动 transform / opacity / filter —— 不触发 reflow 的属性。
- * 可达性（v1.5.0 二元化）：唯一开关是设置里的 Motion 总开关 ——
- * body.motion-off（用户显式全关）停用一切；开关 ON 时全站动画全开，
- * 系统 Reduce Motion 不再参与判定（v1.0.7「全设备全开」拍板的延续）。
+ * 可达性（v0.7.8 一元化）：唯一开关是设置里的 Reduce Motion ——
+ * body.motion-off（用户显式全关）停用一切；开关 ON 时全站动画全开。
+ * v0.7.8: عقد الحركة صار واحداً. v0.7.7 كان يوجد عقدان متعارضان: هذا الملف
+ * يحترم body.motion-off، و26 كتلة @media (prefers-reduced-motion) في ملفات
+ * المكوّنات توقف الحركة من نفسها. على جهاز فيه «تقليل الحركة» مفعّل كانت كل
+ * الحركات تموت بينما الزر في التطبيق مطفأ. الكتل أُزيلت من الجذور.
  * v1.0.7 根治版：在原有按类停用之上，增加「全站通配兜底」—— 任何文件里
  * 任何元素的 animation / transition / scroll-behavior 一并立即停止，
  * 不漏掉任何后加的样式（含后台任务的骨架 / 光标 / 微光）。
@@ -184,23 +187,7 @@ body:not(.dark) .text-sweep::after {
  */
 /* ---------- 可达性：两种降级开关都完全停止 ---------- */
 
-/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
-body.motion-reduced .text-shine,
-body.motion-reduced .text-sweep::after,
-body.motion-reduced .motion-page,
-body.motion-reduced .motion-message,
-body.motion-reduced .motion-pop,
-body.motion-reduced .motion-shimmer {
-  animation: none;
-}
-
-body.motion-reduced .text-shine {
-  -webkit-text-fill-color: currentColor;
-  background: none;
-}
-
-
-/* 可达性：动效总开关（body.motion-off）完全停止 */
+/* 可达性：动效总开关（body.motion-off）完全停止 — العقد الوحيد */
 body.motion-off .text-shine,
 body.motion-off .text-sweep::after,
 body.motion-off .motion-page,
@@ -216,16 +203,13 @@ body.motion-off .text-shine {
 }
 
 /* ---------- v1.0.7 全站通配兜底：一个类停掉一切 ----------
- * 动效关闭（motion-off）或档位低于 Full 且系统开了 Reduce Motion（motion-reduced）时，
+ * 动效关闭（body.motion-off）时，
  * 全站任意元素的动画与过渡立即结束（duration 归零 + 迭代收敛），滚动回归瞬时。
  * 这是「从根上」的修复：不再依赖逐个类名单 —— 64 个 CSS 文件、弹层、后台任务、
  * 后续新增样式全部一次覆盖；低性能 / 无障碍设备上再无残留动画拖垮页面。 */
 body.motion-off *,
 body.motion-off *::before,
-body.motion-off *::after,
-body.motion-reduced *,
-body.motion-reduced *::before,
-body.motion-reduced *::after {
+body.motion-off *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;

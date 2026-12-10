@@ -967,7 +967,7 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
  * 全局 motion.css 的 body.motion-off 通配兜底之外，composer 自身的入场 / 呼吸
  * 动画在此显式停帧。上传 spinner 是功能性状态指示，保留不杀。
  * （块内的 body.motion-off / motion-reduced 选择器特异性高于单类声明，位置无关；
- *   prefers-reduced-motion 媒体查询与单类同特异性 —— 置于文件末尾保证覆盖。） */
+ *   v0.7.8: قفل النظام أُزيل من الجذور — body.motion-off وحده يوقف الحركة。） */
 :global(body.motion-off) .toolChip,
 :global(body.motion-off) .skillChip,
 :global(body.motion-off) .skillChipName,
@@ -1166,20 +1166,3 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
 
 /* 系统级「减弱动态效果」：媒体查询与单类声明同特异性 —— 必须放在文件末尾
    才能压过 .toolChip / .queuedRow / .queuedDot 的入场与呼吸动画。 */
-@media (prefers-reduced-motion: reduce) {
-  .toolChip,
-  .skillChip,
-  .skillChipName,
-  .queuedRow,
-  .queuedDot {
-    animation: none;
-  }
-
-  .wrapper,
-  .wrapper button,
-  .compact .textarea,
-  .compact .mirror,
-  .functionRow {
-    transition: none;
-  }
-}

@@ -6,8 +6,8 @@
 
    سبب الجذر في v0.7.5: الوميض كان مقيّداً بمود الأيقونات التجريبي فبدا
    ميتاً على الإعداد الافتراضي (الأيقونات المستقرة). الوميض الآن يعمل
-   دائماً ولا علاقة له بمود الأيقونات — القفل الوحيد هو تقليل الحركة في
-   نظام التشغيل (إتاحة). */
+   دائماً ولا علاقة له بمود الأيقونات. v0.7.8: قفل نظام التشغيل أُزيل من
+   الجذور — الحركة تتوقف فقط عند مفتاح Reduce Motion (body.motion-off). */
 
 .shimmer {
   /* #404040 → لون النص الثانوي للثيم، #fff → لون النص الأساسي للثيم */
@@ -40,15 +40,6 @@
 }
 
 /* إتاحة فقط: نص ثانوي ثابت عند طلب النظام تقليل الحركة */
-@media (prefers-reduced-motion: reduce) {
-  .shimmer {
-    animation: none;
-    background-image: none;
-    background-position: 0 0;
-    color: var(--dsw-alias-label-secondary, #6e7480);
-    -webkit-text-fill-color: currentcolor;
-  }
-}
 
 /* v0.7.7 — زر Reduce Motion: نص ثانوي ثابت بلا مسحة */
 :global(body.motion-off) .shimmer {

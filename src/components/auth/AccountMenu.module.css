@@ -295,11 +295,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .menu {
-    animation: none;
-  }
-}
 
 :global(body.motion-off) .menu {
   animation: none;

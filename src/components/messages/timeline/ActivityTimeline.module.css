@@ -544,6 +544,19 @@
   animation: timeline-phase-in 0.3s var(--ds-ease-out);
 }
 
+/* v0.7.8 — كان الصنف يشير إلى keyframes غير موجودة (timeline-phase-in)،
+   فلم يتحرك نص البحث الدوّار أبداً. التعريف أضيف هنا من الجذور. */
+@keyframes timeline-phase-in {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .pagesList {
   display: flex;
   flex-direction: column;
@@ -936,24 +949,6 @@
 }
 
 /* احترام تقليل الحركة */
-@media (prefers-reduced-motion: reduce) {
-  .searchQuery {
-    animation: none;
-  }
-
-  .list,
-  .row,
-  .group {
-    animation: none;
-  }
-
-  .headerChev,
-  .collapse,
-  .opIcon,
-  .rowClickable {
-    transition-duration: 0.01ms;
-  }
-}
 
 :global(body.motion-off) .searchQuery,
 :global(body.motion-reduced) .searchQuery {

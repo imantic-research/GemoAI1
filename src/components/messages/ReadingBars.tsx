@@ -80,10 +80,7 @@ export function ReadingBars({ mode }: { mode: 'loading' | 'playing' }) {
 }
 
 function useMotionOff() {
-  // v0.7.6 — إصلاح من الجذور: حركة الأشرطة لا تتعلق بمود الأيقونات؛
-  // القفل الوحيد هو تقليل الحركة في نظام التشغيل (إتاحة).
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  // v0.7.8 — عقد واحد: حركة الأشرطة تتوقف فقط مع مفتاح Reduce Motion
+  // في الإعدادات (body.motion-off)، لا مع تقليل الحركة في نظام التشغيل.
+  return typeof document !== 'undefined' && document.body.classList.contains('motion-off')
 }

@@ -117,13 +117,3 @@
   opacity: 0.9;
   transform: none;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .loader #pegtopone,
-  .loader #pegtoptwo,
-  .loader #pegtopthree {
-    animation: none;
-    opacity: 0.9;
-    transform: none;
-  }
-}
