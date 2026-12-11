@@ -15,21 +15,19 @@
   border-radius: var(--cb-radius);
   background: var(--dsw-alias-markdown-code-block, #f7f8fa);
   overflow: hidden;
-  /* v0.8.0 — ظهور الصندوق عند ولادته أثناء البث: تعتيم + صعود 4px، مرة
-     واحدة فقط. الصندوق يبقى مركّباً بعدها (key ثابت) فلا تتكرر الحركة مع
-     كل حرف، ولا يهتز الكود أثناء الكتابة. */
-  animation: cb-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* v0.8.1 — «زيل الحركة تبع إنه يعمل تمطّط»: الحركة صارت تعتيماً خالصاً.
+     لا إزاحة ولا تحجيم (كان translateY 4px يقرأ كتمطّط/اهتزاز)، وهذا يمنع
+     أي حركة على الحدود أو الارتفاع أثناء البث. */
+  animation: cb-in 0.22s ease both;
 }
 
 @keyframes cb-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
 
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
@@ -133,16 +131,25 @@
 
 /* ---------- الجسم: الكود (مرتباً بعرض الصندوق كاملاً كالمرجع) ---------- */
 
+/* v0.8.1 — «مقاسه خليه مثل تبع preview نفسها بي دقة»: جسم الصندوق صار
+ * بارتفاع ثابت (380px = ارتفاع المعاينة نفسه)، فالصندوق لا يغيّر مقاسه مهما
+ * كان طول الكود أو سرعة البث — الكود الأطول يمرّر داخلياً. */
 .body {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  height: 380px;
+  min-height: 0;
 }
 
 .pre {
+  flex: 1 1 auto;
   margin: 0;
   padding: 16px 20px 18px;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
-  max-height: 560px;
+  min-height: 0;
+  max-height: none;
   font-family: var(--ds-font-family-code, ui-monospace, monospace);
   font-size: 13px;
   line-height: 1.7;
@@ -164,17 +171,28 @@
 .previewFrame {
   display: block;
   width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
   height: 380px;
   border: none;
   background: #ffffff;
 }
 
+/* الفرق (diff) يملأ الجسم الثابت بدل أن يحدد ارتفاعه */
+.body > :global(.md-diff-pre) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+}
+
 .previewSurface {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: center;
   padding: 20px;
-  min-height: 240px;
+  min-height: 0;
   height: 380px;
   background: #ffffff;
 }
@@ -186,24 +204,24 @@
 }
 
 .previewMarkdown {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 16px 18px;
-  max-height: 480px;
   overflow: auto;
   background: var(--dsw-alias-bg-base, #ffffff);
 }
 
-/* ---------- ملء الشاشة (يحسم نفسه على المحتوى — لا تمطّط فارغاً) ---------- */
+/* ---------- عرض كامل (v0.8.1 — «مش نافذة منبثقة بل نافذة كاملة») ----------
+ * الزر صار يفتح الصندوق على الشاشة كلها: لا طبقة معتمة حول نافذة صغيرة،
+ * ولا حواف مستديرة، ولا هامش — الرأس ثابت أعلى الشاشة والجسم يأخذ الباقي. */
 
 .fullscreenLayer {
   position: fixed;
   inset: 0;
   z-index: 90;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-base, #fff) 72%, rgba(10, 12, 16, 0.55));
-  backdrop-filter: blur(2px);
+  display: block;
+  padding: 0;
+  background: var(--dsw-alias-bg-base, #fff);
   animation: cb-fs-in 0.16s ease both;
 }
 
@@ -220,20 +238,36 @@
 .fullscreenPanel {
   display: flex;
   flex-direction: column;
-  width: min(1100px, 100%);
-  /* v0.7.5 «ما يتمطّط»: الطبقة تتحجم على المحتوى نفسه (كود قصير = صندوق
-     صغير مرتب) وتتوقف عند سقف 86vh — الكود الأطول يمرّر داخلياً لا
-     يفرّغ الصندوق بتمطّط عمودي. */
-  height: auto;
-  min-height: 0;
-  max-height: min(86vh, 900px);
-  border: 1px solid var(--dsw-alias-border-l2, rgba(20, 24, 34, 0.1));
-  border-radius: 14px;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border: none;
+  border-radius: 0;
   background: var(--dsw-alias-markdown-code-block, #f7f8fa);
   overflow: hidden;
-  /* v0.7.5 «دقيق ما يتمطّط»: ظهور بتعتيم خالص بلا تحجيم ولا إزاحة —
-     الطبقة تُفتح نظيفة كالمرجع تماماً */
   animation: cb-fs-panel-in 0.16s ease both;
+}
+
+/* رأس العرض الكامل: تبويبات في الوسط وأزرار على اليمين — نفس ترتيب المرجع */
+.fullscreenPanel > .header {
+  position: relative;
+  flex: none;
+  min-height: 52px;
+  padding: 8px 12px;
+  /* الفصل بلون السطح (رأس أفتح/أغمق من الجسم) لا بخط — الرأس مسطّح كالمرجع */
+  background: var(--dsw-alias-bg-base, #fff);
+}
+
+.fullscreenPanel > .header > .tabs {
+  margin: 0 auto;
+}
+
+.fullscreenPanel > .header > .actions {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
 }
 
 @keyframes cb-fs-panel-in {
@@ -251,19 +285,19 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
+  height: auto;
 
-  /* الكود: يأخذ مساحة محتواه، وإن تجاوز سقف الطبقة (86vh) يتقلص
-     (min-height: 0) ويمرّر داخلياً — لا فراغ ولا تمطّط */
+  /* الكود والمعاينة يملآن ارتفاع الشاشة بعد الرأس، والتمرير داخلي */
   > pre {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
   }
 
-  /* معاينة HTML: ارتفاع معقول داخل طبقة تتحجم على المحتوى */
   > iframe {
-    flex: none;
-    height: min(70vh, 720px);
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
   }
 
   > div {
@@ -274,17 +308,8 @@
 
 
 @media (max-width: 640px) {
-  .fullscreenLayer {
-    padding: 10px;
-  }
-
-  .fullscreenPanel {
-    width: 100%;
-    max-height: 94vh;
-  }
-
-  .fullscreenBody > iframe {
-    height: 72vh;
+  .body {
+    height: 320px;
   }
 
   .previewFrame,
