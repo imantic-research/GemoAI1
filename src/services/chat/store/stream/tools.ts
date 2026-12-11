@@ -1,5 +1,5 @@
 /**
- * Gemo Tools v2 — حلقة تنفيذ الاستدعاءات داخل مسار المحادثة.
+ * Gemo Tools v2.1 — حلقة تنفيذ الاستدعاءات داخل مسار المحادثة.
  *
  * الدورة الموحّدة (مستوحاة من وثائق MiniMax): كل استدعاء أداة يرتبط
  * بمعرّفه الفريد (tool_call_id)؛ نتائج الأدوات تعود للنموذج كرسائل
@@ -7,12 +7,28 @@
  * تُنفَّذ تزامنيًا، والأفعال الخارجية الحساسة تُنفَّذ تتابعيًا وبعد تأكيد
  * المستخدم. هذه الطبقة مسؤولة عن العرض (خطوات/مراحل/صور/ملفات) فقط،
  * أما الدورة المجرّدة فتعيش في tools/core/executor.
+ *
+ * v2.1 — دورة حياة معلنة قبل التنفيذ (T1/T2/T4/S1):
+ *   1. بطاقة الخطوة (agent_step) والمرحلة (tool_execution) والنبض تُنشأ
+ *      فور اعتماد الاستدعاء وقبل tool.execute — فتظهر الأداة "running"
+ *      أثناء عملها الحقيقي، ويتغذى عنوان الحالة الحي من الأداة النشطة.
+ *   2. حجز صورة image_generate يُنشأ قبل بدء التوليد ويُستبدل بالصورة
+ *      عند النجاح، أو يُعلَّم failed عند الفشل (بطاقة ثابتة بمعرّف التنفيذ).
+ *   3. عدّاد activeToolRuns يعزل نبض الأداة عن مراقب تدفق النموذج:
+ *      ما دامت أداة تنبض داخل مهلتها المعتمدة لا يجهضها مراقب الـ 90s.
  */
 
 import type { AgentToolCall } from '../../../api/types.js'
 import { createAgentStep } from '../../../tools/core/stepFactory.js'
+import {
+  finalizeRunningSteps,
+  hasRunningSteps,
+  markImagePlaceholderFailed,
+  settleAgentStepBlock,
+} from '../../../tools/core/stepLifecycle.js'
 import { runToolCallCycle, partitionBatch, runParallel, type ToolCallRequest, type CycleOutcome } from '../../../tools/core/executor.js'
 import { trailContentFor } from '../../../tools/core/result.js'
+import { parseToolArguments } from '../../../tools/core/validation.js'
 import type { GemoToolDefinition, ToolContext } from '../../../tools/core/types.js'
 import { setAgentPhase, bumpAgentSteps } from '../../../tools/runtime.js'
 import { summarizeArgs } from '../../../tools/checkpoints.js'
@@ -115,15 +131,62 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
     pairResult('Cancelled: the run was stopped before this tool could execute.')
     return
   }
+  // الاستدعاءات المحجوبة للتكرار: عالجها الحلقة الرئيسية برسالة trail —
+  // لا بطاقة ولا إقران مزدوج هنا.
+  if (noteRepeatGuard(ctx, call)) {
+    return
+  }
 
-  let execStageId: string | undefined
-  let stopStageHeartbeat: (() => void) | undefined
+  // ---------------------------------------------------------------------------
+  // T1/T2/T4 — سجل التنفيذ والبطاقة والمرحلة والنبض تُنشأ قبل tool.execute.
+  // معرّف ثابت (step.id) يربط كل تحديثات الحالة اللاحقة بنفس البطاقة.
+  // ---------------------------------------------------------------------------
+  const earlyInput = parseToolArguments(call.arguments)
+  const step = createAgentStep(call.name, earlyInput)
+  const execStageId = emitStage(ctx, 'tool_execution', call.name)
+  // S1 — النبض أثناء التنفيذ: دليل حياة فقط (ثوانٍ حقيقية)، لا ادعاء تقدّم.
+  const stopStageHeartbeat = startStageHeartbeat(ctx, execStageId, call.name)
+  ctx.executedTools.push(call.name)
+  ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, { ...step, round: ctx.engineRound }] }
+
+  // T4 — حجز مكان الصورة قبل بدء توليد الصورة (تجربة مستخدم حية):
+  // بطاقة placeholder واحدة مربوطة بمعرّف التنفيذ toolimg_<call.id>.
+  let imageToolRef: string | null = null
+  if (call.name === 'image_generate' && !ctx.controller.signal.aborted) {
+    const queuedPrompt = typeof earlyInput.prompt === 'string' ? earlyInput.prompt.trim().slice(0, 200) : ''
+    if (queuedPrompt) {
+      imageToolRef = `toolimg_${call.id}`
+      ctx.reply = {
+        ...ctx.reply,
+        blocks: [
+          ...ctx.reply.blocks,
+          {
+            type: 'image',
+            image: { url: '', prompt: queuedPrompt },
+            startedAt: Date.now(),
+            toolRef: imageToolRef,
+          },
+        ],
+      }
+    }
+  }
+  flush(ctx)
+  // T2 — حالة المحرك الحية تعكس الأداة العاملة فعليًا (وليس "النموذج يكتب").
+  setAgentPhase(ctx.sessionId, 'working', { tool: call.name })
+  bumpAgentSteps(ctx.sessionId, call.name)
+  // S1 — أداة حيّة داخل مهلتها: عدّاد يعزله عن مراقب تدفق النموذج.
+  ctx.activeToolRuns += 1
+
+  const settleStep = (status: typeof step.status, result?: typeof step.result) => {
+    ctx.reply = {
+      ...ctx.reply,
+      blocks: settleAgentStepBlock(ctx.reply.blocks, step.id, { status, result }),
+    }
+  }
+
   try {
     if (call.name === 'memory_save' || call.name === 'skill_save') {
       ctx.learnedThisTask = true
-    }
-    if (noteRepeatGuard(ctx, call)) {
-      return
     }
 
     const request: ToolCallRequest = { id: call.id, name: call.name, arguments: call.arguments }
@@ -135,57 +198,61 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
     })
 
     if (outcome.kind === 'rejected' || outcome.kind === 'declined') {
+      stopStageHeartbeat()
+      // بطاقة الخطوة تُسوَّى بحالتها الصحيحة حتى في رفض الإدخال/الاعتماد.
+      settleStep(outcome.kind === 'rejected' ? 'failed' : 'aborted', {
+        summary: outcome.message.slice(0, 160),
+      })
+      settleStage(
+        ctx,
+        execStageId,
+        'failed',
+        outcome.kind === 'rejected' ? 'input rejected' : 'declined by user'
+      )
+      if (imageToolRef != null) {
+        ctx.reply = { ...ctx.reply, blocks: markImagePlaceholderFailed(ctx.reply.blocks, imageToolRef) }
+        imageToolRef = null
+        flush(ctx)
+      }
       pairResult(outcome.message)
       if (outcome.kind === 'rejected') {
-        const unknownTool = outcome.message.startsWith('Unknown tool')
         settleStage(
           ctx,
           emitStage(ctx, 'permission_check', `${call.name} · input rejected`),
           'failed',
           outcome.message.slice(0, 120)
         )
-        if (unknownTool) {
-          bumpEngineCounterSafe(ctx, 'unknown_tool')
-        } else {
-          bumpEngineCounterSafe(ctx, 'schema_rejected')
-        }
       }
       return
     }
 
     const { tool, input, result, durationMs } = outcome
-    const step = createAgentStep(tool.name, input)
 
-    execStageId = emitStage(ctx, 'tool_execution', tool.name)
-    stopStageHeartbeat = startStageHeartbeat(ctx, execStageId, tool.name)
-    ctx.executedTools.push(tool.name)
-    ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, { ...step, round: ctx.engineRound }] }
-    flush(ctx)
-    bumpAgentSteps(ctx.sessionId, tool.name)
-
-    // حجز مكان الصورة مباشرة عند بدء توليد الصورة (تجربة مستخدم حية)
-    let imageToolRef: string | null = null
-    if (tool.name === 'image_generate' && !ctx.controller.signal.aborted) {
-      const queuedPrompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, 200) : ''
-      if (queuedPrompt) {
-        imageToolRef = `toolimg_${call.id}`
-        ctx.reply = {
-          ...ctx.reply,
-          blocks: [
-            ...ctx.reply.blocks,
-            {
-              type: 'image',
-              image: { url: '', prompt: queuedPrompt },
-              startedAt: Date.now(),
-              toolRef: imageToolRef,
-            },
-          ],
-        }
-        flush(ctx)
+    // T1 — تسوية نفس البطاقة (نفس id) بنتيجة التنفيذ الفعلية.
+    stopStageHeartbeat()
+    settleStep(
+      result.ok
+        ? 'done'
+        : result.reason && result.reason !== 'aborted'
+          ? result.reason
+          : ctx.controller.signal.aborted
+            ? 'aborted'
+            : 'failed',
+      {
+        summary: result.summary,
+        detail: result.output.slice(0, tool.name === 'image_edit' ? 2400 : 500),
+        ...(result.ok && result.fileBlock
+          ? {
+              file: {
+                name: result.fileBlock.name,
+                language: result.fileBlock.language,
+                content: result.fileBlock.content.slice(0, 4000),
+                truncated: result.fileBlock.content.length > 4000,
+              },
+            }
+          : {}),
       }
-    }
-
-    stopStageHeartbeat?.()
+    )
     settleStage(ctx, execStageId, result.ok ? 'done' : 'failed', result.summary)
 
     // عدّ سلسلة الفشل المتكرر وحقن تصحيح عند 3 فشل متتالية بنفس الأداة
@@ -215,39 +282,6 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
       })
       ctx.failStreakTool = ''
       ctx.failStreakCount = 0
-    }
-
-    ctx.reply = {
-      ...ctx.reply,
-      blocks: ctx.reply.blocks.map((block) =>
-        block.type === 'agent_step' && block.id === step.id
-          ? {
-              ...block,
-              status: result.ok
-                ? 'done'
-                : result.reason && result.reason !== 'aborted'
-                  ? result.reason
-                  : ctx.controller.signal.aborted
-                    ? ('aborted' as const)
-                    : ('failed' as const),
-              endedAt: Date.now(),
-              result: {
-                summary: result.summary,
-                detail: result.output.slice(0, tool.name === 'image_edit' ? 2400 : 500),
-                ...(result.ok && result.fileBlock
-                  ? {
-                      file: {
-                        name: result.fileBlock.name,
-                        language: result.fileBlock.language,
-                        content: result.fileBlock.content.slice(0, 4000),
-                        truncated: result.fileBlock.content.length > 4000,
-                      },
-                    }
-                  : {}),
-              },
-            }
-          : block
-      ),
     }
 
     if (result.ok) {
@@ -342,6 +376,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
       }
     }
 
+    // T4 — الصورة الناتجة تحل محل الحجز نفسه (بالـ toolRef) دون إنشاء بطاقة جديدة
     if (result.ok && result.imageBlocks && result.imageBlocks.length > 0) {
       ctx.imagesGenerated += result.imageBlocks.length
       const now = Date.now()
@@ -355,7 +390,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
         const finalBlock = {
           type: 'image' as const,
           image: { url: block.url, prompt: block.prompt ?? '' },
-          startedAt: now,
+          startedAt: step.startedAt,
           endedAt: now,
         }
         if (placeholderIndex >= 0) {
@@ -368,6 +403,12 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
         }
       }
     }
+    // فشل التوليد: الحجز يبقى في مكانه بحالة failed (إعادة محاولة من نفس البطاقة)
+    if (!result.ok && imageToolRef != null) {
+      ctx.reply = { ...ctx.reply, blocks: markImagePlaceholderFailed(ctx.reply.blocks, imageToolRef) }
+      imageToolRef = null
+    }
+    // حجز بلا نتيجة (إلغاء مبكر): يُزال لأن التنفيذ لم يبدأ فعلًا
     if (imageToolRef != null) {
       ctx.reply = {
         ...ctx.reply,
@@ -375,14 +416,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
           (block) => !(block.type === 'image' && block.toolRef === imageToolRef)
         ),
       }
-    }
-    if (!result.ok && imageToolRef != null) {
-      ctx.reply = {
-        ...ctx.reply,
-        blocks: ctx.reply.blocks.filter(
-          (block) => !(block.type === 'image' && block.toolRef === imageToolRef)
-        ),
-      }
+      imageToolRef = null
     }
     flush(ctx)
 
@@ -405,29 +439,30 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
     })
     saveLoopCheckpoint(ctx, 'running', undefined, ctx.agentTrail)
   } catch (error) {
-    stopStageHeartbeat?.()
-    if (execStageId !== undefined) {
-      settleStage(
-        ctx,
-        execStageId,
-        'failed',
-        `${call.name} crashed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 160)
-      )
+    stopStageHeartbeat()
+    settleStage(
+      ctx,
+      execStageId,
+      'failed',
+      `${call.name} crashed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 160)
+    )
+    // T1 — تسوية البطاقة في مسار الاستثناء أيضًا: لا تبقى running أبدًا.
+    settleStep('failed', {
+      summary: `Tool "${call.name}" crashed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 160),
+    })
+    if (imageToolRef != null) {
+      ctx.reply = { ...ctx.reply, blocks: markImagePlaceholderFailed(ctx.reply.blocks, imageToolRef) }
+      imageToolRef = null
     }
+    flush(ctx)
     pairResult(
       `Tool "${call.name}" crashed while processing its result: ${
         error instanceof Error ? error.message : String(error)
       }. Treat it as failed and continue with another approach.`
     )
-  }
-}
-
-const bumpEngineCounterSafe = (_ctx: TurnState, counter: string): void => {
-  try {
-    // عدادات التشخيص التشغيلية تُسجَّل من نواة المنفّذ نفسها (toolMetrics)
-    void counter
-  } catch {
-    /* عدّاد اختياري */
+  } finally {
+    // S1 — عدّاد الأدوات الحية يُخفض في كل مسار خروج (نجاح/فشل/استثناء/إلغاء).
+    ctx.activeToolRuns = Math.max(0, ctx.activeToolRuns - 1)
   }
 }
 
@@ -435,35 +470,49 @@ const bumpEngineCounterSafe = (_ctx: TurnState, counter: string): void => {
  * تنفيذ دفعة الاستدعاءات: القسم المستقل (parallel-safe) يُنفَّذ تزامنيًا
  * بسقف 4 مسارات — نفس نمط استدعاءات MiniMax المتعددة في الرد الواحد —
  * ثم تُنفَّذ الاستدعاءات الحساسة/المتسلسلة تتابعيًا بترتيب صدورها.
+ * ترتيب الإعلان هو ترتيب إنشاء البطاقات؛ اكتمال التنفيذ المتوازي لا يغيّره.
  */
 export const runToolBatches = async (ctx: TurnState): Promise<void> => {
   const remainingBudget = ctx.AGENT_MAX_STEPS - ctx.agentSteps
   const batch = ctx.toolCalls.slice(0, Math.max(1, remainingBudget))
   const droppedCalls = ctx.toolCalls.slice(batch.length)
-  if (droppedCalls.length > 0) {
-    for (const call of droppedCalls) {
-      if (ctx.blockedRepeatCalls.has(call.id)) {
-        continue
-      }
-      pushTrail(ctx, {
-        role: 'tool',
-        tool_call_id: call.id,
-        content:
-          'Not executed: the step budget for this task run is exhausted. Do not retry in this run; if essential, describe it in your final answer.',
-      })
+  for (const call of droppedCalls) {
+    if (ctx.blockedRepeatCalls.has(call.id)) {
+      continue
     }
+    pushTrail(ctx, {
+      role: 'tool',
+      tool_call_id: call.id,
+      content:
+        'Not executed: the step budget for this task run is exhausted. Do not retry in this run; if essential, describe it in your final answer.',
+    })
   }
   ctx.streamTracker.noteToolCallStart()
-  const { parallel, sequential } = partitionBatch(
-    batch.map((call) => ({ id: call.id, name: call.name, arguments: call.arguments })),
-    ctx.toolAvailability
-  )
-  await runParallel(parallel, 4, (request) => executeToolCall(ctx, request as AgentToolCall))
-  for (const request of sequential) {
-    await executeToolCall(ctx, request as AgentToolCall)
-  }
   setAgentPhase(ctx.sessionId, 'working')
-  ctx.streamTracker.noteToolCallEnd()
+  try {
+    const { parallel, sequential } = partitionBatch(
+      batch.map((call) => ({ id: call.id, name: call.name, arguments: call.arguments })),
+      ctx.toolAvailability
+    )
+    await runParallel(parallel, 4, (request) => executeToolCall(ctx, request as AgentToolCall))
+    for (const request of sequential) {
+      await executeToolCall(ctx, request as AgentToolCall)
+    }
+  } finally {
+    // ضمانة التسوية: لا تبقى أي أداة "running" بعد نهاية الدفعة (أي مسار).
+    if (hasRunningSteps(ctx.reply.blocks)) {
+      ctx.reply = {
+        ...ctx.reply,
+        blocks: finalizeRunningSteps(
+          ctx.reply.blocks,
+          ctx.controller.signal.aborted ? 'aborted' : 'failed'
+        ),
+      }
+      flush(ctx)
+    }
+    setAgentPhase(ctx.sessionId, 'working')
+    ctx.streamTracker.noteToolCallEnd()
+  }
 }
 
 export type { CycleOutcome }

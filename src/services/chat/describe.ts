@@ -89,6 +89,14 @@ export const describeReply = (reply: AssistantMessage): Notice | null => {
   if (reply.status === 'error' && template) {
     return { text: template }
   }
+  // v2.1 (S6) — فلترة المحتوى دلالة مستقلة، لا تُختلط برفض مُصاغ.
+  if (reply.stopReason === 'content_filter') {
+    return { text: translate('replyContentFiltered') }
+  }
+  // v2.1 (S2) — بلوغ حد التوكنات ليس اكتمالًا طبيعيًا: يظهر الاقتطاع بوضوح.
+  if (reply.status === 'done' && reply.stopReason === 'max_tokens' && !template && hasRenderableContent(reply)) {
+    return { text: translate('replyTruncated') }
+  }
   if (
     reply.status === 'done' &&
     reply.stopReason !== 'refusal' &&

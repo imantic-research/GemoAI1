@@ -99,7 +99,10 @@ export const sendPlainMessageToNewSession = (
   return { sessionId: session.id, replyId }
 }
 
-export const resumeAgentTask = (sessionId: string): boolean => {
+export const resumeAgentTask = (
+  sessionId: string,
+  opts?: { source?: 'auto-resume' | 'user' }
+): boolean => {
   if (get().importingHistory || !get().ready) {
     return false
   }
@@ -139,6 +142,9 @@ export const resumeAgentTask = (sessionId: string): boolean => {
     prefix: true,
     status: 'pending',
     blocks: [],
+    // C2 — وسم دائم: هذا الرد نتج عن استئناف مهمة مقاطعة، لا تدفق جديد
+    // غير مرتبط بالرد الأصلي.
+    ...(opts?.source === 'auto-resume' ? { resumedAfterInterruption: true as const } : {}),
   }
   updateSession(sessionId, (current) => ({
     ...appendBranch(current, history.at(-1)?.id ?? null, [reply]),

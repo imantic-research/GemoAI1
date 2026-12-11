@@ -1,5 +1,70 @@
 # Changelog
 
+## 2.1.0 — Root-cause fixes: tool lifecycle, streaming termination, resume policy
+
+_2026-12-11_
+
+**The eight confirmed defects, fixed at the engine/protocol layer (no cosmetic UI patches).**
+Full root-cause analysis, per-file change log and the 36-test regression matrix:
+`docs/STREAM_TOOL_LIFECYCLE_FIX.md`.
+
+- **T1 tool card appears only after execution** — `executeToolCall` created the
+  `agent_step` block *after* `await runToolCallCycle`. The card, the
+  `tool_execution` stage, its heartbeat, the image placeholder and the engine
+  phase are now created **before** `tool.execute`; every terminal path
+  (success / input-rejected / user-declined / crash / timeout / abort) settles
+  the *same* card by its stable id (`tools/core/stepLifecycle.ts`).
+- **T2 misleading status title** — the chat-input live row said "Generating
+  response…" while a tool was actually running. It now derives from the real
+  engine phase: the running tool's own label (Searching / Creating image / …),
+  "Awaiting your approval" during permission waits, "Planning" while planning.
+- **T4 no live image placeholder** — the placeholder code existed but ran after
+  the tool finished (dead code for UX). It now renders before generation
+  starts, is replaced in place on success, and turns into a retryable failed
+  card on error.
+- **S1 watchdog kills long tools (90s vs 135s fence)** — two root causes: the
+  `tool_execution` stage was suppressed by `stageGate` (so its heartbeat never
+  ran at all), and the watchdog knew nothing about running tools. The stage is
+  emitted again (still hidden from display), the heartbeat now actually beats
+  (liveness only — real seconds, no fake progress), and `activeToolRuns`
+  shields any tool inside its own fence; the independent executor fence
+  (`timeoutMs × 1.5`) is the only entity that ends a tool as `timed_out`.
+- **S2 premature "done" at max_tokens** — the reply was settled `done` with
+  the completion sound, then auto-resumed 350ms later. Continuation rounds now
+  keep the reply in an internal `continuing` state (status streaming, no sound,
+  no notification, controller stays registered); the decision lives in the
+  pure `shouldAutoContinue` (round budget, no continuation after abort/resume);
+  when continuation is impossible the reply is explicitly marked truncated.
+- **C1 pre-tool text vanished from the answer** — `buildReplyView` moved
+  pre-tool text into the timeline and built the answer only from trailing
+  text. The answer now joins **all** assistant text (before / between / after
+  tools) in chronological order; the timeline keeps tool details only.
+- **S6 truncated reply shown as complete** — `stop_reason: stopReason ??
+  'end_turn'` turned EOF-without-`finish_reason` into a natural end. New pure
+  policy module `api/streamTermination.ts`: `stop` → turn completed;
+  `tool_calls` → tool round (tools execute, turn continues); `length` →
+  truncated (continuation policy); `content_filter` → its own semantics (no
+  longer folded into refusal); EOF without `[DONE]` and without
+  `finish_reason` → `interrupted` (retryable error, partial text preserved,
+  tool calls with possibly-truncated JSON never execute). The SSE decoder now
+  applies the spec's "dispatch one final time" rule at EOF while dropping
+  mid-line fragments. A follow-up engine path that turned an interrupted
+  stream into `done` was fixed.
+- **C2 opaque auto-resume after refresh** — auto-resume is now an explicit
+  policy: active session only, once per session per page life, only for the
+  last reply actually cut off by the reload (or a network error with a saved
+  checkpoint), never re-executing successful tools (checkpoint trail carries
+  their results), never duplicating text (same message id for continuation),
+  with a persistent, honest status chip ("Interrupted — awaiting resume" /
+  "Resuming after interruption…").
+
+**Validation.** typecheck ✅, oxlint ✅ (0 new warnings vs HEAD), icons ✅,
+**190/190 unit** (incl. 36 new regression tests covering the 24-item plan),
+3/3 e2e, production build ✅. Live CoArena smoke T1–T6 ✅ ($0.0014) and a new
+`scripts/stream-live-check.mjs` that runs the app's own SSE parser against the
+real provider (natural completion → `end_turn`; forced max_tokens → detected
+truncation, never a fake completion).
+
 ## 1.0.1 — CI root fix + Coarena integration + live tool-cycle validation
 
 _2026-12-11_

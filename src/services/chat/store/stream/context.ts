@@ -166,6 +166,8 @@ const createState = (
     AGENT_MAX_STEPS: 0,
     AGENT_ATTEMPT_BUDGET: 0,
     turnWatchdog: null as unknown as number | NodeJS.Timeout,
+    /** S1 — عدد الأدوات التي تنفَّذ الآن (نبض حي داخل سياج مهلتها) */
+    activeToolRuns: 0,
 reply: initial,
     frame: 0,
     lastFlushAt: Date.now(),
@@ -384,6 +386,7 @@ export const createTurnContext = async (
       pendingFrame: ctx.frame !== 0,
       quietMs: Date.now() - ctx.lastFlushAt,
       activeStages,
+      activeToolRuns: ctx.activeToolRuns,
     })
     if (decision.action === 'flush') {
       flush(ctx)

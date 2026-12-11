@@ -137,7 +137,15 @@ export type CreateMessageRequest = {
   title?: { enabled: boolean }
 }
 
-export type StopReason = 'end_turn' | 'max_tokens' | 'tool_use' | 'refusal'
+/**
+ * v2.1 (S6) — قيم النهاية مفصولة الدلالة:
+ *   end_turn      نهاية طبيعية لدور المساعد
+ *   tool_use      نهاية جولة استدعاء أدوات (ليست نهاية الدور)
+ *   max_tokens    خرج محدود بحد التوكنات — لا يُعامل اكتمالًا عاديًا
+ *   content_filter فلترة محتوى — حالة مستقلة لا تُختلط بـ refusal
+ *   interrupted   انقطع التدفق قبل علامة نهاية دلالية — النص الجزئي يبقى
+ */
+export type StopReason = 'end_turn' | 'max_tokens' | 'tool_use' | 'refusal' | 'content_filter' | 'interrupted'
 
 export type StopDetails = { type: 'refusal'; category: null; explanation: null }
 
