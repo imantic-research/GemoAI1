@@ -219,8 +219,10 @@ test('v0.7.5: صندوق الكود — زيل الشفافية و البطاق�
   assert.ok(css.includes('line-height: 1.7'), 'roomy 1.7 line height like the reference')
   assert.ok(css.includes('height: auto') && css.includes('max-height: min(86vh, 900px)'), 'fullscreen fits content up to 86vh cap (no stretch)')
 
-  // 4) إزالة القفل الميت: لا motion-off في ملف الصندوق (المفتاح مُزيل).
-  assert.ok(!css.includes('motion-off'), 'dead motion-off rules purged from the code block')
+  // 4) v0.8.0: عاد مفتاح الحركة الوحيد body.motion-off — لكن لأنيميشن الظهور
+  //    الجديد فقط (cb-in)، لا لقواعد ميتة. المفتاح الواحد يوقفه كما يوقف غيره.
+  assert.ok(css.includes('body.motion-off'), 'single motion switch guards the mount animation')
+  assert.ok(css.includes('animation: cb-in'), 'mount animation is the only animated rule')
 })
 
 test('v0.7.7: Reduce Motion واحد + صندوق الإدخال ينمو + كود بلا اسم ملف', () => {

@@ -285,6 +285,32 @@ export const formatDurationMs = (durationMs: number): string => {
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 }
 
+/**
+ * v0.8.0 — مصدر واحد لمدة التفكير: من أول بداية حقيقية إلى آخر نهاية حقيقية،
+ * وإن لم تنتهِ بعد تُحسب حتى `now` (البث الحي). كان الحساب مكرراً في
+ * ActivityTimeline (قلب البلوكات + طرح محلي) وفي رأس الجدول — الآن دالة واحدة
+ * يستخدمها الاثنان، فلا يختلف الرقمان بين الصف والرأس.
+ */
+export const thinkingSpanMs = (
+  blocks: ReadonlyArray<{ startedAt?: number; endedAt?: number }>,
+  now = Date.now()
+): number | undefined => {
+  let first = Number.POSITIVE_INFINITY
+  let last = 0
+  for (const block of blocks) {
+    if (typeof block.startedAt === 'number' && block.startedAt > 0) {
+      first = Math.min(first, block.startedAt)
+    }
+    if (typeof block.endedAt === 'number' && block.endedAt > 0) {
+      last = Math.max(last, block.endedAt)
+    }
+  }
+  if (!Number.isFinite(first)) {
+    return undefined
+  }
+  return Math.max(0, (last > 0 ? last : now) - first)
+}
+
 const stepStatus = (status: AgentStepPart['status'], streaming: boolean): ActivityStatus => {
   if (status === 'running') {
     return streaming ? 'active' : 'failed'

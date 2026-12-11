@@ -1,0 +1,22 @@
+/* v0.8.0 — تميمة Gemo: رسم خطي ثابت، بلا أي حركة أو توهج.
+ * اللون من رمز الثيم فيتبع الفاتح والداكن تلقائياً. */
+
+.mascot {
+  display: inline-flex;
+  width: 96px;
+  height: 96px;
+  color: var(--dsw-alias-label-primary, #1f2430);
+}
+
+.mascot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@media not all and (min-width: 768px) {
+  .mascot {
+    width: 68px;
+    height: 68px;
+  }
+}

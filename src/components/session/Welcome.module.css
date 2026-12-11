@@ -12,6 +12,8 @@
       左右边缘完全对齐；
    4) 标题减负 —— 30px/700 → 26px/600，与整体轻量层级一致。 */
 .welcome {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -55,140 +57,44 @@
   }
 }
 
-/* ---------- 吉祥物（Gemo 身份 · v0.6.1 second pass）----------
- * «ايقون في وسط الشات غيرها بي هذه» → 中央图标整体换成 Gemo 火苗小兽（毛绒质感）；
- * 默认静态透明 PNG，点击切换为真实动画循环（透明 animated WebP）。
- * 悬浮呼吸 + 品牌蓝柔光阴影保留 —— 静止与苏醒两个状态都活着。 */
+/* ---------- تميمة Gemo (v0.8.0) ----------
+ * «زيل عليه أي تأثير ما تعمل خليها عادي»: الرسم الخطي وحده — لا طفو، لا
+ * وميض، لا توهج، لا ظل، ولا تبديل عند الضغط. المسافة فقط. */
 .mascot {
+  display: flex;
+  justify-content: center;
   margin-bottom: 16px;
 }
 
-.mascotToggle {
-  display: inline-flex;
-  padding: 0;
-  margin: 0;
-  border: none;
-  background: none;
-  border-radius: 999px;
-  cursor: pointer;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.25s cubic-bezier(0.34, 1.3, 0.5, 1);
-}
-
-.mascotToggle:hover {
-  transform: scale(1.04);
-}
-
-.mascotToggle:active {
-  transform: scale(0.97);
-}
-
-.mascotToggle:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 32%, transparent);
-}
-
-.greetingIcon {
-  position: relative;
-  display: inline-flex;
+/* ---------- كتلة التحية (v0.8.0): الاسم أكبر وأهدأ + علامة وجه صغيرة تحته ---------- */
+.titleBlock {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 96px;
-  height: 96px;
-  filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 30%, transparent));
-  animation: mascot-float 4.6s ease-in-out infinite;
-}
-
-.greetingIcon img {
-  width: 96px;
-  height: 96px;
-  object-fit: contain;
-  user-select: none;
-  pointer-events: none;
-}
-
-/* 苏醒瞬间：小兽轻轻弹一下（swap 入场），随后由 WebP 本身的循环接管 */
-.mascotAlive .greetingIcon img {
-  animation: mascot-wake 0.45s cubic-bezier(0.34, 1.45, 0.5, 1) both;
-}
-
-@keyframes mascot-wake {
-  0% {
-    transform: scale(0.88);
-  }
-
-  55% {
-    transform: scale(1.06);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
-.mascotStatic,
-.mascotAnimated {
-  display: block;
-}
-
-.greetingSparkle {
-  position: absolute;
-  top: -1px;
-  right: -3px;
-  width: 16px;
-  height: 16px;
-  color: var(--dsw-alias-brand-primary, #3964fe);
-  animation: mascot-sparkle 2.6s ease-in-out infinite;
-  transition: opacity 0.2s ease-out, transform 0.2s ease-out;
-}
-
-.sparkleHidden {
-  /* animation 的 opacity 关键帧会压过普通 opacity:0 —— 苏醒时必须连动画一并停掉 */
-  animation: none;
-  opacity: 0;
-  transform: scale(0.4) rotate(60deg);
-  pointer-events: none;
-}
-
-.greetingSparkle svg {
-  width: 100%;
-  height: 100%;
-}
-
-@keyframes mascot-sparkle {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1) rotate(0deg);
-  }
-
-  50% {
-    opacity: 0.45;
-    transform: scale(0.7) rotate(40deg);
-  }
-}
-
-@keyframes mascot-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-
-  50% {
-    transform: translateY(-3px);
-  }
-}
-
-/* ---------- 大标题（«Welcome to Gemo» · v1.44.0 减负：26px/600） ---------- */
-.title {
+  gap: 8px;
   margin: 0 0 24px;
-  font-size: 26px;
-  line-height: 36px;
+}
+
+.title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 40px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   text-align: center;
   color: var(--dsw-alias-label-primary);
+}
+
+.titleMark {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  color: color-mix(in srgb, var(--dsw-alias-label-primary) 36%, transparent);
+}
+
+.titleMark svg {
+  width: 100%;
+  height: 100%;
 }
 
 /* ---------- 能力卡片（v1.44.0：宽屏五枚等宽一整行 —— 与发送框左右同线） ---------- */
@@ -272,26 +178,18 @@
 }
 
 /* ---------- Motion Studio 关闭 / 减弱动效：全部停帧 ---------- */
-:global(body.motion-off) .greetingIcon,
-:global(body.motion-off) .greetingSparkle,
 :global(body.motion-off) .enterMascot,
 :global(body.motion-off) .enterTitle,
 :global(body.motion-off) .enterCards,
-:global(body.motion-off) .enterComposer,
-:global(body.motion-reduced) .greetingIcon,
-:global(body.motion-reduced) .greetingSparkle,
-:global(body.motion-reduced) .enterMascot,
-:global(body.motion-reduced) .enterTitle,
-:global(body.motion-reduced) .enterCards,
-:global(body.motion-reduced) .enterComposer {
+:global(body.motion-off) .enterComposer {
   animation: none;
 }
 
 
 @media (max-width: 439px) {
   .title {
-    font-size: 22px;
-    line-height: 30px;
+    font-size: 24px;
+    line-height: 32px;
   }
 }
 
@@ -317,38 +215,25 @@
   /* P1.12 — «أظهر الماسكوت»: بدل الإخفاء نهائياً، يظهر بحجم مضغوط
      حتى لا يأكل مساحة الشاشة الصغيرة */
   .mascot {
-    display: block;
+    display: flex;
     margin-bottom: 8px;
   }
 
-  .mascotToggle {
-    transform: scale(0.66);
-    transform-origin: center;
-  }
-
-  .greetingIcon {
-    width: 68px;
-    height: 68px;
-  }
-
-  .greetingIcon img {
-    width: 68px;
-    height: 68px;
-  }
-
-  .greetingSparkle {
-    top: 0;
-    right: -1px;
-    width: 12px;
-    height: 12px;
-  }
-
-  .title {
+  .titleBlock {
     flex-shrink: 0;
     /* P1.12 — تقليل الفراغ: بدل margin auto الذي يوسّع المسافة العلوية */
     margin: 0 0 12px;
-    font-size: 21px;
-    line-height: 28px;
+    gap: 6px;
+  }
+
+  .title {
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .titleMark {
+    width: 16px;
+    height: 16px;
   }
 
   .cards {

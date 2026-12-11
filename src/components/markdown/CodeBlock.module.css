@@ -15,6 +15,27 @@
   border-radius: var(--cb-radius);
   background: var(--dsw-alias-markdown-code-block, #f7f8fa);
   overflow: hidden;
+  /* v0.8.0 — ظهور الصندوق عند ولادته أثناء البث: تعتيم + صعود 4px، مرة
+     واحدة فقط. الصندوق يبقى مركّباً بعدها (key ثابت) فلا تتكرر الحركة مع
+     كل حرف، ولا يهتز الكود أثناء الكتابة. */
+  animation: cb-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cb-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* المفتاح الوحيد للحركة */
+:global(body.motion-off) .block {
+  animation: none;
 }
 
 /* ---------- الرأس (كالمرجع: نفس سطح الصندوق، بلا خط فاصل) ---------- */

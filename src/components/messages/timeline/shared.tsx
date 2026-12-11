@@ -4,6 +4,7 @@ import type {
   AgentToolName,
 } from '../../../services/tools/types.js'
 import { REASON_PRESENTATION } from '../../../services/tools/types.js'
+import { formatDurationMs } from '../../../services/chat/activity.js'
 import { useSettings } from '../../../services/settings.js'
 import { CircleCheckIcon, CircleIcon, CircleXIcon } from '../../base/lucideMood.js'
 
@@ -37,10 +38,10 @@ export const useReasonLabel = (): ((reason: AgentReason) => string) => {
     locale === ('zh-CN' as string) ? REASON_PRESENTATION[reason].zh : REASON_PRESENTATION[reason].en
 }
 
-export const formatDuration = (startedAt: number, endedAt?: number) => {
-  const seconds = Math.max(1, Math.round(((endedAt ?? Date.now()) - startedAt) / 1000))
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
-}
+/** v0.8.0 — صياغة واحدة للمدد: تُمرَّر إلى formatDurationMs (activity.ts) بدل
+ *  نسخة ثانية من نفس الحساب. الحد الأدنى ثانية واحدة كما كان. */
+export const formatDuration = (startedAt: number, endedAt?: number) =>
+  formatDurationMs(Math.max(1000, (endedAt ?? Date.now()) - startedAt))
 
 export const TraceStatusIcon = ({
   status,
