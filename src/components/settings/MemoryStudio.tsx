@@ -173,9 +173,7 @@ const MemoryActivityLog = () => {
             className={styles.activityMascot}
           />
           <div className={styles.activityHeroBody}>
-            <TextShimmer className={styles.activityHeroLabel} duration={1.6}>
-              {t('memoryGeneratingTitle')}
-            </TextShimmer>
+            <TextShimmer className={styles.activityHeroLabel} text={t('memoryGeneratingTitle')} active />
             <div className={styles.activityHeroHint}>{t('memoryGeneratingHint')}</div>
             {running.preview ? (
               <div className={styles.activityHeroPreview}>{running.preview}</div>

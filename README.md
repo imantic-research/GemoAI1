@@ -6,7 +6,7 @@ one authenticated `/v1` API. Every page has a real URL (`/chat/:id`,
 `/settings/providers`, `/skills/…`), so Back/Forward, refresh and sharing
 links all behave like a normal website.
 
-**Current version: 2.1.0** — verified by `npm run verify:release`.
+**Current version: 2.2.0** — verified by `npm run verify:release`.
 
 ## Requirements
 

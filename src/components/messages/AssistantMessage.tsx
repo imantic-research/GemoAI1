@@ -38,7 +38,7 @@ import { ReplyArea } from './ReplyArea.js'
 import { AnswerOutline } from './AnswerOutline.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { useReplyView } from './useReplyView.js'
-import { useSmoothStream } from './useSmoothStream.js'
+import { usePacedText } from '../markdown/usePacedText.js'
 import {
   BranchSwitcher,
   type MessageVersions,
@@ -65,7 +65,9 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
   sources?: Parameters<typeof Markdown>[0]['sources']
 }) {
   const display0 = useMemo(() => convertProseQuestionsToCard(markdown) ?? markdown, [markdown])
-  const { display, catching } = useSmoothStream(display0, streaming)
+  // v2.2 — كشف OpenCode المُوقّت: الدفعات الصغيرة فورية، والتراكم الكبير
+  // يُكشف بشرائح 24ms عند حدود الكلمات (لا typewriter ولا تأخير مفتعل).
+  const { display, catching } = usePacedText(display0, streaming)
   return (
     <Markdown
       className={clsx(

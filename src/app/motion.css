@@ -1,105 +1,24 @@
 /**
- * 全局动效系统（v9.3 · Motion System 2026 规范）
+ * 全局动效系统（v2.2 · Motion System，OpenCode 对齐）
  * ─────────────────────────────────────
- * 一个文件管全站运动语言：Text Shine（字面扫光）/ Text Sweep（光带扫过）/
- * 页面与消息入场 / 弹层出入 / 骨架微光 / 流式光标。
+ * 一个文件管全站运动语言：页面与消息入场 / 弹层出入 / 骨架微光。
  *
- * 规范要点（用户反馈 2026-11）：
- * - 方向一律从左到右（L→R）；反射件（Shine/Sweep）保持柔和；
- * - 绝不改字形、字号、行高 —— 文字效果只动 background-position / mask，不动 font；
- * - 可读性优先：Sweep 是叠加层（::after），原文字保持实色；
- * - Text Shine = 静态标签的柔和反光；Text Sweep = 活跃状态（Thinking / Analyzing /
- *   Planning / Generating / Executing / Deep Research）的明显光带；两者不叠加在同一元素。
+ * v2.2（2026-12，用户命令 «غيّر تأثير توليد النص بأحدث OpenCode»）：
+ * - Text Shine / Text Sweep 两个类（零 استخدام، dead CSS）أُزيلتا من
+ *   الجذور — لمعان النص الحي مصدره الوحيد الآن مكوّن TextShimmer المعاد
+ *   بناؤه من الجذور على OpenCode (typography/text-shimmer).
+ * - كشف نص البث يقوده usePacedText (paced-text-machine) لا شجرة العرض.
+ * - blur دخول الطبقات (motion-pop) أُزيل — الحركة opacity/transform فقط.
+ *
+ * 规范要点：
+ * - 绝不改字形、字号、行高 —— 文字效果只动 transform / opacity / mask；
  * - 时长表：Hover/Press 120–180ms · Popup 160–220ms · Sidebar 200–280ms ·
  *   Composer 180–260ms · Message Reveal 180–300ms · Page 200–300ms ·
- *   Text Shine 2–3s · Thinking Loop 1.5–2.5s · Skeleton Shimmer 1.4–2s。
+ *   Text Shimmer 1.2s · Thinking Loop 1.5–2.5s · Skeleton Shimmer 1.4–2s。
  * - 只动 transform / opacity / filter —— 不触发 reflow 的属性。
  * 可达性（v0.7.8 一元化）：唯一开关是设置里的 Reduce Motion ——
  * body.motion-off（用户显式全关）停用一切；开关 ON 时全站动画全开。
- * v0.7.8: عقد الحركة صار واحداً. v0.7.7 كان يوجد عقدان متعارضان: هذا الملف
- * يحترم body.motion-off، و26 كتلة @media (prefers-reduced-motion) في ملفات
- * المكوّنات توقف الحركة من نفسها. على جهاز فيه «تقليل الحركة» مفعّل كانت كل
- * الحركات تموت بينما الزر في التطبيق مطفأ. الكتل أُزيلت من الجذور.
- * v1.0.7 根治版：在原有按类停用之上，增加「全站通配兜底」—— 任何文件里
- * 任何元素的 animation / transition / scroll-behavior 一并立即停止，
- * 不漏掉任何后加的样式（含后台任务的骨架 / 光标 / 微光）。
  */
-
-/* ---------- Text Shine：柔和反光从左到右掠过（静态标签 / 思考中标题） ----------
- * 约束：字号、字重、字形完全不变 —— 只是字面高光移动（background-clip: text）。 */
-.text-shine {
-  background: linear-gradient(
-    100deg,
-    var(--dsw-alias-label-primary, #202430) 32%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 62%, var(--dsw-alias-label-primary, #202430)) 50%,
-    var(--dsw-alias-label-primary, #202430) 68%
-  );
-  background-size: 220% 100%;
-  background-position: 160% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  animation: text-shine-sweep 2.8s var(--ds-ease-out, ease-out) infinite;
-}
-
-@keyframes text-shine-sweep {
-  from {
-    background-position: 160% 0;
-  }
-
-  to {
-    background-position: -60% 0;
-  }
-}
-
-/* ---------- Text Sweep：光带从左到右扫过文本（活跃状态专用：Thinking / Analyzing /
- *  Planning / Generating / Executing / Deep Research）----------
- * 叠加层实现：原文字保持实色可读，光带是 ::after 的渐变遮罩移动 ——
- * 不改字体、不改字号、不裁字（overflow hidden 只在带内部）。
- * v9.6.3：亮白扫描带（深色主题下尤其清晰），仅运行中的阶段文字启用。 */
-.text-sweep {
-  position: relative;
-}
-
-.text-sweep::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border-radius: inherit;
-  background: linear-gradient(
-    100deg,
-    transparent 34%,
-    rgba(255, 255, 255, 0.05) 42%,
-    rgba(255, 255, 255, 0.32) 50%,
-    rgba(255, 255, 255, 0.05) 58%,
-    transparent 66%
-  );
-  background-size: 240% 100%;
-  background-position: 160% 0;
-  animation: text-sweep-bar 1.9s var(--ds-ease-out, ease-out) infinite;
-}
-
-body:not(.dark) .text-sweep::after {
-  background: linear-gradient(
-    100deg,
-    transparent 36%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 10%, transparent) 45%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 30%, #ffffff) 50%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 10%, transparent) 55%,
-    transparent 64%
-  );
-}
-
-@keyframes text-sweep-bar {
-  from {
-    background-position: 160% 0;
-  }
-
-  to {
-    background-position: -60% 0;
-  }
-}
 
 /* ---------- 入场：页面切换（淡入 + 上移 8px · 200–300ms） ---------- */
 
@@ -137,7 +56,10 @@ body:not(.dark) .text-sweep::after {
   }
 }
 
-/* ---------- 弹层：菜单 / 浮层弹出（160–220ms · 升起 + 模糊聚焦） ---------- */
+/* ---------- 弹层：菜单 / 浮层弹出（160–220ms · 升起 + 淡入） ----------
+ * v2.2 — blur(4px) 入场滤镜移除：大面积/高频弹层上的模糊是昂贵的合成器
+ * 路径（OpenCode 的弹层也是 opacity+transform فقط），“模糊聚焦”观感由
+ * 遮罩层本身承担。 */
 
 .motion-pop {
   animation: motion-pop-in 0.18s cubic-bezier(0.32, 0.72, 0.24, 1);
@@ -147,13 +69,11 @@ body:not(.dark) .text-sweep::after {
   from {
     opacity: 0;
     transform: translateY(4px) scale(0.985);
-    filter: blur(4px);
   }
 
   to {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
 }
 
@@ -188,18 +108,11 @@ body:not(.dark) .text-sweep::after {
 /* ---------- 可达性：两种降级开关都完全停止 ---------- */
 
 /* 可达性：动效总开关（body.motion-off）完全停止 — العقد الوحيد */
-body.motion-off .text-shine,
-body.motion-off .text-sweep::after,
 body.motion-off .motion-page,
 body.motion-off .motion-message,
 body.motion-off .motion-pop,
 body.motion-off .motion-shimmer {
   animation: none;
-}
-
-body.motion-off .text-shine {
-  -webkit-text-fill-color: currentColor;
-  background: none;
 }
 
 /* ---------- v1.0.7 全站通配兜底：一个类停掉一切 ----------

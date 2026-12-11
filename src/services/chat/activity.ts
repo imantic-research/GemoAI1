@@ -945,6 +945,11 @@ export const deriveActivityHeader = (
     }
   }
   if (!Number.isFinite(first) || last <= 0) {
+    /* v2.2 — لا اكتمال كاذب لرد منقطع: رد أُلغي/فشل قبل أول طابع زمني
+       (قطع المستخدم قبل أول بلوك) يعرض نتيجته الفعلية، لا «Completed». */
+    if (!streaming && outcome) {
+      return { phase: outcome, durationMs: 0, empty: true }
+    }
     return { phase: streaming ? 'working' : 'completed', durationMs: 0, empty: true }
   }
   const durationMs = Math.max(0, (streaming ? now : last) - first)

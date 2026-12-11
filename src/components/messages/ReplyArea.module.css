@@ -326,7 +326,7 @@
   from {
     opacity: 0;
     transform: scale(0.985);
-    filter: blur(6px);
+    filter: blur(3px);
   }
 
   to {

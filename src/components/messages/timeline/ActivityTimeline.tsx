@@ -46,7 +46,7 @@ import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
 import { Markdown } from '../../markdown/Markdown.js'
-import { useSmoothStream } from '../../messages/useSmoothStream.js'
+import { usePacedText } from '../../markdown/usePacedText.js'
 import { toggleSearchPanel, useSearchPanel } from '../../search/searchPanelState.js'
 import { SiteThumbnails } from '../../search/SiteLogo.js'
 import { copyText } from '../../../utils/clipboard.js'
@@ -527,7 +527,9 @@ const ThinkingRow = ({
   const lastBlock = step.blocks.at(-1)
   const active = streaming && lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
-  const smooth = useSmoothStream(rawContent, active)
+  // v2.2 — كشف OpenCode المُوقّت لمتن التفكير: الدفعات فورية والتراكم
+  // الكبير يُكشف بشرائح مقيّدة — لا typewriter ولا ولادة كلمات.
+  const paced = usePacedText(rawContent, active)
   const generatingPhase = carryPhase && !active && streaming
   // v0.8.0 — «Thought for Xs» من المصدر الواحد (activity.ts): لا حساب محلي
   // مكرر، فالرقم هنا يطابق رقم رأس الجدول دائماً.
@@ -537,9 +539,10 @@ const ThinkingRow = ({
   // الانتهاء = «Thought for Xs» + سبب/جهد التفكير بلون خافت عند توفره.
   const triggerLabel =
     active || generatingPhase ? (
-      <TextShimmer duration={2}>
-        {generatingPhase ? t('actGeneratingResponse') : t('messageThinking')}
-      </TextShimmer>
+      <TextShimmer
+        text={generatingPhase ? t('actGeneratingResponse') : t('messageThinking')}
+        active
+      />
     ) : duration ? (
       t('reasoningThoughtFor', { time: duration })
     ) : (
@@ -555,15 +558,14 @@ const ThinkingRow = ({
           {triggerLabel}
           {reason && !generatingPhase ? <span className={styles.rowReason}>{reason}</span> : null}
         </ReasoningTrigger>
-        {/* v0.7.6 — طبقة الذيل المضبّبة أُزيلت من الجذور: كانت تضع ظلاً
-            أسود متلاشياً تحت آخر سطر في صندوق التفكير. الحركة الوحيدة
-            الآن هي ولادة الكلمات (TextGenerateEffect) عبر loading. */}
+        {/* v2.2 — لا طبقة ضبابية ولا ولادة كلمات: كشف OpenCode المُوقّت
+            (usePacedText) هو حركة النص الوحيدة داخل صندوق التفكير. */}
         <ReasoningContent
           markdown
           cacheKey={`${messageId}-${step.key}`}
-          loading={active || smooth.catching}
+          loading={active || paced.catching}
         >
-          {smooth.display}
+          {paced.display}
         </ReasoningContent>
       </Reasoning>
     </li>
@@ -580,7 +582,7 @@ const NarrationRow = ({
   streaming: boolean
   messageId: string
 }) => {
-  const smooth = useSmoothStream(step.markdown, streaming)
+  const paced = usePacedText(step.markdown, streaming)
   return (
     <li className={styles.row} role="listitem">
       <div className={styles.rowMain}>
@@ -590,8 +592,8 @@ const NarrationRow = ({
           حتى لا يوسّع أي جدول/كود الصف، والقصّ يبقى مستحيلاً مع الالتفاف */}
       <div className={styles.narrationBody}>
         <Markdown
-          content={smooth.display}
-          loading={streaming || smooth.catching}
+          content={paced.display}
+          loading={streaming || paced.catching}
           cacheKey={`${messageId}-${step.key}`}
           disableLink
         />
@@ -1148,7 +1150,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
             <span className={styles.headerIcon}>
               <SquaresLoader />
             </span>
-            <TextShimmer className={styles.shine} duration={2}>{liveTitle}</TextShimmer>
+            <TextShimmer className={styles.shine} text={liveTitle} active />
           </div>
         ) : null}
         {lines.map((line) => (
@@ -1255,11 +1257,13 @@ export const ActivityTimeline = memo(function ActivityTimeline({
               <SquaresLoader />
             </span>
           ) : null}
-          {header.phase === 'working' ? (
-            <TextShimmer className={clsx(styles.headerLabel, styles.headerLive)} duration={2}>{headerLabel}</TextShimmer>
-          ) : (
-            <span className={styles.headerLabel}>{headerLabel}</span>
-          )}
+          {/* v2.2 — الرأس الحي يبقى مركّباً عبر الانتقال: حين تنقلب active
+              يستقر المسح بتلاشٍ 220ms (سلوك OpenCode) بدل تبديل عنيف. */}
+          <TextShimmer
+            className={clsx(styles.headerLabel, header.phase === 'working' && styles.headerLive)}
+            text={headerLabel}
+            active={header.phase === 'working'}
+          />
           <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} aria-hidden />
         </button>
         {/* v0.7.9 — طيّ بأسلوب Notion: القائمة تبقى مركّبة، والارتفاع ينساب

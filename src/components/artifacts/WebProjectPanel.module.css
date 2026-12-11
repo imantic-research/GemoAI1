@@ -247,7 +247,7 @@
   from {
     opacity: 0;
     transform: scale(0.992);
-    filter: blur(2.5px);
+    filter: blur(1.25px);
   }
   to {
     opacity: 1;

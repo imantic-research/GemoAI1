@@ -102,33 +102,36 @@ test('v0.7.3: Reasoning/Source/TextShimmer من جذور prompt-kit', () => {
   assert.ok(cite.includes('showFavicon'), 'citation pill carries a favicon')
 })
 
-test('v0.7.4: TextShimmer/TextGenerateEffect من الجذور ومتكاملة مع الثيمات', () => {
-  // ShiningText بالحرفية (110deg + 200%×100% + مسحة 200%→-200%) لكن بألوان
-  // رموز ثيم التطبيق مباشرة (لا --muted-foreground المنكسر مع الثيمات).
+test('v2.2: TextShimmer/TextGenerateEffect من الجذور على OpenCode ومتكاملة مع الثيمات', () => {
+  // OpenCode text-shimmer بالحرفية: نافذة مسح متدرجة تمر عبر النص بلون
+  // القمة، بطبقتين لكل حرف (أساس + شيمر)، تردد الحرف 45ms، دورة 1200ms،
+  // واستقرار بتلاشي 220ms — كلها transforms على الـ compositor.
   const shimmerCss = read('src/components/ui/TextShimmer.module.css')
-  assert.ok(shimmerCss.includes('110deg'), 'ShiningText 110deg gradient')
-  assert.ok(shimmerCss.includes('200% 100%'), 'background-size 200% 100%')
-  assert.ok(shimmerCss.includes('text-shimmer-sweep'), 'sweep keyframes 200%→-200%')
+  assert.ok(shimmerCss.includes('text-shimmer-window') && shimmerCss.includes('text-shimmer-text'), 'compositor sweep keyframes')
+  assert.ok(shimmerCss.includes('--text-shimmer-step: 45ms'), 'per-char stagger 45ms (OpenCode)')
+  assert.ok(shimmerCss.includes('--text-shimmer-duration: 1200ms'), 'sweep duration 1200ms (OpenCode)')
+  assert.ok(shimmerCss.includes('mask-image'), 'soft gradient window mask')
   assert.ok(
     shimmerCss.includes('--dsw-alias-label-secondary') && shimmerCss.includes('--dsw-alias-label-primary'),
-    'theme-integrated colors (secondary→primary), not broken tailwind tokens'
+    'theme-integrated colors (weak base → strong peak), not broken tailwind tokens'
   )
   assert.ok(shimmerCss.includes('body.motion-off'), 'single-switch fallback')
   const shimmer = read('src/components/ui/TextShimmer.tsx')
-  assert.ok(shimmer.includes('duration = 2'), 'ShiningText default 2s duration')
+  assert.ok(shimmer.includes('TEXT_SHIMMER_SWAP_MS'), '220ms settle cross-fade machine')
+  assert.ok(shimmer.includes('RTL_TEXT_RE'), 'Arabic labels keep letter joining (single sweep unit)')
 
-  // TextGenerateEffect: 0.28s مدة (v0.7.9 أسرع)، 0.04s تتابع، 3px ضبابية، 3px صعود.
+  // TextGenerateEffect v2.2: كشف OpenCode المُوقّت + شيمر حي — لا blur ولا
+  // ولادة كلمات ولا تتابع كلمات.
   const generate = read('src/components/ui/text-generate-effect.tsx')
-  assert.ok(generate.includes('stagger = 0.04'), 'word stagger 0.04s (LLM typing speed)')
-  assert.ok(generate.includes('duration = 0.28'), 'word duration 0.28s')
+  assert.ok(generate.includes('usePacedText'), 'paced reveal (OpenCode paced-text-machine) drives the effect')
+  assert.ok(generate.includes('TextShimmer'), 'live shimmer composes the effect')
   assert.ok(generate.includes('TextGenerateEffect'), 'TextGenerateEffect component exported')
   const generateCss = read('src/components/ui/text-generate-effect.module.css')
-  assert.ok(generateCss.includes('blur(3px)'), '3px blur')
-  assert.ok(generateCss.includes('translateY(3px)'), '3px rise')
-  assert.ok(generateCss.includes('0.28s'), '0.28s duration in CSS')
-  // البث: عقد النص في المحادثة تغلّف الكلمات بصنف الحركة نفسه.
+  assert.ok(!generateCss.includes('blur('), 'no blur from the roots')
+  assert.ok(!generateCss.includes('text-generate-word'), 'per-word birth keyframes removed')
+  // البث: عقد نص المحادثة لا تُغلّف الكلمات إطلاقاً — نص عادي قبل وبعد.
   const renderer = read('src/components/markdown/MarkdownAstRenderer.tsx')
-  assert.ok(renderer.includes('generateWordClass'), 'streaming words animate with the generate effect')
+  assert.ok(!renderer.includes('generateWordClass'), 'streaming words render as plain text nodes (no per-word spans)')
 
   // Code block من الجذور: اسم ملف + تبويبات Code|Preview + نسخ + ملء شاشة،
   // والمعاينة القديمة (artifacts/PlayIcon) أُزيلت.
@@ -183,24 +186,26 @@ test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood 
   //    هو مفتاح Reduce Motion (v0.7.8).
   const shimmerCss = read('src/components/ui/TextShimmer.module.css')
   assert.ok(!shimmerCss.includes('data-icon-mood'), 'shimmer must not be gated on Beta mood')
-  assert.ok(shimmerCss.includes('text-shimmer-sweep 2s linear infinite'), 'shimmer always animates')
+  assert.ok(shimmerCss.includes('text-shimmer-window') && shimmerCss.includes('text-shimmer-text'), 'sweep always composes')
   assert.ok(shimmerCss.includes('body.motion-off'), 'switch fallback kept')
   const generateCss = read('src/components/ui/text-generate-effect.module.css')
-  assert.ok(!generateCss.includes('data-icon-mood'), 'word animation must not be gated on Beta mood')
-  assert.ok(generateCss.includes('blur(3px)') && generateCss.includes('translateY(3px)'), '3px blur + 3px rise kept')
-  assert.ok(generateCss.includes('animation: text-generate-word'), 'words always animate')
+  assert.ok(!generateCss.includes('data-icon-mood'), 'generate effect must not be gated on Beta mood')
+  assert.ok(!generateCss.includes('blur('), 'no blur on generated text (v2.2)')
 
   // 3) ذيل البث المضبّب أُزيل من الجذور: لا backdrop-filter blur على آخر عنصر.
   const mdCss = read('src/components/markdown/markdown.css')
   assert.ok(!mdCss.includes('backdrop-filter: blur(2.6px)'), 'blurry streaming tail removed')
-  assert.ok(!mdCss.includes('animation: ds-block-in') && !mdCss.includes('@keyframes ds-block-in'), 'whole-block animation removed (words only)')
+  assert.ok(!mdCss.includes('animation: ds-block-in') && !mdCss.includes('@keyframes ds-block-in'), 'whole-block animation removed')
   assert.ok(!read('src/components/messages/timeline/ActivityTimeline.tsx').includes('ds-streaming-tail'), 'tail class gone from the thinking row')
 
-  // 4) البث: بلا قفل mood وبلا مؤقّت تمهيد اصطناعي.
-  const stream = read('src/components/messages/useSmoothStream.ts')
-  assert.ok(!stream.includes('iconMood'), 'smooth stream works without mood gate')
-  assert.ok(!stream.includes('setInterval') && !stream.includes('requestAnimationFrame'), 'no artificial reveal timer')
-  assert.ok(stream.includes('display: text'), 'text follows model output directly')
+  // 4) البث v2.2: كشف OpenCode المُوقّت — الدفعات الصغيرة فورية (لا typewriter)
+  //    والتراكم الكبير يُكشف بشرائح 24ms عند حدود الكلمات.
+  const paced = read('src/services/chat/pacedText.ts')
+  assert.ok(paced.includes('TEXT_RENDER_IMMEDIATE = 512'), 'small deltas render instantly (no artificial delay)')
+  assert.ok(paced.includes('TEXT_RENDER_PACE_MS = 24'), 'paced catch-up steps (OpenCode)')
+  assert.ok(!exists('src/components/messages/useSmoothStream.ts'), 'vestigial no-op smooth stream deleted')
+  const hook = read('src/components/markdown/usePacedText.ts')
+  assert.ok(hook.includes('usePacedText'), 'single reveal hook for all streaming text')
 })
 
 test('v0.7.5: صندوق الكود — زيل الشفافية و البطاقة الرمادية و الفراغ (أمر الصورة 1)', () => {
@@ -291,9 +296,9 @@ test('v0.7.8: عقد حركة واحد — لا قفل نظام تشغيل يق�
   assert.ok(motion.includes('body.motion-off *'), 'wildcard stop stays on the real switch')
 
   // 4) الكلمة تبقى ظاهرة عند الإطفاء والحركة تعمل بلا قفل.
-  const word = read('src/components/ui/text-generate-effect.module.css')
-  assert.ok(word.includes('animation: text-generate-word'), 'word animation always on')
-  assert.ok(word.includes('body.motion-off'), 'word stays visible when switched off')
+  const word = read('src/components/ui/TextShimmer.module.css')
+  assert.ok(word.includes('text-shimmer-window'), 'sweep always ready')
+  assert.ok(word.includes('body.motion-off'), 'label stays readable when switched off')
 })
 
 test('v0.7.9: أيقونات Freehand Duotone، زر واحد، نص أسرع بلا مؤقّت، وطيّ Notion', () => {
@@ -306,11 +311,12 @@ test('v0.7.9: أيقونات Freehand Duotone، زر واحد، نص أسرع ب
   const duotone = read('src/components/base/duotoneIcons.tsx')
   assert.ok(duotone.includes('DUOTONE_REGISTRY.circle'), 'missing name falls back to a visible icon')
 
-  // 3) الخط الزمني: طيّ بارتفاع منساب (grid 0fr→1fr) وصفوف تهبط عند الفتح.
+  // 3) الخط الزمني: طيّ بارتفاع منساب (grid 0fr→1fr) بلا إعادة تشغيل صفوف
+  //    (v2.2 — تتابع دخول الصفوف المتدرّج أُزيل: كان يعيد حركة كل صف عند كل فتح).
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
   assert.ok(timeline.includes('styles.collapse') && timeline.includes('styles.collapseOpen'), 'collapse wrapper wired')
-  const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css')
+  const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
   assert.ok(timelineCss.includes('grid-template-rows: 0fr') && timelineCss.includes('grid-template-rows: 1fr'), 'height eases 0fr→1fr')
-  assert.ok(timelineCss.includes('translateY(-5px)'), 'rows drop down from above')
+  assert.ok(!timelineCss.includes('tl-row-in'), 'per-row stagger replay removed (v2.2)')
   assert.ok(!timelineCss.includes('motion-reduced'), 'no dead motion-reduced contract in the timeline')
 })

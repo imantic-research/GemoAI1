@@ -1,6 +1,6 @@
 {
   "name": "gemo-chat",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Gemo — AI chat (React SPA + Cloudflare Worker proxy).",
   "license": "MIT",
   "private": true,
@@ -18,7 +18,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:watch": "node --test --watch tests/",
     "audit:icons": "node scripts/audit-duotone-icons.mjs",
-    "test:unit": "node --test tests/unit.test.mjs tests/tools-v2.test.mjs tests/security.test.mjs tests/tool-contract.test.mjs tests/skill-registry.test.mjs tests/round7.test.mjs tests/round8.test.mjs tests/round10.test.mjs tests/round11.test.mjs tests/round12.test.mjs tests/round13.test.mjs tests/catalog.test.mjs tests/stream-lifecycle.test.mjs",
+    "test:unit": "node --test tests/unit.test.mjs tests/tools-v2.test.mjs tests/security.test.mjs tests/tool-contract.test.mjs tests/skill-registry.test.mjs tests/round7.test.mjs tests/round8.test.mjs tests/round10.test.mjs tests/round11.test.mjs tests/round12.test.mjs tests/round13.test.mjs tests/catalog.test.mjs tests/stream-lifecycle.test.mjs tests/paced-text.test.mjs",
     "test:live": "node scripts/coarena-smoke.mjs",
     "bump": "node scripts/bump.mjs",
     "test:e2e": "node --test tests/e2e.pipeline.mjs",

@@ -1,4 +1,4 @@
-import { createElement, Fragment, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createElement, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import clsx from 'clsx'
 import type {
   BlockContent,
@@ -15,7 +15,6 @@ import { InlineMath, MathBlock } from './MathFormula.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { INTERACTIVE_FENCE, parseInteractiveSpec, type InteractiveSpec } from '../../services/chat/interactive.js'
 import { InteractiveCards } from '../messages/InteractiveCards.js'
-import { generateWordClass } from '../ui/text-generate-effect.js'
 
 const interactiveSpecCache = new Map<string, InteractiveSpec | null>()
 const parseInteractiveSpecCached = (raw: string): InteractiveSpec | null => {
@@ -172,7 +171,7 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
         </strong>
       )
     case 'text':
-      return <TextContent loading={loading}>{node.value}</TextContent>
+      return <TextContent>{node.value}</TextContent>
     case 'citation':
       return <CitationLink source={node.source} />
     default:
@@ -180,37 +179,19 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
   }
 })
 
-/* TextContent — v0.7.4 من الجذور (TextGenerateEffect):
- * أثناء البث يُغلَّف كل كلمة بوسم مستقل بصنف الحركة (شفافية→1، ضبابية
- * 3px→0، صعود 3px→0، مدة 0.4s، تتابع 0 — الكلمة الجديدة تتحرك لحظة
- * ظهورها فلا يزاحم البث ولا يعاد تشغيل ما ظهر). بعد البث يُعرض النص
- * كسطر متصل كما كان — نفس المسافات ونفس سلوك الأسطر تماماً. */
-const TextContent = memo(function TextContent({
-  children,
-  loading = false,
-}: {
-  children: string
-  loading?: boolean
-}) {
-  if (!loading) {
-    const result: ReactNode[] = []
-    children.split(/\r?\n/).forEach((line, index) => {
-      result.push(<span key={index + 's'}>{line}</span>, <br key={index + 'br'} />)
-    })
-    result.pop()
-    return result
-  }
-  const lines = children.split(/\r?\n/)
-  return lines.flatMap((line, lineIndex) => {
-    const words = line.split(' ')
-    const spans: ReactNode[] = words.map((word, wordIndex) => (
-      <Fragment key={wordIndex}>
-        <span className={generateWordClass}>{word}</span>
-        {wordIndex < words.length - 1 ? ' ' : null}
-      </Fragment>
-    ))
-    return lineIndex < lines.length - 1 ? [...spans, <br key={`br-${lineIndex}`} />] : spans
+/* TextContent — v2.2 من الجذور (OpenCode paced reveal): لا ولادة كلمات بعد
+ * اليوم. أثناء البث وبعده يُعرض النص بعقد نصية متطابقة تماماً — لا فرق
+ * تخطيط بين الحالتين (كانت أزواج inline-block+مسافة تعيد التدفق عند
+ * الاكتمال)، ولا عزل bidi لكل كلمة (كان يقلب علامات الترقيم العربية
+ * مثل «؟» و«:» إلى الجهة الخطأ). حركة الكشف تعيش في usePacedText
+ * (المسار الواحد) لا في شجرة العرض. */
+const TextContent = memo(function TextContent({ children }: { children: string }) {
+  const result: ReactNode[] = []
+  children.split(/\r?\n/).forEach((line, index) => {
+    result.push(<span key={index + 's'}>{line}</span>, <br key={index + 'br'} />)
   })
+  result.pop()
+  return result
 })
 
 const MarkdownBlockContentOrDefinitionContent = memo(

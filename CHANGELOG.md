@@ -1,5 +1,59 @@
 # Changelog
 
+## 2.2.0 — Streaming v2.2 — OpenCode-paced text reveal, rebuilt TextShimmer, RTL and thinking-timeline precision
+
+_2026-12-12_
+
+**Precision audit & refinement of the streaming system (user order: improve, do not rebuild).**
+Full audit with evidence and severity: `docs/STREAMING_AUDIT_V2.2.md`.
+
+- **Text generation effect rebuilt from the roots on OpenCode** (user order
+  «غيّره بأحدث واحد موجود في OpenCode»): the per-word "birth" animation
+  (opacity + `blur(3px)` + rise on every word) is deleted entirely. Streaming
+  text now reveals through the paced-text-machine ported from
+  `anomalyco/opencode` (`services/chat/pacedText.ts` + `usePacedText`):
+  deltas ≤ 512 chars render in the same frame (no typewriter, no artificial
+  delay), larger backlogs (tool continuation, refresh resume, bursts) reveal in
+  word-snapped 24ms slices so parse/layout cost never lands in one spike.
+  Word spans are gone → identical layout while streaming and after completion,
+  and Arabic punctuation no longer flips sides (per-word bidi isolation bug).
+- **TextShimmer rebuilt on OpenCode's latest `typography/text-shimmer`**: a
+  per-char two-layer sweep (45ms char stagger, 1200ms cycle, 220ms settle
+  cross-fade, compositor transforms only, mask window). Arabic/RTL labels
+  render as a single sweep unit so letter joining is preserved. Settled labels
+  stop all animation (zero ongoing cost).
+- **Composer "Generating response…" duplication removed from the roots** (user
+  order: it appeared twice). The live status has one source now — the reply
+  area (timeline header / thinking row); the composer keeps only the stop
+  button.
+- **Thinking timeline fixes**: per-row stagger replay on every open removed
+  (rows no longer re-animate as if re-running); the live header stays mounted
+  across the Working→Worked transition and settles with the 220ms cross-fade;
+  **a cancelled reply cut before its first timestamped step no longer shows a
+  false "Completed" header** — it shows "Cancelled" (acceptance criterion:
+  never show completion for an interrupted reply).
+- **RTL**: user message bubbles are `dir="auto"` (Arabic user messages were
+  laid out LTR); assistant text keeps `dir="auto"` with plain text nodes.
+- **Blur reduced across the motion system**: word blur deleted; `motion-pop`
+  and Modal entrances are opacity+transform only; artifacts reveals halved;
+  image reveal 6px→3px. Visual identity (colors, type, layout) unchanged.
+- **Dead/conflicting systems removed** (verified no static or dynamic imports):
+  `useSmoothStream` (no-op vestige), `useThrottleMarkdownRender` (replaced by
+  the paced machine), `ui/loader.tsx` + `Loader.module.css` (unused), and the
+  zero-usage `.text-shine` / `.text-sweep` classes in `motion.css`.
+- **Tests**: 199 unit tests (8 new for the paced machine + header outcome,
+  existing suites updated to the v2.2 contracts). Live streaming audit through
+  the app's real pipeline against a real custom provider: **13/13 passed**
+  (`scripts/live-stream-audit.mjs` — long Arabic, long Markdown, chunk
+  cadence, first-token, thinking→writing order, live tool-call aggregation,
+  mid-stream abort, dead-provider classification, natural completion, 3
+  consecutive replies; ~13k tokens of the 1M budget). Browser-verified: no
+  duplicated status, clean cancellation, 9.5k-char Arabic reply streamed
+  without errors. UI perf on a deterministic 4k-char stream: long tasks
+  1 (107ms) → **0**, frame drops 0 → 0, identical final content.
+
+_2026-12-11_
+
 ## 2.1.0 — Root-cause fixes: tool lifecycle, streaming termination, resume policy
 
 _2026-12-11_
