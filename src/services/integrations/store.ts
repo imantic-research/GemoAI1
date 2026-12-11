@@ -8,18 +8,6 @@ import {
   type ConnectionApp,
 } from './appConnections.js'
 
-export type McpTransport = 'http' | 'sse'
-
-export type McpServer = {
-  id: string
-  name: string
-  url: string
-  transport: McpTransport
-  enabled: boolean
-  tools: number
-  createdAt: number
-}
-
 export type Plugin = {
   id: string
   labelKey: string
@@ -41,28 +29,32 @@ export type Skill = {
   createdAt: number
 }
 
-export type ToolPermission = 'auto' | 'allow' | 'ask' | 'deny'
 
 export type ToolKey =
   | 'web_search'
-  | 'read_link'
-  | 'image_generate'
+  | 'web_open'
   | 'web_download'
+  | 'http_request'
   | 'deep_research'
-  | 'tool_search'
-  | 'tool_describe'
-  | 'tool_list_available'
+  | 'image_generate'
   | 'image_edit'
   | 'image_analyze'
   | 'image_upscale'
   | 'image_variation'
   | 'image_export'
+  | 'search'
+  | 'read'
+  | 'list'
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'upload'
+  | 'send_message'
   | 'memory_save'
   | 'memory_search'
-  | 'compact_context'
-  | 'api_request'
   | 'skill_save'
   | 'skill_list'
+  | 'compact_context'
 
 export type ToolEntry = {
   id: string
@@ -70,109 +62,11 @@ export type ToolEntry = {
   labelKey: string
   descriptionKey: string
   enabled: boolean
-  permission: ToolPermission
   builtIn: boolean
   createdAt: number
 }
 
-export type ConnectionStatus = 'unknown' | 'ok' | 'error'
-
-export type Connection = {
-  id: string
-  name: string
-  endpoint: string
-  kind: 'mcp' | 'http'
-  status: ConnectionStatus
-  lastTestedAt: number | null
-  createdAt: number
-}
-
 const STORAGE_KEY = 'chat-demo:integrations'
-
-export type FeaturedMcp = {
-  id: string
-  name: string
-  repo: string
-  url: string
-  transport: McpTransport
-  tools: number
-  descriptionKey: string
-}
-
-export const FEATURED_MCP: FeaturedMcp[] = [
-  {
-    id: 'mcp-github',
-    name: 'GitHub',
-    repo: 'github/github-mcp-server',
-    url: 'https://api.githubcopilot.com/mcp/',
-    transport: 'http',
-    tools: 40,
-    descriptionKey: 'featuredMcpGithub',
-  },
-  {
-    id: 'mcp-context7',
-    name: 'Context7',
-    repo: 'upstash/context7',
-    url: 'https://mcp.context7.com/mcp',
-    transport: 'http',
-    tools: 3,
-    descriptionKey: 'featuredMcpContext7',
-  },
-  {
-    id: 'mcp-deepwiki',
-    name: 'DeepWiki',
-    repo: 'AsyncFuncAI/deepwiki-mcp',
-    url: 'https://mcp.deepwiki.com/mcp',
-    transport: 'http',
-    tools: 3,
-    descriptionKey: 'featuredMcpDeepwiki',
-  },
-  {
-    id: 'mcp-microsoft-learn',
-    name: 'Microsoft Learn',
-    repo: 'MicrosoftDocs/mcp',
-    url: 'https://learn.microsoft.com/api/mcp/',
-    transport: 'http',
-    tools: 12,
-    descriptionKey: 'featuredMcpMsLearn',
-  },
-  {
-    id: 'mcp-cloudflare-docs',
-    name: 'Cloudflare Docs',
-    repo: 'cloudflare/mcp-server-docs',
-    url: 'https://docs.mcp.cloudflare.com/mcp',
-    transport: 'http',
-    tools: 5,
-    descriptionKey: 'featuredMcpCloudflare',
-  },
-  {
-    id: 'mcp-zapier',
-    name: 'Zapier',
-    repo: 'zapier/zapier-mcp',
-    url: 'https://mcp.zapier.com/api/mcp/mcpSse/',
-    transport: 'sse',
-    tools: 30,
-    descriptionKey: 'featuredMcpZapier',
-  },
-  {
-    id: 'mcp-huggingface',
-    name: 'Hugging Face',
-    repo: 'huggingface/hf-mcp-server',
-    url: 'https://huggingface.co/mcp',
-    transport: 'http',
-    tools: 14,
-    descriptionKey: 'featuredMcpHuggingface',
-  },
-  {
-    id: 'mcp-firecrawl',
-    name: 'Firecrawl',
-    repo: 'mendableai/firecrawl',
-    url: 'https://mcp.firecrawl.dev/v1/mcp',
-    transport: 'http',
-    tools: 4,
-    descriptionKey: 'featuredMcpFirecrawl',
-  },
-]
 
 const builtinPlugins = (): Plugin[] => [
   {
@@ -233,168 +127,43 @@ const builtinPlugins = (): Plugin[] => [
   },
 ]
 
-const builtinTools = (): ToolEntry[] => [
-  {
-    id: 'tool-web-search',
-    key: 'web_search',
-    labelKey: 'integrationToolWebSearch',
-    descriptionKey: 'integrationToolWebSearchDescription',
+const TOOL_LABELS: Record<ToolKey, { label: string; description: string }> = {
+  web_search: { label: 'Web search', description: 'Search the web for fresh results beyond training data.' },
+  web_open: { label: 'Open link', description: 'Open a web page and extract its readable text content.' },
+  web_download: { label: 'Web download', description: 'Download text-based assets from the web into the chat.' },
+  http_request: { label: 'HTTP request', description: 'GET/POST a URL and return status + body (CORS applies, no auth headers).' },
+  deep_research: { label: 'Deep Research', description: 'Multi-query research pipeline with cited sources and a full report.' },
+  image_generate: { label: 'Image generate', description: 'Create images via the provider image model (runs directly on request).' },
+  image_edit: { label: 'Edit image', description: 'Real canvas image edits: resize, crop, rotate, flip and CSS filters.' },
+  image_analyze: { label: 'Analyze image', description: 'Pixel-true analysis: dimensions, aspect ratio, transparency, dominant colors.' },
+  image_upscale: { label: 'Upscale image', description: 'High-quality multi-step resampling upscale.' },
+  image_variation: { label: 'Image variation', description: 'Deterministic seeded variation of an image.' },
+  image_export: { label: 'Export image', description: 'Export an image into the chat as a real png/jpeg/webp.' },
+  search: { label: 'Service search', description: 'Unified search across connected services (Gmail, Drive, GitHub, Notion, OneDrive, Slack).' },
+  read: { label: 'Service read', description: 'Read a single item from a connected service by its id.' },
+  list: { label: 'Service list', description: 'List the contents of a folder/repo/channel in a connected service.' },
+  create: { label: 'Service create', description: 'Create an item in a connected service (GitHub file, Notion page). Requires confirmation.' },
+  update: { label: 'Service update', description: 'Update an item in a connected service (GitHub file, Drive rename). Requires confirmation.' },
+  delete: { label: 'Service delete', description: 'Delete an item in a connected service. Always requires confirmation.' },
+  upload: { label: 'Service upload', description: 'Upload a text file to a connected cloud drive. Requires confirmation.' },
+  send_message: { label: 'Send message', description: 'Send an email via Gmail or a Slack message. Requires confirmation.' },
+  memory_save: { label: 'Save memory', description: 'Store a durable note in the user memory bank (sensitive data rejected).' },
+  memory_search: { label: 'Search memory', description: 'Search the user memory bank for relevant stored memories.' },
+  skill_save: { label: 'Distill skill', description: 'Persist a reusable playbook into the local Skill Bank.' },
+  skill_list: { label: 'Skill library', description: 'List the distilled skills with version and usage counts.' },
+  compact_context: { label: 'Compact context', description: 'Summarize older tool results to free context budget.' },
+}
+
+const builtinTools = (): ToolEntry[] =>
+  (Object.keys(TOOL_LABELS) as ToolKey[]).map((key) => ({
+    id: `tool-${key.replace(/_/g, '-')}`,
+    key,
+    labelKey: `integrationTool:${key}`,
+    descriptionKey: `integrationTool:${key}:description`,
     enabled: true,
-    permission: 'auto',
     builtIn: true,
     createdAt: 0,
-  },
-  {
-    id: 'tool-read-link',
-    key: 'read_link',
-    labelKey: 'integrationToolReadLink',
-    descriptionKey: 'integrationToolReadLinkDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-image-generate',
-    key: 'image_generate',
-    labelKey: 'integrationToolImageGenerate',
-    descriptionKey: 'integrationToolImageGenerateDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-web-download',
-    key: 'web_download',
-    labelKey: 'integrationToolWebDownload',
-    descriptionKey: 'integrationToolWebDownloadDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-deep-research',
-    key: 'deep_research',
-    labelKey: 'integrationToolDeepResearch',
-    descriptionKey: 'integrationToolDeepResearchDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-image-edit',
-    key: 'image_edit',
-    labelKey: 'integrationToolImageEdit',
-    descriptionKey: 'integrationToolImageEditDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-image-analyze',
-    key: 'image_analyze',
-    labelKey: 'integrationToolImageAnalyze',
-    descriptionKey: 'integrationToolImageAnalyzeDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-image-upscale',
-    key: 'image_upscale',
-    labelKey: 'integrationToolImageUpscale',
-    descriptionKey: 'integrationToolImageUpscaleDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-image-variation',
-    key: 'image_variation',
-    labelKey: 'integrationToolImageVariation',
-    descriptionKey: 'integrationToolImageVariationDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-image-export',
-    key: 'image_export',
-    labelKey: 'integrationToolImageExport',
-    descriptionKey: 'integrationToolImageExportDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-memory-save',
-    key: 'memory_save',
-    labelKey: 'integrationToolMemorySave',
-    descriptionKey: 'integrationToolMemorySaveDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-memory-search',
-    key: 'memory_search',
-    labelKey: 'integrationToolMemorySearch',
-    descriptionKey: 'integrationToolMemorySearchDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-compact-context',
-    key: 'compact_context',
-    labelKey: 'integrationToolCompactContext',
-    descriptionKey: 'integrationToolCompactContextDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-api-request',
-    key: 'api_request',
-    labelKey: 'integrationToolApiRequest',
-    descriptionKey: 'integrationToolApiRequestDescription',
-    enabled: true,
-    permission: 'ask',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-skill-save',
-    key: 'skill_save',
-    labelKey: 'integrationToolSkillSave',
-    descriptionKey: 'integrationToolSkillSaveDescription',
-    enabled: true,
-    permission: 'allow',
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
-    id: 'tool-skill-list',
-    key: 'skill_list',
-    labelKey: 'integrationToolSkillList',
-    descriptionKey: 'integrationToolSkillListDescription',
-    enabled: true,
-    permission: 'auto',
-    builtIn: true,
-    createdAt: 0,
-  },
-]
+  }))
 
 // v0.7.0 (P0.3) — نظام مهارات واحد ظاهر: بذور Gemo مع أجسامها مباشرة (صغيرة)،
 // بلا ملف أجسام مؤجل ولا تحميل عند الطلب. التبويب "Bank" في مركز المهارات يعرض
@@ -483,11 +252,9 @@ const migrateLegacySkills = (saved: unknown): { list: StoredSkill[]; migrated: b
 }
 
 type IntegrationsState = {
-  mcpServers: McpServer[]
   plugins: Plugin[]
   skills: Skill[]
   tools: ToolEntry[]
-  connections: Connection[]
   appConnections: AppConnection[]
   pluginAppsDisabled: ConnectionApp[]
 }
@@ -527,7 +294,7 @@ const mergeBuiltin = <T extends { id: string; builtIn: boolean }>(
       return preset
     }
     const overrides: Record<string, unknown> = {}
-    for (const field of ['enabled', 'permission', 'labelKey', 'descriptionKey', 'name', 'prompt', 'description'] as const) {
+    for (const field of ['enabled', 'labelKey', 'descriptionKey', 'name', 'prompt', 'description'] as const) {
       if (local && field in (local as Record<string, unknown>)) {
         overrides[field] = (local as Record<string, unknown>)[field]
       }
@@ -539,56 +306,16 @@ const mergeBuiltin = <T extends { id: string; builtIn: boolean }>(
 
 const stored = readStored()
 
-const POLICY_MIGRATION_KEY = 'gemocode:policy-migration-101'
-const POLICY_MIGRATION: Record<string, ToolPermission> = {
-  image_generate: 'auto',
-  edit_file: 'allow',
-  apply_patch: 'allow',
-}
-const migrateToolPolicies = (tools: ToolEntry[]): { tools: ToolEntry[]; migrated: boolean } => {
-  try {
-    if (localStorage.getItem(POLICY_MIGRATION_KEY)) {
-      return { tools, migrated: false }
-    }
-    let changed = false
-    const next = tools.map((tool) => {
-      const target = POLICY_MIGRATION[tool.key]
-      if (target && tool.permission !== target) {
-        changed = true
-        return { ...tool, permission: target }
-      }
-      return tool
-    })
-    if (changed) {
-      try {
-        localStorage.setItem(POLICY_MIGRATION_KEY, '1')
-      } catch {
-      }
-      return { tools: next, migrated: true }
-    }
-    localStorage.setItem(POLICY_MIGRATION_KEY, '1')
-    return { tools, migrated: false }
-  } catch {
-    return { tools, migrated: false }
-  }
-}
-const policyMigration = migrateToolPolicies(mergeBuiltin(builtinTools(), stored.tools))
 const skillsMigration = migrateLegacySkills(stored.skills)
 
 export const useIntegrations = create<IntegrationsState>(() => ({
-  mcpServers: Array.isArray(stored.mcpServers)
-    ? (stored.mcpServers.filter(
-        (item) => typeof item?.id === 'string' && typeof item.url === 'string'
-      ) as McpServer[])
-    : [],
   plugins: mergeBuiltin(builtinPlugins(), stored.plugins),
   skills: mergeBuiltin(builtinSkills(), skillsMigration.list),
-  tools: policyMigration.tools,
-  connections: Array.isArray(stored.connections)
-    ? (stored.connections.filter(
-        (item) => typeof item?.id === 'string' && typeof item.endpoint === 'string'
-      ) as Connection[])
-    : [],
+  tools: (() => {
+    const merged = mergeBuiltin(builtinTools(), stored.tools)
+    const known = new Set<string>(builtinTools().map((tool) => tool.key))
+    return merged.filter((tool) => known.has(tool.key))
+  })(),
   appConnections: Array.isArray(stored.appConnections)
     ? (stored.appConnections.filter(
         (item) =>
@@ -617,16 +344,17 @@ const writeStored = (state: IntegrationsState) => {
   }
 }
 
-if (policyMigration.migrated || skillsMigration.migrated) {
+if (skillsMigration.migrated) {
   persist()
 }
 
 export const isPluginEnabled = (pluginId: string): boolean =>
   getState().plugins.find((plugin) => plugin.id === pluginId)?.enabled ?? true
 
-export const getToolPolicy = (key: ToolEntry['key']): { enabled: boolean; permission: ToolPermission } => {
-  const tool = getState().tools.find((entry) => entry.key === key)
-  return { enabled: tool?.enabled ?? true, permission: tool?.permission ?? 'allow' }
+/** (v2) التفعيل فقط — لا أنماط صلاحيات لكل أداة؛ الأمان في نواة التنفيذ */
+export const isToolEnabled = (key: string): boolean => {
+  const tool = getState().tools.find((entry) => entry.key === (key as ToolKey))
+  return tool?.enabled ?? true
 }
 
 export const listEnabledSkillNames = (): string[] =>
@@ -704,50 +432,6 @@ export const getSkillPrompt = (options?: { maxTotalChars?: number }): string => 
   return [SKILL_USAGE_HEADER, `Enabled: ${enabled.length}`, ...sections].join('\n\n')
 }
 
-// ---------- MCP Servers ----------
-
-export const addMcpServer = (input: {
-  name: string
-  url: string
-  transport: McpTransport
-  tools: number
-}) => {
-  const server: McpServer = {
-    id: createId(),
-    name: input.name.trim() || input.url,
-    url: input.url.trim(),
-    transport: input.transport,
-    enabled: true,
-    tools: Math.max(0, Math.min(999, input.tools | 0)),
-    createdAt: Date.now(),
-  }
-  setState((state) => ({ mcpServers: [...state.mcpServers, server] }))
-  persist()
-  return server
-}
-
-export const updateMcpServer = (
-  id: string,
-  input: Partial<Omit<McpServer, 'id' | 'createdAt'>>
-) => {
-  setState((state) => ({
-    mcpServers: state.mcpServers.map((server) =>
-      server.id === id ? { ...server, ...input } : server
-    ),
-  }))
-  persist()
-}
-
-export const removeMcpServer = (id: string) => {
-  setState((state) => ({
-    mcpServers: state.mcpServers.filter((server) => server.id !== id),
-    connections: state.connections.filter((connection) => connection.id !== `mcp:${id}`),
-  }))
-  persist()
-}
-
-export const toggleMcpServer = (id: string, enabled: boolean) => updateMcpServer(id, { enabled })
-
 export const togglePlugin = (id: string, enabled: boolean) => {
   setState((state) => ({
     plugins: state.plugins.map((plugin) => (plugin.id === id ? { ...plugin, enabled } : plugin)),
@@ -798,35 +482,10 @@ export const toggleSkill = (id: string, enabled: boolean) => {
   persist()
 }
 
-export const setToolConfig = (
-  key: ToolEntry['key'],
-  config: { enabled?: boolean; permission?: ToolPermission }
-) => {
+export const setToolConfig = (key: ToolEntry['key'], config: { enabled?: boolean }) => {
   setState((state) => ({
     tools: state.tools.map((tool) => (tool.key === key ? { ...tool, ...config } : tool)),
   }))
-  persist()
-}
-
-export const upsertConnection = (
-  connection: Omit<Connection, 'id' | 'createdAt'> & { id?: string }
-) => {
-  const id = connection.id ?? `mcp:${connection.name}`
-  setState((state) => {
-    const exists = state.connections.some((entry) => entry.id === id)
-    return {
-      connections: exists
-        ? state.connections.map((entry) =>
-            entry.id === id ? { ...entry, ...connection, id } : entry
-          )
-        : [...state.connections, { ...connection, id, createdAt: Date.now() }],
-    }
-  })
-  persist()
-}
-
-export const removeConnection = (id: string) => {
-  setState((state) => ({ connections: state.connections.filter((entry) => entry.id !== id) }))
   persist()
 }
 

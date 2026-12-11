@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { loadUnit } from './unit-build.mjs'
 
+globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
+
 // localStorage shim for capabilityCache persistence tests
 globalThis.localStorage ??= {
   store: new Map(),
@@ -210,71 +212,6 @@ test('engine: session pin, override and typed command all resolve to chat (chat-
   // unset sessions stay chat
   assert.equal(engine.resolveEngineForTurn('auto', 'auto', 'what is a monad?'), 'chat')
 })
-
-const textToolCall = await loadUnit('src/services/tools/textToolCall')
-
-test('fence D: ```write_file with path/content becomes a real call and leaves the visible text', () => {
-  const reply = 'Here:\n\n```write_file\npath: gemo-ai.html\ncontent: "<!DOCTYPE html>\\n<html lang=\\"ar\\">"\n```\nDone.'
-  const scan = textToolCall.scanTextToolCalls(reply)
-  assert.equal(scan.calls.length, 1)
-  assert.equal(scan.calls[0].name, 'write_file')
-  const args = JSON.parse(scan.calls[0].arguments)
-  assert.equal(args.path, 'gemo-ai.html')
-  assert.ok(args.content.startsWith('<!DOCTYPE html>'))
-  assert.ok(!scan.cleaned.includes('write_file'))
-  assert.ok(scan.cleaned.includes('Done.'))
-})
-
-test('fence F: gemodoc fence with Arabic filename header delivers the .md via write_file', () => {
-  const reply = '```gemodoc\nfilename: نيموترون.md\n# نيموترون\n- البرمجة\n```'
-  const scan = textToolCall.scanTextToolCalls(reply)
-  assert.equal(scan.calls.length, 1)
-  assert.equal(scan.calls[0].name, 'write_file')
-  const args = JSON.parse(scan.calls[0].arguments)
-  assert.equal(args.path, 'نيموترون.md')
-  assert.ok(args.content.includes('# نيموترون'))
-  assert.equal(scan.cleaned.trim(), '')
-})
-
-test('fence E: text fence carrying path/content is a write_file call, not an empty text block', () => {
-  const reply = '```text\npath: neuron.md\ncontent: "# المنهج - شرح"\n```'
-  const scan = textToolCall.scanTextToolCalls(reply)
-  assert.equal(scan.calls.length, 1)
-  assert.equal(scan.calls[0].name, 'write_file')
-  assert.equal(JSON.parse(scan.calls[0].arguments).path, 'neuron.md')
-})
-
-test('fence E: json envelope {"name","arguments"} inside a json fence is a call', () => {
-  const reply = '```json\n{"name": "web_search", "arguments": {"query": "gemo"}}\n```'
-  const scan = textToolCall.scanTextToolCalls(reply)
-  assert.equal(scan.calls.length, 1)
-  assert.equal(scan.calls[0].name, 'web_search')
-})
-
-test('immunity: html/md/diff fences and fenceTools=false are never touched', () => {
-  const html = '```html\n<!DOCTYPE html>\n<html><body>hi</body></html>\n```'
-  const md = '```md\n# Title\nBody.\n```'
-  const diff = '```diff\n+++ b/index.html\n+<div>new</div>\n```'
-  const bare = '```\npath: not-a-file\n```'
-  for (const reply of [html, md, diff, bare]) {
-    const scan = textToolCall.scanTextToolCalls(reply)
-    assert.deepEqual(scan.calls, [])
-    assert.equal(scan.cleaned, reply)
-  }
-  const fence = '```write_file\npath: a.html\ncontent: "<b>x</b>"\n```'
-  const kept = textToolCall.scanTextToolCalls(fence, { fenceTools: false })
-  assert.deepEqual(kept.calls, [])
-  assert.equal(kept.cleaned, fence)
-})
-
-test('fence D: multiline quoted content and block scalars parse with real newlines', () => {
-  const reply = '```write_file\npath: page.html\ncontent: "<html>\n  <body>hi</body>\n</html>"\n```'
-  const scan = textToolCall.scanTextToolCalls(reply)
-  assert.equal(scan.calls.length, 1)
-  assert.equal(JSON.parse(scan.calls[0].arguments).content, '<html>\n  <body>hi</body>\n</html>')
-})
-
-// ---------- Phase 2: streaming engine pure modules ----------
 
 const retryAfter = await loadUnit('src/services/api/retryAfter')
 const compatibility = await loadUnit('src/services/api/compatibility')
@@ -581,23 +518,208 @@ test('sanitizeTrailForResume: complete pairs pass through unchanged (order + ids
   )
 })
 
-const toolContract = await loadUnit('src/services/tools/toolContract')
+// ---- Gemo Tools v2 — نواة الأدوات الجديدة (سجل، تحقق، نتائج، أمان، موازنة) ----
+const intentClassifier = await loadUnit('src/services/chat/intentClassifier')
 
 test('artifactIntent: "create a 3D ocean scene" is an artifact request (user-reported case)', () => {
-  const r = toolContract.classifyArtifactIntentDetailed('create a 3D ocean scene')
+  const r = intentClassifier.classifyArtifactIntentDetailed('create a 3D ocean scene')
   assert.equal(r.intent, true, `signals=${JSON.stringify(r.matched)} conf=${r.confidence}`)
 })
 test('artifactIntent: knowledge questions stay chat (no false positive)', () => {
-  assert.equal(toolContract.classifyArtifactIntent('what is 3d printing'), false)
-  assert.equal(toolContract.classifyArtifactIntent('explain how html works'), false)
-  assert.equal(toolContract.classifyArtifactIntent('ما هو بايثون'), false)
+  assert.equal(intentClassifier.classifyArtifactIntent('what is 3d printing'), false)
+  assert.equal(intentClassifier.classifyArtifactIntent('explain how html works'), false)
+  assert.equal(intentClassifier.classifyArtifactIntent('ما هو بايثون'), false)
 })
 test('artifactIntent: negated / non-delivery phrasing stays false', () => {
-  assert.equal(toolContract.classifyArtifactIntent("don't create a file, just explain"), false)
+  assert.equal(intentClassifier.classifyArtifactIntent("don't create a file, just explain"), false)
 })
 test('artifactIntent: regression guard — existing intents still detected', () => {
-  assert.equal(toolContract.classifyArtifactIntent('build me a portfolio website'), true)
-  assert.equal(toolContract.classifyArtifactIntent('عدّل الكود'), true)
-  assert.equal(toolContract.classifyArtifactIntent('edit the heading color'), true)
+  assert.equal(intentClassifier.classifyArtifactIntent('build me a portfolio website'), true)
+  assert.equal(intentClassifier.classifyArtifactIntent('عدّل الكود'), true)
+  assert.equal(intentClassifier.classifyArtifactIntent('edit the heading color'), true)
 })
 
+const coreValidation = await loadUnit('src/services/tools/core/validation')
+const coreSecurity = await loadUnit('src/services/tools/core/security')
+const coreResult = await loadUnit('src/services/tools/core/result')
+const coreRegistry = await loadUnit('src/services/tools/core/registry')
+const coreExecutor = await loadUnit('src/services/tools/core/executor')
+const corePrompt = await loadUnit('src/services/tools/core/prompt')
+
+test('v2 validation: MiniMax-style arguments parse and repair', () => {
+  const parsed = coreValidation.parseToolArguments('{"query":"latest news"}')
+  assert.equal(parsed.query, 'latest news')
+  // إصلاح الأخطاء الشائعة: فاصلة زائدة + اقتباسات ذكية
+  const repairedComma = coreValidation.parseToolArguments('{"query": "x",}')
+  assert.equal(repairedComma.query, 'x')
+  const repairedQuotes = coreValidation.parseToolArguments('{\u201cquery\u201d: "x"}')
+  assert.equal(repairedQuotes.query, 'x')
+  const invalid = coreValidation.parseToolArguments('not json at all {')
+  assert.ok('_invalidJson' in invalid)
+})
+
+test('v2 validation: schema rejects wrong types and missing required fields', () => {
+  const schema = {
+    type: 'object',
+    properties: { query: { type: 'string' }, limit: { type: 'integer' } },
+    required: ['query'],
+  }
+  assert.equal(coreValidation.validateAgainstSchema({ query: 'hi' }, schema).length, 0)
+  assert.ok(coreValidation.validateAgainstSchema({}, schema).length > 0)
+  assert.ok(coreValidation.validateAgainstSchema({ limit: 'no' }, schema).length > 0)
+  assert.ok(coreValidation.validateAgainstSchema({ _invalidJson: 'x' }, schema)[0].includes('not valid JSON'))
+})
+
+test('v2 security: SSRF guard blocks local and private addresses', () => {
+  assert.equal(coreSecurity.validateWebUrl('https://example.com/page').ok, true)
+  assert.equal(coreSecurity.validateWebUrl('http://localhost:3000/x').ok, false)
+  assert.equal(coreSecurity.validateWebUrl('file:///etc/passwd').ok, false)
+  assert.equal(coreSecurity.validateWebUrl('http://192.168.1.10/admin').ok, false)
+})
+
+test('v2 security: confirmation only for sensitive external actions (no general agent approval)', () => {
+  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'web_search', risk: 'readonly' }), false)
+  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'image_generate', risk: 'generate' }), false)
+  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'search', risk: 'external-read' }), false)
+  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'create', risk: 'external-write' }), true)
+  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'delete', risk: 'external-sensitive' }), true)
+  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'http_request', risk: 'readonly' }), false)
+  assert.equal(
+    coreSecurity.requiresUserConfirmation({ name: 'http_request', risk: 'readonly' }, { method: 'POST' }),
+    true
+  )
+})
+
+test('v2 security: secrets are scrubbed from model-facing text', () => {
+  const scrubbed = coreSecurity.scrubSecrets('token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456 leaked')
+  assert.ok(scrubbed.includes('[REDACTED]'))
+  assert.ok(!scrubbed.includes('ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456'))
+})
+
+test('v2 result: unified envelope serializes success and failure', () => {
+  const ok = coreResult.serializeForModel(
+    coreResult.toUnifiedResult(
+      { ok: true, summary: 'done', output: 'the payload' },
+      { tool: 'web_search', callId: 'call_1', durationMs: 12 }
+    )
+  )
+  assert.ok(ok.startsWith('[tool:web_search status:success]'))
+  assert.ok(ok.includes('the payload'))
+  const failed = coreResult.serializeForModel(
+    coreResult.toUnifiedResult(
+      { ok: false, summary: 'boom', output: 'network down', reason: 'network_error' },
+      { tool: 'web_open', callId: 'call_2', durationMs: 5 }
+    )
+  )
+  assert.ok(failed.startsWith('[tool:web_open status:failed]'))
+  assert.ok(failed.includes('reason:network_error'))
+})
+
+test('v2 registry: exactly one source of truth with the unified tool names', () => {
+  const names = [...coreRegistry.toolNames()]
+  for (const expected of [
+    'web_search', 'web_open', 'web_download', 'http_request',
+    'image_generate', 'image_edit', 'image_analyze', 'image_upscale', 'image_variation', 'image_export',
+    'search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message',
+    'memory_save', 'memory_search',
+  ]) {
+    assert.ok(names.includes(expected), `registry must declare ${expected}`)
+  }
+  // لا أدوات قديمة من النظام السابق
+  for (const legacy of ['read_link', 'api_request', 'tool_search', 'tool_describe', 'tool_list_available', 'github_search', 'gmail_read']) {
+    assert.ok(!names.includes(legacy), `registry must NOT declare legacy ${legacy}`)
+  }
+  // كل أداة تحمل تنفيذًا فعليًا
+  for (const tool of coreRegistry.listTools()) {
+    assert.equal(typeof tool.execute, 'function', `${tool.name} must have an executor`)
+  }
+})
+
+test('v2 registry: unavailable tools are never declared (image model off, no services connected)', () => {
+  const none = { imageReady: false, connectedSources: new Set() }
+  const specs = coreRegistry.buildToolDeclarations(none)
+  const names = specs.map((spec) => spec.function.name)
+  assert.ok(!names.includes('image_generate'), 'no image model configured → not declared')
+  assert.ok(!names.includes('search'), 'no service connected → not declared')
+  assert.ok(!names.includes('send_message'), 'no service connected → not declared')
+  assert.ok(names.includes('web_search'), 'web tools stay declared')
+  assert.ok(names.includes('memory_search'), 'memory tools stay declared')
+
+  const connected = { imageReady: true, connectedSources: new Set(['gmail', 'github']) }
+  const withServices = coreRegistry.buildToolDeclarations(connected).map((spec) => spec.function.name)
+  assert.ok(withServices.includes('image_generate'))
+  assert.ok(withServices.includes('search'))
+  assert.ok(withServices.includes('read'))
+  assert.ok(withServices.includes('send_message'))
+  // enum المصادر داخل مواصفة search يقتصر على المتصل فعليًا
+  const searchSpec = coreRegistry
+    .buildToolDeclarations(connected)
+    .find((spec) => spec.function.name === 'search')
+  assert.deepEqual(searchSpec.function.parameters.properties.source.enum, ['gmail', 'github'])
+})
+
+test('v2 executor: parse → validate → resolve → execute cycle pairs results to call ids', async () => {
+  const calls = []
+  const outcome = await coreExecutor.runToolCallCycle(
+    { id: 'call_x', name: 'memory_save', arguments: '{"content":"v2 cycle note for the rebuild","category":"decision"}' },
+    { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
+    { availability: { imageReady: false, connectedSources: new Set() }, signal: new AbortController().signal }
+  )
+  assert.equal(outcome.kind, 'executed')
+  assert.equal(outcome.tool.name, 'memory_save')
+  assert.ok(outcome.result.ok, 'memory_save must run for real in this harness')
+  void calls
+})
+
+test('v2 executor: unknown tools and schema violations are rejected (never executed)', async () => {
+  const unknown = await coreExecutor.runToolCallCycle(
+    { id: 'call_u', name: 'github_search', arguments: '{}' },
+    { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
+    { availability: { imageReady: false, connectedSources: new Set() }, signal: new AbortController().signal }
+  )
+  assert.equal(unknown.kind, 'rejected')
+  assert.ok(unknown.message.includes('Unknown tool'))
+
+  const badSchema = await coreExecutor.runToolCallCycle(
+    { id: 'call_s', name: 'web_search', arguments: '{}' },
+    { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
+    { availability: { imageReady: false, connectedSources: new Set() }, signal: new AbortController().signal }
+  )
+  assert.equal(badSchema.kind, 'rejected')
+  assert.ok(badSchema.message.includes('schema validation'))
+})
+
+test('v2 executor: parallel batch partitions readonly tools vs sensitive ordered tools', () => {
+  const availability = { imageReady: false, connectedSources: new Set(['slack']) }
+  const { parallel, sequential } = coreExecutor.partitionBatch(
+    [
+      { id: 'a', name: 'web_search', arguments: '{"query":"x"}' },
+      { id: 'b', name: 'web_search', arguments: '{"query":"y"}' },
+      { id: 'c', name: 'send_message', arguments: '{"source":"slack","channel":"general","text":"hi"}' },
+      { id: 'd', name: 'image_generate', arguments: '{"prompt":"x"}' },
+    ],
+    availability
+  )
+  assert.deepEqual(
+    parallel.map((call) => call.id),
+    ['a', 'b']
+  )
+  // الأداة الخارجية الحساسة تبقى تتابعية، وimage_generate غير متاح أصلًا (لا موديل صور)
+  assert.deepEqual(
+    sequential.map((call) => call.id),
+    ['c', 'd']
+  )
+})
+
+test('v2 prompt: the tool-use directive follows the registry (multi-call + no premature success)', () => {
+  const directive = corePrompt.buildToolUseDirective({ imageReady: false, connectedSources: new Set() })
+  assert.ok(directive.includes('web_search'))
+  assert.ok(directive.includes('multiple tool calls in the same turn'))
+  assert.ok(directive.includes('Never claim'))
+  const withGmail = corePrompt.buildToolUseDirective({
+    imageReady: false,
+    connectedSources: new Set(['gmail']),
+  })
+  assert.ok(withGmail.includes('gmail'))
+  assert.ok(withGmail.includes('No connected service accounts') === false)
+})

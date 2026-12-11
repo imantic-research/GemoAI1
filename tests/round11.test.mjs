@@ -99,7 +99,7 @@ test('v0.8.0: لا console.log في الخدمات + سكربت bump واحد', 
   const services = [
     'src/services/chat/view.ts',
     'src/services/chat/activity.ts',
-    'src/services/tools/execution/executors.ts',
+    'src/services/tools/core/executor.ts',
     'src/services/api/client.ts',
   ]
   for (const rel of services) {

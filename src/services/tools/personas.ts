@@ -1,4 +1,3 @@
-import type { AgentToolName } from './types.js'
 
 export type AgentPersonaId =
   | 'gemo'
@@ -36,7 +35,7 @@ export type AgentPersona = {
   leader?: boolean
   personaPrompt: string
   starters: { en: AgentStarter[]; zh: AgentStarter[] }
-  preferredTools: AgentToolName[]
+  preferredTools: string[]
 }
 
 const LEADER_PROMPT = [

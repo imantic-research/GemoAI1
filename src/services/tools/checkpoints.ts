@@ -1,9 +1,9 @@
 import type { OpenAIChatMessage } from '../api/openai.js'
 import { trimTrailToSafeBoundary } from './contextCompact.js'
-import type { AgentReason, AgentToolName } from './types.js'
+import type { AgentReason } from './types.js'
 
 export type CheckpointToolRecord = {
-  tool: AgentToolName | string
+  tool: string | string
   argsSummary: string
   ok: boolean
   summary: string

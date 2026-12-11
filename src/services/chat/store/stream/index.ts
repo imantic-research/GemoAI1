@@ -3,13 +3,11 @@ let extractionTurnCounter = 0
 import { ApiError } from '../../../api/client.js'
 import type { AgentToolCall } from '../../../api/types.js'
 import { streamOpenAIMessage } from '../../../api/openai.js'
-import { generateImage, classifyImageError } from '../../../api/imageGen.js'
-import { enhanceImagePrompt } from '../../../tools/imagePrompt.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
 import { hasImageIntent } from '../../../search/webSearch.js'
 import { prepareImagePrompt } from '../../imagePrompt.js'
-import { canGenerateImage, recordImageGenerated, refreshImageQuota } from '../../imageQuota.js'
+import { canGenerateImage, refreshImageQuota } from '../../imageQuota.js'
 import { detectFalseClaims } from '../../../policy/responsePolicy.js'
 import { finishLiveProjectBuild } from '../../../preview/webProjectState.js'
 import { buildThreeDPrompt } from '../../threeD.js'
@@ -20,19 +18,16 @@ import { playSound } from '../../../sounds.js'
 import { maybeAutoReadAloud } from '../../../speech/readAloud.js'
 import { getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, resolveImageGen, useProviders, type ImageGenTarget } from '../../../providers/store.js'
 import { refreshToken } from '../../../auth/store.js'
-import { recordImageGenerationOutcome } from '../../../providers/operationRegistry.js'
 import { isChatCapableModel, validateOperation } from '../../../providers/modelModality.js'
 import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
 import { markEffortUnsupported } from '../../../providers/capabilities.js'
-import { getToolPolicy } from '../../../integrations/store.js'
-import { buildProgressiveTools, classifyTaskDomain, noteToolUsage, resetToolDiscovery } from '../../../tools/toolDiscovery.js'
+import { buildToolDeclarations } from '../../../tools/core/registry.js'
+import { buildToolUseDirective } from '../../../tools/core/prompt.js'
+import { connectedSourcesNow } from '../../../tools/catalog/serviceAdapters.js'
+import { generateChatImage } from '../../../tools/core/imagePipeline.js'
 import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
-import { scanTextToolCalls } from '../../../tools/textToolCall.js'
-import { resolveToolName } from '../../../tools/toolAliases.js'
-import { resolvePermission } from '../../../tools/permissions.js'
 import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
 import { getSkillsPrompt } from '../../../tools/skills.js'
-import { rememberGeneratedImage } from '../../../tools/imageOps.js'
 import { settleAgentPhase, setAgentPhase } from '../../../tools/runtime.js'
 import type { AgentReason } from '../../../tools/types.js'
 import { MAX_AUTO_CONTINUE_ROUNDS, AUTO_CONTINUE_DELAY_MS } from '../streamPhases.js'
@@ -43,11 +38,8 @@ import { computeBackoff, isRecoverableNetworkError, isRecoverableRateLimit, read
 import { selectFallback } from '../../../providers/fallbackSelection.js'
 import { compactAgentTrail, sanitizeTrailForResume, summarizeTrailForToollessFallback, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
-import { getPluginToolSpecs } from '../../../tools/pluginTools.js'
-import { isDynamicToolName, syncMcpServers } from '../../../tools/mcpManager.js'
 import { bumpEngineCounter } from '../../../tools/toolDiagnostics.js'
 import { extractDeliveryFiles } from '../../fileDelivery.js'
-import { dedupeToolSpecs } from '../../../tools/toolContract.js'
 import { notifySystem } from '../../../notifications/store.js'
 import { recordUsage } from '../../../usage/store.js'
 import { applyEvent, canContinueReply, getReplyText, hasRenderableContent, settleReply } from '../../reply.js'
@@ -93,17 +85,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           'Task resumed from the last checkpoint. The tool results above are your completed work — do NOT repeat them. Continue from where you stopped and deliver the final result.',
       })
     }
-    resetToolDiscovery(ctx.sessionId)
-    if (ctx.request.resume) {
-      for (const message of ctx.request.resume.agentTrail) {
-        if (message.role === 'assistant' && Array.isArray(message.tool_calls)) {
-          for (const call of message.tool_calls) {
-            noteToolUsage(call.function?.name ?? '', ctx.sessionId)
-          }
-        }
-      }
-    }
-    await syncMcpServers()
+    // (النظام الجديد) لا حالة اكتشاف تدريجي تُصفّر — التسجيل المركزي يعلن المجموعة المتاحة كاملة كل دورة
     for (let attempt = 0; attempt < ctx.AGENT_ATTEMPT_BUDGET; attempt += 1) {
       ctx.streamTracker.start()
       let preparing = true
@@ -154,7 +136,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             ? imageResolution
             : resolveImageGen({ chatModelId: ctx.model, chatModelOutputModalities: activeModelInfo?.outputModalities })
           )?.target != null
-        ctx.toolAvailability = { imageReady: imageConfigReady, remoteReady: false }
+        ctx.toolAvailability = {
+            imageReady: imageConfigReady,
+            connectedSources: connectedSourcesNow(),
+          }
         let imageTarget: ImageGenTarget | null = imageResolution?.target ?? null
         let imageIntentDetected = imageRoutable && !imageTarget
         if (imageIntentDetected && imageResolution?.reason === 'model-modality-incompatible') {
@@ -222,58 +207,43 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             blocks: [{ type: 'image', image: { url: '', prompt }, startedAt }],
           }
           flush(ctx)
-          try {
-            const enhancedPrompt = await enhanceImagePrompt(
-              ctx.requestContext,
-              ctx.requestModel,
-              prompt,
-              ctx.controller.signal
-            )
-            const finalPrompt = enhancedPrompt ?? prompt
-            const result = await generateImage(
-              imageTarget.context,
-              imageTarget.modelId,
-              finalPrompt,
-              ctx.controller.signal
-            )
-            recordImageGenerationOutcome(imageTarget.context.id, imageTarget.modelId, {
-              ok: true,
-              endpoint: result.endpoint,
-            })
-            rememberGeneratedImage(result.src, prompt)
+          // المسار الموحّد لتوليد الصور (core/imagePipeline) — مسار واحد لكل التطبيق
+          const pipelineOutcome = await generateChatImage(
+            { context: imageTarget.context, modelId: imageTarget.modelId },
+            { prompt, signal: ctx.controller.signal },
+            {
+              enhance: true,
+              enhanceContext: { provider: ctx.requestContext, model: ctx.requestModel },
+            }
+          )
+          if (pipelineOutcome.ok) {
             ctx.imagesGenerated += 1
-            recordImageGenerated(result.quota)
             ctx.reply = {
               ...ctx.reply,
               blocks: [
-                { type: 'image', image: { url: result.src, prompt }, startedAt, endedAt: Date.now() },
+                {
+                  type: 'image',
+                  image: { url: pipelineOutcome.src, prompt },
+                  startedAt,
+                  endedAt: Date.now(),
+                },
               ],
             }
             ctx.reply = settleReply(ctx.reply, 'done', Date.now())
-          } catch (imageError) {
+          } else {
             if (ctx.controller.signal.aborted) {
               ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
               break
             }
-            const error =
-              imageError instanceof ApiError
-                ? imageError
-                : new ApiError('network', imageError instanceof Error ? imageError.message : String(imageError))
-            const imageFailureInfo = classifyImageError(error)
-            // P0.6 — حصة السيرفر هي الحكم: عند رفض حصة الصور نُحدّث العرض من السيرفر
-            if (error instanceof ApiError && /image[_ ]?quota/i.test(error.message ?? '')) {
+            // حصة السيرفر هي الحكم: عند رفض حصة الصور نُحدّث العرض من السيرفر
+            if (/image[_ ]?quota/i.test(pipelineOutcome.error.message ?? '')) {
               void refreshImageQuota()
             }
-            recordImageGenerationOutcome(imageTarget.context.id, imageTarget.modelId, {
-              ok: false,
-              kind: imageFailureInfo.kind,
-              detail: imageFailureInfo.message,
-            })
             ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
-              kind: error.kind,
-              message: error.message,
-              status: error.status,
-              localMessage: error.localMessage,
+              kind: pipelineOutcome.error.kind,
+              message: pipelineOutcome.error.message,
+              status: pipelineOutcome.error.status,
+              localMessage: pipelineOutcome.error.localMessage,
             })
           }
           if (!getSession(ctx.sessionId)?.title) {
@@ -338,42 +308,14 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             }
           }
         }
-        const adaptiveToolingNote = [
-          'ADAPTIVE TOOLS: the tools declared in this request are the ones you can call right now.',
-          'The full workspace catalog is one tool_list_available call away; tool_search finds and ACTIVATES more capabilities for your next round (already-used and promoted tools stay declared from then on).',
-          'Never fabricate a tool name or parameter; if a capability is not among the declared tools and tool_search finds nothing like it, it does not exist here - state the limitation honestly.',
-        ].join('\n')
+        // (النظام الجديد) تعليمات الأدوات تُبنى من السجل المركزي حصرًا وتتطابق
+        // مع الأدوات المُعلنة فعليًا — لا قوائم قدرة ولا وعود بأدوات غير معلنة.
         const autonomyPrompt = ctx.toolsEnabled
-          ? [
-              'LIGHT TOOL CONTRACT',
-              `A compact toolset is declared for this chat (web search, reading public links, memory search, image generation). ${adaptiveToolingNote}`,
-              'SILENT MECHANICS: use tools when they genuinely help but never narrate mechanics or enumerate tool names in the answer — do the work quietly and answer naturally; the interface shows live activity lines.',
-              'URL BOUNDARY: read_link accepts absolute public http(s) URLs only — no localhost or file:// addresses.',
-            ].join('\n')
+          ? buildToolUseDirective(ctx.toolAvailability)
           : undefined
-        const toolPolicyFor = (tool: import('../../../tools/types.js').BuiltinToolName) => {
-          const policy = getToolPolicy(tool)
-          const unified = resolvePermission(tool, policy, 'builtin')
-          if (unified.action === 'block') {
-            return { enabled: false, permission: policy.permission }
-          }
-          return { enabled: policy.enabled, permission: policy.permission }
-        }
-        const recentContext = prepared.history
-          .slice(-2)
-          .flatMap((message) => (message.role === 'user' ? [message.content] : []))
-          .join('\n')
-        const taskDomain = classifyTaskDomain(prepared.question.content, recentContext)
-        const pluginToolSpecs = getPluginToolSpecs()
         const declaredToolsRound1 =
           ctx.toolsEnabled && ctx.agentToolsOffered
-            ? dedupeToolSpecs(
-                buildProgressiveTools(taskDomain, toolPolicyFor, pluginToolSpecs, {
-                  chatMode: true,
-                  sessionKey: ctx.sessionId,
-                  includeWriteTools: ctx.chatArtifactIntent,
-                })
-              ).specs
+            ? buildToolDeclarations(ctx.toolAvailability)
             : []
         const toolsReserveTokens = Math.ceil(estimateToolSpecsTokens(declaredToolsRound1) * 1.4)
         const modelWindow = (
@@ -430,18 +372,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           ctx.engineRound += 1
           const toolsDecl =
             ctx.toolsEnabled && ctx.agentToolsOffered
-              ? buildProgressiveTools(taskDomain, toolPolicyFor, pluginToolSpecs, {
-                  chatMode: true,
-                  sessionKey: ctx.sessionId,
-                  availability: ctx.toolAvailability,
-                  includeWriteTools: ctx.chatArtifactIntent,
-                })
+              ? buildToolDeclarations(ctx.toolAvailability)
               : []
-          const dedupedDecl = dedupeToolSpecs(toolsDecl)
-          if (dedupedDecl.duplicates.length > 0) {
-            bumpEngineCounter('duplicate_tools_dropped', dedupedDecl.duplicates.length)
-          }
-          ctx.tools = dedupedDecl.specs
+          ctx.tools = toolsDecl
           if (ctx.engineSettings.contextCompaction && ctx.agentTrail.length > 0) {
             const contextLength = Math.floor(
               ((ctx.fallbackModel && ctx.fallbackProviderRecord
@@ -482,83 +415,29 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               ctx.toolCalls = calls
             }
           )
+          // (النظام الجديد) لا بروتوكول نصي احتياطي: النموذج يستخدم استدعاءات
+          // الأدوات الأصلية (tool_calls) الموثقة لدى MiniMax. تُنظّف الأسطر
+          // المفرغة من نقاط التنسيق فقط.
           if (ctx.toolCalls.length === 0 && !ctx.controller.signal.aborted) {
-            const scanned = scanTextToolCalls(getReplyText(ctx.reply), { fenceTools: ctx.tools.length > 0 })
-            if (scanned.calls.length > 0) {
-              if (ctx.tools.length > 0) {
-                const usable: AgentToolCall[] = []
-                const droppedNotes: string[] = []
-                let echoTarget = ''
-                for (const call of scanned.calls) {
-                  const canonical = resolveToolName(call.name)
-                  if (ctx.AGENT_TOOL_NAMES.has(canonical) || isDynamicToolName(canonical)) {
-                    usable.push({ ...call, name: canonical })
-                    continue
-                  }
-                  let isEcho = false
-                  try {
-                    const params = JSON.parse(call.arguments || '{}') as Record<string, unknown>
-                    const hinted = typeof params.tool === 'string' ? resolveToolName(params.tool) : ''
-                    if (params.error && hinted && (ctx.AGENT_TOOL_NAMES.has(hinted) || isDynamicToolName(hinted))) {
-                      echoTarget = hinted
-                      isEcho = true
-                    }
-                  } catch {
-                    /* وليست JSON — تُهمل كغيرها */
-                  }
-                  droppedNotes.push(isEcho ? `${call.name}→${echoTarget}` : call.name)
-                }
-                if (usable.length > 0) {
-                  ctx.toolCalls = usable
-                  bumpEngineCounter('text_tool_calls_parsed', usable.length)
-                }
-                if (droppedNotes.length > 0) {
-                  bumpEngineCounter('unknown_tool', droppedNotes.length)
-                  if (ctx.toolCalls.length === 0) {
-                    pushTrail(ctx, {
-                      role: 'user',
-                      content:
-                        'Progress note: your last reply contained tool-call markup that could not be executed' +
-                        (echoTarget
-                          ? ` — the intended ${echoTarget} call was rejected because its JSON arguments failed to parse`
-                          : '') +
-                        '. Re-emit that SAME tool call now with valid JSON: every double quote inside a string value must be escaped as \\\\. Tools you can call include: ' +
-                        ctx.tools
-                          .map((spec) => spec.function.name)
-                          .slice(0, 24)
-                          .join(', ') +
-                        '.',
-                    })
-                  }
-                }
-              }
-              ctx.reply = {
-                ...ctx.reply,
-                blocks: ctx.reply.blocks
-                  .map((block) =>
-                    block.type === 'text'
-                      ? { ...block, text: scanTextToolCalls(block.text, { fenceTools: ctx.tools.length > 0 }).cleaned }
-                      : block
-                  )
-                  .map((block) =>
-                    block.type === 'text'
-                      ? {
-                          ...block,
-                          text: block.text
-                            .split('\n')
-                            .filter((line) => !/^[*•\u2022]{1,5}$/.test(line.trim()))
-                            .join('\n'),
-                        }
-                      : block
-                  )
-                  .filter((block) => block.type !== 'text' || block.text.trim()),
-              }
-              flush(ctx)
+            ctx.reply = {
+              ...ctx.reply,
+              blocks: ctx.reply.blocks
+                .map((block) =>
+                  block.type === 'text'
+                    ? {
+                        ...block,
+                        text: block.text
+                          .split('\n')
+                          .filter((line) => !/^[*\u2022]{1,5}$/.test(line.trim()))
+                          .join('\n'),
+                      }
+                    : block
+                )
+                .filter((block) => block.type !== 'text' || block.text.trim()),
             }
+            flush(ctx)
           }
-          if (ctx.toolCalls.length > 0) {
-            ctx.toolCalls = ctx.toolCalls.map((call) => ({ ...call, name: resolveToolName(call.name) }))
-          }
+
           if (ctx.toolCalls.length > 0 && ctx.agentSteps >= ctx.AGENT_MAX_STEPS && !ctx.controller.signal.aborted) {
             if (ctx.finalizationRounds >= 1) {
               pushTrail(ctx, 

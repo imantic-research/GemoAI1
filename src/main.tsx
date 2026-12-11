@@ -9,8 +9,7 @@ import { bindAuth } from './services/auth/store.js'
 import { initRouter } from './services/nav.js'
 import { applySettingsSection } from './components/settings/settingsDialogState.js'
 import { getToolEngineDiagnostics, setRegistryCountsProvider } from './services/tools/toolDiagnostics.js'
-import { listAllToolDefinitions, isDynamicTool } from './services/tools/toolRegistry.js'
-import { mcpDiagnostics } from './services/tools/mcpManager.js'
+import { listTools } from './services/tools/core/registry.js'
 import './app/theme.css'
 import './app/fonts.css'
 import './app/global.css'
@@ -46,12 +45,12 @@ void Promise.all([
 
 if (typeof window !== 'undefined') {
   setRegistryCountsProvider(() => ({
-    builtin: listAllToolDefinitions().filter((definition) => !isDynamicTool(definition.name)).length,
-    dynamic: listAllToolDefinitions().filter((definition) => isDynamicTool(definition.name)).length,
+    builtin: listTools().length,
+    dynamic: 0,
   }))
   ;(window as Window & { __gemoToolDiagnostics?: () => unknown }).__gemoToolDiagnostics = () => ({
     ...getToolEngineDiagnostics(),
-    mcp: mcpDiagnostics(),
+    tools: listTools().map((tool) => ({ name: tool.name, category: tool.category, risk: tool.risk })),
   })
 }
 

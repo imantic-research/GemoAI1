@@ -7,8 +7,8 @@ import { ensureFreshToken } from '../../../auth/store.js'
 import type { Provider as ProviderRecord } from '../../../providers/types.js'
 import { getSupportedEfforts, type EffortLevel } from '../../../providers/capabilities.js'
 import { deriveSnapshotFromMessage, resolveSnapshotProvider, resolveRequestEffort } from '../../requestSnapshot.js'
-import { TOOL_SPECS, type ToolAvailability } from '../../../tools/tools.js'
-import { resolveToolName } from '../../../tools/toolAliases.js'
+import { toolNames as registryToolNames } from '../../../tools/core/registry.js'
+import type { ServiceSource, ToolAvailability } from '../../../tools/core/types.js'
 import { StreamingTracker } from '../../../tools/streamingMetrics.js'
 import type { AgentStageId, AgentStagePart } from '../../../tools/types.js'
 import { useEngineSettings } from '../../../tools/engineSettings.js'
@@ -16,11 +16,8 @@ import { annotateStalledStages, deriveStepBudget, evaluateWatchdogTick, WATCHDOG
 import { addMemoryDetailed, toMemoryPrompt, type MemoryCategory } from '../../../memory/store.js'
 import { saveCheckpointDebounced, type TaskCheckpoint } from '../../../tools/checkpoints.js'
 import { estimateTokens, sanitizeTrailForResume, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
-import { classifyChatIntent } from '../../intentClassifier.js'
-import { getPluginToolSpecs } from '../../../tools/pluginTools.js'
-import { isDynamicToolName } from '../../../tools/mcpManager.js'
+import { classifyChatIntent, classifyArtifactIntent } from '../../intentClassifier.js'
 import { shouldEmitAgentStage } from '../../stageGate.js'
-import { dedupeToolSpecs, classifyArtifactIntent } from '../../../tools/toolContract.js'
 import type { AssistantMessage } from '../../types.js'
 import { get, getSession, set, noteStreamPulse, streamFlushes, titleRequests, updateReply } from '../core.js'
 import type { Request } from '../engine.js'
@@ -112,21 +109,17 @@ const createState = (
 
   const toolsEnabled = request.tools === true || chatSilentTools
 
-    const AGENT_TOOL_NAMES = new Set<string>([
-      ...Object.keys(TOOL_SPECS),
-      ...getPluginToolSpecs().map((spec) => spec.function.name),
-    ])
+    const AGENT_TOOL_NAMES: ReadonlySet<string> = registryToolNames()
 
-    const isKnownTool = (name: string): boolean => {
-      const canonical = resolveToolName(name)
-      return AGENT_TOOL_NAMES.has(canonical) || isDynamicToolName(canonical)
-    }
+    const isKnownTool = (name: string): boolean => AGENT_TOOL_NAMES.has(name)
 
     const AGENT_LOOP_DEADLINE_MS = engineSettings.loopDeadlineMinutes * 60_000
 
     const loopStartedAt = Date.now()
 
     const repeatedCallCounts = new Map<string, number>()
+
+    const toolCallCounts = new Map<string, number>()
 
   const ctx = {
     sessionId,
@@ -160,11 +153,12 @@ const createState = (
     AGENT_LOOP_DEADLINE_MS,
     loopStartedAt,
     repeatedCallCounts,
+    toolCallCounts,
     searchContext: undefined as string | undefined,
     providerContext: requestContext,
     model: requestModel,
-    toolAvailability: { imageReady: false, remoteReady: false } as ToolAvailability,
-    tools: [] as ReturnType<typeof dedupeToolSpecs>['specs'],
+    toolAvailability: { imageReady: false, connectedSources: new Set<ServiceSource>() } as ToolAvailability,
+    tools: [] as import('../../../api/openai.js').OpenAIToolSpec[],
     toolCalls: [] as AgentToolCall[],
     blockedRepeatCalls: new Set<string>(),
     agentEffort: undefined as EffortLevel | undefined,
@@ -328,10 +322,8 @@ export const resetTrail = (ctx: TurnState, messages: OpenAIChatMessage[]) => {
   ctx.trailTokens.value = estimateTokens(ctx.agentTrail)
 }
 
-  export const isKnownTool = (ctx: TurnState, name: string): boolean => {
-    const canonical = resolveToolName(name)
-    return ctx.AGENT_TOOL_NAMES.has(canonical) || isDynamicToolName(canonical)
-  }
+  export const isKnownTool = (ctx: TurnState, name: string): boolean =>
+    ctx.AGENT_TOOL_NAMES.has(name)
 
 export const saveLoopCheckpoint = (
   ctx: TurnState,

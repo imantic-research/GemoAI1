@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.0.0 — Gemo Tools v1.0: rebuild inspired by the documented MiniMax AI tool architecture
+
+**Tools system rebuilt from scratch** (same MiniMax chat provider and API client — no second connection):
+
+- **One central registry** (`tools/core/registry.ts`): the single source of truth for definitions, JSON Schemas, executors, availability, supported sources and result contracts. Everything declared to the model is generated from it — a tool without a real executor or availability is never declared.
+- **Unified tool set** — Web: `web_search`, `web_open`, `web_download`, `http_request`. Images: `image_generate`, `image_edit`, `image_analyze`, `image_upscale`, `image_variation`, `image_export`. Memory: `memory_save`, `memory_search`. Skills/context kept: `skill_save`, `skill_list`, `compact_context` (real app features).
+- **Unified connected-service verbs with a `source` parameter**: `search`, `read`, `list`, `create`, `update`, `delete`, `upload`, `send_message` — with real adapters for Gmail, Google Drive, GitHub, Notion, OneDrive and Slack; the `source` enum is generated per request from the actually-connected accounts.
+- **Unified execution cycle** (`tools/core/executor.ts`): parse → schema-validate → resolve → availability → per-tool usage caps → user confirmation only for sensitive external actions → timeout fence with real cancellation → unified result paired to its `tool_call_id`.
+- **Parallel tool execution**: independent readonly calls run concurrently (max 4 lanes) — the MiniMax documented multi-invoke pattern; sensitive external actions stay ordered.
+- **One image pipeline** (`tools/core/imagePipeline.ts`): generation runs directly on request through a single path (tool, direct composer request, and regeneration all share it).
+- **Security simplified**: the general agent approval system (readonly/standard/full modes + per-tool ask policies) is removed; kept: schema validation, connection gating, SSRF guard, secret scrubbing, timeouts, usage caps and real cancellation.
+- **Removed**: MCP integration, per-provider plugin tools, progressive tool discovery + meta tools, the text tool-call fallback protocol, the old registries/routers/validators, duplicate image paths and unused scripts/tests.
+- Prompt modules rebuilt to match the actually-registered tools (multi-call guidance, source selection, no-success-before-result rule).
+- Tests: v2 registry/validation/security/executor/parallel/pairing/cancellation/service adapters (unit + integration + e2e), 151 passing; typecheck, lint and production build clean.
+
+Full architecture note: `docs/TOOLS_REBUILD.md`.
+
+---
+
 ## 0.9.0 — Modular prompt system, context planning, response shape
 
 _2026-12-11_

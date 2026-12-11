@@ -1,22 +1,20 @@
 import { createId } from '../../../../utils/id.js'
 import { buildSearchContext, extractSearchQuery, searchWeb } from '../../../search/webSearch.js'
-import { getToolPolicy } from '../../../integrations/store.js'
-import { resolvePermission } from '../../../tools/permissions.js'
+import { isToolEnabled } from '../../../integrations/store.js'
 import { runDeepResearch } from '../../../tools/research.js'
 import { openSearchPanel, updateSearchPanelSources } from '../../../../components/search/searchPanelState.js'
 import type { Source as PanelSource } from '../../../chat/view.js'
 import { setAgentPhase } from '../../../tools/runtime.js'
 import type { ResearchStepPart } from '../../../tools/types.js'
-import { requestToolApproval } from '../../../notifications/store.js'
-import { settleReply } from '../../reply.js'
 import { flush, type TurnState } from './context.js'
 
 export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'continue'> => {
     if (!ctx.request.prefix) {
       const researchOn = ctx.initial.search === true
       const wantSearch = researchOn
-      const deepPolicy = getToolPolicy('deep_research')
-      const webSearchEnabled = getToolPolicy('web_search').enabled
+      // (النظام الجديد) القراءة/البحث تُنفّذ مباشرة — لا مركز موافقات للأبحاث
+      const deepResearchEnabled = isToolEnabled('deep_research')
+      const webSearchEnabled = isToolEnabled('web_search')
       if (wantSearch && !webSearchEnabled && !ctx.controller.signal.aborted) {
         ctx.searchNotice = [
           'SYSTEM NOTICE (deep research): the user explicitly requested Deep Research this turn, but the web_search tool is disabled in Settings → Tools, so no live web research can run at all.',
@@ -27,7 +25,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
       } else if (
         wantSearch &&
         webSearchEnabled &&
-        !(deepPolicy.enabled && deepPolicy.permission !== 'deny') &&
+        !deepResearchEnabled &&
         !ctx.controller.signal.aborted
       ) {
         ctx.searchNotice = [
@@ -36,30 +34,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
         ].join('\n')
       }
       if (wantSearch && webSearchEnabled && !ctx.controller.signal.aborted) {
-        if (deepPolicy.enabled && deepPolicy.permission !== 'deny') {
-          const searchNeedsApproval =
-            resolvePermission('web_search', getToolPolicy('web_search')).action === 'approve' ||
-            resolvePermission('read_link', getToolPolicy('read_link')).action === 'approve'
-          if (deepPolicy.permission === 'ask' || searchNeedsApproval) {
-            setAgentPhase(ctx.sessionId, 'waiting')
-            const approved = await requestToolApproval(
-              { key: 'notificationApprovalTitle' },
-              { key: 'researchApprovalBody' },
-              60_000,
-              ctx.controller.signal
-            )
-            if (ctx.controller.signal.aborted) {
-              return 'stop' as const
-            }
-            if (!approved) {
-              ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
-                kind: 'protocol',
-                message: '',
-                localMessage: { key: 'toolApprovalDenied' },
-              })
-              return 'stop' as const
-            }
-          }
+        if (deepResearchEnabled) {
           setAgentPhase(ctx.sessionId, 'planning')
           const researchId = `research_${createId()}`
           ctx.reply = {

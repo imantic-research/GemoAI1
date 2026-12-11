@@ -2,12 +2,18 @@ import { create } from 'zustand'
 import type { AssistantMessage, ImagePart, ReplyBlock } from '../types.js'
 import { getSession, persist, updateReply } from './core.js'
 import { getImageGenTarget, getActiveProvider, getActiveModelId, getProviderContext } from '../../providers/store.js'
-import { generateImage, classifyImageError } from '../../api/imageGen.js'
-import { ApiError } from '../../api/client.js'
-import { rememberGeneratedImage } from '../../tools/imageOps.js'
-import { enhanceImagePrompt } from '../../tools/imagePrompt.js'
-import { canGenerateImage, recordImageGenerated } from '../imageQuota.js'
+import { generateChatImage } from '../../tools/core/imagePipeline.js'
+import { canGenerateImage } from '../imageQuota.js'
 import { showToast } from '../../../components/base/toastState.js'
+
+const enhanceImagePromptViaPipeline = async (prompt: string): Promise<string | null> => {
+  const { enhanceImagePrompt } = await import('../../tools/imagePrompt.js')
+  return enhanceImagePrompt(
+    getProviderContext(getActiveProvider()),
+    getActiveModelId(),
+    prompt
+  )
+}
 
 type ImageRegenState = {
   running: Record<string, boolean>
@@ -72,11 +78,7 @@ export const regenerateImage = async (
   let prompt = composedPrompt
   markRunning(compositeKey, true)
   try {
-    const enhanced = await enhanceImagePrompt(
-      getProviderContext(getActiveProvider()),
-      getActiveModelId(),
-      composedPrompt
-    )
+    const enhanced = await enhanceImagePromptViaPipeline(composedPrompt)
     prompt = enhanced ?? composedPrompt
     const queued: ReplyBlock = { type: 'image', image: { url: '', prompt } }
     const latest = readMessage(sessionId, messageId)
@@ -100,8 +102,39 @@ export const regenerateImage = async (
     )
     updateReply(sessionId, { ...generating, blocks: blocksGenerating })
     persist(sessionId)
-    const result = await generateImage(target.context, target.modelId, prompt)
-    rememberGeneratedImage(result.src, prompt)
+    // المسار الموحّد لتوليد الصور — بلا تحسين مطالبة مكرر (المطالبة جاهزة أعلاه)
+    const outcome = await generateChatImage(
+      { context: target.context, modelId: target.modelId },
+      { prompt, signal: undefined },
+      { enhance: false, recordQuota: true }
+    )
+    if (!outcome.ok) {
+      const failed = readMessage(sessionId, messageId)
+      if (failed) {
+        const blocksFailed = failed.blocks.map((item, index) =>
+          index === blockIndex
+            ? ({
+                type: 'image',
+                image: { url: '', prompt },
+                failed: true,
+              } satisfies ImagePart)
+            : item
+        )
+        updateReply(sessionId, {
+          ...failed,
+          status: 'error',
+          error: {
+            kind: outcome.error.kind,
+            message: outcome.error.message,
+            status: outcome.error.status,
+            localMessage: outcome.error.localMessage,
+          },
+          blocks: blocksFailed,
+        })
+        persist(sessionId)
+      }
+      return
+    }
     const done = readMessage(sessionId, messageId)
     if (!done) {
       return
@@ -110,46 +143,14 @@ export const regenerateImage = async (
       index === blockIndex
         ? ({
             type: 'image',
-            image: { url: result.src, prompt },
+            image: { url: outcome.src, prompt },
             startedAt,
             endedAt: Date.now(),
           } satisfies ImagePart)
         : item
     )
     updateReply(sessionId, { ...done, status: 'done', error: undefined, blocks: blocksDone })
-    persist(sessionId)
-    recordImageGenerated(result.quota)
-  } catch (error) {
-    const apiError =
-      error instanceof ApiError
-        ? error
-        : new ApiError('network', error instanceof Error ? error.message : String(error))
-    const failure = classifyImageError(apiError)
-    const failed = readMessage(sessionId, messageId)
-    if (failed) {
-      const blocksFailed = failed.blocks.map((item, index) =>
-        index === blockIndex
-          ? ({
-              type: 'image',
-              image: { url: '', prompt },
-              failed: true,
-            } satisfies ImagePart)
-          : item
-      )
-      updateReply(sessionId, {
-        ...failed,
-        status: 'error',
-        error: {
-          kind: apiError.kind,
-          message: failure.message,
-          status: apiError.status,
-          localMessage: apiError.localMessage,
-        },
-        blocks: blocksFailed,
-      })
-      persist(sessionId)
-    }
-  } finally {
+    persist(sessionId)  } finally {
     markRunning(compositeKey, false)
   }
 }
