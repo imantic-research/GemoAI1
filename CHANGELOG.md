@@ -1,5 +1,51 @@
 # Changelog
 
+## 1.0.1 — CI root fix + Coarena integration + live tool-cycle validation
+
+_2026-12-11_
+
+**Why v1.0.0 failed CI (root cause).** The bare `core` pattern in `.gitignore`
+(there for Linux core dumps) matched *any* directory named `core` at any depth —
+so the entire `src/services/tools/core/` module of v1.0.0 (registry, executor,
+imagePipeline, result, security, prompt, stepFactory, types, validation —
+1077 lines) was **never committed**. CI checked out a tree without them and
+`tsc` failed with TS2307 (cannot find module `tools/core/registry.js`, …) plus
+cascading TS7006 implicit-any errors. Fix: root-anchor the pattern to `/core`.
+All five CI gates now pass on a fresh clone (typecheck, lint, 154 unit +
+security tests, 3 e2e pipeline tests, production build).
+
+**Live tool-cycle validation on a real OpenAI-compatible provider.** New
+`scripts/coarena-smoke.mjs` (`npm run test:live`, key via `COARENA_API_KEY` env
+only — never committed) drives Gemo's exact wire format against Coarena's
+`deepseek-v4-1-flash-1017`. Six gates, all green, total spend **$0.0015**:
+
+- T1 plain chat (no phantom tool calls);
+- T2 well-formed `tool_calls` (unique id, correct name, valid JSON arguments,
+  `finish_reason: tool_calls`);
+- T3 the full multi-round loop — tool results returned as `role:'tool'` paired
+  by `tool_call_id`, model's final answer cites the searched fact;
+- T4 two parallel tool calls in one response (unique ids, per-call queries);
+- T5 streaming — SSE deltas reassembled into the same tool_calls;
+- T6 two tool results in one follow-up, both consumed by `tool_call_id`.
+
+Two wire-format facts learned and encoded in the test (and verified already
+handled by Gemo's own client): every `tool_call` must be paired with a tool
+result message (one unpaired call → HTTP 400), and `reasoning_content` deltas
+(deepseek) are already rendered by Gemo's stream parser as thinking.
+
+**New integration — Coarena aggregator** in the provider catalog
+(`src/services/providers/catalog.ts`): 13 curated models (DeepSeek V4.1 Flash,
+GPT-6.2, Gemini 4, Grok 4.7, Kimi K3.1, Mistral Large 3, MiMo, Nova…), base
+URL and key page verified live against `GET /models` — every listed model
+advertises `tools` + `parallel_tool_calls`.
+
+**New quality gate** — `tests/catalog.test.mjs` (3 tests, in `test:unit`):
+provider-catalog contract (unique ids, absolute base URLs per category,
+complete entry shape) plus a Coarena liveness contract, so catalog regressions
+fail fast. Unit count: 151 → **154**.
+
+---
+
 ## v1.0.0 — Gemo Tools v1.0: rebuild inspired by the documented MiniMax AI tool architecture
 
 **Tools system rebuilt from scratch** (same MiniMax chat provider and API client — no second connection):

@@ -401,6 +401,32 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     ],
   },
   {
+    id: 'coarena',
+    name: 'Coarena',
+    baseUrl: 'https://coarena.ai/api/v1',
+    category: 'aggregator',
+    region: 'Global',
+    siteUrl: 'https://coarena.ai',
+    keyUrl: 'https://coarena.ai/account/api/keys',
+    // Verified against GET /models: every model exposes tools + parallel_tool_calls;
+    // deepseek-v4-1-flash-1017 also returns reasoning_content (Gemo renders it as thinking).
+    models: [
+      m('deepseek-v4-1-flash-1017', 'DeepSeek V4.1 Flash 1017'),
+      m('gpt-6-2-astra', 'GPT-6.2 Astra'),
+      m('gpt-6-2-sol', 'GPT-6.2 Sol'),
+      m('gemini-4-argon', 'Gemini 4 Argon'),
+      m('gemini-4-carbon', 'Gemini 4 Carbon'),
+      m('gemini-3-8-flash', 'Gemini 3.8 Flash'),
+      m('grok-4-7', 'Grok 4.7'),
+      m('kimi-k3-1-pro', 'Kimi K3.1 Pro'),
+      m('kimi-k3', 'Kimi K3'),
+      m('mistral-large-3', 'Mistral Large 3'),
+      m('mimo-v2-6-pro', 'MiMo V2.6 Pro'),
+      m('nova-pro', 'Nova Pro'),
+      m('ergo-1-0', 'Ergo 1.0'),
+    ],
+  },
+  {
     id: 'together',
     name: 'Together AI',
     baseUrl: 'https://api.together.xyz/v1',
