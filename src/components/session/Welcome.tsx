@@ -63,12 +63,6 @@ const greetingForTime = (): TranslationKey => {
   return 'greetingEvening'
 }
 
-/** v0.8.0 — الليل = 18:00 حتى 06:00: التميمة تلبس قبعة الساحر. */
-const isNightHour = (): boolean => {
-  const hour = new Date().getHours()
-  return hour >= 18 || hour < 6
-}
-
 export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
@@ -99,10 +93,10 @@ export const Welcome = () => {
         </div>
       ) : null}
       <div className={clsx(styles.welcome, 'motion-page')}>
-        {/* v0.8.0 — تميمة Gemo: رسم خطي واحد، نهاراً بلا قبعة وليلاً بقبعة
-            الساحر. بلا أي تأثير (لا طفو، لا وميض، لا تبديل عند الضغط). */}
+        {/* v0.8.2 — «خلي هذه فقط»: تميمة واحدة بقبعة الساحر دائماً، بلا
+            نسخة نهار/ليل، وبلا أي تأثير. */}
         <div className={clsx(styles.mascot, styles.enterMascot)}>
-          <GemoMascot night={isNightHour()} />
+          <GemoMascot />
         </div>
         {/* v0.8.1 — «هذي في الإطار الأحمر»: العلامة الصغيرة تحت التحية أُزيلت
             (كانت تبدو بقعة غريبة تحت الاسم) — الاسم وحده، نظيف. */}

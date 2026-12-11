@@ -36,15 +36,16 @@ test('v0.8.0: الخلفية المنقطة تعمل فقط في Beta mood UI و
   assert.ok(welcomeCss.includes('z-index: 1'), 'content sits above the dotted layer')
 })
 
-test('v0.8.0: تميمة Gemo نهار/ليل بلا أي تأثير', () => {
+test('v0.8.0: تميمة Gemo بلا أي تأثير', () => {
   assert.ok(exists('src/components/session/GemoMascot.tsx'), 'GemoMascot component required')
   const mascot = read('src/components/session/GemoMascot.tsx')
-  assert.ok(mascot.includes('night') && mascot.includes("data-variant"), 'two variants: day and night')
+  // v0.8.2 — «خلي هذه فقط»: نسخة واحدة بقبعة الساحر، بلا بديل نهار/ليل.
+  assert.ok(!mascot.includes('night'), 'single variant only')
   assert.ok(mascot.includes('viewBox="0 0 120 120"'), 'line-art SVG, no raster asset')
-  assert.ok(mascot.includes('--dsw-alias-brand-primary'), 'hat color follows the theme')
+  assert.ok(mascot.includes('styles.hat'), 'the wizard hat is always drawn')
 
   const welcome = read('src/components/session/Welcome.tsx')
-  assert.ok(welcome.includes('isNightHour') && welcome.includes('hour >= 18 || hour < 6'), 'night = 18:00–06:00')
+  assert.ok(!welcome.includes('isNightHour'), 'no hour-based variant switch')
   assert.ok(!welcome.includes('gemo-mascot-animated'), 'animated webp mascot removed')
   assert.ok(!welcome.includes('greetingSparkle'), 'sparkle removed')
 

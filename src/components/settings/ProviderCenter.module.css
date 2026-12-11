@@ -1,31 +1,27 @@
 /* Provider Center（极简版）：头部 + 一行一卡的服务商列表 + 默认模型行 + 添加/编辑弹窗 */
 
+/* v0.8.2 — رأس هادئ ودقيق: بلا تدرّج ولا ظل، وأيقونة بمسحة علامة فقط */
 .header {
-  /* الجولة 8 — رأس بطاقة بقاعدة متدرجة خفيفة وهوية بصرية */
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 12px 14px;
   margin-top: 4px;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 14px;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent), transparent 55%),
-    var(--dsw-alias-bg-elevated);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-elevated);
 }
 
-/* الجولة 9 — شارة رأس: أيقونة الخدمات في صندوق متدرج هوية (بلغة rowIcon الموحدة) */
 .headerIcon {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--dsw-alias-brand-primary), color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, #8b5cf6));
-  color: #fff;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
 }
 
 /* الجولة 9 — قرص هوية المزود: أول حرف الاسم بلون ثابت مشتق من الاسم */
@@ -34,13 +30,13 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 16%, transparent);
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 14%, transparent);
   color: var(--avatar-c, var(--dsw-alias-brand-text));
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 650;
   line-height: 1;
   user-select: none;
 }
@@ -48,7 +44,6 @@
 .avatarActive {
   background: var(--avatar-c, var(--dsw-alias-brand-primary));
   color: #fff;
-  box-shadow: 0 1px 6px color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 40%, transparent);
 }
 
 .titleWrap {
@@ -62,17 +57,20 @@
 .title {
   flex: none;
   min-width: 0;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13.5px;
+  line-height: 19px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.005em;
   color: var(--dsw-alias-label-primary);
 }
 
 .subtitle {
+  overflow: hidden;
   font-size: 12px;
   line-height: 17px;
   color: var(--dsw-alias-label-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 服务商列表：细边框行卡；超过 4 个时整体可滚动 */
@@ -95,38 +93,34 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 13px;
+  border-radius: 12px;
   background: var(--dsw-alias-bg-elevated);
-  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out), transform 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out), background-color 0.15s var(--ds-ease-in-out, ease-in-out);
 }
 
-/* شريط علامة على الحافة للنشط — تدرّج هوية أنيق */
+/* شريط علامة رفيع على الحافة للنشط — بلا تدرّج */
 .item::before {
   content: '';
   position: absolute;
   inset-inline-start: 0;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--dsw-alias-brand-primary), color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent));
+  background: var(--dsw-alias-brand-primary);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
 
 .item:hover {
   border-color: var(--dsw-alias-button-ghost-active-border);
-  transform: translateY(-1px);
-  box-shadow: 0 3px 10px rgba(15, 17, 26, 0.06);
 }
 
 .itemActive {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent), transparent 60%),
-    var(--dsw-alias-bg-elevated);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-elevated));
 }
 
 .itemActive::before {
@@ -197,12 +191,14 @@
 
 .pill {
   flex-shrink: 0;
-  padding: 0 6px;
+  padding: 0 7px;
   border-radius: 6px;
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 18px;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 17px;
   white-space: nowrap;
 }
 
@@ -543,9 +539,9 @@
 
 .input {
   box-sizing: border-box;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 20px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-specific-login-input);
   color: var(--dsw-alias-label-primary);
@@ -829,11 +825,9 @@
 .securityNote {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 1px dashed var(--dsw-alias-border-l2);
-  border-radius: 12px;
-  font-size: 12px;
+  gap: 6px;
+  padding: 0 2px;
+  font-size: 11.5px;
   line-height: 17px;
   color: var(--dsw-alias-label-tertiary);
 }

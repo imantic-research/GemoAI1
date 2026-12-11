@@ -18,7 +18,9 @@ export type DuotoneSpec = {
   f?: string[]
 }
 
-const SW = 1.8
+/* v0.8.2 — وزن واحد أوضح: 2.0 على شبكة 24 يطابق وزن أيقونات المود المستقر
+ * ويجعل الرسم الحر يبدو مقصوداً لا مرسوماً على عجل. */
+const SW = 2
 
 export const DUOTONE_REGISTRY: Record<string, DuotoneSpec> = {
   check: {
@@ -759,14 +761,19 @@ export type DuotoneIconProps = SVGProps<SVGSVGElement> & {
 
 /** أيقونة Duotone من السجل — size افتراضي 16 (نفس عقد الأيقونات المدمجة).
  *
- * v0.7.2 — تعويض بصري (أمر المستخدم: «ليش تحسّها صغيرة تبع مود beta»):
- * رسم Freehand اليدوي أنحف وأكثر انحساراً داخل مربع 24 من هندسة lucide
- * الصارمة، فبالحجم الاسمي نفسه يبدو أصغر وأخف. يُعرض بحجم أكبر 15%
- * ليعيد الوزن البصري المتكافئ مع أيقونات المود المستقر — مركزياً هنا
- * فتشمل المكافأة كل مواضع الاستخدام بلا استثناء. */
-const OPTICAL_SCALE = 1.15
-
-export const DuotoneIcon = ({ size = 16, name, strokeWidth, ...rest }: DuotoneIconProps) => {
+ * v0.8.2 — «رجع الأيقونات مثل هذه بدقة»: نظام واحد دقيق في كل صفحة وزر
+ * ونافذة:
+ * • لا تكبير بصري (كان ×1.15 يزيح الأيقونة داخل مربعها فتبدو غير مركّزة).
+ * • وزن خط واحد ثابت (SW) لكل الأيقونات — كان strokeWidth يصل من كل نداء
+ *   بقيمة مختلفة (1.5 / 1.8 / 2) فتتباين الأوزان ويبدو بعضها مرسوماً
+ *   على عجل أو مكسوراً.
+ * • الحجم المطلوب يُرسم كما هو، فيتطابق مقاس الأيقونة مع صندوقها. */
+export const DuotoneIcon = ({
+  size = 16,
+  name,
+  strokeWidth: _ignoredWeight,
+  ...rest
+}: DuotoneIconProps) => {
   // v0.7.9 — اسم ناقص كان يُرجع null فتبقى فجوة صامتة في الواجهة. الآن
   // يُسقط إلى دائرة عامة، ويضمن scripts/audit-duotone-icons.mjs عدم وجود
   // اسم ناقص أصلاً (كل أغلفة lucide مرتبطة بسجل موجود).
@@ -774,8 +781,9 @@ export const DuotoneIcon = ({ size = 16, name, strokeWidth, ...rest }: DuotoneIc
   if (!spec) {
     return null
   }
+  void _ignoredWeight
   const nominal = typeof size === 'number' ? size : parseFloat(String(size)) || 16
-  const px = Math.round(nominal * OPTICAL_SCALE * 10) / 10
+  const px = nominal
   return (
     <svg
       width={px}
@@ -795,7 +803,7 @@ export const DuotoneIcon = ({ size = 16, name, strokeWidth, ...rest }: DuotoneIc
           key={`s${index}`}
           d={d}
           stroke="currentColor"
-          strokeWidth={strokeWidth ?? SW}
+          strokeWidth={SW}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

@@ -265,7 +265,6 @@ const ProviderRow = ({
           {provider.name.trim().charAt(0).toUpperCase() || 'G'}
         </span>
         <span className={styles.name}>{provider.name}</span>
-        {provider.builtIn ? <span className={styles.pill}>{t('providerBuiltIn')}</span> : null}
         {active ? (
           <span className={clsx(styles.pill, styles.pillActive)}>{t('providerActiveTag')}</span>
         ) : null}

@@ -146,12 +146,12 @@ test('v0.7.4: TextShimmer/TextGenerateEffect من الجذور ومتكاملة 
   assert.ok(userCss.includes('sentToolChip') && userCss.includes('brand-primary'), 'light blue/gray tool chips in chat')
 })
 
-test('v0.7.2: أيقونات Beta mood أكبر + مقايس DeepSeek 2026 في الإرسال', () => {
-  // 1) التعويض البصري لأيقونات Duotone (أمر «ليش تحسّها صغيرة تبع مود beta»):
-  //    رسم Freehand يُعرض بحجم أكبر 15% ليطابق الوزن البصري للمود المستقر.
+test('v0.7.2: أيقونات Beta mood + مقايس DeepSeek 2026 في الإرسال', () => {
+  // 1) v0.8.2 — «رجع الأيقونات بدقة»: لا تكبير بصري بعد الآن؛ الحجم المطلوب
+  //    يُرسم كما هو ووزن الخط موحّد، فلا تزيح الأيقونة داخل مربعها.
   const duotone = read('src/components/base/duotoneIcons.tsx')
-  assert.ok(duotone.includes('OPTICAL_SCALE = 1.15'), 'optical scale x1.15 required')
-  assert.ok(duotone.includes('width={px}') && duotone.includes('height={px}'), 'scaled px must drive the svg box')
+  assert.ok(!duotone.includes('OPTICAL_SCALE'), 'no optical inflation')
+  assert.ok(duotone.includes('width={px}') && duotone.includes('height={px}'), 'requested px must drive the svg box')
 
   // 2) مقايس DeepSeek 2026 (أمر «استعمل نفس مقايس لي يستعملها DeepSeek 2026»):
   //    زر إرسال 32px بدل 34، + زر 28px بدل 32، زوايا صندوق 16px، ومعالجة
