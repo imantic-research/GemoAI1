@@ -6,6 +6,7 @@
  *   1) package.json            (version)
  *   2) package-lock.json       (version + packages[""].version)
  *   3) CHANGELOG.md            (قسم جديد أعلى الملف، إن لم يكن موجوداً)
+ *   3b) README.md + DesignHarness.tsx (سطر الإصدار الظاهر — لا إصدار قديم عالق)
  *   4) وسم git                 (v<version>، بلا دفع)
  *
  * الاستخدام:
@@ -61,6 +62,20 @@ if (!changelog.includes(heading)) {
 } else {
   console.log(`CHANGELOG.md: "${heading}" already present`)
 }
+
+// 3b) الإصدار الظاهر للبشر — README ولوحة التصميم، تحديث واحد لا يترك رقماً قديماً
+const replaceInFile = (rel, pattern, replacement) => {
+  const path = resolve(root, rel)
+  const text = readFileSync(path, 'utf8')
+  if (!pattern.test(text)) {
+    console.log(`${rel}: version line not found (skipped)`)
+    return
+  }
+  writeFileSync(path, text.replace(pattern, replacement))
+  console.log(`${rel}: version line updated`)
+}
+replaceInFile('README.md', /\*\*Current version: \d+\.\d+\.\d+\*\*/g, `**Current version: ${version}**`)
+replaceInFile('src/app/DesignHarness.tsx', /Design Harness — v\d+\.\d+\.\d+/g, `Design Harness — v${version}`)
 
 // 4) وسم git — لا دفع، ولا فشل إن كان الوسم موجوداً
 if (makeTag) {

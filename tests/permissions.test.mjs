@@ -115,6 +115,7 @@ test('بوابة: لا توجيه لكتابة ملفات مساحة العمل 
 })
 
 test('بوابة: دليل Work يمنع القراءة قبل إنشاء ملف جديد', () => {
-  const engineSrc = read('src/services/chat/store/engine.ts')
-  assert.ok(engineSrc.includes('go straight to write_file with the complete content (never read a path that does not exist yet'))
+  // v0.9.0 — دليل التنفيذ صار وحدة برومبت مستقلة.
+  const modulesSrc = read('src/services/policy/prompt/modules.ts')
+  assert.ok(modulesSrc.includes('go straight to write_file with the complete content (never read a path that does not exist yet'))
 })

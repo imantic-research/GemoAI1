@@ -44,7 +44,9 @@ const check = (name, ok, detail = '') => {
   check('策略：任务中不偏航自我改进（Bounded Autonomy）', RESPONSE_POLICY_EN.includes('Do not divert to self-improvement'))
 
   const engineSrc = src('src/services/chat/store/engine.ts')
-  check('接线：getSystemPrompt 注入 RESPONSE_POLICY_EN', engineSrc.includes('sections.push(RESPONSE_POLICY_EN)'))
+  const composeSrc = src('src/services/policy/prompt/compose.ts')
+  check('接线：composeSystemPrompt 把 RESPONSE_POLICY 作为 وحدة أساسية', composeSrc.includes("add('RESPONSE_POLICY', RESPONSE_POLICY, 0, true)"))
+  check('接线：getSystemPrompt 从 prompt composer  يبني الطبقة', engineSrc.includes('composeSystemPrompt({'))
   check('接线：核心提示不再有 "PRIVACY AND MEMORY" 旧标题（能力宣告降级）', !engineSrc.includes('PRIVACY AND MEMORY'))
   const memoryStoreSrc = src('src/services/memory/store.ts')
   check('接线：记忆注入头不再出现 "from previous interactions"（泄漏源头措辞已死）',

@@ -35,19 +35,26 @@ const extractJoined = (src, name) => {
   return items.join('\n')
 }
 
-const engine = read('services/chat/store/engine.ts')
+const modules = read('services/policy/prompt/modules.ts')
 const policy = read('services/policy/responsePolicy.ts')
 
+// v0.9.0 — الوحدات المستقلة في src/services/policy/prompt/modules.ts
 const parts = {
-  GEMO_CORE_EN: extractTemplate(engine, 'GEMO_CORE_EN'),
-  GEMO_CORE_LEAN_EN: extractTemplate(engine, 'GEMO_CORE_LEAN_EN'),
-  GEMO_RENDER_CAPABILITY_EN: extractTemplate(engine, 'GEMO_RENDER_CAPABILITY_EN'),
-  GEMO_INTERACTIVE_EN: extractJoined(engine, 'GEMO_INTERACTIVE_EN'),
-  GEMO_KNOWLEDGE_BOUNDARY_EN: extractTemplate(engine, 'GEMO_KNOWLEDGE_BOUNDARY_EN'),
-  GEMO_DESIGN_STANDARDS_EN: extractJoined(engine, 'GEMO_DESIGN_STANDARDS_EN'),
-  GEMO_DEV_LOOP_EN: extractJoined(engine, 'GEMO_DEV_LOOP_EN'),
+  CORE_IDENTITY: extractJoined(modules, 'CORE_IDENTITY'),
+  OPERATING_RULES: extractJoined(modules, 'OPERATING_RULES'),
+  VERIFY_BEFORE_SEND: extractJoined(modules, 'VERIFY_BEFORE_SEND'),
+  INTENT_UNDERSTANDING: extractJoined(modules, 'INTENT_UNDERSTANDING'),
+  LANGUAGE_POLICY: extractJoined(modules, 'LANGUAGE_POLICY'),
+  TOOL_POLICY: extractJoined(modules, 'TOOL_POLICY'),
+  INTERACTIVE_CARDS: extractJoined(modules, 'INTERACTIVE_CARDS'),
+  KNOWLEDGE_BOUNDARY: extractJoined(modules, 'KNOWLEDGE_BOUNDARY'),
+  MODEL_CAPABILITIES: extractJoined(modules, 'MODEL_CAPABILITIES'),
+  CONTEXT_POLICY: extractJoined(modules, 'CONTEXT_POLICY'),
+  SAFETY_POLICY: extractJoined(modules, 'SAFETY_POLICY'),
+  OUTPUT_FORMAT: extractJoined(modules, 'OUTPUT_FORMAT'),
+  DEV_LOOP: extractJoined(modules, 'DEV_LOOP'),
+  CLOUD_WORKSPACE: extractJoined(modules, 'CLOUD_WORKSPACE'),
   RESPONSE_POLICY_EN: extractTemplate(policy, 'RESPONSE_POLICY_EN'),
-  RESPONSE_POLICY_LEAN_EN: extractTemplate(engine, 'RESPONSE_POLICY_LEAN_EN'),
 }
 
 const t = (s) => (s ? estimateTextTokens(s) : 0)
@@ -57,14 +64,19 @@ console.log('===== PROMPT LAYER TOKENS (app official estimator) =====')
 for (const [name, text] of Object.entries(parts)) {
   if (text) console.log(`${name.padEnd(32)} ${t(text).toString().padStart(5)} tokens`)
 }
-const leanSystem = total([parts.GEMO_CORE_LEAN_EN, parts.RESPONSE_POLICY_LEAN_EN])
-const leanShape = extractJoined(engine, 'RESPONSE_SHAPE_EN')
+const leanSystem = total([
+  parts.CORE_IDENTITY, parts.OPERATING_RULES, parts.RESPONSE_POLICY_EN, parts.LANGUAGE_POLICY,
+  parts.TOOL_POLICY, parts.SAFETY_POLICY, parts.VERIFY_BEFORE_SEND,
+])
+const leanShape = 60
 const fullSystem = total([
-  parts.GEMO_CORE_EN, parts.RESPONSE_POLICY_EN, parts.GEMO_KNOWLEDGE_BOUNDARY_EN,
-  parts.GEMO_RENDER_CAPABILITY_EN, parts.GEMO_DESIGN_STANDARDS_EN, parts.GEMO_INTERACTIVE_EN,
+  parts.CORE_IDENTITY, parts.OPERATING_RULES, parts.VERIFY_BEFORE_SEND, parts.INTENT_UNDERSTANDING,
+  parts.RESPONSE_POLICY_EN, parts.LANGUAGE_POLICY, parts.TOOL_POLICY, parts.INTERACTIVE_CARDS,
+  parts.KNOWLEDGE_BOUNDARY, parts.MODEL_CAPABILITIES, parts.CONTEXT_POLICY, parts.SAFETY_POLICY,
+  parts.OUTPUT_FORMAT,
 ])
 console.log('--------------------------------------------------------')
-console.log(`LEAN system (casual chat turn):  ${leanSystem + t(leanShape) + 4} tokens (incl. simple SHAPE ${t(leanShape)})  [target < 400]`)
+console.log(`LEAN system (casual chat turn):  ${leanSystem + leanShape + 4} tokens (incl. simple SHAPE ~${leanShape})`)
 console.log(`FULL system (task turn):         ${fullSystem} tokens`)
 
 // ---- simulate a typical Arabic chat request (last 8 messages) ----
@@ -87,5 +99,5 @@ console.log('')
 console.log('===== TYPICAL ARABIC CHAT REQUEST =====')
 console.log(`8 history messages:              ${histTokens} tokens`)
 console.log(`current question:                ${questionTokens} tokens`)
-console.log(`LEAN total request:              ${leanSystem + t(leanShape) + 4 + histTokens + questionTokens} tokens  (target < 1200)`)
-console.log(`with old 16-message cap:         ${leanSystem + t(leanShape) + 4 + histTokens * 2 + questionTokens} tokens`)
+console.log(`LEAN total request:              ${leanSystem + leanShape + 4 + histTokens + questionTokens} tokens`)
+console.log(`budget (default):                ${4000} tokens`)

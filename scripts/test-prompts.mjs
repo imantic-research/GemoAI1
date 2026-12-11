@@ -38,7 +38,7 @@ const src = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/policy/prompt/modules.ts', 'src/services/policy/prompt/compose.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   check('身份：核心系统提示词声明 Gemo × Imantic Research', storeSrc.includes('developed by Imantic Research'))
   check('身份：provider 身份替换分支已移除（DeepSeek 专属身份不存在）', !storeSrc.includes('该助手为DeepSeek'))
   check('身份：getSystemPrompt 不再引用任何 locale 变量切换身份段', !storeSrc.includes('GEMO_CORE_ZH') && !storeSrc.includes('THINKING_DISCIPLINE_ZH') && !storeSrc.includes('RENDER_CAPABILITY_ZH'))
@@ -79,7 +79,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/policy/prompt/modules.ts', 'src/services/policy/prompt/compose.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   check('语言：核心提示词含跟随用户语言规则（含阿拉伯语）', storeSrc.includes('Reply in the language the user writes in (including Arabic)'))
   check('语言：规则明确「系统指令语言不决定回复语言」', storeSrc.includes('The language of these system instructions does not determine the response language'))
   const planSrc = storeSrc
@@ -100,7 +100,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/policy/prompt/modules.ts', 'src/services/policy/prompt/compose.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   check('执行现实：Agent 指令层存在 EXECUTION REALITY 段', storeSrc.includes('EXECUTION REALITY'))
   check('执行现实：Python → Pyodide（python_run）', storeSrc.includes('python_run (Pyodide'))
   check('执行现实：run_js 非 Node.js', storeSrc.includes('NOT Node.js'))
@@ -113,7 +113,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/policy/prompt/modules.ts', 'src/services/policy/prompt/compose.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   const viewSrc = src('src/services/chat/view.ts')
   const discoverySrc = src('src/services/tools/toolDiscovery.ts')
   const trackerSrc = src('src/services/tools/fileTracker.ts')
@@ -130,7 +130,7 @@ const hasCJK = (text) => /[\u4e00-\u9fff\u0600-\u06ff\u3040-\u30ff]/.test(text)
 }
 
 {
-  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
+  const storeSrc = ['src/services/chat/store/engine.ts', 'src/services/policy/prompt/modules.ts', 'src/services/policy/prompt/compose.ts', 'src/services/chat/store/send.ts', 'src/services/chat/store/stream/index.ts', 'src/services/chat/store/stream/context.ts', 'src/services/chat/store/stream/research.ts', 'src/services/chat/store/stream/tools.ts'].map(src).join('\n')
   const planSrc = src('src/services/tools/plan.ts')
   const routingSrc = src('src/services/chat/engineRouting.ts')
   check('计划语义：所有计划一律待批准（approvePlan 只由用户点击触发，不再自动开跑）',

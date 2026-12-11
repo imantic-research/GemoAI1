@@ -2,6 +2,7 @@ import type { OpenAIChatMessage, OpenAIContentPart } from '../api/openai.js'
 import type { FileAttachment, AssistantMessage, Message, UserMessage } from './types.js'
 import { getContextRounds, getReplyText } from './reply.js'
 import { estimateTextTokens } from '../tools/tokenEstimate.js'
+import { planRoundSelection } from './contextPlan.js'
 import { normalizeOutgoingText } from './textNormalize.js'
 import * as db from './db.js'
 
@@ -156,67 +157,64 @@ const estimateContentTokens = (content: string | OpenAIContentPart[] | null): nu
   return total
 }
 
-export const UNKNOWN_CONTEXT_WINDOW_TOKENS = 131_072
+export { UNKNOWN_CONTEXT_WINDOW_TOKENS, contextBudgetFor } from './contextPlan.js'
 
-export const contextBudgetFor = (
-  contextTokens: number | null | undefined,
-  systemPromptTokens: number,
+export type PlannedRound = {
+  user: UserMessage
+  reply: AssistantMessage
+  /** text actually sent for the assistant turn (may be a tail of the full reply) */
+  replyText: string
+  truncated: boolean
+}
+
+export type ContextPlan = {
+  rounds: PlannedRound[]
+  budgetTokens: number
+  usedTokens: number
+  totalRounds: number
+  omitted: number
+}
+
+/**
+ * Plans which history rounds fit the context budget.
+ * Delegates the math to the pure context planner so it stays testable.
+ */
+export const planContextRounds = (
+  history: Message[],
   question: UserMessage,
-  reserveTokens?: number
-): number =>
-  Math.floor((contextTokens && contextTokens > 0 ? contextTokens : UNKNOWN_CONTEXT_WINDOW_TOKENS) * 0.7) -
-  systemPromptTokens -
-  estimateTokens(question.content) -
-  (reserveTokens ?? 0)
+  contextTokens: number | null | undefined,
+  options?: { reserveTokens?: number; systemPromptTokens?: number }
+): ContextPlan => {
+  const inputs = getContextRounds(history).map(([user, reply]) => ({
+    user,
+    reply,
+    replyText: getReplyText(reply),
+  }))
+  const plan = planRoundSelection(inputs, question, contextTokens, options)
+  return {
+    rounds: plan.rounds.map(({ round, replyText, truncated }) => ({
+      user: round.user,
+      reply: round.reply,
+      replyText,
+      truncated,
+    })),
+    budgetTokens: plan.budgetTokens,
+    usedTokens: plan.usedTokens,
+    totalRounds: plan.totalRounds,
+    omitted: plan.omitted,
+  }
+}
 
 export const selectContextRounds = (
   history: Message[],
   question: UserMessage,
   contextTokens: number | null | undefined,
   options?: { reserveTokens?: number; systemPromptTokens?: number }
-): [UserMessage, AssistantMessage][] => {
-  const rounds = getContextRounds(history)
-  if (rounds.length === 0) {
-    return []
-  }
-  const budget = contextBudgetFor(
-    contextTokens,
-    options?.systemPromptTokens ?? 0,
-    question,
-    options?.reserveTokens
+): [UserMessage, AssistantMessage][] =>
+  planContextRounds(history, question, contextTokens, options).rounds.map(
+    (round) => [round.user, round.reply] as [UserMessage, AssistantMessage]
   )
-  if (budget <= 0) {
-    return []
-  }
-  const roundCost = (user: UserMessage): number =>
-    estimateTokens(user.content) +
-    user.files.reduce((sum, file) => sum + (file.isImage ? 1100 : 0), 0) +
-    16
-  const kept: [UserMessage, AssistantMessage][] = []
-  let remaining = budget
-  for (let index = rounds.length - 1; index >= 0; index -= 1) {
-    const [user, reply] = rounds[index]
-    if (!user.content && user.files.length === 0) {
-      continue
-    }
-    const replyTokens = estimateTokens(getReplyText(reply))
-    const roundTokens = roundCost(user) + replyTokens
-    if (roundTokens > remaining) {
-      continue
-    }
-    remaining -= roundTokens
-    kept.unshift([user, reply])
-  }
-  const origin = rounds[0]
-  if (origin && (kept.length === 0 || kept[0]![0] !== origin[0])) {
-    const originTokens = roundCost(origin[0]) + estimateTokens(getReplyText(origin[1]))
-    if (originTokens <= remaining) {
-      remaining -= originTokens
-      kept.unshift(origin)
-    }
-  }
-  return kept
-}
+
 
 export const toOpenAIMessages = (
   systemPrompt: string,
@@ -230,27 +228,24 @@ export const toOpenAIMessages = (
 ): OpenAIChatMessage[] => {
   const safeTexts = texts ?? new Map<string, TextAttachment>()
   const messages: OpenAIChatMessage[] = [{ role: 'system', content: systemPrompt }]
-  const rounds = selectContextRounds(history, question, contextTokens, {
+  const plan = planContextRounds(history, question, contextTokens, {
     reserveTokens,
     systemPromptTokens: estimateTokens(systemPrompt),
   })
   const prefixText = prefix?.prefix ? getReplyText(prefix).trim() : ''
   const kept: OpenAIChatMessage[] = []
-  let remaining =
-    contextBudgetFor(contextTokens, estimateTokens(systemPrompt), question, reserveTokens) -
-    (prefixText ? estimateTokens(prefixText) : 0)
-  for (const [user, reply] of rounds) {
+  let remaining = plan.budgetTokens - (prefixText ? estimateTokens(prefixText) : 0)
+  for (const { user, replyText } of plan.rounds) {
     const userMessage = toUserMessage(user, images, safeTexts)
     if (!userMessage) {
       continue
     }
-    const roundTokens =
-      estimateContentTokens(userMessage.content) + estimateTokens(getReplyText(reply))
+    const roundTokens = estimateContentTokens(userMessage.content) + estimateTokens(replyText)
     if (roundTokens > remaining) {
       continue
     }
     remaining -= roundTokens
-    kept.push(userMessage, { role: 'assistant', content: getReplyText(reply) })
+    kept.push(userMessage, { role: 'assistant', content: replyText })
   }
   messages.push(...kept)
   const current = toUserMessage(question, images, safeTexts)
