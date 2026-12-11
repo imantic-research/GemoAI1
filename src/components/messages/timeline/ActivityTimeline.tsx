@@ -61,10 +61,12 @@ import {
   formatActivityDuration,
   formatDurationMs,
   redactSecrets,
+  thinkingSpanMs,
   type ActivityIcon,
   type ActivityItem,
   type ActivityTimeline as TimelineModel,
 } from '../../../services/chat/activity.js'
+import { executionOutputs } from '../../../services/chat/view.js'
 import { DiffDetail, toReasonSafe, toolDisplayLabel, useReasonLabel } from './shared.js'
 
 import styles from './ActivityTimeline.module.css'
@@ -208,11 +210,13 @@ const CommandOutput = ({
   idPrefix: string
 }) => {
   const t = useTranslate()
-  const hasOutput = Boolean(detail || errorText)
+  // v0.8.0 — اسمان موحّدان للمخرجات (view.ts): output / errorOutput
+  const { output, errorOutput } = executionOutputs(detail, errorText)
+  const hasOutput = Boolean(output || errorOutput)
   const [tab, setTab] = useState<'command' | 'output'>(hasOutput && !command ? 'output' : 'command')
-  const exitCode = exitCodeOf(detail, status === 'running' ? 'active' : status === 'failed' ? 'failed' : 'completed')
-  const stdout = redactSecrets(detail)
-  const stderr = redactSecrets(errorText)
+  const exitCode = exitCodeOf(output, status === 'running' ? 'active' : status === 'failed' ? 'failed' : 'completed')
+  const outputText = redactSecrets(output)
+  const errorOutputText = redactSecrets(errorOutput)
   const tabs: Array<{ id: 'command' | 'output'; label: string; enabled: boolean }> = [
     { id: 'command', label: t('timelineTabCommand'), enabled: Boolean(command) },
     { id: 'output', label: t('timelineTabOutput'), enabled: true },
@@ -306,16 +310,16 @@ const CommandOutput = ({
               <span className={clsx(exitCode !== 0 && styles.execOutFailed)}>{exitCode}</span>
             </div>
           ) : null}
-          {stdout ? (
+          {outputText ? (
             <>
               <div className={styles.execOutKey}>{t('timelineOutputStdout')}</div>
-              <pre className={styles.execStd}>{stdout}</pre>
+              <pre className={styles.execStd}>{outputText}</pre>
             </>
           ) : null}
-          {stderr ? (
+          {errorOutputText ? (
             <>
               <div className={styles.execOutKey}>{t('timelineOutputStderr')}</div>
-              <pre className={clsx(styles.execStd, styles.execStdErr)}>{stderr}</pre>
+              <pre className={clsx(styles.execStd, styles.execStdErr)}>{errorOutputText}</pre>
             </>
           ) : null}
         </div>
@@ -525,13 +529,10 @@ const ThinkingRow = ({
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
   const smooth = useSmoothStream(rawContent, active)
   const generatingPhase = carryPhase && !active && streaming
-  // v0.7.3 — «Thought for Xs»: مدة التفكير من أول بداية إلى آخر نهاية
-  const startedAt = step.blocks.find((block) => block.startedAt !== undefined)?.startedAt
-  const endedAt = [...step.blocks]
-    .reverse()
-    .find((block) => block.endedAt !== undefined)?.endedAt
-  const duration =
-    startedAt !== undefined ? formatDurationMs((endedAt ?? Date.now()) - startedAt) : undefined
+  // v0.8.0 — «Thought for Xs» من المصدر الواحد (activity.ts): لا حساب محلي
+  // مكرر، فالرقم هنا يطابق رقم رأس الجدول دائماً.
+  const durationMs = thinkingSpanMs(step.blocks)
+  const duration = durationMs !== undefined ? formatDurationMs(durationMs) : undefined
   // تسمية التفعيل: أثناء العمل = نص متلألئ (prompt-kit TextShimmer)، وبعد
   // الانتهاء = «Thought for Xs» + سبب/جهد التفكير بلون خافت عند توفره.
   const triggerLabel =

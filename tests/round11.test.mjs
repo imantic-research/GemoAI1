@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// Round 11 contract tests — v0.8.0: الخلفية المنقطة في Beta mood، تميمة
+// Gemo نهار/ليل بلا تأثيرات، مصدر واحد لمدة التفكير، أسماء مخرجات موحّدة،
+// أنيميشن صندوق الكود مع اختبار انحدار أثناء البث، وسكربت bump واحد.
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+const exists = (rel) => existsSync(resolve(root, rel))
+
+test('v0.8.0: الخلفية المنقطة تعمل فقط في Beta mood UI ومتكاملة مع الثيمات', () => {
+  assert.ok(exists('src/components/session/DottedBackground.tsx'), 'DottedBackground component required')
+  const tsx = read('src/components/session/DottedBackground.tsx')
+  assert.ok(tsx.includes("mood !== 'beta'") && tsx.includes('return null'), 'beta-only: stable mood renders nothing')
+  assert.ok(tsx.includes('useIconMood'), 'reads the icon mood store')
+  assert.ok(tsx.includes('aria-hidden'), 'decorative layer is hidden from assistive tech')
+
+  const css = read('src/components/session/DottedBackground.module.css')
+  assert.ok(css.includes('radial-gradient'), 'halftone dots via radial-gradient')
+  assert.ok(css.includes('background-size: 12px 12px'), '12px dot grid from the design')
+  assert.ok(css.includes('mask-image') && css.includes('-webkit-mask-image'), 'fade mask (both prefixes)')
+  assert.ok(css.includes('--dsw-alias-label-primary'), 'dot color comes from the theme token, not a fixed hex')
+  assert.ok(css.includes('body.motion-off'), 'single motion switch disables the fade-in')
+
+  const welcome = read('src/components/session/Welcome.tsx')
+  assert.ok(welcome.includes('<DottedBackground />'), 'welcome screen renders the layer')
+  const welcomeCss = read('src/components/session/Welcome.module.css')
+  assert.ok(welcomeCss.includes('z-index: 1'), 'content sits above the dotted layer')
+})
+
+test('v0.8.0: تميمة Gemo نهار/ليل بلا أي تأثير', () => {
+  assert.ok(exists('src/components/session/GemoMascot.tsx'), 'GemoMascot component required')
+  const mascot = read('src/components/session/GemoMascot.tsx')
+  assert.ok(mascot.includes('night') && mascot.includes("data-variant"), 'two variants: day and night')
+  assert.ok(mascot.includes('viewBox="0 0 120 120"'), 'line-art SVG, no raster asset')
+  assert.ok(mascot.includes('--dsw-alias-brand-primary'), 'hat color follows the theme')
+
+  const welcome = read('src/components/session/Welcome.tsx')
+  assert.ok(welcome.includes('isNightHour') && welcome.includes('hour >= 18 || hour < 6'), 'night = 18:00–06:00')
+  assert.ok(!welcome.includes('gemo-mascot-animated'), 'animated webp mascot removed')
+  assert.ok(!welcome.includes('greetingSparkle'), 'sparkle removed')
+
+  const css = read('src/components/session/Welcome.module.css')
+  assert.ok(!css.includes('mascot-float'), 'float animation removed')
+  assert.ok(!css.includes('mascot-sparkle'), 'sparkle animation removed')
+  assert.ok(!css.includes('drop-shadow'), 'glow/shadow removed from the mascot')
+  assert.ok(css.includes('.titleMark'), 'small drawn face mark under the greeting')
+})
+
+test('v0.8.0: مصدر واحد لمدة التفكير', () => {
+  const activity = read('src/services/chat/activity.ts')
+  assert.ok(activity.includes('export const thinkingSpanMs'), 'single duration helper exported')
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  assert.ok(timeline.includes('thinkingSpanMs(step.blocks)'), 'thinking row uses the shared helper')
+  assert.ok(!timeline.includes('.reverse()\n    .find((block) => block.endedAt'), 'local duplicate calculation removed')
+  const shared = read('src/components/messages/timeline/shared.tsx')
+  assert.ok(shared.includes('formatDurationMs('), 'shared formatter delegates to the one formatter')
+})
+
+test('v0.8.0: أسماء المخرجات موحّدة (output / errorOutput) وبأسلوب أسهل', () => {
+  const view = read('src/services/chat/view.ts')
+  assert.ok(view.includes('export const executionOutputs'), 'view layer owns the naming')
+  assert.ok(view.includes('errorOutput'), 'unified error name')
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  assert.ok(timeline.includes('executionOutputs(detail, errorText)'), 'timeline reads the unified names')
+  assert.ok(!timeline.includes('const stdout = redactSecrets'), 'old stdout local removed')
+  const i18n = read('src/i18n/en.ts')
+  assert.ok(i18n.includes("timelineOutputStdout: 'Output:'"), 'label: Output:')
+  assert.ok(i18n.includes("timelineOutputStderr: 'Error:'"), 'label: Error:')
+})
+
+test('v0.8.0: صندوق الكود يظهر بأنيميشن مرة واحدة ولا ينحدر أثناء البث', () => {
+  const css = read('src/components/markdown/CodeBlock.module.css')
+  assert.ok(css.includes('animation: cb-in'), 'mount animation on the block')
+  assert.ok(css.includes('@keyframes cb-in'), 'keyframes defined')
+  assert.ok(css.includes('body.motion-off'), 'single motion switch disables it')
+
+  // انحدار البث: الصندوق يُركَّب مرة واحدة بمفتاح ثابت (index) ويبقى memo،
+  // فلا يُعاد تركيبه مع كل حرف ولا تتكرر الحركة.
+  const renderer = read('src/components/markdown/MarkdownAstRenderer.tsx')
+  assert.ok(renderer.includes('<CodeBlock\n              key={index}'), 'stable key by node position')
+  assert.ok(renderer.includes('loading={loading}'), 'streaming flag passed down')
+  const block = read('src/components/markdown/CodeBlock.tsx')
+  assert.ok(block.includes('export const CodeBlock = memo('), 'CodeBlock stays memoized')
+  assert.ok(block.includes('data-slot="code-block"'), 'stable slot marker for styles and tests')
+})
+
+test('v0.8.0: لا console.log في الخدمات + سكربت bump واحد', () => {
+  const services = [
+    'src/services/chat/view.ts',
+    'src/services/chat/activity.ts',
+    'src/services/tools/execution/executors.ts',
+    'src/services/api/client.ts',
+  ]
+  for (const rel of services) {
+    assert.ok(!read(rel).includes('console.log'), `${rel} must not log to the console`)
+  }
+
+  assert.ok(exists('scripts/bump.mjs'), 'bump script required')
+  const bump = read('scripts/bump.mjs')
+  assert.ok(bump.includes("'package.json'") && bump.includes("'package-lock.json'"), 'updates both manifests')
+  assert.ok(bump.includes('CHANGELOG.md'), 'updates the changelog')
+  assert.ok(bump.includes("'tag'") && bump.includes('v${version}'), 'creates the git tag')
+  const pkg = JSON.parse(read('package.json'))
+  assert.ok(pkg.scripts.bump === 'node scripts/bump.mjs', 'npm run bump wired')
+})

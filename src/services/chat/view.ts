@@ -103,6 +103,18 @@ export type ReplyView = {
   searchResults: Source[]
 }
 
+/**
+ * v0.8.0 — أسماء موحّدة لمخرجات التنفيذ في طبقة العرض: `output` و`errorOutput`.
+ * المحرك يسمّيها stdout/stderr، والواجهة كانت تسمّيها detail/errorText —
+ * دالة واحدة تحوّل بين الاسمين في مكان واحد، فيقرأ العرض اسماً واحداً فقط.
+ */
+export type ExecutionOutputs = { output: string; errorOutput: string }
+
+export const executionOutputs = (detail?: string, errorText?: string): ExecutionOutputs => ({
+  output: detail ?? '',
+  errorOutput: errorText ?? '',
+})
+
 export const getSiteName = (url: string) => {
   try {
     return new URL(url).hostname.replace(/^www\./, '')

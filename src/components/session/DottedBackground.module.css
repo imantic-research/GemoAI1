@@ -1,0 +1,45 @@
+/* v0.8.0 — الخلفية المنقطة (Halftone) — نسخة المشروع من كود التصميم:
+ * 450px ارتفاعاً، مرفوعة 80px، موسّطة أفقياً، نقاط 1.5px كل 12px،
+ * وتلاشٍ تدريجي نحو الأسفل عبر mask-image. اللون من رموز الثيم لا ثابت. */
+
+.dots {
+  position: absolute;
+  top: -80px;
+  left: 50%;
+  z-index: 0;
+  width: 100vw;
+  height: 450px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--dsw-alias-label-primary, #111111) 26%, transparent) 1.5px,
+    transparent 1.6px
+  );
+  background-size: 12px 12px;
+  opacity: 0.6;
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.8) 30%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.8) 30%, transparent 100%);
+  animation: dots-in 0.4s ease both;
+}
+
+@keyframes dots-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 0.6;
+  }
+}
+
+/* المفتاح الوحيد للحركة: body.motion-off يوقف الظهور أيضاً */
+:global(body.motion-off) .dots {
+  animation: none;
+}
+
+@media not all and (min-width: 768px) {
+  .dots {
+    height: 320px;
+  }
+}

@@ -1,18 +1,16 @@
 import clsx from 'clsx'
-import { useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setDraftText } from '../../services/chat/drafts.js'
 import { Globe, Presentation, Telescope, Clapperboard, ImagePlus } from '../base/lucideMood.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
+import { DottedBackground } from './DottedBackground.js'
+import { GemoMascot } from './GemoMascot.js'
 import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import { useAuth } from '../../services/auth/store.js'
 import type { TranslationKey } from '../../i18n/index.js'
 import styles from './Welcome.module.css'
-
-const GEMO_MASCOT = new URL('../../assets/brand/gemo-mascot.png', import.meta.url).href
-const GEMO_MASCOT_ANIMATED = new URL('../../assets/brand/gemo-mascot-animated.webp', import.meta.url).href
 
 const WELCOME_CARDS = [
   {
@@ -65,12 +63,16 @@ const greetingForTime = (): TranslationKey => {
   return 'greetingEvening'
 }
 
+/** v0.8.0 — الليل = 18:00 حتى 06:00: التميمة تلبس قبعة الساحر. */
+const isNightHour = (): boolean => {
+  const hour = new Date().getHours()
+  return hour >= 18 || hour < 6
+}
+
 export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const user = useAuth((state) => state.user)
-  // Gemo mascot identity: default static cutout; click toggles the real animated loop.
-  const [mascotAlive, setMascotAlive] = useState(false)
   const heading = user
     ? user.displayName?.trim()
       ? t('greetingWithName', {
@@ -81,8 +83,9 @@ export const Welcome = () => {
     : t('welcomeTitleGemo')
   return (
     <div className={styles.container}>
+      {/* v0.8.0 — خلفية منقطة تعمل فقط في Beta mood UI، خلف المحتوى */}
+      <DottedBackground />
       {isMobile ? <MobileHeader /> : null}
-      {}
       {!isMobile ? (
         <div
           style={{
@@ -96,38 +99,24 @@ export const Welcome = () => {
         </div>
       ) : null}
       <div className={clsx(styles.welcome, 'motion-page')}>
-        {}
-        {/* Gemo mascot identity (v0.6.1 second pass): default = static cutout in the center;
-            «إذا ضغط علي ايقونه gemo شخصيه تلك يصير يتحرك» — clicking wakes it up into the
-            real animation loop (transparent animated WebP), clicking again puts it back. */}
+        {/* v0.8.0 — تميمة Gemo: رسم خطي واحد، نهاراً بلا قبعة وليلاً بقبعة
+            الساحر. بلا أي تأثير (لا طفو، لا وميض، لا تبديل عند الضغط). */}
         <div className={clsx(styles.mascot, styles.enterMascot)}>
-          <button
-            type="button"
-            className={clsx(styles.mascotToggle, mascotAlive && styles.mascotAlive)}
-            aria-pressed={mascotAlive}
-            aria-label={t('mascotAnimate')}
-            title={t('mascotAnimate')}
-            onClick={() => setMascotAlive((alive) => !alive)}
-          >
-            <span className={styles.greetingIcon}>
-              {mascotAlive ? (
-                <img className={styles.mascotAnimated} src={GEMO_MASCOT_ANIMATED} alt="" draggable={false} />
-              ) : (
-                <img className={styles.mascotStatic} src={GEMO_MASCOT} alt="" draggable={false} />
-              )}
-              <span className={clsx(styles.greetingSparkle, mascotAlive && styles.sparkleHidden)}>
-                <svg viewBox="0 0 14 14">
-                  <path
-                    d="M7 .8l1.34 3.02L11.4 5.2 8.34 6.6 7 9.6 5.66 6.6 2.6 5.2l3.06-1.38z"
-                    fill="currentColor"
-                  />
-                </svg>
-              </span>
-            </span>
-          </button>
+          <GemoMascot night={isNightHour()} />
         </div>
-        {}
-        <h1 className={clsx(styles.title, styles.enterTitle)}>{heading}</h1>
+        <div className={clsx(styles.titleBlock, styles.enterTitle)}>
+          <h1 className={styles.title}>{heading}</h1>
+          {/* علامة صغيرة مرسومة بنفس وجه Gemo تحت الاسم — زخرفة هادئة */}
+          <span className={styles.titleMark} aria-hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round">
+              <path d="M12 3.6c4.9 0 8.4 3.3 8.4 7.9s-3.5 8-8.4 8c-3.2 0-6-1.7-7.4-4.4" />
+              <path d="M9 10.2v2" />
+              <path d="M15 10.2v2" />
+              <circle cx="12" cy="15" r="2.2" />
+              <path d="M14.2 15c0 2.2-1 3.8-2.4 5" />
+            </svg>
+          </span>
+        </div>
         <div className={clsx(styles.cards, styles.enterCards)} role="list">
           {WELCOME_CARDS.map(({ id, Icon, tone, nameKey, draft }) => (
             <button

@@ -1575,8 +1575,9 @@ export const en = {
   timelineTabOutput: 'Output',
   timelineOutputStatus: 'status:',
   timelineOutputExit: 'exit_code:',
-  timelineOutputStdout: 'stdout:',
-  timelineOutputStderr: 'stderr:',
+  /* v0.8.0 — أسماء المخرجات موحّدة وبأسلوب أسهل: Output / Error */
+  timelineOutputStdout: 'Output:',
+  timelineOutputStderr: 'Error:',
   timelineOutputRunning: 'running',
   timelineOutputExited: 'exited',
   traceSpeechSearched: 'Searched {count} source(s)',
