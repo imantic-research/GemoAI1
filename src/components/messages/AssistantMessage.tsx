@@ -25,6 +25,7 @@ import { IconButton } from '../base/IconButton.js'
 import { Button } from '../base/Button.js'
 import { Tooltip } from '../base/Tooltip.js'
 import { showToast } from '../base/toastState.js'
+import { SquaresLoader } from '../ui/squares-loader.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { convertProseQuestionsToCard } from '../../services/chat/clarifyCards.js'
 import type { TranslationKey } from '../../i18n/index.js'
@@ -123,6 +124,25 @@ export const AssistantMessage = memo(function AssistantMessage({
   const answerBodyRef = useRef<HTMLDivElement>(null)
   return (
     <div className={clsx(styles.message, animate && styles.enter)}>
+      {/* v2.1 (S2/C2) — حالات الاستمرار والاستئناف: وسم صغير واضح، لا زخرفة */}
+      {streaming && message.continuing ? (
+        <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')} aria-live="polite">
+          <SquaresLoader />
+          <span>{t('replyContinuing')}</span>
+        </div>
+      ) : null}
+      {!streaming && message.autoResume && message.status === 'stopped' ? (
+        <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')} aria-live="polite">
+          <IconWarningOutline16 />
+          <span>{t('replyInterruptedAwaitingResume')}</span>
+        </div>
+      ) : null}
+      {message.resumedAfterInterruption ? (
+        <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')} aria-live="polite">
+          <IconWarningOutline16 />
+          <span>{t('replyResumingAfterInterruption')}</span>
+        </div>
+      ) : null}
       {refused ? null : (
         <ReplyArea
           message={message}

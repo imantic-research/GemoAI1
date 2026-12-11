@@ -217,7 +217,10 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   const steps: Step[] = []
   const mergedSearch = new Map<ServerToolKind, SearchStep>()
   let mergedThinking: ThinkingStep | null = null
-  let pendingText: { index: number; text: string; citations?: TextCitation[] }[] = []
+
+  // C1 — كل نص المساعد (قبل الأدوات وبينها وبعدها) يتجمع في إجابة واحدة
+  // متصلة بترتيبه الزمني؛ الـ Timeline للأدوات/المراحل/الصور فقط.
+  const answerText: { index: number; text: string; citations?: TextCitation[] }[] = []
 
   let execution: ExecutionViewStep | null = null
   let unclaimedTools: AgentStepPart[] = []
@@ -312,17 +315,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     }
   }
 
-  const flushPreamble = () => {
-    if (pendingText.length === 0) {
-      return
-    }
-    const { markdown } = joinTextBlocks(pendingText, registry)
-    if (markdown.trim()) {
-      steps.push({ type: 'text', key: `text-${pendingText[0].index}`, markdown })
-    }
-    pendingText = []
-  }
-
   reply.blocks.forEach((block, index) => {
     if (block.type === 'thinking' && reply.thinking === false) {
       return
@@ -340,12 +332,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       block.type === 'plugin_auth' ||
       block.type === 'agent_stage'
     ) {
-      const isTrailingStage =
-        block.type === 'agent_stage' &&
-        (block.stage === 'verification' || block.stage === 'final_response' || block.stage === 'completion')
-      if (!isTrailingStage) {
-        flushPreamble()
-      }
       mergedThinking = null
       if (block.type === 'agent_stage') {
         pushExecutionStage(block)
@@ -371,7 +357,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       flushExecution()
     }
     if (block.type === 'image') {
-      flushPreamble()
       steps.push({ type: 'image', key: `image-${index}`, block })
       return
     }
@@ -379,14 +364,14 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       mergedThinking = null
     }
     if (block.type === 'text') {
-      pendingText.push({ index, text: block.text, citations: block.citations })
+      // C1 — النص لا يُنقل إلى الـ Timeline أبدًا: مكانه مساحة الإجابة.
+      answerText.push({ index, text: block.text, citations: block.citations })
       return
     }
     if (block.type === 'thinking') {
       if (mergedThinking) {
         mergedThinking.blocks.push(block)
       } else if (block.thinking) {
-        flushPreamble()
         mergedThinking = { type: 'thinking', key: `thinking-${index}`, blocks: [block] }
         steps.push(mergedThinking)
       }
@@ -407,7 +392,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     ) {
       return
     }
-    flushPreamble()
     const { kind, input } = block
     const status = getStatus(result, streaming)
     const last = steps.at(-1)
@@ -485,7 +469,8 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
 
   flushExecution()
 
-  let answer = pendingText.length > 0 ? joinTextBlocks(pendingText, registry) : null
+  // C1 — الإجابة المتصلة: كل نص المساعد (قبل الأدوات وبعدها) بترتيبه الأصلي.
+  const answer = answerText.length > 0 ? joinTextBlocks(answerText, registry) : null
   return {
     steps,
     answer: answer && answer.text ? answer : null,

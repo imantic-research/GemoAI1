@@ -148,6 +148,8 @@ export const settleReply = (
     ...reply,
     status,
     error,
+    // v2.1 (S2) — التسوية النهائية تنهي حالة الاستمرار الداخلية أيضًا.
+    continuing: undefined,
     blocks: reply.blocks.flatMap((block): ReplyBlock[] => {
       if (reply.stopReason === 'refusal' && (block.type === 'thinking' || block.type === 'text')) {
         return []

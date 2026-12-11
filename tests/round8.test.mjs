@@ -68,7 +68,11 @@ test('التميمة: أُزيلت تماماً من فوق صندوق الإر�
   // v0.7.3 — أمر المستخدم: لا تميمة ولا نص «Gemo» فوق صندوق الإرسال إطلاقاً.
   const input = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(!input.includes('GemoComposerMascot'), 'mascot must not render above the composer')
-  assert.ok(!input.includes('runtimePhase'), 'runtime phase feed retired with the mascot')
+  // v2.1 (T2) — عادت حالة المحرك للشريط الحي بغرض وظيفي جديد طلبه المستخدم:
+  // عنوان الحالة يعرض العملية الفعلية (أداة نشطة/انتظار موافقة) بدل
+  // «Generating response» المضلل. التميمة نفسها تبقى محذوفة.
+  assert.ok(input.includes('useAgentRuntime'), 'live status must derive from the real engine phase (T2)')
+  assert.ok(input.includes('toolActivity'), 'live status must name the actually-running tool (T2)')
   assert.ok(!exists('src/components/chatInput/GemoComposerMascot.tsx'), 'mascot component deleted')
   assert.ok(!exists('src/components/chatInput/mascotStatusText.ts'), 'status phrases file deleted')
   const en = read('src/i18n/en.ts')

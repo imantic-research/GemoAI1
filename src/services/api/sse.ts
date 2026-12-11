@@ -32,13 +32,29 @@ export class ServerSentEventDecoder {
     return events
   }
 
+  /**
+   * نهاية الملف (EOF) — وفق مواصفة SSE (§event-stream-interpretation):
+   * "Once the end of the file is reached, the user agent must dispatch the
+   * event one final time". الحدث المعلَّق الذي اكتملت أسطره (data/ event)
+   * دون سطر فارغ يُرسَل مرة أخيرة؛ السطر المبتور في منتصفه يُهمَل —
+   * لا يُصدر الحدث المخالف للمواصفة أبدًا.
+   */
   end(): ServerSentEvent[] {
-    const event = this.buffer.endsWith('\r') ? this.processLine(this.buffer.slice(0, -1)) : null
+    const events: ServerSentEvent[] = []
+    if (this.buffer.endsWith('\r')) {
+      // سطر انتهى بـ CR عند EOF: CR وحده فاصل سطر معتبر — عالجه ثم أرسل.
+      const event = this.processLine(this.buffer.slice(0, -1))
+      if (event) {
+        events.push(event)
+      }
+    }
+    // الشحنة النهائية للحدث المعلَّق (data مكتملة الأسطر بلا سطر فارغ).
+    const final = this.dispatch()
+    if (final) {
+      events.push(final)
+    }
     this.buffer = ''
-    this.data = ''
-    this.hasData = false
-    this.eventType = ''
-    return event ? [event] : []
+    return events
   }
 
   private processLine(line: string): ServerSentEvent | null {

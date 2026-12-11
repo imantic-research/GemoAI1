@@ -5,6 +5,25 @@ import type { AssistantMessage, Session } from '../types.js'
 import { continueReply, hasResumableTask, resumeAgentTask } from './send.js'
 import { deletingSessions, get, getStreamController } from './core.js'
 
+/**
+ * C2 — سياسة الاستئناف بعد إعادة فتح الجلسة (v2.1).
+ *
+ * القاعدة الصريحة: الاستئناف التلقائي مسموح فقط لآخر رد انقطع بفعل
+ * إغلاق الصفحة (حالة pending/streaming عند التحميل — لا قرار خطأ من
+ * المزود) أو خطأ شبكة مع نقطة استئناف محفوظة، وللجلسة النشطة فقط
+ * (الجلسة التي ينظر إليها المستخدم)، ومرة واحدة لكل جلسة في حياة
+ * الصفحة. الأخطاء الأخرى تحتاج قرار المستخدم (أزرار Retry/Resume).
+ *
+ * ضمانات عدم التكرار:
+ *   • مسار الاستئناف بالنص (continueReply) يعيد استخدام نفس الرسالة
+ *     (نفس id) — لا يُضاف النص مرتين.
+ *   • مسار نقطة الاستئناف (resumeAgentTask) يعيد الأدوات المنجزة داخل
+ *     agentTrail كرسائل tool مكتملة مع تعليمة صريحة بعدم تكرارها —
+ *     لا تُعاد أداة ناجحة.
+ *   • الرد المستأنف يوسم (autoResume/resumedAfterInterruption) فتظهر
+ *     حالة دائمة واضحة بدل تدفق يبدو جديدًا غير مرتبط.
+ */
+
 /** جلسات استُأنفت تلقائياً في حياة هذه الصفحة — الاستئناف لا يتكرر أبداً */
 const autoResumed = new Set<string>()
 /** جلسات عُلّقت لأن الصفحة كانت مخفية لحظة الاستئناف — تُستأنف عند العودة الظاهرة */
@@ -47,6 +66,11 @@ export const maybeAutoResume = (sessionId: string, delayMs = 350): void => {
   ) {
     return
   }
+  // C2 — الجلسة النشطة فقط: الاستئناف قرار مرتبط بما يشاهد المستخدم،
+  // لا أثر جانبي لتحميل جلسات أخرى إلى الكاش.
+  if (state.activeId !== sessionId) {
+    return
+  }
   const session = state.sessionCache[sessionId]
   if (!session) {
     return
@@ -61,15 +85,16 @@ export const maybeAutoResume = (sessionId: string, delayMs = 350): void => {
       pendingWhenHidden.add(sessionId)
       return
     }
+    const current = get().sessionCache[sessionId]
+    const reply = current ? lastInterruptedReply(current) : null
+    if (!reply || getStreamController(sessionId) !== undefined) {
+      return
+    }
     const resumed = hasResumableTask(sessionId)
-      ? resumeAgentTask(sessionId)
-      : (() => {
-          const current = get().sessionCache[sessionId]
-          const reply = current ? lastInterruptedReply(current) : null
-          return reply !== null && canContinueReply(reply)
-            ? (continueReply(sessionId, reply.id), true)
-            : false
-        })()
+      ? resumeAgentTask(sessionId, { source: 'auto-resume' })
+      : canContinueReply(reply)
+        ? (continueReply(sessionId, reply.id), true)
+        : false
     if (resumed) {
       showToast({ key: 'autoResumeToast' })
     }

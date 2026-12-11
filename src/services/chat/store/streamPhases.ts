@@ -3,7 +3,7 @@ import type { UserMessage } from '../types.js'
 export const MAX_AUTO_CONTINUE_ROUNDS = 5
 export const AUTO_CONTINUE_DELAY_MS = 350
 
-/** خصائص الإعدادات التي يقرؤها مُشتقّ الميزانية (نفس الشكل المستهلك فعليًا) */
+/** خصائص الإعدادات التي يقرأها مُشتقّ الميزانية (نفس الشكل المستهلك فعليًا) */
 export type StepBudgetSettings = {
   dynamicStepBudget: boolean
 }
@@ -50,7 +50,7 @@ export type WatchdogTickDecision =
   | { action: 'flush' }
   /** صمت حقيقي فوق 12s مع مراحل نشطة — علّمها بالثواني الحقيقية (بلا تقدّم مزيّف) */
   | { action: 'annotate'; seconds: number; stages: { id: string; detail: string }[] }
-  /** صمت كامل فوق 90s بلا أي مرحلة نشطة = جمود حقيقي — أجهض بـ timeout قابل لإعادة المحاولة */
+  /** صمت كامل فوق 90s بلا أداة حيّة ولا مرحلة نشطة = جمود حقيقي — أجهض بـ timeout قابل لإعادة المحاولة */
   | { action: 'hard-stall'; seconds: number }
 
 export type WatchdogTickInput = {
@@ -61,6 +61,12 @@ export type WatchdogTickInput = {
   quietMs: number
   /** المراحل النشطة الحالية (agent_stage blocks) */
   activeStages: WatchdogStageLike[]
+  /**
+   * S1 — عدد الأدوات التي تنفَّذ الآن داخل مهلتها المعتمدة (نبض حي).
+   * مراقب تدفق النموذج لا يقتل أداة تنبض داخل سياج مهلتها: الحد النهائي
+   * للأداة يفرضه سياج المنفّذ (timeoutMs × 1.5) وليس الـ watchdog.
+   */
+  activeToolRuns: number
 }
 
 export const evaluateWatchdogTick = ({
@@ -68,6 +74,7 @@ export const evaluateWatchdogTick = ({
   pendingFrame,
   quietMs,
   activeStages,
+  activeToolRuns,
 }: WatchdogTickInput): WatchdogTickDecision => {
   if (aborted) {
     return { action: 'idle' }
@@ -79,7 +86,8 @@ export const evaluateWatchdogTick = ({
     return { action: 'idle' }
   }
   const seconds = Math.round(quietMs / 1000)
-  if (activeStages.length > 0) {
+  if (activeStages.length > 0 || activeToolRuns > 0) {
+    // أداة/مرحلة حيّة: علّم بالثواني الحقيقية فقط — لا جمود أثناء عمل موثّق بنبض.
     return {
       action: 'annotate',
       seconds,
@@ -111,3 +119,42 @@ export const annotateStalledStages = (
   })
   return touched ? next : null
 }
+
+/* ============================================================================
+ * S2 — قرار الاستمرار التلقائي عند بلوغ حد التوكنات (finish_reason: length).
+ * قرار صرف قابل للاختبار: لا يُعلَن اكتمال المساعد قبل انتهاء كل جولات
+ * الاستمرار، ولا يُشغَّل صوت النهاية بين الجولات.
+ * ==========================================================================*/
+
+export type AutoContinueInput = {
+  /** حالة تسوية الرد الحالي قبل قرار الاستمرار */
+  status: 'done' | 'stopped' | 'error'
+  stopReason?: string
+  prefix: boolean
+  aborted: boolean
+  resume: boolean
+  image: boolean
+  threeD: boolean
+  hasRenderable: boolean
+  /** عمق الاستمرار الحالي (عدد الجولات المنفذة) */
+  depth: number
+  /** نتيجة canContinueReply على الرد المسوَّى */
+  canContinue: boolean
+}
+
+/**
+ * هل يجب استئناف الرد تلقائيًا بعد بلوغ حد التوكنات؟
+ * "length" ليست نهاية طبيعية للرد: تُستأنف ضمن سقف الجولات، وعند تعذّر
+ * الاستمرار يظهر الرد بحالة اقتطاع واضحة بدل ادعاء الاكتمال.
+ */
+export const shouldAutoContinue = (input: AutoContinueInput): boolean =>
+  input.status === 'done' &&
+  input.stopReason === 'max_tokens' &&
+  input.prefix &&
+  !input.aborted &&
+  !input.resume &&
+  !input.image &&
+  !input.threeD &&
+  input.hasRenderable &&
+  input.depth < MAX_AUTO_CONTINUE_ROUNDS &&
+  input.canContinue

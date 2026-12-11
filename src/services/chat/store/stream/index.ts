@@ -30,7 +30,7 @@ import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
 import { getSkillsPrompt } from '../../../tools/skills.js'
 import { settleAgentPhase, setAgentPhase } from '../../../tools/runtime.js'
 import type { AgentReason } from '../../../tools/types.js'
-import { MAX_AUTO_CONTINUE_ROUNDS, AUTO_CONTINUE_DELAY_MS } from '../streamPhases.js'
+import { AUTO_CONTINUE_DELAY_MS, shouldAutoContinue } from '../streamPhases.js'
 import { extractFromAssistantReply, extractFromUserMessage } from '../../../memory/store.js'
 import { extractAndStoreMemories } from '../../../memory/extract.js'
 import { clearCheckpoint, markCheckpointConsumed } from '../../../tools/checkpoints.js'
@@ -64,6 +64,9 @@ import { runToolBatches } from './tools.js'
 
 export const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const ctx = await createTurnContext(sessionId, initial, request)
+  // S2 — خطة جولة الاستمرار التلقائي (إن وجدت): تُحسب قبل التسوية النهائية
+  // حتى لا يُعلن اكتمال المساعد ولا يُشغّل صوت النهاية بين الجولات.
+  let autoContinue: { depth: number } | null = null
   try {
     const research = await runResearchPhase(ctx)
     if (research === 'stop') {
@@ -438,6 +441,20 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             flush(ctx)
           }
 
+          // S6 — تدفق مبتور (EOF بلا finish_reason و بلا [DONE]):
+          // لا يُعلن اكتمال، ولا تُنفّذ أدوات بمعاملات قد تكون مبتورة،
+          // والنص الجزئي المستلم يبقى محفوظًا في البلوكات.
+          if (!ctx.controller.signal.aborted && ctx.reply.stopReason === 'interrupted') {
+            ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
+              kind: 'interrupted',
+              message:
+                'The response stream ended without a completion signal (no finish_reason, no [DONE]). The partial reply is preserved.',
+              localMessage: { key: 'errorResponseInterrupted' },
+              retryable: true,
+            })
+            break
+          }
+
           if (ctx.toolCalls.length > 0 && ctx.agentSteps >= ctx.AGENT_MAX_STEPS && !ctx.controller.signal.aborted) {
             if (ctx.finalizationRounds >= 1) {
               pushTrail(ctx, 
@@ -601,7 +618,35 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           })
           break
         }
-        ctx.reply = settleReply(ctx.reply, ctx.controller.signal.aborted ? 'stopped' : 'done', Date.now())
+        // S2 — قرار الاستمرار قبل التسوية النهائية: length ليس اكتمالًا،
+        // فالرسالة تبقى streaming/continuing بلا صوت ولا إشعار بين الجولات.
+        const notAborted = !ctx.controller.signal.aborted
+        if (
+          notAborted &&
+          shouldAutoContinue({
+            status: 'done',
+            stopReason: ctx.reply.stopReason,
+            prefix: ctx.reply.prefix,
+            aborted: false,
+            resume: ctx.request.resume !== undefined,
+            image: ctx.request.image === true,
+            threeD: ctx.request.threeD === true,
+            hasRenderable: hasRenderableContent(ctx.reply),
+            depth: ctx.request.autoContinueDepth ?? 0,
+            canContinue: canContinueReply({ ...ctx.reply, status: 'done' }),
+          })
+        ) {
+          autoContinue = { depth: (ctx.request.autoContinueDepth ?? 0) + 1 }
+          ctx.reply = {
+            ...ctx.reply,
+            status: 'streaming',
+            continuing: true,
+            stopDetails: undefined,
+            error: undefined,
+          }
+        } else {
+          ctx.reply = settleReply(ctx.reply, ctx.controller.signal.aborted ? 'stopped' : 'done', Date.now())
+        }
         if (!ctx.controller.signal.aborted) {
           try {
             const { recordChatCompletionOutcome } = await import('../../../providers/operationRegistry.js')
@@ -886,8 +931,15 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           settleStage(ctx, emitStage(ctx, 'error_recovery', 'max_tokens rejected → resending without it'), 'done')
           continue
         }
-        if (error instanceof ApiError && error.kind === 'interrupted' && ctx.reply.stopReason) {
-          ctx.reply = settleReply(ctx.reply, 'done', Date.now())
+        if (error instanceof ApiError && error.kind === 'interrupted') {
+          // S6 — الانقطاع انقطاع حتى لو وصل stopReason من جولة سابقة:
+          // النص الجزئي يبقى والحالة interrupted قابلة لإعادة المحاولة.
+          ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
+            kind: 'interrupted',
+            message: error.message || 'The response stream was interrupted.',
+            localMessage: { key: 'errorResponseInterrupted' },
+            retryable: true,
+          })
         } else if (error instanceof ApiError) {
           const quotaExceeded = /quota[_ ]?exceeded/i.test(error.message ?? '')
           try {
@@ -962,26 +1014,29 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         : ctx.reply.error
           ? mapErrorToReason(ctx.reply.error)
           : 'interrupted'
-  ctx.reply = {
-    ...ctx.reply,
-    blocks: ctx.reply.blocks.map((block) => {
-      if (block.type !== 'research_step' || block.phase === 'done' || block.phase === 'failed') {
-        return block
-      }
-      if (ctx.reply.status === 'done') {
-        return { ...block, phase: 'done' as const, endedAt: Date.now() }
-      }
-      if (ctx.reply.status === 'stopped') {
-        return { ...block, phase: 'failed' as const, endedAt: Date.now(), reason: 'user_cancelled' }
-      }
-      return { ...block, phase: 'failed' as const, endedAt: Date.now(), reason: finalReason }
-    }),
+  if (!autoContinue) {
+    // S2 — تسوية الحالة النهائية تتخطى جولات الاستمرار: الدور لم ينتهِ بعد.
+    ctx.reply = {
+      ...ctx.reply,
+      blocks: ctx.reply.blocks.map((block) => {
+        if (block.type !== 'research_step' || block.phase === 'done' || block.phase === 'failed') {
+          return block
+        }
+        if (ctx.reply.status === 'done') {
+          return { ...block, phase: 'done' as const, endedAt: Date.now() }
+        }
+        if (ctx.reply.status === 'stopped') {
+          return { ...block, phase: 'failed' as const, endedAt: Date.now(), reason: 'user_cancelled' }
+        }
+        return { ...block, phase: 'failed' as const, endedAt: Date.now(), reason: finalReason }
+      }),
+    }
+    settleAgentPhase(
+      ctx.sessionId,
+      ctx.reply.status === 'done' ? 'done' : ctx.reply.status === 'stopped' ? 'idle' : 'blocked',
+      finalReason
+    )
   }
-  settleAgentPhase(
-    ctx.sessionId,
-    ctx.reply.status === 'done' ? 'done' : ctx.reply.status === 'stopped' ? 'idle' : 'blocked',
-    finalReason
-  )
   const hadAgentWork = ctx.reply.blocks.some(
     (block) => block.type === 'agent_step' || block.type === 'agent_stage'
   )
@@ -1034,10 +1089,14 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       )
     }
   }
-  const waiter = replyWaiters.get(ctx.reply.id)
-  if (waiter) {
-    replyWaiters.delete(ctx.reply.id)
-    waiter(ctx.reply.status)
+  if (!autoContinue) {
+    // S2 — جولة استمرار: لا نوقّف المنتظرين ولا نغيل صوت النهاية ولا
+    // نرفع الستريمر من streaming — الرسالة نفسها ستستأنف بعد قليل.
+    const waiter = replyWaiters.get(ctx.reply.id)
+    if (waiter) {
+      replyWaiters.delete(ctx.reply.id)
+      waiter(ctx.reply.status)
+    }
   }
   updateReply(ctx.sessionId, ctx.reply)
   if (ctx.reply.status === 'done' || ctx.reply.status === 'stopped') {
@@ -1069,7 +1128,12 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       }
     }
   }
-  if (ctx.reply.usage && (ctx.reply.status === 'done' || ctx.reply.status === 'stopped')) {
+  if (
+    ctx.reply.usage &&
+    (ctx.reply.status === 'done' || ctx.reply.status === 'stopped' || autoContinue)
+  ) {
+    // S2 — استخدام كل جولة استمرار يُسجّل لحظته (طلب مزوّد مستقل)،
+    // والإشعارات والأصوات تبقى للجولة النهائية فقط.
     recordUsage(
       ctx.requestContext,
       ctx.requestModel,
@@ -1080,16 +1144,20 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   }
   notifyReplySettled(ctx.sessionId, ctx.reply)
   notifyReplyError(ctx.reply)
-  set((state) => {
-    if (state.streaming[ctx.sessionId] !== ctx.controller) {
-      return state
-    }
-    return {
-      streaming: Object.fromEntries(
-        Object.entries(state.streaming).filter(([id]) => id !== ctx.sessionId)
-      ),
-    }
-  })
+  if (!autoContinue) {
+    // S2 — الجلسة تبقى في وضع streaming بين جولات الاستمرار حتى لا
+    // تظهر لحظة "مكتمل" بين الجولات ولا يُطبّق قائمة الإرسال مبكرًا.
+    set((state) => {
+      if (state.streaming[ctx.sessionId] !== ctx.controller) {
+        return state
+      }
+      return {
+        streaming: Object.fromEntries(
+          Object.entries(state.streaming).filter(([id]) => id !== ctx.sessionId)
+        ),
+      }
+    })
+  }
   if (get().streaming[ctx.sessionId] === undefined) {
     clearStreamPulse(ctx.sessionId)
   }
@@ -1097,25 +1165,33 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     dequeueQueuedSend(ctx.sessionId)
   }
   persist(ctx.sessionId)
-  if (
-    ctx.reply.status === 'done' &&
-    ctx.reply.stopReason === 'max_tokens' &&
-    ctx.reply.prefix === true &&
-    !ctx.controller.signal.aborted &&
-    hasRenderableContent(ctx.reply) &&
-    !ctx.request.resume &&
-    ctx.request.image !== true &&
-    ctx.request.threeD !== true &&
-    (ctx.request.autoContinueDepth ?? 0) < MAX_AUTO_CONTINUE_ROUNDS &&
-    canContinueReply({ ...ctx.reply, status: 'done' })
-  ) {
-    const depth = (ctx.request.autoContinueDepth ?? 0) + 1
+  if (autoContinue) {
+    // S2 — جولة الاستمرار مجدولة: نفس الرسالة (نفس id) تُستكمل، المعرفات
+    // محفوظة، والدمج بلا تكرار/فقد. القرار حُسب من shouldAutoContinue الصرف.
+    const depth = autoContinue.depth
     window.setTimeout(() => {
       if (
         deletingSessions.has(ctx.sessionId) ||
-        get().streaming[ctx.sessionId] !== undefined ||
         !getSession(ctx.sessionId)
       ) {
+        return
+      }
+      // إيقاف المستخدم أو إجهاض المراقب خلال فجوة الجدولة: الجولة الملغاة
+      // تُسوَّى "stopped" ولا يُستأنف شيء — الرد لا يعلق streaming أبدًا.
+      if (ctx.controller.signal.aborted) {
+        ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
+        updateReply(ctx.sessionId, ctx.reply)
+        set((state) => {
+          if (state.streaming[ctx.sessionId] !== ctx.controller) {
+            return state
+          }
+          return {
+            streaming: Object.fromEntries(
+              Object.entries(state.streaming).filter(([id]) => id !== ctx.sessionId)
+            ),
+          }
+        })
+        persist(ctx.sessionId)
         return
       }
       void streamReply(
@@ -1123,6 +1199,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         {
           ...ctx.reply,
           status: 'pending',
+          continuing: undefined,
           stopReason: undefined,
           stopDetails: undefined,
           error: undefined,

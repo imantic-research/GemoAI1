@@ -111,6 +111,10 @@ export type AssistantMessage = MessageBranch & {
     retryable?: boolean
     serverType?: string
   }
+  /** v2.1 (S2) — جولة استمرار جارية (finish_reason: length): الدور لم يكتمل بعد */
+  continuing?: true
+  /** v2.1 (C2) — هذا الرد نتج عن استئناف مهمة مقاطعة (checkpoint resume) */
+  resumedAfterInterruption?: true
   autoResume?: true
 }
 

@@ -4,6 +4,7 @@ import { buildCapabilityKey, getCapability } from '../providers/capabilityCache.
 import { ThinkTagFilter } from './thinkFilter.js'
 import type { MessageStreamEvent, MessageUsage } from './types.js'
 import { createAggregationState, applyToolCallDelta, finalizeToolCalls } from '../tools/toolCallAggregator.js'
+import { deriveStreamTermination, STOP_REASON_OF_TERMINATION } from './streamTermination.js'
 import type { DiscoveredModel, ProviderContext } from '../providers/types.js'
 import { currentToken } from '../../services/auth/store.js'
 
@@ -345,21 +346,6 @@ type StreamChunk = {
 const isErrorBody = (value: unknown): value is { error: { message: string } } =>
   typeof value === 'object' && value !== null && 'error' in value
 
-const toStopReason = (
-  finish: string | null | undefined
-): 'end_turn' | 'max_tokens' | 'refusal' | 'tool_use' => {
-  if (finish === 'length') {
-    return 'max_tokens'
-  }
-  if (finish === 'content_filter') {
-    return 'refusal'
-  }
-  if (finish === 'tool_calls') {
-    return 'tool_use'
-  }
-  return 'end_turn'
-}
-
 const toUsage = (usage: StreamUsage | null | undefined): MessageUsage | undefined => {
   if (!usage || typeof usage.prompt_tokens !== 'number') {
     return undefined
@@ -467,7 +453,8 @@ export async function* streamOpenAIMessage(
     throw new ApiError('protocol', '')
   }
   let started = false
-  let stopReason: 'end_turn' | 'max_tokens' | 'refusal' | 'tool_use' | null = null
+  let finishReason: string | null = null
+  let sawDoneMarker = false
   let usage: MessageUsage | undefined
   const toolCallAcc = createAggregationState()
   let sawStreamBytes = false
@@ -487,6 +474,7 @@ export async function* streamOpenAIMessage(
     for await (const { data } of readServerSentEvents(response.body, signal)) {
       sawStreamBytes = true
       if (data === '[DONE]') {
+        sawDoneMarker = true
         break
       }
       let chunk: StreamChunk
@@ -591,7 +579,7 @@ export async function* streamOpenAIMessage(
         usage = toUsage(chunk.usage)
       }
       if (choice?.finish_reason) {
-        stopReason = toStopReason(choice.finish_reason)
+        finishReason = choice.finish_reason
       }
     }
   } catch (error) {
@@ -618,6 +606,16 @@ export async function* streamOpenAIMessage(
     }
     throw classifyNetworkFailure(error)
   }
+  // S6 — قرار النهاية من سياسة البروتوكول الصرفة، لا من Boolean واحد:
+  // EOF بلا finish_reason و بلا [DONE] = interrupted (رد مبتور)،
+  // والنص الجزئي المستلم يُحفَظ (أُنزل أعلاه قبل هذا القرار).
+  const termination = deriveStreamTermination({
+    sawStreamEvents: started,
+    sawDoneMarker,
+    finishReason,
+    hasToolCalls: toolCallAcc.slots.size > 0,
+  })
+  const stopReason = STOP_REASON_OF_TERMINATION[termination]
   if (!started) {
     throw new ApiError('interrupted', '')
   }
@@ -665,13 +663,17 @@ export async function* streamOpenAIMessage(
   if (state.open) {
     yield { type: 'content_block_stop', index: state.open.index }
   }
-  const calls = finalizeToolCalls(toolCallAcc)
-  if (calls.length > 0) {
-    yield { type: 'agent_tool_calls', calls }
+  // الأدوات تُسلَّم فقط إذا كانت جولة الأدوات مكتملة دلاليًا (tool_calls):
+  // تدفق مبتور لا ينفّذ أدوات بمعاملات قد تكون مبتورة.
+  if (termination === 'tool_call_round_completed') {
+    const calls = finalizeToolCalls(toolCallAcc)
+    if (calls.length > 0) {
+      yield { type: 'agent_tool_calls', calls }
+    }
   }
   yield {
     type: 'message_delta',
-    delta: { stop_reason: stopReason ?? 'end_turn', stop_sequence: null },
+    delta: { stop_reason: stopReason, stop_sequence: null },
     usage,
   }
   yield { type: 'message_stop' }
