@@ -68,11 +68,14 @@ test('التميمة: أُزيلت تماماً من فوق صندوق الإر�
   // v0.7.3 — أمر المستخدم: لا تميمة ولا نص «Gemo» فوق صندوق الإرسال إطلاقاً.
   const input = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(!input.includes('GemoComposerMascot'), 'mascot must not render above the composer')
-  // v2.1 (T2) — عادت حالة المحرك للشريط الحي بغرض وظيفي جديد طلبه المستخدم:
-  // عنوان الحالة يعرض العملية الفعلية (أداة نشطة/انتظار موافقة) بدل
-  // «Generating response» المضلل. التميمة نفسها تبقى محذوفة.
-  assert.ok(input.includes('useAgentRuntime'), 'live status must derive from the real engine phase (T2)')
-  assert.ok(input.includes('toolActivity'), 'live status must name the actually-running tool (T2)')
+  // v2.2 — أمر المستخدم: «Generating…» كان يظهر مرتين (صندوق الإرسال +
+  // منطقة الرد). سطر الحالة الحي أُزيل من صندوق الإرسال من الجذور؛ مصدره
+  // الوحيد الآن منطقة الرد (رأس الخط الزمني/التفكير) عبر agentLiveStatus
+  // الذي يستمد طور المحرك الحقيقي (T2 محفوظ هناك لا هنا).
+  assert.ok(!input.includes('liveStatusTitle'), 'composer must not render a live status title (v2.2)')
+  assert.ok(!input.includes('liveRow'), 'composer live status row removed from the roots (v2.2)')
+  const replyArea = read('src/components/messages/timeline/agentLiveStatus.ts')
+  assert.ok(replyArea.includes('runtimePhase'), 'reply-area live status must derive from the real engine phase (T2)')
   assert.ok(!exists('src/components/chatInput/GemoComposerMascot.tsx'), 'mascot component deleted')
   assert.ok(!exists('src/components/chatInput/mascotStatusText.ts'), 'status phrases file deleted')
   const en = read('src/i18n/en.ts')

@@ -1,51 +1,157 @@
-/* Text Shimmer — v0.7.6 «إصلاح من الجذور: بلا قفل mood».
-   ShiningText بالحرفية: linear-gradient(110deg, dim 35%, bright 50%, dim 75%)
-   بخلفية 200%×100% مقصوصة على الحروف، background-position يدور من 200% 0
-   إلى -200% 0 بخطية تامة — الألوان من رموز ثيم التطبيق مباشرة (secondary →
-   primary) فتتكامل مع كل الثيمات (فاتح/داكن/ناعم) بلا ألوان ثابتة.
+/* TextShimmer — rebuilt from the roots on OpenCode's latest TextShimmer
+   (anomalyco/opencode · packages/ui/src/typography/text-shimmer/text-shimmer.css,
+   fetched 2026-12). A soft gradient window travels across the text while the
+   status is live; the strong-color glyphs are seen through the window. The
+   window and the text inside it move in opposite directions by the same
+   amount, so the glyphs stay put while the window travels — both are
+   transforms, which the compositor runs.
 
-   سبب الجذر في v0.7.5: الوميض كان مقيّداً بمود الأيقونات التجريبي فبدا
-   ميتاً على الإعداد الافتراضي (الأيقونات المستقرة). الوميض الآن يعمل
-   دائماً ولا علاقة له بمود الأيقونات. v0.7.8: قفل نظام التشغيل أُزيل من
-   الجذور — الحركة تتوقف فقط عند مفتاح Reduce Motion (body.motion-off). */
+   Theme: base = the theme's weak label color, peak = the strong label color.
+   No hard-coded colors, so every theme (light/dark/tinted) stays coherent. */
 
-.shimmer {
-  /* #404040 → لون النص الثانوي للثيم، #fff → لون النص الأساسي للثيم */
-  background-image: linear-gradient(
-    110deg,
-    var(--dsw-alias-label-secondary, #6e7480) 35%,
-    var(--dsw-alias-label-primary, #1f2430) 50%,
-    var(--dsw-alias-label-secondary, #6e7480) 75%,
-    var(--dsw-alias-label-secondary, #6e7480) 100%
+.root {
+  --text-shimmer-step: 45ms;
+  --text-shimmer-duration: 1200ms;
+  --text-shimmer-spread: 5.2ch;
+  --text-shimmer-gutter: calc(var(--text-shimmer-spread) + 1ch);
+  --text-shimmer-base-color: var(--dsw-alias-label-secondary, #6e7480);
+  --text-shimmer-peak-color: var(--dsw-alias-label-primary, #1f2430);
+  display: inline-flex;
+  align-items: baseline;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+.char {
+  display: inline-grid;
+  white-space: pre;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+.charBase,
+.charShimmer {
+  grid-area: 1 / 1;
+  white-space: pre;
+  transition: opacity 220ms ease-out;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+.charBase {
+  color: inherit;
+  opacity: 1;
+}
+
+/* Clipped to its box so the sweep's travel never adds overflow. */
+.charShimmer {
+  position: relative;
+  overflow: clip;
+  color: var(--text-shimmer-base-color);
+  opacity: 0;
+}
+
+.root[data-active='true'] .charShimmer {
+  opacity: 1;
+}
+
+.root[data-active='true'] .charBase {
+  opacity: 0;
+}
+
+/* The sweep is the text again in the peak colour, seen through a soft window
+   that crosses it. The window's centre runs from one gutter before the text
+   to one gutter past it. */
+.sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--text-shimmer-spread));
+  right: calc(-1 * var(--text-shimmer-spread));
+  display: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent calc(50% - var(--text-shimmer-spread)),
+    #000 50%,
+    transparent calc(50% + var(--text-shimmer-spread))
   );
-  background-size: 200% 100%;
-  background-position: 200% 0;
-  /* لا تضع no-repeat أبداً: التكرار اللانهائي هو ما يبقي التدرّج يغطي
-     النص كاملاً في كل لحظة بينما تمرّ المسحة اللامعة عبره (ShiningText). */
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: text-shimmer-sweep 2s linear infinite;
+  mask-image: linear-gradient(
+    90deg,
+    transparent calc(50% - var(--text-shimmer-spread)),
+    #000 50%,
+    transparent calc(50% + var(--text-shimmer-spread))
+  );
 }
 
-@keyframes text-shimmer-sweep {
-  from {
-    background-position: 200% 0;
+.sweepText {
+  display: block;
+  margin-left: var(--text-shimmer-spread);
+  margin-right: var(--text-shimmer-spread);
+  white-space: pre;
+  color: var(--text-shimmer-peak-color);
+}
+
+.charShimmer[data-run='true'] > .sweep {
+  display: block;
+}
+
+.charShimmer[data-run='true'] > .sweep,
+.charShimmer[data-run='true'] .sweepText {
+  animation-duration: var(--text-shimmer-duration);
+  animation-iteration-count: infinite;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-delay: calc(var(--text-shimmer-step) * var(--text-shimmer-index, 0) * -1);
+}
+
+.charShimmer[data-run='true'] > .sweep {
+  animation-name: text-shimmer-window;
+}
+
+.charShimmer[data-run='true'] .sweepText {
+  animation-name: text-shimmer-text;
+}
+
+/* The window is one spread wider than the text on each side, so its
+   percentages carry the spread back out. */
+@keyframes text-shimmer-window {
+  0% {
+    translate: calc(-50% + var(--text-shimmer-spread) - var(--text-shimmer-gutter)) 0;
   }
 
-  to {
-    background-position: -200% 0;
+  100% {
+    translate: calc(50% - var(--text-shimmer-spread) + var(--text-shimmer-gutter)) 0;
   }
 }
 
-/* إتاحة فقط: نص ثانوي ثابت عند طلب النظام تقليل الحركة */
+@keyframes text-shimmer-text {
+  0% {
+    translate: calc(50% + var(--text-shimmer-gutter)) 0;
+  }
 
-/* v0.7.7 — زر Reduce Motion: نص ثانوي ثابت بلا مسحة */
-:global(body.motion-off) .shimmer {
-  animation: none !important;
-  background-image: none;
-  background-position: 0 0;
-  color: var(--dsw-alias-label-secondary, #6e7480);
-  -webkit-text-fill-color: currentcolor;
+  100% {
+    translate: calc(-50% - var(--text-shimmer-gutter)) 0;
+  }
+}
+
+/* Reduce Motion (the app's single motion contract, v0.7.8+): the sweep stops
+   and the label stays a plain, readable text. The `!important` wins over the
+   higher-specificity [data-active='true'] rules so live labels never render
+   as an empty two-layer sandwich when motion is off. */
+:global(body.motion-off) .char {
+  display: inline;
+}
+
+:global(body.motion-off) .charShimmer {
+  display: none;
+}
+
+:global(body.motion-off) .charBase {
+  opacity: 1 !important;
+  transition: none;
 }

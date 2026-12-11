@@ -52,7 +52,7 @@ export const ReplyArea = memo(function ReplyArea({
       <div className={styles.area}>
         <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')}>
           <SquaresLoader />
-          <TextShimmer className="max-w-full truncate" duration={2}>{liveStatus.title}</TextShimmer>
+          <TextShimmer className="max-w-full truncate" text={liveStatus.title} active />
         </div>
       </div>
     )

@@ -935,24 +935,13 @@
   overflow: hidden;
 }
 
+/* v2.2 — تتابع دخول الصفوف المتدرّج أُزيل من الجذور: كان يعيد تشغيل
+   حركة كل صف (tl-row-in بتأخيرات nth-child) في كل مرة يُفتح فيها الخط
+   الزمني، فتُقرأ المراحل وكأنها تعمل من جديد («تكرار مراحل»). سلوك
+   OpenCode: الطيّ grid 0fr→1fr سلس، والقائمة تظهر بتلاشٍ واحد هادئ
+   بلا إعادة تشغيل للصفوف. */
 .collapseOpen .list {
   animation: tl-list-in 0.16s ease-out both;
-}
-
-.collapseOpen .row {
-  animation: tl-row-in 0.26s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-.collapseOpen .row:nth-child(1) { animation-delay: 0.02s; }
-.collapseOpen .row:nth-child(2) { animation-delay: 0.035s; }
-.collapseOpen .row:nth-child(3) { animation-delay: 0.05s; }
-.collapseOpen .row:nth-child(4) { animation-delay: 0.065s; }
-.collapseOpen .row:nth-child(5) { animation-delay: 0.08s; }
-.collapseOpen .row:nth-child(6) { animation-delay: 0.095s; }
-.collapseOpen .row:nth-child(n + 7) { animation-delay: 0.11s; }
-
-.collapseOpen .group {
-  animation: tl-row-in 0.2s ease-out both;
 }
 
 @keyframes tl-list-in {
@@ -960,23 +949,10 @@
   to { opacity: 1; }
 }
 
-@keyframes tl-row-in {
-  from {
-    opacity: 0;
-    transform: translateY(-5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* قفل الحركة الوحيد (v0.7.8): مفتاح Reduce Motion */
 
 :global(body.motion-off) .searchQuery,
-:global(body.motion-off) .collapseOpen .list,
-:global(body.motion-off) .collapseOpen .row,
-:global(body.motion-off) .collapseOpen .group {
+:global(body.motion-off) .collapseOpen .list {
   animation: none;
 }
 

@@ -58,10 +58,7 @@ import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
-import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { useTranslate } from '../../i18n/index.js'
-import { useAgentRuntime } from '../../services/tools/runtime.js'
-import { toolActivity } from '../../services/chat/activity.js'
 import styles from './ChatInput.module.css'
 
 export const ChatInput = memo(function ChatInput({ sessionId }: { sessionId: string | null }) {
@@ -79,23 +76,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streaming = useChatStore(
     (state) => sessionId !== null && Object.hasOwn(state.streaming, sessionId)
   )
-  // v2.1 (T2) — عنوان الحالة الحي من المحرك: الأداة النشطة عند العمل،
-  // وانتظار الموافقة عند الانتظار، وتوليد الرد فقط عند التوليد الفعلي.
-  const runtimePhase = useAgentRuntime((state) => (sessionId !== null ? state.sessions[sessionId]?.phase : undefined))
-  const runtimeTool = useAgentRuntime((state) => (sessionId !== null ? state.sessions[sessionId]?.tool : undefined))
-  const liveStatusTitle = useMemo(() => {
-    if (runtimePhase === 'waiting') {
-      return t('statusWaitingYou')
-    }
-    if (runtimePhase === 'working' && runtimeTool) {
-      const mapped = toolActivity(runtimeTool, { input: {}, status: 'running' })
-      return mapped.label.kind === 'key' ? t(mapped.label.key, mapped.label.params) : mapped.label.text
-    }
-    if (runtimePhase === 'planning') {
-      return t('statusPlanning')
-    }
-    return t('actGeneratingResponse')
-  }, [runtimePhase, runtimeTool, t])
+  /* v2.2 — سطر حالة «Generating response…» أُزيل من صندوق الإرسال من
+     الجذور (أمر المستخدم: يظهر مرتين). الحالة الحية مصدرها الوحيد الآن
+     منطقة الرد: رأس الخط الزمني + صفا التفكير/الأدوات (ReplyArea)،
+     وصندوق الإرسال يكتفي بزر الإيقاف. */
   const sessionMode = useChatStore((state) => {
     if (sessionId === null) {
       return null
@@ -501,14 +485,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
       {!voiceActive ? (
       <>
-      {/* v2.1 (T2) — شريط الحالة الحي يُشتق من حالة المحرك الفعلية: أثناء
-          تنفيذ أداة يعرض اسم العملية الجارية (Searching/Creating image/…)،
-          وعند انتظار الموافقة يعرض ذلك — لا "Generating response" مضللًا. */}
-      {streaming ? (
-        <div className={styles.liveRow} role="status" aria-live="polite">
-          <TextShimmer duration={2}>{liveStatusTitle}</TextShimmer>
-        </div>
-      ) : null}
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
