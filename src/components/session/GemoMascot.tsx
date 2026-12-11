@@ -2,25 +2,28 @@ import clsx from 'clsx'
 import styles from './GemoMascot.module.css'
 
 /**
- * v0.8.1 — تميمة Gemo بلغة المشروع (SVG خطي، بلا صور نقطية، بلا خلفية).
+ * v0.8.2 — تميمة Gemo: صورة واحدة فقط، مطابقة للصورة التي أرسلها المستخدم.
  *
- * نسختان فقط، مطابقتان للصور التي أرسلها المستخدم:
- * • النهار (day): الوجه الخطي العادي — رأس بيضاوي مفتوح من أسفل اليسار،
- *   عينان قصيرتان سميكتان، وفم بشكل حلقة بذيل نازل.
- * • الليل (night): نفس الوجه وفوق رأسه قبعة ساحر (نجوم + هلال + حافة عريضة).
+ * «زيل كل صوره و خلي هذه فقط»: لا نسخة نهار/ليل بعد الآن — قبعة الساحر
+ * الزرقاء بالنجوم والهلال دائماً. «ما تزيل خلفيتها تمام»: الرسم داخل لوحة
+ * مربعة مستديرة الحواف بلون سطح الثيم (فاتحة/داكنة)، فلا يبقى أبيض صريح
+ * ولا يُقصّ دائرياً. «ما تعمل عليها تأثير»: لا ظل، لا توهج، لا فلتر، لا
+ * حركة، ولا تبديل عند الضغط — الخطوط والألوان ثابتة.
  *
- * «زيل عليه أي تأثير ما تعمل خليها عادي» — لا توهج، لا ظل، لا طفو، لا
- * وميض، ولا تبديل عند الضغط: الرسم ثابت، واللون من رمز الثيم فيتبع
- * الثيم الفاتح والداكن. لا طبقة خلفية إطلاقاً (شفاف تماماً).
+ * اللون: الوجه من رمز الثيم (label-primary) فيظهر في الثيمين، والقبعة زرقاء
+ * ثابتة، والنجوم والهلال بيضاء.
  */
-export const GemoMascot = ({ night, className }: { night: boolean; className?: string }) => (
-  <span
-    className={clsx(styles.mascot, className)}
-    data-slot="gemo-mascot"
-    data-variant={night ? 'night' : 'day'}
-    aria-hidden
-  >
+const STAR =
+  'M0-1L.294-.309L1-.309L.44.118L.647.809L0 .382L-.647.809L-.44.118L-1-.309L-.294-.309Z'
+
+const Star = ({ x, y, r }: { x: number; y: number; r: number }) => (
+  <path d={STAR} transform={`translate(${x} ${y}) scale(${r})`} />
+)
+
+export const GemoMascot = ({ className }: { className?: string }) => (
+  <span className={clsx(styles.plate, className)} data-slot="gemo-mascot" aria-hidden>
     <svg
+      className={styles.art}
       viewBox="0 0 120 120"
       fill="none"
       stroke="currentColor"
@@ -28,39 +31,30 @@ export const GemoMascot = ({ night, className }: { night: boolean; className?: s
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {/* الرأس: بيضاوي عريض مفتوح عند أسفل اليسار (كالرسم الأصلي) */}
-      <path d="M20.1 62.1A44 33 0 1 1 21.9 92.5" strokeWidth={7} />
-      {/* العينان: قصيرتان وسميكتان، مائلتان قليلاً للخارج */}
-      <path d="M47.5 64.5 46.3 78" strokeWidth={9} />
-      <path d="M72.5 64 73.7 77.5" strokeWidth={9} />
-      {/* الفم: حلقة عند الذقن + ذيل نازل يقطع حافة الرأس */}
-      <circle cx="58" cy="91.5" r="11.5" strokeWidth={7} />
-      <path d="M66.5 101c3 5.6.8 9.6-3.8 12.2-3.2 1.8-5.6 2.8-7.8 5.4" strokeWidth={7} />
-      {night ? (
-        <g className={styles.hat}>
-          {/* القبعة: مخروط مائل + حافة عريضة، بلون العلامة والحد من لون الثيم */}
-          <path
-            d="M27 42C33 25 45 7 59 4.5c7.6-1.4 12.4 3.2 14.8 9 .7 1.8 1.9 3 4.3 3.8-5 2.5-10.2 4.1-15.6 5 3.5 3 5.3 7.4 6.5 12l2.2 7.7Z"
-            fill="var(--dsw-alias-brand-primary, #3964fe)"
-            strokeWidth={4.4}
-          />
-          <ellipse
-            cx="60"
-            cy="43"
-            rx="40"
-            ry="9.5"
-            fill="var(--dsw-alias-brand-primary, #3964fe)"
-            strokeWidth={4.4}
-          />
-          {/* نجوم وهلال أبيض — نفس زخرفة الصورة */}
-          <g fill="#ffffff" stroke="none">
-            <path d="M52.5 11.5l2 4.4 4.8.4-3.7 3.1 1.1 4.7-4.2-2.4-4.2 2.4 1.1-4.7-3.7-3.1 4.8-.4z" />
-            <path d="M64.5 24l1.4 3 3.3.3-2.5 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.5-2.2 3.3-.3z" />
-            <path d="M43.5 24.5l1.3 2.7 3 .3-2.3 2 .6 2.9-2.6-1.5-2.6 1.5.6-2.9-2.3-2 3-.3z" />
-          </g>
-          <path d="M70 13a7.4 7.4 0 1 0 5.2 12.6" stroke="#ffffff" strokeWidth={3.4} fill="none" />
+      {/* الوجه: بيضاوي عريض مفتوح من الأسفل، وعينان سميكتان تحته مباشرة */}
+      <path d="M41 106A38 27 0 1 1 79 106" strokeWidth={7} />
+      <path d="M47.5 58v14" strokeWidth={9} />
+      <path d="M72.5 58v14" strokeWidth={9} />
+      {/* الفم: حلقة عند الذقن + ذيل نازل يقطع حافة الوجه */}
+      <circle cx="62" cy="90" r="10.5" strokeWidth={7} />
+      <path d="M70 96c3 6 0 10-6 13" strokeWidth={7} />
+
+      {/* قبعة الساحر: مخروط طويل مائل + حافة عريضة، بنفس الأزرق في الثيمين */}
+      <g className={styles.hat} transform="translate(61 49) scale(1.12) translate(-61 -49)">
+        <path
+          d="M44 48C46 35 53 19 60 11c2.5-2.5 6.5-2.5 8.5 1l3 4.5-3.5 2 3 3.5c2 2.5.5 6-2.5 6.5L80 48Z"
+          strokeWidth={4} />
+        <ellipse cx="61" cy="48" rx="31" ry="7.5" transform="rotate(-3 61 48)" strokeWidth={4} />
+        <g stroke="none">
+          <Star x={62} y={19} r={3.8} />
+          <Star x={72} y={27} r={2.7} />
+          <Star x={55} y={30} r={2.4} />
+          <Star x={53} y={42} r={3} />
+          <Star x={71} y={41} r={2.5} />
+          {/* الهلال */}
+          <path d="M63 28a6 6 0 1 0 5.5 9.4A6.9 6.9 0 0 1 63 28Z" />
         </g>
-      ) : null}
+      </g>
     </svg>
   </span>
 )

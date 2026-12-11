@@ -47,10 +47,9 @@ test('v0.8.1: العرض الكامل نافذة كاملة لا نافذة من
   assert.ok(/> iframe \{[^}]*flex: 1 1 auto/s.test(css), 'preview fills the full window height')
 })
 
-test('v0.8.1: تميمة Gemo بلا خلفية وبلا تأثير', () => {
+test('v0.8.1: التميمة رسم خطي داخل لوحة الثيم وبلا تأثير', () => {
   const mascot = read('src/components/session/GemoMascot.tsx')
-  assert.ok(mascot.includes('fill="none"') && mascot.includes('viewBox="0 0 120 120"'), 'line art on a transparent canvas')
-  assert.ok(!/mascot[^\n]*background/.test(read('src/components/session/GemoMascot.module.css')), 'no background painted behind the mascot')
+  assert.ok(mascot.includes('fill="none"') && mascot.includes('viewBox="0 0 120 120"'), 'line art canvas')
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('titleMark'), 'the extra mark under the greeting is gone')
 })
