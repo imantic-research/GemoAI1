@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -12,11 +12,25 @@ const sources = [
   'worker/src/rateLimit.ts',
   'worker/src/observability.ts',
   'src/services/tools/jsonRepair.ts',
-  'src/services/tools/textToolCall.ts',
+  'src/services/tools/toolCallAggregator.ts',
   'src/services/tools/contextCompact.ts',
-  'src/services/tools/toolContract.ts',
   'src/services/tools/tokenEstimate.ts',
+  'src/services/tools/core/types.ts',
+  'src/services/tools/core/validation.ts',
+  'src/services/tools/core/result.ts',
+  'src/services/tools/core/security.ts',
+  'src/services/tools/core/stepFactory.ts',
+  'src/services/tools/core/registry.ts',
+  'src/services/tools/core/executor.ts',
+  'src/services/tools/core/prompt.ts',
+  'src/services/tools/catalog/web.ts',
+  'src/services/tools/catalog/memory.ts',
+  'src/services/tools/catalog/skills.ts',
+  'src/services/tools/catalog/compact.ts',
+  'src/services/tools/catalog/services.ts',
+  'src/services/tools/catalog/serviceAdapters.ts',
   'src/services/chat/engineRouting.ts',
+  'src/services/chat/intentClassifier.ts',
   'src/services/chat/contextPlan.ts',
   'src/services/policy/responsePolicy.ts',
   'src/services/policy/prompt/modules.ts',
@@ -59,6 +73,14 @@ export const buildUnits = () => {
     { cwd: root, stdio: 'pipe' },
   )
   built = true
+  const link = resolve(outDir, 'node_modules')
+  if (!existsSync(link)) {
+    try {
+      symlinkSync(resolve(root, 'node_modules'), link, 'dir')
+    } catch {
+      rmSync(link, { force: true })
+    }
+  }
   return outDir
 }
 

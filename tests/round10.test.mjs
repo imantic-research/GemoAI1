@@ -40,13 +40,17 @@ test('الصوت: لغة إدخال صوتي صريحة + قراءة تتبع ل
   assert.ok(read('src/i18n/en.ts').includes("settingsVoiceInputLang:"), 'i18n key required')
 })
 
-test('الموافقات: خارج صندوق الإرسال، متحكم ثلاثي في الإعدادات', () => {
+test('الموافقات: نظام الموافقات العام أُزيل — تأكيد فقط للأفعال الخارجية الحساسة', () => {
   const input = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(!input.includes('ApprovalSelector'), 'composer must not render the approval hand')
   assert.ok(!existsSync(resolve(root, 'src/components/chatInput/ApprovalSelector.tsx')), 'old selector files must be deleted')
   const dialog = read('src/components/settings/SettingsDialog.tsx')
-  assert.ok(dialog.includes('ApprovalPolicySetting') && dialog.includes('setPermissionMode'), 'settings must own the permission mode control')
-  assert.ok(dialog.includes("'readonly'") && dialog.includes("'standard'") && dialog.includes("'full'"), 'three modes required')
+  assert.ok(
+    !dialog.includes('ApprovalPolicySetting') && !dialog.includes('setPermissionMode'),
+    'the general agent approval modes are gone from settings (v2 rebuild)'
+  )
+  const security = read('src/services/tools/core/security.ts')
+  assert.ok(security.includes('requiresUserConfirmation'), 'sensitive external actions keep user confirmation')
 })
 
 test('منتقي النماذج: شرائح قوة مدمجة بلا قائمة فرعية + إصلاح عرض الهاتف', () => {

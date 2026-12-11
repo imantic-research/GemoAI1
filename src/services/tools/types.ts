@@ -157,40 +157,8 @@ export const PHASE_PRESENTATION: Record<AgentPhase, PhasePresentation> = {
   blocked: { activeKey: 'agentPhaseBlocked', tone: 'danger' },
 }
 
-export type BuiltinToolName =
-  | 'web_search'
-  | 'read_link'
-  | 'web_download'
-  | 'image_generate'
-  | 'tool_search'
-  | 'tool_describe'
-  | 'tool_list_available'
-  | 'image_edit'
-  | 'image_analyze'
-  | 'image_upscale'
-  | 'image_variation'
-  | 'image_export'
-  | 'memory_save'
-  | 'memory_search'
-  | 'compact_context'
-  | 'api_request'
-  | 'skill_save'
-  | 'skill_list'
-
-export type PluginToolName =
-  | 'github_search'
-  | 'github_read_file'
-  | 'github_write_file'
-  | 'gdrive_search'
-  | 'gdrive_read_file'
-  | 'gmail_search'
-  | 'gmail_read'
-  | 'notion_search'
-  | 'onedrive_search'
-  | 'onedrive_read'
-  | 'slack_search'
-
-export type AgentToolName = BuiltinToolName | PluginToolName
+/** أسماء الأدوات تُدار مركزيًا في tools/core/registry.ts — لا قوائم مكررة هنا */
+export type AgentToolName = string
 
 export type AgentStepPart = {
   type: 'agent_step'

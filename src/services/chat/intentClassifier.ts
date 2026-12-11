@@ -118,3 +118,160 @@ export const classifyChatIntent = (text: string): ChatIntent => {
   }
   return { needTools: true, domain: best.domain, confidence: best.confidence }
 }
+
+// ---------------------------------------------------------------------------
+// مصنّف نية تسليم ملف/منتج (انتقل من tools/toolContract القديم — الجولة v1.0):
+// يحدد إن كان الطلب يطلب صناعة عنصر قابل للتسليم، لتفعيل أدوات الكتابة في الشات.
+// ---------------------------------------------------------------------------
+export type ArtifactIntentSignals = {
+  verb: boolean
+  noun: boolean
+  fileExtension: boolean
+  explicitDelivery: boolean
+  negated: boolean
+  interrogative: boolean
+}
+
+export type ArtifactIntentResult = {
+  intent: boolean
+  confidence: number
+  signals: ArtifactIntentSignals
+  matched?: string[]
+}
+
+const ARTIFACT_VERBS: readonly string[] = [
+  'create', 'build', 'make', 'write', 'generate', 'design', 'produce',
+  'implement', 'develop', 'save', 'export', 'prepare', 'draft',
+  'code', 'ship', 'scaffold', 'set up', 'add',
+  'edit', 'modify', 'change', 'update', 'fix', 'refactor', 'improve', 'extend',
+  'complete', 'continue', 'patch', 'revise', 'rename', 'replace', 'remove',
+  'delete', 'optimize', 'adjust', 'correct', 'enhance', 'amend', 'finish',
+  'أنشئ', 'انشئ', 'اصنع', 'صمم', 'اكتب', 'اعمل', 'احفظ', 'بني', 'أنشِي', 'ابنِ', 'ابن', 'طلّع', 'طلع لي', 'جهّز', 'جهز',
+  'عدّل', 'عدل ', 'عدّلي', 'غيّر', 'غير ', 'غيّري', 'بدّل', 'بدل ', 'حدّث', 'حدث ', 'أصلح', 'اصلح', 'صلح ',
+  'صحّح', 'صحح ', 'كمّل', 'كمل ', 'أكمل', 'اكمل', 'استمر', 'تابع', 'حسّن', 'حسن ', 'وسّع', 'وسع ',
+  'أضف', 'اضف', 'ضيف', 'احذف', 'شيل', 'أعد ', 'اعد ', 'خلّص', 'نمّي', 'ظبّط', 'ظبط',
+  '创建', '建立', '生成', '制作', '製作', '编写', '編寫', '写一', '做一', '新建', '帮我做', '帮我写', '写个', '做个', '搭一个', '开发', '開發',
+  '修改', '编辑', '更改', '更新', '修复', '修补', '继续', '接着做', '接着改', '完善', '优化', '重构', '删除', '移除', '添加', '改进', '补全', '调整', '改正',
+]
+
+const ARTIFACT_NOUNS: readonly string[] = [
+  'html', 'web page', 'webpage', 'website', 'landing page', 'site', 'page',
+  'app', 'application', 'dashboard', 'widget', 'game', 'component',
+  'file', 'document', 'report', 'presentation', 'slides', 'slide deck', 'resume', 'cv',
+  'spreadsheet', 'csv', 'json file', 'script', 'program', 'project', 'form',
+  'tool', 'cli', 'api', 'library', 'package', 'template', 'workflow',
+  'code', 'function', 'component', 'style', 'layout', 'theme', 'config',
+  'title', 'heading', 'color', 'text', 'label', 'background', 'icon', 'logo',
+  'button', 'section', 'navbar', 'footer', 'menu', 'banner', 'hero',
+  'scene', '3d', 'animation', 'visualization',
+  'مشهد', 'أنيميشن', '场景', '动画',
+  'صفحة', 'موقع', 'تطبيق', 'ملف', 'تقرير', 'عرض تقديمي', 'سيرة', 'لعبة', 'نموذج', 'أداة', 'اداة', 'سكربت', 'برنامج', 'مشروع', 'واجهة', 'قالب',
+  'كود', 'نسخه', 'نسخة', 'دالة', 'تنسيق', 'سمة', 'ثيم', 'تصميم',
+  'عنوان', 'نص', 'لون', 'خلفية', 'زر', 'قسم', 'شعار', 'أيقونة', 'ايقونة', 'تذييل', 'قائمة',
+  '网页', '页面', '网站', '应用', '文件', '报告', '简历', '幻灯片', '表格', '游戏', '表单', '工具', '脚本', '程序', '项目', '模板', '组件', '主页', '个人主页', '落地页', '控制台',
+  '代码', '样式', '标题', '函数', '配置', '颜色', '文字', '按钮', '背景', '图标', '布局',
+]
+
+const FILE_EXTENSION_RE = /\.(?:html?|css|js|jsx|ts|tsx|py|java|go|rs|c|cpp|cs|rb|php|swift|kt|sh|sql|md|json|ya?ml|xml|csv|txt|ipynb|vue|svelte)\b/i
+
+const EXPLICIT_DELIVERY: readonly string[] = [
+  'save it as', 'save as', 'as a file', 'as an html', 'in a file', 'into a file', 'write it to', 'write to file',
+  'deliver the file', 'create the file', 'in one file', 'single file', 'one html file',
+  'في ملف', 'احفظه في', 'اكتبه في ملف', 'أنشئ ملف', 'سلمني ملف',
+  '保存为文件', '写入文件', '输出为文件', '存成文件', '保存为', '输出成',
+]
+
+const NON_ARTIFACT_LEADS: readonly string[] = [
+  'what is', 'what are', 'what does', 'how does', 'how do', 'how to', 'how can i',
+  'explain', 'difference between', 'tell me about', 'why is', 'why does', 'who is',
+  'when did', 'where is', 'can you explain', 'is there', 'are there',
+  'ما هو', 'ما هي', 'ما معنى', 'شرح', 'لماذا', 'كيف يعمل', 'كيف أتعلم', 'اشرح', ' ما الفرق',
+  '什么是', '是什么', '解释', '为什么', '怎么用', '如何使用', '介绍一下', '区别',
+]
+
+const NEGATION_MARKERS: readonly string[] = [
+  "don't", 'do not', "doesn't", 'does not', 'no need', 'without', 'instead of', 'rather than',
+  "isn't", 'is not', 'never', 'stop',
+  'لا ', 'بدون', 'بدل', 'بدلاً من', 'ليس', 'لا داعي',
+  '不要', '不用', '别', '无需', '而不是', '不必',
+]
+
+export const ARTIFACT_INTENT_THRESHOLD = 0.5
+
+export const classifyArtifactIntentDetailed = (question: string): ArtifactIntentResult => {
+  const raw = question.toLowerCase()
+  const haystack = raw.replace(/\s+/g, ' ')
+  const signals: ArtifactIntentSignals = {
+    verb: false,
+    noun: false,
+    fileExtension: false,
+    explicitDelivery: false,
+    negated: false,
+    interrogative: false,
+  }
+  const matched: string[] = []
+  let verbAt = -1
+  let verbText = ''
+  for (const verb of ARTIFACT_VERBS) {
+    const found = haystack.indexOf(verb)
+    if (found >= 0 && (verbAt < 0 || found < verbAt)) {
+      verbAt = found
+      verbText = verb
+    }
+  }
+  if (verbAt >= 0) {
+    signals.verb = true
+    matched.push(`verb:${verbText}`)
+    const window = haystack.slice(Math.max(0, verbAt - 30), verbAt + verbText.length)
+    signals.negated = NEGATION_MARKERS.some((marker) => window.includes(marker))
+  }
+  let nounAt = -1
+  let nounText = ''
+  for (const noun of ARTIFACT_NOUNS) {
+    const found = haystack.indexOf(noun)
+    if (found >= 0 && (nounAt < 0 || found < nounAt)) {
+      nounAt = found
+      nounText = noun
+    }
+  }
+  if (nounAt >= 0) {
+    signals.noun = true
+    matched.push(`noun:${nounText}`)
+  }
+  const extensionMatch = FILE_EXTENSION_RE.exec(haystack)
+  if (extensionMatch) {
+    signals.fileExtension = true
+    matched.push(`ext:${extensionMatch[0]}`)
+  }
+  for (const phrase of EXPLICIT_DELIVERY) {
+    if (haystack.includes(phrase)) {
+      signals.explicitDelivery = true
+      matched.push(`delivery:${phrase}`)
+      break
+    }
+  }
+  const lead = haystack.slice(0, 40)
+  signals.interrogative = NON_ARTIFACT_LEADS.some((leadSignal) => lead.includes(leadSignal))
+
+  let confidence = 0
+  if (signals.fileExtension) confidence += 0.45
+  if (signals.explicitDelivery) confidence += 0.45
+  if (signals.verb) confidence += 0.2
+  if (signals.noun) confidence += 0.2
+  if (signals.verb && signals.noun && verbAt >= 0 && nounAt >= 0 && Math.abs(nounAt - verbAt) <= 80) {
+    confidence += 0.15
+  }
+  if (signals.negated) confidence -= 0.5
+  if (signals.interrogative) confidence -= 0.3
+  confidence = Math.max(0, Math.min(1, confidence))
+  const intent = confidence >= ARTIFACT_INTENT_THRESHOLD && !signals.negated
+  return {
+    intent,
+    confidence: Math.round(confidence * 100) / 100,
+    signals,
+    ...(matched.length > 0 ? { matched } : {}),
+  }
+}
+
+export const classifyArtifactIntent = (question: string): boolean =>
+  classifyArtifactIntentDetailed(question).intent

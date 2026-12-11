@@ -3,11 +3,9 @@ import { useRef, useState, type ReactNode } from 'react'
 import {
   BarChart3,
   Bell,
-  BookOpen,
   Brain,
   Database,
   AudioLines,
-  Hand,
   Moon,
   Palette,
   Save,
@@ -43,11 +41,6 @@ import {
 } from '../../services/settings.js'
 import { usePageNav, openPage } from '../../services/nav.js'
 import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
-import {
-  setPermissionMode,
-  usePermissionMode,
-  type PermissionMode,
-} from '../../services/tools/permissions.js'
 import { OPENAI_VOICES, type TtsVoice } from '../../services/api/voices.js'
 import { getSpeechStatus } from '../../services/api/speech.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
@@ -182,7 +175,6 @@ const SettingsContent = () => {
                 {/* الجولة 9 — «ميزة التطور» التي كانت بلا زر (شكوى الأزرار المخفية):
                     مفتاح تطور مهارات الوكيل ظاهر الآن في General مباشرة */}
                 <EvolutionRow />
-                <ApprovalPolicySetting />
                 <VoiceInputLangSetting />
                 <AutoReadAloudRow />
                 <TtsVoiceSetting />
@@ -401,100 +393,6 @@ const EvolutionRow = () => {
       description={t('engineSkillEvolutionHint')}
       checked={skillEvolution}
       onChange={(value) => setEngineSetting('skillEvolution', value)}
-    />
-  )
-}
-
-/** الجولة 10 — سياسة الموافقات انتقلت من صندوق الإرسال إلى الإعدادات (أمر «زيلها من
-    صندوق إرسال و غيرها في settings هناك افضل»): متحكم ثلاثي دقيق بنفس لغة الصفوف،
-    أيقونة كل وضع تتبع لونه، ووصف الخلية يعرض شرح الوضع المختار حياً. الموافقات
-    المعلّقة نفسها تبقى قابلة الحلّ من مركز الإشعارات ومن الخط الزمني داخل الجلسة. */
-const ShieldHalfIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    {...props}
-  >
-    <path
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth="2"
-      d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1zm-8 9V2"
-    />
-  </svg>
-)
-
-const APPROVAL_MODES: {
-  id: PermissionMode
-  labelKey: TranslationKey
-  descKey: TranslationKey
-  color: string
-  icon: React.ComponentType<React.SVGProps<SVGSVGElement>>
-}[] = [
-  {
-    id: 'readonly',
-    labelKey: 'approvalModeReadonly',
-    descKey: 'approvalModeReadonlyDesc',
-    color: '#7e9cc0',
-    icon: BookOpen,
-  },
-  {
-    id: 'standard',
-    labelKey: 'approvalModeStandard',
-    descKey: 'approvalModeStandardDesc',
-    color: '#f5a623',
-    icon: Hand,
-  },
-  {
-    id: 'full',
-    labelKey: 'approvalModeFull',
-    descKey: 'approvalModeFullDesc',
-    color: '#ef4444',
-    icon: ShieldHalfIcon,
-  },
-]
-
-const ApprovalPolicySetting = () => {
-  const t = useTranslate()
-  const mode = usePermissionMode((state) => state.permissionMode)
-  const current = APPROVAL_MODES.find((item) => item.id === mode) ?? APPROVAL_MODES[1]
-  return (
-    <SettingCell
-      label={t('approvalSelectorLabel')}
-      description={t(current.descKey)}
-      status={null}
-      className={styles.modeCell}
-      action={
-        <div className={styles.modeSeg} role="radiogroup" aria-label={t('approvalPolicyTitle')}>
-          {APPROVAL_MODES.map((item) => {
-            const selected = item.id === mode
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={clsx(styles.modeSegItem, selected && styles.modeSegItemActive)}
-                style={{ '--mode-c': item.color } as React.CSSProperties}
-                onClick={() => {
-                  if (!selected) {
-                    setPermissionMode(item.id)
-                  }
-                }}
-              >
-                <item.icon aria-hidden />
-                {t(item.labelKey)}
-              </button>
-            )
-          })}
-        </div>
-      }
     />
   )
 }

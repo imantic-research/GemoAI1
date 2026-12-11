@@ -7,7 +7,6 @@ import { forgetInteractiveCardsForMessages } from '../interactive.js'
 import { hasResumableCheckpoint } from '../../tools/checkpoints.js'
 import { maybeAutoResume } from './autoResume.js'
 import { clearAgentSession } from '../../tools/runtime.js'
-import { clearToolDiscoverySession } from '../../tools/toolDiscovery.js'
 import { discardQueuedSend } from './sendQueue.js'
 import { clearSessionTrackedFiles } from '../../tools/fileTracker.js'
 import { recordFeedback } from '../../usage/store.js'
@@ -270,7 +269,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
       forgetInteractiveCardsForMessages(sessionRecord.messages.map((message) => message.id))
     }
     clearAgentSession(id)
-    clearToolDiscoverySession(id)
+    // (v2) لا حالة اكتشاف لكل جلسة بعد الآن
     clearSessionTrackedFiles(id)
     set((state) => ({
       sessions: state.sessions.filter((session) => session.id !== id),

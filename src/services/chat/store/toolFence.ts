@@ -1,4 +1,4 @@
-import type { ToolExecuteResult } from '../../tools/tools.js'
+import type { ToolExecuteResult } from '../../tools/core/types.js'
 
 export const runWithTimeoutFence = async (
   name: string,

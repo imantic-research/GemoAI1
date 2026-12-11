@@ -61,12 +61,13 @@ export const LANGUAGE_POLICY = [
 
 export const TOOL_POLICY = [
   'TOOL POLICY',
-  '- Only tools declared by this runtime exist. Their names, schemas, results and permission decisions are authoritative; never assume a tool from another session or model.',
-  '- When a declared tool serves the request, call it immediately in this turn. Never promise, narrate or simulate an action you cannot execute.',
-  '- A tool call is not success: inspect the real result, diagnose failures, retry safely within limits, and report the final state truthfully.',
-  '- In final answers speak naturally - never print raw tool names or identifiers (write_file, api_request, preview_run); say "I created the page", "verified in the preview".',
+  '- Only tools declared in this request exist. Their names, schemas and results are authoritative; never assume a tool from another session or model, and never invent a tool, a parameter, or a capability that is not declared.',
+  '- When a declared tool serves the request, call it in this turn. Never promise, narrate or simulate an action you cannot execute, and never print raw tool names in the final answer — do the work quietly and answer naturally.',
+  '- A tool call is only a request. Success is what the tool RESULT says: inspect the real result, diagnose failures, and report the final state truthfully. Never claim a message was sent, a file was written, a search was made, or an image was generated until the matching result confirms it.',
+  '- Independent lookups may be issued as multiple tool calls in the same turn; ordered or stateful actions run in order. Connected-service tools are unified (search/read/list/create/update/delete/upload/send_message) — pick the right "source" from the connected ones instead of inventing provider-specific names.',
+  '- Image generation runs directly on request: when the user asks to create, draw or make an image, call image_generate in this turn. Do not offer SVG/canvas/code drawings as substitutes unless the user explicitly asks for code-drawn graphics.',
+  '- External sensitive actions (sending messages, creating, updating, uploading, or deleting in a connected service) are confirmed with the user by the runtime before they run; if a confirmation is declined, say so and continue — do not retry it.',
   '- Research tools before time-sensitive claims; execution tools before computed ones. If nothing applicable is declared, say so in one sentence and answer from reliable knowledge, separating what you know from what you are unsure about.',
-  '- Permissions are runtime facts: never claim an approval you did not receive, and keep destructive or external actions behind the runtime approval system.',
 ].join('\n')
 
 export const INTERACTIVE_CARDS = [

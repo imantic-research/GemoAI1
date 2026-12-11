@@ -1,29 +1,29 @@
-import { createId } from '../../../../utils/id.js'
+/**
+ * Gemo Tools v2 — حلقة تنفيذ الاستدعاءات داخل مسار المحادثة.
+ *
+ * الدورة الموحّدة (مستوحاة من وثائق MiniMax): كل استدعاء أداة يرتبط
+ * بمعرّفه الفريد (tool_call_id)؛ نتائج الأدوات تعود للنموذج كرسائل
+ * role:"tool" مرتبطة بمعرّف استدعائها؛ الاستدعاءات المستقلة (قراءة/بحث)
+ * تُنفَّذ تزامنيًا، والأفعال الخارجية الحساسة تُنفَّذ تتابعيًا وبعد تأكيد
+ * المستخدم. هذه الطبقة مسؤولة عن العرض (خطوات/مراحل/صور/ملفات) فقط،
+ * أما الدورة المجرّدة فتعيش في tools/core/executor.
+ */
+
 import type { AgentToolCall } from '../../../api/types.js'
-import { getModelInfoIn } from '../../../providers/store.js'
-import { getToolPolicy } from '../../../integrations/store.js'
-import { createAgentStep, fallbackHintFor, type ToolContext } from '../../../tools/tools.js'
-import { noteToolUsage } from '../../../tools/toolDiscovery.js'
-import { validateToolInput } from '../../../tools/toolSchema.js'
-import { serializeForModel, toUnifiedResult, capToolOutput } from '../../../tools/toolResult.js'
-import { resolvePermission } from '../../../tools/permissions.js'
-import { bumpAgentSteps, setAgentPhase } from '../../../tools/runtime.js'
-import type { AgentToolName, PluginAuthPart } from '../../../tools/types.js'
+import { createAgentStep } from '../../../tools/core/stepFactory.js'
+import { runToolCallCycle, partitionBatch, runParallel, type ToolCallRequest, type CycleOutcome } from '../../../tools/core/executor.js'
+import { trailContentFor } from '../../../tools/core/result.js'
+import type { GemoToolDefinition, ToolContext } from '../../../tools/core/types.js'
+import { setAgentPhase, bumpAgentSteps } from '../../../tools/runtime.js'
 import { summarizeArgs } from '../../../tools/checkpoints.js'
-import { validateToolResult } from '../../../tools/validation.js'
+import { recordFileWrite } from '../../../tools/fileTracker.js'
 import { compactAgentTrail } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
-import { getPluginToolPolicy, isPluginToolName } from '../../../tools/pluginTools.js'
-import { getDynamicToolPolicy, isDynamicToolName, executeDynamicToolHardened } from '../../../tools/mcpManager.js'
-import { toolMetrics } from '../../../tools/toolMetrics.js'
-import { bumpEngineCounter } from '../../../tools/toolDiagnostics.js'
-import { analyzeExecutionProgress, DISCOVERY_STREAK_LIMIT, discoveryBudgetRefusal, isArtifactTool, isDiscoveryTool } from '../../../tools/toolContract.js'
-import { recordFileWrite } from '../../../tools/fileTracker.js'
+import { getModelInfoIn } from '../../../providers/store.js'
 import { requestToolApproval } from '../../../notifications/store.js'
 import { toolActivity } from '../../activity.js'
 import { translate } from '../../../../i18n/index.js'
 import { collectProjectFiles } from '../engine.js'
-import { executeHardened, executeHardenedPlugin } from '../../../tools/toolExecution.js'
 import {
   emitStage,
   settleStage,
@@ -31,10 +31,72 @@ import {
   pushTrail,
   resetTrail,
   saveLoopCheckpoint,
-  isKnownTool,
   flush,
   type TurnState,
 } from './context.js'
+
+/** عقود النتائج: نجاح بلا مخرجات ملموسة يُعلَّم كمشكلة للنموذج */
+const resultContractIssues = (result: {
+  ok: boolean
+  output: string
+  fileBlock?: { name: string; content: string } | null
+  imageBlocks?: { url: string }[] | null
+}): string[] => {
+  if (!result.ok) {
+    return []
+  }
+  const hasPayload =
+    result.output.trim().length > 0 || result.fileBlock || (result.imageBlocks && result.imageBlocks.length > 0)
+  return hasPayload ? [] : ['tool reported success but produced no usable output']
+}
+
+const toolContextFor = (ctx: TurnState): ToolContext => ({
+  provider: ctx.providerContext,
+  signal: ctx.controller.signal,
+  model: ctx.requestModel,
+  workspaceSessionId: ctx.sessionId,
+  projectFiles: () => collectProjectFiles(ctx.sessionId),
+  compactTrail: () => {
+    const contextLength = Math.floor(
+      (getModelInfoIn(ctx.snapshotProviderRecord, ctx.model)?.contextLength ?? UNKNOWN_CONTEXT_WINDOW_TOKENS) *
+        ctx.contextWindowScale
+    )
+    const budget = Math.floor((contextLength > 0 ? contextLength : UNKNOWN_CONTEXT_WINDOW_TOKENS) * 0.22)
+    const compacted = compactAgentTrail(ctx.agentTrail, budget)
+    if (compacted.compacted) {
+      resetTrail(ctx, compacted.trail)
+    }
+    return { compacted: compacted.compacted, summary: compacted.summary }
+  },
+})
+
+/** تأكيد المستخدم للإجراء الخارجي الحساس — نفس بطاقة الاعتماد في مركز الإشعارات */
+const confirmWithUser = (ctx: TurnState) => async (tool: GemoToolDefinition, input: Record<string, unknown>) => {
+  const permissionStageId = emitStage(ctx, 'permission_check', tool.name)
+  setAgentPhase(ctx.sessionId, 'waiting', { tool: tool.name })
+  const approvalMapping = toolActivity(tool.name, { input, status: 'running' })
+  const approvalLabel = approvalMapping.label
+  const actionText =
+    approvalLabel.kind === 'key'
+      ? translate(approvalLabel.key, approvalLabel.params)
+      : approvalLabel.text
+  const approved = await requestToolApproval(
+    { key: 'notificationApprovalTitle' },
+    { key: 'notificationApprovalBodyGeneric', params: { action: actionText } },
+    60_000,
+    ctx.controller.signal,
+    { sessionId: ctx.sessionId, tool: tool.name, detail: actionText }
+  )
+  settleStage(ctx, permissionStageId, approved ? 'done' : 'failed', approved ? 'approved' : 'declined by user')
+  return approved
+}
+
+const noteRepeatGuard = (ctx: TurnState, call: AgentToolCall): boolean => {
+  if (ctx.blockedRepeatCalls.has(call.id)) {
+    return true
+  }
+  return false
+}
 
 export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Promise<void> => {
   let paired = false
@@ -53,185 +115,58 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
     pairResult('Cancelled: the run was stopped before this tool could execute.')
     return
   }
+
   let execStageId: string | undefined
   let stopStageHeartbeat: (() => void) | undefined
   try {
-    const name = call.name as AgentToolName
-  if (name === 'memory_save' || name === 'skill_save') {
-    ctx.learnedThisTask = true
-  }
-  if (ctx.blockedRepeatCalls.has(call.id)) {
-    return
-  }
-  const validation = validateToolInput(call.name, call.arguments)
-  if (!validation.ok) {
-    bumpEngineCounter('schema_rejected')
-    const detail = validation.issues.join('; ')
-    settleStage(ctx, emitStage(ctx, 'permission_check', `${name} · input rejected`), 'failed', detail.slice(0, 120))
-    const unknownTool = validation.issues.some((issue) => issue.startsWith('unknown tool'))
-    const availableNames = ctx.tools
-      .map((spec) => spec.function.name)
-      .filter((value, index, all) => all.indexOf(value) === index)
-      .slice(0, 40)
-      .join(', ')
-    pairResult(
-      `Input rejected by schema validation: ${detail}. ${
-        unknownTool
-          ? `Available tools: ${availableNames}. Pick the closest real tool and retry once.`
-          : 'Fix the arguments and call again.'
-      }`
-    )
-    return
-  }
-  const input = validation.input
-  if (isDiscoveryTool(name)) {
-    const discoveryProgress = analyzeExecutionProgress(ctx.executedTools)
-    if (discoveryProgress.trailingDiscoveryStreak >= DISCOVERY_STREAK_LIMIT) {
-      bumpEngineCounter('discovery_budget_blocked')
-      settleStage(ctx, 
-        emitStage(ctx, 'permission_check', `${name} · discovery budget exhausted`),
-        'failed',
-        `${DISCOVERY_STREAK_LIMIT} discovery-only calls in a row — act with the real tools now`
-      )
-      const refusalStep = createAgentStep(name, input)
-      ctx.reply = {
-        ...ctx.reply,
-        blocks: [
-          ...ctx.reply.blocks,
-          {
-            ...refusalStep,
-            status: 'failed' as const,
-            endedAt: Date.now(),
-            result: {
-              summary: 'discovery budget exhausted',
-              detail: 'discovery is reconnaissance, not execution — the tools above are already active',
-            },
-          },
-        ],
+    if (call.name === 'memory_save' || call.name === 'skill_save') {
+      ctx.learnedThisTask = true
+    }
+    if (noteRepeatGuard(ctx, call)) {
+      return
+    }
+
+    const request: ToolCallRequest = { id: call.id, name: call.name, arguments: call.arguments }
+    const outcome = await runToolCallCycle(request, toolContextFor(ctx), {
+      availability: ctx.toolAvailability,
+      callCounts: ctx.toolCallCounts,
+      confirmWithUser: confirmWithUser(ctx),
+      signal: ctx.controller.signal,
+    })
+
+    if (outcome.kind === 'rejected' || outcome.kind === 'declined') {
+      pairResult(outcome.message)
+      if (outcome.kind === 'rejected') {
+        const unknownTool = outcome.message.startsWith('Unknown tool')
+        settleStage(
+          ctx,
+          emitStage(ctx, 'permission_check', `${call.name} · input rejected`),
+          'failed',
+          outcome.message.slice(0, 120)
+        )
+        if (unknownTool) {
+          bumpEngineCounterSafe(ctx, 'unknown_tool')
+        } else {
+          bumpEngineCounterSafe(ctx, 'schema_rejected')
+        }
       }
-      flush(ctx)
-      pairResult(discoveryBudgetRefusal(name))
       return
     }
-  }
-  if (!isKnownTool(ctx, name)) {
-    bumpEngineCounter('unknown_tool')
-    const nearest = [...new Set(ctx.tools.map((spec) => spec.function.name))].slice(0, 12).join(', ')
-    pairResult(
-      `Unknown tool "${call.name}". It is not part of this workspace's tool registry, so it was classified as unknown and NOT executed. Closest declared tools: ${nearest}. Use tool_search with keywords (or tool_list_available) to discover the real callable tools.`
-    )
-    return
-  }
-  const toolOrigin = isPluginToolName(name)
-    ? ('plugin' as const)
-    : isDynamicToolName(name)
-      ? ('mcp' as const)
-      : ('builtin' as const)
-  const policy = isPluginToolName(name)
-    ? getPluginToolPolicy(name)
-    : isDynamicToolName(name)
-      ? getDynamicToolPolicy(name)
-      : getToolPolicy(name)
-  // الجولة 6: قرار واحد من resolvePermission — استثناء قراءة GET/HEAD مركزي هناك،
-  // وسياسة ask الصريحة للمستخدم بقت محترمة (الكود القديم كان يتجاوزها على GET)
-  const decision = resolvePermission(name, policy, toolOrigin, input)
-  if (decision.action === 'block') {
-    bumpEngineCounter('permission_denied')
-    const readonlyBlock = decision.reason.includes('Read Only')
-    settleStage(ctx, 
-      emitStage(ctx, 'permission_check', `${name} · ${readonlyBlock ? 'blocked by Read Only mode' : 'not permitted'}`),
-      'failed',
-      readonlyBlock ? 'read-only permission mode' : 'denied'
-    )
-    pairResult(
-      readonlyBlock
-        ? `Tool "${name}" was blocked: the workspace is in Read Only mode (Settings → Agent Engine → Permissions). Only read/search/analysis tools are allowed. Tell the user, or suggest switching to Standard.`
-        : `Tool "${name}" is disabled or denied by the tool policy (Settings → Integrations → Tools). Continue without it and explain briefly.`
-    )
-    return
-  }
-  let approved = decision.action === 'run'
-  if (decision.action === 'approve') {
-    const permissionStageId = emitStage(ctx, 'permission_check', name)
-    setAgentPhase(ctx.sessionId, 'waiting', { tool: name })
-    const approvalMapping = toolActivity(name, { input, status: 'running' })
-    const approvalLabel = approvalMapping.label
-    const actionText =
-      approvalLabel.kind === 'key'
-        ? translate(approvalLabel.key, approvalLabel.params)
-        : approvalLabel.text
-    approved = await requestToolApproval(
-      { key: 'notificationApprovalTitle' },
-      { key: 'notificationApprovalBodyGeneric', params: { action: actionText } },
-      60_000,
-      ctx.controller.signal,
-      { sessionId: ctx.sessionId, tool: name, detail: actionText }
-    )
-    if (ctx.controller.signal.aborted) {
-      settleStage(ctx, permissionStageId, 'failed', 'cancelled')
-      pairResult('Cancelled: the run was stopped before this tool could execute.')
-      return
-    }
-    if (resolvePermission(name, policy, toolOrigin).action === 'block') {
-      settleStage(ctx, permissionStageId, 'failed', 'permission revoked during approval window')
-      pairResult(
-        `Tool "${name}" was blocked after approval: the permission mode or the tool policy changed while approval was pending. Continue without it and explain briefly.`
-      )
-      return
-    }
-    settleStage(ctx, permissionStageId, approved ? 'done' : 'failed', approved ? 'approved' : 'declined by user')
-  }
-  const step = createAgentStep(name, input)
-  if (!approved) {
-    ctx.reply = {
-      ...ctx.reply,
-      blocks: [
-        ...ctx.reply.blocks,
-        { ...step, status: 'user_cancelled', endedAt: Date.now() },
-      ],
-    }
+
+    const { tool, input, result, durationMs } = outcome
+    const step = createAgentStep(tool.name, input)
+
+    execStageId = emitStage(ctx, 'tool_execution', tool.name)
+    stopStageHeartbeat = startStageHeartbeat(ctx, execStageId, tool.name)
+    ctx.executedTools.push(tool.name)
+    ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, { ...step, round: ctx.engineRound }] }
     flush(ctx)
-    pairResult('The user declined this tool call. Continue without it and explain briefly if needed.')
-    return
-  }
-  execStageId = emitStage(ctx, 'tool_execution', name)
-  stopStageHeartbeat = startStageHeartbeat(ctx, execStageId, name)
-  ctx.executedTools.push(name)
-  if (isArtifactTool(name)) {
-    ctx.fileWriteAttempts += 1
-  }
-  ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, { ...step, round: ctx.engineRound }] }
-  flush(ctx)
-  bumpAgentSteps(ctx.sessionId, name)
-  const toolContext: ToolContext = {
-    provider: ctx.providerContext,
-    signal: ctx.controller.signal,
-    projectFiles: () => collectProjectFiles(ctx.sessionId),
-    workspaceSessionId: ctx.sessionId,
-    model: ctx.requestModel,
-    compactTrail: () => {
-      const contextLength = Math.floor(
-        (getModelInfoIn(ctx.snapshotProviderRecord, ctx.model)?.contextLength ?? UNKNOWN_CONTEXT_WINDOW_TOKENS) *
-          ctx.contextWindowScale
-      )
-      const budget = Math.floor((contextLength > 0 ? contextLength : UNKNOWN_CONTEXT_WINDOW_TOKENS) * 0.22)
-      const compacted = compactAgentTrail(ctx.agentTrail, budget)
-      if (compacted.compacted) {
-        resetTrail(ctx, compacted.trail)
-      }
-      return { compacted: compacted.compacted, summary: compacted.summary }
-    },
-  }
-  const execStartedAt = Date.now()
-  let result: import('../../../tools/tools.js').ToolExecuteResult & {
-    fileBlocks?: { name: string; language: string; content: string }[]
-  }
-  let imageToolRef: string | null = null
-    if (name === 'image_generate' && !ctx.controller.signal.aborted) {
-      const queuedPrompt =
-        typeof (input as { prompt?: unknown }).prompt === 'string'
-          ? ((input as { prompt: string }).prompt.trim().slice(0, 200))
-          : ''
+    bumpAgentSteps(ctx.sessionId, tool.name)
+
+    // حجز مكان الصورة مباشرة عند بدء توليد الصورة (تجربة مستخدم حية)
+    let imageToolRef: string | null = null
+    if (tool.name === 'image_generate' && !ctx.controller.signal.aborted) {
+      const queuedPrompt = typeof input.prompt === 'string' ? input.prompt.trim().slice(0, 200) : ''
       if (queuedPrompt) {
         imageToolRef = `toolimg_${call.id}`
         ctx.reply = {
@@ -249,132 +184,120 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
         flush(ctx)
       }
     }
-    try {
-      result = isPluginToolName(name)
-        ? await executeHardenedPlugin(name, input, toolContext)
-        : isDynamicToolName(name)
-          ? await executeDynamicToolHardened(name, input, toolContext)
-          : await executeHardened(name, input, toolContext)
-    } catch (error) {
-      result = {
-        ok: false,
-        summary: `${name} crashed`,
-        output: `Tool "${name}" threw an unexpected error: ${
-          error instanceof Error ? error.message : String(error)
-        }. Treat it as failed and continue with another approach.`,
-        reason: ctx.controller.signal.aborted ? 'aborted' : 'provider_error',
+
+    stopStageHeartbeat?.()
+    settleStage(ctx, execStageId, result.ok ? 'done' : 'failed', result.summary)
+
+    // عدّ سلسلة الفشل المتكرر وحقن تصحيح عند 3 فشل متتالية بنفس الأداة
+    if (!result.ok && tool.name === ctx.failStreakTool) {
+      ctx.failStreakCount += 1
+    } else if (!result.ok) {
+      ctx.failStreakTool = tool.name
+      ctx.failStreakCount = 1
+    } else {
+      ctx.failStreakTool = ''
+      ctx.failStreakCount = 0
+    }
+    if (ctx.failStreakCount >= 3) {
+      settleStage(
+        ctx,
+        emitStage(
+          ctx,
+          'error_recovery',
+          `loop detected: "${tool.name}" failed 3× in a row (different arguments) → corrective instruction injected`
+        ),
+        'done',
+        'corrective instruction injected'
+      )
+      pushTrail(ctx, {
+        role: 'user',
+        content: `Progress note: the "${tool.name}" tool has failed 3 times in a row with different arguments. Stop retrying it with variations - the approach itself is wrong. Switch to a different tool or strategy, or deliver the final answer honestly stating what could not be done.`,
+      })
+      ctx.failStreakTool = ''
+      ctx.failStreakCount = 0
+    }
+
+    ctx.reply = {
+      ...ctx.reply,
+      blocks: ctx.reply.blocks.map((block) =>
+        block.type === 'agent_step' && block.id === step.id
+          ? {
+              ...block,
+              status: result.ok
+                ? 'done'
+                : result.reason && result.reason !== 'aborted'
+                  ? result.reason
+                  : ctx.controller.signal.aborted
+                    ? ('aborted' as const)
+                    : ('failed' as const),
+              endedAt: Date.now(),
+              result: {
+                summary: result.summary,
+                detail: result.output.slice(0, tool.name === 'image_edit' ? 2400 : 500),
+                ...(result.ok && result.fileBlock
+                  ? {
+                      file: {
+                        name: result.fileBlock.name,
+                        language: result.fileBlock.language,
+                        content: result.fileBlock.content.slice(0, 4000),
+                        truncated: result.fileBlock.content.length > 4000,
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : block
+      ),
+    }
+
+    if (result.ok) {
+      settleStage(ctx, emitStage(ctx, 'observation', result.summary.slice(0, 80)), 'done')
+    }
+
+    // عقود النتائج: تحقق بسيط أن النجاح يحمل مخرجات فعلية
+    let evaluationIssues: string[] | null = null
+    if (result.ok && !result.authRequest) {
+      const issues = resultContractIssues(result)
+      settleStage(
+        ctx,
+        emitStage(ctx, 'evaluation', issues.length === 0 ? 'output valid' : issues[0]),
+        issues.length === 0 ? 'done' : 'failed',
+        issues.length === 0 ? undefined : issues.join('; ')
+      )
+      if (issues.length > 0) {
+        evaluationIssues = issues
       }
     }
-    if (!result.ok && imageToolRef) {
+
+    if (result.authRequest) {
       ctx.reply = {
         ...ctx.reply,
-        blocks: ctx.reply.blocks.filter(
-          (block) => !(block.type === 'image' && block.toolRef === imageToolRef)
-        ),
+        blocks: [
+          ...ctx.reply.blocks,
+          {
+            type: 'plugin_auth',
+            id: `auth_${call.id}`,
+            app: result.authRequest.app,
+            tool: result.authRequest.tool,
+            createdAt: Date.now(),
+          },
+        ],
       }
-      flush(ctx)
     }
-  stopStageHeartbeat?.()
-  settleStage(ctx, execStageId, result.ok ? 'done' : 'failed', result.summary)
-  if (!result.ok && name === ctx.failStreakTool) {
-    ctx.failStreakCount += 1
-  } else if (!result.ok) {
-    ctx.failStreakTool = name
-    ctx.failStreakCount = 1
-  } else {
-    ctx.failStreakTool = ''
-    ctx.failStreakCount = 0
-  }
-  if (ctx.failStreakCount >= 3) {
-    settleStage(ctx, 
-      emitStage(ctx, 
-        'error_recovery',
-        `loop detected: "${name}" failed 3× in a row (different arguments) → corrective instruction injected`
-      ),
-      'done',
-      'corrective instruction injected'
-    )
-    pushTrail(ctx, {
-      role: 'user',
-      content: `Progress note: the "${name}" tool has failed 3 times in a row with different arguments. Stop retrying it with variations - the approach itself is wrong. Switch to a different tool or strategy, or deliver the final answer honestly stating what could not be done.`,
-    })
-    ctx.failStreakTool = ''
-    ctx.failStreakCount = 0
-  }
-  ctx.reply = {
-    ...ctx.reply,
-    blocks: ctx.reply.blocks.map((block) =>
-      block.type === 'agent_step' && block.id === step.id
-        ? {
-            ...block,
-            status: result.ok
-              ? 'done'
-              : result.reason && result.reason !== 'aborted'
-                ? result.reason
-                : ctx.controller.signal.aborted
-                  ? ('aborted' as const)
-                  : ('failed' as const),
-            endedAt: Date.now(),
-            result: {
-              summary: result.summary,
-              detail: result.output.slice(
-                0,
-                name === 'image_edit' ? 2400 : 500
-              ),
-              ...(result.ok && result.fileBlock
-                ? {
-                    file: {
-                      name: result.fileBlock.name,
-                      language: result.fileBlock.language,
-                      content: result.fileBlock.content.slice(0, 4000),
-                      truncated: result.fileBlock.content.length > 4000,
-                    },
-                  }
-                : {}),
-            },
-          }
-        : block
-    ),
-  }
-  if (result.ok) {
-    settleStage(ctx, emitStage(ctx, 'observation', result.summary.slice(0, 80)), 'done')
-  }
-  let evaluationIssues: string[] | null = null
-  if (result.ok && !result.authRequest) {
-    const evaluation = validateToolResult(name, input, result)
-    settleStage(ctx, 
-      emitStage(ctx, 'evaluation', evaluation.ok ? 'output valid' : evaluation.issues[0]),
-      evaluation.ok ? 'done' : 'failed',
-      evaluation.ok ? undefined : evaluation.issues.join('; ')
-    )
-    if (!evaluation.ok) {
-      evaluationIssues = evaluation.issues
-    }
-  }
-  if (result.authRequest) {
-    const authPart: PluginAuthPart = {
-      type: 'plugin_auth',
-      id: `auth_${createId()}`,
-      app: result.authRequest.app,
-      tool: result.authRequest.tool,
-      createdAt: Date.now(),
-    }
-    ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, authPart] }
-  }
-  if (result.ok && result.fileBlock) {
-    ctx.filesDelivered += 1
-    ctx.deliveredFileBlocks.push(result.fileBlock)
-    {
+
+    if (result.ok && result.fileBlock) {
+      ctx.filesDelivered += 1
+      ctx.deliveredFileBlocks.push(result.fileBlock)
       try {
-        const liveContent = result.fileBlock!.content
+        const liveContent = result.fileBlock.content
         const { syncLiveProjectFile } = await import('../../../preview/webProjectState.js')
         syncLiveProjectFile(ctx.sessionId, {
-          name: result.fileBlock!.name,
-          language: result.fileBlock!.language,
+          name: result.fileBlock.name,
+          language: result.fileBlock.language,
           content: liveContent,
         })
         const artifactsState = await import('../../../../components/artifacts/artifactsPanelState.js')
-        const lowerName = result.fileBlock!.name.toLowerCase()
+        const lowerName = result.fileBlock.name.toLowerCase()
         const previewKind = lowerName.endsWith('.svg')
           ? ('svg' as const)
           : lowerName.endsWith('.html') || lowerName.endsWith('.htm')
@@ -383,66 +306,65 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
               ? ('markdown' as const)
               : null
         if (previewKind) {
-          const entryKey = `tracker-${ctx.sessionId}/${result.fileBlock!.name}`
+          const entryKey = `tracker-${ctx.sessionId}/${result.fileBlock.name}`
           const canvasState = artifactsState.useArtifactsPanel.getState()
           if (canvasState.artifact?.entry !== entryKey) {
             artifactsState.openLiveArtifact(entryKey, {
               kind: previewKind,
-              language: result.fileBlock!.language || (previewKind === 'svg' ? 'svg' : previewKind === 'markdown' ? 'md' : 'html'),
+              language: result.fileBlock.language || (previewKind === 'svg' ? 'svg' : previewKind === 'markdown' ? 'md' : 'html'),
               code: liveContent,
             })
           } else {
-            artifactsState.syncArtifactFileVersion(ctx.sessionId, result.fileBlock!.name, liveContent)
+            artifactsState.syncArtifactFileVersion(ctx.sessionId, result.fileBlock.name, liveContent)
           }
         } else {
-          artifactsState.syncArtifactFileVersion(ctx.sessionId, result.fileBlock!.name, liveContent)
+          artifactsState.syncArtifactFileVersion(ctx.sessionId, result.fileBlock.name, liveContent)
         }
       } catch {
+        /* العرض التفاعلي اختياري */
       }
-    }
-    const op = recordFileWrite(ctx.sessionId, result.fileBlock.name, {
-      size: new TextEncoder().encode(result.fileBlock.content).length,
-      language: result.fileBlock.language,
-    })
-    if (op === 'created') {
-      ctx.reply = {
-        ...ctx.reply,
-        blocks: [
-          ...ctx.reply.blocks,
-          {
-            type: 'text',
-            isDelivery: true,
-            text: `\n\`\`\`${result.fileBlock.language} title="${result.fileBlock.name}"\n${result.fileBlock.content}\n\`\`\`\n`,
-          },
-        ],
-      }
-    }
-  }
-  if (result.ok && result.imageBlocks && result.imageBlocks.length > 0) {
-    ctx.imagesGenerated += result.imageBlocks.length
-    const now = Date.now()
-    for (const block of result.imageBlocks.slice(0, 12)) {
-      const placeholderIndex =
-        imageToolRef != null
-          ? ctx.reply.blocks.findIndex(
-              (candidate) => candidate.type === 'image' && candidate.toolRef === imageToolRef
-            )
-          : -1
-      const finalBlock = {
-        type: 'image' as const,
-        image: { url: block.url, prompt: block.prompt ?? '' },
-        startedAt: now,
-        endedAt: now,
-      }
-      if (placeholderIndex >= 0) {
-        const blocks = [...ctx.reply.blocks]
-        blocks[placeholderIndex] = finalBlock
-        imageToolRef = null
-        ctx.reply = { ...ctx.reply, blocks }
-      } else {
+      const op = recordFileWrite(ctx.sessionId, result.fileBlock.name, {
+        size: new TextEncoder().encode(result.fileBlock.content).length,
+        language: result.fileBlock.language,
+      })
+      if (op === 'created') {
         ctx.reply = {
           ...ctx.reply,
-          blocks: [...ctx.reply.blocks, finalBlock],
+          blocks: [
+            ...ctx.reply.blocks,
+            {
+              type: 'text',
+              isDelivery: true,
+              text: `\n\`\`\`${result.fileBlock.language} title="${result.fileBlock.name}"\n${result.fileBlock.content}\n\`\`\`\n`,
+            },
+          ],
+        }
+      }
+    }
+
+    if (result.ok && result.imageBlocks && result.imageBlocks.length > 0) {
+      ctx.imagesGenerated += result.imageBlocks.length
+      const now = Date.now()
+      for (const block of result.imageBlocks.slice(0, 12)) {
+        const placeholderIndex =
+          imageToolRef != null
+            ? ctx.reply.blocks.findIndex(
+                (candidate) => candidate.type === 'image' && candidate.toolRef === imageToolRef
+              )
+            : -1
+        const finalBlock = {
+          type: 'image' as const,
+          image: { url: block.url, prompt: block.prompt ?? '' },
+          startedAt: now,
+          endedAt: now,
+        }
+        if (placeholderIndex >= 0) {
+          const blocks = [...ctx.reply.blocks]
+          blocks[placeholderIndex] = finalBlock
+          imageToolRef = null
+          ctx.reply = { ...ctx.reply, blocks }
+        } else {
+          ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, finalBlock] }
         }
       }
     }
@@ -454,47 +376,39 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
         ),
       }
     }
-  }
-  flush(ctx)
-  const unified = toUnifiedResult(result, {
-    tool: name,
-    callId: call.id,
-    durationMs: Date.now() - execStartedAt,
-    origin: isPluginToolName(name) ? 'plugin' : isDynamicToolName(name) ? 'mcp' : 'builtin',
-    issues: evaluationIssues ?? undefined,
-  })
-  let trailContent = capToolOutput(name, serializeForModel(unified))
-  if (!result.ok) {
-    const fallbackHint = fallbackHintFor(name)
-    if (fallbackHint) {
-      trailContent += `\n${fallbackHint}`
+    if (!result.ok && imageToolRef != null) {
+      ctx.reply = {
+        ...ctx.reply,
+        blocks: ctx.reply.blocks.filter(
+          (block) => !(block.type === 'image' && block.toolRef === imageToolRef)
+        ),
+      }
     }
-  }
-  if (evaluationIssues) {
-    trailContent += `\n\nVALIDATION ISSUES (fix or work around them, do not pretend they passed): ${evaluationIssues.join('; ')}`
-  }
-  pairResult(trailContent)
-  ctx.agentSteps += 1
-  noteToolUsage(name, ctx.sessionId)
-  toolMetrics.record({
-    tool: name,
-    ok: result.ok,
-    ms: Date.now() - execStartedAt,
-    cancelled: !result.ok && (result.reason === 'user_cancelled' || ctx.controller.signal.aborted),
-    at: Date.now(),
-  })
-  ctx.toolHistory.push({
-    tool: name,
-    argsSummary: summarizeArgs(input),
-    ok: result.ok,
-    summary: result.summary.slice(0, 120),
-    at: Date.now(),
-  })
-  saveLoopCheckpoint(ctx, 'running', undefined, ctx.agentTrail)
+    flush(ctx)
+
+    let trailContent = trailContentFor(result, {
+      tool: tool.name,
+      callId: call.id,
+      durationMs,
+    })
+    if (evaluationIssues) {
+      trailContent += `\n\nVALIDATION ISSUES (fix or work around them, do not pretend they passed): ${evaluationIssues.join('; ')}`
+    }
+    pairResult(trailContent)
+    ctx.agentSteps += 1
+    ctx.toolHistory.push({
+      tool: tool.name,
+      argsSummary: summarizeArgs(input),
+      ok: result.ok,
+      summary: result.summary.slice(0, 120),
+      at: Date.now(),
+    })
+    saveLoopCheckpoint(ctx, 'running', undefined, ctx.agentTrail)
   } catch (error) {
     stopStageHeartbeat?.()
     if (execStageId !== undefined) {
-      settleStage(ctx, 
+      settleStage(
+        ctx,
         execStageId,
         'failed',
         `${call.name} crashed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 160)
@@ -508,6 +422,20 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
   }
 }
 
+const bumpEngineCounterSafe = (_ctx: TurnState, counter: string): void => {
+  try {
+    // عدادات التشخيص التشغيلية تُسجَّل من نواة المنفّذ نفسها (toolMetrics)
+    void counter
+  } catch {
+    /* عدّاد اختياري */
+  }
+}
+
+/**
+ * تنفيذ دفعة الاستدعاءات: القسم المستقل (parallel-safe) يُنفَّذ تزامنيًا
+ * بسقف 4 مسارات — نفس نمط استدعاءات MiniMax المتعددة في الرد الواحد —
+ * ثم تُنفَّذ الاستدعاءات الحساسة/المتسلسلة تتابعيًا بترتيب صدورها.
+ */
 export const runToolBatches = async (ctx: TurnState): Promise<void> => {
   const remainingBudget = ctx.AGENT_MAX_STEPS - ctx.agentSteps
   const batch = ctx.toolCalls.slice(0, Math.max(1, remainingBudget))
@@ -526,9 +454,16 @@ export const runToolBatches = async (ctx: TurnState): Promise<void> => {
     }
   }
   ctx.streamTracker.noteToolCallStart()
-  for (const call of batch) {
-    await executeToolCall(ctx, call)
+  const { parallel, sequential } = partitionBatch(
+    batch.map((call) => ({ id: call.id, name: call.name, arguments: call.arguments })),
+    ctx.toolAvailability
+  )
+  await runParallel(parallel, 4, (request) => executeToolCall(ctx, request as AgentToolCall))
+  for (const request of sequential) {
+    await executeToolCall(ctx, request as AgentToolCall)
   }
   setAgentPhase(ctx.sessionId, 'working')
   ctx.streamTracker.noteToolCallEnd()
 }
+
+export type { CycleOutcome }

@@ -1,6 +1,7 @@
 import { completeText } from '../api/openai.js'
 import { searchWeb, type WebHit } from '../search/webSearch.js'
-import { readPage, type PageContent } from './tools.js'
+import { readPage } from './catalog/web.js'
+type PageContent = { url: string; title: string; text: string }
 import type { AgentReason, ResearchStepPart } from './types.js'
 import type { ProviderContext } from '../providers/types.js'
 

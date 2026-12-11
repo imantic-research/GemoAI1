@@ -150,13 +150,3 @@ export const resetEngineSettings = () => {
   write(DEFAULTS)
 }
 
-export {
-  READONLY_TOOLS,
-  PERMISSION_MODES,
-  usePermissionMode,
-  setPermissionMode,
-  getPermissionMode,
-  resolvePermission,
-  migratePermissionMode,
-} from './permissions.js'
-export type { PermissionMode, PermissionDecision, ToolPolicy } from './permissions.js'

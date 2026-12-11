@@ -18,7 +18,7 @@ globalThis.localStorage ??= {
 }
 globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 
-const { openai: oa, reply: rp, tools: tl, view: vw, webPreview: wp } = await (
+const { openai: oa, reply: rp, coreExecutor: tl, view: vw, webPreview: wp } = await (
   await import('../scripts/unit-build.mjs')
 ).buildAndGet()
 
@@ -170,8 +170,18 @@ test('chat → streaming → tool execution → final answer', async () => {
     const usage = round1.find((e) => e.type === 'message_delta')?.usage
     assert.equal(usage?.output_tokens, 7)
 
-    // ---------- the real executor runs the tool ----------
-    const result = await tl.executeAgentTool('memory_save', args, { provider: context, signal: controller.signal })
+    // ---------- the real executor runs the tool (v2 unified cycle) ----------
+    const outcome = await tl.runToolCallCycle(
+      { id: call.id, name: call.name, arguments: call.arguments },
+      { provider: context, signal: controller.signal },
+      {
+        availability: { imageReady: false, connectedSources: new Set() },
+        signal: controller.signal,
+      }
+    )
+    assert.equal(outcome.kind, 'executed', 'the v2 cycle must execute the call')
+    assert.equal(outcome.tool.name, 'memory_save')
+    const result = outcome.result
     assert.equal(result.ok, true, `memory_save failed: ${result.output}`)
 
     // ---------- round 2: the tool result goes back to the provider ----------
