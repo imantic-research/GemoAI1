@@ -26,26 +26,33 @@ const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const extractBacktick = (src, name) =>
   src.match(new RegExp('const ' + name + ' = `((?:[^`\\\\]|\\\\.)*)`', 'm'))?.[1] ?? ''
 
-test('برومبت: سقوف الحجم — لا نموّ صامت لSystem Prompt', () => {
-  const engine = read('src/services/chat/store/engine.ts')
+test('برومبت: وحدات مستقلة وسقوف حجم — لا نموّ صامت لSystem Prompt', () => {
+  const modulesSrc = read('src/services/policy/prompt/modules.ts')
   const policy = read('src/services/policy/responsePolicy.ts')
-  const core = extractBacktick(engine, 'GEMO_CORE_EN')
-  const interactive = extractBacktick(engine, 'GEMO_INTERACTIVE_EN')
+  // v0.9.0 — البرومبت مقسّم إلى 10 وحدات مستقلة، كل مسؤولية في مكان واحد.
+  const moduleIds = [
+    'CORE_IDENTITY', 'OPERATING_RULES', 'INTENT_UNDERSTANDING', 'RESPONSE_POLICY', 'LANGUAGE_POLICY',
+    'TOOL_POLICY', 'MODEL_CAPABILITIES', 'CONTEXT_POLICY', 'SAFETY_POLICY', 'OUTPUT_FORMAT',
+  ]
+  for (const id of moduleIds) {
+    assert.ok(
+      modulesSrc.includes(`export const ${id}`) || modulesSrc.includes(`as ${id}`),
+      `prompt module missing: ${id}`
+    )
+  }
   const respPolicy = extractBacktick(policy, 'RESPONSE_POLICY_EN')
-  assert.ok(core.length > 3000, 'core must keep its substance')
-  assert.ok(core.length <= 8500, `GEMO_CORE_EN regrew: ${core.length} (cap 8500, was 14180)`)
-  assert.ok(interactive.length <= 2600, `INTERACTIVE regrew: ${interactive.length} (cap 2600)`)
+  assert.ok(modulesSrc.length <= 22000, `prompt modules regrew: ${modulesSrc.length} (cap 22000)`)
   assert.ok(respPolicy.length <= 1500, `RESPONSE_POLICY regrew: ${respPolicy.length} (cap 1500)`)
   // قواعد الجودة الحاملة يجب ألا تضيع في الضغط
-  for (const must of ['Imantic Research', 'gemo-interactive', 'I don', 'certain/likely/uncertain']) {
-    assert.ok(core.includes(must) || interactive.includes(must), `core lost rule marker: ${must}`)
+  for (const must of ['Imantic Research', 'gemo-interactive', 'I don', 'certain, likely or uncertain']) {
+    assert.ok(modulesSrc.includes(must), `prompt lost rule marker: ${must}`)
   }
 })
 
 test('برومبت: توجيه تصميم الملفات — مكون/صفحة لكل ملف (أمر المستخدم)', () => {
-  const engine = read('src/services/chat/store/engine.ts')
-  assert.ok(engine.includes('ONE component per file and ONE page per file'), 'design file organization rule missing')
-  assert.ok(engine.includes('never pack a component and its page'), 'anti-mega-file rule missing')
+  const modulesSrc = read('src/services/policy/prompt/modules.ts')
+  assert.ok(modulesSrc.includes('ONE component per file and ONE page per file'), 'design file organization rule missing')
+  assert.ok(modulesSrc.includes('never pack a component and its page'), 'anti-mega-file rule missing')
 })
 
 test('خطوط: خط نظام واحد DM Sans — لا منتقي ولا خطوط قديمة', () => {

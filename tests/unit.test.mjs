@@ -105,6 +105,78 @@ test('tokenEstimate: grows with text and is denser for CJK', () => {
   assert.ok(cjk >= latin)
 })
 
+const promptCompose = await loadUnit('src/services/policy/prompt/compose')
+const promptShape = await loadUnit('src/services/policy/prompt/responseShape')
+const contextPlan = await loadUnit('src/services/chat/contextPlan')
+
+test('prompt: ten independent modules compose one system prompt', () => {
+  const { text, report } = promptCompose.composeSystemPrompt({
+    responseShape: 'detailed',
+    model: { id: 'demo-model', contextTokens: 128000, maxOutputTokens: 8192, vision: true },
+    toolNames: ['web_search', 'run_tests'],
+    toolsEnabled: true,
+    budgetTokens: 20000,
+  })
+  for (const id of [
+    'CORE_IDENTITY', 'OPERATING_RULES', 'INTENT_UNDERSTANDING', 'RESPONSE_POLICY', 'LANGUAGE_POLICY',
+    'TOOL_POLICY', 'MODEL_CAPABILITIES', 'CONTEXT_POLICY', 'SAFETY_POLICY', 'OUTPUT_FORMAT',
+  ]) {
+    assert.ok(report.included.includes(id), `module not composed: ${id}`)
+  }
+  assert.ok(text.includes('developed by Imantic Research'))
+  assert.ok(text.includes('M.r K'), 'founder identity missing')
+  assert.ok(text.includes('RUNTIME TOOL BELT (this turn, authoritative): web_search, run_tests'))
+  assert.ok(text.includes('128k tokens'), 'verified model facts missing')
+  assert.ok(report.tokens > 0 && !report.overBudget)
+})
+
+test('prompt: budget drops optional modules, never essential rules or custom instructions', () => {
+  const { text, report } = promptCompose.composeSystemPrompt({
+    developmentLoop: true,
+    slides: true,
+    customInstructions: 'CUSTOM-INSTRUCTIONS-MARKER',
+    budgetTokens: 1500,
+  })
+  assert.ok(text.includes('CORE IDENTITY'))
+  assert.ok(text.includes('RESPONSE POLICY'))
+  assert.ok(text.includes('SAFETY POLICY'))
+  assert.ok(text.includes('CUSTOM-INSTRUCTIONS-MARKER'), 'custom instructions must never be dropped')
+  assert.ok(report.dropped.length > 0, 'optional modules should be dropped to meet the budget')
+  assert.equal(report.budgetTokens, 1500)
+})
+
+test('prompt: lean turns ship only the load-bearing modules', () => {
+  const { report } = promptCompose.composeSystemPrompt({ lean: true, developmentLoop: true })
+  assert.ok(report.included.includes('CORE_IDENTITY'))
+  assert.ok(!report.included.includes('DEV_LOOP'))
+  assert.ok(!report.included.includes('INTERACTIVE_CARDS'))
+})
+
+test('prompt: response shape reads the ask, not just the length', () => {
+  assert.equal(promptShape.detectResponseShape('صلح لي الخطأ في الملف'), 'technical')
+  assert.equal(promptShape.detectResponseShape('fix the bug in src/app/main.ts'), 'technical')
+  assert.equal(promptShape.detectResponseShape('اشرح لي الفرق بين TCP و UDP'), 'detailed')
+  assert.equal(promptShape.detectResponseShape('هلا'), 'simple')
+  assert.equal(promptShape.detectResponseShape('thanks!'), 'simple')
+  assert.equal(promptShape.detectResponseShape(''), 'simple')
+})
+
+test('context: an oversized recent round keeps a trimmed tail instead of a hole', () => {
+  const user = (id, content) => ({ id, role: 'user', content, files: [], createdAt: 0 })
+  const huge = 'const value = 42;\n'.repeat(1500)
+  const rounds = [
+    { user: user('u1', 'old question'), replyText: 'ok' },
+    { user: user('u2', 'build the page'), replyText: huge },
+  ]
+  const plan = contextPlan.planRoundSelection(rounds, user('q', 'continue'), 4000, { systemPromptTokens: 0 })
+  assert.ok(plan.rounds.length >= 1, 'recent round must survive the budget cut')
+  const last = plan.rounds[plan.rounds.length - 1]
+  assert.equal(last.truncated, true)
+  assert.ok(last.replyText.includes('trimmed to fit the context window'))
+  assert.ok(last.replyText.trim().length > 0)
+  assert.ok(plan.usedTokens <= plan.budgetTokens)
+})
+
 const engine = await loadUnit('src/services/chat/engineRouting')
 
 test('engine: a plain question stays a conversation (mode contract)', () => {

@@ -1,0 +1,263 @@
+/**
+ * PROMPT COMPOSER — assembles the instruction layer from independent modules.
+ *
+ * Rules:
+ *  - Static text never changes between turns; only the dynamic facts appended
+ *    here do (active model, tool belt, context budget, response shape).
+ *  - The budget is configurable, default 4000 tokens. Essential modules are
+ *    never dropped; optional modules are dropped from lowest value upward and
+ *    the drop list is reported instead of silently truncating text.
+ */
+import { estimateTextTokens } from '../../tools/tokenEstimate.js'
+import {
+  CLOUD_WORKSPACE,
+  CONTEXT_POLICY,
+  CORE_IDENTITY,
+  DEV_LOOP,
+  INTERACTIVE_CARDS,
+  INTENT_UNDERSTANDING,
+  KNOWLEDGE_BOUNDARY,
+  LANGUAGE_POLICY,
+  MODEL_CAPABILITIES,
+  OPERATING_RULES,
+  OUTPUT_FORMAT,
+  RESPONSE_POLICY,
+  RESPONSE_SHAPE_EN,
+  SAFETY_POLICY,
+  SLIDE_DECK,
+  TOOL_POLICY,
+  VERIFY_BEFORE_SEND,
+  type ResponseShape,
+} from './modules.js'
+
+export const DEFAULT_PROMPT_BUDGET_TOKENS = 4000
+const MIN_PROMPT_BUDGET_TOKENS = 1500
+const MAX_PROMPT_BUDGET_TOKENS = 16000
+const BUDGET_STORAGE_KEY = 'gemo:prompt-budget-tokens'
+
+export const getPromptBudgetTokens = (): number => {
+  try {
+    const raw = globalThis.localStorage?.getItem(BUDGET_STORAGE_KEY)
+    const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN
+    if (Number.isFinite(parsed)) {
+      return Math.min(MAX_PROMPT_BUDGET_TOKENS, Math.max(MIN_PROMPT_BUDGET_TOKENS, parsed))
+    }
+  } catch {
+  }
+  return DEFAULT_PROMPT_BUDGET_TOKENS
+}
+
+export const setPromptBudgetTokens = (tokens: number | null): number => {
+  try {
+    if (tokens === null || !Number.isFinite(tokens)) {
+      globalThis.localStorage?.removeItem(BUDGET_STORAGE_KEY)
+      return DEFAULT_PROMPT_BUDGET_TOKENS
+    }
+    const next = Math.min(MAX_PROMPT_BUDGET_TOKENS, Math.max(MIN_PROMPT_BUDGET_TOKENS, Math.round(tokens)))
+    globalThis.localStorage?.setItem(BUDGET_STORAGE_KEY, String(next))
+    return next
+  } catch {
+    return DEFAULT_PROMPT_BUDGET_TOKENS
+  }
+}
+
+export type ModelPromptFacts = {
+  id: string
+  label?: string
+  contextTokens?: number | null
+  maxOutputTokens?: number | null
+  vision?: boolean
+  visionSource?: string
+}
+
+export type ComposeOptions = {
+  lean?: boolean
+  responseShape?: ResponseShape
+  /** persona block (already rendered) */
+  persona?: string | null
+  /** user custom instructions (already rendered) */
+  customInstructions?: string | null
+  /** enabled skills block (already rendered) */
+  skills?: string | null
+  slides?: boolean
+  developmentLoop?: boolean
+  cloudWorkspace?: boolean
+  model?: ModelPromptFacts | null
+  /** authoritative tool names declared this turn */
+  toolNames?: string[]
+  toolsEnabled?: boolean
+  /** tokens already reserved by this turn's injected context */
+  injectedContextTokens?: number
+  budgetTokens?: number
+}
+
+export type PromptReport = {
+  budgetTokens: number
+  tokens: number
+  overBudget: boolean
+  included: string[]
+  dropped: string[]
+}
+
+type Section = { id: string; text: string; rank: number; essential?: boolean }
+
+const formatTokens = (value?: number | null) =>
+  value && value > 0 ? `${Math.round(value / 1000)}k tokens` : 'unknown'
+
+const modelFactsText = (model: ModelPromptFacts | null | undefined): string | null => {
+  if (!model) {
+    return null
+  }
+  const lines = ['ACTIVE MODEL (verified this turn, authoritative):']
+  const name = model.label ? `${model.label} (${model.id})` : model.id
+  lines.push(`- Model: ${name}. It is the backend only; your identity stays Gemo.`)
+  lines.push(`- Context window: ${formatTokens(model.contextTokens)}; maximum output: ${formatTokens(model.maxOutputTokens)}.`)
+  lines.push(
+    `- Image input: ${
+      model.vision
+        ? 'supported - you can see attached images in this turn.'
+        : 'NOT supported or not verified - images are not sent, so never describe or guess them.'
+    }`
+  )
+  return lines.join('\n')
+}
+
+const toolBeltText = (names: string[] | undefined, enabled: boolean): string => {
+  const declared = enabled ? (names ?? []).filter(Boolean) : []
+  if (declared.length === 0) {
+    return [
+      'RUNTIME TOOL BELT (this turn): none. You have NO tool execution this turn - no web search, no browsing, no code execution, no file writes.',
+      'Never promise, narrate or simulate an action you cannot execute. If fresh web information is essential, tell the user to type @deepresearch for a live research turn; if a file is needed, ask the user to attach it.',
+    ].join(' ')
+  }
+  return [
+    `RUNTIME TOOL BELT (this turn, authoritative): ${declared.join(', ')}. These are the ONLY actions you can execute this turn.`,
+    'When one of them serves the request, call it immediately in this turn. A capability not in this list is unavailable: say so in one honest line and deliver the closest real alternative.',
+  ].join(' ')
+}
+
+const contextFactsText = (model: ModelPromptFacts | null | undefined, injectedTokens?: number): string | null => {
+  const parts: string[] = []
+  if (model?.contextTokens && model.contextTokens > 0) {
+    parts.push(`- This turn keeps history inside the model context window (${formatTokens(model.contextTokens)}).`)
+  }
+  if (injectedTokens && injectedTokens > 0) {
+    parts.push(`- About ${Math.round(injectedTokens)} tokens of this turn are injected context and tool definitions, not user text.`)
+  }
+  return parts.length > 0 ? `CONTEXT BUDGET (this turn):\n${parts.join('\n')}` : null
+}
+
+/** Runtime capability note kept for callers that only know the declared tools. */
+export const runtimeCapabilityNote = (
+  specs: { function?: { name?: string } }[],
+  toolsEnabled: boolean
+): string => toolBeltText(specs.map((spec) => spec?.function?.name ?? ''), toolsEnabled)
+
+let lastReport: PromptReport = {
+  budgetTokens: DEFAULT_PROMPT_BUDGET_TOKENS,
+  tokens: 0,
+  overBudget: false,
+  included: [],
+  dropped: [],
+}
+
+export const getPromptReport = (): PromptReport => lastReport
+
+export const composeSystemPrompt = (options: ComposeOptions = {}): { text: string; report: PromptReport } => {
+  const lean = options.lean === true
+  const shape = options.responseShape ?? 'simple'
+  const sections: Section[] = []
+
+  const add = (id: string, text: string | null | undefined, rank: number, essential = false) => {
+    if (text && text.trim()) {
+      sections.push({ id, text: text.trim(), rank, essential })
+    }
+  }
+
+  add('CORE_IDENTITY', CORE_IDENTITY, 0, true)
+  add('OPERATING_RULES', OPERATING_RULES, 0, true)
+  add('VERIFY_BEFORE_SEND', VERIFY_BEFORE_SEND, 2)
+  add('INTENT_UNDERSTANDING', INTENT_UNDERSTANDING, 2)
+  add('RESPONSE_POLICY', RESPONSE_POLICY, 0, true)
+  add('LANGUAGE_POLICY', LANGUAGE_POLICY, 0, true)
+  add('TOOL_POLICY', TOOL_POLICY, 0, true)
+  add('RUNTIME_TOOL_BELT', toolBeltText(options.toolNames, options.toolsEnabled === true), 1)
+  add('MODEL_CAPABILITIES', MODEL_CAPABILITIES, 3)
+  add('MODEL_FACTS', modelFactsText(options.model), 3)
+  add('KNOWLEDGE_BOUNDARY', KNOWLEDGE_BOUNDARY, 3)
+  add('CONTEXT_POLICY', CONTEXT_POLICY, 4)
+  add('CONTEXT_FACTS', contextFactsText(options.model, options.injectedContextTokens), 4)
+  add('SAFETY_POLICY', SAFETY_POLICY, 0, true)
+  add('OUTPUT_FORMAT', OUTPUT_FORMAT, 3)
+  add('RESPONSE_SHAPE', RESPONSE_SHAPE_EN[shape], 3)
+  if (options.slides === true) {
+    add('SLIDE_DECK', SLIDE_DECK, 8)
+  }
+  add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6)
+  if (options.developmentLoop === true) {
+    add('DEV_LOOP', DEV_LOOP, 9)
+  }
+  if (options.cloudWorkspace === true && !lean) {
+    add('CLOUD_WORKSPACE', CLOUD_WORKSPACE, 9)
+  }
+  add('PERSONA', options.persona, 1)
+  add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
+  add('SKILLS', options.skills, 5)
+
+  const budgetTokens = options.budgetTokens ?? getPromptBudgetTokens()
+  const measure = (list: Section[]) =>
+    list.reduce((sum, section) => sum + estimateTextTokens(section.text) + 2, 0)
+
+  if (lean) {
+    // Lean builds keep only the load-bearing modules; the rest never ships.
+    const keep = new Set([
+      'CORE_IDENTITY',
+      'OPERATING_RULES',
+      'RESPONSE_POLICY',
+      'LANGUAGE_POLICY',
+      'TOOL_POLICY',
+      'RUNTIME_TOOL_BELT',
+      'SAFETY_POLICY',
+      'VERIFY_BEFORE_SEND',
+      'RESPONSE_SHAPE',
+      'CUSTOM_INSTRUCTIONS',
+      'SKILLS',
+    ])
+    for (let index = sections.length - 1; index >= 0; index -= 1) {
+      if (!keep.has(sections[index]!.id)) {
+        sections.splice(index, 1)
+      }
+    }
+  }
+
+  const dropped: string[] = []
+  let tokens = measure(sections)
+  while (tokens > budgetTokens) {
+    let victimIndex = -1
+    let victimRank = -1
+    sections.forEach((section, index) => {
+      if (section.essential) {
+        return
+      }
+      if (section.rank > victimRank) {
+        victimRank = section.rank
+        victimIndex = index
+      }
+    })
+    if (victimIndex < 0) {
+      break
+    }
+    dropped.push(sections[victimIndex]!.id)
+    sections.splice(victimIndex, 1)
+    tokens = measure(sections)
+  }
+
+  lastReport = {
+    budgetTokens,
+    tokens,
+    overBudget: tokens > budgetTokens,
+    included: sections.map((section) => section.id),
+    dropped,
+  }
+  return { text: sections.map((section) => section.text).join('\n\n'), report: lastReport }
+}

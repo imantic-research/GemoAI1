@@ -14,7 +14,10 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const EXPECTED_VERSION = process.env.EXPECTED_VERSION ?? '0.7.0'
+// v0.9.0: the expected version comes from package.json, so the check can never
+// drift behind the package (it was pinned to 0.7.0 while the package moved on).
+const EXPECTED_VERSION =
+  process.env.EXPECTED_VERSION ?? JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).version
 
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 

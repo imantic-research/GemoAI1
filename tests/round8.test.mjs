@@ -85,9 +85,10 @@ test('Providers: تصميم كرياتيف + حاشية الخصوصية', () =>
 })
 
 test('جودة التنفيذ: بروتوكول بأسلوب البحث العميق داخل DEV_LOOP', () => {
-  const engine = read('src/services/chat/store/engine.ts')
-  assert.ok(engine.includes('EXECUTION QUALITY PROTOCOL'), 'protocol missing')
-  assert.ok(engine.includes('Bounded retries') && engine.includes('Batch independent tool calls'), 'retry/batch rules missing')
+  // v0.9.0 — نص البرومبت انتقل إلى وحدة مستقلة (prompt/modules.ts).
+  const modulesSrc = read('src/services/policy/prompt/modules.ts')
+  assert.ok(modulesSrc.includes('EXECUTION QUALITY PROTOCOL'), 'protocol missing')
+  assert.ok(modulesSrc.includes('Bounded retries') && modulesSrc.includes('Batch independent tool calls'), 'retry/batch rules missing')
 })
 
 test('المزودون: لا تكرار للمزود المدمج عند الإقلاع بعد جلسة محفوظة', () => {
