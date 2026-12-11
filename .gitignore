@@ -37,5 +37,6 @@ screenshots-out/
 /artifacts/
 /.wrangler-prod.jsonc
 
-# Linux core dumps
-core
+# Linux core dumps (root-anchored so it can never shadow source dirs like
+# src/services/tools/core/ — the missing-module CI failure of v1.0.0)
+/core
