@@ -2,14 +2,17 @@
  * 450px ارتفاعاً، مرفوعة 80px، موسّطة أفقياً، نقاط 1.5px كل 12px،
  * وتلاشٍ تدريجي نحو الأسفل عبر mask-image. اللون من رموز الثيم لا ثابت. */
 
+/* v0.8.1 — «النقاط خرجت و راحت لي السايدبار»: الطبقة كانت بعرض الشاشة
+ * كاملاً وموسّطة بـtranslateX(-50%)، أي أوسع من عمود الشات، فكانت تتسرّب
+ * فوق السايدبار والتمرير. الآن عرضها 100% من عمود الشات فقط، والأب يقصّ
+ * الفائض. */
 .dots {
   position: absolute;
   top: -80px;
-  left: 50%;
+  left: 0;
   z-index: 0;
-  width: 100vw;
+  width: 100%;
   height: 450px;
-  transform: translateX(-50%);
   pointer-events: none;
   background-image: radial-gradient(
     circle,

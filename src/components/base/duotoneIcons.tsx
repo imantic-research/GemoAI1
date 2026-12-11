@@ -786,9 +786,10 @@ export const DuotoneIcon = ({ size = 16, name, strokeWidth, ...rest }: DuotoneIc
       aria-hidden
       {...rest}
     >
-      {spec.f?.map((d, index) => (
-        <path key={`f${index}`} d={d} fill="currentColor" opacity={0.22} />
-      ))}
+      {/* v0.8.1 — «أيقونات … ما تتزيل خلفية لهم»: الطبقة المملوءة (fill 22%)
+          كانت تقرأ كخلفية داخل الأيقونة. أُزيلت: نفس الرسم الحر بخطوط فقط،
+          فالأيقونات كلها بنفس الوزن والنظافة. البيانات (spec.f) تبقى في السجل
+          لبقية الأدوات، لكنها لا تُرسم. */}
       {spec.s.map((d, index) => (
         <path
           key={`s${index}`}

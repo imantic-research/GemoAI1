@@ -25,6 +25,10 @@ test('v0.8.0: الخلفية المنقطة تعمل فقط في Beta mood UI و
   assert.ok(css.includes('mask-image') && css.includes('-webkit-mask-image'), 'fade mask (both prefixes)')
   assert.ok(css.includes('--dsw-alias-label-primary'), 'dot color comes from the theme token, not a fixed hex')
   assert.ok(css.includes('body.motion-off'), 'single motion switch disables the fade-in')
+  // v0.8.1 — لا عرض شاشة كامل: الطبقة محصورة في عمود الشات ولا تتسرّب فوق السايدبار
+  const dotsRules = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  assert.ok(!dotsRules.includes('100vw'), 'dots never use viewport width (they escaped into the sidebar)')
+  assert.ok(css.includes('width: 100%'), 'dots follow the chat column only')
 
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(welcome.includes('<DottedBackground />'), 'welcome screen renders the layer')
@@ -48,7 +52,8 @@ test('v0.8.0: تميمة Gemo نهار/ليل بلا أي تأثير', () => {
   assert.ok(!css.includes('mascot-float'), 'float animation removed')
   assert.ok(!css.includes('mascot-sparkle'), 'sparkle animation removed')
   assert.ok(!css.includes('drop-shadow'), 'glow/shadow removed from the mascot')
-  assert.ok(css.includes('.titleMark'), 'small drawn face mark under the greeting')
+  // v0.8.1 — العلامة الصغيرة تحت التحية أُزيلت (كانت داخل الإطار الأحمر)
+  assert.ok(!css.includes('.titleMark'), 'small face mark under the greeting removed')
 })
 
 test('v0.8.0: مصدر واحد لمدة التفكير', () => {

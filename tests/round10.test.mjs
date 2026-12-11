@@ -217,12 +217,17 @@ test('v0.7.5: صندوق الكود — زيل الشفافية و البطاق�
   assert.ok(!css.includes('box-shadow: inset'), 'active tab pill has no inset border')
   assert.ok(css.includes('width: 100%') && css.includes('background: none'), 'code renders full width, never a gray content-sized card')
   assert.ok(css.includes('line-height: 1.7'), 'roomy 1.7 line height like the reference')
-  assert.ok(css.includes('height: auto') && css.includes('max-height: min(86vh, 900px)'), 'fullscreen fits content up to 86vh cap (no stretch)')
+  // v0.8.1 — أمر المستخدم «مش نافذة منبثقة بل نافذة كاملة»: الطبقة تغطي
+  // الشاشة كلها بلا حواف مستديرة ولا سقف 86vh.
+  assert.ok(css.includes('.fullscreenPanel') && css.includes('height: 100%'), 'fullscreen panel fills the window')
+  assert.ok(!css.includes('86vh'), 'old 86vh popup cap removed')
 
   // 4) v0.8.0: عاد مفتاح الحركة الوحيد body.motion-off — لكن لأنيميشن الظهور
   //    الجديد فقط (cb-in)، لا لقواعد ميتة. المفتاح الواحد يوقفه كما يوقف غيره.
   assert.ok(css.includes('body.motion-off'), 'single motion switch guards the mount animation')
-  assert.ok(css.includes('animation: cb-in'), 'mount animation is the only animated rule')
+  // v0.8.1 — «زيل الحركة تبع التمطّط»: تعتيم خالص بلا إزاحة/تحجيم
+  assert.ok(css.includes('animation: cb-in'), 'mount animation kept (opacity only)')
+  assert.ok(!/@keyframes cb-in \{[^}]*translateY/s.test(css), 'no stretch/offset keyframe')
 })
 
 test('v0.7.7: Reduce Motion واحد + صندوق الإدخال ينمو + كود بلا اسم ملف', () => {

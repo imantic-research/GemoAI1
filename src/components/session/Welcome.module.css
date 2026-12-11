@@ -1,7 +1,10 @@
+/* v0.8.1 — «النقاط خرجت»: الحاوية تقصّ أي فائض من الخلفية المنقطة، فلا
+ * تصل النقاط إلى السايدبار ولا تفتح تمريراً أفقياً. */
 .container {
   position: absolute;
   inset: 0;
   display: flex;
+  overflow: hidden;
 }
 
 /* v1.44.0（用户四点视觉反馈根治）：
@@ -66,12 +69,11 @@
   margin-bottom: 16px;
 }
 
-/* ---------- كتلة التحية (v0.8.0): الاسم أكبر وأهدأ + علامة وجه صغيرة تحته ---------- */
+/* ---------- كتلة التحية (v0.8.1): الاسم وحده — العلامة الصغيرة تحته أُزيلت ---------- */
 .titleBlock {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
   margin: 0 0 24px;
 }
 
@@ -83,18 +85,6 @@
   letter-spacing: -0.02em;
   text-align: center;
   color: var(--dsw-alias-label-primary);
-}
-
-.titleMark {
-  display: inline-flex;
-  width: 20px;
-  height: 20px;
-  color: color-mix(in srgb, var(--dsw-alias-label-primary) 36%, transparent);
-}
-
-.titleMark svg {
-  width: 100%;
-  height: 100%;
 }
 
 /* ---------- 能力卡片（v1.44.0：宽屏五枚等宽一整行 —— 与发送框左右同线） ---------- */
@@ -223,17 +213,11 @@
     flex-shrink: 0;
     /* P1.12 — تقليل الفراغ: بدل margin auto الذي يوسّع المسافة العلوية */
     margin: 0 0 12px;
-    gap: 6px;
   }
 
   .title {
     font-size: 22px;
     line-height: 30px;
-  }
-
-  .titleMark {
-    width: 16px;
-    height: 16px;
   }
 
   .cards {
