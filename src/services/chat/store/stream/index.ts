@@ -346,7 +346,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           searchContext: prepared.prefix ? undefined : ctx.searchContext,
           agentEffort: ctx.agentEffort,
           disableReasoning: ctx.sendReasoningOff,
-          developmentLoop: false,
           autonomyPrompt,
           memoryContext: ctx.memoryContext ?? undefined,
           skillsContext:

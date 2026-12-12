@@ -1062,7 +1062,7 @@ export const en = {
   agentTaglineCreative: 'Visuals & artwork',
   agentTaglinePlanner: 'Plans then executes',
   agentDescGemo: 'Gemo Creative leads the crew autonomously: it plans, researches, builds with code, verifies and delivers finished files end-to-end — you hand over the project, it decides and executes.',
-  agentDescCoder: 'A senior software engineer: complete runnable code, every file delivered via write_file, logic verified by actually running it.',
+  agentDescCoder: 'A senior software engineer: complete runnable code, every file delivered complete with its exact filename, logic verified by actually running it.',
   agentDescResearcher: 'A meticulous researcher: 8 planned queries, up to 12 pages read, cross-checked facts and a cited report with an executive summary.',
   agentDescWriter: 'A professional writer: adapts tone to the audience, outlines long pieces, and delivers keepable documents as files.',
   agentDescAnalyst: 'A data analyst: never does math in its head — every calculation runs in Python and is shown with compact tables.',
