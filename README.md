@@ -75,7 +75,6 @@ All secrets are Worker-side. The full list, with placeholders, is in
 ```bash
 npx wrangler secret put MIMO_API_KEY
 npx wrangler secret put OPENROUTER_API_KEY
-npx wrangler secret put COMPOSIO_API_KEY
 npx wrangler secret put BROWSER_RUN_API_TOKEN
 npx wrangler secret put ADMIN_TOKEN
 ```
