@@ -17,7 +17,7 @@ We aim to acknowledge a report within 3 business days.
 
 | Secret | Location | Never |
 |---|---|---|
-| `MIMO_API_KEY`, `OPENROUTER_API_KEY`, `COMPOSIO_API_KEY`, `BROWSER_RUN_API_TOKEN`, `ADMIN_TOKEN` | Cloudflare Worker secrets (`wrangler secret put`) | in `wrangler.jsonc`, in the repo, in the SPA |
+| `MIMO_API_KEY`, `OPENROUTER_API_KEY`, `BROWSER_RUN_API_TOKEN`, `ADMIN_TOKEN` | Cloudflare Worker secrets (`wrangler secret put`) | in `wrangler.jsonc`, in the repo, in the SPA |
 | `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID` | Worker `vars` (public by design) | — |
 | User provider API keys | the user's own browser storage | on the server |
 

@@ -8,7 +8,6 @@
 #
 # الأسرار (مرة واحدة، لا تُكتب في الكود أبدًا):
 #   npx wrangler secret put MIMO_API_KEY      # مفتاح token-plan-sgp.xiaomimimo.com/v1
-#   npx wrangler secret put COMPOSIO_API_KEY  # اختياري: تكاملات Composio
 #
 # النشر الفعلي (من جذر المشروع):
 set -euo pipefail

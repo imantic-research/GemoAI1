@@ -46,20 +46,6 @@ import {
   publicIdForUpstream,
   MIMO_FALLBACK,
 } from './models';
-import { handleProviderTest } from './providerTest';
-import {
-  listToolkits,
-  searchToolkits,
-  listConnections,
-  createConnectLink,
-  disconnect,
-  listAgentTools,
-  searchSessionTools,
-  connectionDiagnostics,
-  executeTool,
-  ComposioError,
-} from './composio';
-import { resolveIntegrationStates } from './state';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
 import {
@@ -77,8 +63,6 @@ export interface Env {
   FIREBASE_PROJECT_ID: string;
   MIMO_BASE_URL: string;
   MIMO_API_KEY: string;
-  OPENROUTER_API_KEY?: string;
-  COMPOSIO_API_KEY: string;
   DAILY_TOKEN_LIMIT: string;
   CF_ACCOUNT_ID?: string;
   BROWSER_RUN_API_TOKEN?: string;
@@ -1084,7 +1068,7 @@ const handleRequest = async (
 
     if (!env.DB && DB_BACKED_PATHS.has(path)) {
       return errorPayload(
-        'This deployment has no D1 database bound (DB), so quota, identity sync, flags, browser runs and Composio are unavailable. Bind a D1 database named DB and redeploy.',
+        'This deployment has no D1 database bound (DB), so quota, identity sync, flags and browser runs are unavailable. Bind a D1 database named DB and redeploy.',
         'storage_unavailable',
         503,
       );
@@ -1198,72 +1182,6 @@ const handleRequest = async (
         return errorPayload('method not allowed', 'bad_request', 405);
       }
 
-      // ---- Composio (all routes keyed by the Firebase UID) ----
-      if (path.startsWith('/v1/composio/')) {
-        if (!env.DB) {
-          return errorPayload('This deployment has no D1 database bound (DB).', 'storage_unavailable', 503);
-        }
-        const user = await requireAuth(request, env);
-        const key = env.COMPOSIO_API_KEY;
-        const route = path.slice('/v1/composio/'.length);
-
-        if (route === 'catalog' && request.method === 'GET') {
-          const search = url.searchParams.get('search') ?? '';
-          const catalog = search.trim()
-            ? await searchToolkits(key, search)
-            : await listToolkits(key);
-          return json({ items: catalog });
-        }
-
-        if (route === 'connections' && request.method === 'GET') {
-          return json({ items: await listConnections(key, user.uid) });
-        }
-
-        if (route === 'connect' && request.method === 'POST') {
-          const body = await request.json().catch(() => null) as { slug?: string } | null;
-          const slug = body?.slug?.trim().toLowerCase();
-          if (!slug) return errorPayload('slug is required', 'bad_request', 400);
-          const link = await createConnectLink(key, slug, user.uid);
-          return json(link);
-        }
-
-        if (route === 'disconnect' && request.method === 'POST') {
-          const body = await request.json().catch(() => null) as { id?: string } | null;
-          if (!body?.id) return errorPayload('id is required', 'bad_request', 400);
-          await disconnect(key, user.uid, body.id);
-          return json({ success: true });
-        }
-
-        if (route === 'tools' && request.method === 'GET') {
-          return json({ items: await listAgentTools(key, user.uid) });
-        }
-
-        if (route === 'search' && request.method === 'POST') {
-          const body = await request.json().catch(() => null) as { use_case?: string } | null;
-          if (!body?.use_case?.trim()) return errorPayload('use_case is required', 'bad_request', 400);
-          return json(await searchSessionTools(key, user.uid, body.use_case));
-        }
-
-        if (route === 'debug' && request.method === 'GET') {
-          return json(await connectionDiagnostics(key, user.uid));
-        }
-
-        if (route === 'state' && request.method === 'GET') {
-          return json(await resolveIntegrationStates(key, user.uid));
-        }
-
-        if (route === 'execute' && request.method === 'POST') {
-          const body = await request.json().catch(() => null) as
-            | { slug?: string; arguments?: Record<string, unknown> }
-            | null;
-          if (!body?.slug) return errorPayload('slug is required', 'bad_request', 400);
-          const result = await executeTool(key, user.uid, body.slug, body.arguments ?? {});
-          return json(result);
-        }
-
-        return errorPayload('Unknown Composio route', 'not_found', 404);
-      }
-
       if (path.startsWith('/v1/')) {
         return errorPayload('Unknown API route', 'not_found', 404);
       }
@@ -1281,9 +1199,6 @@ const handleRequest = async (
           429,
           { 'Retry-After': String(error.retryAfterSeconds) },
         );
-      }
-      if (error instanceof ComposioError) {
-        return errorPayload(error.message, error.code, error.status);
       }
       const message = error instanceof Error ? error.message : 'Internal error';
       return errorPayload(message, 'internal_error', 500);
