@@ -2,13 +2,13 @@ import { ApiError } from '../../api/client.js'
 import { classifyCompatibilityError } from '../../api/compatibility.js'
 import { completeText, type OpenAIChatMessage } from '../../api/openai.js'
 import { extractFileIds, getFileErrorCode } from '../../api/errors.js'
-import type { CreateMessageRequest } from '../../api/types.js'
+
 import { cancelUpload } from '../../attachments.js'
 import { getActiveModelInfo, getProviderContext } from '../../providers/store.js'
 import { type EffortLevel } from '../../providers/capabilities.js'
 import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
-import { getSkillPrompt, getSkillPromptCompact, isToolEnabled } from '../../integrations/store.js'
+import { getSkillPrompt, getSkillPromptCompact } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
 import { SLIDE_INTENT_RE, composeSystemPrompt, detectResponseShape } from '../../policy/prompt/index.js'
 import type { ResponseShape } from '../../policy/prompt/index.js'
@@ -74,17 +74,6 @@ export const getSystemPrompt = (opts?: SystemPromptOptions): string => {
 export const SAFETY_CHECK = { level: 'high' } as const
 export const FILE_RETRY_WINDOW_MS = 30_000
 export const FILE_RETRY_BASE_DELAY = 1000
-
-export const serverTools = (search: boolean): CreateMessageRequest['tools'] => {
-  const tools: CreateMessageRequest['tools'] = []
-  if (isToolEnabled('web_open')) {
-    tools.push({ type: 'deepseek_read_url', name: 'deepseek_read_url' })
-  }
-  if (search && isToolEnabled('web_search')) {
-    tools.push({ type: 'deepseek_web_search', name: 'deepseek_web_search' })
-  }
-  return tools
-}
 
 export { runtimeCapabilityNote } from '../../policy/prompt/index.js'
 export type Request = {

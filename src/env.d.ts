@@ -22,6 +22,8 @@ declare module '*.svg' {
 
 declare const __API_ORIGIN__: string
 
+declare const __PLUGIN_SERVER__: string
+
 declare module 'prismjs/components/*' {}
 
 declare module 'katex/contrib/mhchem' {}

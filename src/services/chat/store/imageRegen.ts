@@ -7,7 +7,7 @@ import { canGenerateImage } from '../imageQuota.js'
 import { showToast } from '../../../components/base/toastState.js'
 
 const enhanceImagePromptViaPipeline = async (prompt: string): Promise<string | null> => {
-  const { enhanceImagePrompt } = await import('../../tools/imagePrompt.js')
+  const { enhanceImagePrompt } = await import('../../tools/imagePromptEnhance.js')
   return enhanceImagePrompt(
     getProviderContext(getActiveProvider()),
     getActiveModelId(),

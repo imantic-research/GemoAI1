@@ -16,13 +16,13 @@ const LEAK_PHRASES: RegExp[] = [
   /\bI(?:'ve| have)? (?:stored|saved) (?:this|that|it)\b/i,
   /\bas I (?:remember|recall)\b/i,
   // Arabic: "from my stored information / our previous conversations / my memory"
-  /من المعلومات المخز[نّ]?نة (?:عندي|لدي|عندى|لدى)/,
-  /المخز[نّ]?نة عندي/,
-  /المخز[نّ]?نة لدي/,
+  /من المعلومات المخزن\u0651?ة (?:عندي|لدي|عندى|لدى)/,
+  /المخزن\u0651?ة عندي/,
+  /المخزن\u0651?ة لدي/,
   /من محادثاتنا السابق[ةه]/,
   /حسب (?:ما لدي من )?ذاكرتي/,
   /من ذاكرتي/,
-  /عندي (?:من )?معلومات مخز[نّ]?نة/,
+  /عندي (?:من )?معلومات مخزن\u0651?ة/,
   /حفظت (?:هذا|هذه|ذلك) في ذاكرتي/,
   // Chinese: "based on the stored information / our previous conversations"
   /根据(?:我)?(?:存储|保存)的(?:信息|资料|记忆)/,

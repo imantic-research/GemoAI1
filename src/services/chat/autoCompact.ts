@@ -71,7 +71,7 @@ export const clearAutoCompactSummaries = (sessionId?: string): void => {
     inMemorySummaries.clear()
     return
   }
-  for (const key of [...inMemorySummaries.keys()]) {
+  for (const key of inMemorySummaries.keys()) {
     if (key.startsWith(`${sessionId}:`)) {
       inMemorySummaries.delete(key)
     }

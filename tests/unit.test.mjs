@@ -721,3 +721,14 @@ test('v2 prompt: the tool-use directive follows the registry (multi-call + no pr
   assert.ok(withGmail.includes('gmail'))
   assert.ok(withGmail.includes('No connected service accounts') === false)
 })
+
+test('F5: Arabic leak-phrase regexes match both shadda spellings (المخزنة/المخزّنة)', async () => {
+  const policy = await loadUnit('src/services/policy/responsePolicy')
+  // صيغة بلا شدّ — كانت تطابق سابقًا أيضًا
+  const plain = policy.screenReplyText('من المعلومات المخزنة لدي استنتج لك الخطة.')
+  assert.ok(plain.clausesRemoved >= 1, 'plain spelling must be screened out')
+  // صيغة بالشدّ (ن + U+0651) — كانت لا تطابق إطلاقًا قبل إصلاح F5
+  const shadda = policy.screenReplyText('من المعلومات المخزن\u0651ة لدي استنتج لك الخطة.')
+  assert.ok(shadda.clausesRemoved >= 1, 'shadda spelling must be screened out too (regex was broken before F5)')
+})
+

@@ -60,7 +60,7 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b(?:sk|pk)-[A-Za-z0-9\-_]{16,}\b/g,
   /\bya29\.[A-Za-z0-9\-_]{20,}\b/g,
   /\bAIza[A-Za-z0-9\-_]{20,}\b/g,
-  /\bxox[baprs]-[A-Za-z0-9\-]{10,}\b/g,
+  /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
 ]
 
 export const scrubSecrets = (text: string): string => {
