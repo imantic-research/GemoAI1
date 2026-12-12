@@ -18,6 +18,8 @@ export type EngineSettingsState = {
   toolOutputBudget: number
   skillPromptBudget: number
   memoryEnabled: boolean
+  /** جسر تصحيح الادعاءات: جولة إعادة صياغة صامتة قبل العرض عند رصد ادعاء غير منفّذ (الافتراضي مفعّل) */
+  claimCorrection: boolean
   qualityGate: boolean
   maxAutoFixRounds: number
   skillEvolution: boolean
@@ -55,6 +57,7 @@ const DEFAULTS: EngineSettingsState = {
   skillPromptBudget: 24_000,
   loopDeadlineMinutes: 30,
   memoryEnabled: true,
+  claimCorrection: true,
   qualityGate: true,
   maxAutoFixRounds: 2,
   skillEvolution: true,
@@ -96,6 +99,7 @@ const read = (): EngineSettingsState => {
         : Math.max(8_000, Math.min(131_072, Number(saved.toolOutputBudget ?? 32_000))),
     skillPromptBudget: Math.max(8_000, Math.min(65_536, Number(saved.skillPromptBudget ?? 24_000))),
     memoryEnabled: bool('memoryEnabled', DEFAULTS.memoryEnabled),
+    claimCorrection: bool('claimCorrection', DEFAULTS.claimCorrection),
     qualityGate: bool('qualityGate', DEFAULTS.qualityGate),
     skillEvolution: bool('skillEvolution', DEFAULTS.skillEvolution),
     traceDisplay: saved.traceDisplay === 'speech' ? 'speech' : 'full',
