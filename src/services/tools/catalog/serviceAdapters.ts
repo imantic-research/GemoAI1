@@ -12,7 +12,10 @@ import type { ConnectionApp } from '../../integrations/appConnections.js'
 import { useIntegrations } from '../../integrations/store.js'
 import type { ServiceSource, ToolExecuteResult, ToolContext } from '../core/types.js'
 
-const PLUGIN_SERVER = 'http://127.0.0.1:8765'
+// F3 — عنوان خادم الإضافات قابل للتهيئة وقت البناء (GEMO_PLUGIN_SERVER عبر
+// DefinePlugin). عند غياب الحقن (حزمة الاختبارات) نستخدم قيمة بيئة التطوير.
+const PLUGIN_SERVER =
+  typeof __PLUGIN_SERVER__ !== 'undefined' ? __PLUGIN_SERVER__ : 'http://127.0.0.1:8765'
 
 const localToken = (app: ConnectionApp): string | null => {
   const entry = useIntegrations.getState().appConnections.find((item) => item.app === app)
@@ -104,7 +107,7 @@ const callWithAuth = async (
   if (token) {
     return requestJson(
       url,
-      { ...init, headers: { authorization: `Bearer ${token}`, ...(init.headers ?? {}) } },
+      { ...init, headers: { authorization: `Bearer ${token}`, ...init.headers } },
       signal
     )
   }
@@ -162,7 +165,10 @@ const networkError = (app: ServiceSource): ToolExecuteResult => ({
 /** هل المصدر متصل فعليًا الآن؟ — بوابة الإعلان والتنفيذ للأدوات الموحدة */
 export const isSourceConnected = (source: ServiceSource): boolean => {
   const entry = useIntegrations.getState().appConnections.find((item) => item.app === source)
-  return Boolean(entry && entry.token.length > 0)
+  // F2 — اتصالات 'via: server' تملك token فارغًا بالتصميم (السرّ في خزنة
+  // الخادم) فتُعد متصلة بلا token محلي. اتصالات OAuth المحلية تبقى تتطلب
+  // tokenًا غير فارغ.
+  return Boolean(entry && (entry.via === 'server' || entry.token.length > 0))
 }
 
 export const connectedSourcesNow = (): Set<ServiceSource> => {

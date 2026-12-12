@@ -506,29 +506,6 @@ export const saveAppConnection = (app: ConnectionApp, token: string): AppConnect
   return getState().appConnections.find((entry) => entry.app === app) as AppConnection
 }
 
-export const saveServerConnection = (app: ConnectionApp, account: string | null): void => {
-  setState((state) => {
-    const existing = state.appConnections.find((entry) => entry.app === app)
-    const next: AppConnection = {
-      id: `app:${app}`,
-      app,
-      token: '',
-      account,
-      status: 'ok',
-      detail: 'oauth',
-      lastTestedAt: Date.now(),
-      createdAt: existing?.createdAt ?? Date.now(),
-      via: 'server',
-    }
-    return {
-      appConnections: existing
-        ? state.appConnections.map((entry) => (entry.app === app ? next : entry))
-        : [...state.appConnections, next],
-    }
-  })
-  persist()
-}
-
 export const testAppConnection = async (
   app: ConnectionApp
 ): Promise<{ ok: boolean; account: string | null; detail: string | null }> => {

@@ -10,7 +10,7 @@
 
 import { ApiError } from '../../api/client.js'
 import { generateImage, classifyImageError, type ImageErrorKind } from '../../api/imageGen.js'
-import { enhanceImagePrompt } from '../imagePrompt.js'
+import { enhanceImagePrompt } from '../imagePromptEnhance.js'
 import { rememberGeneratedImage } from '../imageOps.js'
 import { recordImageGenerationOutcome } from '../../providers/operationRegistry.js'
 import { recordImageGenerated } from '../../chat/imageQuota.js'
