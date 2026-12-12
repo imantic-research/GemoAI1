@@ -1,5 +1,28 @@
 # Contributing
 
+## Commit identity
+
+Commits made with AI assistance must be signed with **one unified, documented
+git identity** — a real name or a fixed, documented alias — and never with
+random or per-tool identities. This repository's identity is:
+
+```
+imantic-research <dev@imanticresearch.com>
+```
+
+Configure it before committing:
+
+```bash
+git config user.name "imantic-research"
+git config user.email "dev@imanticresearch.com"
+```
+
+Historical commits signed as "Z User", "Gemo Round Bot", "Codebuff",
+"Freebuff" and similar throwaway identities are considered a defect of the
+period that produced them; do not add more. Commit messages: English, one
+imperative verb first (remove / fix / docs / refactor), no tool signatures,
+no "Co-Authored-By", no non-ASCII content.
+
 ## Before you open a pull request
 
 ```bash
