@@ -48,7 +48,15 @@ import { FlaskConicalIcon } from '../base/icons.js'
 import { registerComposer } from './composerAnchor.js'
 import { ensureApiKey } from '../settings/settingsDialogState.js'
 import { ensureSignedIn } from '../../services/auth/store.js'
-import { cloudChannelActive } from '../../services/providers/store.js'
+import {
+  cloudChannelActive,
+  getActiveModelId,
+  GEMO_CLOUD_PROVIDER_ID,
+  setProviderDefaultModel,
+  useProviders,
+} from '../../services/providers/store.js'
+import { recommendModelForQuestion, type ModelRecommendation } from '../../services/chat/modelRecommendation.js'
+import { estimateTextTokens } from '../../services/tools/tokenEstimate.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
@@ -122,6 +130,81 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     return () => registerComposer(null)
   }, [])
   const [caret, setCaret] = useState(0)
+  /* ---------- T2-#29 — توصية نموذج حسب نوع المهمة (من القدرات المعلَنة) ----------
+     حساب مؤجّل (600ms) فوق المسودة: لا يعمل على كل ضغطة مفتاح، ولا يشترك في
+     كائن الجلسة المتغير مع كل دفعة بث — فقط عدد الرسائل (رقم) يقود إعادة
+     تقدير حجم السجل، والقراءة الفعلية تتم لمرة واحدة عبر getState غير التفاعلي. */
+  const messagesLength = useChatStore(
+    (state) => (sessionId ? (state.sessionCache[sessionId]?.messages.length ?? 0) : 0)
+  )
+  const providers = useProviders((state) => state.providers)
+  const activeProviderId = useProviders((state) => state.activeId)
+  const [recommendDismissed, setRecommendDismissed] = useState<string | null>(null)
+  const [debouncedDraft, setDebouncedDraft] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedDraft(text), 600)
+    return () => clearTimeout(timer)
+  }, [text])
+  const recommendation: ModelRecommendation | null = useMemo(() => {
+    const active = providers.find((item) => item.id === activeProviderId)
+    if (!active || active.id === GEMO_CLOUD_PROVIDER_ID || active.kind !== 'openai') {
+      return null
+    }
+    if (messagesLength === 0 && debouncedDraft.trim().length < 24 && attachments.length === 0) {
+      return null
+    }
+    const historyTokens = (() => {
+      if (!sessionId || messagesLength === 0) {
+        return 0
+      }
+      const session = useChatStore.getState().sessionCache[sessionId]
+      if (!session) {
+        return 0
+      }
+      let chars = 0
+      for (const message of session.messages) {
+        if (message.role === 'user') {
+          chars += message.content.length
+        } else {
+          for (const block of message.blocks) {
+            if (block.type === 'text' && !block.isTemplate && !block.isDelivery) {
+              chars += block.text.length
+            }
+          }
+        }
+      }
+      /* تقدير على عيّنة ممثلة ثم تحجيم خطي — لا بناء سلسلة عملاقة */
+      const SAMPLE = 20_000
+      if (chars <= SAMPLE) {
+        return estimateTextTokens('d'.repeat(chars))
+      }
+      return Math.round(estimateTextTokens('d'.repeat(SAMPLE)) * (chars / SAMPLE))
+    })()
+    return recommendModelForQuestion({
+      draftText: debouncedDraft,
+      imageAttachmentCount: attachments.filter((item) => item.isImage).length,
+      historyTokens,
+      currentModelId: getActiveModelId(),
+      models: active.models.map((model) => ({
+        id: model.id,
+        ready: model.ready !== false,
+        contextLength: model.contextLength ?? null,
+        inputModalities: model.inputModalities ?? null,
+      })),
+    })
+  }, [providers, activeProviderId, messagesLength, debouncedDraft, attachments, sessionId])
+  const visibleRecommendation =
+    recommendation &&
+    `${recommendation.reason}:${recommendation.modelId}` !== recommendDismissed
+      ? recommendation
+      : null
+  const acceptRecommendation = () => {
+    if (!visibleRecommendation || !activeProviderId) {
+      return
+    }
+    setProviderDefaultModel(activeProviderId, visibleRecommendation.modelId)
+    setRecommendDismissed(`${visibleRecommendation.reason}:${visibleRecommendation.modelId}`)
+  }
   const [palettePos, setPalettePos] = useState<{ bottom: number; left: number; width?: number } | null>(
     null
   )
@@ -482,6 +565,37 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           onCancel={voice.cancel}
           onConfirm={() => void voice.toggle()}
         />
+      ) : null}
+      {/* T2-#29 — توصية نموذج من القدرات المعلَنة (رؤية/سياق طويل):
+          صف واحد خفيف فوق حقل الإدخال، يختفي بأزراره ولا يظهر إلا بسبب
+          ملموس قابل للتحقق. */}
+      {visibleRecommendation && !streaming && !anyPaletteVisible ? (
+        <div className={styles.recommendRow} role="status">
+          <span className={styles.recommendText}>
+            {visibleRecommendation.reason === 'vision'
+              ? t('recommendModelVision', { model: visibleRecommendation.modelId })
+              : t('recommendModelLongContext', { model: visibleRecommendation.modelId })}
+          </span>
+          <button
+            type="button"
+            className={styles.recommendAccept}
+            onClick={acceptRecommendation}
+          >
+            {t('recommendModelSwitch')}
+          </button>
+          <button
+            type="button"
+            className={styles.recommendDismiss}
+            aria-label={t('recommendModelDismiss')}
+            onClick={() =>
+              setRecommendDismissed(
+                `${visibleRecommendation.reason}:${visibleRecommendation.modelId}`
+              )
+            }
+          >
+            <X className={styles.recommendDismissIcon} />
+          </button>
+        </div>
       ) : null}
       {!voiceActive ? (
       <>

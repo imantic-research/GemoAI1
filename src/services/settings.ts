@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { DEEPSEEK_VOICES, OPENAI_VOICES, type TtsVoice } from './api/voices.js'
 import { normalizeLocation, type UserLocation } from './location.js'
+import { REPLY_STYLE_VALUES, type ReplyStyle } from './chat/replyStyle.js'
 
 export type Locale = 'en-US'
 
@@ -84,6 +85,8 @@ type Settings = {
   soundMode: boolean
   /** v0.7.7 — زر Reduce Motion: يوقف كل حركات التطبيق على كل الأجهزة. */
   reduceMotion: boolean
+  /** T2-#16 — نمط الرد الشخصي؛ يُحقن كتوجيه واحد في تعليمات كل طلب */
+  replyStyle: ReplyStyle
 }
 
 const KEYS = {
@@ -120,6 +123,7 @@ const KEYS = {
   soundError: 'chat-demo:sound-error',
   soundMode: 'chat-demo:sound-mode',
   reduceMotion: 'chat-demo:reduce-motion',
+  replyStyle: 'chat-demo:reply-style',
 } as const
 
 const read = (key: string) => {
@@ -232,6 +236,11 @@ const initialSoundVolume = (): number => {
   return Number.isFinite(saved) && saved >= 0 && saved <= 100 ? Math.round(saved) : 40
 }
 
+const initialReplyStyle = (): ReplyStyle => {
+  const saved = read(KEYS.replyStyle)
+  return REPLY_STYLE_VALUES.includes(saved as ReplyStyle) ? (saved as ReplyStyle) : 'balanced'
+}
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
@@ -278,6 +287,7 @@ export const useSettings = create<Settings>(() => ({
   soundError: read(KEYS.soundError) !== 'false',
   soundMode: read(KEYS.soundMode) !== 'false',
   reduceMotion: read(KEYS.reduceMotion) === 'true',
+  replyStyle: initialReplyStyle(),
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -324,6 +334,11 @@ export const setThinking = (thinking: boolean) => {
 export const setBotCharacter = (character: 'clover' | 'pill' | 'cloud' | 'star') => {
   write(KEYS.botCharacter, character)
   useSettings.setState({ botCharacter: character })
+}
+
+export const setReplyStyle = (replyStyle: ReplyStyle) => {
+  write(KEYS.replyStyle, replyStyle)
+  useSettings.setState({ replyStyle })
 }
 
 export const setSiderCollapsed = (siderCollapsed: boolean) => {

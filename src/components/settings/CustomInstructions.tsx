@@ -21,8 +21,9 @@ import {
   useCustomInstructions,
   type PersonalityId,
 } from '../../services/instructions/store.js'
+import { setReplyStyle, useSettings } from '../../services/settings.js'
+import type { ReplyStyle } from '../../services/chat/replyStyle.js'
 import { useTranslate } from '../../i18n/index.js'
-import { useSettings } from '../../services/settings.js'
 import { Switch } from '../base/Switch.js'
 import settingsStyles from './Settings.module.css'
 import styles from './CustomInstructions.module.css'
@@ -63,6 +64,14 @@ export const CustomInstructions = () => {
   const about = useCustomInstructions((state) => state.about)
   const instructions = useCustomInstructions((state) => state.instructions)
   const displayName = useSettings((state) => state.displayName)
+  const replyStyle = useSettings((state) => state.replyStyle)
+
+  const styleOptions: { value: ReplyStyle; labelKey: 'replyStyleBalanced' | 'replyStyleConcise' | 'replyStyleDetailed' | 'replyStyleCode' }[] = [
+    { value: 'balanced', labelKey: 'replyStyleBalanced' },
+    { value: 'concise', labelKey: 'replyStyleConcise' },
+    { value: 'detailed', labelKey: 'replyStyleDetailed' },
+    { value: 'code', labelKey: 'replyStyleCode' },
+  ]
 
   const preview = enabled
     ? [
@@ -131,6 +140,32 @@ export const CustomInstructions = () => {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* T2-#16 — نمط الرد الشخصي: بعد الشخصية وقبل التعليمات الحرة.
+          مستقل عن مفتاح Custom Instructions: تفضيل دائم كالتفكير، لا نص حر. */}
+      <div className={styles.field}>
+        <div className={styles.fieldHead}>
+          <span className={styles.fieldLabel}>{t('replyStyleSectionTitle')}</span>
+        </div>
+        <div className={styles.styleSegmented} role="radiogroup" aria-label={t('replyStyleSectionTitle')}>
+          {styleOptions.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={replyStyle === option.value}
+              className={clsx(
+                styles.styleOption,
+                replyStyle === option.value && styles.styleOptionActive
+              )}
+              onClick={() => setReplyStyle(option.value)}
+            >
+              {t(option.labelKey)}
+            </button>
+          ))}
+        </div>
+        <div className={styles.styleHint}>{t('replyStyleHint')}</div>
       </div>
 
       {}

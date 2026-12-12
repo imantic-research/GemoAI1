@@ -209,6 +209,8 @@ reply: initial,
     networkRetries: 0,
     emptyResponseRetries: 0,
     sessionTokenRetries: 0,
+    /** R1 — قيمة reasoning_effort المُرسلة فعلاً هذه الجولة ('stripped:param'/'stripped:value' إن جُرِّدت) */
+    sentReasoningEffort: undefined as string | undefined,
     fileRetryStartedAt: null as number | null,
     fallbackContext: null as ReturnType<typeof getProviderContext> | null,
     fallbackModel: null as string | null,

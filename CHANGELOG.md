@@ -1,5 +1,99 @@
 # Changelog
 
+## 2.2.0 — Update 1 — Send-system root fix (recovery from first message) + reply styles, auto-compact, model recommendation
+
+_2026-12-12 (same 2.2.0 version, additive update per user order)_
+
+**«Recovering from an error» from the first message although the model works — fixed from the roots.**
+
+Live reproduction against the real Custom Provider (discovery-api) proved the
+chain with hard evidence (`scripts/repro-recovery.mjs`):
+
+- With thinking OFF (the default), every request carried
+  `reasoning_effort: 'none'` unconditionally, ignoring learned capability.
+  Strict-JSON providers reject it: `Sage-S2.1-Flash` with **400** and `intern-s2`
+  with **422** («unknown variant `none`, expected one of low/medium/high»),
+  `Sage-A1.5-Taiyi` rejects the whole parameter.
+- `isEffortRejected` accepted **400 only**, so the 422 case surfaced a raw
+  error with no recovery at all; the 400 case recovered but **re-sent `'none'`
+  on every following message** — the coarse `markEffortUnsupported` mark was
+  never consulted by the thinking-OFF path → the "Recovering from an error"
+  row on every message, from the very first one, while the model itself was
+  perfectly fine (retry without the param always succeeded).
+- The coarse mark also poisoned `getSupportedEfforts` → the DeepThink toggle
+  disappeared for models that do support low/medium/high.
+
+The root fix (R1):
+
+- **Value-level effort capability learning** (`capabilities.ts`):
+  `markEffortValueSupported/Unsupported` + `isEffortValueSupported` per
+  provider+model+value (30-day TTL via the capability cache), separate from
+  whole-parameter support; `markEffortParamSupported` **repairs the poisoned
+  coarse mark** so the Thinking toggle comes back.
+- **Stream-layer capability gate** (`stream/index.ts`): the final request
+  (after fallback model override) strips `reasoning_effort` when the parameter
+  is known-unsupported, and strips the value `'none'` when that value is
+  known-rejected. One learning request per model at most, then zero 400/422 —
+  zero recovery rows — from the first message of every session.
+- **Positive learning**: a successful round that carried `reasoning_effort`
+  marks the parameter (and the value) supported, so providers that do accept
+  `'none'` (glm-5.3, Agents-A1, Atria-Dawn, kimi-k3.1-pro — verified live)
+  keep the previous behavior.
+- **Precise rejection classification** in the recovery path: «unknown variant
+  `none`» → value-level mark + param repair; «Unsupported chat parameter» →
+  whole-param mark as before. `isEffortRejected`/`isMaxTokensRejected` now
+  accept 422 as well as 400.
+
+Honest recovery labels (R2): a live recovery row now says what is actually
+happening — «Provider is busy — waiting to retry» for rate-limit backoff and
+«Connection lost — reconnecting» for network recovery — instead of the generic
+«Recovering from an error» that read like a broken model. Verified by unit
+tests over `deriveActivityTimeline`.
+
+New features:
+
+- **Reply styles (#16)**: Balanced / Concise / Detailed / Code-first personal
+  preference in Settings → Personality, injected as one crisp directive into
+  every request in every mode (`services/chat/replyStyle.ts`); Balanced
+  injects nothing. Verified live: a plain question returns a one-line answer
+  under Concise.
+- **Auto-compact (#17)**: when older rounds no longer fit the context window,
+  a real model-generated handover summary (generated once, cached per
+  omitted-set key, capped input excerpts + `max_tokens` 700) replaces the old
+  lossy first-72-chars digest. Any failure falls back to the local digest —
+  compaction is an enhancement, never a new failure point in the send path.
+  Toggle `autoCompact` in engine settings (default on).
+- **Model recommendation (#29)**: honest, metadata-only suggestions — image
+  attachments with a non-vision current model → the vision-capable model;
+  estimated prompt+history tokens near the current window → the largest
+  declared window that actually fits. No invented quality opinions; unknown
+  capabilities never trigger a suggestion. A dismissible chip above the
+  composer (debounced 600ms, no per-keystroke work, no subscription to the
+  streaming session object).
+
+Fixes from the improvement table:
+
+- **#1 RTL**: remaining physical properties in `AssistantMessage.module.css`
+  (`left: -6px`, `margin-left: auto`, physical pill padding/margins) converted
+  to logical (`inset-inline-start`, `margin-inline-start`, `padding-inline`) —
+  they mirrored wrongly in the Arabic UI.
+- **#2 RTL**: inline `code` inside Arabic text is now a direction-isolated LTR
+  unit (`unicode-bidi: isolate; direction: ltr`) so snippets like `a.z` no
+  longer scramble and punctuation stops jumping around them.
+- **#12 Contrast (WCAG AA)**: measured every secondary label pair — the dark
+  theme already passes (4.64–12.11:1); the **light** theme failed
+  (`label-caption` 2.13:1, `label-tertiary` 3.71:1 on white). Added neutral
+  steps 650/675 and re-bound the light aliases: caption 4.98:1, tertiary
+  5.38:1, keeping the visual hierarchy secondary(5.80) > tertiary > caption.
+
+Tests: `tests/update-r1-features.test.mjs` (19 tests: R1 capability learning +
+poison repair, R2 honest labels, #16 directives, #17 cache/fallback/caps,
+#29 recommendation honesty). Full suite: 218 pass, 0 fail; typecheck clean;
+oxlint 0 new warnings; production build green. Live verification against the
+real provider: intern-s2 thinking-OFF first message → one silent learning
+request (single 422, instant resend 200) → subsequent messages zero rejections,
+zero recovery rows.
+
 ## 2.2.0 — Streaming v2.2 — OpenCode-paced text reveal, rebuilt TextShimmer, RTL and thinking-timeline precision
 
 _2026-12-12_

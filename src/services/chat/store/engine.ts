@@ -19,6 +19,8 @@ import { notifyProviderError, notifyTaskDone } from '../../notifications/store.j
 import { getVisibleMessages } from '../branches.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, selectContextRounds, toOpenAIMessages } from '../openaiRequest.js'
 import { getContextRounds } from '../reply.js'
+import { autoCompactContext, ensureAutoCompactSummary } from '../autoCompact.js'
+import { useEngineSettings } from '../../tools/engineSettings.js'
 import { extractDeliveryFiles } from '../fileDelivery.js'
 import type { AssistantMessage, FileAttachment, Message, UserMessage } from '../types.js'
 import { getSession, persist, updateSession } from './core.js'
@@ -238,6 +240,12 @@ type RequestInjections = {
   imageNotice?: string
   searchNotice?: string
   threeDContext?: string
+  /** T2-#16 — توجيه نمط الرد الشخصي (concise/detailed/code)؛ null = متوازن بلا حقن */
+  styleDirective?: string | null
+  /** T2-#17 — هوية الجلسة لمفتاح خزن خلاصة auto-compact */
+  sessionId?: string
+  /** T2-#17 — إيقاف صريح لتوليد الخلاصة (جولات استئناف/إعادة توليد لا تُلخّص من جديد) */
+  compactSummaryDisabled?: boolean
   disableReasoning?: boolean
   toolsReserveTokens?: number
   developmentLoop?: boolean
@@ -449,7 +457,23 @@ export const buildOpenAIRequest = async (
       : []
   const capOmittedRounds = getContextRounds(history.slice(0, Math.max(0, history.length - leanHistory.length)))
   const omittedRounds = [...capOmittedRounds, ...budgetOmittedRounds]
-  const earlierContext = summarizeEarlierRounds(omittedRounds)
+  /* T2-#17 — Auto-compact: عند قصّ جولات فعلي، تُولَّد (مرة واحدة، مخزّنة)
+     خلاصة حقيقية عبر النموذج وتحلّ محل هضم أول-72-حرفاً. الفشل أو الإيقاف
+     يعودان بالهضم المحلي الحالي — لا نقطة فشل جديدة في الإرسال. */
+  let earlierContext: string | undefined
+  if (omittedRounds.length > 0 && useEngineSettings.getState().autoCompact && !injections.compactSummaryDisabled) {
+    const summary = await ensureAutoCompactSummary(
+      injections.sessionId ?? '',
+      omittedRounds,
+      (context, request, signal) => completeText(context, request, signal),
+      providerContextForVision,
+      model,
+      undefined
+    )
+    earlierContext = summary ? autoCompactContext(summary) : summarizeEarlierRounds(omittedRounds)
+  } else {
+    earlierContext = summarizeEarlierRounds(omittedRounds)
+  }
   const pinnedCodeContext = extractPinnedCodeContext(omittedRounds)
   const scopedFiles = [...question.files, ...keptRounds.flatMap(([user]) => user.files)]
   const images = vision ? await loadImageDataUrls(scopedFiles) : new Map<string, string>()
@@ -477,6 +501,9 @@ export const buildOpenAIRequest = async (
   const injectedSystem = [
     earlierContext,
     pinnedCodeContext,
+    /* T2-#16 — نمط الرد الشخصي قبل السياقات الطارئة: توجيه واحد قصير
+       يعبر كل الأدوار، ولا يُحقن إطلاقاً في الوضع المتوازن الافتراضي */
+    injections.styleDirective ?? null,
     injections.memoryContext,
     injections.skillsContext,
     injections.skillDirective,
@@ -517,18 +544,22 @@ export const buildOpenAIRequest = async (
 }
 
 export const isEffortRejected = (error: unknown): boolean => {
-  if (!(error instanceof ApiError) || error.status !== 400) {
+  // v2.2.0-update (R1) — 422 أيضاً: intern-s2 على discovery-api يرفض القيمة
+  // غير المدعومة بحالة 422 بنفس نص الرسالة تماماً («unknown variant `none`…»)،
+  // والقصر على 400 كان يمرّر الخطأ خاماً إلى المستخدم بلا أي استشفاء.
+  if (!(error instanceof ApiError) || (error.status !== 400 && error.status !== 422)) {
     return false
   }
   const decision = classifyCompatibilityError({ status: error.status, message: error.message, param: 'reasoning_effort' })
-  const regexHit = /reasoning[_ ]?effort|unknown\s+(?:argument|parameter|field)|unexpected\s+argument|unsupported\s+(?:parameter|value)/i.test(
+  const regexHit = /reasoning[_ ]?effort|unknown\s+(?:argument|parameter|field|variant)|unexpected\s+argument|unsupported\s+(?:parameter|value|chat\s+parameter)/i.test(
     error.message
   )
   return regexHit || (decision.isCompatibilityError && (decision.param === 'reasoning_effort' || decision.param === null))
 }
 
 export const isMaxTokensRejected = (error: unknown): boolean => {
-  if (!(error instanceof ApiError) || error.status !== 400) {
+  // v2.2.0-update (R1) — 422 أيضاً لاتساق سياسة التوافق مع مزودات Strict-JSON.
+  if (!(error instanceof ApiError) || (error.status !== 400 && error.status !== 422)) {
     return false
   }
   const decision = classifyCompatibilityError({ status: error.status, message: error.message, param: 'max_tokens' })

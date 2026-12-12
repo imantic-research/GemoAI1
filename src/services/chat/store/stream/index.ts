@@ -20,7 +20,7 @@ import { getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, resolveImag
 import { refreshToken } from '../../../auth/store.js'
 import { isChatCapableModel, validateOperation } from '../../../providers/modelModality.js'
 import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
-import { markEffortUnsupported } from '../../../providers/capabilities.js'
+import { markEffortParamSupported, markEffortUnsupported, markEffortValueSupported, markEffortValueUnsupported, isEffortUnsupported, isEffortValueSupported } from '../../../providers/capabilities.js'
 import { buildToolDeclarations } from '../../../tools/core/registry.js'
 import { buildToolUseDirective } from '../../../tools/core/prompt.js'
 import { connectedSourcesNow } from '../../../tools/catalog/serviceAdapters.js'
@@ -43,6 +43,7 @@ import { extractDeliveryFiles } from '../../fileDelivery.js'
 import { notifySystem } from '../../../notifications/store.js'
 import { recordUsage } from '../../../usage/store.js'
 import { applyEvent, canContinueReply, getReplyText, hasRenderableContent, settleReply } from '../../reply.js'
+import { replyStyleDirective } from '../../replyStyle.js'
 import { dequeueQueuedSend } from '../sendQueue.js'
 import { createLatestReminder } from '../../latestReminder.js'
 import type { AssistantMessage } from '../../types.js'
@@ -357,6 +358,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           imageNotice: ctx.imageHonestyNotice ?? ctx.imageCapabilityNotice,
           searchNotice: ctx.searchNotice,
           threeDContext: ctx.request.threeD === true ? buildThreeDPrompt() : undefined,
+          /* T2-#16 — نمط الرد الشخصي من إعداد واحد موحد */
+          styleDirective: replyStyleDirective(useSettings.getState().replyStyle, prepared.question.content),
+          /* T2-#17 — مفتاح خزن خلاصة auto-compact */
+          sessionId: ctx.sessionId,
           toolsReserveTokens,
           trailReserveTokens,
           contextWindowScale: ctx.contextWindowScale,
@@ -405,6 +410,30 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           if (ctx.maxTokensStripped) {
             delete (openAIRequest as { max_tokens?: number }).max_tokens
           }
+          // R1 — بوابات القدرة المتعلَّمة على المعاملة الفعلية (مزوّد+نموذج
+          // ما بعد الـfallback): لا تُرسل reasoning_effort لنموذج عُلِم أن
+          // المعاملة كلها مرفوضة لديه (Taiyi/gpt-4o-style)، ولا تُرسل القيمة
+          // 'none' لنموذج عُلِم أنها مرفوضة تحديداً (intern-s2/Sage-S2.1-Flash:
+          // «unknown variant `none`»). هذا يقطع تكرار 400/422 — ومن ثمّ صف
+          // «Recovering from an error» — من أول رسالة في كل جلسة.
+          const finalModel = (openAIRequest as { model?: string }).model ?? ctx.requestModel
+          ctx.sentReasoningEffort = undefined
+          if ('reasoning_effort' in openAIRequest) {
+            const effortValue = (openAIRequest as { reasoning_effort?: string }).reasoning_effort
+            if (typeof effortValue === 'string') {
+              const providerId = ctx.providerContext.id
+              if (isEffortUnsupported(providerId, finalModel)) {
+                delete (openAIRequest as { reasoning_effort?: string }).reasoning_effort
+                ctx.sentReasoningEffort = 'stripped:param'
+              } else if (isEffortValueSupported(providerId, finalModel, effortValue) === false) {
+                // R1 — القيمة بعينها (none/high/…) عُلم رفضها لهذا النموذج
+                delete (openAIRequest as { reasoning_effort?: string }).reasoning_effort
+                ctx.sentReasoningEffort = 'stripped:value'
+              } else {
+                ctx.sentReasoningEffort = effortValue
+              }
+            }
+          }
           ctx.toolCalls = [] as AgentToolCall[]
           setAgentPhase(ctx.sessionId, 'streaming')
           await consumeStream(
@@ -418,6 +447,20 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               ctx.toolCalls = calls
             }
           )
+          // R1 — تعلّم إيجابي: الجولة اكتملت بلا خطأ والمعاملة نجحت فعلاً →
+          // وثّقها (واصلح أي وسم خشن قديم يقول العكس) كي لا تُجرَّب رفضاً
+          // من جديد في الرسائل التالية، ولكي يبقى مفتاح Thinking متاحاً.
+          if (
+            ctx.sentReasoningEffort !== undefined &&
+            ctx.sentReasoningEffort !== 'stripped:param' &&
+            ctx.sentReasoningEffort !== 'stripped:value' &&
+            !ctx.controller.signal.aborted
+          ) {
+            markEffortParamSupported(ctx.providerContext.id, finalModel)
+            if (ctx.sentReasoningEffort === 'none') {
+              markEffortValueSupported(ctx.providerContext.id, finalModel, 'none')
+            }
+          }
           // (النظام الجديد) لا بروتوكول نصي احتياطي: النموذج يستخدم استدعاءات
           // الأدوات الأصلية (tool_calls) الموثقة لدى MiniMax. تُنظّف الأسطر
           // المفرغة من نقاط التنسيق فقط.
@@ -920,7 +963,25 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           ctx.effortRetried = true
           ctx.agentEffort = undefined
           ctx.sendReasoningOff = false
-          markEffortUnsupported(ctx.requestContext.id, ctx.requestModel)
+          // R1 — تصنيف الرفض بدقة بدل الوسم الخشن الذي كان يقتل مفتاح Thinking
+          // ويتكرر في كل رسالة (المسار القديم لا يمنع إرسال 'none' لاحقاً):
+          // • رفض قيمة محددة («unknown variant `none`, expected …») → المعاملة
+          //   مقبولة؛ نعلّم رفض القيمة فقط ونصلح أي وسم خشن سابق.
+          // • رفض المعاملة كلها («Unsupported chat parameter») → الوسم الخشن
+          //   الصحيح كما كان.
+          const rejectedProviderId = ctx.attemptedContext.id
+          const rejectedModel = ctx.attemptedModel
+          const rejectedMessage = error instanceof ApiError ? error.message : ''
+          const variantMatch = /unknown\s+variant\s+[`'"]?([a-z]+)[`'"]?/i.exec(rejectedMessage)
+          const rejectedValue = variantMatch?.[1]?.toLowerCase() ?? undefined
+          if (rejectedValue && (ctx.sentReasoningEffort === undefined || ctx.sentReasoningEffort === rejectedValue)) {
+            markEffortValueUnsupported(rejectedProviderId, rejectedModel, rejectedValue)
+            markEffortParamSupported(rejectedProviderId, rejectedModel)
+          } else if (rejectedValue) {
+            markEffortValueUnsupported(rejectedProviderId, rejectedModel, rejectedValue)
+          } else {
+            markEffortUnsupported(rejectedProviderId, rejectedModel)
+          }
           notifySystem({ key: 'notificationEffortDisabled' }, null)
           settleStage(ctx, emitStage(ctx, 'error_recovery', 'reasoning_effort rejected → resending without it'), 'done')
           continue

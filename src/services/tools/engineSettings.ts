@@ -10,6 +10,8 @@ export type EngineSettingsState = {
   allowProviderFallback: boolean
   taskCheckpoints: boolean
   contextCompaction: boolean
+  /** T2-#17 — Auto-compact: خلاصة حقيقية بالـنموذج للجولات المقصوصة عند الاقتراب من نافذة السياق */
+  autoCompact: boolean
   dynamicStepBudget: boolean
   loopDeadlineMinutes: number
   progressBudgetExtension: boolean
@@ -47,6 +49,7 @@ const DEFAULTS: EngineSettingsState = {
   allowProviderFallback: true,
   taskCheckpoints: true,
   contextCompaction: true,
+  autoCompact: true,
   dynamicStepBudget: true,
   progressBudgetExtension: true,
   toolOutputBudget: 32_000,
@@ -86,6 +89,7 @@ const read = (): EngineSettingsState => {
     allowProviderFallback: bool('allowProviderFallback', DEFAULTS.allowProviderFallback),
     taskCheckpoints: bool('taskCheckpoints', DEFAULTS.taskCheckpoints),
     contextCompaction: bool('contextCompaction', DEFAULTS.contextCompaction),
+    autoCompact: bool('autoCompact', DEFAULTS.autoCompact),
     dynamicStepBudget: bool('dynamicStepBudget', DEFAULTS.dynamicStepBudget),
     progressBudgetExtension: bool('progressBudgetExtension', DEFAULTS.progressBudgetExtension),
     toolOutputBudget:

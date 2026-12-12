@@ -1162,3 +1162,72 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
 
 /* 系统级「减弱动态效果」：媒体查询与单类声明同特异性 —— 必须放在文件末尾
    才能压过 .toolChip / .queuedRow / .queuedDot 的入场与呼吸动画。 */
+
+/* ---------- T2-#29: صف توصية النموذج (رؤية / سياق طويل) ---------- */
+
+.recommendRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 4px 8px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent);
+}
+
+.recommendText {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recommendAccept {
+  flex: none;
+  padding: 4px 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-label-primary-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--dsw-alias-button-primary-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline-offset: 1px;
+  }
+}
+
+.recommendDismiss {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.recommendDismissIcon {
+  width: 13px;
+  height: 13px;
+}
