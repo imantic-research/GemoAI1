@@ -36,6 +36,13 @@ import { extractAndStoreMemories } from '../../../memory/extract.js'
 import { clearCheckpoint, markCheckpointConsumed } from '../../../tools/checkpoints.js'
 import { computeBackoff, isRecoverableNetworkError, isRecoverableRateLimit, readRateLimitInfo, waitForOnline, waitWithAbort } from '../../../tools/recovery.js'
 import { selectFallback } from '../../../providers/fallbackSelection.js'
+import {
+  REACHABILITY_MAX_PROBES_PER_DECISION,
+  ensureProviderReachability,
+  markProviderReachable,
+  markProviderUnreachable,
+  reachabilityCooldown,
+} from '../../../providers/reachability.js'
 import { compactAgentTrail, sanitizeTrailForResume, summarizeTrailForToollessFallback, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
 import { bumpEngineCounter } from '../../../tools/toolDiagnostics.js'
@@ -696,6 +703,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             recordChatCompletionOutcome(ctx.providerContext.id, ctx.model, { ok: true })
           } catch {
           }
+          // R4 — دليل إيجابي مجاني من الطلب الحي: هذا المزود قابل للوصول
+          // من هذا المتصفح الآن؛ تُغذي ذاكرة القابلية لقرارات fallback قادمة.
+          markProviderReachable(ctx.providerContext.baseUrl)
         }
         if (titleRequests.has(ctx.controller) && !get().importingHistory) {
           titleRequests.delete(ctx.controller)
@@ -774,68 +784,125 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           isRecoverableRateLimit(error)
         ) {
           if (!ctx.providerFallbackUsed && ctx.engineSettings.allowProviderFallback) {
-            const currentId = ctx.fallbackContext?.id ?? getProviderContext().id
-            const selection = selectFallback(
-              useProviders
-                .getState()
-                .providers.filter((item) => item.kind === 'openai')
-                .map((item) => {
-                  const dm = item.defaultModel ?? item.models.find((m) => isChatCapableModel(m))?.id ?? null
-                  const model = item.models.find((m) => m.id === dm)
-                  const caps = model ? getModelCapabilities(item as unknown as { id: string; kind: string }, model) : undefined
-                  return {
-                    id: item.id,
-                    label: item.name,
-                    baseUrl: item.baseUrl,
-                    apiKey: (item.apiKey ?? '').trim(),
-                    defaultModel: dm,
-                    health: 'healthy' as const,
-                    capabilities: caps
-                      ? {
-                          streaming: caps.streaming === 'supported',
-                          toolCalling: caps.toolCalling === 'supported',
-                          parallelToolCalls: caps.parallelToolCalls === 'supported',
-                          vision: caps.vision === 'supported',
-                          reasoning: caps.reasoning === 'supported',
-                          contextWindow: caps.contextWindow ?? null,
-                        }
-                      : undefined,
-                  }
-                }),
-              currentId,
-              {
-                needsStreaming: true,
-                needsToolCalls: ctx.request.tools === true,
-              }
-            )
-            const candidate = selection.selected
-              ? {
-                  id: selection.selected.id,
-                  label: selection.selected.label,
-                  baseUrl: selection.selected.baseUrl,
-                  apiKey: selection.selected.apiKey,
-                  defaultModel: selection.selected.defaultModel,
+            // R4 — التبديل لم يعد قفزة في الظلام: كل مرشح بديل يجب أن يثبت
+            // أولًا أن *هذا المتصفح* يستطيع إتمام طلب chat/completions نحوه
+            // (تحقيق حقيقي مخزّن، سقف 3 مرشحين). المزودات غير القابلة
+            // للوصول تُتخطى بصورة صادقة، وإن لم يصلح أحد نبقى على المزود
+            // الأصلي وننتظر الـrate limit بدل تحويله إلى «Network Error».
+            const triedFallbackIds: string[] = []
+            let fallbackSwitched = false
+            for (
+              let probeIndex = 0;
+              probeIndex < REACHABILITY_MAX_PROBES_PER_DECISION && !ctx.controller.signal.aborted;
+              probeIndex += 1
+            ) {
+              const currentId = ctx.fallbackContext?.id ?? getProviderContext().id
+              const selection = selectFallback(
+                useProviders
+                  .getState()
+                  .providers.filter((item) => item.kind === 'openai')
+                  .map((item) => {
+                    const dm = item.defaultModel ?? item.models.find((m) => isChatCapableModel(m))?.id ?? null
+                    const model = item.models.find((m) => m.id === dm)
+                    const caps = model ? getModelCapabilities(item as unknown as { id: string; kind: string }, model) : undefined
+                    // R4 — صحة حقيقية من ذاكرة القابلية: مزود علمنا أن
+                    // المتصفح لا يصله الآن = cooldown، لا «healthy» مزيفة.
+                    const cooldown = reachabilityCooldown(item.baseUrl)
+                    return {
+                      id: item.id,
+                      label: item.name,
+                      baseUrl: item.baseUrl,
+                      apiKey: (item.apiKey ?? '').trim(),
+                      defaultModel: dm,
+                      health: (cooldown?.health ?? 'healthy') as 'healthy' | 'cooldown',
+                      ...(cooldown?.cooldownUntil !== undefined ? { cooldownUntil: cooldown.cooldownUntil } : {}),
+                      capabilities: caps
+                        ? {
+                            streaming: caps.streaming === 'supported',
+                            // R4 — كان المفتاح «toolCalling» بينما العقد يقرأ
+                            // «toolCalls»: بوابة متطلبات الأدوات لم تعمل قط.
+                            toolCalls: caps.toolCalling === 'supported',
+                            parallelToolCalls: caps.parallelToolCalls === 'supported',
+                            vision: caps.vision === 'supported',
+                            reasoning: caps.reasoning === 'supported',
+                            contextWindow: caps.contextWindow ?? null,
+                          }
+                        : undefined,
+                    }
+                  }),
+                currentId,
+                {
+                  needsStreaming: true,
+                  needsToolCalls: ctx.request.tools === true,
+                  excludedIds: triedFallbackIds,
                 }
-              : null
-            if (candidate) {
+              )
+              const candidate = selection.selected
+                ? {
+                    id: selection.selected.id,
+                    label: selection.selected.label,
+                    baseUrl: selection.selected.baseUrl,
+                    apiKey: selection.selected.apiKey,
+                    defaultModel: selection.selected.defaultModel,
+                  }
+                : null
+              if (!candidate) {
+                break
+              }
               const providerRecord = useProviders.getState().providers.find((item) => item.id === candidate.id)
-              if (providerRecord) {
-                ctx.providerFallbackUsed = true
-                ctx.fallbackContext = getProviderContext(providerRecord)
-                ctx.fallbackModel = candidate.defaultModel
-                ctx.fallbackProviderRecord = providerRecord
-                const recoveryId = emitStage(ctx, 
-                  'error_recovery',
-                  `rate limited → switching to provider "${candidate.label}"${ctx.fallbackModel ? ` (${ctx.fallbackModel})` : ''}`
-                )
-                settleStage(ctx, recoveryId, 'done')
-                showToast({
-                  key: 'providerFallbackNotice',
-                  params: { provider: candidate.label },
-                })
-                attempt -= 1
+              if (!providerRecord) {
+                triedFallbackIds.push(candidate.id)
                 continue
               }
+              const verdict = await ensureProviderReachability(candidate.baseUrl, {
+                apiKey: candidate.apiKey,
+                model: candidate.defaultModel,
+                signal: ctx.controller.signal,
+              })
+              if (!verdict.reachable) {
+                triedFallbackIds.push(candidate.id)
+                settleStage(
+                  ctx,
+                  emitStage(
+                    ctx,
+                    'error_recovery',
+                    `fallback "${candidate.label}" skipped — not reachable from this browser (${verdict.detail})`
+                  ),
+                  'failed'
+                )
+                continue
+              }
+              ctx.providerFallbackUsed = true
+              ctx.fallbackContext = getProviderContext(providerRecord)
+              ctx.fallbackModel = candidate.defaultModel
+              ctx.fallbackProviderRecord = providerRecord
+              const recoveryId = emitStage(
+                ctx,
+                'error_recovery',
+                `rate limited → switching to provider "${candidate.label}"${ctx.fallbackModel ? ` (${ctx.fallbackModel})` : ''} (reachability verified)`
+              )
+              settleStage(ctx, recoveryId, 'done')
+              showToast({
+                key: 'providerFallbackNotice',
+                params: { provider: candidate.label },
+              })
+              attempt -= 1
+              fallbackSwitched = true
+              break
+            }
+            if (fallbackSwitched) {
+              continue
+            }
+            if (triedFallbackIds.length > 0 && !ctx.controller.signal.aborted) {
+              settleStage(
+                ctx,
+                emitStage(
+                  ctx,
+                  'error_recovery',
+                  'no alternative provider is reachable from this browser — staying on the current provider and waiting out the rate limit'
+                ),
+                'done'
+              )
             }
           }
           if (ctx.rateLimitRetries < ctx.engineSettings.rateLimitMaxRetries) {
@@ -862,6 +929,37 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             emitStage(ctx, 'error_recovery', 'rate limit retries exhausted'),
             'failed'
           )
+        }
+        // R4 — فشل شبكة أثناء محاولة على مزود fallback: لا نستمر في قرع
+        // نقطة لا يستطيع المتصفح الوصول إليها أصلًا. نعلّمها (ذاكرة
+        // القابلية) ونعيد الجولة للمزود الأصلي الذي لم يُصبه سوى rate
+        // limit قابل للانتظار — فكان الجذر يحوّل عابرًا إلى «Network Error»
+        // دائم لأن سياق الـfallback لم يكن يُلغى أبدًا.
+        if (
+          ctx.fallbackContext &&
+          !receivedContent &&
+          !ctx.controller.signal.aborted &&
+          error instanceof ApiError &&
+          error.kind === 'network'
+        ) {
+          const failedLabel = ctx.fallbackProviderRecord?.name ?? ctx.fallbackContext.id
+          markProviderUnreachable(ctx.fallbackContext.baseUrl, error.message)
+          ctx.fallbackFailureNote = `Switched to provider "${failedLabel}" after a rate limit, but that provider is not reachable from this browser (its endpoint rejected the browser request before any response). Returned to the original provider.`
+          ctx.fallbackContext = null
+          ctx.fallbackModel = null
+          ctx.fallbackProviderRecord = null
+          ctx.networkRetries = 0
+          settleStage(
+            ctx,
+            emitStage(
+              ctx,
+              'error_recovery',
+              `fallback provider "${failedLabel}" is not reachable from this browser → returning to the original provider`
+            ),
+            'done'
+          )
+          attempt -= 1
+          continue
         }
         if (
           ctx.engineSettings.networkAutoRetry &&
@@ -1012,9 +1110,42 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             })
           } catch {
           }
+          // R4 — رسالة الخطأ الشبكي النهائية تروي القصة كاملة بصدق، لا
+          // «Network Error» مجردة: (1) إن حدث تبديل fallback ثم فشل، يظهر
+          // سبب التبديل ونتيجته؛ (2) إن كان المزود نفسه أجاب هذا النموذج
+          // سابقًا والجهاز متصل، فالأرجح استجابة محجوبة غير قابلة للقراءة
+          // (غالبًا rate limit من الحافة) لا انقطاعًا حقيقيًا.
+          let honestNetworkNote: string | null = null
+          if (error.kind === 'network') {
+            if (ctx.fallbackFailureNote) {
+              honestNetworkNote = ctx.fallbackFailureNote
+            } else {
+              const online = typeof navigator === 'undefined' || navigator.onLine
+              if (online) {
+                try {
+                  const { effectiveOperationRecord, operationRegistrySnapshot } = await import(
+                    '../../../providers/operationRegistry.js'
+                  )
+                  const snapshot = operationRegistrySnapshot()
+                  const proven = effectiveOperationRecord(
+                    snapshot.records,
+                    ctx.requestContext.id,
+                    ctx.requestModel,
+                    'chat.completion',
+                    snapshot.now
+                  )
+                  if (proven?.status === 'supported') {
+                    honestNetworkNote =
+                      'This provider answered this model earlier in this workspace, so the connection path itself works — a blocked or unreadable response (often an edge rate limit the browser cannot read) is more likely than a true network outage. Waiting a moment and retrying usually resolves it.'
+                  }
+                } catch {
+                }
+              }
+            }
+          }
           ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
             kind: error.kind,
-            message: error.message,
+            message: honestNetworkNote ? `${honestNetworkNote} Underlying failure: ${error.message}` : error.message,
             status: error.status,
             serverType: error.serverType,
             localMessage:

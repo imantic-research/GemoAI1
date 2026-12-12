@@ -5,12 +5,37 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const outDir = '/tmp/gemo-unit'
+
+/**
+ * v2.2.0-update (R3) — جذر سبب فشل CI المتقطع: `node --test` يشغّل ملفات
+ * الاختبار بالتوازي، وكل ملف كان يعيد تشغيل tsc داخل نفس المجلد المشترك
+ * `/tmp/gemo-unit`. عمليتان متوازيتان تعنيان أن عملية قد تقرأ ملفًا لحظة
+ * اقتطاعه (O_TRUNC) بواسطة tsc أخرى — الملف الفارغ يُحلّل كوحدة ES صحيحة
+ * بلا صادرات → «does not provide an export named 'classifyRiskMessage'».
+ * خطأ توقيتي: يمر محليًا ويكسر في CI.
+ *
+ * الإصلاح الجذري: مجلد بناء لكل عملية (PID). لا مشاركة → لا سباق إطلاقًا،
+ * والتنظيف عند خروج العملية يمنع تراكم المجلدات محليًا.
+ */
+const outDir = `/tmp/gemo-unit-${process.pid}`
+
+const cleanup = () => {
+  try {
+    rmSync(outDir, { recursive: true, force: true })
+  } catch {
+  }
+}
+process.on('exit', cleanup)
+
+let built = false
 
 const build = async () => {
-  if (!existsSync(outDir)) {
-    mkdirSync(outDir, { recursive: true })
+  if (built) {
+    return
   }
+  built = true
+  rmSync(outDir, { recursive: true, force: true })
+  mkdirSync(outDir, { recursive: true })
   const sources = [
     'src/env.d.ts',
     'src/services/memory/store.ts',
@@ -100,6 +125,8 @@ const build = async () => {
     'src/services/chat/describe.ts',
     'src/services/chat/requestSnapshot.ts',
     'src/services/providers/capabilityRegistry.ts',
+    'src/services/providers/reachability.ts',
+    'src/services/providers/fallbackSelection.ts',
     'src/services/tools/streamingMetrics.ts',
     'src/services/memory/evaluation.ts',
   ]
@@ -183,6 +210,8 @@ export const buildAndGet = async () => {
     view: await load('services/chat/view'),
     requestSnapshot: await load('services/chat/requestSnapshot'),
     capabilityRegistry: await load('services/providers/capabilityRegistry'),
+    reachability: await load('services/providers/reachability'),
+    fallbackSelection: await load('services/providers/fallbackSelection'),
     capabilityCache: await load('services/providers/capabilityCache'),
     capabilities: await load('services/providers/capabilities'),
     streamingMetrics: await load('services/tools/streamingMetrics'),

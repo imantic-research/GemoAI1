@@ -1,5 +1,78 @@
 # Changelog
 
+## 2.2.0 — Update 2 — Network-Error root fix (rate limit → dead fallback), CI parallel-race root fix, chat table redesign, wizard mascot
+
+_2026-12-12 (same 2.2.0 version, additive update per user order)_
+
+**«Network Error. Please check your network status» while the model works — fixed from the roots.**
+
+The user-reported chain («it works, but it rate-limits and then the problem
+changes»): provider answers normally → a 429 arrives → the engine switched the
+live turn to the *first* alternative provider that merely "has an API key",
+with **zero verification that this browser can reach it at all** → a
+CORS-blocked/refused endpoint fails instantly with `TypeError: Failed to
+fetch` → the network-retry loop kept hammering the **same dead endpoint**
+because `ctx.fallbackContext` was never reverted → the turn ended as a
+generic «Network Error. Please check your network status.» while the original
+provider was perfectly healthy and only needed a rate-limit wait.
+
+The root fix (R4) — three layers in `services/providers/reachability.ts` +
+`stream/index.ts`:
+
+- **Verify before switching**: every fallback candidate must now prove that
+  *this browser* can complete a `chat/completions` request to it (a real
+  minimal probe, `max_tokens: 1`, cached 10 min; any HTTP status —
+  200/401/404/429 — proves reachability, only a fetch rejection disproves
+  it). Unreachable candidates are skipped honestly (≤ 3 probes per decision,
+  bounded spend); with no reachable alternative the engine **stays on the
+  original provider** and waits out the rate limit instead of converting a
+  transient 429 into a permanent network error.
+- **Escape the dead end**: if a switched-to fallback still fails with a
+  network error, its context is now **reverted to the original provider**
+  (previously never undone), the failed endpoint is negatively cached, and
+  the turn continues on the provider that actually works.
+- **Honest final message**: the settled network error now tells the true
+  story — either the fallback chain («switched to X after a rate limit, X is
+  not reachable from this browser, returned to the original provider») or,
+  when the provider itself answered this model earlier (operation-registry
+  evidence) and the device is online, the honest hint that a blocked/
+  unreadable response (often an edge rate limit) is far more likely than a
+  true network outage.
+- Bonus root fixes found on the way: candidate `health` was hardcoded
+  `'healthy'` (cooldown/health was never consulted — now wired to the
+  reachability memory), and the capabilities mapping wrote `toolCalling`
+  while the selection contract reads `toolCalls`, so the tool-requirements
+  gate **never worked** — fixed.
+- 9 new regression tests (`tests/update-r2-network.test.mjs`) including real
+  local-server probes (an answering endpoint = reachable, a
+  connection-killing endpoint = the old silent death).
+
+**CI green again — the intermittent «# tests 183, # fail 1» race, fixed from
+the roots (R3).** `node --test` runs the 16 test files **in parallel**, and
+each file re-ran `tsc` into the **shared** `/tmp/gemo-unit` (and
+`/tmp/gemo-unit-tests`) directories. One process could import a module the
+instant another process's `tsc` truncated it for rewriting — an empty file
+is a valid ES module with no exports, hence the CI-only
+«does not provide an export named 'classifyRiskMessage'» (stream-lifecycle
+crash; locally it passed by timing luck). Both build scripts now compile
+into **per-process directories** (`/tmp/gemo-unit-<pid>`) with exit cleanup —
+no shared mutable state, no race, and one build per process instead of one
+per `buildAndGet()` call.
+
+**Chat markdown tables redesigned (R5).** Tables now render as first-class
+cards: rounded 14px bordered wrapper on the elevated theme surface, an
+accent-tinted header row that follows the user's Accent color, subtle zebra
+striping, clearer row hover, thin contained scrollbar, RTL-safe logical
+properties, and empty padding cells collapse instead of stretching the
+table — all through theme tokens only (light/dark/accent integrated).
+
+**Center-of-chat mascot (R6).** Replaced with the user's own circular wizard
+artwork (`src/assets/brand/gemo-wizard.png`), copied **byte-identical**
+(md5 pinned by a contract test) and rendered as-is — no crop, no filter, no
+shadow, no animation. Theme integration comes from the themed plate that
+carries it (light/dark surfaces). The three v0.8.x mascot contract tests were
+updated to guard the new requirement.
+
 ## 2.2.0 — Update 1 — Send-system root fix (recovery from first message) + reply styles, auto-compact, model recommendation
 
 _2026-12-12 (same 2.2.0 version, additive update per user order)_

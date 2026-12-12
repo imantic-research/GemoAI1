@@ -39,10 +39,12 @@ test('v0.8.0: الخلفية المنقطة تعمل فقط في Beta mood UI و
 test('v0.8.0: تميمة Gemo بلا أي تأثير', () => {
   assert.ok(exists('src/components/session/GemoMascot.tsx'), 'GemoMascot component required')
   const mascot = read('src/components/session/GemoMascot.tsx')
-  // v0.8.2 — «خلي هذه فقط»: نسخة واحدة بقبعة الساحر، بلا بديل نهار/ليل.
+  // v2.2.0-update (R6) — «غيّرها لي هذي وخليها»: صورة المستخدم نفسها
+  // (gemo-wizard.png) هي التميمة؛ بلا نسخة نهار/ليل وبلا أي تأثير فوقها.
   assert.ok(!mascot.includes('night'), 'single variant only')
-  assert.ok(mascot.includes('viewBox="0 0 120 120"'), 'line-art SVG, no raster asset')
-  assert.ok(mascot.includes('styles.hat'), 'the wizard hat is always drawn')
+  assert.ok(mascot.includes('gemo-wizard.png'), 'the user-supplied wizard image is the mascot')
+  assert.ok(mascot.includes('<img'), 'rendered as an image, not redrawn/re-styled art')
+  assert.ok(exists('src/assets/brand/gemo-wizard.png'), 'wizard image asset exists')
 
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('isNightHour'), 'no hour-based variant switch')

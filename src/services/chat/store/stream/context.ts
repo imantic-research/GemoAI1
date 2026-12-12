@@ -217,6 +217,10 @@ reply: initial,
     attemptedContext: requestContext,
     attemptedModel: requestModel,
     fallbackProviderRecord: null as ProviderRecord | null,
+    /** R4 — شاهد صادق لسلسلة الفشل عند التبديل: يُعرض مع الخطأ النهائي
+     * حتى لا تُختزل القصة في «Network Error» بينما الأصل rate limit عابر
+     * على المزود الأصلي + بديل غير قابل للوصول من المتصفح. */
+    fallbackFailureNote: null as string | null,
     contextWindowScale: 1,
     overflowShrinks: 0,
   }

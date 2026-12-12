@@ -5,7 +5,22 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-export const outDir = '/tmp/gemo-unit-tests'
+
+/**
+ * v2.2.0-update (R3) — نفس جذر سباق CI في scripts/unit-build.mjs:
+ * `node --test` يشغّل ملفات الاختبار بالتوازي؛ ملفان أو أكثر كانا
+ * يمسحان ويعيدان بناء نفس المجلد المشترك `/tmp/gemo-unit-tests`
+ * (rmSync كامل ثم إعادة كتابة) — عملية قد تستورد وحدة لحظة مسحها
+ * بواسطة العملية الأخرى. مجلد لكل عملية (PID) يلغي المشاركة جذريًا.
+ */
+export const outDir = `/tmp/gemo-unit-tests-${process.pid}`
+
+process.on('exit', () => {
+  try {
+    rmSync(outDir, { recursive: true, force: true })
+  } catch {
+  }
+})
 
 const sources = [
   'worker/src/cors.ts',
