@@ -213,14 +213,6 @@ export type PlanStepPart = {
   endedAt?: number
 }
 
-export type PluginAuthPart = {
-  type: 'plugin_auth'
-  id: string
-  app: string
-  tool: string
-  createdAt: number
-}
-
 export type AgentStageId =
   | 'planning'
   | 'tool_selection'

@@ -757,17 +757,6 @@ export const deriveActivityTimeline = (
           step,
         })
         break
-      case 'plugin_auth':
-        push({
-          eventId: step.key,
-          eventType: 'engine_stage',
-          operation: 'approval',
-          status: 'pending',
-          timestamp: step.block.createdAt,
-          resource: step.block.app,
-          step,
-        })
-        break
     }
   }
 

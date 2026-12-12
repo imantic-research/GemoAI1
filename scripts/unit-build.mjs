@@ -107,8 +107,6 @@ const build = async () => {
     'src/services/tools/catalog/memory.ts',
     'src/services/tools/catalog/skills.ts',
     'src/services/tools/catalog/compact.ts',
-    'src/services/tools/catalog/services.ts',
-    'src/services/tools/catalog/serviceAdapters.ts',
     'src/services/api/thinkFilter.ts',
     'src/services/api/sse.ts',
     'src/services/api/streamTermination.ts',
@@ -237,8 +235,6 @@ export const buildAndGet = async () => {
     catalogMemory: await load('services/tools/catalog/memory'),
     catalogSkills: await load('services/tools/catalog/skills'),
     catalogCompact: await load('services/tools/catalog/compact'),
-    catalogServices: await load('services/tools/catalog/services'),
-    catalogServiceAdapters: await load('services/tools/catalog/serviceAdapters'),
   }
 }
 

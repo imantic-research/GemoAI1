@@ -795,7 +795,7 @@ test('C2: truncated tool arguments never execute (schema gate)', async () => {
     { id: 'call_bad', name: 'memory_save', arguments: '{"content":"truncated' },
     { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'x' }, signal: signal() },
     {
-      availability: { imageReady: false, connectedSources: new Set() },
+      availability: { imageReady: false },
       signal: signal(),
     }
   )

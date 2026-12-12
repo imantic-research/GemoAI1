@@ -618,13 +618,12 @@ test('v2 registry: exactly one source of truth with the unified tool names', () 
   for (const expected of [
     'web_search', 'web_open', 'web_download', 'http_request',
     'image_generate', 'image_edit', 'image_analyze', 'image_upscale', 'image_variation', 'image_export',
-    'search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message',
     'memory_save', 'memory_search',
   ]) {
     assert.ok(names.includes(expected), `registry must declare ${expected}`)
   }
-  // لا أدوات قديمة من النظام السابق
-  for (const legacy of ['read_link', 'api_request', 'tool_search', 'tool_describe', 'tool_list_available', 'github_search', 'gmail_read']) {
+  // لا أدوات قديمة من النظام السابق ولا أفعال الخدمات المتصلة المحذوفة
+  for (const legacy of ['read_link', 'api_request', 'tool_search', 'tool_describe', 'tool_list_available', 'github_search', 'gmail_read', 'search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message']) {
     assert.ok(!names.includes(legacy), `registry must NOT declare legacy ${legacy}`)
   }
   // كل أداة تحمل تنفيذًا فعليًا
@@ -633,27 +632,19 @@ test('v2 registry: exactly one source of truth with the unified tool names', () 
   }
 })
 
-test('v2 registry: unavailable tools are never declared (image model off, no services connected)', () => {
-  const none = { imageReady: false, connectedSources: new Set() }
-  const specs = coreRegistry.buildToolDeclarations(none)
+test('v2 registry: unavailable tools are never declared (image model off)', () => {
+  const specs = coreRegistry.buildToolDeclarations({ imageReady: false })
   const names = specs.map((spec) => spec.function.name)
   assert.ok(!names.includes('image_generate'), 'no image model configured → not declared')
-  assert.ok(!names.includes('search'), 'no service connected → not declared')
-  assert.ok(!names.includes('send_message'), 'no service connected → not declared')
   assert.ok(names.includes('web_search'), 'web tools stay declared')
   assert.ok(names.includes('memory_search'), 'memory tools stay declared')
+  // أفعال الخدمات المتصلة أُزيلت من السجل بالكامل — لا تُعلن أبدًا
+  for (const verb of ['search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message']) {
+    assert.ok(!names.includes(verb), `removed unified verb ${verb} must never be declared`)
+  }
 
-  const connected = { imageReady: true, connectedSources: new Set(['gmail', 'github']) }
-  const withServices = coreRegistry.buildToolDeclarations(connected).map((spec) => spec.function.name)
-  assert.ok(withServices.includes('image_generate'))
-  assert.ok(withServices.includes('search'))
-  assert.ok(withServices.includes('read'))
-  assert.ok(withServices.includes('send_message'))
-  // enum المصادر داخل مواصفة search يقتصر على المتصل فعليًا
-  const searchSpec = coreRegistry
-    .buildToolDeclarations(connected)
-    .find((spec) => spec.function.name === 'search')
-  assert.deepEqual(searchSpec.function.parameters.properties.source.enum, ['gmail', 'github'])
+  const withImage = coreRegistry.buildToolDeclarations({ imageReady: true }).map((spec) => spec.function.name)
+  assert.ok(withImage.includes('image_generate'))
 })
 
 test('v2 executor: parse → validate → resolve → execute cycle pairs results to call ids', async () => {
@@ -661,7 +652,7 @@ test('v2 executor: parse → validate → resolve → execute cycle pairs result
   const outcome = await coreExecutor.runToolCallCycle(
     { id: 'call_x', name: 'memory_save', arguments: '{"content":"v2 cycle note for the rebuild","category":"decision"}' },
     { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
-    { availability: { imageReady: false, connectedSources: new Set() }, signal: new AbortController().signal }
+    { availability: { imageReady: false }, signal: new AbortController().signal }
   )
   assert.equal(outcome.kind, 'executed')
   assert.equal(outcome.tool.name, 'memory_save')
@@ -673,7 +664,7 @@ test('v2 executor: unknown tools and schema violations are rejected (never execu
   const unknown = await coreExecutor.runToolCallCycle(
     { id: 'call_u', name: 'github_search', arguments: '{}' },
     { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
-    { availability: { imageReady: false, connectedSources: new Set() }, signal: new AbortController().signal }
+    { availability: { imageReady: false }, signal: new AbortController().signal }
   )
   assert.equal(unknown.kind, 'rejected')
   assert.ok(unknown.message.includes('Unknown tool'))
@@ -681,45 +672,37 @@ test('v2 executor: unknown tools and schema violations are rejected (never execu
   const badSchema = await coreExecutor.runToolCallCycle(
     { id: 'call_s', name: 'web_search', arguments: '{}' },
     { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
-    { availability: { imageReady: false, connectedSources: new Set() }, signal: new AbortController().signal }
+    { availability: { imageReady: false }, signal: new AbortController().signal }
   )
   assert.equal(badSchema.kind, 'rejected')
   assert.ok(badSchema.message.includes('schema validation'))
 })
 
-test('v2 executor: parallel batch partitions readonly tools vs sensitive ordered tools', () => {
-  const availability = { imageReady: false, connectedSources: new Set(['slack']) }
+test('v2 executor: parallel batch partitions readonly tools vs unavailable ordered tools', () => {
   const { parallel, sequential } = coreExecutor.partitionBatch(
     [
       { id: 'a', name: 'web_search', arguments: '{"query":"x"}' },
       { id: 'b', name: 'web_search', arguments: '{"query":"y"}' },
-      { id: 'c', name: 'send_message', arguments: '{"source":"slack","channel":"general","text":"hi"}' },
       { id: 'd', name: 'image_generate', arguments: '{"prompt":"x"}' },
     ],
-    availability
+    { imageReady: false }
   )
   assert.deepEqual(
     parallel.map((call) => call.id),
     ['a', 'b']
   )
-  // الأداة الخارجية الحساسة تبقى تتابعية، وimage_generate غير متاح أصلًا (لا موديل صور)
+  // image_generate غير متاح أصلًا (لا موديل صور) فتبقى تتابعية
   assert.deepEqual(
     sequential.map((call) => call.id),
-    ['c', 'd']
+    ['d']
   )
 })
 
 test('v2 prompt: the tool-use directive follows the registry (multi-call + no premature success)', () => {
-  const directive = corePrompt.buildToolUseDirective({ imageReady: false, connectedSources: new Set() })
+  const directive = corePrompt.buildToolUseDirective({ imageReady: false })
   assert.ok(directive.includes('web_search'))
   assert.ok(directive.includes('multiple tool calls in the same turn'))
   assert.ok(directive.includes('Never claim'))
-  const withGmail = corePrompt.buildToolUseDirective({
-    imageReady: false,
-    connectedSources: new Set(['gmail']),
-  })
-  assert.ok(withGmail.includes('gmail'))
-  assert.ok(withGmail.includes('No connected service accounts') === false)
 })
 
 test('F5: Arabic leak-phrase regexes match both shadda spellings (المخزنة/المخزّنة)', async () => {

@@ -1130,7 +1130,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   }
 
   const isPassThrough = (step: Step) =>
-    step.type === 'plugin_auth' ||
     (step.type === 'plan' && step.block.state === 'draft') ||
     step.type === 'image'
 

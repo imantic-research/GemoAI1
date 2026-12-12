@@ -175,7 +175,7 @@ test('chat → streaming → tool execution → final answer', async () => {
       { id: call.id, name: call.name, arguments: call.arguments },
       { provider: context, signal: controller.signal },
       {
-        availability: { imageReady: false, connectedSources: new Set() },
+        availability: { imageReady: false },
         signal: controller.signal,
       }
     )

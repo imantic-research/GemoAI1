@@ -10,8 +10,6 @@
  * القاعدة:
  *  - كل رمز snake_case من مقطعين أو أكثر داخل ملفات البرومبت يجب أن يكون
  *    اسم أداة مسجلًا، أو ضمن قائمة «عقود غير أدوات» الموثقة أدناه.
- *  - الأفعال الموحدة الثمانية (search/read/list/create/update/delete/
- *    upload/send_message) تُفحص نصيًا مقابل السجل صفاً صفاً.
  */
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
@@ -70,23 +68,3 @@ test('prompt-tool-names: كل اسم أداة snake_case في طبقة البر�
   )
 })
 
-test('prompt-tool-names: الأفعال الموحدة الثمانية في TOOL_POLICY مطابقة للسجل حرفيًا', () => {
-  const modulesSrc = readFileSync(resolve(promptDir, 'modules.ts'), 'utf8')
-  const verbs = [
-    'search',
-    'read',
-    'list',
-    'create',
-    'update',
-    'delete',
-    'upload',
-    'send_message',
-  ]
-  for (const verb of verbs) {
-    assert.ok(registered.has(verb), `unified verb "${verb}" must be a registered tool`)
-  }
-  assert.ok(
-    modulesSrc.includes('(search/read/list/create/update/delete/upload/send_message)'),
-    'TOOL_POLICY must list the eight unified verbs exactly as registered'
-  )
-})

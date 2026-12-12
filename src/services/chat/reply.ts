@@ -191,7 +191,6 @@ export const hasRenderableContent = (reply: AssistantMessage): boolean =>
       case 'agent_stage':
       case 'research_step':
       case 'plan_step':
-      case 'plugin_auth':
         return true
       default:
         return false

@@ -22,7 +22,6 @@ import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
 import { markEffortParamSupported, markEffortUnsupported, markEffortValueSupported, markEffortValueUnsupported, isEffortUnsupported, isEffortValueSupported } from '../../../providers/capabilities.js'
 import { buildToolDeclarations } from '../../../tools/core/registry.js'
 import { buildToolUseDirective } from '../../../tools/core/prompt.js'
-import { connectedSourcesNow } from '../../../tools/catalog/serviceAdapters.js'
 import { generateChatImage } from '../../../tools/core/imagePipeline.js'
 import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
 import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
@@ -149,7 +148,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           )?.target != null
         ctx.toolAvailability = {
             imageReady: imageConfigReady,
-            connectedSources: connectedSourcesNow(),
           }
         let imageTarget: ImageGenTarget | null = imageResolution?.target ?? null
         let imageIntentDetected = imageRoutable && !imageTarget
@@ -651,8 +649,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   block.type === 'agent_step' ||
                   block.type === 'agent_stage' ||
                   block.type === 'research_step' ||
-                  block.type === 'plan_step' ||
-                  block.type === 'plugin_auth'
+                  block.type === 'plan_step'
               ),
             }
             flush(ctx)

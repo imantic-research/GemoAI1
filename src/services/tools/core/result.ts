@@ -49,7 +49,7 @@ export const capToolOutput = (tool: string, content: string): string => {
   ].join('\n')
 }
 
-export type ToolStatusValue = 'success' | 'failed' | 'declined' | 'pending'
+export type ToolStatusValue = 'success' | 'failed' | 'declined'
 
 export type UnifiedToolResult = {
   status: ToolStatusValue
@@ -79,14 +79,6 @@ export const toUnifiedResult = (
   result: ToolExecuteResult,
   meta: { tool: string; callId: string; durationMs: number }
 ): UnifiedToolResult => {
-  if (result.authRequest) {
-    return {
-      status: 'pending',
-      data: { authRequest: result.authRequest },
-      summary: result.summary,
-      meta,
-    }
-  }
   if (!result.ok) {
     return {
       status: 'failed',
@@ -128,10 +120,6 @@ const envelopeOf = (result: UnifiedToolResult, body: string): ToolEnvelope => {
  */
 export const serializeForModel = (result: UnifiedToolResult): string => {
   const head = `[tool:${result.meta.tool} status:${result.status}]`
-  if (result.status === 'pending') {
-    const auth = result.data?.authRequest as { app?: string; tool?: string } | undefined
-    return `${head} Authorization required for "${auth?.app ?? 'unknown app'}" — the user was asked to connect it. Continue without this tool or explain what is needed. Do not claim any result.`
-  }
   const output = typeof result.data?.output === 'string' ? result.data.output : ''
   if (result.status === 'success') {
     const file = result.data?.file as { name?: string } | undefined

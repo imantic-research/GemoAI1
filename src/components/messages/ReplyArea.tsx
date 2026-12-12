@@ -16,9 +16,6 @@ import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
 import { useAgentLiveStatus } from './timeline/agentLiveStatus.js'
-import { ConnectionAppIcon } from '../settings/connectionIcons.js'
-import { getAppDefinition, type ConnectionApp } from '../../services/integrations/appConnections.js'
-import { openPage } from '../../services/nav.js'
 import { getActiveModelEffort } from '../../services/providers/store.js'
 import { regenerateImage, useImageRegen, useChatStore } from '../../services/chat/store/index.js'
 import styles from './ReplyArea.module.css'
@@ -128,27 +125,6 @@ const AnswerStar = ({ active }: { active: boolean }) => (
   </span>
 )
 
-const PluginAuthCard = ({ app, tool }: { app: string; tool: string }) => {
-  const t = useTranslate()
-  const connectionApp = app as ConnectionApp
-  const definition = getAppDefinition(connectionApp)
-  return (
-    <div className={styles.pluginAuthCard} role="alert">
-      <span className={styles.pluginAuthIcon}>
-        <ConnectionAppIcon app={connectionApp} />
-      </span>
-      <div className={styles.pluginAuthText}>
-        <span className={styles.pluginAuthTitle}>{t('pluginsAuthCardTitle', { app: t(definition.nameKey) })}</span>
-        <span className={styles.pluginAuthBody}>{t('pluginsAuthCardBody', { app: t(definition.nameKey) })}</span>
-        {tool ? <span className={styles.pluginAuthTool}>{tool}</span> : null}
-      </div>
-      <button type="button" className={styles.pluginAuthButton} onClick={() => openPage('plugins')}>
-        {t('pluginsAuthCardOpen')}
-      </button>
-    </div>
-  )
-}
-
 const StepItem = ({
   step,
   message,
@@ -164,8 +140,6 @@ const StepItem = ({
   switch (step.type) {
     case 'plan':
       return null
-    case 'plugin_auth':
-      return <PluginAuthCard app={step.block.app} tool={step.block.tool} />
     case 'image':
       return <ImageCard step={step} message={message} streaming={streaming} sessionId={sessionId} />
     default:

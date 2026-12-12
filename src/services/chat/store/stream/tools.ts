@@ -290,7 +290,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
 
     // عقود النتائج: تحقق بسيط أن النجاح يحمل مخرجات فعلية
     let evaluationIssues: string[] | null = null
-    if (result.ok && !result.authRequest) {
+    if (result.ok) {
       const issues = resultContractIssues(result)
       settleStage(
         ctx,
@@ -300,22 +300,6 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
       )
       if (issues.length > 0) {
         evaluationIssues = issues
-      }
-    }
-
-    if (result.authRequest) {
-      ctx.reply = {
-        ...ctx.reply,
-        blocks: [
-          ...ctx.reply.blocks,
-          {
-            type: 'plugin_auth',
-            id: `auth_${call.id}`,
-            app: result.authRequest.app,
-            tool: result.authRequest.tool,
-            createdAt: Date.now(),
-          },
-        ],
       }
     }
 
