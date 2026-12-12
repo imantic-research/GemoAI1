@@ -9,17 +9,17 @@ const THREE_D_TYPES: Record<ThreeDType, ThreeDTypeSpec> = {
   web: {
     id: 'web',
     instruction:
-      '[3D Web] Build this as a real interactive 3D web scene: one self-contained HTML file using three.js loaded from CDN via an import map, with OrbitControls, a full-viewport responsive canvas, tasteful lighting and materials, and a small HUD with the scene name. Verify the scene logic, then deliver the file with write_file.',
+      '[3D Web] Build this as a real interactive 3D web scene: one self-contained HTML file using three.js loaded from CDN via an import map, with OrbitControls, a full-viewport responsive canvas, tasteful lighting and materials, and a small HUD with the scene name. Verify the scene logic, then deliver the file in-chat as one fenced code block with the exact filename.',
   },
   modeling: {
     id: 'modeling',
     instruction:
-      '[3D Modeling] Model this as a real 3D model: compute a clean OBJ mesh (vertices + faces) with python_run using parametric geometry — no placeholder data. Verify the vertex and face counts, then deliver the .obj file with write_file.',
+      '[3D Modeling] Model this as a real 3D model: compute a clean OBJ mesh (vertices + faces) from parametric geometry, worked out exactly in this reply — no placeholder data. Verify the vertex and face counts, then deliver the .obj file in-chat as one fenced code block with the exact filename.',
   },
   printing: {
     id: 'printing',
     instruction:
-      '[3D Printing] Create a real printable model: generate a watertight ASCII STL with python_run (manifold triangles, sensible overall size in millimeters, a flat bottom so it prints without supports). Verify the mesh, then deliver the .stl file with write_file.',
+      '[3D Printing] Create a real printable model: generate a watertight ASCII STL (manifold triangles, sensible overall size in millimeters, a flat bottom so it prints without supports), computing the mesh exactly in this reply. Verify the mesh, then deliver the .stl file in-chat as one fenced code block with the exact filename.',
   },
 }
 
@@ -29,7 +29,7 @@ const THREE_D_CONTRACT = [
   `- WEB SCENE: ${THREE_D_TYPES.web.instruction}`,
   `- 3D MODEL: ${THREE_D_TYPES.modeling.instruction}`,
   `- PRINTABLE: ${THREE_D_TYPES.printing.instruction}`,
-  'Type inference: interactive/animated/visual scene → WEB; a mesh file (.obj) → MODEL; .stl or "printable/print for 3d printer" → PRINTABLE. Default to WEB when the request is ambiguous. Never deliver a placeholder, a description, or a mockup in place of the file — the deliverable file itself is required, verified, then delivered with write_file.',
+  'Type inference: interactive/animated/visual scene → WEB; a mesh file (.obj) → MODEL; .stl or "printable/print for 3d printer" → PRINTABLE. Default to WEB when the request is ambiguous. Never deliver a placeholder, a description, or a mockup in place of the file — the deliverable file itself is required, verified, then delivered in-chat as one fenced code block with the exact filename.',
 ].join('\n')
 
 export const buildThreeDPrompt = (): string => THREE_D_CONTRACT

@@ -10,7 +10,6 @@ import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
 import { getSkillPrompt, getSkillPromptCompact, isToolEnabled } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
-import { personaPromptText, type AgentPersona } from '../../tools/personas.js'
 import { SLIDE_INTENT_RE, composeSystemPrompt, detectResponseShape } from '../../policy/prompt/index.js'
 import type { ResponseShape } from '../../policy/prompt/index.js'
 import { estimateTextTokens } from '../../tools/tokenEstimate.js'
@@ -30,11 +29,9 @@ export { detectResponseShape }
 export type { ResponseShape }
 
 export type SystemPromptOptions = {
-  developmentLoop?: boolean
   lean?: boolean
   responseShape?: ResponseShape
   slides?: boolean
-  cloudWorkspace?: boolean
   /** verified facts about the active model — the MODEL_CAPABILITIES module renders them */
   model?: {
     id: string
@@ -54,19 +51,16 @@ export type SystemPromptOptions = {
  * Assembles the instruction layer from the independent prompt modules.
  * Static rules never change between turns; only verified runtime facts do.
  */
-export const getSystemPrompt = (persona?: AgentPersona, opts?: SystemPromptOptions): string => {
-  const lean = opts?.lean === true && !persona
+export const getSystemPrompt = (opts?: SystemPromptOptions): string => {
+  const lean = opts?.lean === true
   const custom = getCustomInstructionsPrompt()
   const skills = lean
     ? getSkillPromptCompact()
-    : getSkillPrompt(opts?.developmentLoop === true ? undefined : { maxTotalChars: CHAT_SKILL_PROMPT_BUDGET })
+    : getSkillPrompt({ maxTotalChars: CHAT_SKILL_PROMPT_BUDGET })
   return composeSystemPrompt({
     lean,
     responseShape: opts?.responseShape ?? 'simple',
     slides: opts?.slides === true,
-    developmentLoop: opts?.developmentLoop === true,
-    cloudWorkspace: opts?.cloudWorkspace === true,
-    persona: persona ? personaPromptText(persona) : null,
     customInstructions: custom,
     skills,
     model: opts?.model ?? null,
@@ -229,7 +223,6 @@ export const generateOpenAITitle = async (
 type RequestInjections = {
   prefix?: AssistantMessage
   searchContext?: string
-  persona?: AgentPersona
   agentEffort?: EffortLevel
   autonomyPrompt?: string
   memoryContext?: string
@@ -248,8 +241,6 @@ type RequestInjections = {
   compactSummaryDisabled?: boolean
   disableReasoning?: boolean
   toolsReserveTokens?: number
-  developmentLoop?: boolean
-  cloudWorkspace?: boolean
   trailReserveTokens?: number
   contextWindowScale?: number
   capabilityNote?: string
@@ -269,12 +260,10 @@ const TASK_VERB_RE = new RegExp(
 export const needsFullPrompt = (
   question: UserMessage,
   context: {
-    persona?: boolean
-    developmentLoop?: boolean
     hasHeavyInjections?: boolean
   }
 ): boolean => {
-  if (context.persona || context.developmentLoop || context.hasHeavyInjections) {
+  if (context.hasHeavyInjections) {
     return true
   }
   if (question.files.length > 0) {
@@ -399,8 +388,6 @@ export const buildOpenAIRequest = async (
       Math.max(0.05, Math.min(1, injections.contextWindowScale ?? 1))
   )
   const lean = needsFullPrompt(question, {
-    persona: injections.persona !== undefined,
-    developmentLoop: injections.developmentLoop === true,
     hasHeavyInjections: Boolean(
       injections.autonomyPrompt ||
         injections.searchContext ||
@@ -431,12 +418,10 @@ export const buildOpenAIRequest = async (
     (injections.toolsReserveTokens ?? 0) +
     (injections.trailReserveTokens ?? 0)
   // The prompt composer renders only verified facts about the active model.
-  const systemPrompt = getSystemPrompt(injections.persona, {
-    developmentLoop: injections.developmentLoop === true,
+  const systemPrompt = getSystemPrompt({
     lean,
     responseShape,
     slides: SLIDE_INTENT_RE.test(question.content),
-    cloudWorkspace: injections.cloudWorkspace === true && !lean,
     model: {
       id: model,
       contextTokens: contextLength,

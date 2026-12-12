@@ -10,10 +10,8 @@
  */
 import { estimateTextTokens } from '../../tools/tokenEstimate.js'
 import {
-  CLOUD_WORKSPACE,
   CONTEXT_POLICY,
   CORE_IDENTITY,
-  DEV_LOOP,
   INTERACTIVE_CARDS,
   INTENT_UNDERSTANDING,
   KNOWLEDGE_BOUNDARY,
@@ -73,15 +71,11 @@ export type ModelPromptFacts = {
 export type ComposeOptions = {
   lean?: boolean
   responseShape?: ResponseShape
-  /** persona block (already rendered) */
-  persona?: string | null
   /** user custom instructions (already rendered) */
   customInstructions?: string | null
   /** enabled skills block (already rendered) */
   skills?: string | null
   slides?: boolean
-  developmentLoop?: boolean
-  cloudWorkspace?: boolean
   model?: ModelPromptFacts | null
   /** authoritative tool names declared this turn */
   toolNames?: string[]
@@ -194,13 +188,6 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
     add('SLIDE_DECK', SLIDE_DECK, 8)
   }
   add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6)
-  if (options.developmentLoop === true) {
-    add('DEV_LOOP', DEV_LOOP, 9)
-  }
-  if (options.cloudWorkspace === true && !lean) {
-    add('CLOUD_WORKSPACE', CLOUD_WORKSPACE, 9)
-  }
-  add('PERSONA', options.persona, 1)
   add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
   add('SKILLS', options.skills, 5)
 

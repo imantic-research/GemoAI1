@@ -134,7 +134,6 @@ test('prompt: ten independent modules compose one system prompt', () => {
 
 test('prompt: budget drops optional modules, never essential rules or custom instructions', () => {
   const { text, report } = promptCompose.composeSystemPrompt({
-    developmentLoop: true,
     slides: true,
     customInstructions: 'CUSTOM-INSTRUCTIONS-MARKER',
     budgetTokens: 1500,
@@ -148,9 +147,8 @@ test('prompt: budget drops optional modules, never essential rules or custom ins
 })
 
 test('prompt: lean turns ship only the load-bearing modules', () => {
-  const { report } = promptCompose.composeSystemPrompt({ lean: true, developmentLoop: true })
+  const { report } = promptCompose.composeSystemPrompt({ lean: true })
   assert.ok(report.included.includes('CORE_IDENTITY'))
-  assert.ok(!report.included.includes('DEV_LOOP'))
   assert.ok(!report.included.includes('INTERACTIVE_CARDS'))
 })
 

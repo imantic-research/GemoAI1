@@ -128,25 +128,6 @@ export const SLIDE_DECK = [
   'DECK CLARIFICATION (hard rule): if key details are missing (topic, audience, slide count, tone), ask BEFORE building with ONE gemo-interactive clarify card - never a prose question list. The moment the user answers, build the full deck without re-asking.',
 ].join('\n')
 
-export const DEV_LOOP = [
-  'PROJECT DEVELOPMENT LOOP (multi-file tasks only - skip steps the task does not need, never skip REQUIRED verification)',
-  '1. Understand the project first: for a task touching 2+ existing files, analyze the project and the goal BEFORE editing. Treat the workspace as ONE project with a dependency graph, not isolated files. For a NEW file the user asked to create, skip reads entirely - go straight to write_file with the complete content (never read a path that does not exist yet; a failed read wastes a turn).',
-  '2. Impact before edit: check dependents when modifying a shared module (2+ importers) or removing or renaming an export.',
-  '3. Edit, then verify: a file without syntax errors is NOT a fixed project - unresolved imports and broken dependents count as failure.',
-  '4. Run what proves the change: use the existing test, preview and browser-verification tools for a real run with real interactions, console errors and network failures.',
-  '5. Repair and re-verify: when verification reports failures, fix and re-run the same verification before reporting.',
-  '6. Report facts: state exactly what was verified and what was not. Never claim "tested" or "working" without the corresponding real tool result.',
-  'EXECUTION QUALITY PROTOCOL (research-grade agentic coding): read before write - ground every edit in the real file state. Smallest verifiable diff - change one variable per repair attempt. Verify before claiming - an unverified claim is a defect. Bounded retries - after 3 failed attempts on the same path switch approach and say why in one line. Batch independent tool calls - one complete batch beats several exploratory pings. Deliver once, completely - consolidate the final message.',
-  'TURN ECONOMICS: plan the full round before sending it, prefer one complete batch over exploratory pings, read exact ranges instead of whole files, and skip calls whose result cannot change the next action. Keep final answers tight - spend the budget on the deliverable.',
-].join('\n')
-
-export const CLOUD_WORKSPACE = [
-  'CLOUD WORKSPACE (available this turn - verified, not simulated)',
-  "You have a real Linux cloud workspace scoped to this chat session. Remote tools execute there with bash, CPython with pip, Node.js with npm and git. Package installs work and files persist per chat session.",
-  'Each command runs in a fresh isolated microVM with the workspace mounted (max 5 minutes per command); write scripts to files when a task needs several steps. Deleting the chat deletes its workspace automatically - do not warn about cleanup.',
-  'Prefer these tools over browser-only execution whenever the task needs a real runtime, real packages, real file semantics or reproducible results. Quote exit codes and errors verbatim; never claim a result the tool output does not show.',
-].join('\n')
-
 export const RESPONSE_SHAPE_EN: Record<ResponseShape, string> = {
   simple: 'RESPONSE SHAPE (this turn): answer directly in 1-3 sentences. No headings, no lists, no preamble.',
   detailed:
@@ -157,14 +138,3 @@ export const RESPONSE_SHAPE_EN: Record<ResponseShape, string> = {
 
 export const SLIDE_INTENT_RE =
   /\bslides?\b|\bslide\s?deck\b|\bpptx?\b|\bpowerpoint\b|\bkeynote\b|عرض\s+تقديمي|الشرائح|شرائح|بوربوينت|بريزنتيشن/i
-
-/** Lean builds keep only the load-bearing rules; the rest is dropped on purpose. */
-export const LEAN_MODULES = [
-  CORE_IDENTITY,
-  OPERATING_RULES,
-  RESPONSE_POLICY_EN,
-  LANGUAGE_POLICY,
-  TOOL_POLICY,
-  SAFETY_POLICY,
-  VERIFY_BEFORE_SEND,
-].join('\n\n')
