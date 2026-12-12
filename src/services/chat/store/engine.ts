@@ -533,7 +533,11 @@ export const buildOpenAIRequest = async (
     )
   )
   if (injections.disableReasoning === true) {
-    return { model, messages: assembled, max_tokens: MAX_OUTPUT_TOKENS, reasoning_effort: 'none' as const }
+    // v2.5 — «none» ليست قيمة رسمية في أي مزوّد (low/medium/high/minimal فقط)،
+    // وكانت تُرسل مع كل رسالة أولى فيُجيب المزوّد 400/422 فتُفتح دورة
+    // «Recovering from an error». الآن لا تُرسل إطلاقاً: غياب الحقل = بلا
+    // طلب تفكير، وهو الشكل الرسمي الوحيد الذي يقبله كل مزوّد.
+    return { model, messages: assembled, max_tokens: MAX_OUTPUT_TOKENS }
   }
   return {
     model,

@@ -33,10 +33,10 @@ test('الصوت: لغة إدخال صوتي صريحة + قراءة تتبع ل
   assert.ok(voice.includes("fixed === 'ar'") && voice.includes("'ar-SA'"), 'fixed Arabic must pin ar-SA recognition')
   const speech = read('src/services/speech/browserSpeech.ts')
   assert.ok(speech.includes('export const detectSpeechLang'), 'content language detection required')
-  const aloud = read('src/services/speech/readAloud.ts')
-  assert.ok(aloud.includes('detectSpeechLang(text)'), 'browser read-aloud fallback must follow the text language')
   const dialog = read('src/components/settings/SettingsDialog.tsx')
-  assert.ok(dialog.includes('VoiceInputLangSetting') && dialog.includes('AutoReadAloudRow'), 'voice rows must render in General')
+  assert.ok(dialog.includes('VoiceInputLangSetting'), 'voice input language row renders in General')
+  // v2.5 — قراءة الردود بصوت أُزيلت من الجذور بطلب المستخدم.
+  assert.ok(!dialog.includes('AutoReadAloudRow') && !dialog.includes('TtsVoiceSetting'), 'read-aloud rows are gone')
   assert.ok(read('src/i18n/en.ts').includes("settingsVoiceInputLang:"), 'i18n key required')
 })
 
@@ -158,6 +158,7 @@ test('v0.7.2: أيقونات Beta mood + مقايس DeepSeek 2026 في الإر�
   //    ووزن الخط الرسمي 1.5 موحّد، فلا تزيح الأيقونة داخل مربعها.
   const hero = read('src/components/base/heroIcons.tsx')
   assert.ok(!hero.includes('OPTICAL_SCALE'), 'no optical inflation')
+  assert.ok(hero.includes("from 'lucide-react'"), 'icons come from the official Lucide React package')
   assert.ok(hero.includes('width={px}') && hero.includes('height={box}'), 'requested px must drive the svg box')
 
   // 2) مقايس DeepSeek 2026 (أمر «استعمل نفس مقايس لي يستعملها DeepSeek 2026»):

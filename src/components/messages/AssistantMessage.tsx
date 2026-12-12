@@ -16,8 +16,6 @@ import {
 } from '../base/icons.js'
 import { describeReply } from '../../services/chat/describe.js'
 import { canContinueReply } from '../../services/chat/reply.js'
-import { stopReadAloud } from '../../services/speech/readAloud.js'
-import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import type { AssistantMessage as AssistantMessageType } from '../../services/chat/types.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { openSignInWithFollowUp } from '../auth/signInDialogState.js'
@@ -31,7 +29,6 @@ import { convertProseQuestionsToCard } from '../../services/chat/clarifyCards.js
 import type { TranslationKey } from '../../i18n/index.js'
 import { SiteThumbnails } from '../search/SiteLogo.js'
 import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
-import { ReadAloudButton } from './ReadAloudButton.js'
 import { CopyButton } from './CopyButton.js'
 import { FollowUps, type FollowUpKind } from './FollowUps.js'
 import { ReplyArea } from './ReplyArea.js'
@@ -47,11 +44,6 @@ import {
 import styles from './AssistantMessage.module.css'
 
 const TOP_UP_URL = 'https://platform.deepseek.com/top_up'
-
-const useReadAloudEnabled = () => {
-  useIntegrations((state) => state.plugins)
-  return isPluginEnabled('plugin-read-aloud')
-}
 
 const AnswerMarkdown = memo(function AnswerMarkdown({
   markdown,
@@ -116,7 +108,6 @@ export const AssistantMessage = memo(function AssistantMessage({
     : undefined
   const copyText = responseText || noticeCopy
   const summaryEntry = `${message.id}-summary`
-  const readAloudEnabled = useReadAloudEnabled()
   const followUpKind: FollowUpKind =
     answer && answer.markdown.includes('```')
       ? 'code'
@@ -195,7 +186,7 @@ export const AssistantMessage = memo(function AssistantMessage({
             size="s"
             disabled={busy}
             onClick={() => {
-              stopReadAloud()
+              
               openSignInWithFollowUp(() => {
                 showToast({ key: 'replySignInDone' })
                 regenerateReply(sessionId, message.id)
@@ -257,7 +248,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                   className={styles.noticeAction}
                   disabled={busy}
                   onClick={() => {
-                    stopReadAloud()
+                    
                     regenerateReply(sessionId, message.id)
                   }}
                 >
@@ -363,16 +354,13 @@ export const AssistantMessage = memo(function AssistantMessage({
               </Tooltip>
             ) : null}
             {copyText ? <CopyButton text={copyText} /> : null}
-            {responseText && !refused && readAloudEnabled ? (
-              <ReadAloudButton messageId={message.id} text={responseText} />
-            ) : null}
             <IconButton
               icon={<IconRefreshOutline16 />}
               tooltip={t('regenerate')}
               tooltipPlacement="bottom"
               disabled={busy || refused}
               onClick={() => {
-                stopReadAloud()
+                
                 regenerateReply(sessionId, message.id)
               }}
             />
@@ -384,7 +372,7 @@ export const AssistantMessage = memo(function AssistantMessage({
               className={styles.continueButton}
               disabled={busy}
               onClick={() => {
-                stopReadAloud()
+                
                 continueReply(sessionId, message.id)
               }}
             >

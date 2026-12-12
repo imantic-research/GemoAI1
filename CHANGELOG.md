@@ -1,5 +1,49 @@
 # Changelog
 
+## 2.5.0 — Lucide icons from the roots, read-aloud removed, first-message recovery root, greeting and Intern AI Discovery
+
+_2026-12-12 (v2.5.0 — per user order: «نضام ايقونات… Lucide Icons for React» + «زيل تمامل Read replies aloud automatically و كمان تبع Read-aloud voice» + «مشكله recovery… من أول سؤال» + «حساب مسجل» + «https://discovery-api.intern-ai.org.cn/v1»)_
+
+1. **The icon system is Lucide Icons for React — from the roots.**
+   `heroIcons.tsx` now resolves every icon to a real component exported by the
+   installed `lucide-react` package (ISC). There is no hand-drawn path data and
+   no second icon set: the registry only names the official component for each
+   internal name, with a visible Lucide fallback for an unknown name. The
+   legacy `HeroIcon` export and the wrapper files stay only as call-site
+   aliases, so every page renders Lucide without touching component code.
+   `scripts/audit-hero-icons.mjs` now fails CI if a name does not resolve to a
+   real `lucide-react` export or if a `<path>` appears in the core.
+
+2. **Read-aloud is deleted from the roots.** «Read replies aloud
+   automatically», «Read-aloud voice», its Preview button and the in-message
+   Read aloud button are gone: `readAloud.ts`, `ReadAloudButton.tsx`, the
+   `plugin-read-aloud` entry, the `ttsVoice`/`autoReadAloud` settings state,
+   the speech card CSS and all related strings are removed. Voice input
+   (microphone dictation) stays.
+
+3. **«Recovering from an error» on the first message — root removed.**
+   `reasoning_effort: 'none'` is no longer put on the request at all when
+   Thinking is off. `none` is not part of any provider's official effort set,
+   and providers rejected it with 400/422, which opened a visible recovery
+   cycle on first messages. Omitting the field is the official, accepted shape
+   for every OpenAI-compatible provider.
+
+4. **Provider busy / 429 waits longer instead of failing.** The default
+   rate-limit retry budget rises from 3 to 5 (still capped at 8), with the
+   existing `Retry-After` handling and provider fallback unchanged.
+
+5. **Intern AI Discovery is a first-class provider preset.** Add Provider now
+   lists `https://discovery-api.intern-ai.org.cn/v1` directly, next to the
+   existing InternLM endpoint.
+
+6. **The old welcome popup is deleted.** The `AlphaWelcome` modal that opened
+   by itself on first visit is removed from the app shell.
+
+7. **The welcome greeting reads the real account name.** The heading uses the
+   account display name first, then the local profile name; a signed-in
+   account without a name gets «Welcome back» instead of the guest title, and
+   nothing is rendered while the auth session is still loading.
+
 ## 2.4.0 — Icon system from the roots on official Heroicons, Question UI rebuilt (BoardUI + MiniMax ask_user), recovery-from-first-message root fix, voice & speech in the Cloud 2026 language
 
 _2026-12-12 (v2.4.0 — per user order: «نضام ايقونات رح نعيده من جذور بي دقه بي هذه Heroicons» + «Question ui… نزيلها من جذور و نعيدها… نفس نضامها من minimax docs ai» + «مشكله recovery… error دائما تضهر لما ارسل اول سؤال… كان تحقق احس مزال في نضام اجينت»)_
