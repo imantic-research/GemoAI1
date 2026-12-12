@@ -2,6 +2,7 @@
 // Round 13 contract tests — v0.8.2: تميمة واحدة بقبعة الساحر داخل لوحة ثيم،
 // لوحة Providers أهدأ وأقل كلاماً، وأيقونات Beta بوزن ومقاس واحدين.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,13 +11,18 @@ import { test } from 'node:test'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-test('v0.8.2: تميمة واحدة فقط — قبعة الساحر دائماً، بلا نسخة ليل/نهار', () => {
+test('v0.8.2: تميمة واحدة فقط — صورة الساحر دائماً، بلا نسخة ليل/نهار', () => {
   const mascot = read('src/components/session/GemoMascot.tsx')
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('isNightHour') && !welcome.includes('night='), 'no day/night switch')
   assert.ok(!mascot.includes('night'), 'mascot component takes no night variant')
-  assert.ok(mascot.includes('styles.hat') && mascot.includes('ellipse'), 'the wizard hat is always drawn')
-  assert.ok(read('src/components/session/GemoMascot.module.css').includes('--gemo-hat'), 'hat keeps its blue colour')
+  // v2.2.0-update (R6) — صورة المستخدم (الساحر الدائري) هي النسخة الوحيدة،
+  // منسوخة حرفيًا (نفس md5) وغير معدّلة — الاختبار يثبّت البصمة حتى لا
+  // يعيد أي تحديث لاحق ضغطها أو تعديلها دون قصد.
+  assert.ok(mascot.includes('gemo-wizard.png'), 'the wizard image is the single mascot')
+  const wizard = readFileSync(resolve(root, 'src/assets/brand/gemo-wizard.png'))
+  const fingerprint = createHash('md5').update(wizard).digest('hex')
+  assert.equal(fingerprint, 'df3c3d6cac6339ff6ca6d1ac3f29cbaa', 'the wizard image is byte-identical to the user upload')
 })
 
 test('v0.8.2: التميمة داخل لوحة مستديرة لا دائرية، بلا ظل أو فلتر', () => {

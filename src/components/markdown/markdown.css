@@ -201,55 +201,61 @@
   margin: 8px 0;
 }
 
+/* ---------- v2.2.0-update (R5) — إعادة تصميم جداول الماركداون في الشات ----------
+ * بطاقة مستقلة (حد + استدارة + سطح مرتفع) بدل صفوف عائمة على خلفية
+ * الرسالة؛ رأس بصبغة Accent يتبع لون التطبيق، صفوف مقلّمة خفيفة، تفاوت
+ * تفاعلي أوضح، وخلايا ناقصة تنكمش بدل أن تتمدد. كله عبر رموز الثيم فقط
+ * (border-l1/l2/l3، bg-elevated، brand-primary، label-*) فيتكامل مع
+ * الفاتح والداكن وأي Accent يختاره المستخدم، وبخصائص منطقية (inline-start)
+ * تخدم الاتجاهين RTL/LTR بلا تكرار فيزيائي. */
 .ds-markdown table {
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   width: max-content;
   max-width: max-content;
   min-width: 100%;
 }
 .ds-markdown th {
   text-align: start;
-  padding: 10px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l3);
-  border-top: none;
   font: var(--dsw-font-markdown-table-head);
   max-width: 320px;
   max-width: min(30vw, 320px);
   min-width: 100px;
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-.ds-markdown th:first-child {
-  padding-left: 16px;
-  border-top-left-radius: 9px;
-}
-.ds-markdown th:last-child {
-  padding-right: 16px;
-  border-top-right-radius: 9px;
+  text-wrap: balance;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
 }
 .ds-markdown td {
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
   font: var(--dsw-font-markdown-table);
   max-width: 320px;
   max-width: min(30vw, 320px);
   min-width: 100px;
 }
-.ds-markdown td:first-child {
-  padding-left: 16px;
+/* الخلايا الفارغة (خاصة حشوة نقص الأعمدة) تنكمش بدل أن ترث الحد الأدنى
+ * فتُوسّع الجدول بلا معنى */
+.ds-markdown td:empty {
+  min-width: 0;
+  width: 0;
+  padding-inline: 6px;
 }
-.ds-markdown td:last-child {
-  padding-right: 16px;
+/* صفوف مقلّمة خفيفة: تمييز قراءة للجداول الطويلة بلا إثارة */
+.ds-markdown tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 2.5%, transparent);
 }
-/* 末行去底边（表格收尾干净） */
+/* آخر صف: بلا حد سفلي — نهاية نظيفة داخل البطاقة */
 .ds-markdown tbody tr:last-child td {
   border-bottom: none;
 }
-/* 行悬停：轻微浮层色（阅读长表时的定位辅助） */
+/* تحويم الصف: طبقة تفاعل أوضح قليلًا من التقليم (مساعدة تتبع السطر) */
 .ds-markdown tbody tr:hover td {
-  background: color-mix(in srgb, var(--dsw-alias-label-primary, #1f2329) 3%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
 }
 
-/* v1.2.0：shadcn/ui CodeBlock（[data-slot=code-block]）自带完整排版 —— 隔离行内 code 样式 */
+/* v1.2.0: shadcn/ui CodeBlock ([data-slot=code-block]) يأتي بتاته الكامل — عزل تنسيق code المضمّن */
 .ds-markdown pre:not([data-slot="code-block"] pre) {
   margin: 16px 0;
   font-family: var(--ds-font-family-code);
@@ -386,9 +392,36 @@
    * 「既换行又横向溢出」的混合态，是截断观感的另一半根因。 */
 }
 
+/* R5 — الغلاف بطاقة: حد، استدارة 14px، سطح مرتفع، تمرير أفقي رقيق
+ * محكوم داخل البطاقة (overscroll-contain) ولا يسرّب تمرير الصفحة. */
 .markdown-table-wrapper {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   margin: 16px 0;
+  max-width: 100%;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-elevated);
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsw-alias-label-dimmed) transparent;
+}
+
+.markdown-table-wrapper::-webkit-scrollbar {
+  height: 8px;
+}
+
+.markdown-table-wrapper::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: var(--dsw-alias-border-l3);
+}
+
+.markdown-table-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* جداول داخل blockquote: بطاقة أضيق حتى لا تكسر الهامش */
+blockquote .markdown-table-wrapper {
+  margin: 12px 0;
 }
 
 /* Mermaid 图表画布：玻璃质感 + 点阵网格底纹（高于普通代码块的展示规格） */

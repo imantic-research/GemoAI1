@@ -47,9 +47,12 @@ test('v0.8.1: العرض الكامل نافذة كاملة لا نافذة من
   assert.ok(/> iframe \{[^}]*flex: 1 1 auto/s.test(css), 'preview fills the full window height')
 })
 
-test('v0.8.1: التميمة رسم خطي داخل لوحة الثيم وبلا تأثير', () => {
+test('v0.8.1: التميمة صورة المستخدم داخل لوحة الثيم وبلا تأثير', () => {
   const mascot = read('src/components/session/GemoMascot.tsx')
-  assert.ok(mascot.includes('fill="none"') && mascot.includes('viewBox="0 0 120 120"'), 'line art canvas')
+  // v2.2.0-update (R6) — الصورة الأصلية كما هي داخل لوحة الثيم؛ لا إعادة رسم
+  assert.ok(mascot.includes('gemo-wizard.png') && mascot.includes('<img'), 'the wizard image is rendered as-is')
+  const mascotCss = read('src/components/session/GemoMascot.module.css')
+  assert.ok(!mascotCss.includes('filter') && !mascotCss.includes('box-shadow'), 'no filter/shadow over the image')
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('titleMark'), 'the extra mark under the greeting is gone')
 })
