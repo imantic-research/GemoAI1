@@ -6,7 +6,7 @@ import type {
   WebSearchToolResultBlock,
 } from '../api/types.js'
 import type { AssistantMessage, ImagePart, ThinkingPart } from './types.js'
-import type { AgentStagePart, AgentStepPart, PlanStepPart, PluginAuthPart, ResearchStepPart } from '../tools/types.js'
+import type { AgentStagePart, AgentStepPart, PlanStepPart, ResearchStepPart } from '../tools/types.js'
 
 export type Source = {
   url: string
@@ -69,7 +69,6 @@ export type Step =
   | AgentToolViewStep
   | ResearchViewStep
   | PlanViewStep
-  | PluginAuthViewStep
   | ExecutionViewStep
 
 export type AgentToolViewStep = { type: 'agent_tool'; key: string; block: AgentStepPart }
@@ -82,8 +81,6 @@ export type ResearchViewStep = {
 }
 
 export type PlanViewStep = { type: 'plan'; key: string; block: PlanStepPart }
-
-export type PluginAuthViewStep = { type: 'plugin_auth'; key: string; block: PluginAuthPart }
 
 export type ExecutionItem = {
   stage: AgentStagePart
@@ -329,7 +326,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       block.type === 'agent_step' ||
       block.type === 'research_step' ||
       block.type === 'plan_step' ||
-      block.type === 'plugin_auth' ||
       block.type === 'agent_stage'
     ) {
       mergedThinking = null
@@ -341,15 +337,11 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
         pushExecutionTool(block)
         return
       }
-      if (block.type !== 'plugin_auth') {
-        flushExecution()
-      }
+      flushExecution()
       steps.push(
         block.type === 'research_step'
           ? { type: 'research', key: block.id, block }
-          : block.type === 'plan_step'
-            ? { type: 'plan', key: block.id, block }
-            : { type: 'plugin_auth', key: block.id, block }
+          : { type: 'plan', key: block.id, block }
       )
       return
     }

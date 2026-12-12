@@ -8,7 +8,7 @@ import type { Provider as ProviderRecord } from '../../../providers/types.js'
 import { getSupportedEfforts, type EffortLevel } from '../../../providers/capabilities.js'
 import { deriveSnapshotFromMessage, resolveSnapshotProvider, resolveRequestEffort } from '../../requestSnapshot.js'
 import { toolNames as registryToolNames } from '../../../tools/core/registry.js'
-import type { ServiceSource, ToolAvailability } from '../../../tools/core/types.js'
+import type { ToolAvailability } from '../../../tools/core/types.js'
 import { StreamingTracker } from '../../../tools/streamingMetrics.js'
 import type { AgentStageId, AgentStagePart } from '../../../tools/types.js'
 import { useEngineSettings } from '../../../tools/engineSettings.js'
@@ -145,7 +145,7 @@ const createState = (
     searchContext: undefined as string | undefined,
     providerContext: requestContext,
     model: requestModel,
-    toolAvailability: { imageReady: false, connectedSources: new Set<ServiceSource>() } as ToolAvailability,
+    toolAvailability: { imageReady: false } as ToolAvailability,
     tools: [] as import('../../../api/openai.js').OpenAIToolSpec[],
     toolCalls: [] as AgentToolCall[],
     blockedRepeatCalls: new Set<string>(),

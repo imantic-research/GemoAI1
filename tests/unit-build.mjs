@@ -42,8 +42,6 @@ const sources = [
   'src/services/tools/catalog/memory.ts',
   'src/services/tools/catalog/skills.ts',
   'src/services/tools/catalog/compact.ts',
-  'src/services/tools/catalog/services.ts',
-  'src/services/tools/catalog/serviceAdapters.ts',
   'src/services/chat/engineRouting.ts',
   'src/services/chat/intentClassifier.ts',
   'src/services/chat/contextPlan.ts',

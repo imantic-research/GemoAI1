@@ -17,7 +17,6 @@ import type { WebHit } from '../../search/webSearch.js'
 /** فئات الأدوات الموحدة في النظام الجديد */
 export type GemoToolCategory =
   | 'web'
-  | 'services'
   | 'image'
   | 'memory'
   | 'skills'
@@ -31,15 +30,6 @@ export type GemoToolRisk =
   | 'external-write' // كتابة خارجية (إرسال/إنشاء/تحديث) — تحتاج تأكيد المستخدم
   | 'external-sensitive' // حذف خارجي غير قابل للاسترجاع — تأكيد صارم دائمًا
 
-/** مصدر اتصال الخدمات — كل أداة خدمات موحدة تحدد المصادر الداعمة لها فعليًا */
-export type ServiceSource =
-  | 'gmail'
-  | 'gdrive'
-  | 'github'
-  | 'notion'
-  | 'onedrive'
-  | 'slack'
-
 /** عقد نتيجة موحّد لكل الأدوات — يعود للنموذج داخل رسالة role:"tool" */
 export type ToolExecuteResult = {
   ok: boolean
@@ -48,7 +38,6 @@ export type ToolExecuteResult = {
   reason?: AgentReason
   fileBlock?: { name: string; language: string; content: string }
   imageBlocks?: { url: string; prompt?: string }[]
-  authRequest?: { app: string; tool: string }
 }
 
 /** سياق التنفيذ الموحد الذي يمر لكل أداة */
@@ -68,14 +57,11 @@ export type ToolContext = {
 
 /**
  * التوفّر اللحظي للأدوات — لا تُعلن أداة غير متاحة فعليًا للنموذج
- * (مثل أدوات الخدمات عندما لا يوجد أي حساب متصل، أو توليد الصور
- * عندما لا يوجد موديل صور مهيأ).
+ * (مثل توليد الصور عندما لا يوجد موديل صور مهيأ).
  */
 export type ToolAvailability = {
   /** موديل صور مُهيأ ومتوافق فعليًا (image_generate) */
   imageReady: boolean
-  /** الحسابات المتصلة فعليًا الآن (أدوات الخدمات الموحدة) */
-  connectedSources: ReadonlySet<ServiceSource>
 }
 
 /** تعريف أداة Gemo — المدخل الوحيد لسجل الأدوات المركزي */

@@ -71,7 +71,6 @@ export type ReplyBlock =
   | import('../tools/types.js').AgentStepPart
   | import('../tools/types.js').ResearchStepPart
   | import('../tools/types.js').PlanStepPart
-  | import('../tools/types.js').PluginAuthPart
   | import('../tools/types.js').AgentStagePart
 
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'

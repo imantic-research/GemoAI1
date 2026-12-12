@@ -26,7 +26,7 @@ globalThis.localStorage ??= {
 }
 globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 
-const { coreRegistry, coreExecutor, catalogServices, catalogServiceAdapters } = await (
+const { coreRegistry, coreExecutor } = await (
   await import('../scripts/unit-build.mjs')
 ).buildAndGet()
 
@@ -85,20 +85,21 @@ test('v2: دورة تنفيذ واحدة — المنفّذ الموحد في co
   assert.ok(streamTools.includes('runParallel(parallel, 4'), 'parallel batch execution missing')
 })
 
-test('v2: أفعال خدمات موحدة بمعامل source — لا أدوات منفصلة لكل مزود', () => {
-  const servicesSrc = read('src/services/tools/catalog/services.ts')
+test('v2: أفعال الخدمات الموحدة أُزيلت بالكامل من السجل (طبقة الاتصالات المحذوفة)', () => {
+  const names = coreRegistry.listTools().map((tool) => tool.name)
   for (const verb of ['search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message']) {
-    assert.ok(
-      servicesSrc.includes(`'${verb}'`) || servicesSrc.includes(`'${verb}',`) || servicesSrc.includes(`  '${verb}'`),
-      `unified verb ${verb} missing`
-    )
+    assert.ok(!names.includes(verb), `unified verb ${verb} must be gone from the registry`)
   }
-  assert.ok(servicesSrc.includes('sourceParam'), 'source parameter factory missing')
-  assert.equal(servicesSrc.includes('github_search'), false, 'per-provider tool names are gone from the unified layer')
-
-  const adaptersSrc = read('src/services/tools/catalog/serviceAdapters.ts')
-  assert.ok(adaptersSrc.includes('SERVICE_ADAPTERS'), 'adapter table missing')
-  assert.ok(adaptersSrc.includes('notConnected'), 'connection gating missing')
+  assert.equal(
+    exists('src/services/tools/catalog/serviceAdapters.ts'),
+    false,
+    'service adapters file must be deleted with the connections layer'
+  )
+  assert.equal(
+    exists('src/services/tools/catalog/services.ts'),
+    false,
+    'unified service tools catalog must be deleted with the connections layer'
+  )
 })
 
 test('v2: كل أداة مسجلة تملك تنفيذًا فعليًا وعقدًا كاملًا', () => {
@@ -148,39 +149,15 @@ test('v2: تعليمات الأدوات تتطابق مع الأدوات الم�
   assert.ok(promptSrc.includes('multiple tool calls in the same turn'), 'multi-call guidance missing')
 })
 
-test('v2: المصادر المدعومة لكل فعل مبنية على محولات فعلية فقط', () => {
-  const sources = catalogServiceAdapters.sourcesForVerb('send_message')
-  assert.ok(sources.includes('gmail') && sources.includes('slack'), 'send_message needs gmail+slack adapters')
-  assert.ok(!sources.includes('discord'), 'no discord adapter exists — must not be advertised')
-  for (const verb of ['search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message']) {
-    const verbSources = catalogServiceAdapters.sourcesForVerb(verb)
-    for (const source of verbSources) {
-      assert.equal(
-        typeof catalogServiceAdapters.SERVICE_ADAPTERS[verb][source],
-        'function',
-        `${verb}/${source} must be backed by a real adapter`
-      )
-    }
-  }
-})
-
 test('v2: الأدوات غير المتاحة لا تُعلن (لا وعد بقدرة غير موجودة)', async () => {
-  const nothingConnected = { imageReady: false, connectedSources: new Set() }
   const declared = coreRegistry
-    .buildToolDeclarations(nothingConnected)
+    .buildToolDeclarations({ imageReady: false })
     .map((spec) => spec.function.name)
   assert.equal(declared.includes('image_generate'), false)
   assert.equal(declared.includes('send_message'), false)
   assert.equal(declared.includes('search'), false)
   const availabilityProbe = coreRegistry.getTool('image_generate')
-  assert.equal(
-    availabilityProbe.isAvailable({ imageReady: false, connectedSources: new Set() }),
-    false
-  )
-  assert.equal(
-    availabilityProbe.isAvailable({ imageReady: true, connectedSources: new Set() }),
-    true
-  )
-  void catalogServices
+  assert.equal(availabilityProbe.isAvailable({ imageReady: false }), false)
+  assert.equal(availabilityProbe.isAvailable({ imageReady: true }), true)
   void coreExecutor
 })

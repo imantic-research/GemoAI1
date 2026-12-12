@@ -13,19 +13,16 @@ import { toolFacts as webTools } from '../catalog/web.js'
 import { toolFacts as imageTools } from '../catalog/image.js'
 import { toolFacts as memoryTools } from '../catalog/memory.js'
 import { toolFacts as skillTools } from '../catalog/skills.js'
-import { toolFacts as serviceTools, serviceToolSpec, serviceToolFacts } from '../catalog/services.js'
 import { compactContextTool } from '../catalog/compact.js'
 import type { GemoToolDefinition, ToolAvailability } from './types.js'
 
 /**
  * الترتيب الذي تُعلن به الأدوات للنموذج — القراءة أولًا ثم التوليد
- * ثم الخدمات المتصلة (نفس ترتيب تصنيف الفئات في وثائق أدوات MiniMax:
- * إعلان ثابت قابل للتوقع يسهل على النموذج الاختيار منه).
+ * (إعلان ثابت قابل للتوقع يسهل على النموذج الاختيار منه).
  */
 const ALL_TOOLS: readonly GemoToolDefinition[] = [
   ...webTools,
   ...imageTools,
-  ...serviceTools,
   ...memoryTools,
   ...skillTools,
   compactContextTool,
@@ -58,25 +55,16 @@ export const buildToolDeclarations = (availability: ToolAvailability): OpenAIToo
     if (base.isAvailable && !base.isAvailable(availability)) {
       continue
     }
-    // أدوات الخدمات الموحدة: تُبنى مواصفتها لحظة الإعلان بحيث يحمل معامل
-    // source المصادر المتصلة فعليًا الآن فقط (قائمة الأدوات تُبنى لكل طلب).
-    const tool = base.category === 'services' ? serviceToolSpec(base, availability) : base
     specs.push({
       type: 'function',
       function: {
-        name: tool.name,
-        description: tool.description,
-        parameters: tool.parameters,
+        name: base.name,
+        description: base.description,
+        parameters: base.parameters,
       },
     })
   }
   return specs
-}
-
-/** وصف موحد لمصدر أداة الخدمات المتصلة — يُلحق بوصف الأداة عند الإعلان */
-export const describeServiceSources = (verb: keyof typeof serviceToolFacts): string => {
-  const fact = serviceToolFacts[verb]
-  return fact ? fact.sources.join(', ') : ''
 }
 
 export type ToolRuntimeFacts = {
