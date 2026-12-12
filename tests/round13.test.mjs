@@ -25,12 +25,11 @@ test('v0.8.2: تميمة واحدة فقط — صورة الساحر دائما�
   assert.equal(fingerprint, 'df3c3d6cac6339ff6ca6d1ac3f29cbaa', 'the wizard image is byte-identical to the user upload')
 })
 
-test('v0.8.2: التميمة داخل لوحة مستديرة لا دائرية، بلا ظل أو فلتر', () => {
+test('v2.3: التميمة بلا لوحة — أيقونة دائرية فقط (أمر «زيله خلي فقط ايقونه دائريه»)', () => {
   const css = read('src/components/session/GemoMascot.module.css')
-  const plate = css.match(/\.plate \{[^}]*\}/s)?.[0] ?? ''
-  assert.ok(plate.includes('border-radius: 30px'), 'rounded square plate, not a circle')
-  assert.ok(plate.includes('background: var(--dsw-alias-bg-elevated)'), 'plate follows the theme surface')
-  assert.ok(!/border-radius:\s*50%/.test(css), 'no circular crop')
+  assert.ok(!css.includes('.plate'), 'the plate rule is deleted from the roots')
+  assert.ok(!css.includes('border:'), 'no frame around the icon at all')
+  assert.ok(!css.includes('background:'), 'no surface behind the icon')
   assert.ok(!css.includes('box-shadow') && !css.includes('filter') && !css.includes('animation'), 'no effects')
 })
 
@@ -52,9 +51,10 @@ test('v0.8.2: نصوص Providers أقصر', () => {
   assert.ok(en.includes("providerBuiltInManaged: 'Managed'"), 'built-in note shortened')
 })
 
-test('v0.8.2: أيقونات Beta بوزن ومقاس موحّدين', () => {
+test('v2.3: أيقونات Freehand Duotone بمقاس موحّد ومسارات رسمية', () => {
   const duotone = read('src/components/base/duotoneIcons.tsx')
   assert.ok(!duotone.includes('OPTICAL_SCALE'), 'no optical size inflation')
-  assert.ok(duotone.includes('strokeWidth={SW}'), 'one stroke weight for every icon')
+  assert.ok(duotone.includes('width={px}') && duotone.includes('height={px}'), 'requested px drives the svg box')
+  assert.ok(duotone.includes('viewBox="0 0 24 24"'), 'official 24px grid preserved')
   assert.ok(!/strokeWidth=\{(strokeWidth|strokeWidth \?\?)/.test(duotone), 'call-site weights do not leak in')
 })

@@ -880,17 +880,6 @@ export const en = {
   densityDesc: 'Spacing between messages',
   densityComfortable: 'Comfortable',
   densityCompact: 'Compact',
-  backgroundLabel: 'Background',
-  backgroundDesc: 'Canvas style behind the chat',
-  backgroundSolid: 'Solid',
-  backgroundGradient: 'Gradient',
-  backgroundGlow: 'Soft glow',
-  accentLabel: 'Accent color',
-  accentDesc: 'Primary color across the app',
-  accentBlue: 'Blue',
-  accentPurple: 'Purple',
-  accentGreen: 'Green',
-  accentRed: 'Red',
 
   // ---------- Wallpaper Studio ----------
 
@@ -1626,6 +1615,7 @@ export const en = {
   // ---------- Provider Center minimal redesign (pc*) ----------
   pcTitle: 'Providers',
   pcSubtitle: 'One active provider at a time.',
+  pcModelCount: '{count} models',
   pcSecurityNote: 'Keys stay on this device.',
   pcCustomPreset: 'Custom provider',
   pcCustomPresetHint: 'OpenAI-compatible API',
@@ -1798,11 +1788,4 @@ export const en = {
   accountImageUsageRenew: 'Renews in {time}',
 
   // ---------- v0.7.1 — مفتاح منظومة الأيقونات (Icon mood UI) ----------
-  iconMoodTitle: 'Icon style',
-  iconMoodStable: 'Stable mood UI',
-  iconMoodBeta: 'Beta mood UI',
-  iconMoodStableDesc: 'The classic Gemo icon set — clean lines across chat, inputs and pages.',
-  iconMoodBetaDesc: 'Streamline Freehand Duotone — hand-drawn two-tone icons across chat, inputs and pages.',
-  iconMoodOn: 'On',
-  iconMoodOff: 'Off',
 }

@@ -41,14 +41,9 @@ const CODE_STACKS: Record<CodeFontChoice, string> = {
 export const isMotionOff = (): boolean =>
   typeof window !== 'undefined' && useSettings.getState().reduceMotion
 
-const applyIconMood = (iconMood: 'stable' | 'beta') => {
-  const body = document.body
-  if (iconMood === 'beta') {
-    body.setAttribute('data-icon-mood', 'beta')
-  } else {
-    body.removeAttribute('data-icon-mood')
-  }
-}
+/* v2.3 — منظومة الأيقونات الواحدة من الجذور: سمة data-icon-mood أُزالت مع
+   مفتاحها — أيقونات Streamline Freehand Duotone صارت دائمة في كل الصفحات
+   بلا أي تفعيل، والخلفية المنقطة تعمل دائماً. */
 
 /* v0.7.8 — Switch واحد يوقف كل الحركات: body.motion-off يغطي كل ملفات CSS
    عبر القاعدة الشاملة في motion.css، ومعه تعمل e.g. TextShimmer/TextGenerateEffect
@@ -61,24 +56,6 @@ const applyMotion = (reduceMotion: boolean) => {
 const applyDensity = (density: 'comfortable' | 'compact') => {
   document.body.classList.toggle('density-compact', density === 'compact')
   document.body.style.setProperty('--gemo-msg-gap', density === 'compact' ? '8px' : '16px')
-}
-
-const applyBackgroundStyle = (backgroundStyle: 'solid' | 'gradient' | 'glow') => {
-  const body = document.body
-  if (backgroundStyle === 'solid') {
-    body.removeAttribute('data-bg')
-  } else {
-    body.setAttribute('data-bg', backgroundStyle)
-  }
-}
-
-const applyAccent = (accent: 'blue' | 'purple' | 'green' | 'red') => {
-  const body = document.body
-  if (accent === 'blue') {
-    body.removeAttribute('data-accent')
-  } else {
-    body.setAttribute('data-accent', accent)
-  }
 }
 
 const applyTypography = (
@@ -114,6 +91,9 @@ const applyTypography = (
   body.style.setProperty('--dsw-font-markdown-small-strong', font(14, 24, 600))
 }
 
+/* v2.3 — سمات data-bg و data-accent أُزيلت من الجذور مع إعدادهما في صفحة
+   المظهر (أمر «زيله/زيلهم»): خلفية التطبيق ثابتة ولون العلامة التجارية هو
+   أزرق Gemo الافتراضي دائماً. أي سمة قديمة محفوظة على الوسم تُنظّف. */
 const applyAppearance = () => {
   const {
     fontFamily,
@@ -122,17 +102,14 @@ const applyAppearance = () => {
     fontSize,
     lineHeight,
     density,
-    backgroundStyle,
-    accent,
-    iconMood,
     reduceMotion,
   } = useSettings.getState()
-  applyIconMood(iconMood)
   applyMotion(reduceMotion)
   applyTypography(fontFamily, chatFontFamily, codeFontFamily, fontSize, lineHeight)
   applyDensity(density)
-  applyBackgroundStyle(backgroundStyle)
-  applyAccent(accent)
+  document.body.removeAttribute('data-icon-mood')
+  document.body.removeAttribute('data-bg')
+  document.body.removeAttribute('data-accent')
 }
 
 export const setupAppearance = () => {

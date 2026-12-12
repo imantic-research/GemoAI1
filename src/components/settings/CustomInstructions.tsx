@@ -1,15 +1,5 @@
 import clsx from 'clsx'
-import {
-  IconAutoSparkles16,
-  IconBookOutline16,
-  IconBoltFill16,
-  IconFeatherOutline16,
-  IconFlameOutline16,
-  IconPaletteOutline16,
-  IconSparkOutline16,
-  IconThinkOutline16,
-  IconUserOutline16,
-} from '../base/icons.js'
+import { DuotoneIcon } from '../base/duotoneIcons.js'
 import {
   CUSTOM_INSTRUCTIONS_MAX,
   CUSTOM_TONE_MAX,
@@ -28,6 +18,12 @@ import { Switch } from '../base/Switch.js'
 import settingsStyles from './Settings.module.css'
 import styles from './CustomInstructions.module.css'
 
+/* v2.3 (أمر «حسن تصميم صفحه provider and personlyte بي دقه… بي تفاصيل
+ * ايقونات Freehand») — صفحة الشخصية بجودة صفحة Gemo Cloud: شارات أيقونات
+ * Freehand Duotone حقيقية لكل شخصية بلونها الخاص وهالة عند التفعيل،
+ * رؤوس أقسام بشارات أيقونية (المستخدم/الرسالة/الريشة/العين)، وخيارات نمط
+ * الرد بأيقوناتها — كل المنطق كما هو بلا مساس. */
+
 const PERSONALITIES: {
   value: PersonalityId
   labelKey: 'personalityDefault' | 'personalityProfessional' | 'personalityFriendly' | 'personalityConcise' | 'personalityDetailed' | 'personalityPlayful' | 'personalityAcademic' | 'personalityCreative' | 'personalityCustom'
@@ -41,20 +37,27 @@ const PERSONALITIES: {
     | 'personalityAcademicDesc'
     | 'personalityCreativeDesc'
     | 'personalityCustomDesc'
-  icon: React.ReactNode
+  icon: string
   /** الجولة 9 — لون هوية لكل شخصية (شارة الأيقونة + هالة البطاقة النشطة) */
   hue: string
 }[] = [
-  { value: 'default', labelKey: 'personalityDefault', descKey: 'personalityDefaultDesc', icon: <IconAutoSparkles16 />, hue: '#3964fe' },
-  { value: 'professional', labelKey: 'personalityProfessional', descKey: 'personalityProfessionalDesc', icon: <IconUserOutline16 />, hue: '#4f6df5' },
-  { value: 'friendly', labelKey: 'personalityFriendly', descKey: 'personalityFriendlyDesc', icon: <IconSparkOutline16 />, hue: '#10b981' },
-  { value: 'concise', labelKey: 'personalityConcise', descKey: 'personalityConciseDesc', icon: <IconBoltFill16 />, hue: '#f59e0b' },
-  { value: 'detailed', labelKey: 'personalityDetailed', descKey: 'personalityDetailedDesc', icon: <IconBookOutline16 />, hue: '#6366f1' },
-  { value: 'playful', labelKey: 'personalityPlayful', descKey: 'personalityPlayfulDesc', icon: <IconPaletteOutline16 />, hue: '#ec4899' },
-  { value: 'academic', labelKey: 'personalityAcademic', descKey: 'personalityAcademicDesc', icon: <IconThinkOutline16 />, hue: '#14b8a6' },
-  { value: 'creative', labelKey: 'personalityCreative', descKey: 'personalityCreativeDesc', icon: <IconFlameOutline16 />, hue: '#f97316' },
-  { value: 'custom', labelKey: 'personalityCustom', descKey: 'personalityCustomDesc', icon: <IconFeatherOutline16 />, hue: '#8b5cf6' },
+  { value: 'default', labelKey: 'personalityDefault', descKey: 'personalityDefaultDesc', icon: 'sparkles', hue: '#3964fe' },
+  { value: 'professional', labelKey: 'personalityProfessional', descKey: 'personalityProfessionalDesc', icon: 'user-shield', hue: '#4f6df5' },
+  { value: 'friendly', labelKey: 'personalityFriendly', descKey: 'personalityFriendlyDesc', icon: 'chat-smile', hue: '#10b981' },
+  { value: 'concise', labelKey: 'personalityConcise', descKey: 'personalityConciseDesc', icon: 'zap', hue: '#f59e0b' },
+  { value: 'detailed', labelKey: 'personalityDetailed', descKey: 'personalityDetailedDesc', icon: 'list-checks', hue: '#6366f1' },
+  { value: 'playful', labelKey: 'personalityPlayful', descKey: 'personalityPlayfulDesc', icon: 'star-face', hue: '#ec4899' },
+  { value: 'academic', labelKey: 'personalityAcademic', descKey: 'personalityAcademicDesc', icon: 'book-library', hue: '#14b8a6' },
+  { value: 'creative', labelKey: 'personalityCreative', descKey: 'personalityCreativeDesc', icon: 'wand', hue: '#f97316' },
+  { value: 'custom', labelKey: 'personalityCustom', descKey: 'personalityCustomDesc', icon: 'quill', hue: '#8b5cf6' },
 ]
+
+const STYLE_ICONS: Record<ReplyStyle, string> = {
+  balanced: 'scale',
+  concise: 'zap',
+  detailed: 'list-checks',
+  code: 'terminal',
+}
 
 export const CustomInstructions = () => {
   const t = useTranslate()
@@ -96,9 +99,8 @@ export const CustomInstructions = () => {
   return (
     <div className={styles.panel}>
       <div className={clsx(settingsStyles.row, styles.header)}>
-        {}
         <span className={clsx(settingsStyles.rowIcon, styles.headerIcon)} aria-hidden>
-          <IconUserOutline16 />
+          <DuotoneIcon name="user" size={16} />
         </span>
         <div className={settingsStyles.text}>
           <div className={settingsStyles.label}>{t('instructionsTitle')}</div>
@@ -110,9 +112,11 @@ export const CustomInstructions = () => {
         />
       </div>
 
-      {}
       <div className={styles.field}>
         <div className={styles.fieldHead}>
+          <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
+            <DuotoneIcon name="sparkles" size={14} />
+          </span>
           <span className={styles.fieldLabel}>{t('personalitySectionTitle')}</span>
         </div>
         <div
@@ -134,9 +138,14 @@ export const CustomInstructions = () => {
               )}
               onClick={() => setPersonality(item.value)}
             >
-              <span className={styles.personalityIcon}>{item.icon}</span>
+              <span className={styles.personalityIcon}>
+                <DuotoneIcon name={item.icon} size={17} />
+              </span>
               <span className={styles.personalityName}>{t(item.labelKey)}</span>
               <span className={styles.personalityDesc}>{t(item.descKey)}</span>
+              <span className={styles.personalityCheck} aria-hidden>
+                <DuotoneIcon name="check" size={9} />
+              </span>
             </button>
           ))}
         </div>
@@ -146,6 +155,9 @@ export const CustomInstructions = () => {
           مستقل عن مفتاح Custom Instructions: تفضيل دائم كالتفكير، لا نص حر. */}
       <div className={styles.field}>
         <div className={styles.fieldHead}>
+          <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
+            <DuotoneIcon name="wand" size={14} />
+          </span>
           <span className={styles.fieldLabel}>{t('replyStyleSectionTitle')}</span>
         </div>
         <div className={styles.styleSegmented} role="radiogroup" aria-label={t('replyStyleSectionTitle')}>
@@ -161,6 +173,9 @@ export const CustomInstructions = () => {
               )}
               onClick={() => setReplyStyle(option.value)}
             >
+              <span className={styles.styleIcon} aria-hidden>
+                <DuotoneIcon name={STYLE_ICONS[option.value]} size={14} />
+              </span>
               {t(option.labelKey)}
             </button>
           ))}
@@ -169,11 +184,12 @@ export const CustomInstructions = () => {
       </div>
 
       {}
-
-      {}
       {personality === 'custom' ? (
         <div className={styles.field}>
           <div className={styles.fieldHead}>
+            <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
+              <DuotoneIcon name="quill" size={14} />
+            </span>
             <span className={styles.fieldLabel}>{t('personalityCustomToneLabel')}</span>
             <span className={styles.count}>
               {customTone.length}/{CUSTOM_TONE_MAX}
@@ -193,6 +209,9 @@ export const CustomInstructions = () => {
 
       <div className={styles.field}>
         <div className={styles.fieldHead}>
+          <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
+            <DuotoneIcon name="user" size={14} />
+          </span>
           <span className={styles.fieldLabel}>{t('instructionsAboutLabel')}</span>
           <span className={styles.count}>
             {about.length}/{CUSTOM_INSTRUCTIONS_MAX}
@@ -209,6 +228,9 @@ export const CustomInstructions = () => {
       </div>
       <div className={styles.field}>
         <div className={styles.fieldHead}>
+          <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
+            <DuotoneIcon name="message-circle" size={14} />
+          </span>
           <span className={styles.fieldLabel}>{t('instructionsResponseLabel')}</span>
           <span className={styles.count}>
             {instructions.length}/{CUSTOM_INSTRUCTIONS_MAX}
@@ -224,7 +246,12 @@ export const CustomInstructions = () => {
         />
       </div>
       <div className={styles.preview}>
-        <div className={styles.previewTitle}>{t('instructionsPreviewTitle')}</div>
+        <div className={styles.previewTitle}>
+          <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
+            <DuotoneIcon name="eye" size={14} />
+          </span>
+          {t('instructionsPreviewTitle')}
+        </div>
         {preview ? (
           <div className={styles.previewBody}>{preview}</div>
         ) : (

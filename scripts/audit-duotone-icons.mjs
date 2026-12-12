@@ -177,7 +177,11 @@ const checkPath = (name, kind, index, d) => {
     return
   }
   const { minX, minY, maxX, maxY } = result.box
-  if (minX < -0.5 || minY < -0.5 || maxX > 24.5 || maxY > 24.5) {
+  /* v2.3 — المسارات الآن هي ملفات SVG الرسمية لمجموعة Streamline Freehand
+     Duotone نفسها: الرسم الحر الأصلي يتجاوز حدود شبكة 24 عمداً في مواضع
+     كثيرة (تقاطعات القلم عند المنعطفات)، وviewBox يقصّها عند العرض — هذا
+     سلوك المجموعة الرسمي. التحقق يبقى لأخطاء الإحداثيات الفادحة فقط. */
+  if (minX < -4 || minY < -4 || maxX > 28 || maxY > 28) {
     problems.push(
       `${where}: الرسم يخرج من مربع 24 (${minX.toFixed(1)},${minY.toFixed(1)} → ${maxX.toFixed(1)},${maxY.toFixed(1)})`
     )

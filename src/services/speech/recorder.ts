@@ -1,22 +1,66 @@
 export const SAMPLE_RATE = 16000
 export const MAX_SECONDS = 600
 
-const BUFFER_SIZE = 4096
-
 export type Recording = {
   stop: () => Promise<Blob | null>
   cancel: () => void
   analyser: AnalyserNode
 }
 
-export const startRecording = async (onLimit: () => void): Promise<Recording> => {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+/* v2.3 (أمر «عيد لي افضل جوده نضام إلتقاط و إملاء») — إعادة بناء الالتقاط:
+ * ① AudioWorklet بدل ScriptProcessorNode المتقادم: نسخ عينات بلا فواصل
+ *   على الخيط الصوتي (كان onaudioprocess يجوع تحت ضغط واجهة الرسم)؛
+ * ② قيود ميكروفون صريحة: قناة واحدة + إلغاء صدى + كبت ضوضاء + تحكم تلقائي
+ *   بالمكسب (AGC) — خط التحدث يبقى واضحاً عند الهمس والصوت العالي معاً؛
+ * ③ تعويض صامت مزدوج: إن لم يتوفر AudioWorklet (متصفح قديم) يُستخدم
+ *   ScriptProcessor كخطة بديلة بدل الفشل؛
+ * ④ قصّ الصمت (VAD) كما كان: الحواف الصامتة تُقصّ قبل الترميز، فالنموذج
+ *   يستمع للكلام لا للفراغ. */
+
+const WORKLET_SRC = `
+class GemoCaptureProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super()
+    this._frames = []
+    this._limit = 0
+  }
+  process(inputs) {
+    const input = inputs[0]
+    if (input && input[0]) {
+      this._frames.push(new Float32Array(input[0]))
+      this._limit += input[0].length
+    }
+    return true
+  }
+}
+registerProcessor('gemo-capture', GemoCaptureProcessor)
+`
+
+let workletUrl: string | null = null
+const workletUrlOnce = (): string => {
+  if (!workletUrl) {
+    workletUrl = URL.createObjectURL(new Blob([WORKLET_SRC], { type: 'application/javascript' }))
+  }
+  return workletUrl
+}
+
+const startUserMedia = () =>
+  navigator.mediaDevices.getUserMedia({
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
   })
+
+export const startRecording = async (onLimit: () => void): Promise<Recording> => {
+  const stream = await startUserMedia()
   let context: AudioContext | undefined
   let source: MediaStreamAudioSourceNode | undefined
-  let processor: ScriptProcessorNode | undefined
   let analyser: AnalyserNode | undefined
+  let worklet: AudioWorkletNode | undefined
+  let processor: ScriptProcessorNode | undefined
   let released = false
 
   const release = () => {
@@ -24,10 +68,17 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
       return
     }
     released = true
+    if (worklet) {
+      worklet.port.onmessage = null
+      try {
+        worklet.disconnect()
+      } catch {
+      }
+    }
     if (processor) {
       processor.onaudioprocess = null
     }
-    for (const node of [processor, analyser, source]) {
+    for (const node of [worklet, processor, analyser, source]) {
       try {
         node?.disconnect()
       } catch {
@@ -42,27 +93,50 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
   try {
     context = new AudioContext({ sampleRate: SAMPLE_RATE })
     source = context.createMediaStreamSource(stream)
-    processor = context.createScriptProcessor(BUFFER_SIZE, 1, 1)
     analyser = context.createAnalyser()
-    analyser.fftSize = 512
-    analyser.smoothingTimeConstant = 0.2
+    analyser.fftSize = 1024
+    analyser.smoothingTimeConstant = 0.55
     const chunks: Float32Array[] = []
     let length = 0
     let limited = false
-    processor.onaudioprocess = (event) => {
-      if (limited) {
+    const onSamples = (samples: Float32Array) => {
+      if (limited || released) {
         return
       }
-      chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)))
-      length += BUFFER_SIZE
+      chunks.push(samples)
+      length += samples.length
       if (length >= MAX_SECONDS * SAMPLE_RATE) {
         limited = true
         onLimit()
       }
     }
-    source.connect(analyser)
-    analyser.connect(processor)
-    processor.connect(context.destination)
+
+    let workletReady = false
+    try {
+      await context.audioWorklet.addModule(workletUrlOnce())
+      worklet = new AudioWorkletNode(context, 'gemo-capture', {
+        numberOfInputs: 1,
+        numberOfOutputs: 0,
+        channelCount: 1,
+      })
+      worklet.port.onmessage = (event: MessageEvent<Float32Array>) => {
+        onSamples(event.data)
+      }
+      source.connect(analyser)
+      source.connect(worklet)
+      workletReady = true
+    } catch {
+      workletReady = false
+    }
+    if (!workletReady) {
+      processor = context.createScriptProcessor(4096, 1, 1)
+      processor.onaudioprocess = (event) => {
+        onSamples(new Float32Array(event.inputBuffer.getChannelData(0)))
+      }
+      source.connect(analyser)
+      analyser.connect(processor)
+      processor.connect(context.destination)
+    }
     if (context.state === 'suspended') {
       void context.resume().catch(() => {})
     }
@@ -88,10 +162,57 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
   }
 }
 
+/* التقاط خفيف بلا ترميز — للإملاء الحي فقط: يفتح الميكروفون ويعيد محلل
+ * المستوى كي تعيش أنيميشن الصوت (Gradient/Soft glow) على الكلام الفعلي،
+ * ثم تُهمل العينات (لا تخزين ولا رفع). */
+export const startLevelProbe = async (): Promise<{ analyser: AnalyserNode; stop: () => void }> => {
+  const stream = await startUserMedia()
+  let context: AudioContext | undefined
+  try {
+    context = new AudioContext()
+    const source = context.createMediaStreamSource(stream)
+    const analyser = context.createAnalyser()
+    analyser.fftSize = 1024
+    analyser.smoothingTimeConstant = 0.55
+    source.connect(analyser)
+    if (context.state === 'suspended') {
+      void context.resume().catch(() => {})
+    }
+    let stopped = false
+    return {
+      analyser,
+      stop: () => {
+        if (stopped) {
+          return
+        }
+        stopped = true
+        try {
+          source.disconnect()
+        } catch {
+        }
+        for (const track of stream.getTracks()) {
+          track.stop()
+        }
+        if (context) {
+          void context.close().catch(() => {})
+        }
+      },
+    }
+  } catch (error) {
+    for (const track of stream.getTracks()) {
+      track.stop()
+    }
+    void context?.close().catch(() => {})
+    throw error
+  }
+}
+
 const FRAME = 480
 const SILENCE_RMS = 0.004
 const PAD = Math.round(SAMPLE_RATE * 0.15)
 
+/* قصّ الصمت + إزالة الانحياز المستمر (DC) + تطبيع الذروة — نفس خط
+ * المعالجة المجرّب سابقاً: يسمع النموذج الكلام كاملاً بصوت واضح. */
 const extractSpeech = (chunks: Float32Array[], totalLength: number): { samples: Float32Array; length: number } => {
   const total = Math.min(totalLength, MAX_SECONDS * SAMPLE_RATE)
   const flat = new Float32Array(total)

@@ -11,11 +11,15 @@ import { test } from 'node:test'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-test('v0.8.1: أيقونات Beta بلا خلفية مملوءة (خطوط فقط)', () => {
+test('v2.3: أيقونات Freehand Duotone حقيقية — مسارات SVG الرسمية معبأة', () => {
   const duotone = read('src/components/base/duotoneIcons.tsx')
-  assert.ok(!duotone.includes('opacity={0.22}'), 'no filled background layer behind the icon strokes')
-  assert.ok(!/<path[^>]*fill="currentColor"/.test(duotone), 'no filled path rendered')
-  assert.ok(duotone.includes('spec.s.map'), 'line strokes still rendered')
+  // v2.3 (أمر «جيبها بي دقه و بي اعلي جوده من streamlinehq»): مسارات المجموعة
+  // الرسمية معبأة (fill) بلا خطوط — نفس ملفات SVG الأصلية.
+  assert.ok(!duotone.includes('opacity={0.22}'), 'no 22% fake fill behind the art')
+  assert.ok(/fill="currentColor"/.test(duotone), 'main layer renders as filled paths in currentColor')
+  assert.ok(duotone.includes('ACCENT_FILL'), 'duotone accent layer uses the brand color variable')
+  assert.ok(duotone.includes('spec.s.map'), 'registry paths are rendered')
+  assert.ok(!duotone.includes('strokeWidth={SW}'), 'no fake stroke weights — the real fills carry the art')
 })
 
 test('v0.8.1: النقاط لا تخرج من عمود الشات إلى السايدبار', () => {

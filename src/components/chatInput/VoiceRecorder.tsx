@@ -18,6 +18,19 @@ const formatTime = (seconds: number): string => {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
+/**
+ * v2.3 (أمر «غير انميشين لما فعل تبع صوت غيره تصميمي من جذور… Gradient و
+ * Soft glow… انميشين تداخل و تغير في خلفيه تلقائي») — إعادة بناء كاملة:
+ *
+ * • حلقة rAF واحدة تقرأ AnalyserNode الحقيقي (إملاء حي أو تسجيل) وتكتب
+ *   مستوى الصوت اللحظي في متغير CSS --voice-level على جذر اللوحة — لا
+ *   حالة React ولا إعادة رسم: الخلفية تتغير مع الكلام نفسه.
+ * • خلفية Gradient حية: ثلاث هالات ملوّنة تتداخل وتدور باتجاهين متعاكسين،
+ *   حجمها وشفافيتها يتبعان --voice-level (تكتم عند الصمت وتشتعل عند
+ *   الكلام) + Soft glow يتنفس حول اللوحة بنفس المستوى.
+ * • موجات ملوّنة بتدرج أفقي تُدار بالمستوى الحقيقي، ونص الإملاء الحي
+ *   يظهر كلمة بكلمة تحت الموجات.
+ */
 export const VoiceRecorder = ({
   status,
   seconds,
@@ -34,6 +47,7 @@ export const VoiceRecorder = ({
   onConfirm: () => void
 }) => {
   const t = useTranslate()
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const barsRef = useRef<HTMLDivElement | null>(null)
   const recording = status === 'recording'
   const liveText = recording ? (interim ?? '').trim() : ''
@@ -44,25 +58,38 @@ export const VoiceRecorder = ({
     }
     let frame = 0
     const heights = Array.from({ length: BAR_COUNT }, () => 10)
+    const dataHolder: Uint8Array<ArrayBuffer>[] = []
     const tick = () => {
+      const root = rootRef.current
       const container = barsRef.current
-      if (container) {
-        const analyser = getAnalyser()
-        let level = 0
-        if (analyser) {
-          const data = new Uint8Array(analyser.fftSize)
-          analyser.getByteTimeDomainData(data)
-          let sum = 0
-          for (let i = 0; i < data.length; i += 1) {
-            const v = (data[i] - 128) / 128
-            sum += v * v
-          }
-          level = Math.sqrt(sum / data.length) // RMS 0..1
+      const analyser = getAnalyser()
+      let level = 0
+      if (analyser) {
+        const size = analyser.fftSize
+        let data = dataHolder[0]
+        if (!data || data.length !== size) {
+          data = new Uint8Array(size)
+          dataHolder[0] = data
         }
-        const now = performance.now()
+        analyser.getByteTimeDomainData(data)
+        let sum = 0
+        for (let i = 0; i < data.length; i += 1) {
+          const v = (data[i] - 128) / 128
+          sum += v * v
+        }
+        level = Math.sqrt(sum / data.length) // RMS 0..1
+      }
+      /* المستوى المطلق منخفض بطبيعته (0.02–0.2) — يُضخّم ويلين مع حركة
+         نموّية حتى تتنفس الخلفية مع الكلام لا مع الضجيج */
+      const shaped = Math.min(1, Math.pow(level * 4.2, 0.72))
+      if (root) {
+        root.style.setProperty('--voice-level', shaped.toFixed(3))
+      }
+      const now = performance.now()
+      if (container) {
         for (let i = 0; i < BAR_COUNT; i += 1) {
           const target = analyser
-            ? 10 + Math.min(1, level * 3.4) * (0.45 + 0.55 * Math.abs(Math.sin(now * 0.006 + i * 0.9))) * 44
+            ? 10 + shaped * (0.5 + 0.5 * Math.abs(Math.sin(now * 0.006 + i * 0.9))) * 46
             : idleBar(i, now)
           heights[i] += (target - heights[i]) * 0.35
           const bar = container.children[i] as HTMLElement | undefined
@@ -83,10 +110,14 @@ export const VoiceRecorder = ({
 
   return (
     <div
+      ref={rootRef}
       className={clsx(styles.panel, status === 'transcribing' && styles.transcribing)}
       role="status"
       aria-label={recording ? t('voiceInputStop') : t('voiceRecorderTranscribing')}
     >
+      <span className={styles.blobA} aria-hidden />
+      <span className={styles.blobB} aria-hidden />
+      <span className={styles.blobC} aria-hidden />
       <div className={styles.topRow}>
         {recording ? (
           <span className={styles.timer}>

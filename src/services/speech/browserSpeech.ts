@@ -28,6 +28,8 @@ export type BrowserDictation = {
   cancel: () => void
 }
 
+const NETWORK_RETRY_MAX = 2
+
 export const startBrowserDictation = (handlers: {
   lang: string
   onInterim?: (text: string) => void
@@ -49,6 +51,7 @@ export const startBrowserDictation = (handlers: {
   let ended = false
   let manualStop = false
   let restartTimer: ReturnType<typeof setTimeout> | null = null
+  let networkRetries = 0
   const finish = () => {
     if (ended) {
       return
@@ -104,8 +107,18 @@ export const startBrowserDictation = (handlers: {
   }
   recognition.onerror = (event) => {
     const detail = event?.error ?? 'unknown'
+    /* v2.3 — أخطاء الإملاء الحي مصنّفة: الصمت وإيقاف المستخدم لا يقطعان
+       الجلسة؛ «not-allowed» إذن مفقود (نتوقف بصراحة)، و«network»/«service-
+       not-allowed» انقطاع مؤقت نُعيد المحاولة قبل الاستسلام. */
     if (detail === 'no-speech' || detail === 'aborted') {
       return
+    }
+    if (detail === 'network' || detail === 'service-not-allowed') {
+      networkRetries += 1
+      if (networkRetries <= NETWORK_RETRY_MAX) {
+        scheduleRestart()
+        return
+      }
     }
     manualStop = true
     handlers.onError(detail)

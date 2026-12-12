@@ -1,32 +1,43 @@
-/* v1.48.0 · VoiceRecorder（用户命令 «مثل ChatGPT and Grok + دعم عربي + انميشين
-   احترافيه حديثه»）: 录音接管层 —— 全部 dsw 令牌化（深浅主题自动适配），RTL
-   用逻辑属性，动效尊重 Reduced Motion。
-   v1.48.2（用户命令 «حسن تصميم تبع لما يعمل voice مثل هذه تبع DeepSeek في
-   صوره اعمل نفس تصميمه» + 参考截图）：整体重绘为 DeepSeek 语音条同款 ——
-   品牌色对角渐变底 + 白色前景 + 高波形 + 波形下双提示行。 */
+/* v2.3 · VoiceRecorder (أمر «تصير شفت تبع انميشين background تبع Gradient و
+   Soft glow يصير كا اتميشين تداخل و تغير في خلفيه تلقائي يعني انه صوت عم
+   يتكلم تتغير بي خلفيه») — إعادة بناء كاملة من الجذور:
+   ① خلفية Gradient حية: ثلاث هالات ملوّنة (blob) تتداخل وتدور باتجاهين
+      متعاكسين داخل اللوحة — تداخل بصري حقيقي لا طبقة واحدة ثابتة؛
+   ② Soft glow: توهج ناعم يتنفس حول اللوحة وعلى الأزرار؛
+   ③ الحركة تتبع الصوت: حلقة rAF تكتب مستوى RMS اللحظي في --voice-level —
+      الهالات تكتم عند الصمت وتشتعل مع الكلام، فالخلفية «تتكلم» مع المستخدم؛
+   ④ كل الألوان من رموز الثيم (dsw) فتعمل في الفاتح والداكن معاً. */
 
 .panel {
+  --voice-level: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 10px;
   box-sizing: border-box;
   width: 100%;
+  overflow: hidden;
   padding: 14px 14px 10px;
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
   border-radius: 18px;
-  /* DeepSeek 标志性渐变带：品牌主色对角深→浅（无 blur 滤镜，纯渐变） */
   background:
     linear-gradient(
-      118deg,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, #000000) 0%,
-      var(--dsw-alias-brand-primary) 46%,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) 68%, #7dd3fc) 100%
-    );
-  color: #ffffff;
+      165deg,
+      color-mix(in srgb, var(--dsw-alias-brand-primary) calc(14% + var(--voice-level) * 16%), transparent),
+      color-mix(in srgb, var(--dsw-alias-brand-primary) calc(6% + var(--voice-level) * 9%), transparent) 60%,
+      transparent
+    ),
+    var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-primary);
+  /* Soft glow يتنفس مع الصوت: يكتم عند الصمت ويتوهج عند الكلام */
   box-shadow:
-    0 10px 30px -14px color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    0 12px 34px -16px color-mix(in srgb, var(--dsw-alias-brand-primary) calc(30% + var(--voice-level) * 34%), transparent),
+    0 0 calc(18px + var(--voice-level) * 44px) color-mix(in srgb, var(--dsw-alias-brand-primary) calc(10% + var(--voice-level) * 22%), transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
   animation: voice-panel-in 200ms var(--ds-ease-out, ease-out) both;
+  transition:
+    border-color 240ms var(--ds-ease-in-out),
+    box-shadow 120ms linear;
 }
 
 @keyframes voice-panel-in {
@@ -41,7 +52,105 @@
   }
 }
 
-/* ---------- 顶行：计时（v1.49 语言徽章已移除） ---------- */
+/* ---------- هالات التداخل: ثلاث بقع ضوء تدور باتجاهين متعاكسين ---------- */
+
+.blobA,
+.blobB,
+.blobC {
+  position: absolute;
+  z-index: 0;
+  border-radius: 999px;
+  filter: blur(26px);
+  opacity: calc(0.34 + var(--voice-level) * 0.5);
+  transform: scale(calc(0.72 + var(--voice-level) * 0.66));
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.blobA {
+  width: 190px;
+  height: 190px;
+  top: -74px;
+  inset-inline-start: -46px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--dsw-alias-brand-primary) 72%, transparent), transparent 68%);
+  animation: voice-blob-a calc(13s + var(--voice-level) * 0s) linear infinite;
+}
+
+.blobB {
+  width: 220px;
+  height: 220px;
+  bottom: -108px;
+  inset-inline-end: -56px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--dsw-static-blue-400, #679efe) 58%, transparent), transparent 70%);
+  animation: voice-blob-b 17s linear infinite;
+}
+
+.blobC {
+  width: 150px;
+  height: 150px;
+  bottom: -52px;
+  inset-inline-start: 34%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--dsw-static-amber-400, #f7ad31) 42%, var(--dsw-static-red-500, #ef4444) 22%, transparent), transparent 72%);
+  animation: voice-blob-c 11s linear infinite;
+}
+
+@keyframes voice-blob-a {
+  from {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+
+  50% {
+    translate: 26px 14px;
+    rotate: 180deg;
+  }
+
+  to {
+    translate: 0 0;
+    rotate: 360deg;
+  }
+}
+
+@keyframes voice-blob-b {
+  from {
+    translate: 0 0;
+    rotate: 360deg;
+  }
+
+  50% {
+    translate: -30px -12px;
+    rotate: 180deg;
+  }
+
+  to {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+}
+
+@keyframes voice-blob-c {
+  0%,
+  100% {
+    translate: -18px 8px;
+    scale: 1;
+  }
+
+  50% {
+    translate: 22px -10px;
+    scale: calc(0.86 + var(--voice-level) * 0.4);
+  }
+}
+
+/* المحتوى فوق الهالات */
+.topRow,
+.mainRow,
+.hintsRow,
+.liveText {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 顶行：计时 ---------- */
 
 .topRow {
   display: flex;
@@ -59,14 +168,15 @@
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: #ffffff;
+  color: var(--dsw-alias-label-primary);
 }
 
 .timerDot {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #ffb4be;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, #ff8fa3);
+  box-shadow: 0 0 calc(4px + var(--voice-level) * 14px) color-mix(in srgb, var(--dsw-alias-brand-primary) 80%, transparent);
   animation: voice-dot-pulse 1.6s ease-in-out infinite;
 }
 
@@ -75,6 +185,7 @@
   align-items: center;
   justify-content: center;
   background: none;
+  box-shadow: none;
   animation: none;
 }
 
@@ -82,24 +193,22 @@
   0%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 0 0 rgba(255, 180, 190, 0.45);
   }
 
   50% {
     opacity: 0.55;
-    box-shadow: 0 0 0 5px rgba(255, 180, 190, 0);
   }
 }
 
-/* v1.49.0：语言徽章行（langRow/langChip）已从根部移除 —— 识别语言恒由
-   系统自动检测；新增实时中间文本行（浏览器听写即时预览）。 */
+/* ---------- نص الإملاء الحي: يظهر كلمة بكلمة تحت الموجات ---------- */
+
 .liveText {
   margin: 10px 6px 2px;
   padding: 0 4px;
   min-height: 20px;
   font-size: 13.5px;
   line-height: 20px;
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--dsw-alias-label-secondary);
   text-align: center;
   overflow: hidden;
   display: -webkit-box;
@@ -155,20 +264,22 @@
   }
 }
 
-/* × 取消：白色半透明幽灵圆（渐变底上的 DeepSeek 同款对比） */
+/* × 取消: شبح على سطح اللوحة */
 .cancelBtn {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.16);
+  color: var(--dsw-alias-label-primary);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
 
   &:hover {
-    background: rgba(255, 255, 255, 0.26);
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
   }
 }
 
-/* 确认：白色实心圆 + 品牌色箭头 —— 录音中带 2.4s 呼吸光晕；转写态为进程环 */
+/* 确认: زر العلامة التجارية بسهم أبيض + توهج يتبع الصوت */
 .confirmBtn {
-  color: color-mix(in srgb, var(--dsw-alias-brand-primary) 82%, #000000);
-  background: #ffffff;
+  color: #ffffff;
+  background: var(--dsw-alias-brand-primary);
+  box-shadow:
+    0 6px 18px -8px color-mix(in srgb, var(--dsw-alias-brand-primary) calc(46% + var(--voice-level) * 30%), transparent);
 }
 
 .confirmRecording {
@@ -177,17 +288,18 @@
 
 .confirmBtn:disabled {
   cursor: default;
-  background: rgba(255, 255, 255, 0.4);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
+  box-shadow: none;
 }
 
 @keyframes voice-confirm-breath {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.42);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
   }
 
   50% {
-    box-shadow: 0 0 0 9px rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 9px color-mix(in srgb, var(--dsw-alias-brand-primary) 0%, transparent);
   }
 }
 
@@ -209,17 +321,20 @@
   height: 100%;
 }
 
+/* موجات بتدرج العلامة: كل عمود يرث موقع لونه من التدرج الأفقي الكلي */
 .bar {
   flex: none;
   width: 3px;
   border-radius: 999px;
-  /* 白色柔光柱 —— 中央柱最亮，向两侧渐弱（DeepSeek 波形关系） */
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) 92%, #ffffff),
+    var(--dsw-alias-brand-primary)
+  );
+  box-shadow: 0 0 calc(3px + var(--voice-level) * 8px) color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
   transition: height 90ms linear;
 }
 
-/* v1.48.2：DeepSeek 同款双提示行 —— 波形下方一排白色小字（✕ 取消 · ↑ 发送） */
 .hintsRow {
   display: flex;
   align-items: center;
@@ -235,7 +350,7 @@
   font-size: 11px;
   font-weight: 500;
   line-height: 15px;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .hintEnd {
@@ -257,9 +372,20 @@
   }
 }
 
-/* 转写态：波形静默、面板呼吸收拢 */
+/* 转写态: الهالات تهدأ والموجات تتنفس بهدوء */
+.transcribing {
+  --voice-level: 0;
+}
+
+.transcribing .blobA,
+.transcribing .blobB,
+.transcribing .blobC {
+  opacity: 0.18;
+  transform: scale(0.7);
+}
+
 .transcribing .bar {
-  background: rgba(255, 255, 255, 0.5);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 46%, transparent);
   box-shadow: none;
   animation: voice-bar-idle 1.2s ease-in-out infinite alternate;
 }
@@ -282,15 +408,20 @@
   }
 }
 
-/* Reduced Motion / motion-off：停帧但不失功能 */
-
+/* Reduced Motion / motion-off: تتوقف الحركة وتبقى الخلفية جميلة ثابتة */
 :global(body.motion-off) .panel,
 :global(body.motion-off) .timerDot,
 :global(body.motion-off) .confirmRecording,
 :global(body.motion-off) .transcribing .bar,
+:global(body.motion-off) .blobA,
+:global(body.motion-off) .blobB,
+:global(body.motion-off) .blobC,
 :global(body.motion-reduced) .panel,
 :global(body.motion-reduced) .timerDot,
 :global(body.motion-reduced) .confirmRecording,
-:global(body.motion-reduced) .transcribing .bar {
+:global(body.motion-reduced) .transcribing .bar,
+:global(body.motion-reduced) .blobA,
+:global(body.motion-reduced) .blobB,
+:global(body.motion-reduced) .blobC {
   animation: none;
 }
