@@ -1,10 +1,10 @@
 import clsx from 'clsx'
-import type { ConnectionApp } from '../../services/integrations/appConnections.js'
-import { APP_ICON_TONE, ConnectionAppIcon, type IconTone } from '../settings/connectionIcons.js'
 import { FlaskConicalIcon } from '../base/icons.js'
 import styles from './IconTile.module.css'
 
 export type TileSize = 24 | 34 | 36 | 38 | 44 | 52
+
+export type IconTone = { color: string; inverted: string }
 
 const DEFAULT_TONE: IconTone = { color: '#3964fe', inverted: '#94a7ff' }
 
@@ -14,21 +14,8 @@ const tileVars = (tone: IconTone): React.CSSProperties =>
     '--tile-color-inverted': tone.inverted,
   }) as React.CSSProperties
 
-export const AppIconTile = ({ app, size = 38 }: { app: ConnectionApp; size?: TileSize }) => (
-  <span
-    className={clsx(styles.tile, styles[`tile_${size}`])}
-    style={tileVars(APP_ICON_TONE[app] ?? DEFAULT_TONE)}
-    aria-hidden
-  >
-    <ConnectionAppIcon app={app} />
-  </span>
-)
-
 const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
   const key = (id ?? name).toLowerCase()
-  if (key.includes('github')) {
-    return <ConnectionAppIcon app="github" />
-  }
   if (key.includes('context7')) {
     return (
       <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
@@ -92,7 +79,14 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
     )
   }
   if (key.includes('hugging')) {
-    return <ConnectionAppIcon app="huggingface" />
+    return (
+      <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
+        <circle cx="12" cy="12" r="9" stroke="#E8A000" strokeWidth="1.6" />
+        <path d="M8 14.5c1 .9 2.2 1.3 4 1.3s3-.4 4-1.3" stroke="#E8A000" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="9.4" cy="10.5" r=".9" fill="#E8A000" />
+        <circle cx="14.6" cy="10.5" r=".9" fill="#E8A000" />
+      </svg>
+    )
   }
   if (key.includes('firecrawl')) {
     return (
@@ -123,9 +117,6 @@ const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
 
 const MCP_TONE = (id?: string, name?: string): IconTone => {
   const key = (id ?? name ?? '').toLowerCase()
-  if (key.includes('github')) {
-    return APP_ICON_TONE.github
-  }
   if (key.includes('context7')) {
     return { color: '#17181D', inverted: '#E7E9EE' }
   }
@@ -140,9 +131,6 @@ const MCP_TONE = (id?: string, name?: string): IconTone => {
   }
   if (key.includes('zapier')) {
     return { color: '#FF4F00', inverted: '#FF8A5C' }
-  }
-  if (key.includes('hugging')) {
-    return APP_ICON_TONE.huggingface
   }
   if (key.includes('firecrawl')) {
     return { color: '#F59E0B', inverted: '#FBBF24' }

@@ -2,11 +2,6 @@ import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { getEngineSettings } from '../tools/engineSettings.js'
 import { BUILTIN_SKILL_SEEDS, LEGACY_CLAUDE_SKILL_IDS } from './builtinSkillLibrary.js'
-import {
-  getAppDefinition,
-  type AppConnection,
-  type ConnectionApp,
-} from './appConnections.js'
 
 export type Plugin = {
   id: string
@@ -42,14 +37,6 @@ export type ToolKey =
   | 'image_upscale'
   | 'image_variation'
   | 'image_export'
-  | 'search'
-  | 'read'
-  | 'list'
-  | 'create'
-  | 'update'
-  | 'delete'
-  | 'upload'
-  | 'send_message'
   | 'memory_save'
   | 'memory_search'
   | 'skill_save'
@@ -131,14 +118,6 @@ const TOOL_LABELS: Record<ToolKey, { label: string; description: string }> = {
   image_upscale: { label: 'Upscale image', description: 'High-quality multi-step resampling upscale.' },
   image_variation: { label: 'Image variation', description: 'Deterministic seeded variation of an image.' },
   image_export: { label: 'Export image', description: 'Export an image into the chat as a real png/jpeg/webp.' },
-  search: { label: 'Service search', description: 'Unified search across connected services (Gmail, Drive, GitHub, Notion, OneDrive, Slack).' },
-  read: { label: 'Service read', description: 'Read a single item from a connected service by its id.' },
-  list: { label: 'Service list', description: 'List the contents of a folder/repo/channel in a connected service.' },
-  create: { label: 'Service create', description: 'Create an item in a connected service (GitHub file, Notion page). Requires confirmation.' },
-  update: { label: 'Service update', description: 'Update an item in a connected service (GitHub file, Drive rename). Requires confirmation.' },
-  delete: { label: 'Service delete', description: 'Delete an item in a connected service. Always requires confirmation.' },
-  upload: { label: 'Service upload', description: 'Upload a text file to a connected cloud drive. Requires confirmation.' },
-  send_message: { label: 'Send message', description: 'Send an email via Gmail or a Slack message. Requires confirmation.' },
   memory_save: { label: 'Save memory', description: 'Store a durable note in the user memory bank (sensitive data rejected).' },
   memory_search: { label: 'Search memory', description: 'Search the user memory bank for relevant stored memories.' },
   skill_save: { label: 'Distill skill', description: 'Persist a reusable playbook into the local Skill Bank.' },
@@ -247,11 +226,31 @@ type IntegrationsState = {
   plugins: Plugin[]
   skills: Skill[]
   tools: ToolEntry[]
-  appConnections: AppConnection[]
-  pluginAppsDisabled: ConnectionApp[]
 }
 
 type StoredIntegrations = Partial<IntegrationsState>
+
+const LEGACY_CONNECTIONS_PURGE_KEY = 'chat-demo:app-connections-purged'
+
+/** حذف بيانات طبقة الاتصالات القديمة مرة واحدة (الطبقة أُزيلت من الجذر) —
+ * حتى لا تبقى توكنات اتصال قديمة معلّقة في متصفحات المستخدمين.
+ * تجري قبل القراءة، وتكتب النسخة المنقّاة مرة واحدة فقط. */
+const purgeLegacyConnections = (value: Record<string, unknown>): void => {
+  try {
+    if (localStorage.getItem(LEGACY_CONNECTIONS_PURGE_KEY) === '1') {
+      return
+    }
+    localStorage.setItem(LEGACY_CONNECTIONS_PURGE_KEY, '1')
+    if (!('appConnections' in value) && !('pluginAppsDisabled' in value)) {
+      return
+    }
+    delete value.appConnections
+    delete value.pluginAppsDisabled
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+  } catch {
+    // storage unavailable — nothing to purge
+  }
+}
 
 const readStored = (): StoredIntegrations => {
   try {
@@ -260,7 +259,11 @@ const readStored = (): StoredIntegrations => {
       return {}
     }
     const value = JSON.parse(raw)
-    return typeof value === 'object' && value !== null ? (value as StoredIntegrations) : {}
+    if (typeof value !== 'object' || value === null) {
+      return {}
+    }
+    purgeLegacyConnections(value as Record<string, unknown>)
+    return value as StoredIntegrations
   } catch {
     return {}
   }
@@ -308,19 +311,6 @@ export const useIntegrations = create<IntegrationsState>(() => ({
     const known = new Set<string>(builtinTools().map((tool) => tool.key))
     return merged.filter((tool) => known.has(tool.key))
   })(),
-  appConnections: Array.isArray(stored.appConnections)
-    ? (stored.appConnections.filter(
-        (item) =>
-          typeof item?.app === 'string' &&
-          typeof item.token === 'string' &&
-          (item.token.length > 0 || item.via === 'server')
-      ) as AppConnection[])
-    : [],
-  pluginAppsDisabled: Array.isArray(stored.pluginAppsDisabled)
-    ? (stored.pluginAppsDisabled.filter(
-        (item): item is ConnectionApp => typeof item === 'string'
-      ) as ConnectionApp[])
-    : [],
 }))
 
 const { getState, setState } = useIntegrations
@@ -479,92 +469,4 @@ export const setToolConfig = (key: ToolEntry['key'], config: { enabled?: boolean
     tools: state.tools.map((tool) => (tool.key === key ? { ...tool, ...config } : tool)),
   }))
   persist()
-}
-
-export const saveAppConnection = (app: ConnectionApp, token: string): AppConnection => {
-  const trimmed = token.trim()
-  setState((state) => {
-    const existing = state.appConnections.find((entry) => entry.app === app)
-    const next: AppConnection = {
-      id: `app:${app}`,
-      app,
-      token: trimmed,
-      account: existing?.account ?? null,
-      status: 'unknown',
-      detail: null,
-      lastTestedAt: null,
-      createdAt: existing?.createdAt ?? Date.now(),
-      via: 'local',
-    }
-    return {
-      appConnections: existing
-        ? state.appConnections.map((entry) => (entry.app === app ? next : entry))
-        : [...state.appConnections, next],
-    }
-  })
-  persist()
-  return getState().appConnections.find((entry) => entry.app === app) as AppConnection
-}
-
-export const testAppConnection = async (
-  app: ConnectionApp
-): Promise<{ ok: boolean; account: string | null; detail: string | null }> => {
-  const entry = getState().appConnections.find((item) => item.app === app)
-  if (!entry) {
-    return { ok: false, account: null, detail: 'not connected' }
-  }
-  if (entry.via === 'server') {
-    return { ok: true, account: entry.account, detail: 'oauth (local server vault)' }
-  }
-  const result = await getAppDefinition(app).test(entry.token)
-  setState((state) => ({
-    appConnections: state.appConnections.map((item) =>
-      item.app === app
-        ? {
-            ...item,
-            status: result.ok ? 'ok' : 'error',
-            account: result.account,
-            detail: result.detail,
-            lastTestedAt: Date.now(),
-          }
-        : item
-    ),
-  }))
-  persist()
-  return result
-}
-
-export const removeAppConnection = (app: ConnectionApp) => {
-  setState((state) => ({
-    appConnections: state.appConnections.filter((entry) => entry.app !== app),
-  }))
-  persist()
-}
-
-export const setPluginAppDisabled = (app: ConnectionApp, disabled: boolean) => {
-  setState((state) => ({
-    pluginAppsDisabled: disabled
-      ? state.pluginAppsDisabled.includes(app)
-        ? state.pluginAppsDisabled
-        : [...state.pluginAppsDisabled, app]
-      : state.pluginAppsDisabled.filter((item) => item !== app),
-  }))
-  persist()
-}
-
-export const testConnection = async (url: string): Promise<{ ok: boolean; message: string }> => {
-  const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 8000)
-  try {
-    const response = await fetch(url, { method: 'GET', signal: controller.signal, mode: 'cors' })
-    return { ok: response.ok, message: `HTTP ${response.status}` }
-  } catch (error) {
-    return {
-      ok: false,
-      message:
-        error instanceof DOMException && error.name === 'AbortError' ? 'timeout' : 'unreachable',
-    }
-  } finally {
-    window.clearTimeout(timer)
-  }
 }
