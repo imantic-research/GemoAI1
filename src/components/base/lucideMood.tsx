@@ -24,7 +24,7 @@ const makeLucideHero =
   /* eslint-disable react-refresh/only-export-components */
   forwardRef<SVGSVGElement, LucideProps>((props, ref) => {
     const { size = 24, ...rest } = props
-    return <HeroIcon ref={ref} name={heroName} size={size} {...rest} />
+    return <HeroIcon ref={ref} name={heroName} size={typeof size === 'number' ? size : 24} {...rest} />
   })
 
 const defineHero = (heroName: string): HeroComponent => {

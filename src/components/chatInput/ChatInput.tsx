@@ -40,7 +40,6 @@ import {
   setDraftSkill,
   useDrafts,
 } from '../../services/chat/drafts.js'
-import { stopReadAloud } from '../../services/speech/readAloud.js'
 import { hasOpenModals } from '../base/Modal.js'
 import { useCommandPalette } from '../palette/paletteState.js'
 import { Tooltip } from '../base/Tooltip.js'
@@ -440,7 +439,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) {
         return
       }
-      stopReadAloud()
+      
       stopReply(sessionId)
     }
     document.addEventListener('keydown', onKeyDown)
@@ -469,7 +468,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (!ensureApiKey() || !sendMessage(sessionId)) {
       return
     }
-    stopReadAloud()
+    
     if (isMobile) {
       textareaRef.current?.blur()
     } else {
@@ -835,7 +834,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               className={clsx(styles.sendButton, styles.stopButton, styles.actionSwap)}
               aria-label={t('chatInputStopButtonTooltip')}
               onClick={() => {
-                stopReadAloud()
+                
                 stopReply(sessionId)
               }}
             >

@@ -51,10 +51,10 @@ test('v0.8.2: نصوص Providers أقصر', () => {
   assert.ok(en.includes("providerBuiltInManaged: 'Managed'"), 'built-in note shortened')
 })
 
-test('v2.4: أيقونات Heroicons الرسمية بمقاس موحّد وشبكة 24', () => {
+test('v2.5: أيقونات Lucide الرسمية بمقاس موحّد وشبكة 24', () => {
   const hero = read('src/components/base/heroIcons.tsx')
   assert.ok(!hero.includes('OPTICAL_SCALE'), 'no optical size inflation')
   assert.ok(hero.includes('width={px}') && hero.includes('height={box}'), 'requested px drives the svg box')
-  assert.ok(hero.includes('viewBox="0 0 24 24"'), 'official 24px grid preserved')
-  assert.ok(hero.includes("strokeWidth={style === 'solid' ? undefined : 1.5}"), 'official stroke weight 1.5 — no per-site weights')
+  assert.ok(hero.includes('viewBox="0 0 24 24"'), 'the 24px Lucide grid is preserved')
+  assert.ok(hero.includes("from 'lucide-react'"), 'Lucide React components render the icons')
 })

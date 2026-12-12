@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { DEEPSEEK_VOICES, OPENAI_VOICES, type TtsVoice } from './api/voices.js'
 import { normalizeLocation, type UserLocation } from './location.js'
 import { REPLY_STYLE_VALUES, type ReplyStyle } from './chat/replyStyle.js'
 
@@ -50,8 +49,6 @@ type Settings = {
   locale: Locale
   themePreference: ThemePreference
   location: UserLocation | null
-  ttsVoice: TtsVoice
-  autoReadAloud: boolean
   voiceInputLang: VoiceInputLang
   thinking: boolean
   botCharacter: 'clover' | 'pill' | 'cloud' | 'star'
@@ -86,8 +83,6 @@ const KEYS = {
   locale: 'chat-demo:locale',
   location: 'chat-demo:location',
   themePreference: 'chat-demo:theme-preference',
-  ttsVoice: 'chat-demo:tts-voice',
-  autoReadAloud: 'chat-demo:auto-read-aloud',
   voiceInputLang: 'chat-demo:voice-input-lang',
   thinking: 'chat-demo:thinking',
   botCharacter: 'chat-demo:bot-character',
@@ -160,12 +155,6 @@ const initialThemePreference = (): ThemePreference => {
   return saved === 'light' || saved === 'dark' || saved === 'soft' ? saved : 'system'
 }
 
-const VOICE_VALUES: readonly TtsVoice[] = [...DEEPSEEK_VOICES, ...OPENAI_VOICES]
-const initialTtsVoice = (): TtsVoice => {
-  const saved = read(KEYS.ttsVoice) as TtsVoice | null
-  return saved && VOICE_VALUES.includes(saved) ? saved : 'stella'
-}
-
 const initialVoiceInputLang = (): VoiceInputLang => {
   const saved = read(KEYS.voiceInputLang)
   return saved === 'ar' || saved === 'en' ? saved : 'auto'
@@ -234,8 +223,6 @@ export const useSettings = create<Settings>(() => ({
   locale: initialLocale(),
   location: initialLocation(),
   themePreference: initialThemePreference(),
-  ttsVoice: initialTtsVoice(),
-  autoReadAloud: read(KEYS.autoReadAloud) === 'true',
   voiceInputLang: initialVoiceInputLang(),
   thinking: read(KEYS.thinking) === 'true',
   botCharacter: (
@@ -281,16 +268,6 @@ export const setLocation = (value: UserLocation | null) => {
 export const setThemePreference = (themePreference: ThemePreference) => {
   write(KEYS.themePreference, themePreference)
   useSettings.setState({ themePreference })
-}
-
-export const setTtsVoice = (ttsVoice: TtsVoice) => {
-  write(KEYS.ttsVoice, ttsVoice)
-  useSettings.setState({ ttsVoice })
-}
-
-export const setAutoReadAloud = (autoReadAloud: boolean) => {
-  write(KEYS.autoReadAloud, String(autoReadAloud))
-  useSettings.setState({ autoReadAloud })
 }
 
 export const setVoiceInputLang = (voiceInputLang: VoiceInputLang) => {

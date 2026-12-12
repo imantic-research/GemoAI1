@@ -8,13 +8,14 @@
 //    الوكيل الصامت من الشات + منع إرسال reasoning_effort:'none' توقعاً؛
 // ④ نظام الصوت بلغة صفحة Cloud 2026 + معاينة صوت القراءة.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+const exists = (rel) => existsSync(resolve(root, rel))
 
 /* ---------- ② Question UI — عقد الاستبيان الجديد ---------- */
 
@@ -87,19 +88,16 @@ test('v2.4: ‹none› لا تُرسل توقعاً — دليل إيجابي ف
 
 /* ---------- ④ نظام الصوت بلغة Cloud + المعاينة ---------- */
 
-test('v2.4: صوت القراءة — بطاقة واحدة بلغة Cloud + معاينة حية', () => {
+test('v2.5: قراءة الردود بصوت أُزيلت من الجذور (طلب المستخدم)', () => {
   const dialog = read('src/components/settings/SettingsDialog.tsx')
-  assert.ok(dialog.includes('SpeechSection'), 'the three speech rows form one unified section')
-  assert.ok(dialog.includes('HeroIcon name="speaker-wave"'), 'identity disc with the official heroicon')
-  assert.ok(dialog.includes('previewVoice'), 'read-aloud voice preview button')
-
-  const readAloud = read('src/services/speech/readAloud.ts')
-  assert.ok(readAloud.includes('export const previewVoice'), 'preview runs the real TTS pipeline')
-  assert.ok(readAloud.includes('stopVoicePreview'), 'preview stops cleanly (one at a time)')
-
-  const css = read('src/components/settings/Settings.module.css')
-  assert.ok(css.includes('.speechCard') && css.includes('.speechIcon'), 'Cloud-2026 speech card styling')
-  assert.ok(css.includes('.previewSpin'), 'preview busy state')
+  // أمر «زيل تمامل Read replies aloud automatically و كمان تبع
+  // Read-aloud voice»: لا بطاقة كلام، لا صوت قراءة، لا معاينة صوت.
+  assert.ok(!dialog.includes('SpeechSection'), 'no speech card remains')
+  assert.ok(!dialog.includes('AutoReadAloudRow'), 'no automatic read-aloud row')
+  assert.ok(!dialog.includes('TtsVoiceSetting'), 'no read-aloud voice picker')
+  assert.ok(!dialog.includes('previewVoice'), 'no voice preview button')
+  assert.ok(!exists('src/services/speech/readAloud.ts'), 'the read-aloud engine is deleted')
+  assert.ok(!exists('src/components/messages/ReadAloudButton.tsx'), 'the read-aloud button is deleted')
 })
 
 test('v2.4: لوحة الصوت بلغة Cloud 2026 — بلا هالات دوّارة ولا توهج صاخب', () => {

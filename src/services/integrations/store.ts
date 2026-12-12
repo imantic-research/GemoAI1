@@ -78,14 +78,6 @@ const builtinPlugins = (): Plugin[] => [
     createdAt: 0,
   },
   {
-    id: 'plugin-read-aloud',
-    labelKey: 'pluginReadAloud',
-    descriptionKey: 'pluginReadAloudDescription',
-    enabled: true,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
     id: 'plugin-mermaid',
     labelKey: 'pluginMermaid',
     descriptionKey: 'pluginMermaidDescription',

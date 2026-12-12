@@ -29,24 +29,22 @@ test('v2.4: منظومة Heroicons الرسمية دائمة — لا مفتاح
   assert.ok(wrappers.includes('<HeroIcon name={name} size={size}'), 'makeMoodIcon always renders the official icon')
   const lucide = read('src/components/base/lucideMood.tsx')
   assert.ok(!lucide.includes('useIconMood'), 'lucide wrappers read no icon mood state')
-  assert.ok(lucide.includes('<HeroIcon ref={ref} name={heroName} size={size}'), 'lucide wrappers always render the official icon')
+  assert.ok(lucide.includes('<HeroIcon ref={ref} name={heroName} size='), 'lucide wrappers always render the official icon')
 
   // 3) الخلفية المنقطة دائمة: طبقة زخرفية بلا أي شرط.
   const dots = read('src/components/session/DottedBackground.tsx')
   assert.ok(!dots.includes('useIconMood') && !dots.includes('return null'), 'dotted layer renders unconditionally')
 })
 
-test('v2.4: أيقونات Heroicons الرسمية — مسارات الحزمة المنشورة حرفياً', () => {
+test('v2.5: أيقونات Lucide الرسمية — من حزمة lucide-react المنشورة', () => {
   const hero = read('src/components/base/heroIcons.tsx')
-  // المسارات من حزمة heroicons@2.2.0 الرسمية (Tailwind Labs، MIT):
-  // طقم 24/outline بوزن خط 1.5 + طقم 24/solid للتمييزات الممتلئة.
-  assert.ok(hero.includes('HERO_REGISTRY'), 'official registry exists')
-  assert.ok(hero.includes("variant: 'outline'"), 'official outline set (stroke 1.5)')
-  assert.ok(hero.includes("variant: 'solid'"), 'official solid set for filled accents')
+  // v2.5 (أمر «Lucide Icons for React»): كل عنصر في السجل مكوّن Lucide رسمي.
+  assert.ok(hero.includes('HERO_REGISTRY'), 'icon registry exists')
+  assert.ok(hero.includes("from 'lucide-react'"), 'imports come from lucide-react')
+  assert.ok(!hero.includes('<path'), 'no hand-drawn path data')
   assert.ok(hero.includes('viewBox="0 0 24 24"'), 'official 24px grid')
-  // التدقيق الكامل ضد الحزمة المنشورة موجود في CI (npm run audit:icons).
   assert.ok(hero.includes("FALLBACK_ICON = 'puzzle-piece'"), 'missing names fall back to a visible icon')
-  assert.ok(hero.includes('DUOTONE_ALIASES'), 'legacy duotone names resolve to official icons')
+  assert.ok(hero.includes('DUOTONE_ALIASES'), 'legacy names resolve to official icons')
   assert.ok(hero.includes('LUCIDE_ALIASES'), 'lucide names resolve to official icons')
 })
 

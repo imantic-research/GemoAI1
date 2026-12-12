@@ -40,7 +40,7 @@ const KEY = 'gemocode:agent-engine'
 
 const DEFAULTS: EngineSettingsState = {
   autoRetryRateLimit: true,
-  rateLimitMaxRetries: 3,
+  rateLimitMaxRetries: 5,
   networkAutoRetry: true,
   networkMaxRetries: 3,
   backoffMaxMs: 60_000,
@@ -108,7 +108,7 @@ const read = (): EngineSettingsState => {
     dependencyAnalysis: bool('dependencyAnalysis', DEFAULTS.dependencyAnalysis),
     browserVerification: bool('browserVerification', DEFAULTS.browserVerification),
     contextRetrievalLimit: Math.max(2_000, Math.min(24_000, Number(saved.contextRetrievalLimit ?? 8_000))),
-    rateLimitMaxRetries: Math.max(1, Number(saved.rateLimitMaxRetries ?? 3)),
+    rateLimitMaxRetries: Math.max(1, Math.min(8, Number(saved.rateLimitMaxRetries ?? 5))),
     networkMaxRetries: Math.max(0, Math.min(6, Number(saved.networkMaxRetries ?? 3))),
     backoffMaxMs: Math.max(10_000, Math.min(300_000, Number(saved.backoffMaxMs ?? 60_000))),
     backoffBaseMs: Math.max(400, Math.min(10_000, Number(saved.backoffBaseMs ?? 1_200))),

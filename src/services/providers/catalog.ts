@@ -339,6 +339,16 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [],
   },
   {
+    id: 'intern-ai-discovery',
+    name: 'Intern AI Discovery',
+    baseUrl: 'https://discovery-api.intern-ai.org.cn/v1',
+    category: 'regional',
+    region: 'CN',
+    siteUrl: 'https://internlm.intern-ai.org.cn',
+    keyUrl: 'https://internlm.intern-ai.org.cn/api/token',
+    models: [],
+  },
+  {
     id: 'siliconflow-cn',
     name: 'SiliconFlow',
     baseUrl: 'https://api.siliconflow.cn/v1',

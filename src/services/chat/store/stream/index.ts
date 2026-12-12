@@ -15,7 +15,6 @@ import { describeUploadError } from '../../../attachments.js'
 import { showToast } from '../../../../components/base/toastState.js'
 import { useSettings } from '../../../settings.js'
 import { playSound } from '../../../sounds.js'
-import { maybeAutoReadAloud } from '../../../speech/readAloud.js'
 import { getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, resolveImageGen, useProviders, type ImageGenTarget } from '../../../providers/store.js'
 import { refreshToken } from '../../../auth/store.js'
 import { isChatCapableModel, validateOperation } from '../../../providers/modelModality.js'
@@ -1317,7 +1316,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       .join('\n\n')
       .trim()
     if (text) {
-      maybeAutoReadAloud(ctx.reply.id, text)
       // P2 — كاشف الادعاءات الكاذبة: يفحص الرد النهائي مقابل الأدوات التي
       // اشتغلت فعلاً هذه الجولة؛ النتيجة تحذير عرضي، لا تعديل للنص.
       try {

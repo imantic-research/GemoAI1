@@ -18,7 +18,6 @@ import { closeArtifacts } from '../components/artifacts/artifactsPanelState.js'
 import { SessionView } from '../components/session/SessionView.js'
 import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
-import { AlphaWelcome } from '../components/session/AlphaWelcome.js'
 import { usePageNav } from '../services/nav.js'
 import { chatPathForSession, replacePath, setActiveSessionId } from '../services/nav.js'
 import { refreshImageQuota } from '../services/chat/imageQuota.js'
@@ -37,7 +36,6 @@ import { Toast } from '../components/base/Toast.js'
 import { showToast } from '../components/base/toastState.js'
 import { onUploadNotice } from '../services/attachments.js'
 import { Button } from '../components/base/Button.js'
-import { stopReadAloud } from '../services/speech/readAloud.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
@@ -105,7 +103,6 @@ export const App = () => {
 
   useEffect(closeSearchPanel, [activeId])
   useEffect(closeArtifacts, [activeId])
-  useEffect(stopReadAloud, [activeId])
   useEffect(closeMobileSider, [activeId, isMobile])
 
   useEffect(() => {
@@ -255,7 +252,6 @@ export const App = () => {
       <NotificationCenter />
       <CommandPalette />
       {}
-      <AlphaWelcome />
       {}
       <SignInCard />
       <Toast />

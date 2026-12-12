@@ -9,6 +9,7 @@ import { GemoMascot } from './GemoMascot.js'
 import { MobileHeader } from './MobileHeader.js'
 import { ModelSelectorTop } from './ModelSelectorTop.js'
 import { useAuth } from '../../services/auth/store.js'
+import { useSettings } from '../../services/settings.js'
 import type { TranslationKey } from '../../i18n/index.js'
 import styles from './Welcome.module.css'
 
@@ -67,14 +68,19 @@ export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
   const user = useAuth((state) => state.user)
-  const heading = user
-    ? user.displayName?.trim()
-      ? t('greetingWithName', {
-          greeting: t(greetingForTime()),
-          name: user.displayName.trim().split(/\s+/)[0],
-        })
-      : t(greetingForTime())
-    : t('welcomeTitleGemo')
+  const authStatus = useAuth((state) => state.status)
+  const localName = useSettings((state) => state.displayName)
+  // v2.5 — التحية تقرأ الاسم من الحساب أولاً ثم من الملف المحلي، ولا تعرض
+  // تحية «زائر» أثناء تحميل الجلسة. حساب مسجّل بلا اسم = «Welcome back».
+  const name = user?.displayName?.trim() || localName?.trim() || ''
+  const heading =
+    authStatus === 'loading'
+      ? ' '
+      : name
+        ? t('greetingWithName', { greeting: t(greetingForTime()), name: name.split(/\s+/)[0] })
+        : user
+          ? t('welcomeMessageChat250808')
+          : t('welcomeTitleGemo')
   return (
     <div className={styles.container}>
       {/* v0.8.0 — خلفية منقطة تعمل فقط في Beta mood UI، خلف المحتوى */}
