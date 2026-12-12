@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   BarChart3,
   Bell,
@@ -18,6 +18,7 @@ import {
   X,
 } from '../base/lucideMood.js'
 import { IconDownloadOutline16, IconUploadOutline14 } from '../base/icons.js'
+import { HeroIcon } from '../base/heroIcons.js'
 import {
   BackupError,
   clearHistory,
@@ -42,6 +43,7 @@ import { usePageNav, openPage } from '../../services/nav.js'
 import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
 import { OPENAI_VOICES, type TtsVoice } from '../../services/api/voices.js'
 import { getSpeechStatus } from '../../services/api/speech.js'
+import { previewVoice, stopVoicePreview } from '../../services/speech/readAloud.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
@@ -171,9 +173,15 @@ const SettingsContent = () => {
                 {/* الجولة 9 — «ميزة التطور» التي كانت بلا زر (شكوى الأزرار المخفية):
                     مفتاح تطور مهارات الوكيل ظاهر الآن في General مباشرة */}
                 <EvolutionRow />
-                <VoiceInputLangSetting />
-                <AutoReadAloudRow />
-                <TtsVoiceSetting />
+                {/* v2.4 (أمر «تصميم هذه و نضامها زيل… Read replies aloud
+                    automatically و كمان تبع Read-aloud voice») — نظام الصوت
+                    كله بطاقة واحدة بلغة صفحة Cloud 2026: قرص هوية + ثلاثة
+                    صفوف متسلسلة + معاينة حية للصوت المختار. */}
+                <SpeechSection>
+                  <VoiceInputLangSetting />
+                  <AutoReadAloudRow />
+                  <TtsVoiceSetting />
+                </SpeechSection>
                 <LocationSetting />
               </>
             ) : null}
@@ -495,6 +503,28 @@ const LocationSetting = () => {
   )
 }
 
+/** v2.4 — نظام الصوت الموحّد بلغة صفحة Cloud 2026: بطاقة مرتفعة هادئة
+ *  بقرص هوية (أيقونة Heroicons الرسمية) وصفوف بفواصل شعرية — نفس هوية
+ *  لوحة المزودين، تجمع: ما يقوله المستخدم ← ما يقرؤه Gemo ← بالصوت الذي
+ *  اختاره، مع معاينة حية للصوت قبل الالتزام به. */
+const SpeechSection = ({ children }: { children: ReactNode }) => {
+  const t = useTranslate()
+  return (
+    <div className={styles.speechCard}>
+      <div className={styles.speechHeader}>
+        <span className={styles.speechIcon} aria-hidden>
+          <HeroIcon name="speaker-wave" size={17} />
+        </span>
+        <div className={styles.speechHeaderText}>
+          <div className={styles.speechTitle}>{t('settingsSpeechTitle')}</div>
+          <div className={styles.speechDesc}>{t('settingsSpeechDesc')}</div>
+        </div>
+      </div>
+      <div className={styles.speechBody}>{children}</div>
+    </div>
+  )
+}
+
 /** الجولة 10 — توحيد نظام الصوت في General (أمر «وحد نضام صوت»): لغة الإدخال
     الصوتي تجاور القراءة التلقائية وصوت Read-aloud — ثلاثة صفوف متسلسلة تحكي
     نظاماً واحداً: ما يقوله المستخدم ← ما يقرؤه Gemo ← بالصوت الذي اختاره */
@@ -555,7 +585,14 @@ const TtsVoiceSetting = () => {
   const ttsVoice = useSettings((state) => state.ttsVoice)
   const status = getSpeechStatus()
   const voices = OPENAI_VOICES
+  const [previewing, setPreviewing] = useState(false)
   const options = voices.map((voice) => ({ value: voice, label: t(VOICE_LABELS[voice]) }))
+  useEffect(
+    () => () => {
+      stopVoicePreview()
+    },
+    []
+  )
   return (
     <SettingCell
       label={t('settingsTtsVoice')}
@@ -563,12 +600,27 @@ const TtsVoiceSetting = () => {
       status={null}
       className={styles.selectCell}
       action={
-        <Select
-          ariaLabel={t('settingsTtsVoice')}
-          value={voices.includes(ttsVoice) ? ttsVoice : voices[0]}
-          options={options}
-          onChange={setTtsVoice}
-        />
+        <>
+          <Select
+            ariaLabel={t('settingsTtsVoice')}
+            value={voices.includes(ttsVoice) ? ttsVoice : voices[0]}
+            options={options}
+            onChange={setTtsVoice}
+          />
+          <Button
+            variant="outlined"
+            size="s"
+            className={styles.previewButton}
+            disabled={previewing}
+            onClick={() => {
+              setPreviewing(true)
+              void previewVoice(t('settingsTtsPreviewText')).finally(() => setPreviewing(false))
+            }}
+          >
+            {previewing ? <span className={styles.previewSpin} aria-hidden /> : null}
+            {t('settingsPreviewVoice')}
+          </Button>
+        </>
       }
     />
   )

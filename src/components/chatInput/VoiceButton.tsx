@@ -1,10 +1,13 @@
 import clsx from 'clsx'
 import { useTranslate } from '../../i18n/index.js'
-import { IconMicFill16, IconMicOutline16 } from '../base/icons.js'
+import { HeroIcon } from '../base/heroIcons.js'
 import { Tooltip } from '../base/Tooltip.js'
 import type { VoiceInputStatus } from './useVoiceInput.js'
 import styles from './VoiceButton.module.css'
 
+/* v2.4 (أمر «استعمل نفس تصميم تبع كلاود 2026») — زر الميكروفون بلغة
+ * صفحة Cloud: قرص هوية هادئ بغسلة العلامة عند التسجيل، والأيقونة هي
+ * Heroicons الرسمية (outline في السكون، solid الممتلئة أثناء الاستماع). */
 export const VoiceButton = ({
   status,
   disabled = false,
@@ -48,21 +51,11 @@ export const VoiceButton = ({
           }}
         >
           {recording ? (
-            <span className={styles.active}>
-              <span className={styles.ripple} />
-              <span className={styles.halo} />
-              <span className={styles.core} />
-              <span className={styles.outline}>
-                <IconMicOutline16 />
-              </span>
-              <span className={styles.glyph}>
-                <IconMicFill16 />
-              </span>
-            </span>
+            <HeroIcon name="mic-fill" size={16} />
           ) : status === 'transcribing' ? (
             <span className={styles.loading} />
           ) : (
-            <IconMicOutline16 />
+            <HeroIcon name="mic" size={16} />
           )}
         </button>
       </Tooltip>

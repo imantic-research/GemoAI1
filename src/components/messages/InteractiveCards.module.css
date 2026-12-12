@@ -1,18 +1,15 @@
-/* Interactive Response Engine 卡片（v1.50.0 · Claude AskUserQuestion 参考从根重排）
- * 用户命令 «اعمل عيده تبع Question ui ux لي يطلع لي مستخدم اريده بي دقه هيك يصير
- * نفس إطار و تصميم و لكن طبع بي نفس نمط تميمنا» + 参考截图（编号圆点选项行 +
- * 发丝分隔线 + Something else 行 + Skip + ‹ n of N › 分页）：
- * - 卡面保留 v1.48.7 的 accent 半透明水洗（与聊天 Background 融为一体）；
- * - 选项 = 整行列表，行与行之间发丝分隔线（不再是每行一块圆角小芯片）；
- *   行首 = 编号圆点（1-9 即键盘直达提示本体），selected = 品牌色实心圆 +
- *   行底 5% wash；多选选中显示 ✓；
- * - 页脚一行：Skip（安静文字钮）居左 + 主按钮居右 —— 干净、少字；
- * - «Or reply directly…» 独立直答行与键位提示行退役 —— 直答走 Something else
- *   行（展开即输入），数字键提示就是编号圆点，版面少两层噪音；
- * - 问卷卡（Clarification Form）：逐题分页 ‹ n / N ›（Claude 同款翻题），
- *   答案随题持久（Persistent Selection 同源状态），Enter 直接发送。
- * 设计令牌沿用 DSW 别名体系，触屏热区 ≥ 44px，RTL 安全（:dir(rtl) 翻转箭头），
- * 逐项浮入遵循 Motion System（motion-off 全停）。 */
+/* Questionnaire v2.4 — إعادة بناء Question UI من الجذور.
+ * المرجع: مكوّن Questionnaire (BoardUI) + عقد ask_user الموثّق لدى MiniMax
+ * («الأسئلة التي يطرحها الوكيل قبل الالتزام بخطة — بطاقة في خيط الشات، سؤال
+ * واحد لكل خطوة: السؤال أعلى البطاقة، الأجوبة صفوفاً محدّدة بمفتاح رقم أو
+ * مربع اختيار، صف «أخرى» النصي اختياري، وتذييل فيه حبّة لكل خطوة بجوار
+ * السابق والتالي، والأسئلة تنزلق باتجاه التنقل بينما تتحرك البطاقة بارتفاع
+ * سؤالها التالي»).
+ *
+ * لغة التصميم: نفس نظام DSW — كتلة ish بغسلة ish شفافة فوق خلفية الشات،
+ * صفوف كاملة بفواصل شعرية، مفتاح رقم دائري للسؤال الأحادي ومربع صغير
+ * للمتعدد، حبّات خطوات بالعلامة التجارية، RTL آمن، Motion System مع
+ * motion-off الكامل. */
 
 .card {
   margin: 12px 0;
@@ -38,7 +35,6 @@
   gap: 10px;
 }
 
-/* 右上元信息行（permission / plan 徽章 + 多选提示 + 分页器）—— 安静元数据位 */
 .metaRow {
   display: flex;
   align-items: center;
@@ -82,59 +78,6 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* v1.50.0：问卷分页器 ‹ n / N › —— Claude 参考同款；RTL 用 :dir 翻转箭头 */
-.pager {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.pagerCount {
-  min-width: 34px;
-  text-align: center;
-  font-size: 11.5px;
-  line-height: 18px;
-  font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-secondary);
-  user-select: none;
-}
-
-.pagerBtn {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  border-radius: 7px;
-  background: none;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  outline: none;
-  transition:
-    color var(--ds-transition-duration) var(--ds-ease-in-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.pagerBtn:hover:not(:disabled) {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.pagerBtn:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-}
-
-.pagerBtn:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-.pagerNext:dir(rtl),
-.pagerPrev:dir(rtl) {
-  transform: scaleX(-1);
-}
-
 .description {
   margin-top: 5px;
   font-size: 12.5px;
@@ -143,14 +86,68 @@
   overflow-wrap: anywhere;
 }
 
-/* v1.50.0 行语言：选项为整行列表 + 发丝分隔线（参考图同款，不再是行行芯片） */
-.options {
-  display: flex;
-  flex-direction: column;
+/* ---------- المسرح: ارتفاع منساب يتبع الخطوة الحالية + انزلاق باتجاه التنقل ---------- */
+
+.stage {
+  height: var(--stage-h, auto);
   margin-top: 10px;
+  overflow: hidden;
+  transition: height 0.32s var(--ds-ease-in-out);
 }
 
-.option {
+.stepInner {
+  animation: step-in 0.3s var(--ds-ease-in-out) both;
+}
+
+.stepQuestion {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 6px;
+}
+
+.stepIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 16%, transparent);
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.stepIndexDone {
+  color: var(--dsw-alias-absolute-white, #fff);
+  background: var(--dsw-alias-status-success, #22c55e);
+}
+
+.stepTitle {
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- صفوف الأجوبة: صفوف كاملة بفواصل شعرية، مفتاح رقم أو مربع اختيار ---------- */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-top: 4px;
+}
+
+.row {
   display: flex;
   align-items: flex-start;
   gap: 11px;
@@ -165,13 +162,10 @@
   cursor: pointer;
   outline: none;
   user-select: none;
-  animation: option-in 0.3s var(--ds-ease-in-out) both;
-  transition:
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+  animation: row-in 0.3s var(--ds-ease-in-out) both;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
 
-  & + .option,
-  & + .customToggle,
-  & + .customRow {
+  & + .row {
     border-top: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
   }
 
@@ -189,7 +183,7 @@
   }
 }
 
-.optionSelected {
+.rowSelected {
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent);
 
   &:hover:not(:disabled) {
@@ -197,9 +191,8 @@
   }
 }
 
-/* v1.50.0：编号圆点 = 行首几何（数字即键盘直达提示）；选中 = 品牌实心，
- * 多选选中显示 ✓（语义不变：单选圆点 → 编号圆点，一物两用） */
-.optionIndex {
+/* مفتاح الصف: رقم للسؤال الأحادي (رقم لوحة المفاتيح نفسه)، ومربع ✓ للمتعدد */
+.rowKey {
   flex: none;
   display: grid;
   place-items: center;
@@ -218,32 +211,16 @@
     color var(--ds-transition-duration) var(--ds-ease-in-out);
 }
 
-.optionIndexOn {
+.rowKeyOn {
   color: var(--dsw-alias-absolute-white, #fff);
   background: var(--dsw-alias-brand-primary);
 }
 
-/* 多选行的圆点转方框（旧语义保留）：role=checkbox 行 */
-.option[role='checkbox'] .optionIndex {
+.row[role='checkbox'] .rowKey {
   border-radius: 7px;
 }
 
-.optionIcon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  min-width: 28px;
-  height: 28px;
-  margin-top: 0;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 10%, transparent);
-  color: var(--dsw-alias-brand-primary, #3964fe);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.optionBody {
+.rowBody {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -251,7 +228,7 @@
   flex: 1;
 }
 
-.optionTitle {
+.rowTitle {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -273,36 +250,17 @@
   letter-spacing: 0.02em;
 }
 
-.optionDescription {
+.rowDescription {
   font-size: 12px;
   line-height: 17px;
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
 }
 
-/* «Something else» 折叠行（参考图最后一行）：铅笔 + 弱化文字 */
-.customToggle {
+/* سؤال حر: صف إدخال واحد يقود بقلم */
+.freeTextRow {
   align-items: center;
-  background: none;
-
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent);
-  }
-}
-
-.customToggleText {
-  flex: 1;
-  min-width: 0;
-  font-size: 13.5px;
-  line-height: 20px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-secondary);
-}
-
-/* 展开态直输行：铅笔 + 无框输入 + 收起 × */
-.customRow {
   cursor: text;
-  align-items: center;
 
   &:hover:not(:disabled) {
     background: transparent;
@@ -313,19 +271,7 @@
   }
 }
 
-.customCheck {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  margin-top: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 12%, transparent);
-  color: var(--dsw-alias-label-secondary);
-}
-
-.customInput {
+.freeTextInput {
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -347,47 +293,38 @@
   }
 }
 
-.customClose {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 14px;
-  line-height: 1;
-  cursor: pointer;
-  outline: none;
-  transition:
-    color var(--ds-transition-duration) var(--ds-ease-in-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+/* صف «أخرى»: نفس هندسة الصفوف — مطوي كزر، مفتوح كإدخال */
+.otherToggle {
+  align-items: center;
+  background: none;
 
   &:hover:not(:disabled) {
-    color: var(--dsw-alias-label-primary);
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent);
   }
 }
 
-/* v1.50.0 页脚：发丝分隔线上方一行 —— Skip 安静钮 + 主按钮（少字、单行） */
+.otherRowActive {
+  align-items: center;
+  cursor: text;
+
+  &:hover:not(:disabled) {
+    background: transparent;
+  }
+
+  &:focus-within {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+  }
+}
+
+/* ---------- التذييل: حبّة لكل خطوة بجوار السابق/التالي ---------- */
+
 .footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 10px;
   margin-top: 6px;
   padding-top: 10px;
   border-top: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
-}
-
-.actionsSpacer {
-  flex: 1;
-  min-width: 0;
 }
 
 .secondaryAction {
@@ -413,7 +350,83 @@
   }
 }
 
-/* Smart Card Dismissal：作答后的折叠摘要 */
+.pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  margin-inline-start: 2px;
+}
+
+.pill {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 100px;
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 26%, transparent);
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.pillAnswered {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+}
+
+.pillCurrent {
+  transform: scale(1.35);
+  background: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent);
+}
+
+.navRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.navPrev {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+  transition:
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.navPrev:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+/* ---------- ملخّص ما بعد الإرسال (Smart Card Dismissal) ---------- */
+
 .dismissed {
   display: flex;
   align-items: center;
@@ -449,97 +462,29 @@
   }
 }
 
-@keyframes option-in {
+@keyframes row-in {
   from {
     opacity: 0;
     transform: translateY(4px);
   }
 }
 
-/* Motion 总开关 / Reduce Motion：入场动画停帧（外观系统 body class 门） */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide-x, 26px));
+  }
+}
+
+/* Motion System: إيقاف كامل عند motion-off / motion-reduced */
 :global(body.motion-reduced) .card,
-:global(body.motion-reduced) .option,
+:global(body.motion-reduced) .row,
+:global(body.motion-reduced) .stepInner,
+:global(body.motion-reduced) .stage,
 :global(body.motion-off) .card,
-:global(body.motion-off) .option {
+:global(body.motion-off) .row,
+:global(body.motion-off) .stepInner,
+:global(body.motion-off) .stage {
   animation: none;
-}
-
-/* ---------- v1.50.0 问卷卡（逐题分页）：单题 = 编号圆点 + 问题 + 输入框 ---------- */
-
-.qStage {
-  margin-top: 10px;
-  animation: option-in 0.26s var(--ds-ease-in-out) both;
-}
-
-.qRow {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-}
-
-.qIndex {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin-top: 1px;
-  border-radius: 50%;
-  font-size: 11.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-absolute-white, #fff);
-  background: var(--dsw-alias-brand-primary);
-}
-
-.qBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 7px;
-  min-width: 0;
-}
-
-.qTitle {
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--dsw-alias-label-primary);
-  overflow-wrap: anywhere;
-}
-
-.qInput {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 9px 12px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, var(--dsw-alias-border-l2));
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 3%, transparent);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  line-height: 19px;
-  outline: none;
-  transition:
-    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.qInput::placeholder {
-  color: var(--dsw-alias-label-tertiary, var(--dsw-alias-label-secondary));
-}
-
-.qInput:focus {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, var(--dsw-alias-border-l2));
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-}
-
-.qInput:disabled {
-  opacity: 0.55;
-}
-
-:global(body.motion-reduced) .qStage,
-:global(body.motion-off) .qStage {
-  animation: none;
+  transition: none;
 }

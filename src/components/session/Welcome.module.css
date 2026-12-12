@@ -99,7 +99,9 @@
 
 .card {
   display: flex;
-  flex: 1 1 0;
+  /* v2.4 — البطاقات بعرض محتواها الطبيعي: أطول تسمية («Research a topic»)
+     كانت تُقصّ بثلاث نقط في توزيع الأعمدة المتساوية. */
+  flex: 0 1 auto;
   align-items: center;
   justify-content: center;
   gap: 6px;

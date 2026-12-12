@@ -65,6 +65,86 @@ const toFloat32 = (bytes: Uint8Array) => {
   return samples
 }
 
+/* ---------- v2.4: معاينة صوت القراءة من الإعدادات ----------
+ * زر «Preview» بجانب اختيار الصوت: يشغّل جملة قصيرة بنفس صوت القراءة
+ * المختار عبر نفس مسار TTS الحقيقي (وبخطة بديلة متصفحية إن لم يوفّر
+ * المزوّد نقطة نهاية كلام). تشغيل واحد في كل مرة. */
+
+let preview: { controller: AbortController; context: AudioContext } | null = null
+
+export const stopVoicePreview = () => {
+  if (!preview) {
+    return
+  }
+  const { controller, context } = preview
+  preview = null
+  controller.abort()
+  void context.close().catch(() => {})
+}
+
+export const previewVoice = (sampleText: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    stopVoicePreview()
+    const controller = new AbortController()
+    const context = new AudioContext({ sampleRate: TTS_SAMPLE_RATE })
+    void context.resume().catch(() => {})
+    preview = { controller, context }
+    const done = (ok: boolean) => {
+      if (preview?.controller === controller) {
+        preview = null
+        void context.close().catch(() => {})
+      }
+      resolve(ok)
+    }
+    const play = (bytes: Uint8Array) => {
+      const samples = toFloat32(bytes)
+      if (samples.length === 0) {
+        return
+      }
+      const buffer = context.createBuffer(1, samples.length, TTS_SAMPLE_RATE)
+      buffer.copyToChannel(samples, 0)
+      const source = context.createBufferSource()
+      source.buffer = buffer
+      source.connect(context.destination)
+      source.start(context.currentTime + 0.05)
+    }
+    void (async () => {
+      try {
+        const { ttsVoice } = useSettings.getState()
+        const stream = await synthesize(sampleText, ttsVoice, controller.signal)
+        const reader = stream.getReader()
+        controller.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}))
+        for (;;) {
+          const { done: finished, value } = await reader.read()
+          if (finished) {
+            break
+          }
+          if (controller.signal.aborted) {
+            return
+          }
+          play(value)
+        }
+        done(true)
+      } catch (error) {
+        if (controller.signal.aborted) {
+          return
+        }
+        const noEndpoint =
+          (error instanceof ApiError && (error.status === 404 || error.status === 405)) ||
+          (error instanceof ApiError && error.kind === 'protocol')
+        if (noEndpoint && isBrowserTtsAvailable()) {
+          const speech = speakWithBrowserVoice(sampleText, detectSpeechLang(sampleText), () => done(true))
+          if (speech) {
+            controller.signal.addEventListener('abort', () => speech.stop(), { once: true })
+            return
+          }
+        }
+        done(false)
+      }
+    })()
+  })
+
+
 export const describeReadAloudError = (error: unknown): TranslationMessage | string => {
   if (error instanceof ApiError && error.kind === 'protocol') {
     return error.message

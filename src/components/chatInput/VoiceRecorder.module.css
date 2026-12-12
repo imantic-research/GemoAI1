@@ -1,12 +1,14 @@
-/* v2.3 · VoiceRecorder (أمر «تصير شفت تبع انميشين background تبع Gradient و
-   Soft glow يصير كا اتميشين تداخل و تغير في خلفيه تلقائي يعني انه صوت عم
-   يتكلم تتغير بي خلفيه») — إعادة بناء كاملة من الجذور:
-   ① خلفية Gradient حية: ثلاث هالات ملوّنة (blob) تتداخل وتدور باتجاهين
-      متعاكسين داخل اللوحة — تداخل بصري حقيقي لا طبقة واحدة ثابتة؛
-   ② Soft glow: توهج ناعم يتنفس حول اللوحة وعلى الأزرار؛
-   ③ الحركة تتبع الصوت: حلقة rAF تكتب مستوى RMS اللحظي في --voice-level —
-      الهالات تكتم عند الصمت وتشتعل مع الكلام، فالخلفية «تتكلم» مع المستخدم؛
-   ④ كل الألوان من رموز الثيم (dsw) فتعمل في الفاتح والداكن معاً. */
+/* v2.4 · VoiceRecorder — بلغة تصميم صفحة Cloud (2026) نفسها.
+ * أمر المستخدم: «تصميم تبع صوت زيله و استعمل نفس تصميم تبع كلاود 2026
+ * ججيبه بي دقه عاديو زيل نضام قديم» — أُزيلت الهالات الدوّارة والتوهج
+ * الصاخب، وحلّت مكانها نفس أدوات لغة Cloud:
+ *  • بطاقة مرتفعة هادئة (bg-elevated + حدود l1 + ظل 1px) بلا تدرجات؛
+ *  • قرص هوية 32px بأيقونة Heroicons الممتلئة الرسمية بغسلة العلامة —
+ *    same identity disc language as the Cloud provider page؛
+ *  • سطر حالة: عنوان دقيق + مقياس مستوى رفيع (3px) يمتلئ بمستوى الصوت
+ *    الفعلي؛
+ *  • كل الحساسية للصوت عبر --voice-level (RMS حقيقي من AnalyserNode) —
+ *    قرص الهوية يشتد، المقياس يمتلئ، الأزرار ترفع ظلها بهدوء. */
 
 .panel {
   --voice-level: 0;
@@ -17,33 +19,29 @@
   box-sizing: border-box;
   width: 100%;
   overflow: hidden;
-  padding: 14px 14px 10px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
-  border-radius: 18px;
-  background:
-    linear-gradient(
-      165deg,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) calc(14% + var(--voice-level) * 16%), transparent),
-      color-mix(in srgb, var(--dsw-alias-brand-primary) calc(6% + var(--voice-level) * 9%), transparent) 60%,
-      transparent
-    ),
-    var(--dsw-alias-bg-elevated);
+  padding: 12px 14px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-elevated);
   color: var(--dsw-alias-label-primary);
-  /* Soft glow يتنفس مع الصوت: يكتم عند الصمت ويتوهج عند الكلام */
-  box-shadow:
-    0 12px 34px -16px color-mix(in srgb, var(--dsw-alias-brand-primary) calc(30% + var(--voice-level) * 34%), transparent),
-    0 0 calc(18px + var(--voice-level) * 44px) color-mix(in srgb, var(--dsw-alias-brand-primary) calc(10% + var(--voice-level) * 22%), transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 4%, transparent);
   animation: voice-panel-in 200ms var(--ds-ease-out, ease-out) both;
-  transition:
-    border-color 240ms var(--ds-ease-in-out),
-    box-shadow 120ms linear;
+  transition: border-color 240ms var(--ds-ease-in-out);
+}
+
+/* حد رقيق يشتد بلطف مع الكلام — الاستجابة الوحيدة للصوت على الحافة */
+.panel {
+  border-color: color-mix(
+    in srgb,
+    var(--dsw-alias-brand-primary) calc(20% + var(--voice-level) * 26%),
+    var(--dsw-alias-border-l1)
+  );
 }
 
 @keyframes voice-panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.99);
+    transform: translateY(6px);
   }
 
   to {
@@ -52,119 +50,73 @@
   }
 }
 
-/* ---------- هالات التداخل: ثلاث بقع ضوء تدور باتجاهين متعاكسين ---------- */
+/* ---------- الرأس: قرص هوية + حالة + مؤقّت (لغة صفحة Cloud) ---------- */
 
-.blobA,
-.blobB,
-.blobC {
-  position: absolute;
-  z-index: 0;
-  border-radius: 999px;
-  filter: blur(26px);
-  opacity: calc(0.34 + var(--voice-level) * 0.5);
-  transform: scale(calc(0.72 + var(--voice-level) * 0.66));
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.blobA {
-  width: 190px;
-  height: 190px;
-  top: -74px;
-  inset-inline-start: -46px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--dsw-alias-brand-primary) 72%, transparent), transparent 68%);
-  animation: voice-blob-a calc(13s + var(--voice-level) * 0s) linear infinite;
-}
-
-.blobB {
-  width: 220px;
-  height: 220px;
-  bottom: -108px;
-  inset-inline-end: -56px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--dsw-static-blue-400, #679efe) 58%, transparent), transparent 70%);
-  animation: voice-blob-b 17s linear infinite;
-}
-
-.blobC {
-  width: 150px;
-  height: 150px;
-  bottom: -52px;
-  inset-inline-start: 34%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--dsw-static-amber-400, #f7ad31) 42%, var(--dsw-static-red-500, #ef4444) 22%, transparent), transparent 72%);
-  animation: voice-blob-c 11s linear infinite;
-}
-
-@keyframes voice-blob-a {
-  from {
-    translate: 0 0;
-    rotate: 0deg;
-  }
-
-  50% {
-    translate: 26px 14px;
-    rotate: 180deg;
-  }
-
-  to {
-    translate: 0 0;
-    rotate: 360deg;
-  }
-}
-
-@keyframes voice-blob-b {
-  from {
-    translate: 0 0;
-    rotate: 360deg;
-  }
-
-  50% {
-    translate: -30px -12px;
-    rotate: 180deg;
-  }
-
-  to {
-    translate: 0 0;
-    rotate: 0deg;
-  }
-}
-
-@keyframes voice-blob-c {
-  0%,
-  100% {
-    translate: -18px 8px;
-    scale: 1;
-  }
-
-  50% {
-    translate: 22px -10px;
-    scale: calc(0.86 + var(--voice-level) * 0.4);
-  }
-}
-
-/* المحتوى فوق الهالات */
-.topRow,
-.mainRow,
-.hintsRow,
-.liveText {
-  position: relative;
-  z-index: 1;
-}
-
-/* ---------- 顶行：计时 ---------- */
-
-.topRow {
+.headerRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
+}
+
+/* قرص الهوية: نفس قرص مزودي Cloud — 32px، غسلة 13%، حد 26%؛ يشتد مع الصوت */
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(26% + var(--voice-level) * 24%), transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) calc(13% + var(--voice-level) * 9%), transparent);
+  color: var(--dsw-alias-brand-text);
+  user-select: none;
+  transition: border-color 120ms linear, background-color 120ms linear;
+}
+
+.statusText {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.statusTitle {
+  font-size: 13.5px;
+  line-height: 18px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* مقياس المستوى: خط رفيع دقيق يمتلئ مع الكلام الفعلي */
+.levelTrack {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 18%, transparent);
+  overflow: hidden;
+}
+
+.levelFill {
+  display: block;
+  height: 100%;
+  width: calc(6% + var(--voice-level) * 94%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--dsw-alias-brand-primary), color-mix(in srgb, var(--dsw-alias-brand-primary) 62%, #7cc4ff));
+  transition: width 90ms linear;
 }
 
 .timer {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-width: 86px;
+  flex: none;
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -172,12 +124,16 @@
 }
 
 .timerDot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, #ff8fa3);
-  box-shadow: 0 0 calc(4px + var(--voice-level) * 14px) color-mix(in srgb, var(--dsw-alias-brand-primary) 80%, transparent);
-  animation: voice-dot-pulse 1.6s ease-in-out infinite;
+  background: var(--dsw-alias-brand-primary);
+  animation: voice-dot-pulse 2.4s ease-in-out infinite;
+}
+
+.timerBusy {
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 550;
 }
 
 .timerDotSpinWrap {
@@ -185,7 +141,6 @@
   align-items: center;
   justify-content: center;
   background: none;
-  box-shadow: none;
   animation: none;
 }
 
@@ -200,10 +155,145 @@
   }
 }
 
-/* ---------- نص الإملاء الحي: يظهر كلمة بكلمة تحت الموجات ---------- */
+.spin {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
+  border-top-color: var(--dsw-alias-brand-primary);
+  animation: voice-spin 700ms linear infinite;
+}
+
+@keyframes voice-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- الصف الرئيسي: × · موجة · تأكيد ---------- */
+
+.mainRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cancelBtn,
+.confirmBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 160ms var(--ds-ease-out, ease-out),
+    color 160ms var(--ds-ease-out, ease-out),
+    transform 150ms var(--ds-ease-out, ease-out),
+    box-shadow 160ms linear;
+
+  &:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+}
+
+/* × إلغاء: شبح هادئ على سطح البطاقة */
+.cancelBtn {
+  color: var(--dsw-alias-label-primary);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
+  }
+}
+
+/* تأكيد: زر العلامة — ظل هادئ يرتفع قليلاً مع الصوت (لا توهج نابض) */
+.confirmBtn {
+  color: #ffffff;
+  background: var(--dsw-alias-brand-primary);
+  box-shadow: 0 4px 14px -8px
+    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(38% + var(--voice-level) * 30%), transparent);
+}
+
+.confirmBtn:disabled {
+  cursor: default;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
+  box-shadow: none;
+}
+
+.wave {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 56px;
+  border-radius: 12px;
+  background: none;
+}
+
+/* الموجة: أعمدة رفيعة دقيقة بلون العلامة — نفس دقة صفحة Cloud */
+.bars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.bar {
+  width: 2px;
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, #7cc4ff),
+    color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, transparent)
+  );
+}
+
+/* ---------- تلميحات المفاتيح ---------- */
+
+.hintsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 2px;
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}
+
+.hint :global(svg) {
+  opacity: 0.8;
+}
+
+.hintEnd :global(svg) {
+  color: var(--dsw-alias-brand-primary);
+  opacity: 0.9;
+}
+
+/* ---------- نص الإملاء الحي ---------- */
 
 .liveText {
-  margin: 10px 6px 2px;
+  margin: 0 6px 2px;
   padding: 0 4px;
   min-height: 20px;
   font-size: 13.5px;
@@ -229,199 +319,21 @@
   }
 }
 
-/* ---------- 主行：× · 波形 · 确认 ---------- */
-
-.mainRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.cancelBtn,
-.confirmBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  cursor: pointer;
-  outline: none;
-  transition:
-    background-color 160ms var(--ds-ease-out, ease-out),
-    color 160ms var(--ds-ease-out, ease-out),
-    transform 150ms var(--ds-ease-out, ease-out);
-
-  &:active:not(:disabled) {
-    transform: scale(0.92);
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-  }
-}
-
-/* × 取消: شبح على سطح اللوحة */
-.cancelBtn {
-  color: var(--dsw-alias-label-primary);
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
-
-  &:hover {
-    background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
-  }
-}
-
-/* 确认: زر العلامة التجارية بسهم أبيض + توهج يتبع الصوت */
-.confirmBtn {
-  color: #ffffff;
-  background: var(--dsw-alias-brand-primary);
-  box-shadow:
-    0 6px 18px -8px color-mix(in srgb, var(--dsw-alias-brand-primary) calc(46% + var(--voice-level) * 30%), transparent);
-}
-
-.confirmRecording {
-  animation: voice-confirm-breath 2.4s ease-in-out infinite;
-}
-
-.confirmBtn:disabled {
-  cursor: default;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
-  box-shadow: none;
-}
-
-@keyframes voice-confirm-breath {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
-  }
-
-  50% {
-    box-shadow: 0 0 0 9px color-mix(in srgb, var(--dsw-alias-brand-primary) 0%, transparent);
-  }
-}
-
-.wave {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: 56px;
-  border-radius: 12px;
-  background: none;
-}
-
-.bars {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 100%;
-}
-
-/* موجات بتدرج العلامة: كل عمود يرث موقع لونه من التدرج الأفقي الكلي */
-.bar {
-  flex: none;
-  width: 3px;
-  border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--dsw-alias-brand-primary) 92%, #ffffff),
-    var(--dsw-alias-brand-primary)
-  );
-  box-shadow: 0 0 calc(3px + var(--voice-level) * 8px) color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  transition: height 90ms linear;
-}
-
-.hintsRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 4px;
-}
-
-.hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.hintEnd {
-  margin-inline-start: auto;
-}
-
-.spin {
-  width: 16px;
-  height: 16px;
-  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
-  border-top-color: currentColor;
-  border-radius: 999px;
-  animation: voice-spin 0.8s linear infinite;
-}
-
-@keyframes voice-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* 转写态: الهالات تهدأ والموجات تتنفس بهدوء */
-.transcribing {
-  --voice-level: 0;
-}
-
-.transcribing .blobA,
-.transcribing .blobB,
-.transcribing .blobC {
-  opacity: 0.18;
-  transform: scale(0.7);
-}
-
-.transcribing .bar {
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 46%, transparent);
-  box-shadow: none;
-  animation: voice-bar-idle 1.2s ease-in-out infinite alternate;
-}
-
-.transcribing .bar:nth-child(3n) {
-  animation-delay: 120ms;
-}
-
-.transcribing .bar:nth-child(3n + 1) {
-  animation-delay: 240ms;
-}
-
-@keyframes voice-bar-idle {
-  from {
-    transform: scaleY(0.5);
-  }
-
-  to {
-    transform: scaleY(1);
-  }
-}
-
-/* Reduced Motion / motion-off: تتوقف الحركة وتبقى الخلفية جميلة ثابتة */
+/* Motion System: إيقاف كامل عند motion-off / motion-reduced */
 :global(body.motion-off) .panel,
 :global(body.motion-off) .timerDot,
-:global(body.motion-off) .confirmRecording,
-:global(body.motion-off) .transcribing .bar,
-:global(body.motion-off) .blobA,
-:global(body.motion-off) .blobB,
-:global(body.motion-off) .blobC,
+:global(body.motion-off) .spin,
+:global(body.motion-off) .liveText,
 :global(body.motion-reduced) .panel,
 :global(body.motion-reduced) .timerDot,
-:global(body.motion-reduced) .confirmRecording,
-:global(body.motion-reduced) .transcribing .bar,
-:global(body.motion-reduced) .blobA,
-:global(body.motion-reduced) .blobB,
-:global(body.motion-reduced) .blobC {
+:global(body.motion-reduced) .spin,
+:global(body.motion-reduced) .liveText {
   animation: none;
+}
+
+:global(body.motion-off) .levelFill,
+:global(body.motion-off) .identity,
+:global(body.motion-reduced) .levelFill,
+:global(body.motion-reduced) .identity {
+  transition: none;
 }

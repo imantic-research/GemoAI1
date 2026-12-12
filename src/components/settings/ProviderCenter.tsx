@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { DuotoneIcon } from '../base/duotoneIcons.js'
+import { HeroIcon } from '../base/heroIcons.js'
 import {
   IconCheckOutline16,
   IconCloseOutline16,
@@ -61,31 +61,31 @@ const avatarHue = (name: string) => {
   return AVATAR_HUES[sum % AVATAR_HUES.length]
 }
 
-/* v2.3 — أيقونة Freehand هوية لكل مزود: Gemo Cloud بغيومتها دائماً، وكل
- * مزود آخر بأيقونة ثابتة مشتقة من اسمه (نفس المزود = نفس الأيقونة). */
-const IDENTITY_ICONS = ['globe', 'bolt', 'layers', 'network', 'shield-network', 'database', 'gauge', 'box'] as const
+/* v2.4 — أيقونة Heroicons هوية لكل مزود: Gemo Cloud بغيومتها دائماً، وكل
+ * مزود آخر بأيقونة رسمية ثابتة مشتقة من اسمه (نفس المزود = نفس الأيقونة). */
+const IDENTITY_ICONS = ['globe-alt', 'bolt', 'square-3-stack-3d', 'signal', 'shield-check', 'circle-stack', 'adjustments-vertical', 'cube'] as const
 const providerIdentityIcon = (provider: Provider): string => {
   if (provider.id === GEMO_CLOUD_PROVIDER_ID) {
     return 'cloud'
   }
   const lower = provider.name.toLowerCase()
   if (/(deepseek|dpsk)/.test(lower)) {
-    return 'brain'
+    return 'academic-cap'
   }
   if (/(openai|gpt|chatgpt)/.test(lower)) {
     return 'sparkles'
   }
   if (/(claude|anthropic)/.test(lower)) {
-    return 'user-shield'
+    return 'identification'
   }
   if (/(gemini|google)/.test(lower)) {
-    return 'sparkle-star'
+    return 'star'
   }
   if (/(grok|xai)/.test(lower)) {
-    return 'zap'
+    return 'bolt'
   }
   if (/(meta|llama|mistral)/.test(lower)) {
-    return 'microchip'
+    return 'cpu-chip'
   }
   let sum = 0
   for (const ch of provider.name) {
@@ -157,7 +157,7 @@ export const ProviderCenter = () => {
       <div className={clsx(settingsStyles.cell, styles.header)}>
         {/* الجولة 9 — شارة رأس بتدرج هوية (لغة التصميم الكرياتيف الموحدة) */}
         <span className={styles.headerIcon} aria-hidden>
-          <DuotoneIcon name="cloud" size={18} />
+          <HeroIcon name="cloud" size={18} />
         </span>
         <div className={styles.titleWrap}>
           <div className={styles.title}>{t('pcTitle')}</div>
@@ -192,7 +192,7 @@ export const ProviderCenter = () => {
       <ImageModelSection />
       <div className={styles.securityNote}>
         <span className={styles.securityIcon} aria-hidden>
-          <DuotoneIcon name="lock" size={15} />
+          <HeroIcon name="lock-closed" size={15} />
         </span>
         <span className={styles.securityText}>{t('pcSecurityNote')}</span>
       </div>
@@ -309,14 +309,14 @@ const ProviderRow = ({
           style={{ '--avatar-c': avatarHue(provider.name) } as React.CSSProperties}
           aria-hidden
         >
-          <DuotoneIcon name={providerIdentityIcon(provider)} size={17} />
+          <HeroIcon name={providerIdentityIcon(provider)} size={17} />
         </span>
         <div className={styles.identityText}>
           <div className={styles.nameRow}>
             <span className={styles.name}>{provider.name}</span>
             {active ? (
               <span className={clsx(styles.pill, styles.pillActive)}>
-                <DuotoneIcon name="check" size={10} />
+                <HeroIcon name="check" size={10} />
                 {t('providerActiveTag')}
               </span>
             ) : null}
@@ -330,7 +330,7 @@ const ProviderRow = ({
               </span>
             )}
             <span className={styles.modelCount} aria-hidden>
-              <DuotoneIcon name="microchip" size={11} />
+              <HeroIcon name="cpu-chip" size={11} />
               {t('pcModelCount', { count: chatModels.length })}
             </span>
           </div>
@@ -438,7 +438,7 @@ const ImageModelSection = () => {
     <div className={clsx(settingsStyles.cell, styles.imageModelSection)}>
       <div className={settingsStyles.row}>
         <span className={styles.sectionBadge} aria-hidden>
-          <DuotoneIcon name="image" size={16} />
+          <HeroIcon name="photo" size={16} />
         </span>
         <div className={settingsStyles.text}>
           <div className={settingsStyles.label}>{t('imageModelTitle')}</div>
@@ -540,7 +540,7 @@ const DefaultModelSection = () => {
   return (
     <div className={clsx(settingsStyles.cell, settingsStyles.row)}>
       <span className={styles.sectionBadge} aria-hidden>
-        <DuotoneIcon name="settings" size={16} />
+        <HeroIcon name="cog-6-tooth" size={16} />
       </span>
       <div className={settingsStyles.text}>
         <div className={settingsStyles.label}>{t('providerDefaultModel')}</div>

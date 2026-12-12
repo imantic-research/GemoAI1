@@ -419,10 +419,15 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           }
           // R1 — بوابات القدرة المتعلَّمة على المعاملة الفعلية (مزوّد+نموذج
           // ما بعد الـfallback): لا تُرسل reasoning_effort لنموذج عُلِم أن
-          // المعاملة كلها مرفوضة لديه (Taiyi/gpt-4o-style)، ولا تُرسل القيمة
+          // المعاملة كلها مرفوضة لديه (Taiyi/gpt-4o-style)، ولا القيمة
           // 'none' لنموذج عُلِم أنها مرفوضة تحديداً (intern-s2/Sage-S2.1-Flash:
-          // «unknown variant `none`»). هذا يقطع تكرار 400/422 — ومن ثمّ صف
-          // «Recovering from an error» — من أول رسالة في كل جلسة.
+          // «unknown variant `none`»).
+          // v2.4 — «none» لم تعد تُرسل توقعاً أبداً: القيمة ليست ضمن أي طقم
+          // رسمي (low/medium/high/minimal)، فمزودات كثيرة ترفضها بـ400/422 —
+          // وكان هذا هو جذر «Recovering from an error» من أول رسالة (Thinking
+          // مغلق افتراضياً → كل جلسة جديدة ترسل 'none' توقعياً). الآن لا تُرسل
+          // إلا بدليل إيجابي متعلَّم (نجحت فعلاً مع هذا المزوّد+النموذج سابقاً)
+          // — وإلا تُحذف بهدوء قبل أول طلب، فلا دورة استشفاء ظاهرة إطلاقاً.
           const finalModel = (openAIRequest as { model?: string }).model ?? ctx.requestModel
           ctx.sentReasoningEffort = undefined
           if ('reasoning_effort' in openAIRequest) {
@@ -436,6 +441,14 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 // R1 — القيمة بعينها (none/high/…) عُلم رفضها لهذا النموذج
                 delete (openAIRequest as { reasoning_effort?: string }).reasoning_effort
                 ctx.sentReasoningEffort = 'stripped:value'
+              } else if (
+                effortValue === 'none' &&
+                isEffortValueSupported(providerId, finalModel, 'none') !== true
+              ) {
+                // v2.4 — 'none' بلا دليل إيجابي = توقع مرفوض: احذفها قبل
+                // الإرسال؛ نجاح الجولة بلا قيمة يوثّق المسار الآمن.
+                delete (openAIRequest as { reasoning_effort?: string }).reasoning_effort
+                ctx.sentReasoningEffort = 'stripped:precaution'
               } else {
                 ctx.sentReasoningEffort = effortValue
               }
@@ -461,6 +474,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             ctx.sentReasoningEffort !== undefined &&
             ctx.sentReasoningEffort !== 'stripped:param' &&
             ctx.sentReasoningEffort !== 'stripped:value' &&
+            ctx.sentReasoningEffort !== 'stripped:precaution' &&
             !ctx.controller.signal.aborted
           ) {
             markEffortParamSupported(ctx.providerContext.id, finalModel)

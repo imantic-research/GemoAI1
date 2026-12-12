@@ -24,7 +24,6 @@ export type EngineSettingsState = {
   traceDisplay: 'speech' | 'full'
   /** سياسة توجيه النماذج (modelRouter): 'quality' | 'balanced' | 'cheap' — وضع المراقبة يبقى القرار الفعلي */
   routingPolicy: 'quality' | 'balanced' | 'cheap'
-  adaptiveChatTools: boolean
   /** المهام الخلفية: طابور موظف مستقل (سقف تزامن 2 + جدار زمني مستقل) */
   backgroundTasks: boolean
   /** P0: فهرسة فهم المشروع (project_analyze/task_context/change_impact/verify_edit تعمل عند التشغيل) */
@@ -61,7 +60,6 @@ const DEFAULTS: EngineSettingsState = {
   skillEvolution: true,
   traceDisplay: 'full',
   routingPolicy: 'quality',
-  adaptiveChatTools: true,
   backgroundTasks: false,
   projectIndexing: true,
   dependencyAnalysis: true,
@@ -105,7 +103,6 @@ const read = (): EngineSettingsState => {
       saved.routingPolicy === 'balanced' || saved.routingPolicy === 'cheap' || saved.routingPolicy === 'quality'
         ? saved.routingPolicy
         : DEFAULTS.routingPolicy,
-    adaptiveChatTools: bool('adaptiveChatTools', DEFAULTS.adaptiveChatTools),
     backgroundTasks: bool('backgroundTasks', DEFAULTS.backgroundTasks),
     projectIndexing: bool('projectIndexing', DEFAULTS.projectIndexing),
     dependencyAnalysis: bool('dependencyAnalysis', DEFAULTS.dependencyAnalysis),

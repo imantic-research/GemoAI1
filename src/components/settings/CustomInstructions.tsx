@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { DuotoneIcon } from '../base/duotoneIcons.js'
+import { HeroIcon } from '../base/heroIcons.js'
 import {
   CUSTOM_INSTRUCTIONS_MAX,
   CUSTOM_TONE_MAX,
@@ -42,21 +42,21 @@ const PERSONALITIES: {
   hue: string
 }[] = [
   { value: 'default', labelKey: 'personalityDefault', descKey: 'personalityDefaultDesc', icon: 'sparkles', hue: '#3964fe' },
-  { value: 'professional', labelKey: 'personalityProfessional', descKey: 'personalityProfessionalDesc', icon: 'user-shield', hue: '#4f6df5' },
-  { value: 'friendly', labelKey: 'personalityFriendly', descKey: 'personalityFriendlyDesc', icon: 'chat-smile', hue: '#10b981' },
-  { value: 'concise', labelKey: 'personalityConcise', descKey: 'personalityConciseDesc', icon: 'zap', hue: '#f59e0b' },
-  { value: 'detailed', labelKey: 'personalityDetailed', descKey: 'personalityDetailedDesc', icon: 'list-checks', hue: '#6366f1' },
-  { value: 'playful', labelKey: 'personalityPlayful', descKey: 'personalityPlayfulDesc', icon: 'star-face', hue: '#ec4899' },
-  { value: 'academic', labelKey: 'personalityAcademic', descKey: 'personalityAcademicDesc', icon: 'book-library', hue: '#14b8a6' },
-  { value: 'creative', labelKey: 'personalityCreative', descKey: 'personalityCreativeDesc', icon: 'wand', hue: '#f97316' },
-  { value: 'custom', labelKey: 'personalityCustom', descKey: 'personalityCustomDesc', icon: 'quill', hue: '#8b5cf6' },
+  { value: 'professional', labelKey: 'personalityProfessional', descKey: 'personalityProfessionalDesc', icon: 'identification', hue: '#4f6df5' },
+  { value: 'friendly', labelKey: 'personalityFriendly', descKey: 'personalityFriendlyDesc', icon: 'face-smile', hue: '#10b981' },
+  { value: 'concise', labelKey: 'personalityConcise', descKey: 'personalityConciseDesc', icon: 'bolt', hue: '#f59e0b' },
+  { value: 'detailed', labelKey: 'personalityDetailed', descKey: 'personalityDetailedDesc', icon: 'clipboard-document-list', hue: '#6366f1' },
+  { value: 'playful', labelKey: 'personalityPlayful', descKey: 'personalityPlayfulDesc', icon: 'musical-note', hue: '#ec4899' },
+  { value: 'academic', labelKey: 'personalityAcademic', descKey: 'personalityAcademicDesc', icon: 'building-library', hue: '#14b8a6' },
+  { value: 'creative', labelKey: 'personalityCreative', descKey: 'personalityCreativeDesc', icon: 'paint-brush', hue: '#f97316' },
+  { value: 'custom', labelKey: 'personalityCustom', descKey: 'personalityCustomDesc', icon: 'pencil', hue: '#8b5cf6' },
 ]
 
 const STYLE_ICONS: Record<ReplyStyle, string> = {
   balanced: 'scale',
-  concise: 'zap',
-  detailed: 'list-checks',
-  code: 'terminal',
+  concise: 'bolt',
+  detailed: 'clipboard-document-list',
+  code: 'command-line',
 }
 
 export const CustomInstructions = () => {
@@ -100,7 +100,7 @@ export const CustomInstructions = () => {
     <div className={styles.panel}>
       <div className={clsx(settingsStyles.row, styles.header)}>
         <span className={clsx(settingsStyles.rowIcon, styles.headerIcon)} aria-hidden>
-          <DuotoneIcon name="user" size={16} />
+          <HeroIcon name="user" size={16} />
         </span>
         <div className={settingsStyles.text}>
           <div className={settingsStyles.label}>{t('instructionsTitle')}</div>
@@ -115,7 +115,7 @@ export const CustomInstructions = () => {
       <div className={styles.field}>
         <div className={styles.fieldHead}>
           <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
-            <DuotoneIcon name="sparkles" size={14} />
+            <HeroIcon name="sparkles" size={14} />
           </span>
           <span className={styles.fieldLabel}>{t('personalitySectionTitle')}</span>
         </div>
@@ -139,12 +139,12 @@ export const CustomInstructions = () => {
               onClick={() => setPersonality(item.value)}
             >
               <span className={styles.personalityIcon}>
-                <DuotoneIcon name={item.icon} size={17} />
+                <HeroIcon name={item.icon} size={17} />
               </span>
               <span className={styles.personalityName}>{t(item.labelKey)}</span>
               <span className={styles.personalityDesc}>{t(item.descKey)}</span>
               <span className={styles.personalityCheck} aria-hidden>
-                <DuotoneIcon name="check" size={9} />
+                <HeroIcon name="check" size={9} />
               </span>
             </button>
           ))}
@@ -156,7 +156,7 @@ export const CustomInstructions = () => {
       <div className={styles.field}>
         <div className={styles.fieldHead}>
           <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
-            <DuotoneIcon name="wand" size={14} />
+            <HeroIcon name="paint-brush" size={14} />
           </span>
           <span className={styles.fieldLabel}>{t('replyStyleSectionTitle')}</span>
         </div>
@@ -174,7 +174,7 @@ export const CustomInstructions = () => {
               onClick={() => setReplyStyle(option.value)}
             >
               <span className={styles.styleIcon} aria-hidden>
-                <DuotoneIcon name={STYLE_ICONS[option.value]} size={14} />
+                <HeroIcon name={STYLE_ICONS[option.value]} size={14} />
               </span>
               {t(option.labelKey)}
             </button>
@@ -188,7 +188,7 @@ export const CustomInstructions = () => {
         <div className={styles.field}>
           <div className={styles.fieldHead}>
             <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
-              <DuotoneIcon name="quill" size={14} />
+              <HeroIcon name="pencil" size={14} />
             </span>
             <span className={styles.fieldLabel}>{t('personalityCustomToneLabel')}</span>
             <span className={styles.count}>
@@ -210,7 +210,7 @@ export const CustomInstructions = () => {
       <div className={styles.field}>
         <div className={styles.fieldHead}>
           <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
-            <DuotoneIcon name="user" size={14} />
+            <HeroIcon name="user" size={14} />
           </span>
           <span className={styles.fieldLabel}>{t('instructionsAboutLabel')}</span>
           <span className={styles.count}>
@@ -229,7 +229,7 @@ export const CustomInstructions = () => {
       <div className={styles.field}>
         <div className={styles.fieldHead}>
           <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
-            <DuotoneIcon name="message-circle" size={14} />
+            <HeroIcon name="chat-bubble-oval-left" size={14} />
           </span>
           <span className={styles.fieldLabel}>{t('instructionsResponseLabel')}</span>
           <span className={styles.count}>
@@ -248,7 +248,7 @@ export const CustomInstructions = () => {
       <div className={styles.preview}>
         <div className={styles.previewTitle}>
           <span className={clsx(styles.fieldIcon, styles.fieldHeadIcon)} aria-hidden>
-            <DuotoneIcon name="eye" size={14} />
+            <HeroIcon name="eye" size={14} />
           </span>
           {t('instructionsPreviewTitle')}
         </div>

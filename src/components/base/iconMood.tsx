@@ -1,43 +1,32 @@
 import type { ComponentType, SVGProps } from 'react'
-import { DuotoneIcon } from './duotoneIcons.js'
+import { HeroIcon, type HeroVariant } from './heroIcons.js'
 
 /**
- * v2.3 — منظومة أيقونات واحدة من الجذور (أمر «مارح تحتاج تفعلها عشان تضهر…
- * رح تصير دائماً تضهر»): مفتاح Stable/Beta أُزيل بالكامل من الإعدادات، وكل
- * مواضع الاستخدام ترسم Streamline Freehand Duotone دائماً في كل الصفحات —
- * بلا أي قراءة من متجر الإعدادات.
+ * نظام أيقونات Gemo v2.4 — الغُلافان المركزيان فوق Heroicons الرسمية
+ * (Tailwind Labs). لا يوجد مفتاح تفعيل ولا حالة إعدادات: كل الأيقونات
+ * ترسم المسار الرسمي دائماً في كل الصفحات.
  *
- * • makeMoodIcon(Stable, duotoneName, size) — يغلّف أيقونة قديمة بمقابلها
- *   الـDuotone الحقيقي: نفس العقد (بلا props).
- * • makeMoodPropsIcon(Stable, duotoneName) — للأيقونات التي تقبل SVGProps
- *   (MessageCircleIcon، FlaskConicalIcon…) — المقابل يرث size/className من
- *   النداء نفسه ويُدعم بارتفاع افتراضي عند غيابه.
+ * • makeMoodIcon(name, size) — أيقونة ثابتة الحجم (بلا props).
+ * • makeMoodPropsIcon(name, fallbackSize) — للأيقونات التي تقبل SVGProps:
+ *   المقابل يرث size/className من النداء نفسه ويُدعم بارتفاع افتراضي
+ *   عند غيابه.
  */
 
-/** props الأيقونات المدمجة: كلها بلا معاملات */
-type StableIcon = ComponentType<Record<string, never>>
-
-/** يغلّف أيقونة قديمة (بلا props) بمقابلها الـDuotone الحقيقي */
-export const makeMoodIcon = (Stable: StableIcon, duotoneName: string, size: number) => {
-  void Stable
+/** يغلّف أيقونة رسمية ثابتة الحجم (بلا props) */
+export const makeMoodIcon = (name: string, size: number, variant?: HeroVariant): ComponentType<Record<string, never>> => {
   function MoodIcon() {
-    return <DuotoneIcon name={duotoneName} size={size} />
+    return <HeroIcon name={name} size={size} variant={variant} />
   }
-  return MoodIcon
+  return MoodIcon as ComponentType<Record<string, never>>
 }
 
-/** يغلّف أيقونة قديمة تقبل SVGProps — المقابل الـDuotone يرث size/className
- * من النداء نفسه ويُدعم بارتفاع افتراضي عند غيابه. */
-export const makeMoodPropsIcon = (
-  Stable: ComponentType<SVGProps<SVGSVGElement>>,
-  duotoneName: string,
-  fallbackSize = 16
-) => {
-  void Stable
+/** يغلّف أيقونة رسمية تقبل SVGProps — ترث size/className من النداء نفسه
+ *  وتُدعم بارتفاع افتراضي عند غيابه. */
+export const makeMoodPropsIcon = (name: string, fallbackSize = 16, variant?: HeroVariant) => {
   function MoodIcon(props: SVGProps<SVGSVGElement>) {
     const { width, size, ...rest } = props as SVGProps<SVGSVGElement> & { size?: number }
     const resolved = (size as number | undefined) ?? (width as number | undefined) ?? fallbackSize
-    return <DuotoneIcon name={duotoneName} size={resolved} {...rest} />
+    return <HeroIcon name={name} size={resolved} variant={variant} {...rest} />
   }
-  return MoodIcon
+  return MoodIcon as ComponentType<SVGProps<SVGSVGElement>>
 }
