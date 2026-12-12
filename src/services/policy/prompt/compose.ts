@@ -12,6 +12,8 @@ import { estimateTextTokens } from '../../tools/tokenEstimate.js'
 import {
   CONTEXT_POLICY,
   CORE_IDENTITY,
+  DOMAIN_CALIBRATION,
+  EFFORT_CALIBRATION,
   INTERACTIVE_CARDS,
   INTENT_UNDERSTANDING,
   KNOWLEDGE_BOUNDARY,
@@ -19,16 +21,18 @@ import {
   MODEL_CAPABILITIES,
   OPERATING_RULES,
   OUTPUT_FORMAT,
+  REASONING_DISCIPLINE,
   RESPONSE_POLICY,
   RESPONSE_SHAPE_EN,
   SAFETY_POLICY,
+  SELF_CORRECTION,
   SLIDE_DECK,
   TOOL_POLICY,
   VERIFY_BEFORE_SEND,
   type ResponseShape,
 } from './modules.js'
 
-export const DEFAULT_PROMPT_BUDGET_TOKENS = 4000
+export const DEFAULT_PROMPT_BUDGET_TOKENS = 4800
 const MIN_PROMPT_BUDGET_TOKENS = 1500
 const MAX_PROMPT_BUDGET_TOKENS = 16000
 const BUDGET_STORAGE_KEY = 'gemo:prompt-budget-tokens'
@@ -170,8 +174,12 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
 
   add('CORE_IDENTITY', CORE_IDENTITY, 0, true)
   add('OPERATING_RULES', OPERATING_RULES, 0, true)
+  add('REASONING_DISCIPLINE', REASONING_DISCIPLINE, 1)
+  add('EFFORT_CALIBRATION', EFFORT_CALIBRATION, 1)
+  add('SELF_CORRECTION', SELF_CORRECTION, 2)
   add('VERIFY_BEFORE_SEND', VERIFY_BEFORE_SEND, 2)
   add('INTENT_UNDERSTANDING', INTENT_UNDERSTANDING, 2)
+  add('DOMAIN_CALIBRATION', DOMAIN_CALIBRATION, 2)
   add('RESPONSE_POLICY', RESPONSE_POLICY, 0, true)
   add('LANGUAGE_POLICY', LANGUAGE_POLICY, 0, true)
   add('TOOL_POLICY', TOOL_POLICY, 0, true)
@@ -197,9 +205,13 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
 
   if (lean) {
     // Lean builds keep only the load-bearing modules; the rest never ships.
+    // Reasoning/effort/self-correction rules are honesty-critical, so they stay.
     const keep = new Set([
       'CORE_IDENTITY',
       'OPERATING_RULES',
+      'REASONING_DISCIPLINE',
+      'EFFORT_CALIBRATION',
+      'SELF_CORRECTION',
       'RESPONSE_POLICY',
       'LANGUAGE_POLICY',
       'TOOL_POLICY',
