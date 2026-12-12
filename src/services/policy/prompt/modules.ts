@@ -5,6 +5,9 @@
  * dynamic facts (active model, tool belt, token budget) are appended by
  * compose.ts, never by editing the text. This removes the duplicated language,
  * delivery and clarification rules that used to live in three prompt builds.
+ *
+ * Every tool name mentioned here must match a tool registered in
+ * core/registry.ts — enforced by tests/prompt-tool-names.test.mjs.
  */
 import { RESPONSE_POLICY_EN } from '../responsePolicy.js'
 

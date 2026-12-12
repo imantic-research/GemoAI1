@@ -67,11 +67,6 @@ export interface Env {
   CF_ACCOUNT_ID?: string;
   BROWSER_RUN_API_TOKEN?: string;
   ADMIN_TOKEN?: string;
-  /** Archil cloud execution (serverless exec on the account's disk + sandbox). */
-  ARCHIL_API_KEY?: string;
-  ARCHIL_DISK_ID?: string;
-  ARCHIL_SANDBOX_ID?: string;
-  ARCHIL_REGION?: string;
   /** Comma-separated extra origins allowed to call /v1 (unset = same-origin). */
   ALLOWED_ORIGINS?: string;
   /** Burst cap per identity per 60s (default 30). */
