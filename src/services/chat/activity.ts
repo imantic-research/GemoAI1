@@ -256,18 +256,6 @@ export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | '
       return { operation: 'skill.list', icon: 'wand', label: { kind: 'key', key: settledDone ? 'actListedSkills' : 'actListingSkills' } }
     case 'api_request':
       return { operation: 'integration', icon: 'puzzle', label: { kind: 'key', key: settledDone ? 'actCalledApi' : 'actCallingApi' } }
-    case 'github_search':
-    case 'gdrive_search':
-    case 'gmail_search':
-    case 'notion_search':
-    case 'onedrive_search':
-    case 'slack_search':
-      return { operation: 'integration', icon: 'puzzle', label: { kind: 'key', key: settledDone ? 'actSearchedApp' : 'actSearchingApp' } }
-    case 'github_read_file':
-    case 'gdrive_read_file':
-    case 'gmail_read':
-    case 'onedrive_read':
-      return { operation: 'integration', icon: 'puzzle', label: { kind: 'key', key: settledDone ? 'actReadApp' : 'actReadingApp' } }
     case 'gif_generate_assemble':
       return { operation: 'image.generate', icon: 'image', label: { kind: 'key', key: settledDone ? 'actCreatedAnimation' : 'actCreatingAnimation' } }
     default:

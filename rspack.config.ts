@@ -26,15 +26,11 @@ const tailwindLoader = {
 
 type ConfigOptions = {
   apiOrigin?: string
-  pluginServer?: string
   devServer?: Configuration['devServer']
 }
 
 export const createConfig = ({
   apiOrigin = 'https://api.deepseek.com',
-  // خادم الإضافات المحلي قابل للتهيئة وقت البناء (GEMO_PLUGIN_SERVER)؛
-  // القيمة المحلية تُستخدم كـ fallback في بيئة التطوير فقط.
-  pluginServer = process.env.GEMO_PLUGIN_SERVER ?? (dev ? 'http://127.0.0.1:8765' : ''),
   devServer,
 }: ConfigOptions = {}): Configuration => ({
   mode: dev ? 'development' : 'production',
@@ -102,7 +98,6 @@ export const createConfig = ({
     }),
     new rspack.DefinePlugin({
       __API_ORIGIN__: JSON.stringify(apiOrigin),
-      __PLUGIN_SERVER__: JSON.stringify(pluginServer),
     }),
     new rspack.CopyRspackPlugin({
       patterns: [
