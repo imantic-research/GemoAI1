@@ -11,7 +11,12 @@
  */
 import http from 'node:http'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 globalThis.localStorage ??= {
   store: new Map(),
@@ -38,6 +43,8 @@ const {
   sse: sseModule,
   streamTermination: st,
   streamPhases: sp,
+  continueRound: cr,
+  branches: branchesModule,
   coreStepFactory: factory,
   coreStepLifecycle: lifecycle,
   coreExecutor: tl,
@@ -45,7 +52,6 @@ const {
   contextCompact,
   coreValidation,
 } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
-
 // ---------------------------------------------------------------------------
 // أدوات مساعدة
 // ---------------------------------------------------------------------------
@@ -806,4 +812,117 @@ test('C2: parseToolArguments marks invalid JSON explicitly (never silent)', () =
     required: ['content'],
   })
   assert.ok(issues.length > 0)
+})
+
+// ---------------------------------------------------------------------------
+// E-fix — سباق autoContinue: الجولة المجدولة تقرأ الحالة الحية لا اللقطة
+// ---------------------------------------------------------------------------
+
+const msg = (id, role, content) => ({
+  id,
+  role,
+  content,
+  createdAt: 0,
+  files: [],
+  ...(role === 'assistant' ? { blocks: [] } : {}),
+})
+
+/**
+ * بناء جلسة بفرع مرئي فعلي (rootMessageId + selectedChildId) كما يفعل
+ * appendBranch في المسار الحي: المسار المرئي = القائمة المعطاة.
+ */
+const branchedSession = (path) =>
+  branchesModule.normalizeSession({
+    id: 'race-session',
+    title: 'race',
+    createdAt: 0,
+    updatedAt: 0,
+    mode: 'chat',
+    messages: path,
+  })
+
+test('E-fix: جولة الاستمرار تعكس تعديل السؤال خلال نافذة الجدولة (لا اللقطة القديمة)', () => {
+  // رد طويل بدأ على السؤال u2 بلقطة نص قديم، ثم عدّل المستخدم نص السؤال
+  // خلال نافذة الـ 350ms قبل إطلاق الجولة المجدولة.
+  const staleQuestion = msg('u2', 'user', 'old wording')
+  const liveSession = branchedSession([
+    msg('u1', 'user', 'first'),
+    msg('a1', 'assistant', 'answer one'),
+    { ...staleQuestion, content: 'edited wording' },
+    msg('r1', 'assistant', 'long reply (cut at max_tokens)'),
+  ])
+  const request = { history: [msg('u1', 'user', 'first'), msg('a1', 'assistant', 'answer one')], question: staleQuestion }
+  const live = cr.resolveLiveRoundRequest(liveSession, request)
+  assert.ok(live, 'live round resolves while the question is still in the branch')
+  assert.equal(live.question.content, 'edited wording', 'next round must see the EDITED question, not the snapshot')
+  assert.equal(live.question.id, 'u2', 'same question id — continuation, not a new thread')
+  assert.deepEqual(
+    live.history.map((m) => m.id),
+    ['u1', 'a1'],
+    'history stays the live branch path before the question'
+  )
+})
+
+test('E-fix: حذف رسالة تاريخية خلال النافذة يُنعكس على جولة الاستمرار', () => {
+  // المستخدم حذف a1 من الفرع خلال نافذة الجدولة — المسار المرئي الآن
+  // u1 -> u2 -> r1، فجولة الاستمرار لا ترى a1 بعد الآن.
+  const staleQuestion = msg('u2', 'user', 'question')
+  const liveSession = branchedSession([
+    msg('u1', 'user', 'first'),
+    staleQuestion,
+    msg('r1', 'assistant', 'long reply'),
+  ])
+  const request = {
+    history: [msg('u1', 'user', 'first'), msg('a1', 'assistant', 'deleted answer')],
+    question: staleQuestion,
+  }
+  const live = cr.resolveLiveRoundRequest(liveSession, request)
+  assert.ok(live, 'live round resolves')
+  assert.deepEqual(
+    live.history.map((m) => m.id),
+    ['u1'],
+    'deleted message must be gone from the next round history (was in the stale snapshot)'
+  )
+})
+
+test('E-fix: حذف السؤال نفسه أو تبديل الفرع خلال النافذة يلغي الاستمرار', () => {
+  const staleQuestion = msg('u2', 'user', 'question')
+  const request = {
+    history: [msg('u1', 'user', 'first')],
+    question: staleQuestion,
+  }
+  // السؤال حُذف: المسار الحي لم يعد يحويه
+  const withoutQuestion = branchedSession([
+    msg('u1', 'user', 'first'),
+    msg('a1', 'assistant', 'answer'),
+  ])
+  assert.equal(
+    cr.resolveLiveRoundRequest(withoutQuestion, request),
+    null,
+    'question deleted from the live branch — continuation must be skipped, not written to a ghost thread'
+  )
+  // تبديل الفرع: الجلسة نفسها موجودة لكن السؤال خارج المسار المرئي
+  const otherBranch = branchedSession([msg('v1', 'user', 'other branch'), msg('v2', 'assistant', 'other answer')])
+  assert.equal(
+    cr.resolveLiveRoundRequest(otherBranch, request),
+    null,
+    'branch switched away — continuation must be skipped'
+  )
+  // الجلسة نفسها اختفت
+  assert.equal(cr.resolveLiveRoundRequest(null, request), null, 'no session — no continuation')
+})
+
+test('E-fix: توصيل الجولة الحية في stream/index.ts (لا تمرير ctx.request.history)', () => {
+  const streamIndex = readFileSync(
+    resolve(root, 'src/services/chat/store/stream/index.ts'),
+    'utf8'
+  )
+  assert.ok(
+    streamIndex.includes('resolveLiveRoundRequest(getSession(ctx.sessionId), ctx.request)'),
+    'the scheduled round must read the live session state'
+  )
+  assert.ok(
+    !streamIndex.includes('history: ctx.request.history'),
+    'the stale request snapshot must no longer feed the continuation round'
+  )
 })

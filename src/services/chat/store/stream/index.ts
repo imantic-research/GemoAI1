@@ -66,6 +66,7 @@ import {
   IMAGE_KEYWORD_FALLBACK_RE,
   rememberTraced,
 } from './context.js'
+import { resolveLiveRoundRequest } from './continueRound.js'
 import { runResearchPhase } from './research.js'
 import { runToolBatches } from './tools.js'
 
@@ -1397,6 +1398,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         persist(ctx.sessionId)
         return
       }
+      // E-fix — جولة الاستمرار تقرأ حالة الفرع الحية لحظة إطلاقها، لا لقطة
+      // بداية الطلب: تعديل/حذف رسالة أو تبديل فرع خلال نافذة الجدولة ينعكس
+      // على الجولة التالية؛ اختفاء السؤال من الفرع الحي يلغي الاستمرار.
+      const liveRound = resolveLiveRoundRequest(getSession(ctx.sessionId), ctx.request)
+      if (!liveRound) {
+        return
+      }
       void streamReply(
         ctx.sessionId,
         {
@@ -1408,8 +1416,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           error: undefined,
         },
         {
-          history: ctx.request.history,
-          question: ctx.request.question,
+          history: liveRound.history,
+          question: liveRound.question,
           prefix: ctx.reply,
           ...(ctx.request.tools === true ? { tools: true } : {}),
           autoContinueDepth: depth,
