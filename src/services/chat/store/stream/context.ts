@@ -16,7 +16,6 @@ import { annotateStalledStages, deriveStepBudget, evaluateWatchdogTick, WATCHDOG
 import { addMemoryDetailed, toMemoryPrompt, type MemoryCategory } from '../../../memory/store.js'
 import { saveCheckpointDebounced, type TaskCheckpoint } from '../../../tools/checkpoints.js'
 import { estimateTokens, sanitizeTrailForResume, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
-import { classifyChatIntent, classifyArtifactIntent } from '../../intentClassifier.js'
 import { shouldEmitAgentStage } from '../../stageGate.js'
 import type { AssistantMessage } from '../../types.js'
 import { get, getSession, set, noteStreamPulse, streamFlushes, titleRequests, updateReply } from '../core.js'
@@ -92,22 +91,14 @@ const createState = (
 
   const checkpointTaskId = request.resume?.taskId ?? `task_${createId()}`
 
-  const chatArtifactIntent =
-    !isAgentSession && engineSettings.adaptiveChatTools && classifyArtifactIntent(request.question.content)
-
-  const chatIntent = !isAgentSession && engineSettings.adaptiveChatTools
-    ? classifyChatIntent(request.question.content)
-    : null
-
-  const chatSilentTools =
-    !isAgentSession &&
-    engineSettings.adaptiveChatTools &&
-    (chatArtifactIntent ||
-      (chatIntent !== null &&
-        chatIntent.needTools &&
-        chatIntent.confidence >= 0.6))
-
-  const toolsEnabled = request.tools === true || chatSilentTools
+  /* v2.4 (أمر «كان تحقق احس مزال في نضام اجينت فمشروو في انضمه تبه تتحكم بي
+   * نضام شات») — إزالة جذرية لنظام الوكيل الصامت من الشات: كان مصنّف نص
+   * (regex) يقرر عن المستخدم أن الرسالة «تستحق» إعلانات أدوات، فترفض
+   * المزودات الطلب 400 وتظهر دورة «Recovering from an error» في أول رسالة
+   * أو مع أي صياغة سؤال غريبة تطابق المصنّف خطأً. الآن: الأدوات تُفعَّل
+   * حصراً بطلب صريح من المستخدم — @tools أو زر الأدوات أو أوضاع البحث
+   * والصور و@3d — والشات الصريح يبقى شاتاً نقياً بلا أي تدخل خفي. */
+  const toolsEnabled = request.tools === true
 
     const AGENT_TOOL_NAMES: ReadonlySet<string> = registryToolNames()
 
@@ -144,9 +135,6 @@ const createState = (
     deliveredFileBlocks,
     toolHistory,
     checkpointTaskId,
-    chatArtifactIntent,
-    chatIntent,
-    chatSilentTools,
     toolsEnabled,
     AGENT_TOOL_NAMES,
     isKnownTool,

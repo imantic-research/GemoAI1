@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// v2.3 contract tests — الأوامر الجديدة: أيقونات Freehand Duotone حقيقية دائمة،
-// حذف Background/Accent من صفحة المظهر، حذف إدارة الذاكرة المؤطّرة بالأحمر،
-// تميمة بلا لوحة، ونظام صوت معاد البناء (إملاء حي أولاً + أنيميشن يتبع الصوت).
+// v2.4 contract tests — الأوامر الجديدة: أيقونات Heroicons الرسمية دائمة
+// (Tailwind Labs — shadcn.io/icons/heroicons)، حذف Background/Accent من صفحة
+// المظهر، حذف إدارة الذاكرة المؤطّرة بالأحمر، تميمة بلا لوحة، ونظام صوت
+// معاد البناء (إملاء حي أولاً + أنيميشن يتبع الصوت).
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
@@ -12,7 +13,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const exists = (rel) => existsSync(resolve(root, rel))
 
-test('v2.3: منظومة Freehand Duotone دائمة — لا مفتاح Stable/Beta إطلاقاً', () => {
+test('v2.4: منظومة Heroicons الرسمية دائمة — لا مفتاح Stable/Beta إطلاقاً', () => {
   // 1) لا حالة ولا زر ولا سمة: منظومة الأيقونات واحدة في كل الصفحات.
   const settings = read('src/services/settings.ts')
   assert.ok(!settings.includes('iconMood') && !settings.includes('IconMood'), 'icon mood state deleted from the roots')
@@ -23,30 +24,30 @@ test('v2.3: منظومة Freehand Duotone دائمة — لا مفتاح Stable/
   // v2.3 — لا تطبيق لسمة المود؛ السمة القديمة فقط تُنظّف إن وُجدت.
   assert.ok(!appearance.includes("setAttribute('data-icon-mood'"), 'the icon-mood attribute is never applied')
 
-  // 2) كل الأغلفة ترسم الـDuotone الحقيقي مباشرة بلا قراءة حالة.
+  // 2) كل الأغلفة ترسم HeroIcon الرسمي مباشرة بلا قراءة حالة.
   const wrappers = read('src/components/base/iconMood.tsx')
-  assert.ok(wrappers.includes('DuotoneIcon name={duotoneName} size={size}'), 'makeMoodIcon always renders the duotone icon')
+  assert.ok(wrappers.includes('<HeroIcon name={name} size={size}'), 'makeMoodIcon always renders the official icon')
   const lucide = read('src/components/base/lucideMood.tsx')
   assert.ok(!lucide.includes('useIconMood'), 'lucide wrappers read no icon mood state')
-  assert.ok(lucide.includes('<DuotoneIcon ref={ref} name={duotoneName}'), 'lucide wrappers always render the duotone icon')
+  assert.ok(lucide.includes('<HeroIcon ref={ref} name={heroName} size={size}'), 'lucide wrappers always render the official icon')
 
   // 3) الخلفية المنقطة دائمة: طبقة زخرفية بلا أي شرط.
   const dots = read('src/components/session/DottedBackground.tsx')
   assert.ok(!dots.includes('useIconMood') && !dots.includes('return null'), 'dotted layer renders unconditionally')
 })
 
-test('v2.3: أيقونات Streamline Freehand Duotone الرسمية — مسارات حقيقية', () => {
-  const duotone = read('src/components/base/duotoneIcons.tsx')
-  // المسارات من ملفات SVG الرسمية: معبأة currentColor + طبقة تمييز بلون العلامة.
-  assert.ok(duotone.includes("fill=\"currentColor\""), 'main layer = filled official paths in currentColor')
-  assert.ok(duotone.includes("var(--dsw-alias-brand-primary, #3964fe)"), 'accent layer follows the theme brand color')
-  // الأصل 24 شبكة رسمية.
-  assert.ok(duotone.includes('viewBox="0 0 24 24"'), 'official 24px grid')
-  // تحويلات هندسية للمشتقات (قلب أفقي/تدوير) على نفس الرسم.
-  assert.ok(duotone.includes("mirror: 'translate(24 0) scale(-1 1)'"), 'mirror transform for derived icons')
-  assert.ok(duotone.includes("r90: 'rotate(90 12 12)'"), 'rotation transform for derived icons')
-  // فحص الأيقونات المطلوبة موجود في CI (npm run audit:icons) — هنا عقد الواجهة فقط.
-  assert.ok(duotone.includes('DUOTONE_REGISTRY.circle'), 'missing names fall back to a visible icon')
+test('v2.4: أيقونات Heroicons الرسمية — مسارات الحزمة المنشورة حرفياً', () => {
+  const hero = read('src/components/base/heroIcons.tsx')
+  // المسارات من حزمة heroicons@2.2.0 الرسمية (Tailwind Labs، MIT):
+  // طقم 24/outline بوزن خط 1.5 + طقم 24/solid للتمييزات الممتلئة.
+  assert.ok(hero.includes('HERO_REGISTRY'), 'official registry exists')
+  assert.ok(hero.includes("variant: 'outline'"), 'official outline set (stroke 1.5)')
+  assert.ok(hero.includes("variant: 'solid'"), 'official solid set for filled accents')
+  assert.ok(hero.includes('viewBox="0 0 24 24"'), 'official 24px grid')
+  // التدقيق الكامل ضد الحزمة المنشورة موجود في CI (npm run audit:icons).
+  assert.ok(hero.includes("FALLBACK_ICON = 'puzzle-piece'"), 'missing names fall back to a visible icon')
+  assert.ok(hero.includes('DUOTONE_ALIASES'), 'legacy duotone names resolve to official icons')
+  assert.ok(hero.includes('LUCIDE_ALIASES'), 'lucide names resolve to official icons')
 })
 
 test('v2.3: صفحة المظهر — Background و Accent حُذفا من الجذور', () => {
@@ -104,20 +105,28 @@ test('v2.3: الإملاء الحي أولاً + أنيميشن الصوت يت�
   assert.ok(ui.includes('getAnalyser'), 'reads the real analyser levels')
 
   const css = read('src/components/chatInput/VoiceRecorder.module.css')
-  assert.ok(css.includes('blobA') && css.includes('blobB') && css.includes('blobC'), 'intertwined gradient blobs')
-  assert.ok(css.includes('--voice-level'), 'glow and blobs breathe with the voice level')
+  // v2.4 (أمر «استعمل نفس تصميم تبع كلاود 2026 — زيل نضام قديم»): الهالات
+  // الدوّارة أُزيلت؛ لغة صفحة Cloud نفسها — قرص هوية + مقياس مستوى رفيع.
+  assert.ok(!css.includes('blobA') && !css.includes('blobB') && !css.includes('blobC'), 'rotating gradient blobs removed')
+  assert.ok(css.includes('.identity'), 'Cloud identity disc language')
+  assert.ok(css.includes('.levelTrack') && css.includes('.levelFill'), 'precise level meter follows the real voice')
+  assert.ok(css.includes('--voice-level'), 'identity, meter and shadow breathe with the voice level')
   assert.ok(css.includes('body.motion-off'), 'reduce-motion stops the animation')
+
+  const voiceBtn = read('src/components/chatInput/VoiceButton.module.css')
+  assert.ok(!voiceBtn.includes('rippleOut') && !voiceBtn.includes('haloBreath'), 'sonar halo/ripple system removed')
+  assert.ok(voiceBtn.includes('.recording'), 'recording state is a quiet brand identity disc')
 })
 
-test('v2.3: صفحتا المزودين والشخصية بتفاصيل أيقونات Freehand', () => {
+test('v2.4: صفحتا المزودين والشخصية بتفاصيل أيقونات Heroicons', () => {
   const provider = read('src/components/settings/ProviderCenter.tsx')
-  assert.ok(provider.includes('providerIdentityIcon'), 'every provider has a stable Freehand identity icon')
+  assert.ok(provider.includes('providerIdentityIcon'), 'every provider has a stable official identity icon')
   assert.ok(provider.includes("return 'cloud'"), 'Gemo Cloud keeps its cloud icon')
   assert.ok(provider.includes('pcModelCount'), 'model count detail line')
   assert.ok(provider.includes('sectionBadge'), 'model sections carry icon badges')
 
   const personality = read('src/components/settings/CustomInstructions.tsx')
-  assert.ok(personality.includes("icon: 'sparkles'"), 'personality cards carry Freehand icons')
+  assert.ok(personality.includes("icon: 'sparkles'"), 'personality cards carry official icons')
   assert.ok(personality.includes('personalityCheck'), 'active card shows a check chip')
   assert.ok(personality.includes('STYLE_ICONS'), 'reply style options carry icons')
   assert.ok(personality.includes('fieldIcon'), 'field heads carry icon badges')

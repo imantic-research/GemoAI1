@@ -11,15 +11,15 @@ import { test } from 'node:test'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-test('v2.3: أيقونات Freehand Duotone حقيقية — مسارات SVG الرسمية معبأة', () => {
-  const duotone = read('src/components/base/duotoneIcons.tsx')
-  // v2.3 (أمر «جيبها بي دقه و بي اعلي جوده من streamlinehq»): مسارات المجموعة
-  // الرسمية معبأة (fill) بلا خطوط — نفس ملفات SVG الأصلية.
-  assert.ok(!duotone.includes('opacity={0.22}'), 'no 22% fake fill behind the art')
-  assert.ok(/fill="currentColor"/.test(duotone), 'main layer renders as filled paths in currentColor')
-  assert.ok(duotone.includes('ACCENT_FILL'), 'duotone accent layer uses the brand color variable')
-  assert.ok(duotone.includes('spec.s.map'), 'registry paths are rendered')
-  assert.ok(!duotone.includes('strokeWidth={SW}'), 'no fake stroke weights — the real fills carry the art')
+test('v2.4: أيقونات Heroicons الرسمية — طقم Tailwind Labs بوزن 1.5', () => {
+  const hero = read('src/components/base/heroIcons.tsx')
+  // v2.4 (أمر «نضام ايقونات رح نعيده من جذور بي دقه بي هذه Heroicons»): كل
+  // مسار هو بيانات الحزمة الرسمية heroicons@2.2.0 حرفياً (تدقيق
+  // audit-hero-icons يقارن بالحزمة المُورّدة بكسلاً ببكسل).
+  assert.ok(hero.includes('HERO_REGISTRY'), 'the official registry exists')
+  assert.ok(hero.includes("strokeWidth={style === 'solid' ? undefined : 1.5}"), 'official outline set uses stroke 1.5')
+  assert.ok(hero.includes("FALLBACK_ICON = 'puzzle-piece'"), 'missing names fall back to a visible icon')
+  assert.ok(!hero.includes('opacity={0.22}'), 'no fake duotone fill behind the art')
 })
 
 test('v0.8.1: النقاط لا تخرج من عمود الشات إلى السايدبار', () => {

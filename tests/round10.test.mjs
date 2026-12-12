@@ -154,11 +154,11 @@ test('v2.2: TextShimmer/TextGenerateEffect من الجذور على OpenCode و�
 })
 
 test('v0.7.2: أيقونات Beta mood + مقايس DeepSeek 2026 في الإرسال', () => {
-  // 1) v0.8.2 — «رجع الأيقونات بدقة»: لا تكبير بصري بعد الآن؛ الحجم المطلوب
-  //    يُرسم كما هو ووزن الخط موحّد، فلا تزيح الأيقونة داخل مربعها.
-  const duotone = read('src/components/base/duotoneIcons.tsx')
-  assert.ok(!duotone.includes('OPTICAL_SCALE'), 'no optical inflation')
-  assert.ok(duotone.includes('width={px}') && duotone.includes('height={px}'), 'requested px must drive the svg box')
+  // 1) v2.4 — Heroicons الرسمية: لا تكبير بصري؛ الحجم المطلوب يُرسم كما هو
+  //    ووزن الخط الرسمي 1.5 موحّد، فلا تزيح الأيقونة داخل مربعها.
+  const hero = read('src/components/base/heroIcons.tsx')
+  assert.ok(!hero.includes('OPTICAL_SCALE'), 'no optical inflation')
+  assert.ok(hero.includes('width={px}') && hero.includes('height={box}'), 'requested px must drive the svg box')
 
   // 2) مقايس DeepSeek 2026 (أمر «استعمل نفس مقايس لي يستعملها DeepSeek 2026»):
   //    زر إرسال 32px بدل 34، + زر 28px بدل 32، زوايا صندوق 16px، ومعالجة
@@ -310,9 +310,10 @@ test('v0.7.9: أيقونات Freehand Duotone، زر واحد، نص أسرع ب
   const settingsState = read('src/services/settings.ts')
   assert.ok(!settingsState.includes('iconMood'), 'no icon mood state left in the settings store')
 
-  // 2) الاسم الناقص لا يُخفي الأيقونة (كان DuotoneIcon يُرجع null).
-  const duotone = read('src/components/base/duotoneIcons.tsx')
-  assert.ok(duotone.includes('DUOTONE_REGISTRY.circle'), 'missing name falls back to a visible icon')
+  // 2) الاسم الناقص لا يُخفي الأيقونة (HeroIcon يسقط إلى أيقونة مرئية).
+  const hero = read('src/components/base/heroIcons.tsx')
+  assert.ok(hero.includes("FALLBACK_ICON = 'puzzle-piece'"), 'missing name falls back to a visible icon')
+  assert.ok(hero.includes('const key = isHeroIconName(name) ? name : (alias as string | undefined)'), 'unknown aliases resolve before fallback')
 
   // 3) الخط الزمني: طيّ بارتفاع منساب (grid 0fr→1fr) بلا إعادة تشغيل صفوف
   //    (v2.2 — تتابع دخول الصفوف المتدرّج أُزيل: كان يعيد حركة كل صف عند كل فتح).

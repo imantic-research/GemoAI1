@@ -247,6 +247,10 @@ export const en = {
   settingsVoiceLangAuto: 'Automatic (device language)',
   settingsVoiceLangAr: 'العربية (ar-SA)',
   settingsVoiceLangEn: 'English (en-US)',
+  settingsSpeechTitle: 'Speech',
+  settingsSpeechDesc: 'What you say, what Gemo reads back, and the voice it reads with',
+  settingsPreviewVoice: 'Preview',
+  settingsTtsPreviewText: 'This is how replies will sound when read aloud.',
   settingsAutoReadAloud: 'Read replies aloud automatically',
   settingsAutoReadAloudDesc: 'Every finished reply is spoken with the Read-aloud voice below',
   ttsNoEndpoint: 'The active provider has no text-to-speech endpoint.',
@@ -373,6 +377,7 @@ export const en = {
   voiceInputStop: 'Stop recording and transcribe',
   voiceInputCancel: 'Transcribing. Click to cancel',
   voiceRecorderTranscribing: 'Transcribing…',
+  voiceRecorderListening: 'Listening…',
   voiceRecorderCancelHint: 'Cancel',
   voiceRecorderSendHint: 'Send',
   voiceInputPermissionDenied:

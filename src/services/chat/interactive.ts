@@ -24,20 +24,63 @@ export type InteractiveOption = {
   recommended?: boolean
 }
 
+/**
+ * v2.4 — عقد الاستبيان الجديد من الجذور (أمر «Question ui لي يطلعه الموديل
+ * رح نزيلها من جذور نضام و تصميم و نعيده مره اخره بي دقه و ادق و نجيب نفس
+ * نضامها عملها من minimax docs ai» + تصميم BoardUI Questionnaire):
+ *
+ * بطاقة واحدة في خيط الشات، سؤال واحد لكل خطوة، السؤال أعلى البطاقة،
+ * والأجوبة صفوف محدّدة يقودها مفتاح رقم أو مربع اختيار، مع صف «أخرى»
+ * نصي حر اختياري، وتذييل فيه حبّة لكل خطوة بجوار السابق/التالي.
+ */
+export type QuestionnaireStep = {
+  id: string
+  question: string
+  select: 'single' | 'multiple'
+  options: InteractiveOption[]
+  /** صف «أخرى» النصي الحرة أسفل الخيارات */
+  other: boolean
+  /** سؤال مفتوح بلا خيارات (صف إدخال نص واحد) — صيغة الأسئلة القديمة */
+  freeText: boolean
+}
+
 export type InteractiveSpec = {
   kind: InteractiveKind
   question: string
   description?: string
   options: InteractiveOption[]
+  /** الصيغة القديمة: أسئلة حرة متتالية */
   questions?: string[]
+  /** الصيغة الجديدة: خطوات استبيان كاملة (v2.4 — BoardUI/MiniMax ask_user) */
+  steps?: QuestionnaireStep[]
   multi?: boolean
   allowCustom?: boolean
   skippable?: boolean
   actionLabel?: string
 }
 
-export const isQuestionnaireSpec = (spec: InteractiveSpec): boolean =>
-  Array.isArray(spec.questions) && spec.questions.length > 0
+export const isQuestionnaireSpec = (spec: InteractiveSpec): boolean => {
+  if (Array.isArray(spec.steps) && spec.steps.length > 0) {
+    return true
+  }
+  return Array.isArray(spec.questions) && spec.questions.length > 0
+}
+
+/** الخطوات الفعلية للعرض — الصيغة الجديدة أولاً ثم القديمة (أسئلة حرة) */
+export const questionnaireStepsOf = (spec: InteractiveSpec): QuestionnaireStep[] => {
+  if (spec.steps && spec.steps.length > 0) {
+    return spec.steps
+  }
+  const questions = spec.questions ?? []
+  return questions.map((question, index) => ({
+    id: `q-${index + 1}`,
+    question,
+    select: 'single' as const,
+    options: [],
+    other: false,
+    freeText: true,
+  }))
+}
 
 const KINDS: readonly InteractiveKind[] = [
   'choice', 'comparison', 'feature', 'design', 'technical', 'format', 'model', 'permission', 'plan', 'preview', 'clarify',
@@ -45,7 +88,8 @@ const KINDS: readonly InteractiveKind[] = [
 
 const MAX_OPTIONS = 6
 const MAX_TEXT = 240
-const MAX_QUESTIONS = 6
+const MAX_QUESTIONS = 8
+const MAX_STEPS = 8
 
 const asText = (value: unknown, max = MAX_TEXT): string =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''
@@ -55,11 +99,11 @@ const parseOption = (value: unknown, index: number): InteractiveOption | null =>
     return null
   }
   const record = value as Record<string, unknown>
-  const title = asText(record.title, 120)
+  const title = asText(record.title ?? record.label ?? record.value, 120)
   if (!title) {
     return null
   }
-  const rawId = asText(record.id, 40)
+  const rawId = asText(record.id ?? record.value, 40)
   const option: InteractiveOption = {
     id: rawId || title.toLowerCase().replace(/\s+/g, '-').slice(0, 40) || `option-${index + 1}`,
     title,
@@ -68,6 +112,48 @@ const parseOption = (value: unknown, index: number): InteractiveOption | null =>
     ...(record.recommended === true ? { recommended: true } : {}),
   }
   return option
+}
+
+/** v2.4 — تحليل خطوة استبيان واحدة بعقد BoardUI:
+ *  question (السؤال) + select: 'single' | 'multiple' + options [{label, description}]
+ *  + other: true لصف «أخرى» النصي. */
+const parseStep = (value: unknown, index: number): QuestionnaireStep | null => {
+  if (typeof value === 'string') {
+    const question = asText(value, 200)
+    if (!question) {
+      return null
+    }
+    return { id: `q-${index + 1}`, question, select: 'single', options: [], other: false, freeText: true }
+  }
+  if (typeof value !== 'object' || value === null) {
+    return null
+  }
+  const record = value as Record<string, unknown>
+  const question = asText(record.question ?? record.prompt ?? record.title, 200)
+  if (!question) {
+    return null
+  }
+  const rawId = asText(record.id, 40)
+  const select: 'single' | 'multiple' = record.select === 'multiple' || record.multi === true ? 'multiple' : 'single'
+  const seen = new Set<string>()
+  const options: InteractiveOption[] = []
+  for (const item of (Array.isArray(record.options) ? record.options : []).slice(0, MAX_OPTIONS)) {
+    const option = parseOption(item, options.length)
+    if (!option || seen.has(option.id)) {
+      continue
+    }
+    seen.add(option.id)
+    options.push(option)
+  }
+  const freeText = options.length === 0
+  return {
+    id: rawId || `q-${index + 1}`,
+    question,
+    select,
+    options,
+    other: freeText ? false : record.other === true,
+    freeText,
+  }
 }
 
 export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
@@ -87,8 +173,9 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   const record = value as Record<string, unknown>
   let kind = KINDS.find((item) => item === record.kind)
   if (!kind) {
+    const hasSteps = Array.isArray(record.steps) && record.steps.length > 0
     const hasQuestions = Array.isArray(record.questions) && record.questions.length > 0
-    if (hasQuestions) {
+    if (hasSteps || hasQuestions) {
       kind = 'clarify'
     } else if (record.multi === true) {
       kind = 'feature'
@@ -102,6 +189,15 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
   if (!question) {
     return null
   }
+  const steps: QuestionnaireStep[] = []
+  const seenStepIds = new Set<string>()
+  for (const item of (Array.isArray(record.steps) ? record.steps : []).slice(0, MAX_STEPS)) {
+    const step = parseStep(item, steps.length)
+    if (step && !seenStepIds.has(step.id)) {
+      seenStepIds.add(step.id)
+      steps.push(step)
+    }
+  }
   const questions = Array.isArray(record.questions)
     ? record.questions
         .filter((item): item is string => typeof item === 'string')
@@ -109,7 +205,7 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
         .filter((item) => item.length > 0)
         .slice(0, MAX_QUESTIONS)
     : []
-  const questionnaire = questions.length >= 2
+  const questionnaire = steps.length >= 1 || questions.length >= 2
   if (!questionnaire && !Array.isArray(record.options)) {
     return null
   }
@@ -141,7 +237,8 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
     question,
     ...(asText(record.description, 300) ? { description: asText(record.description, 300) } : {}),
     options: questionnaire ? [] : options,
-    ...(questionnaire ? { questions } : {}),
+    ...(questionnaire && questions.length >= 2 ? { questions } : {}),
+    ...(questionnaire && steps.length > 0 ? { steps } : {}),
     multi,
     allowCustom: sensitive ? false : record.allowCustom !== false,
     skippable: sensitive ? false : record.skippable === true,
@@ -153,6 +250,8 @@ export type InteractiveCardState = {
   selected: string[]
   custom: string
   answers: string[]
+  /** v2.4 — حالة كل خطوة استبيان: الخيارات المختارة + نص «أخرى» */
+  stepStates: Record<string, { selected: string[]; custom: string }>
   done: boolean
 }
 
@@ -180,12 +279,27 @@ const readPersisted = (): Record<string, InteractiveCardState> => {
         Array.isArray(state.selected) &&
         state.selected.every((item): item is string => typeof item === 'string')
       ) {
+        const stepStates: Record<string, { selected: string[]; custom: string }> = {}
+        if (state.stepStates && typeof state.stepStates === 'object') {
+          for (const [stepId, stepState] of Object.entries(state.stepStates)) {
+            if (
+              stepState &&
+              typeof stepState === 'object' &&
+              Array.isArray(stepState.selected) &&
+              stepState.selected.every((item): item is string => typeof item === 'string') &&
+              typeof stepState.custom === 'string'
+            ) {
+              stepStates[stepId] = { selected: stepState.selected, custom: stepState.custom.slice(0, 600) }
+            }
+          }
+        }
         clean[id] = {
           selected: state.selected,
           custom: typeof state.custom === 'string' ? state.custom : '',
           answers: Array.isArray(state.answers)
             ? (state.answers as unknown[]).filter((item): item is string => typeof item === 'string')
             : [],
+          stepStates,
           done: state.done === true,
         }
       }
@@ -232,7 +346,7 @@ const schedulePersist = (cards: Record<string, InteractiveCardState>) => {
 
 const updateCard = (key: string, update: (state: InteractiveCardState) => InteractiveCardState) => {
   useInteractiveState.setState((store) => {
-    const current = store.cards[key] ?? { selected: [], custom: '', answers: [], done: false }
+    const current = store.cards[key] ?? { selected: [], custom: '', answers: [], stepStates: {}, done: false }
     const rest = { ...store.cards }
     delete rest[key]
     const next = { ...rest, [key]: update(current) }
@@ -254,11 +368,19 @@ export const setCardAnswers = (key: string, answers: string[]) =>
     done: false,
   }))
 
+/** v2.4 — تحديث حالة خطوة استبيان واحدة (خيارات مختارة + نص «أخرى») */
+export const setStepState = (key: string, stepId: string, selected: string[], custom: string) =>
+  updateCard(key, (state) => ({
+    ...state,
+    stepStates: { ...state.stepStates, [stepId]: { selected, custom: custom.slice(0, 600) } },
+    done: false,
+  }))
+
 export const markCardDone = (key: string, selected: string[], custom: string, answers: string[] = []) =>
-  updateCard(key, () => ({ selected, custom: custom.slice(0, 600), answers, done: true }))
+  updateCard(key, () => ({ selected, custom: custom.slice(0, 600), answers, stepStates: {}, done: true }))
 
 export const getCardState = (key: string): InteractiveCardState =>
-  useInteractiveState.getState().cards[key] ?? { selected: [], custom: '', answers: [], done: false }
+  useInteractiveState.getState().cards[key] ?? { selected: [], custom: '', answers: [], stepStates: {}, done: false }
 
 export const forgetInteractiveCardsForMessages = (messageIds: string[]) => {
   if (messageIds.length === 0) {
@@ -300,16 +422,23 @@ export const composeInteractiveReply = (
   return lines.join('\n')
 }
 
+/** صياغة جواب الاستبيان متعدد الخطوات: سطر لكل خطوة بالصياغة
+ *  «n) السؤال — الجواب» حتى يقرأه النموذج مرتبطاً بسؤاله مباشرة. */
 export const composeQuestionnaireReply = (
-  questions: string[],
-  answers: string[],
+  stepAnswers: { question: string; chosen: string[]; custom: string }[],
   skipped = false
 ): string => {
   if (skipped) {
     return '▸ ✔'
   }
-  const lines = questions.map(
-    (question, index) => `${index + 1}) ${answers[index]?.trim() || '—'} — ${question.slice(0, 120)}`
-  )
+  const lines = stepAnswers.map((step, index) => {
+    const answer = [
+      step.chosen.map((title) => `“${title}”`).join(' · '),
+      step.custom.trim(),
+    ]
+      .filter(Boolean)
+      .join(' + ')
+    return `${index + 1}) ${step.question.slice(0, 120)} — ${answer || '—'}`
+  })
   return ['▸', ...lines].join('\n')
 }

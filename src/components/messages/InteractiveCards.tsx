@@ -1,6 +1,17 @@
-import { createContext, memo, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import clsx from 'clsx'
-import { ChevronLeft, ChevronRight, Pencil } from '../base/lucideMood.js'
+import { ChevronLeft, Pencil } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   composeInteractiveReply,
@@ -8,11 +19,12 @@ import {
   getCardState,
   isQuestionnaireSpec,
   markCardDone,
-  setCardAnswers,
-  setCardCustomText,
+  questionnaireStepsOf,
   setCardSelection,
+  setStepState,
   useInteractiveState,
   type InteractiveSpec,
+  type QuestionnaireStep,
 } from '../../services/chat/interactive.js'
 import { setDraftText } from '../../services/chat/drafts.js'
 import { sendMessage, useChatStore } from '../../services/chat/store/index.js'
@@ -36,7 +48,9 @@ export const InteractiveProvider = ({
 
 const cardKey = (messageId: string, spec: InteractiveSpec): string => {
   let hash = 0
-  const seed = `${spec.kind}:${spec.question}:${spec.options.map((option) => option.id).join(',')}`
+  const seed = `${spec.kind}:${spec.question}:${(spec.steps ?? spec.questions ?? spec.options.map((option) => option.id))
+    .toString()
+    .slice(0, 200)}`
   for (let index = 0; index < seed.length; index += 1) {
     hash = (hash * 31 + seed.charCodeAt(index)) | 0
   }
@@ -51,6 +65,39 @@ const KIND_BADGE: Partial<
   clarify: { key: 'interactiveKindClarify', tone: 'brand' },
 }
 
+const emptyStepState = { selected: [] as string[], custom: '' }
+
+/** السؤال المعروض كخطوة موحّدة: الاستبيان متعدد الخطوات، أو بطاقة الخيارات
+ *  المفردة كخطوة واحدة — نفس اللغة البصرية للجميع (عقد BoardUI). */
+const stepsOfCard = (spec: InteractiveSpec): QuestionnaireStep[] => {
+  if (isQuestionnaireSpec(spec)) {
+    return questionnaireStepsOf(spec)
+  }
+  return [
+    {
+      id: 'main',
+      question: spec.question,
+      select: spec.multi ? 'multiple' : 'single',
+      options: spec.options,
+      other: spec.allowCustom === true,
+      freeText: false,
+    },
+  ]
+}
+
+/**
+ * v2.4 — Question UI من الجذور (أوامر «رح نزيلها من جذور نضام و تصميم و
+ * نعيده مره اخره بي دقه و ادق… تصميم بي دقه مثل هذه Questionnaire» —
+ * BoardUI + عقد ask_user الموثّق لدى MiniMax):
+ *
+ * • بطاقة واحدة في خيط الشات: سؤال واحد لكل خطوة، والسؤال أعلى البطاقة.
+ * • الأجوبة صفوف محدّدة بفواصل شعرية: مفتاح رقم للسؤال الأحادي، ومربع
+ *   اختيار للسؤال متعدد الأجوبة، مع صف «أخرى» نصي حر اختياري.
+ * • التذييل: حبّة لكل خطوة بجوار «السابق» و«التالي» — والتالي الأخير هو
+ *   الإرسال.
+ * • الأسئلة تنزلق باتجاه التنقل بينما البطاقة تتحرك بارتفاع السؤال
+ *   التالي تلقائياً (stage بارتفاع متحرك + ResizeObserver).
+ */
 export const InteractiveCards = memo(function InteractiveCards({
   spec,
   loading,
@@ -64,8 +111,10 @@ export const InteractiveCards = memo(function InteractiveCards({
   const ownState = useInteractiveState((state) => state.cards[key])
   const busy = useChatStore((state) => (context ? state.streaming[context.sessionId] !== undefined : false))
   const [sentFlash, setSentFlash] = useState(false)
-  const [customOpen, setCustomOpen] = useState(false)
   const [page, setPage] = useState(0)
+  const directionRef = useRef<1 | -1>(1)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!sentFlash) {
       return
@@ -75,21 +124,55 @@ export const InteractiveCards = memo(function InteractiveCards({
   }, [sentFlash])
 
   const state = ownState ?? getCardState(key)
-  const selected = state.selected
   const disabled = loading || busy || state.done || !context
 
-  const questionnaire = isQuestionnaireSpec(spec)
-  const questions = spec.questions ?? []
-  const pageCount = questions.length
+  const steps = useMemo(() => stepsOfCard(spec), [spec])
+  const pageCount = steps.length
   const safePage = Math.min(page, Math.max(0, pageCount - 1))
-  const answers =
-    state.answers.length === questions.length ? state.answers : questions.map(() => '')
-  const hasAnyAnswer = answers.some((answer) => answer.trim().length > 0)
-  const setAnswer = (index: number, value: string) => {
-    const next = [...answers]
-    next[index] = value
-    setCardAnswers(key, next)
-  }
+  const step = steps[safePage]
+
+  const stepStateOf = useCallback(
+    (current: QuestionnaireStep) => state.stepStates[current.id] ?? emptyStepState,
+    [state.stepStates]
+  )
+  const stepAnswered = useCallback((current: QuestionnaireStep) => {
+    const stepState = state.stepStates[current.id] ?? emptyStepState
+    if (current.freeText) {
+      return stepState.custom.trim().length > 0
+    }
+    return stepState.selected.length > 0 || stepState.custom.trim().length > 0
+  }, [state.stepStates])
+
+  const allAnswered = useMemo(() => steps.every(stepAnswered), [steps, stepAnswered])
+  const anyAnswered = useMemo(() => steps.some(stepAnswered), [steps, stepAnswered])
+
+  /* ارتفاع المسرح يتبع محتوى الخطوة الحالية بانتقال منساب — البطاقة
+     «تتحرك لارتفاع السؤال التالي» كما في التصميم المرجعي. */
+  useLayoutEffect(() => {
+    const stage = stageRef.current
+    const inner = stepRef.current
+    if (!stage || !inner) {
+      return
+    }
+    const apply = () => {
+      stage.style.setProperty('--stage-h', `${inner.offsetHeight}px`)
+    }
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [safePage, steps])
+
+  /* اتجاه الانزلاق = اتجاه التنقل، معكوس منطقياً في RTL. */
+  useEffect(() => {
+    const stage = stageRef.current
+    if (!stage) {
+      return
+    }
+    const rtl = (stage.ownerDocument?.defaultView?.getComputedStyle(stage).direction ?? 'ltr') === 'rtl'
+    stage.dataset.dir = directionRef.current === 1 ? 'fwd' : 'back'
+    stage.style.setProperty('--slide-x', directionRef.current === 1 ? (rtl ? '-26px' : '26px') : rtl ? '26px' : '-26px')
+  }, [safePage])
 
   useEffect(() => {
     if (ownState || disabled) {
@@ -104,26 +187,54 @@ export const InteractiveCards = memo(function InteractiveCards({
     }
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggle = (id: string) => {
-    if (disabled) {
-      return
-    }
-    if (spec.multi) {
-      setCardSelection(key, selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id])
-    } else {
-      setCardSelection(key, selected.includes(id) ? [] : [id])
-    }
-  }
+  const goNext = useCallback(() => {
+    directionRef.current = 1
+    setPage((value) => Math.min(pageCount - 1, value + 1))
+  }, [pageCount])
+
+  const goPrev = useCallback(() => {
+    directionRef.current = -1
+    setPage((value) => Math.max(0, value - 1))
+  }, [])
+
+  const toggleStepOption = useCallback(
+    (current: QuestionnaireStep, optionId: string) => {
+      if (disabled) {
+        return
+      }
+      const stepState = state.stepStates[current.id] ?? emptyStepState
+      const next =
+        current.select === 'multiple'
+          ? stepState.selected.includes(optionId)
+            ? stepState.selected.filter((item) => item !== optionId)
+            : [...stepState.selected, optionId]
+          : stepState.selected.includes(optionId)
+            ? []
+            : [optionId]
+      setStepState(key, current.id, next, stepState.custom)
+    },
+    [disabled, key, state.stepStates]
+  )
 
   const send = (skipped: boolean, intoInput = false) => {
     if (!context || disabled) {
       return
     }
-    if (questionnaire) {
-      if (!skipped && !hasAnyAnswer) {
+    if (isQuestionnaireSpec(spec)) {
+      if (!skipped && !anyAnswered) {
         return
       }
-      const reply = composeQuestionnaireReply(questions, answers, skipped)
+      const stepAnswers = steps.map((current) => {
+        const stepState = state.stepStates[current.id] ?? emptyStepState
+        return {
+          question: current.question,
+          chosen: current.options
+            .filter((option) => stepState.selected.includes(option.id))
+            .map((option) => option.title),
+          custom: current.freeText ? stepState.custom : stepState.custom,
+        }
+      })
+      const reply = composeQuestionnaireReply(stepAnswers, skipped)
       if (intoInput) {
         setDraftText(context.sessionId, reply)
         const textarea = document.querySelector<HTMLTextAreaElement>('textarea[data-chat-input]')
@@ -132,15 +243,15 @@ export const InteractiveCards = memo(function InteractiveCards({
       }
       setDraftText(context.sessionId, reply)
       if (sendMessage(context.sessionId)) {
-        markCardDone(key, [], '', answers)
+        markCardDone(key, [], '', [])
         setSentFlash(true)
       }
       return
     }
-    if (!skipped && selected.length === 0 && !state.custom.trim()) {
+    if (!skipped && state.selected.length === 0 && !state.custom.trim()) {
       return
     }
-    const reply = composeInteractiveReply(spec, selected, state.custom, skipped)
+    const reply = composeInteractiveReply(spec, state.selected, state.custom, skipped)
     if (intoInput) {
       setDraftText(context.sessionId, reply)
       const textarea = document.querySelector<HTMLTextAreaElement>('textarea[data-chat-input]')
@@ -149,13 +260,14 @@ export const InteractiveCards = memo(function InteractiveCards({
     }
     setDraftText(context.sessionId, reply)
     if (sendMessage(context.sessionId)) {
-      markCardDone(key, selected, state.custom)
+      markCardDone(key, state.selected, state.custom)
       setSentFlash(true)
     }
   }
 
+  /* لوحة المفاتيح: رقم 1-9 يبدّل خيار الخطوة الحالية، Enter يتقدم أو يرسل. */
   useEffect(() => {
-    if (disabled || spec.options.length === 0) {
+    if (disabled || !step) {
       return
     }
     const onKey = (event: KeyboardEvent) => {
@@ -165,39 +277,63 @@ export const InteractiveCards = memo(function InteractiveCards({
       const target = event.target as HTMLElement | null
       if (
         target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.isContentEditable)
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       ) {
+        if (event.key === 'Enter' && target.tagName === 'INPUT') {
+          event.preventDefault()
+          if (safePage < pageCount - 1) {
+            goNext()
+          } else if (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered)) {
+            send(false)
+          }
+        }
         return
       }
       if (event.key === 'Enter') {
-        if (selected.length > 0 || state.custom.trim()) {
+        if (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered)) {
           event.preventDefault()
           send(false)
         }
         return
       }
-      const index = Number(event.key) - 1
-      if (!Number.isInteger(index) || index < 0 || index >= spec.options.length) {
+      if (step.freeText) {
         return
       }
-      toggle(spec.options[index].id)
+      const index = Number(event.key) - 1
+      if (!Number.isInteger(index) || index < 0 || index >= step.options.length) {
+        return
+      }
+      toggleStepOption(step, step.options[index].id)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [disabled, spec.multi, spec.options, key, selected, state.custom])
+  }, [disabled, step, safePage, pageCount, allAnswered, anyAnswered, isQuestionnaireSpec(spec)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const badge = KIND_BADGE[spec.kind]
-  const chosenTitles = useMemo(
-    () => spec.options.filter((option) => selected.includes(option.id)).map((option) => option.title),
-    [spec.options, selected]
-  )
 
   if (state.done) {
-    const summary = questionnaire
-      ? answers.map((answer) => answer.trim()).filter(Boolean).join(' · ') || t('interactiveSkipped')
-      : chosenTitles.join(' · ')
+    const summary = isQuestionnaireSpec(spec)
+      ? steps
+          .map((current) => {
+            const stepState = state.stepStates[current.id]
+            if (!stepState) {
+              return ''
+            }
+            const parts = [
+              current.options
+                .filter((option) => stepState.selected.includes(option.id))
+                .map((option) => option.title)
+                .join(' · '),
+              stepState.custom.trim(),
+            ]
+            return parts.filter(Boolean).join(' + ')
+          })
+          .filter(Boolean)
+          .join(' · ') || t('interactiveSkipped')
+      : spec.options
+          .filter((option) => state.selected.includes(option.id))
+          .map((option) => option.title)
+          .join(' · ')
     return (
       <div className={clsx(styles.card, styles.dismissed)} data-testid="interactive-answered">
         <span className={styles.answeredIcon} aria-hidden>
@@ -210,87 +346,14 @@ export const InteractiveCards = memo(function InteractiveCards({
     )
   }
 
-  if (questionnaire) {
-    const question = questions[safePage] ?? ''
-    return (
-      <div className={styles.card} data-testid={`interactive-${spec.kind}`}>
-        <div className={styles.header}>
-          <div className={styles.question}>{spec.question}</div>
-          <div className={styles.metaRow}>
-            {badge ? <span className={clsx(styles.kindBadge, styles[badge.tone])}>{t(badge.key)}</span> : null}
-            {pageCount > 1 ? (
-              <span className={styles.pager}>
-                <button
-                  type="button"
-                  className={clsx(styles.pagerBtn, styles.pagerPrev)}
-                  aria-label={t('interactivePrevQuestion')}
-                  disabled={disabled || safePage === 0}
-                  onClick={() => setPage((value) => Math.max(0, value - 1))}
-                >
-                  <ChevronLeft size={15} strokeWidth={1.8} />
-                </button>
-                <span className={styles.pagerCount}>{safePage + 1} / {pageCount}</span>
-                <button
-                  type="button"
-                  className={clsx(styles.pagerBtn, styles.pagerNext)}
-                  aria-label={t('interactiveNextQuestion')}
-                  disabled={disabled || safePage >= pageCount - 1}
-                  onClick={() => setPage((value) => Math.min(pageCount - 1, value + 1))}
-                >
-                  <ChevronRight size={15} strokeWidth={1.8} />
-                </button>
-              </span>
-            ) : null}
-          </div>
-        </div>
-        {spec.description ? <div className={styles.description}>{spec.description}</div> : null}
-        <div className={styles.qStage} key={safePage} role="group" aria-label={spec.question}>
-          <div className={styles.qRow}>
-            <span className={styles.qIndex} aria-hidden>{safePage + 1}</span>
-            <span className={styles.qBody}>
-              <span className={styles.qTitle}>{question}</span>
-              <input
-                className={styles.qInput}
-                type="text"
-                value={answers[safePage] ?? ''}
-                disabled={disabled}
-                placeholder={t('interactiveAnswerPlaceholder')}
-                aria-label={question}
-                autoFocus
-                onChange={(event) => setAnswer(safePage, event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    if (safePage < pageCount - 1) {
-                      setPage(safePage + 1)
-                    } else {
-                      send(false)
-                    }
-                  }
-                }}
-              />
-            </span>
-          </div>
-        </div>
-        <div className={styles.footer}>
-          {spec.skippable ? (
-            <button type="button" className={styles.secondaryAction} disabled={disabled} onClick={() => send(true)}>
-              {t('interactiveSkip')}
-            </button>
-          ) : null}
-          <span className={styles.actionsSpacer} />
-          <Button
-            variant="primary"
-            size="s"
-            disabled={disabled || !hasAnyAnswer}
-            onClick={() => send(false)}
-          >
-            {sentFlash ? t('interactiveSent') : spec.actionLabel || t('interactiveSend')}
-          </Button>
-        </div>
-      </div>
-    )
+  if (!step) {
+    return null
   }
+
+  const stepState = stepStateOf(step)
+  const isLast = safePage >= pageCount - 1
+  const nextDisabled = isLast ? !anyAnswered : false
+  const isSensitive = spec.kind === 'permission' || spec.kind === 'plan'
 
   return (
     <div className={styles.card} data-testid={`interactive-${spec.kind}`}>
@@ -298,117 +361,173 @@ export const InteractiveCards = memo(function InteractiveCards({
         <div className={styles.question}>{spec.question}</div>
         <div className={styles.metaRow}>
           {badge ? <span className={clsx(styles.kindBadge, styles[badge.tone])}>{t(badge.key)}</span> : null}
-          {spec.multi ? <span className={styles.multiHint}>{t('interactiveMultiHint')}</span> : null}
+          {!isQuestionnaireSpec(spec) && spec.multi ? (
+            <span className={styles.multiHint}>{t('interactiveMultiHint')}</span>
+          ) : null}
         </div>
       </div>
       {spec.description ? <div className={styles.description}>{spec.description}</div> : null}
-      <div
-        className={styles.options}
-        role={spec.multi ? 'group' : 'radiogroup'}
-        aria-label={spec.question}
-      >
-        {spec.options.map((option, index) => {
-          const isSelected = selected.includes(option.id)
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role={spec.multi ? 'checkbox' : 'radio'}
-              aria-checked={isSelected}
-              disabled={disabled}
-              className={clsx(styles.option, isSelected && styles.optionSelected)}
-              style={{ animationDelay: `${Math.min(index, 6) * 50}ms` }}
-              onClick={() => toggle(option.id)}
-            >
-              {}
-              <span className={clsx(styles.optionIndex, isSelected && styles.optionIndexOn)} aria-hidden>
-                {isSelected && spec.multi ? '✓' : index + 1}
-              </span>
-              {option.icon ? (
-                <span className={styles.optionIcon} aria-hidden>
-                  {option.icon}
+
+      <div className={styles.stage} ref={stageRef}>
+        <div className={styles.stepInner} key={safePage} ref={stepRef} role="group" aria-label={step.question}>
+          <div className={styles.stepQuestion}>
+            <span className={clsx(styles.stepIndex, stepAnswered(step) && styles.stepIndexDone)} aria-hidden>
+              {safePage + 1}
+            </span>
+            <span className={styles.stepTitle}>{step.question}</span>
+          </div>
+          <div
+            className={clsx(styles.rows, step.freeText && styles.rowsFreeText)}
+            role={step.select === 'multiple' ? 'group' : 'radiogroup'}
+            aria-label={step.question}
+          >
+            {step.freeText ? (
+              <div className={clsx(styles.row, styles.freeTextRow)}>
+                <span className={styles.rowKey} aria-hidden>
+                  <Pencil size={13} strokeWidth={1.8} />
                 </span>
-              ) : null}
-              <span className={styles.optionBody}>
-                <span className={styles.optionTitle}>
-                  {option.title}
-                  {option.recommended ? (
-                    <span className={styles.recommended}>{t('interactiveRecommended')}</span>
-                  ) : null}
-                </span>
-                {option.description ? <span className={styles.optionDescription}>{option.description}</span> : null}
-              </span>
-            </button>
-          )
-        })}
-        {}
-        {spec.allowCustom ? (
-          customOpen || state.custom.trim() ? (
-            <div className={clsx(styles.option, styles.customRow)}>
-              <span className={styles.customCheck} aria-hidden>
-                <Pencil size={13} strokeWidth={1.8} />
-              </span>
-              <input
-                className={styles.customInput}
-                type="text"
-                autoFocus
-                value={state.custom}
-                disabled={disabled}
-                placeholder={t('interactiveCustomPlaceholder')}
-                aria-label={t('interactiveCustomPlaceholder')}
-                onChange={(event) => setCardCustomText(key, event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    send(false)
-                  }
-                }}
-              />
-              <button
-                type="button"
-                className={styles.customClose}
-                aria-label={t('cancel')}
-                title={t('cancel')}
-                disabled={disabled}
-                onClick={() => {
-                  setCardCustomText(key, '')
-                  setCustomOpen(false)
-                }}
-              >
-                ×
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className={clsx(styles.option, styles.customToggle)}
-              disabled={disabled}
-              onClick={() => setCustomOpen(true)}
-            >
-              <span className={styles.customCheck} aria-hidden>
-                <Pencil size={13} strokeWidth={1.8} />
-              </span>
-              <span className={styles.customToggleText}>{t('interactiveSomethingElse')}</span>
-            </button>
-          )
-        ) : null}
+                <input
+                  className={styles.freeTextInput}
+                  type="text"
+                  value={stepState.custom}
+                  disabled={disabled}
+                  placeholder={t('interactiveAnswerPlaceholder')}
+                  aria-label={step.question}
+                  onChange={(event) => setStepState(key, step.id, stepState.selected, event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault()
+                      if (safePage < pageCount - 1) {
+                        goNext()
+                      } else if (anyAnswered) {
+                        send(false)
+                      }
+                    }
+                  }}
+                />
+              </div>
+            ) : (
+              <>
+                {step.options.map((option, index) => {
+                  const isSelected = stepState.selected.includes(option.id)
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role={step.select === 'multiple' ? 'checkbox' : 'radio'}
+                      aria-checked={isSelected}
+                      disabled={disabled}
+                      className={clsx(styles.row, isSelected && styles.rowSelected)}
+                      style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
+                      onClick={() => toggleStepOption(step, option.id)}
+                    >
+                      <span className={clsx(styles.rowKey, isSelected && styles.rowKeyOn)} aria-hidden>
+                        {isSelected && step.select === 'multiple' ? '✓' : index + 1}
+                      </span>
+                      <span className={styles.rowBody}>
+                        <span className={styles.rowTitle}>
+                          {option.title}
+                          {option.recommended ? (
+                            <span className={styles.recommended}>{t('interactiveRecommended')}</span>
+                          ) : null}
+                        </span>
+                        {option.description ? <span className={styles.rowDescription}>{option.description}</span> : null}
+                      </span>
+                    </button>
+                  )
+                })}
+                {step.other ? (
+                  stepState.custom.trim() ? (
+                    <div className={clsx(styles.row, styles.otherRowActive)}>
+                      <span className={styles.rowKey} aria-hidden>
+                        <Pencil size={13} strokeWidth={1.8} />
+                      </span>
+                      <input
+                        className={styles.freeTextInput}
+                        type="text"
+                        autoFocus
+                        value={stepState.custom}
+                        disabled={disabled}
+                        placeholder={t('interactiveCustomPlaceholder')}
+                        aria-label={t('interactiveCustomPlaceholder')}
+                        onChange={(event) => setStepState(key, step.id, stepState.selected, event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.preventDefault()
+                            if (safePage < pageCount - 1) {
+                              goNext()
+                            } else if (anyAnswered) {
+                              send(false)
+                            }
+                          }
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className={clsx(styles.row, styles.otherToggle)}
+                      disabled={disabled}
+                      onClick={() => setStepState(key, step.id, stepState.selected, ' ')}
+                    >
+                      <span className={styles.rowKey} aria-hidden>
+                        <Pencil size={13} strokeWidth={1.8} />
+                      </span>
+                      <span className={styles.rowTitle}>{t('interactiveSomethingElse')}</span>
+                    </button>
+                  )
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
       </div>
-      {}
+
       <div className={styles.footer}>
         {spec.skippable ? (
           <button type="button" className={styles.secondaryAction} disabled={disabled} onClick={() => send(true)}>
             {t('interactiveSkip')}
           </button>
         ) : null}
-        <span className={styles.actionsSpacer} />
-        <Button
-          variant={spec.kind === 'permission' ? 'danger' : 'primary'}
-          size="s"
-          disabled={disabled || (selected.length === 0 && !state.custom.trim())}
-          onClick={() => send(false)}
-        >
-          {sentFlash ? t('interactiveSent') : spec.actionLabel || t('interactiveSend')}
-        </Button>
+        <span className={styles.pills} role="tablist" aria-label={t('interactivePrevQuestion')}>
+          {steps.map((current, index) => (
+            <span
+              key={current.id}
+              className={clsx(
+                styles.pill,
+                index === safePage && styles.pillCurrent,
+                stepAnswered(current) && styles.pillAnswered
+              )}
+              aria-current={index === safePage ? 'step' : undefined}
+            />
+          ))}
+        </span>
+        <span className={styles.navRow}>
+          <button
+            type="button"
+            className={styles.navPrev}
+            aria-label={t('interactivePrevQuestion')}
+            disabled={disabled || safePage === 0}
+            onClick={goPrev}
+          >
+            <ChevronLeft size={15} strokeWidth={1.8} />
+            {pageCount > 1 ? t('interactivePrevQuestion') : null}
+          </button>
+          {isLast ? (
+            <Button
+              variant={isSensitive ? 'danger' : 'primary'}
+              size="s"
+              disabled={disabled || nextDisabled}
+              onClick={() => send(false)}
+            >
+              {sentFlash ? t('interactiveSent') : spec.actionLabel || t('interactiveSend')}
+            </Button>
+          ) : (
+            <Button variant="primary" size="s" disabled={disabled || nextDisabled} onClick={goNext}>
+              {t('interactiveNextQuestion')}
+            </Button>
+          )}
+        </span>
       </div>
     </div>
   )

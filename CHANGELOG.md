@@ -1,5 +1,80 @@
 # Changelog
 
+## 2.4.0 — Icon system from the roots on official Heroicons, Question UI rebuilt (BoardUI + MiniMax ask_user), recovery-from-first-message root fix, voice & speech in the Cloud 2026 language
+
+_2026-12-12 (v2.4.0 — per user order: «نضام ايقونات رح نعيده من جذور بي دقه بي هذه Heroicons» + «Question ui… نزيلها من جذور و نعيدها… نفس نضامها من minimax docs ai» + «مشكله recovery… error دائما تضهر لما ارسل اول سؤال… كان تحقق احس مزال في نضام اجينت»)_
+
+**The six orders of this update:**
+
+1. **The icon system is the official Heroicons set — byte-exact, from the roots.**
+   `src/components/base/heroIcons.tsx` is a registry of 103 icons whose path data
+   is copied literally from the published `heroicons@2.2.0` npm package (Tailwind
+   Labs, MIT — the same set shown on shadcn.io/icons/heroicons): the 24/outline
+   stroke-1.5 set plus 24/solid for filled accents. No traced, redrawn or
+   approximated artwork remains anywhere. `scripts/audit-hero-icons.mjs` verifies
+   in CI that every registry entry matches the vendored official package
+   pixel-for-pixel (`scripts/heroicons-official.json`), that every legacy
+   duotone/lucide alias resolves, and that unknown names fall back to a visible
+   icon. `duotoneIcons.tsx` (the hand-drawn set) is deleted; `lucideMood.tsx`,
+   `iconMood.tsx`, `icons.tsx`, ProviderCenter and CustomInstructions all render
+   official Heroicons with the same call contracts.
+
+2. **Question UI rebuilt from the roots — BoardUI Questionnaire + the documented
+   MiniMax ask_user contract.**
+   The card in the chat thread now follows the reference design exactly: one
+   question per step with the prompt across the top, answers as full-width
+   bordered rows led by a number key (single select) or a checkbox (multiple),
+   an optional free-text Other row, and a footer with a pill per step next to
+   Previous / Next (the last Next sends). Questions slide in the direction of
+   travel (RTL-aware) while the card animates to the next step's height
+   (ResizeObserver-driven stage). The model-facing prompt now documents the
+   steps contract (`steps: [{id, question, select, options, other}]` — the
+   documented shape of an agent asking before committing to a plan), legacy
+   `questions` cards render as free-text steps, and per-step selections persist.
+   Old saved cards keep working.
+
+3. **«Recovering from an error» on the first message — fixed from the roots.**
+   Two independent root causes were removed:
+   - **The silent agent injection is gone.** `adaptiveChatTools` (default ON)
+     ran regex heuristics (`classifyArtifactIntent` / `classifyChatIntent`)
+     over every plain chat message and silently injected tool declarations;
+     providers that reject tool params answered 400 → a visible
+     error_recovery cycle on first messages and on oddly-phrased questions.
+     Chat is now pure chat: tools activate only on an explicit request
+     (@tools, the tools button, @image, @deepresearch, @3d). The
+     `adaptiveChatTools` setting and the intent wiring are deleted from the
+     roots; the classifiers themselves remain for other callers.
+   - **`reasoning_effort: 'none'` is never sent speculatively.** With Thinking
+     off (the default), every first message carried 'none' — a value outside
+     every official effort set that many providers reject with 400/422
+     («unknown variant `none`»). It is now stripped *before* the first send
+     unless there is positive learned evidence it works for that exact
+     provider+model, and the positive-learning gate ignores precaution-stripped
+     rounds. First-message recovery cycles are gone.
+
+4. **The voice panel speaks the Cloud 2026 design language.**
+   The rotating gradient blobs and loud glow are removed. The recorder is now a
+   quiet elevated card in the Cloud-page language: a 32px identity disc with the
+   official solid Heroicons microphone, a precise status row with a 3px level
+   meter, tabular timer, and thin brand waveform bars — all still breathing with
+   the real analyser RMS (`--voice-level`), motion-off safe. The composer mic
+   button is a quiet brand identity disc instead of the sonar halo system.
+
+5. **Speech settings are one unified system with a live voice preview.**
+   «Read replies aloud automatically», «Read-aloud voice» and the voice-input
+   language now live in one Speech card (Cloud-page identity disc + hairline
+   rows), and the Read-aloud voice row has a real **Preview** button that plays
+   a sample through the actual TTS pipeline (browser-voice fallback included).
+
+6. **Crash/quality audit (all pages, live in a real browser).**
+   Welcome, all seven settings tabs, Skills and Help load with zero console
+   errors; all rendered icon paths verified against the official set; the
+   dotted background stays unconditional; Appearance still has no Background /
+   Accent options; Memory has no red borders. The welcome card row no longer
+   truncates «Research a topic» (cards now take their natural width). 235 unit
+   and contract tests pass, typecheck, lint, the new icon audit and the
+   production build are green.
+
 ## 2.3.0 — Real Streamline Freehand Duotone icons always on, voice system rebuilt, Appearance/Memory root cleanup
 
 _2026-12-12 (v2.3.0 — per user order: «جيبها بي دقه و بي اعلي جوده ممكنه» / «من الجذور»)_

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import clsx from 'clsx'
 import { ArrowUpIcon, X } from '../base/lucideMood.js'
+import { HeroIcon } from '../base/heroIcons.js'
 import { useTranslate } from '../../i18n/index.js'
 import type { VoiceInputStatus } from './useVoiceInput.js'
 import styles from './VoiceRecorder.module.css'
@@ -19,17 +20,16 @@ const formatTime = (seconds: number): string => {
 }
 
 /**
- * v2.3 (أمر «غير انميشين لما فعل تبع صوت غيره تصميمي من جذور… Gradient و
- * Soft glow… انميشين تداخل و تغير في خلفيه تلقائي») — إعادة بناء كاملة:
+ * v2.4 (أمر «تصميم تبع صوت زيله و استعمل نفس تصميم تبع كلاود 2026 ججيبه
+ * بي دقه عاديو زيل نضام قديم») — إعادة بناء لوحة الصوت بلغة تصميم صفحة
+ * Cloud (2026) نفسها: بطاقة مرتفعة هادئة بلا هالات ولا تدرجات صاخبة،
+ * قرص هوية بأيقونة رسمية بغسلة العلامة، سطر تفاصيل دقيق، حبّة حالة،
+ * ومقياس مستوى رفيع — كل شيء يتنفس مع مستوى الصوت الفعلي (--voice-level)
+ * بدقة: قرص الهوية يشتد، مقياس المستوى يمتلئ، وأعمدة الموجة ترتفع.
  *
- * • حلقة rAF واحدة تقرأ AnalyserNode الحقيقي (إملاء حي أو تسجيل) وتكتب
- *   مستوى الصوت اللحظي في متغير CSS --voice-level على جذر اللوحة — لا
- *   حالة React ولا إعادة رسم: الخلفية تتغير مع الكلام نفسه.
- * • خلفية Gradient حية: ثلاث هالات ملوّنة تتداخل وتدور باتجاهين متعاكسين،
- *   حجمها وشفافيتها يتبعان --voice-level (تكتم عند الصمت وتشتعل عند
- *   الكلام) + Soft glow يتنفس حول اللوحة بنفس المستوى.
- * • موجات ملوّنة بتدرج أفقي تُدار بالمستوى الحقيقي، ونص الإملاء الحي
- *   يظهر كلمة بكلمة تحت الموجات.
+ * حلقة rAF واحدة تقرأ AnalyserNode الحقيقي (إملاء حي أو تسجيل) وتكتب
+ * المستوى اللحظي في متغير CSS على جذر اللوحة — بلا حالة React ولا إعادة
+ * رسم: الخلفية تتغير مع الكلام نفسه.
  */
 export const VoiceRecorder = ({
   status,
@@ -79,8 +79,8 @@ export const VoiceRecorder = ({
         }
         level = Math.sqrt(sum / data.length) // RMS 0..1
       }
-      /* المستوى المطلق منخفض بطبيعته (0.02–0.2) — يُضخّم ويلين مع حركة
-         نموّية حتى تتنفس الخلفية مع الكلام لا مع الضجيج */
+      /* المستوى المطلق منخفض بطبيعته (0.02–0.2) — يُضخّم ويلين بحركة
+         نموّية حتى يتنفس التصميم مع الكلام لا مع الضجيج */
       const shaped = Math.min(1, Math.pow(level * 4.2, 0.72))
       if (root) {
         root.style.setProperty('--voice-level', shaped.toFixed(3))
@@ -115,25 +115,34 @@ export const VoiceRecorder = ({
       role="status"
       aria-label={recording ? t('voiceInputStop') : t('voiceRecorderTranscribing')}
     >
-      <span className={styles.blobA} aria-hidden />
-      <span className={styles.blobB} aria-hidden />
-      <span className={styles.blobC} aria-hidden />
-      <div className={styles.topRow}>
+      {/* رأس بلغة صفحة Cloud: قرص هوية + سطر حالة + مؤقّت + حبّة الوضع */}
+      <div className={styles.headerRow}>
+        <span className={styles.identity} aria-hidden>
+          <HeroIcon name="mic-fill" size={17} />
+        </span>
+        <div className={styles.statusText}>
+          <span className={styles.statusTitle}>
+            {recording ? t('voiceRecorderListening') : t('voiceRecorderTranscribing')}
+          </span>
+          <span className={styles.levelTrack} aria-hidden>
+            <span className={styles.levelFill} />
+          </span>
+        </div>
         {recording ? (
           <span className={styles.timer}>
             <span className={styles.timerDot} aria-hidden />
             {formatTime(seconds)}
           </span>
         ) : (
-          <span className={styles.timer}>
+          <span className={clsx(styles.timer, styles.timerBusy)}>
             <span className={clsx(styles.timerDot, styles.timerDotSpinWrap)} aria-hidden>
               <span className={styles.spin} />
             </span>
             {t('voiceRecorderTranscribing')}
           </span>
         )}
-        {}
       </div>
+
       <div className={styles.mainRow}>
         <button
           type="button"
@@ -166,7 +175,7 @@ export const VoiceRecorder = ({
           )}
         </button>
       </div>
-      {}
+
       <div className={styles.hintsRow} aria-hidden>
         <span className={styles.hint}>
           <X size={11} strokeWidth={2.4} />
@@ -177,7 +186,7 @@ export const VoiceRecorder = ({
           {t('voiceRecorderSendHint')}
         </span>
       </div>
-      {}
+
       {liveText ? (
         <div className={styles.liveText} aria-live="polite">
           {liveText}
