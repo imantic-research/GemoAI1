@@ -267,6 +267,13 @@
   background-color: var(--dsw-alias-markdown-inline-code);
   border-radius: 6px;
   padding: 0 5px;
+  /* T1-#2 (RTL) — الكود المضمن داخل نص عربي كان يُعاد ترتيبه بقواعد bidi
+     الخوارزمية فتتشتت رموزه (a.z ≠ z.a) وتقفز علامات الترقيم حوله.
+     العزل مع اتجاه ثابت يجعل المقتطف البرمجي وحدة LTR مصمّتة داخل السطر
+     العربي: ترتيبها الداخلي محفوظ حرفياً، وموضعها في السطر يبقى حيث وضعه
+     المؤلف. */
+  unicode-bidi: isolate;
+  direction: ltr;
 }
 .ds-markdown {
   h1,

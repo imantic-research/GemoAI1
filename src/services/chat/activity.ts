@@ -477,6 +477,21 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
       if (!mapped) {
         return null
       }
+      // R2 — تسمية استشفاء صادقة: تفصيل المرحلة يحمل السبب الحقيقي، فنعيّن
+      // التسمية منه بدل التعميم بـ«Recovering from an error» الذي يُوحي بعطب
+      // في النموذج وهو سليم (حدّ معدل / انقطاء شبكة).
+      const recoveryLabel = (() => {
+        if (event.operation !== 'recovery' || !event.resource) {
+          return { key: mapped.key, description: event.resource as string | undefined }
+        }
+        if (/^rate limit/i.test(event.resource)) {
+          return { key: 'actRateLimitWait' as TranslationKey, description: event.resource }
+        }
+        if (/^connection lost|^reconnect/i.test(event.resource)) {
+          return { key: 'actReconnectWait' as TranslationKey, description: event.resource }
+        }
+        return { key: mapped.key, description: event.resource }
+      })()
       const approvalLabel =
         event.operation === 'approval' && event.status !== 'active' && event.status !== 'pending'
           ? {
@@ -493,8 +508,8 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
                 description: undefined,
               }
             : {
-                label: { kind: 'key' as const, key: mapped.key },
-                description: event.resource,
+                label: { kind: 'key' as const, key: recoveryLabel.key },
+                description: recoveryLabel.description,
               }
       return {
         id: event.eventId,

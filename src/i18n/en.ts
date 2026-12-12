@@ -190,6 +190,24 @@ export const en = {
   actApprovalTool: 'Waiting for your approval · {tool}',
   actActionBlocked: 'Action blocked',
   actRecovering: 'Recovering from an error',
+  /* v2.2.0-update (R2) — تسميات استشفاء صادقة: المحرك يعرف سبب الانتظار
+     (حدّ معدل المزوّد / انقطاع الشبكة) فالتسمية العامة «Recovering from an
+     error» كانت تُوحي بعطبٍ في النموذج رغم أنه سليم — وهذا ما أبلغ عنه
+     المستخدم: «recovery من أول رسالة رغم أن النموذج شغال». */
+  actRateLimitWait: 'Provider is busy — waiting to retry',
+  actReconnectWait: 'Connection lost — reconnecting',
+  /* T2-#16 — أنماط الرد الشخصية */
+  replyStyleSectionTitle: 'Reply style',
+  replyStyleBalanced: 'Balanced',
+  replyStyleConcise: 'Concise',
+  replyStyleDetailed: 'Detailed',
+  replyStyleCode: 'Code-first',
+  replyStyleHint: 'Applies to every reply in every mode. Balanced keeps the default behavior.',
+  /* T2-#29 — توصية نموذج حسب نوع المهمة (من القدرات المعلنة) */
+  recommendModelVision: '“{model}” supports image input — your current model cannot see attachments.',
+  recommendModelLongContext: '“{model}” has a larger context window for this long conversation.',
+  recommendModelSwitch: 'Switch',
+  recommendModelDismiss: 'Dismiss model suggestion',
   actVerifying: 'Running verification',
   actNarration: 'Working notes',
   actGroupCreated: 'Created {count} files',

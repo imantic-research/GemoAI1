@@ -95,7 +95,9 @@
 
 .bottom {
   position: relative;
-  left: -6px;
+  /* T1-#1 (RTL) — إزاحة فيزيائية `left` كانت تُزيح عناصر الأدوات في الاتجاه
+     الخاطئ تحت RTL؛ المكافئ المنطقي يتبع اتجاه الواجهة */
+  inset-inline-start: -6px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -118,7 +120,8 @@
 }
 
 .continueButton {
-  margin-left: auto;
+  /* T1-#1 (RTL) — يُدفع الزر إلى نهاية الصف المنطقية لا إلى اليسار الفيزيائي */
+  margin-inline-start: auto;
 }
 
 .summary {
@@ -126,7 +129,11 @@
   align-items: center;
   width: fit-content;
   margin-top: 16px;
-  padding: 4px 10px 4px 4px;
+  /* T1-#1 (RTL) — حشوة الشريحة كانت فيزيائية (يمين 10 / يسار 4) فتنعكس
+     خاطئةً في الواجهة العربية؛ المنطقية تحافظ على «أيقونة في البداية
+     ومساحة أوسع في النهاية» في الاتجاهين */
+  padding-block: 4px;
+  padding-inline: 4px 10px;
   border-radius: 100px;
   border: 1px solid var(--dsw-alias-border-l2);
   background-color: var(--dsw-alias-bg-base);
@@ -137,11 +144,11 @@
   transition: background-color 0.3s;
 
   > span:first-child {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   > span:last-child {
-    margin-left: 6px;
+    margin-inline-start: 6px;
   }
 
   &:hover,

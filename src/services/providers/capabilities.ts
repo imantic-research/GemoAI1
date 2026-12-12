@@ -136,6 +136,53 @@ export const markEffortUnsupported = (providerId: string, modelId: string) => {
   })
 }
 
+/**
+ * v2.2.0-update (R1) — إصلاح جذري لمشكلة «Recovering from an error» من أول رسالة:
+ * بعض المزودات تقبل معاملة reasoning_effort لكنها ترفض قيمة بعينها
+ * («unknown variant `none`, expected one of low/medium/high» — 400/422)،
+ * وبعضها يرفض المعاملة كلها («Unsupported chat parameter»). الدلالتان مختلفتان
+ * والوسم الخشن السابق كان يسمّ النموذج كله «بلا جهد تفكير» فيكسر مفتاح
+ * Thinking لموديلات تدعم low/medium/high فعلًا.
+ *
+ * هنا نتعلّم على مستوى القيمة (value-level) بذاكرة 30 يومًا عبر capabilityCache:
+ * - markEffortValueSupported/Unsupported لقيمة محددة مثل 'none'.
+ * - markEffortParamSupported يوثّق أن المعاملة نفسها مقبولة، ويصلح تسميم
+ *   الوسم الخشن القديم (unmarkEffortUnsupported) الذي خلّفته النسخ السابقة.
+ */
+const EFFORT_VALUE_TTL_MS = 30 * 24 * 60 * 60 * 1000
+
+const effortValueKey = (providerId: string, modelId: string, value: string) =>
+  buildCapabilityKey({ providerId, modelId, endpoint: 'provider-default', capability: `reasoning_effort:${value}` })
+
+export const markEffortValueUnsupported = (providerId: string, modelId: string, value: string) => {
+  setCapability(effortValueKey(providerId, modelId, value), 'unsupported', { ttlMs: EFFORT_VALUE_TTL_MS })
+}
+
+export const markEffortValueSupported = (providerId: string, modelId: string, value: string) => {
+  setCapability(effortValueKey(providerId, modelId, value), 'supported', { ttlMs: EFFORT_VALUE_TTL_MS })
+}
+
+/** null = مجهول (لم نجرّب بعد) — true/false = معلومة متعلَّمة */
+export const isEffortValueSupported = (providerId: string, modelId: string, value: string): boolean | null => {
+  const cached = getCapability(effortValueKey(providerId, modelId, value))
+  return cached === 'supported' ? true : cached === 'unsupported' ? false : null
+}
+
+export const markEffortParamSupported = (providerId: string, modelId: string) => {
+  const key = capabilityId(providerId, modelId)
+  const cacheKey = buildCapabilityKey({ providerId, modelId, endpoint: 'provider-default', capability: 'reasoning_effort' })
+  setCapability(cacheKey, 'supported', { ttlMs: EFFORT_VALUE_TTL_MS })
+  // إصلاح التسميم القديم: المعاملة مقبولة فعلًا → أزل الوسم الخشن من الخريطة الدائمة
+  if (useModelCapabilities.getState().effortUnsupported[key]) {
+    useModelCapabilities.setState((state) => {
+      const map = { ...state.effortUnsupported }
+      delete map[key]
+      writeUnsupported(map)
+      return { effortUnsupported: map }
+    })
+  }
+}
+
 export const isEffortUnsupported = (providerId: string, modelId: string): boolean => {
   const key = buildCapabilityKey({ providerId, modelId, endpoint: 'provider-default', capability: 'reasoning_effort' })
   const cached = getCapability(key)
