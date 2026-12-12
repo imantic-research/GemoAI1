@@ -12,11 +12,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const exists = (rel) => existsSync(resolve(root, rel))
 
-test('v0.8.0: الخلفية المنقطة تعمل فقط في Beta mood UI ومتكاملة مع الثيمات', () => {
+test('v0.8.0: الخلفية المنقطة دائمة بعد v2.3 (لا مفتاح تفعيل) ومتكاملة مع الثيمات', () => {
   assert.ok(exists('src/components/session/DottedBackground.tsx'), 'DottedBackground component required')
   const tsx = read('src/components/session/DottedBackground.tsx')
-  assert.ok(tsx.includes("mood !== 'beta'") && tsx.includes('return null'), 'beta-only: stable mood renders nothing')
-  assert.ok(tsx.includes('useIconMood'), 'reads the icon mood store')
+  assert.ok(!tsx.includes('useIconMood'), 'v2.3: no icon mood gate — the layer is unconditional')
   assert.ok(tsx.includes('aria-hidden'), 'decorative layer is hidden from assistive tech')
 
   const css = read('src/components/session/DottedBackground.module.css')

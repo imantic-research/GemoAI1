@@ -89,7 +89,6 @@ export const App = () => {
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
   const activeId = useChatStore((state) => state.activeId)
-  const backgroundStyle = useSettings((state) => state.backgroundStyle)
   const page = usePageNav((state) => state.page)
   const detailSkillId = usePageNav((state) => state.detailSkillId)
   const routeSessionId = usePageNav((state) => state.routeSessionId)
@@ -182,30 +181,6 @@ export const App = () => {
         {}
         <main className={clsx(styles.main, siderCollapsed && styles.mainCard)}>
           {}
-          <div className={styles.bgCanvas} aria-hidden>
-            <span
-              className={clsx(styles.bgLayer, styles.bgLayerGradient, backgroundStyle === 'gradient' && styles.bgLayerOn)}
-            />
-            <span
-              className={clsx(styles.bgLayer, styles.bgLayerGlow, backgroundStyle === 'glow' && styles.bgLayerOn)}
-            />
-            <span
-              className={clsx(
-                styles.bgLayer,
-                styles.bgLayerWave,
-                styles.bgLayerWaveA,
-                backgroundStyle !== 'solid' && styles.bgLayerOn
-              )}
-            />
-            <span
-              className={clsx(
-                styles.bgLayer,
-                styles.bgLayerWave,
-                styles.bgLayerWaveB,
-                backgroundStyle !== 'solid' && styles.bgLayerOn
-              )}
-            />
-          </div>
           {saveError ? (
             <div className={styles.saveError} role="alert">
               <span>{t('sessionSaveFailed')}</span>

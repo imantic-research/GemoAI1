@@ -24,26 +24,82 @@
   color: var(--dsw-alias-brand-text);
 }
 
-/* الجولة 9 — قرص هوية المزود: أول حرف الاسم بلون ثابت مشتق من الاسم */
-.avatar {
+/* v2.3 — قرص هوية المزود بأيقونة Freehand Duotone حقيقية (32px) بلون
+   ثابت مشتق من الاسم — نفس المزود = نفس اللون والأيقونة دائماً */
+.identity {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 14%, transparent);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 26%, transparent);
+  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 13%, transparent);
   color: var(--avatar-c, var(--dsw-alias-brand-text));
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 1;
   user-select: none;
+  transition:
+    border-color 0.15s var(--ds-ease-in-out, ease-in-out),
+    background-color 0.15s var(--ds-ease-in-out, ease-in-out);
 }
 
-.avatarActive {
-  background: var(--avatar-c, var(--dsw-alias-brand-primary));
-  color: #fff;
+.identityActive {
+  border-color: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 52%, transparent);
+  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 20%, transparent);
+}
+
+/* سطرا الهوية: الاسم فوق، والتفاصيل (المضيف + عدد النماذج) تحت */
+.identityText {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.detailRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.modelCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.modelCount svg {
+  color: var(--dsw-alias-brand-primary);
+  opacity: 0.85;
+}
+
+/* شارة أيقونات لأقسام النماذج (الافتراضي/توليد الصور) — نفس لغة الهوية */
+.sectionBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--dsw-alias-brand-primary-opacity-18);
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
 }
 
 .titleWrap {
@@ -825,9 +881,29 @@
 .securityNote {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 2px;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-elevated);
   font-size: 11.5px;
   line-height: 17px;
   color: var(--dsw-alias-label-tertiary);
+}
+
+.securityIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.securityText {
+  min-width: 0;
 }

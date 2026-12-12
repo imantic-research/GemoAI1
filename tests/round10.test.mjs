@@ -302,10 +302,13 @@ test('v0.7.8: عقد حركة واحد — لا قفل نظام تشغيل يق�
 })
 
 test('v0.7.9: أيقونات Freehand Duotone، زر واحد، نص أسرع بلا مؤقّت، وطيّ Notion', () => {
-  // 1) زر Icon mood صار زراً واحداً (role=switch) يبدّل المنظومة بضغطة.
+  // 1) v2.3 — مفتاح Icon mood حُذف من الجذور: الأيقونات Freehand Duotone
+  //    دائماً، بلا زر ولا حالة. الاسم الناقص يسقط إلى دائرة مرئية.
   const settingsUi = read('src/components/settings/SettingsDialog.tsx')
-  assert.ok(settingsUi.includes('role="switch"'), 'single toggle switch for icon mood')
-  assert.ok(settingsUi.includes("setIconMood(current ? 'stable' : 'beta')"), 'one press flips the whole icon set')
+  assert.ok(!settingsUi.includes('IconMoodSetting'), 'icon mood toggle deleted from the roots')
+  assert.ok(!settingsUi.includes('setIconMood'), 'no icon mood setter left')
+  const settingsState = read('src/services/settings.ts')
+  assert.ok(!settingsState.includes('iconMood'), 'no icon mood state left in the settings store')
 
   // 2) الاسم الناقص لا يُخفي الأيقونة (كان DuotoneIcon يُرجع null).
   const duotone = read('src/components/base/duotoneIcons.tsx')

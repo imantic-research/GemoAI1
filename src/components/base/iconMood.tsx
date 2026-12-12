@@ -1,51 +1,43 @@
 import type { ComponentType, SVGProps } from 'react'
-import { useSettings, type IconMood } from '../../services/settings.js'
 import { DuotoneIcon } from './duotoneIcons.js'
 
 /**
- * v0.7.1 — Icon mood UI (أمر المستخدم): زر في General يبدّل منظومة الأيقونات
- * كاملة بين «Stable mood UI» (الأيقونات الحالية) و«Beta mood UI» (Streamline
- * Freehand Duotone) — بتنسيق واحد في الشات وأزرار الإدخال وكل الصفحات.
+ * v2.3 — منظومة أيقونات واحدة من الجذور (أمر «مارح تحتاج تفعلها عشان تضهر…
+ * رح تصير دائماً تضهر»): مفتاح Stable/Beta أُزيل بالكامل من الإعدادات، وكل
+ * مواضع الاستخدام ترسم Streamline Freehand Duotone دائماً في كل الصفحات —
+ * بلا أي قراءة من متجر الإعدادات.
  *
- * • useIconMood() — يقرأ التفضيل من متجر الإعدادات (يتفاعل فوراً مع الزر).
- * • makeMoodIcon(Stable, duotoneName, size) — يغلّف أيقونة مستقرة بمقابلها
- *   الـDuotone: نفس العقد (بلا props أو مع SVGProps) — كل مواضع الاستخدام
- *   الحالية تتحول تلقائياً بلا أي تعديل عليها.
+ * • makeMoodIcon(Stable, duotoneName, size) — يغلّف أيقونة قديمة بمقابلها
+ *   الـDuotone الحقيقي: نفس العقد (بلا props).
+ * • makeMoodPropsIcon(Stable, duotoneName) — للأيقونات التي تقبل SVGProps
+ *   (MessageCircleIcon، FlaskConicalIcon…) — المقابل يرث size/className من
+ *   النداء نفسه ويُدعم بارتفاع افتراضي عند غيابه.
  */
 
-export const useIconMood = (): IconMood => useSettings((state) => state.iconMood)
-
-/** props الأيقونات المدمجة: كلها بلا معاملات — النمط المستقر يُعاد كما هو */
+/** props الأيقونات المدمجة: كلها بلا معاملات */
 type StableIcon = ComponentType<Record<string, never>>
 
-/** يغلّف أيقونة مستقرة (بلا props) بمقابلها الـDuotone */
+/** يغلّف أيقونة قديمة (بلا props) بمقابلها الـDuotone الحقيقي */
 export const makeMoodIcon = (Stable: StableIcon, duotoneName: string, size: number) => {
+  void Stable
   function MoodIcon() {
-    const mood = useIconMood()
-    if (mood === 'beta') {
-      return <DuotoneIcon name={duotoneName} size={size} />
-    }
-    return <Stable />
+    return <DuotoneIcon name={duotoneName} size={size} />
   }
   return MoodIcon
 }
 
-/** يغلّف أيقونة مستقرة تقبل SVGProps (MessageCircleIcon، FlaskConicalIcon…) —
- *  المقابل الـDuotone يرث size/className من النداء نفسه ويُدعم بارتفاع
- *  افتراضي عند غيابه. */
+/** يغلّف أيقونة قديمة تقبل SVGProps — المقابل الـDuotone يرث size/className
+ * من النداء نفسه ويُدعم بارتفاع افتراضي عند غيابه. */
 export const makeMoodPropsIcon = (
   Stable: ComponentType<SVGProps<SVGSVGElement>>,
   duotoneName: string,
   fallbackSize = 16
 ) => {
+  void Stable
   function MoodIcon(props: SVGProps<SVGSVGElement>) {
-    const mood = useIconMood()
-    if (mood === 'beta') {
-      const { width, size, ...rest } = props as SVGProps<SVGSVGElement> & { size?: number }
-      const resolved = (size as number | undefined) ?? (width as number | undefined) ?? fallbackSize
-      return <DuotoneIcon name={duotoneName} size={resolved} {...rest} />
-    }
-    return <Stable {...props} />
+    const { width, size, ...rest } = props as SVGProps<SVGSVGElement> & { size?: number }
+    const resolved = (size as number | undefined) ?? (width as number | undefined) ?? fallbackSize
+    return <DuotoneIcon name={duotoneName} size={resolved} {...rest} />
   }
   return MoodIcon
 }

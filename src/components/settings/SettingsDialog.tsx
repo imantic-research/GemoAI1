@@ -31,7 +31,6 @@ import {
   setAutoSave,
   setAutoReadAloud,
   setBrowserNotifications,
-  setIconMood,
   setLocation,
   setSoundEnabled,
   setTtsVoice,
@@ -51,7 +50,6 @@ import { Switch } from '../base/Switch.js'
 import { showToast } from '../base/toastState.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
 import { ChatSearch } from './ChatSearch.js'
-import { DuotoneIcon } from '../base/duotoneIcons.js'
 import { CustomInstructions } from './CustomInstructions.js'
 import { MemoryStudio } from './MemoryStudio.js'
 import { ProfileCard } from './ProfileCard.js'
@@ -167,8 +165,6 @@ const SettingsContent = () => {
             {section === 'general' ? (
               <>
                 <ThemeCards />
-                {/* v0.7.1 — مفتاح منظومة الأيقونات: Stable mood UI / Beta mood UI */}
-                <IconMoodSetting />
                 <SoundRow />
                 <AutoSaveRow />
                 <BrowserNotificationsRow />
@@ -393,65 +389,6 @@ const EvolutionRow = () => {
       description={t('engineSkillEvolutionHint')}
       checked={skillEvolution}
       onChange={(value) => setEngineSetting('skillEvolution', value)}
-    />
-  )
-}
-
-/** v0.7.1 — مفتاح «Icon mood UI» (أمر المستخدم): زر في General يبدّل منظومة
- *  الأيقونات كاملة — Stable mood UI (الأيقونات الحالية) أو Beta mood UI
- *  (Streamline Freehand Duotone) في الشات وأزرار الإدخال وكل الصفحات. */
-const StablePreviewIcon = (props: React.SVGProps<SVGSVGElement>) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width={20}
-    height={20}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={1.8}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    {...props}
-  >
-    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
-    <path d="M19 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />
-  </svg>
-)
-
-const IconMoodSetting = () => {
-  const t = useTranslate()
-  const iconMood = useSettings((state) => state.iconMood)
-  const current = iconMood === 'beta'
-  // v0.7.9 — زر واحد (أمر المستخدم: «زر لما أضغط عليه يغيّر تصميم الأيقونات
-  // إلى Freehand Duotone»): ضغطة واحدة تبدّل المنظومة كاملة، والحالة تظهر
-  // على الزر نفسه (رسم Duotone مصغّر + On/Off) بدل خياري نصوص متجاورين.
-  return (
-    <SettingCell
-      label={t('iconMoodTitle')}
-      description={current ? t('iconMoodBetaDesc') : t('iconMoodStableDesc')}
-      status={null}
-      className={styles.modeCell}
-      action={
-        <button
-          type="button"
-          role="switch"
-          aria-checked={current}
-          aria-label={t('iconMoodTitle')}
-          className={clsx(styles.iconMoodButton, current && styles.iconMoodButtonOn)}
-          onClick={() => setIconMood(current ? 'stable' : 'beta')}
-        >
-          <span className={styles.iconMoodGlyph} aria-hidden>
-            {current ? <DuotoneIcon name="sparkles" size={18} /> : <StablePreviewIcon />}
-          </span>
-          <span className={styles.iconMoodText}>
-            <span className={styles.iconMoodLabel}>{t('iconMoodBeta')}</span>
-            <span className={styles.iconMoodState}>{current ? t('iconMoodOn') : t('iconMoodOff')}</span>
-          </span>
-          <span className={styles.iconMoodTrack} aria-hidden>
-            <span className={styles.iconMoodKnob} />
-          </span>
-        </button>
-      }
     />
   )
 }

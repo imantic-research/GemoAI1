@@ -1,5 +1,69 @@
 # Changelog
 
+## 2.3.0 — Real Streamline Freehand Duotone icons always on, voice system rebuilt, Appearance/Memory root cleanup
+
+_2026-12-12 (v2.3.0 — per user order: «جيبها بي دقه و بي اعلي جوده ممكنه» / «من الجذور»)_
+
+**The five user orders of this update:**
+
+1. **«Beta mood UI» is now the only icon system — always on, no activation.**
+   The Stable/Beta toggle, its settings state (`iconMood`), and the
+   `data-icon-mood` body attribute are deleted from the roots (legacy
+   `chat-demo:icon-mood` keys are purged). Every wrapper
+   (`makeMoodIcon` / `makeMoodPropsIcon` / `makeLucideMood`) renders the
+   Freehand Duotone icon directly with no state read; the dotted halftone
+   welcome layer renders unconditionally.
+
+2. **The icons are the real Streamline Freehand Duotone files.**
+   The hand-drawn approximations are replaced with the official SVG paths of
+   the set (streamlinehq.com/icons/streamline-freehand-duotone): the main
+   ink layer renders in `currentColor` and the duotone accent layer in the
+   theme brand color (`--dsw-alias-brand-primary`) — the exact two-tone look
+   of the official set, following every light/dark theme. Directional
+   variants (chevron left/down) are geometric transforms of the same
+   official artwork. `scripts/audit-duotone-icons.mjs` now validates the
+   official path data (including its intentional hand-drawn overshoot of the
+   24px grid).
+
+3. **Voice capture & dictation rebuilt.**
+   - Capture: `AudioWorklet` (with a ScriptProcessor fallback) instead of the
+     deprecated `onaudioprocess`; explicit mic constraints
+     (`echoCancellation`, `noiseSuppression`, `autoGainControl`); the proven
+     VAD trim + DC removal + peak-normalize + WAV pipeline is kept.
+   - Dictation: the live browser engine (interim text word-by-word in the
+     composer) is now first; if it fails at runtime and the provider has ASR,
+     the session falls back to record + transcribe **silently**. Network
+     hiccups of the live engine retry before giving up.
+   - Recording UI redesigned from the roots: three intertwined gradient
+     blobs rotating in opposite directions + a soft glow that breathes with
+     the actual voice level — one rAF loop writes the analyser RMS into
+     `--voice-level` (no React re-renders), so the background visibly reacts
+     to speech. Waveform bars, live text, and the transcribing calm state are
+     all driven by the same variable; `body.motion-off` freezes everything.
+
+4. **Appearance page: Background + Accent color deleted from the roots**
+   («زيله… زيلهم») — settings state, setters, appliers, body attributes,
+   background layers in the app frame, and their CSS blocks are all removed;
+   the app keeps a single fixed canvas and the Gemo brand blue. Density and
+   the single Reduce Motion switch remain.
+
+5. **Memory page: the manual management block circled in red by the user is
+   deleted** (add-memory row, search, filter chips, cards list, clear-all).
+   The page keeps the master switch, stats line, and the live activity log —
+   memory itself still works from chats automatically.
+
+Plus: the chat mascot's square plate is removed (the circular wizard icon
+stands alone, byte-identical image, no effects), and the Providers and
+Personality pages get cloud-page-quality detail — per-provider Freehand
+identity tiles with a stable hue, host + model-count detail lines, section
+icon badges, icon-badged field heads, reply-style option icons, and a check
+chip on the active personality card.
+
+All contracts are locked by `tests/update-r3-voice-icons.test.mjs`; the
+obsolete v0.7.9/v0.8.x contracts (icon-mood toggle, dotted-layer gate,
+line-only icons, mascot plate, fake stroke weights) were updated to the new
+root behavior. CI: type + lint + icon audit + 227 tests + build, all green.
+
 ## 2.2.0 — Update 2 — Network-Error root fix (rate limit → dead fallback), CI parallel-race root fix, chat table redesign, wizard mascot
 
 _2026-12-12 (same 2.2.0 version, additive update per user order)_

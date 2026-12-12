@@ -1,16 +1,15 @@
 import { forwardRef, type ForwardRefExoticComponent, type RefAttributes } from 'react'
 import * as Lucide from 'lucide-react'
 import type { LucideProps } from 'lucide-react'
-import { useIconMood } from './iconMood.js'
 import { DuotoneIcon } from './duotoneIcons.js'
 
 /**
- * v0.7.1 — Icon mood UI: بديل drop-in لموديول lucide-react.
+ * v2.3 — بديل drop-in لموديول lucide-react بأيقونات حقيقية واحدة.
  *
  * كل أيقونة lucide مستخدمة في التطبيق لها غلاف هنا بنفس الاسم (والأسماء
- * المستعارة نفسها): في «Stable mood UI» يُعاد مكوّن lucide الأصلي كما هو
- * حرفياً؛ وفي «Beta mood UI» يُعاد مقابله من مجموعة Streamline Freehand
- * Duotone بنفس الوسائط (size / className / strokeWidth…).
+ * المستعارة نفسها)، وكلها ترسم مقابلها الحقيقي من مجموعة Streamline
+ * Freehand Duotone بنفس الوسائط (size / className / strokeWidth…) — دائماً،
+ * بلا أي مفتاح تفعيل (أمر «من الجذور… دائماً تضهر»).
  *
  * الاستبدال ميكانيكي: أي ملف كان يستورد من 'lucide-react' يستورد الآن من
  * '../base/lucideMood.js' — بلا أي تغيير في الاستخدام.
@@ -25,12 +24,9 @@ const makeLucideMood = (
   duotoneName: string
 ): MoodComponent => {
   const MoodIcon = forwardRef<SVGSVGElement, LucideProps>((props, ref) => {
-    const mood = useIconMood()
-    if (mood === 'beta') {
-      const { size = 24, ...rest } = props
-      return <DuotoneIcon ref={ref} name={duotoneName} size={size} {...rest} />
-    }
-    return <Stable ref={ref} {...props} />
+    void Stable
+    const { size = 24, ...rest } = props
+    return <DuotoneIcon ref={ref} name={duotoneName} size={size} {...rest} />
   })
   MoodIcon.displayName = `LucideMood(${duotoneName})`
   return MoodIcon as MoodComponent

@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
-import { Server } from '../base/lucideMood.js'
+import { DuotoneIcon } from '../base/duotoneIcons.js'
 import {
   IconCheckOutline16,
   IconCloseOutline16,
@@ -44,6 +44,13 @@ import { Select } from '../base/Select.js'
 import settingsStyles from './Settings.module.css'
 import styles from './ProviderCenter.module.css'
 
+/* v2.3 (أمر «حسن تصميم صفحه provider and personlyte بي دقه… بي تفاصيل ايقونات
+ * Freehand مثل تصمييم كلاود صفحه») — لوحة المزودين بجودة صفحة Gemo Cloud:
+ * بطاقة هوية لكل مزود بأيقونة Freehand Duotone حقيقية وقرص لوني ثابت، سطر
+ * تفاصيل (المضيف + عدد النماذج)، حالة نشطة بشريط علامة تجارية، وأقسام
+ * النماذج الافتراضية/توليد الصور بشارات أيقونات — كل التفاصيل الحية
+ * (اختبار/تحرير/حذف/تفعيل) كما هي بلا مساس بالمنطق. */
+
 /* الجولة 9 — لوحة ألوان هوية المزود: لون ثابت لكل اسم (hash بسيط ومستقر) */
 const AVATAR_HUES = ['#3964fe', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#14b8a6', '#f97316', '#6366f1']
 const avatarHue = (name: string) => {
@@ -52,6 +59,39 @@ const avatarHue = (name: string) => {
     sum += ch.charCodeAt(0)
   }
   return AVATAR_HUES[sum % AVATAR_HUES.length]
+}
+
+/* v2.3 — أيقونة Freehand هوية لكل مزود: Gemo Cloud بغيومتها دائماً، وكل
+ * مزود آخر بأيقونة ثابتة مشتقة من اسمه (نفس المزود = نفس الأيقونة). */
+const IDENTITY_ICONS = ['globe', 'bolt', 'layers', 'network', 'shield-network', 'database', 'gauge', 'box'] as const
+const providerIdentityIcon = (provider: Provider): string => {
+  if (provider.id === GEMO_CLOUD_PROVIDER_ID) {
+    return 'cloud'
+  }
+  const lower = provider.name.toLowerCase()
+  if (/(deepseek|dpsk)/.test(lower)) {
+    return 'brain'
+  }
+  if (/(openai|gpt|chatgpt)/.test(lower)) {
+    return 'sparkles'
+  }
+  if (/(claude|anthropic)/.test(lower)) {
+    return 'user-shield'
+  }
+  if (/(gemini|google)/.test(lower)) {
+    return 'sparkle-star'
+  }
+  if (/(grok|xai)/.test(lower)) {
+    return 'zap'
+  }
+  if (/(meta|llama|mistral)/.test(lower)) {
+    return 'microchip'
+  }
+  let sum = 0
+  for (const ch of provider.name) {
+    sum += ch.charCodeAt(0)
+  }
+  return IDENTITY_ICONS[sum % IDENTITY_ICONS.length]
 }
 
 type EditState = { mode: 'closed' } | { mode: 'add' } | { mode: 'edit'; provider: Provider }
@@ -117,7 +157,7 @@ export const ProviderCenter = () => {
       <div className={clsx(settingsStyles.cell, styles.header)}>
         {/* الجولة 9 — شارة رأس بتدرج هوية (لغة التصميم الكرياتيف الموحدة) */}
         <span className={styles.headerIcon} aria-hidden>
-          <Server size={16} strokeWidth={1.8} />
+          <DuotoneIcon name="cloud" size={18} />
         </span>
         <div className={styles.titleWrap}>
           <div className={styles.title}>{t('pcTitle')}</div>
@@ -150,7 +190,12 @@ export const ProviderCenter = () => {
       </div>
       <DefaultModelSection />
       <ImageModelSection />
-      <div className={styles.securityNote}>{t('pcSecurityNote')}</div>
+      <div className={styles.securityNote}>
+        <span className={styles.securityIcon} aria-hidden>
+          <DuotoneIcon name="lock" size={15} />
+        </span>
+        <span className={styles.securityText}>{t('pcSecurityNote')}</span>
+      </div>
       {edit.mode !== 'closed' ? (
         <ProviderEditDialog edit={edit} onClose={() => setEdit({ mode: 'closed' })} />
       ) : null}
@@ -240,6 +285,8 @@ const ProviderRow = ({
     }
   }
 
+  const chatModels = provider.models.filter((model) => isChatCapableModel(model))
+
   return (
     <div className={clsx(styles.item, active && styles.itemActive)}>
       <div className={styles.row}>
@@ -255,27 +302,40 @@ const ProviderRow = ({
             {active ? <IconCheckOutline16 /> : null}
           </span>
         </button>
-        {/* الجولة 9 — قرص هوية المزود: أول حرف الاسم بلون ثابت مشتق من الاسم
-            (نفس المزود = نفس اللون دائماً) — لمسة Canva-like بلا مساس بالمنطق */}
+        {/* v2.3 — قرص هوية المزود بأيقونة Freehand Duotone حقيقية بلون ثابت
+            مشتق من الاسم (نفس المزود = نفس اللون والأيقونة دائماً) */}
         <span
-          className={clsx(styles.avatar, active && styles.avatarActive)}
+          className={clsx(styles.identity, active && styles.identityActive)}
           style={{ '--avatar-c': avatarHue(provider.name) } as React.CSSProperties}
           aria-hidden
         >
-          {provider.name.trim().charAt(0).toUpperCase() || 'G'}
+          <DuotoneIcon name={providerIdentityIcon(provider)} size={17} />
         </span>
-        <span className={styles.name}>{provider.name}</span>
-        {active ? (
-          <span className={clsx(styles.pill, styles.pillActive)}>{t('providerActiveTag')}</span>
-        ) : null}
-        {provider.builtIn ? null : (
-          <span className={styles.host} title={provider.baseUrl}>
-            {hostOf(provider.baseUrl)}
-          </span>
-        )}
-        {provider.builtIn ? (
-          <span className={styles.builtinNote}>{t('providerBuiltInManaged')}</span>
-        ) : confirming ? (
+        <div className={styles.identityText}>
+          <div className={styles.nameRow}>
+            <span className={styles.name}>{provider.name}</span>
+            {active ? (
+              <span className={clsx(styles.pill, styles.pillActive)}>
+                <DuotoneIcon name="check" size={10} />
+                {t('providerActiveTag')}
+              </span>
+            ) : null}
+          </div>
+          <div className={styles.detailRow}>
+            {provider.builtIn ? (
+              <span className={styles.builtinNote}>{t('providerBuiltInManaged')}</span>
+            ) : (
+              <span className={styles.host} title={provider.baseUrl}>
+                {hostOf(provider.baseUrl)}
+              </span>
+            )}
+            <span className={styles.modelCount} aria-hidden>
+              <DuotoneIcon name="microchip" size={11} />
+              {t('pcModelCount', { count: chatModels.length })}
+            </span>
+          </div>
+        </div>
+        {provider.builtIn ? null : confirming ? (
           <>
             <span className={styles.confirmText}>{t('pcDeleteAsk')}</span>
             <IconButton
@@ -377,6 +437,9 @@ const ImageModelSection = () => {
   return (
     <div className={clsx(settingsStyles.cell, styles.imageModelSection)}>
       <div className={settingsStyles.row}>
+        <span className={styles.sectionBadge} aria-hidden>
+          <DuotoneIcon name="image" size={16} />
+        </span>
         <div className={settingsStyles.text}>
           <div className={settingsStyles.label}>{t('imageModelTitle')}</div>
           <div className={settingsStyles.description}>{resolvedLabel}</div>
@@ -476,6 +539,9 @@ const DefaultModelSection = () => {
 
   return (
     <div className={clsx(settingsStyles.cell, settingsStyles.row)}>
+      <span className={styles.sectionBadge} aria-hidden>
+        <DuotoneIcon name="settings" size={16} />
+      </span>
       <div className={settingsStyles.text}>
         <div className={settingsStyles.label}>{t('providerDefaultModel')}</div>
       </div>

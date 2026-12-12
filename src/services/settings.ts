@@ -8,10 +8,6 @@ export type Locale = 'en-US'
 export type ThemePreference = 'light' | 'dark' | 'soft' | 'system'
 
 export type Density = 'comfortable' | 'compact'
-export type BackgroundStyle = 'solid' | 'gradient' | 'glow'
-/** v0.7.1 — Icon mood UI: «stable» الأيقونات الحالية، «beta» أيقونات Freehand Duotone */
-export type IconMood = 'stable' | 'beta'
-export type AccentColor = 'blue' | 'purple' | 'green' | 'red'
 
 /** الجولة 10 — لغة الإدخال الصوتي (أمر «ضيف ميزه تبع voice input يكون عربي او
     انجليزي يعني لغات»): auto يتبع لغة النظام/الواجهة كما كانت، أو تثبيت صريح
@@ -73,10 +69,6 @@ type Settings = {
   autoSave: boolean
   browserNotifications: boolean
   density: Density
-  backgroundStyle: BackgroundStyle
-  /** v0.7.1 — Icon mood UI: stable (الأيقونات الحالية) أو beta (Freehand Duotone) */
-  iconMood: IconMood
-  accent: AccentColor
   soundEnabled: boolean
   soundVolume: number
   soundSent: boolean
@@ -113,9 +105,6 @@ const KEYS = {
   autoSave: 'chat-demo:auto-save',
   browserNotifications: 'chat-demo:browser-notifications',
   density: 'chat-demo:density',
-  backgroundStyle: 'chat-demo:background-style',
-  iconMood: 'chat-demo:icon-mood',
-  accent: 'chat-demo:accent-color',
   soundEnabled: 'chat-demo:sound-enabled',
   soundVolume: 'chat-demo:sound-volume',
   soundSent: 'chat-demo:sound-sent',
@@ -183,9 +172,8 @@ const initialVoiceInputLang = (): VoiceInputLang => {
 }
 
 /* v0.7.5 — «قفل الحركة من الجذور»: مفتاح Motion القديم أُزيل من الجذور —
-   كل حركات النص (TextShimmer + ولادة الكلمات + ذيل البث) مقفلة على كل
-   الأجهزة ولا تعمل إلا عند تفعيل Beta mood UI (iconMood). أي مفتاح
-   motion محفوظ قديماً يُنظّف من التخزين. */
+   كل حركات النص تعمل دائماً (ومنظومة أيقونات Freehand Duotone صارت
+   دائمة كذلك في v2.3). أي مفتاح motion محفوظ قديماً يُنظّف من التخزين. */
 const purgeLegacyMotionKey = () => {
   try {
     localStorage.removeItem('chat-demo:motion')
@@ -269,17 +257,6 @@ export const useSettings = create<Settings>(() => ({
   autoSave: read(KEYS.autoSave) !== 'false',
   browserNotifications: read(KEYS.browserNotifications) === 'true',
   density: read(KEYS.density) === 'compact' ? 'compact' : 'comfortable',
-  backgroundStyle: (['solid', 'gradient', 'glow'] as const).includes(
-    read(KEYS.backgroundStyle) as 'solid'
-  )
-    ? (read(KEYS.backgroundStyle) as 'solid' | 'gradient' | 'glow')
-    : 'solid',
-  iconMood: (['stable', 'beta'] as const).includes(read(KEYS.iconMood) as 'stable')
-    ? (read(KEYS.iconMood) as IconMood)
-    : 'stable',
-  accent: (['blue', 'purple', 'green', 'red'] as const).includes(read(KEYS.accent) as 'blue')
-    ? (read(KEYS.accent) as 'blue' | 'purple' | 'green' | 'red')
-    : 'blue',
   soundEnabled: read(KEYS.soundEnabled) !== 'false',
   soundVolume: initialSoundVolume(),
   soundSent: read(KEYS.soundSent) !== 'false',
@@ -346,13 +323,20 @@ export const setSiderCollapsed = (siderCollapsed: boolean) => {
   useSettings.setState({ siderCollapsed })
 }
 
-const removeLegacyAccentKey = () => {
+/* v2.3 — تنظيف مفاتيح الإعدادات المزالة من الجذور: منظومة الأيقونات صارت
+   Freehand Duotone دائماً، وخلفية التطبيق ولون التمييز صارت ثابتتين — أي
+   مفتاح محفوظ قديماً يُنظّف من التخزين */
+const purgeRemovedSettingsKeys = () => {
   try {
     localStorage.removeItem('chat-demo:accent')
+    localStorage.removeItem('chat-demo:accent-color')
+    localStorage.removeItem('chat-demo:icon-mood')
+    localStorage.removeItem('chat-demo:background-style')
   } catch {
   }
 }
 
+purgeRemovedSettingsKeys()
 
 export const setFontFamily = (fontFamily: FontFamilyChoice) => {
   write(KEYS.fontFamily, fontFamily)
@@ -423,22 +407,6 @@ export const setDensity = (density: Density) => {
   useSettings.setState({ density })
 }
 
-export const setBackgroundStyle = (backgroundStyle: BackgroundStyle) => {
-  write(KEYS.backgroundStyle, backgroundStyle)
-  useSettings.setState({ backgroundStyle })
-}
-
-/** v0.7.1 — مفتاح «Icon mood UI» في General: stable (الحالي) / beta (Freehand Duotone) */
-export const setIconMood = (iconMood: IconMood) => {
-  write(KEYS.iconMood, iconMood)
-  useSettings.setState({ iconMood })
-}
-
-export const setAccent = (accent: AccentColor) => {
-  write(KEYS.accent, accent)
-  useSettings.setState({ accent })
-}
-
 export const autoSaveEnabled = (): boolean => useSettings.getState().autoSave
 
 export const browserNotificationsEnabled = (): boolean =>
@@ -446,11 +414,6 @@ export const browserNotificationsEnabled = (): boolean =>
 
 export const notifyTaskCompletion = (): boolean => useSettings.getState().notifyTaskCompletion
 
-removeLegacyAccentKey()
-try {
-  localStorage.removeItem('chat-demo:accent-color')
-} catch {
-}
 try {
   localStorage.removeItem('chat-demo:wallpaper')
 } catch {
