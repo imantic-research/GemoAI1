@@ -48,6 +48,12 @@ import {
 } from './models';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
+// v2.6.0 fix — the provider-test route called handleProviderTest WITHOUT
+// importing it: esbuild treats the unknown identifier as a global, so the
+// bundle built fine but the route threw "handleProviderTest is not defined"
+// at runtime for EVERY caller (the 500 the SPA swallowed before downgrading
+// to the CORS-blocked browser-direct call). This import is the root fix.
+import { handleProviderTest } from './providerTest';
 import {
   REQUEST_ID_HEADER,
   WORKER_NAME,

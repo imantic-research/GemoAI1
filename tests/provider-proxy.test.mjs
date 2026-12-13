@@ -84,6 +84,35 @@ test('provider-test route: anonymous POSTs stay behind the edge burst guard', ()
   assert.ok(providerTestRoute > 0, 'provider-test route exists')
 })
 
+test('worker routes: every called handler is imported or declared (no silent globals)', () => {
+  const workerIndex = read('worker/src/index.ts')
+  // Root-cause guard for the shipped bug: the provider-test route called
+  // handleProviderTest() without importing it — esbuild left it as an
+  // undefined global, the bundle built green, and the route 500'd at
+  // runtime for every caller. This test refuses any route handler that is
+  // neither imported nor declared locally in the module.
+  const imported = new Set()
+  for (const match of workerIndex.matchAll(/import\s*\{([^}]*)\}\s*from/g)) {
+    for (const name of match[1].split(',')) {
+      const clean = name.trim().split(/\s+as\s+/)[0].trim()
+      if (clean) imported.add(clean)
+    }
+  }
+  const declared = new Set(
+    [...workerIndex.matchAll(/(?:const|function)\s+(handle\w+|resolve\w+)\s*[=(:]/g)].map(
+      (m) => m[1]
+    )
+  )
+  const called = [...new Set([...workerIndex.matchAll(/(?:await\s+)?\b(handle\w+)\s*\(/g)].map((m) => m[1]))]
+  assert.ok(called.includes('handleProviderTest'), 'the provider-test route handler is among the called set')
+  for (const name of called) {
+    assert.ok(
+      imported.has(name) || declared.has(name),
+      `${name} is called but neither imported nor declared in worker/src/index.ts — this exact class of bug shipped the provider-test 500`
+    )
+  }
+})
+
 // ---------------------------------------------------------------------------
 // 2) SPA — the proxy is the default path for everyone
 // ---------------------------------------------------------------------------
