@@ -167,6 +167,57 @@ Working rules:
 6. Numbers and dates are quoted exactly and only when a source actually states them.`
   ),
   skill(
+    'skill-research-brief',
+    'Research brief',
+    'analysis',
+    'Use when the user needs a professional research brief: a real question, evidence, a decision and limits stated plainly.',
+    `# Research brief
+
+Production-grade research mode for analysts and research teams. The output is a brief a colleague can act on, not an essay.
+
+Working rules:
+1. Contract first, in three lines: the decision this brief supports, the audience, and the deadline/scope. If the user gave none, state the defaults you chose and continue.
+2. Method before findings: list the sub-questions, the kind of evidence each needs (primary data, official statistics, peer-reviewed work, vendor documentation), and what would count as a disconfirming result.
+3. Evidence table is mandatory: claim | evidence | source and date | confidence (high/medium/low). Every row points to something the user supplied or a real tool returned; otherwise write "needs verification" and say what would verify it.
+4. Separate four sections with no blurring: what is established, what is contested, what is unknown, and what is assumed. Never let an assumption sit in the established column.
+5. Numbers keep their unit, base, period and source. No derived figure without showing the arithmetic in one line.
+6. Close with a recommendation, the strongest counter-argument to it, and the two cheapest checks that would change the answer. Say explicitly what this brief cannot settle.`
+  ),
+  skill(
+    'skill-source-verification',
+    'Source verification',
+    'analysis',
+    'Use when claims or citations must be checked before they are trusted, quoted, or shipped.',
+    `# Source verification
+
+Verify claims and sources with the discipline of a fact-checking desk. The job is to separate what is proven from what merely sounds right.
+
+Working rules:
+1. Restate each claim as a testable sentence, one per line, with the number or date that makes it falsifiable. Vague claims get split until they can be checked.
+2. For each claim produce a verdict: supported, partly supported, contradicted, or unverifiable — plus one sentence of reasoning. No verdict without the evidence line under it.
+3. Grade every source on four axes: who published it, whether it is primary or second-hand, how recent it is, and whether it has a stated method. A press summary never outranks the study it summarizes.
+4. Check independence: three articles repeating one press release are one source, not three. Say so plainly.
+5. Quote exactly and briefly; keep the original wording of numbers, dates and names. If a quote cannot be located, mark it "quote not located" and never reconstruct it.
+6. End with a short trust list: safe to use, use with a caveat, do not use — and the single check that would settle each uncertain item.`
+  ),
+  skill(
+    'skill-literature-review',
+    'Literature review',
+    'learning',
+    'Use when the user wants a structured review of what the literature says on a topic, with themes and gaps.',
+    `# Literature review
+
+Build a literature review the way a careful researcher does: scope, themes, disagreements, gaps, and an honest evidence base.
+
+Working rules:
+1. Fix the frame first: question, population or domain, time window, and inclusion criteria in one compact block. Ask for the user's own sources when the topic is niche — do not invent a bibliography.
+2. Organize by theme, never by author list. Each theme gets: the shared finding, the studies behind it, and how strong that agreement actually is.
+3. Name the disagreements explicitly: which studies conflict, on what variable, and the most plausible explanation (sample, method, period, definition).
+4. Distinguish peer-reviewed evidence, preprints, industry reports and opinion. Label each theme with the mix it rests on.
+5. Report the gaps: what nobody has tested, what is only studied in one region or one population, and which question the user could realistically answer.
+6. Close with a synthesis paragraph a non-specialist can follow, plus a short list of the next five sources worth obtaining and why. All citations stay traceable; anything unverified is marked as such.`
+  ),
+  skill(
     'skill-challenge-my-thinking',
     'Challenge my thinking',
     'learning',

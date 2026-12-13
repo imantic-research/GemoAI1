@@ -65,6 +65,7 @@ import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
+import { EffortControl } from '../session/EffortControl.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
@@ -812,7 +813,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           {}
         </div>
         <div className={styles.right}>
-          {}
+          {/* v2.6 — متحكم الجهد انتقل هنا من قائمة النموذج: أيقونة صغيرة
+              ملتصقة بزر الإرسال (أمر «حطها جنب زر ارسال») وتفتح نافذة
+              منزلقة احترافية. يظهر فقط لنموذج يعلن دعم مستويات الجهد. */}
+          <EffortControl />
           <input
             ref={fileInputRef}
             type="file"

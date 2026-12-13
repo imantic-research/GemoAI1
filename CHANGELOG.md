@@ -1,5 +1,35 @@
 # Changelog
 
+## R9 — effort control, phone sizing, research skills, recorder, welcome mark
+
+_2026-12-13 (R9 — تصميم من الجذور بطلب المستخدم)_
+
+1. **Effort moved to the composer.** New `src/components/session/EffortControl.tsx`
+   sits next to the send button and opens a dialog with the project's real
+   levels (from `capabilities.ts`, never invented), a dotted slider with a
+   moving thumb, a rolling level name, drag + keyboard + touch support, an
+   `Auto` reset, and a phone bottom sheet with safe-area padding. The old
+   inline effort track was removed from the model menu.
+2. **Model menu smaller.** Tighter paddings, smaller type, a `dvh`-bounded
+   height on phones and safe-area padding, so it never runs off screen.
+3. **Skills page on phones (root fix).** `.page` was content-box: 100% plus
+   28px padding overflowed the viewport and clipped the switches. Now
+   `border-box`; rows use 34px icons, 44px+ tap areas, the icon is inside the
+   open button, tabs scroll without wrapping, and the detail page has
+   46px action buttons with safe-area padding.
+4. **Three research skills** for research work: `Research brief`,
+   `Source verification`, `Literature review` (evidence tables, source
+   grading, gaps). Library now 19 built-in skills; the registry test follows.
+5. **Voice recorder rebuilt** on the reference geometry: one dark card in
+   both themes, live transcript on the left, a thin bar wave, and a white
+   circular stop button with a dark square. Cancel stays available. Motion
+   switches are respected.
+6. **Welcome mark.** A hand-drawn warm underline is drawn once under the
+   greeting (the idea from the user's reference), then stays quiet.
+7. **Memory icon fixed.** The command palette used the sparkles icon for
+   Memory; it now uses the brain icon, the same as Settings and the account
+   menu.
+
 ## R8 — send-path guard wired, politeness boundary
 
 _2026-12-13 (R8 — إغلاق الفجوتين المتبقيتين من R7)_

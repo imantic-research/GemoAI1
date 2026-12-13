@@ -1,47 +1,33 @@
-/* v2.4 · VoiceRecorder — بلغة تصميم صفحة Cloud (2026) نفسها.
- * أمر المستخدم: «تصميم تبع صوت زيله و استعمل نفس تصميم تبع كلاود 2026
- * ججيبه بي دقه عاديو زيل نضام قديم» — أُزيلت الهالات الدوّارة والتوهج
- * الصاخب، وحلّت مكانها نفس أدوات لغة Cloud:
- *  • بطاقة مرتفعة هادئة (bg-elevated + حدود l1 + ظل 1px) بلا تدرجات؛
- *  • قرص هوية 32px بأيقونة Heroicons الممتلئة الرسمية بغسلة العلامة —
- *    same identity disc language as the Cloud provider page؛
- *  • سطر حالة: عنوان دقيق + مقياس مستوى رفيع (3px) يمتلئ بمستوى الصوت
- *    الفعلي؛
- *  • كل الحساسية للصوت عبر --voice-level (RMS حقيقي من AnalyserNode) —
- *    قرص الهوية يشتد، المقياس يمتلئ، الأزرار ترفع ظلها بهدوء. */
+/* v2.6 · VoiceRecorder — إعادة تصميم من الجذور على هندسة المرجع نفسه:
+ * بطاقة داكنة واحدة (في الوضع الفاتح والداكن) بزوايا كبيرة، النص يساراً،
+ * وإلى يمينه موجة أعمدة رفيعة + زر إيقاف أبيض دائري بداخله مربع داكن.
+ * كل شيء داخل البطاقة يتنفس مع --voice-level (RMS حقيقي)، والشريط السفلي
+ * الرفيع يمتلئ مع الصوت. الأهداف اللمسية ≥ 38px، والحركة تُقتل مع motion-off. */
 
 .panel {
   --voice-level: 0;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   box-sizing: border-box;
   width: 100%;
   overflow: hidden;
-  padding: 12px 14px 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 14px;
-  background: var(--dsw-alias-bg-elevated);
-  color: var(--dsw-alias-label-primary);
-  box-shadow: 0 1px 2px color-mix(in srgb, #000 4%, transparent);
-  animation: voice-panel-in 200ms var(--ds-ease-out, ease-out) both;
-  transition: border-color 240ms var(--ds-ease-in-out);
-}
-
-/* حد رقيق يشتد بلطف مع الكلام — الاستجابة الوحيدة للصوت على الحافة */
-.panel {
-  border-color: color-mix(
-    in srgb,
-    var(--dsw-alias-brand-primary) calc(20% + var(--voice-level) * 26%),
-    var(--dsw-alias-border-l1)
-  );
+  padding: 16px 14px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 24px;
+  /* المرجع: أسود هادئ بلا تدرج، ويبقى داكناً في الوضعين (زر الإيقاف أبيض) */
+  background: #191a1d;
+  color: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 18px 40px -22px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: voice-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes voice-panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px) scale(0.985);
   }
 
   to {
@@ -50,118 +36,149 @@
   }
 }
 
-/* ---------- الرأس: قرص هوية + حالة + مؤقّت (لغة صفحة Cloud) ---------- */
-
-.headerRow {
+.row {
   display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* قرص الهوية: نفس قرص مزودي Cloud — 32px، غسلة 13%، حد 26%؛ يشتد مع الصوت */
-.identity {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: 1px solid
-    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(26% + var(--voice-level) * 24%), transparent);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) calc(13% + var(--voice-level) * 9%), transparent);
-  color: var(--dsw-alias-brand-text);
-  user-select: none;
-  transition: border-color 120ms linear, background-color 120ms linear;
-}
-
-.statusText {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 4px;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
   min-width: 0;
 }
 
-.statusTitle {
-  font-size: 13.5px;
-  line-height: 18px;
-  font-weight: 650;
+/* ---------- النص (إملاء حي) ---------- */
+
+.textCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 4px;
+}
+
+.transcript {
+  margin: 0;
+  min-height: 22px;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
   letter-spacing: -0.005em;
-  color: var(--dsw-alias-label-primary);
-}
-
-/* مقياس المستوى: خط رفيع دقيق يمتلئ مع الكلام الفعلي */
-.levelTrack {
-  position: relative;
-  display: block;
-  width: 100%;
-  max-width: 260px;
-  height: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 18%, transparent);
+  color: rgba(255, 255, 255, 0.94);
+  display: -webkit-box;
   overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  animation: voice-text-in 180ms var(--ds-ease-out, ease-out) both;
 }
 
-.levelFill {
-  display: block;
-  height: 100%;
-  width: calc(6% + var(--voice-level) * 94%);
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--dsw-alias-brand-primary), color-mix(in srgb, var(--dsw-alias-brand-primary) 62%, #7cc4ff));
-  transition: width 90ms linear;
+@keyframes voice-text-in {
+  from {
+    opacity: 0.4;
+    transform: translateY(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.transcriptPlaceholder {
+  color: rgba(255, 255, 255, 0.52);
+  font-weight: 450;
 }
 
 .timer {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  flex: none;
-  font-size: 13px;
+  font-size: 11.5px;
+  line-height: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-primary);
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.5);
 }
 
-.timerDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--dsw-alias-brand-primary);
-  animation: voice-dot-pulse 2.4s ease-in-out infinite;
-}
+/* ---------- الموجة + زر الإيقاف ---------- */
 
-.timerBusy {
-  color: var(--dsw-alias-label-secondary);
-  font-weight: 550;
-}
-
-.timerDotSpinWrap {
-  display: inline-flex;
+.controls {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  background: none;
-  animation: none;
+  gap: 8px;
+  flex: none;
 }
 
-@keyframes voice-dot-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
+.wave {
+  display: flex;
+  align-items: flex-end;
+  height: 42px;
+}
 
-  50% {
-    opacity: 0.55;
-  }
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.5px;
+}
+
+.bar {
+  width: 2.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  transition: height 60ms linear;
+}
+
+/* زر الإيقاف: دائرة بيضاء بمربع داكن في المنتصف — نفس المرجع */
+.stop {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: #f4f2ec;
+  color: #141416;
+  cursor: pointer;
+  outline: none;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset;
+  transition:
+    transform 0.15s var(--ds-ease-out, ease-out),
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    opacity 0.16s var(--ds-ease-out, ease-out);
+}
+
+.stop:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.stop:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.stop:focus-visible {
+  box-shadow: 0 0 0 2px #191a1d, 0 0 0 4px rgba(255, 255, 255, 0.55);
+}
+
+.stop:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.square {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #141416;
 }
 
 .spin {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
+  display: block;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
   border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
-  border-top-color: var(--dsw-alias-brand-primary);
+  border: 2px solid rgba(20, 20, 22, 0.22);
+  border-top-color: #141416;
   animation: voice-spin 700ms linear infinite;
 }
 
@@ -171,169 +188,117 @@
   }
 }
 
-/* ---------- الصف الرئيسي: × · موجة · تأكيد ---------- */
-
-.mainRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.cancelBtn,
-.confirmBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+/* إلغاء: هدف لمس 38px، هادئ جداً حتى لا ينافس زر الإيقاف */
+.cancel {
+  display: grid;
+  place-items: center;
   flex: none;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: none;
   border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.46);
   cursor: pointer;
   outline: none;
   transition:
-    background-color 160ms var(--ds-ease-out, ease-out),
-    color 160ms var(--ds-ease-out, ease-out),
-    transform 150ms var(--ds-ease-out, ease-out),
-    box-shadow 160ms linear;
-
-  &:active:not(:disabled) {
-    transform: scale(0.92);
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-  }
+    background-color 0.15s var(--ds-ease-out, ease-out),
+    color 0.15s var(--ds-ease-out, ease-out);
 }
 
-/* × إلغاء: شبح هادئ على سطح البطاقة */
-.cancelBtn {
-  color: var(--dsw-alias-label-primary);
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
-
-  &:hover {
-    background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
-  }
+.cancel:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.9);
 }
 
-/* تأكيد: زر العلامة — ظل هادئ يرتفع قليلاً مع الصوت (لا توهج نابض) */
-.confirmBtn {
-  color: #ffffff;
-  background: var(--dsw-alias-brand-primary);
-  box-shadow: 0 4px 14px -8px
-    color-mix(in srgb, var(--dsw-alias-brand-primary) calc(38% + var(--voice-level) * 30%), transparent);
+.cancel:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
 }
 
-.confirmBtn:disabled {
-  cursor: default;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
-  box-shadow: none;
-}
+/* ---------- شريط المستوى السفلي ---------- */
 
-.wave {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: 56px;
-  border-radius: 12px;
-  background: none;
-}
-
-/* الموجة: أعمدة رفيعة دقيقة بلون العلامة — نفس دقة صفحة Cloud */
-.bars {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-width: 0;
-}
-
-.bar {
-  width: 2px;
+.meter {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 2px;
+  margin-top: 12px;
   border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, #7cc4ff),
-    color-mix(in srgb, var(--dsw-alias-brand-primary) 58%, transparent)
-  );
-}
-
-/* ---------- تلميحات المفاتيح ---------- */
-
-.hintsRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 2px;
-}
-
-.hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--dsw-alias-label-tertiary);
-  user-select: none;
-}
-
-.hint :global(svg) {
-  opacity: 0.8;
-}
-
-.hintEnd :global(svg) {
-  color: var(--dsw-alias-brand-primary);
-  opacity: 0.9;
-}
-
-/* ---------- نص الإملاء الحي ---------- */
-
-.liveText {
-  margin: 0 6px 2px;
-  padding: 0 4px;
-  min-height: 20px;
-  font-size: 13.5px;
-  line-height: 20px;
-  color: var(--dsw-alias-label-secondary);
-  text-align: center;
+  background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  animation: voice-live-in 200ms var(--ds-ease-out, ease-out) both;
 }
 
-@keyframes voice-live-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
+.meterFill {
+  display: block;
+  height: 100%;
+  width: calc(4% + var(--voice-level) * 96%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.5), #ffffff);
+  transition: width 90ms linear;
+}
+
+.srHint {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* أثناء التفريغ: لا موجة ولا مستوى، فقط مؤشر دائري */
+.transcribing .wave {
+  opacity: 0.25;
+}
+
+.transcribing .meter {
+  display: none;
+}
+
+/* ---------- الهاتف: مساحة أكبر للنص وأهداف لمس ثابتة ---------- */
+
+@media (max-width: 560px) {
+  .panel {
+    padding: 14px 12px 10px;
+    border-radius: 22px;
   }
 
-  to {
-    opacity: 1;
-    transform: none;
+  .transcript {
+    font-size: 14.5px;
+    line-height: 21px;
+    -webkit-line-clamp: 2;
+  }
+
+  .stop,
+  .cancel {
+    width: 40px;
+    height: 40px;
+  }
+
+  .bars {
+    gap: 2px;
+  }
+
+  .bar {
+    width: 2px;
   }
 }
 
-/* Motion System: إيقاف كامل عند motion-off / motion-reduced */
+/* ---------- إيقاف الحركة ---------- */
+
 :global(body.motion-off) .panel,
-:global(body.motion-off) .timerDot,
+:global(body.motion-off) .transcript,
 :global(body.motion-off) .spin,
-:global(body.motion-off) .liveText,
 :global(body.motion-reduced) .panel,
-:global(body.motion-reduced) .timerDot,
-:global(body.motion-reduced) .spin,
-:global(body.motion-reduced) .liveText {
+:global(body.motion-reduced) .transcript,
+:global(body.motion-reduced) .spin {
   animation: none;
 }
 
-:global(body.motion-off) .levelFill,
-:global(body.motion-off) .identity,
-:global(body.motion-reduced) .levelFill,
-:global(body.motion-reduced) .identity {
+:global(body.motion-off) .bar,
+:global(body.motion-off) .meterFill,
+:global(body.motion-reduced) .bar,
+:global(body.motion-reduced) .meterFill {
   transition: none;
 }

@@ -708,6 +708,13 @@ export const en = {
   // ---------- Model effort ----------
   modelEffortLabel: 'Reasoning effort',
   modelEffortAuto: 'Auto',
+  effortDialogHint: 'How long the model may think before it answers',
+  effortDialogFooter: 'Auto lets the model choose the effort for each turn.',
+  effortDescAuto: 'The model picks the effort level that fits the question.',
+  effortDescMinimal: 'Fastest reply, almost no extra thinking. Best for short or simple asks.',
+  effortDescLow: 'A light pass over the question. Good for quick edits and direct answers.',
+  effortDescMedium: 'Balanced: checks its reasoning before answering. A safe default.',
+  effortDescHigh: 'Thinks the longest, explores alternatives and verifies before it answers.',
   modelEffortMinimal: 'Minimal',
   modelEffortLow: 'Low',
   modelEffortMedium: 'Medium',

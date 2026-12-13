@@ -16,6 +16,7 @@ import {
   IconServerOutline16,
   IconSettingsOutline16,
   IconSparkOutline16,
+  IconThinkOutline16,
   IconUserOutline16,
 } from '../base/icons.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
@@ -103,7 +104,9 @@ export const CommandPalette = () => {
         label: t('paletteOpenSettingsAppearance'),
         icon: <IconPaletteOutline16 />,
       },
-      { id: 'memory', label: t('paletteOpenSettingsMemory'), icon: <IconSparkOutline16 /> },
+      // v2.6 — أيقونة الذاكرة كانت «بريق» (Sparkles) وهي أيقونة المهارات؛
+      // صارت الدماغ نفسه، نفس أيقونة الإعدادات وقائمة الحساب (نظام واحد).
+      { id: 'memory', label: t('paletteOpenSettingsMemory'), icon: <IconThinkOutline16 /> },
       { id: 'usage', label: t('paletteOpenSettingsUsage'), icon: <IconChartOutline16 /> },
       { id: 'data', label: t('paletteOpenSettingsData'), icon: <IconDataOutline16 /> },
     ]

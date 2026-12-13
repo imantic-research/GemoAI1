@@ -17,6 +17,9 @@
 }
 
 .page {
+  /* v2.6 根修: الحشو كان يُضاف إلى 100% (content-box) فيتجاوز العرض 28px
+     على الهاتف وتُقص مفاتيح التشغيل من الحافة اليمنى. */
+  box-sizing: border-box;
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
@@ -1497,8 +1500,12 @@
 /* 名字/描述按钮：铺满剩余宽度，透明无边框 —— 点击文本区即进详情页 */
 .rowOpen {
   display: flex;
+  align-items: center;
+  gap: 14px;
   flex: 1;
   min-width: 0;
+  /* v2.6 — منطقة لمس مريحة كاملة على الهاتف (44px+) */
+  min-height: 44px;
   padding: 0;
   border: none;
   background: none;
@@ -1567,4 +1574,118 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dsw-alias-label-tertiary);
+}
+
+/* ==========================================================================
+   v2.6 — مقاسات صفحة المهارات على الهواتف (نظام المقاسات الأحدث):
+   1) الصفحة تحترم المساحة الآمنة أعلى/أسفل ولا تلمس الحواف (14px)؛
+   2) شريط التبويبات صفّ أفقي قابل للسحب بلا التفاف يكسر الإيقاع؛
+   3) الصف: أيقونة 34px نص 14px وصف 12.5px (سطري) وتباعد 12px، ومنطقة
+      الفتح/الإغلاق لا تقل عن 44px (لمس مريح على iOS/Android)؛
+   4) شريط البحث دائري والرجوع 40px — أهداف لمس بلا ضغط خاطئ.
+   ========================================================================== */
+
+@media (max-width: 560px) {
+  .skillsPage {
+    max-width: none;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 14px
+      calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .topBar {
+    grid-template-columns: 40px 1fr 40px;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .backButton,
+  .searchCircle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .titleCentered {
+    font-size: 17px;
+    line-height: 24px;
+  }
+
+  .searchWrap :global(input) {
+    font-size: 16px; /* يمنع تكبير iOS التلقائي عند التركيز */
+  }
+
+  .tabBar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    margin-bottom: 6px;
+    padding-bottom: 2px;
+  }
+
+  .tabBar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabChip {
+    flex: none;
+    height: 32px;
+    font-size: 12.5px;
+  }
+
+  .row {
+    gap: 10px;
+    padding: 9px 2px;
+  }
+
+  .rowOpen {
+    gap: 12px;
+  }
+
+  .rowIcon {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  /* حجم القارورة داخل الصف يتبع الحاوية على الهاتف */
+  .rowIcon > span {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .rowIcon > span > svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .rowName {
+    font-size: 14px;
+    line-height: 19px;
+  }
+
+  .rowDesc {
+    font-size: 12.5px;
+    line-height: 17px;
+  }
+
+  .rowActions {
+    margin-inline-end: 2px;
+  }
+
+  .bankDelete {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 380px) {
+  .skillsPage {
+    padding-inline: 12px;
+  }
+
+  .rowDesc {
+    -webkit-line-clamp: 3;
+  }
 }

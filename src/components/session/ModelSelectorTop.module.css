@@ -74,10 +74,10 @@
   /* v1.41.0 根修: fixed + z900 —— inline top/left 对 static 盒无效（破损根因） */
   position: fixed;
   box-sizing: border-box;
-  min-width: 280px;
-  max-width: 340px;
-  padding: 6px;
-  border-radius: 16px;
+  min-width: 256px;
+  max-width: 312px;
+  padding: 5px;
+  border-radius: 14px;
   border: 1px solid var(--dsw-alias-border-l1);
   background: var(--dsw-alias-bg-elevated);
   /* v1.60.0 (شكوى «النافذة تتداول مع الكلمة وراها بلا ظل»): الظل القديم كان
@@ -103,7 +103,7 @@
 
 /* v1.47.0：菜单小节头 —— 大写小字、更宽字距（现代应用 purity） */
 .menuSection {
-  padding: 4px 12px 2px;
+  padding: 4px 10px 2px;
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -117,18 +117,18 @@
 .menuDivider {
   display: block;
   height: 1px;
-  margin: 5px 8px;
+  margin: 4px 6px;
   background: var(--dsw-alias-border-l2);
 }
 
 .option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 10px;
   background: none;
   font: inherit;
   color: var(--dsw-alias-label-primary);
@@ -141,7 +141,7 @@
 
 /* صفوف DeepThink / Effort: أكثر إحكاماً من صفوف النماذج ذات الوصف */
 .optionCompact {
-  padding: 8px 12px;
+  padding: 7px 10px;
 }
 
 .option:hover,
@@ -200,7 +200,7 @@
 }
 
 .optionName {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
   white-space: nowrap;
@@ -234,8 +234,8 @@
 }
 
 .optionDesc {
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 11.5px;
+  line-height: 1.4;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -288,133 +288,20 @@
   color: var(--dsw-alias-brand-primary);
 }
 
-/* v1.48.3 → الجولة 10：档位内联滑块（见下方 effortBlock 区块说明） */
-
-/* v1.48.3 → الجولة 10（用户命令 «مثل تبع انت بي دقه … حتي تبع effort اعمل نفس
-   تبعك»）：档位选择从二级浮层改为菜单内联的分段滑块（参考截图同款）——
-   二级浮层在手机上从屏幕右缘溢出（用户报告的 «مشكله علي هواتف»），
-   内联滑块从根上消灭该问题；滑块拇指随选中档平滑滑动。 */
-
-.effortBlock {
-  margin-top: 6px;
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
-}
-
-.effortHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 0 2px 8px;
-  min-width: 0;
-}
-
-.effortTitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.effortTitle svg {
-  width: 14px;
-  height: 14px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.effortValue {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.effortValueActive {
-  color: var(--dsw-alias-brand-text);
-}
-
-/* المقطع المنزلق: مضلع رمادي هادئ، المقسومات متساوية، والنابة البيضاء تنزلق
-   إلى الشريحة المختارة (نفس لغة المرجع) */
-/* v1.60.0 — هندسة موحّدة: 10/8/8 نصف قطر متسق بصريًا، حشو 3px متساوٍ على
-   الأطراف، وحلقة داخلية تفصل المضلع عن خلفية القائمة بدل حافة «حادّة». */
-.effortTrack {
-  position: relative;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  box-sizing: border-box;
-  height: 32px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-skeleton);
-  outline: none;
-}
-
-.effortThumb {
-  position: absolute;
-  top: 3px;
-  bottom: 3px;
-  border-radius: 8px;
-  background: var(--dsw-alias-button-elevated-fill);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
-  transition:
-    left 0.2s cubic-bezier(0.32, 0.72, 0.24, 1),
-    width 0.2s cubic-bezier(0.32, 0.72, 0.24, 1);
-  pointer-events: none;
-}
-
-/* التمركز: كل مقطع شبكة 1fr بمحتوى متمركز — لا نصّ ملتصق بالحافة اليمنى
-   ولا حشو غير متساوٍ (كان text-align: inherit من إعادة ضبط الأزرار). */
-.effortSeg {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 16px;
-  color: var(--dsw-alias-label-tertiary);
-  text-align: center;
-  cursor: pointer;
-  outline: none;
-  user-select: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  padding: 0 6px;
-  transition:
-    color var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out);
-}
-
-.effortSeg:hover {
-  color: var(--dsw-alias-label-secondary);
-}
-
-.effortSeg:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
-}
-
-.effortSegActive,
-.effortSegActive:hover {
-  color: var(--dsw-alias-label-primary);
-  font-weight: 600;
-}
-
-/* الهاتف: القائمة تمد عرض الشاشة بهوامش 8px بدل الارتكاز على نقطة قد تقصها */
+/* الهاتف: القائمة تمد عرض الشاشة بهوامش 8px بدل الارتكاز على نقطة قد تقصها
+   v2.6: ارتفاع أقصى محسوب من الشاشة الفعلية (dvh) ومساحة آمنة سفلية، فالقائمة
+   لا تلامس حافة الهاتف ولا تخرج عن الشاشة على أي منصة. */
 @media (max-width: 520px) {
   .menu {
     left: 8px !important;
     right: 8px !important;
+    bottom: auto !important;
     width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
+    max-height: min(62dvh, 420px) !important;
+    border-radius: 18px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -433,18 +320,14 @@
 
 :global(body.motion-off) .menu,
 :global(body.motion-off) .chevron,
-:global(body.motion-off) .checkDraw,
-:global(body.motion-off) .effortThumb,
-:global(body.motion-off) .effortSeg {
+:global(body.motion-off) .checkDraw {
   animation: none;
   transition: none;
 }
 
 :global(body.motion-reduced) .menu,
 :global(body.motion-reduced) .chevron,
-:global(body.motion-reduced) .checkDraw,
-:global(body.motion-reduced) .effortThumb,
-:global(body.motion-reduced) .effortSeg {
+:global(body.motion-reduced) .checkDraw {
   animation: none;
   transition: none;
 }

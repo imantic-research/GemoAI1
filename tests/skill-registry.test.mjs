@@ -28,14 +28,16 @@ const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const { skillLibrary } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
 const { BUILTIN_SKILL_SEEDS, LEGACY_CLAUDE_SKILL_IDS } = skillLibrary
 
-test('مكتبة Gemo + المهارات المشهورة: 16 مهارة مدمجة بأجسامها مباشرة (v0.7.1)', () => {
+test('مكتبة Gemo + المهارات المشهورة: 19 مهارة مدمجة بأجسامها مباشرة (v2.6)', () => {
   // v0.7.1 — 7 مهارات Gemo + 9 مهارات مشهورة تستعملها كل التطبيقات
   // (Deep Research، Challenge my thinking، Doc co-authoring، Document review،
   //  Internal comms، Meeting prep، Refine my writing، Web developer،
   //  Create a presentation) — كلها شات خالص.
-  assert.equal(BUILTIN_SKILL_SEEDS.length, 16)
+  // v2.6 — +3 مهارات بحث احترافية لأهل البحث: Research brief،
+  // Source verification، Literature review.
+  assert.equal(BUILTIN_SKILL_SEEDS.length, 19)
   const ids = BUILTIN_SKILL_SEEDS.map((s) => s.id)
-  assert.equal(new Set(ids).size, 16, 'duplicate ids')
+  assert.equal(new Set(ids).size, 19, 'duplicate ids')
   for (const seed of BUILTIN_SKILL_SEEDS) {
     assert.equal(typeof seed.prompt, 'string', `seed ${seed.id} carries its prompt body`)
     assert.ok(seed.prompt.length > 200, `seed ${seed.id} prompt is suspiciously short`)

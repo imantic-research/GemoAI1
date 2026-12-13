@@ -53,13 +53,29 @@ test('الموافقات: نظام الموافقات العام أُزيل — 
   assert.ok(security.includes('requiresUserConfirmation'), 'sensitive external actions keep user confirmation')
 })
 
-test('منتقي النماذج: شرائح قوة مدمجة بلا قائمة فرعية + إصلاح عرض الهاتف', () => {
+test('منتقي النماذج: بلا شرائح جهد مدمجة + قائمة هاتف مضبوطة', () => {
   const tsx = read('src/components/session/ModelSelectorTop.tsx')
-  assert.ok(tsx.includes('effortTrack') && tsx.includes('effortThumb'), 'inline segmented effort track required')
-  assert.ok(!tsx.includes('effortPopover'), 'the side submenu must be gone (phone overflow root)')
+  // v2.6 — الجهد انتقل إلى صندوق الإرسال (بجوار زر الإرسال)؛ لا شرائح هنا.
+  assert.ok(!tsx.includes('effortTrack') && !tsx.includes('effortThumb'), 'effort left the model menu')
+  assert.ok(!tsx.includes('effortPopover'), 'no side submenu at all')
   const css = read('src/components/session/ModelSelectorTop.module.css')
   assert.ok(!css.includes('.effortPopover'), 'dead submenu CSS removed')
+  assert.ok(!css.includes('.effortTrack') && !css.includes('.effortSeg'), 'effort CSS removed from the menu')
   assert.ok(css.includes('max-width: 520px') && css.includes('left: 8px !important'), 'phone menu stretches edge-to-edge')
+  assert.ok(css.includes('dvh'), 'phone menu height is bounded by the real viewport')
+})
+
+test('الجهد: متحكم بجوار زر الإرسال يفتح نافذة منزلقة (v2.6)', () => {
+  const input = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(input.includes('<EffortControl />'), 'composer renders the effort control next to send')
+  const control = read('src/components/session/EffortControl.tsx')
+  assert.ok(control.includes('styles.track') && control.includes('styles.thumb'), 'segmented slider with a moving thumb')
+  assert.ok(control.includes('role="dialog"') && control.includes('aria-modal'), 'accessible dialog')
+  assert.ok(control.includes('setPointerCapture'), 'pointer drag supported')
+  assert.ok(control.includes('setModelEffort'), 'writes the real effort setting')
+  const css = read('src/components/session/EffortControl.module.css')
+  assert.ok(css.includes('env(safe-area-inset-bottom'), 'phone safe area respected')
+  assert.ok(css.includes('body.motion-off') && css.includes('body.motion-reduced'), 'motion switches respected')
 })
 
 test('الأيقونة: أصول جديدة بلون علامة السبلاش', () => {
