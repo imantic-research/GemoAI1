@@ -31,7 +31,9 @@ type Round = [UserMessage, AssistantMessage]
 
 const inMemorySummaries = new Map<string, { summary: string; createdAt: number }>()
 
-const cacheKey = (sessionId: string, rounds: Round[]): string => {
+/** R5 — مفتاح الخزن نفسه الذي يحسبه مسار الطلب: يُصدَّر ليحسبه التحميل
+ * الاستباقي في الخلفية بنفس القيمة تماماً فيضرب نفس المدخل. */
+export const autoCompactCacheKey = (sessionId: string, rounds: Round[]): string => {
   const last = rounds.at(-1)
   return `${sessionId}:${last ? (last[0]?.id ?? 'none') : 'none'}:${rounds.length}`
 }
@@ -69,11 +71,17 @@ const cleanSummary = (text: string): string | null => {
 export const clearAutoCompactSummaries = (sessionId?: string): void => {
   if (sessionId === undefined) {
     inMemorySummaries.clear()
+    inFlightSummaries.clear()
     return
   }
   for (const key of inMemorySummaries.keys()) {
     if (key.startsWith(`${sessionId}:`)) {
       inMemorySummaries.delete(key)
+    }
+  }
+  for (const key of inFlightSummaries.keys()) {
+    if (key.startsWith(`${sessionId}:`)) {
+      inFlightSummaries.delete(key)
     }
   }
 }
@@ -86,9 +94,46 @@ export type AutoCompactCaller = (
   signal?: AbortSignal
 ) => Promise<string>
 
+/* R5-TTFT — الطلبات الجارية للخلاصات: طلب واحد لكل مفتاح يتشاركه كل
+ * المستدعين (الطلب الحي + التحميل الاستباقي في الخلفية)، والتوليد يُكمِل
+ * حتى لو انسحب مستدعٍ واحد بانتهاء مهلته — النتيجة تُخزَّن للدور القادم. */
+const inFlightSummaries = new Map<string, Promise<string | null>>()
+
+/** سقف انتظار الطلب الحي على الخلاصة — حماية زمن أول كلمة (كان بلا سقف) */
+export const AUTO_COMPACT_MAX_WAIT_MS = 1500
+
+const raceWithTimeout = async <T>(
+  promise: Promise<T>,
+  timeoutMs: number
+): Promise<T | null> => {
+  if (timeoutMs <= 0) {
+    return null
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs)
+      }),
+    ])
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer)
+    }
+  }
+}
+
 /**
  * يضمن وجود خلاصة للجولات المُقصّة: خزن → توليد → خزن.
  * يُرجع null إذا لم تصلح أي جولة للتلخيص أو فشل الطلب — لا يرمي أبداً.
+ *
+ * R5-TTFT — سلوك جديد بالكامل تحت الغطاء:
+ * - التوليد يبدأ مرة واحدة لكل مفتاح ويُشارك مع كل مستدعٍ (in-flight dedup).
+ * - الطلب الحي ينتظر حتى سقف AUTO_COMPACT_MAX_WAIT_MS فقط: عند تجاوزه يرجع
+ * null فوراً (هضم محلي هذه الدور) بينما يستمر التوليد بالخلفية ويُخزَّن
+ * للدور القادم — لم يعد توليد الخلاصة قادراً على حبس أول كلمة.
+ * - maxWaitMs: 0 = استدعاء خلفي صرف (التحميل الاستباقي بعد التسوية).
  */
 export const ensureAutoCompactSummary = async (
   sessionId: string,
@@ -96,22 +141,40 @@ export const ensureAutoCompactSummary = async (
   call: AutoCompactCaller,
   context: Parameters<typeof completeText>[0],
   model: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { maxWaitMs?: number }
 ): Promise<string | null> => {
   const usable = omittedRounds.slice(-MAX_ROUNDS_IN_SUMMARY_REQUEST)
   if (usable.length === 0) {
     return null
   }
-  const key = cacheKey(sessionId, omittedRounds)
+  const key = autoCompactCacheKey(sessionId, omittedRounds)
   const cached = inMemorySummaries.get(key)
   if (cached) {
     return cached.summary
   }
+  let running = inFlightSummaries.get(key)
+  if (!running) {
+    running = generateSummaryAndCache(usable, call, context, model, signal, key)
+    inFlightSummaries.set(key, running)
+  }
+  return raceWithTimeout(running, options?.maxWaitMs ?? AUTO_COMPACT_MAX_WAIT_MS)
+}
+
+const generateSummaryAndCache = async (
+  usable: Round[],
+  call: AutoCompactCaller,
+  context: Parameters<typeof completeText>[0],
+  model: string,
+  signal: AbortSignal | undefined,
+  key: string
+): Promise<string | null> => {
   const transcript = usable
     .map((round) => excerptOf(round))
     .filter((part): part is string => part !== null)
     .join('\n\n')
   if (!transcript) {
+    inFlightSummaries.delete(key)
     return null
   }
   try {
@@ -129,6 +192,7 @@ export const ensureAutoCompactSummary = async (
       signal
     )
     const summary = cleanSummary(raw)
+    inFlightSummaries.delete(key)
     if (!summary) {
       return null
     }
@@ -141,6 +205,7 @@ export const ensureAutoCompactSummary = async (
     inMemorySummaries.set(key, { summary, createdAt: Date.now() })
     return summary
   } catch {
+    inFlightSummaries.delete(key)
     return null
   }
 }

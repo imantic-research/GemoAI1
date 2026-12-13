@@ -43,6 +43,10 @@ import {
 } from '../../../providers/reachability.js'
 import { compactAgentTrail, sanitizeTrailForResume, summarizeTrailForToollessFallback, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
+import { ensureAutoCompactSummary } from '../../autoCompact.js'
+import { predictNextOmittedRounds } from '../../autoCompactPrefetch.js'
+import { getVisibleMessages } from '../../branches.js'
+import { continuationSeamDisplay, createContinuationSeam, type ContinuationSeam } from '../../continuationSeam.js'
 import { bumpEngineCounter } from '../../../tools/toolDiagnostics.js'
 import { extractDeliveryFiles } from '../../fileDelivery.js'
 import { notifySystem } from '../../../notifications/store.js'
@@ -130,6 +134,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   // S2 — خطة جولة الاستمرار التلقائي (إن وجدت): تُحسب قبل التسوية النهائية
   // حتى لا يُعلن اكتمال المساعد ولا يُشغّل صوت النهاية بين الجولات.
   let autoContinue: { depth: number } | null = null
+  // R5 — لحام وصل الاستمرار: يُنشط فقط لطلبات الاستئناف (بادئة موجودة)،
+  // ويُحتَجز لأول بلوك نص جديد في الطلب كله (عبر كل جولات الأدوات).
+  let seamClaimable = request.prefix !== undefined
+  let seamState: { seam: ContinuationSeam; replyIndex: number } | null = null
   try {
     const research = await runResearchPhase(ctx)
     if (research === 'stop') {
@@ -360,7 +368,44 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               updateSession(ctx.sessionId, (session) => (session.title ? session : { ...session, title }))
               titleRequests.delete(ctx.controller)
             }
+            // R5 — لحام وصل الاستئناف: قبل إضافة أول بلوك نص جديد، التقط نص
+            // الرسالة المتراكم (أساس المقارنة)؛ وبعده احجز هذا البلوك للحلاام.
+            const seamTextBefore = seamClaimable ? getReplyText(ctx.reply) : ''
+            const seamTextStart =
+              seamClaimable &&
+              event.type === 'content_block_start' &&
+              event.content_block.type === 'text'
+            const seamTextDelta =
+              seamState !== null &&
+              event.type === 'content_block_delta' &&
+              event.delta.type === 'text_delta' &&
+              blockIndexes.get(event.index) === seamState.replyIndex
             ctx.reply = applyEvent(ctx.reply, event, Date.now(), blockIndexes)
+            if (seamTextStart) {
+              seamClaimable = false
+              const claimedIndex = blockIndexes.get(event.index)
+              if (claimedIndex !== undefined) {
+                seamState = { seam: createContinuationSeam(seamTextBefore), replyIndex: claimedIndex }
+              }
+            } else if (
+              seamTextDelta &&
+              seamState &&
+              event.type === 'content_block_delta' &&
+              event.delta.type === 'text_delta'
+            ) {
+              // دلالة استبدال: نص البلوك يُعاد تعيينه إلى النص بعد شطب أي
+              // تكرار عند الملتقى (التقدير يُصحّح نفسه حتى لو نما التطابق).
+              const display = continuationSeamDisplay(seamState.seam, event.delta.text)
+              const seamBlock = ctx.reply.blocks[seamState.replyIndex]
+              if (seamBlock && seamBlock.type === 'text') {
+                ctx.reply = {
+                  ...ctx.reply,
+                  blocks: ctx.reply.blocks.map((block, index) =>
+                    index === seamState!.replyIndex ? { ...block, text: display } : block
+                  ),
+                }
+              }
+            }
             if (document.visibilityState === 'hidden') {
               flush(ctx)
             } else if (!ctx.frame) {
@@ -1432,6 +1477,43 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     dequeueQueuedSend(ctx.sessionId)
   }
   persist(ctx.sessionId)
+  // R5-TTFT — التحميل الاستباقي لخلاصة الضغط بعد استقرار الرد: الجولات
+  // التي سيقصّها الطلب القادم (تنبؤ صرف بنفس صيغة مسار الطلب) تُلخَّص
+  // الآن في الخلفية (maxWaitMs: 0) فيجد الطلب القادم الخلاصة في الكاش
+  // فوراً بدل نداء نموذج كامل يحبس أول كلمة على المسار الحرج.
+  // تُتخطى جولات الاستمرار (نفس الرسالة تستقر مرة واحدة في النهاية).
+  if (
+    ctx.reply.status === 'done' &&
+    ctx.engineSettings.autoCompact &&
+    !ctx.request.prefix &&
+    !ctx.controller.signal.aborted &&
+    !get().importingHistory
+  ) {
+    const settledSession = getSession(ctx.sessionId)
+    if (settledSession) {
+      const predictedOmitted = predictNextOmittedRounds({
+        history: getVisibleMessages(settledSession),
+        contextTokens:
+          getModelInfoIn(ctx.snapshotProviderRecord, ctx.requestModel)?.contextLength ?? null,
+        lean: true,
+        reserveTokens: 0,
+        // تقدير ثابت لحجم رسالة النظام: في وضع lean يسود سقف الـ8 جولات
+        // على قرار القص، فالتقدير لا يغيّر التنبؤ في النطاق السائد.
+        systemPromptTokens: 3200,
+      })
+      if (predictedOmitted.length > 0) {
+        void ensureAutoCompactSummary(
+          ctx.sessionId,
+          predictedOmitted,
+          (context, request, signal) => completeText(context, request, signal),
+          ctx.providerContext,
+          ctx.requestModel,
+          undefined,
+          { maxWaitMs: 0 }
+        )
+      }
+    }
+  }
   if (autoContinue) {
     // S2 — جولة الاستمرار مجدولة: نفس الرسالة (نفس id) تُستكمل، المعرفات
     // محفوظة، والدمج بلا تكرار/فقد. القرار حُسب من shouldAutoContinue الصرف.
