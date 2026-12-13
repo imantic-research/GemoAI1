@@ -172,6 +172,12 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
     }
   }
 
+  /* R5-TTFT — ثبات البادئة: كل الوحدات الساكنة (نص ثابت بين الأدوار)
+     تأتي أولاً بالترتيب نفسه، وكل الحقائق الديناميكية التي تتغير كل دور
+     (حزام الأدوات، حقائق النموذج، حقائق السياق، شكل الرد) تُجمع في الذيل.
+     النتيجة: بادئة رسالة النظام متطابقة بايت-بايت بين الأدوار، فتضرب
+     مقدمو الخدمة كاش البادئة (prompt prefix caching) على الجزء الثابت
+     — تحضير أسرع (TTFT أقل) وكلفة مدخلات أقل، مع بقاء نفس المحتوى. */
   add('CORE_IDENTITY', CORE_IDENTITY, 0, true)
   add('OPERATING_RULES', OPERATING_RULES, 0, true)
   add('REASONING_DISCIPLINE', REASONING_DISCIPLINE, 1)
@@ -183,21 +189,22 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
   add('RESPONSE_POLICY', RESPONSE_POLICY, 0, true)
   add('LANGUAGE_POLICY', LANGUAGE_POLICY, 0, true)
   add('TOOL_POLICY', TOOL_POLICY, 0, true)
-  add('RUNTIME_TOOL_BELT', toolBeltText(options.toolNames, options.toolsEnabled === true), 1)
   add('MODEL_CAPABILITIES', MODEL_CAPABILITIES, 3)
-  add('MODEL_FACTS', modelFactsText(options.model), 3)
   add('KNOWLEDGE_BOUNDARY', KNOWLEDGE_BOUNDARY, 3)
   add('CONTEXT_POLICY', CONTEXT_POLICY, 4)
-  add('CONTEXT_FACTS', contextFactsText(options.model, options.injectedContextTokens), 4)
   add('SAFETY_POLICY', SAFETY_POLICY, 0, true)
   add('OUTPUT_FORMAT', OUTPUT_FORMAT, 3)
-  add('RESPONSE_SHAPE', RESPONSE_SHAPE_EN[shape], 3)
-  if (options.slides === true) {
-    add('SLIDE_DECK', SLIDE_DECK, 8)
-  }
   add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6)
   add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
   add('SKILLS', options.skills, 5)
+  /* الذيل الديناميكي — يتغير كل دور، فيجب أن يأتي بعد كل الثابت */
+  add('RUNTIME_TOOL_BELT', toolBeltText(options.toolNames, options.toolsEnabled === true), 1)
+  add('MODEL_FACTS', modelFactsText(options.model), 3)
+  add('RESPONSE_SHAPE', RESPONSE_SHAPE_EN[shape], 3)
+  add('CONTEXT_FACTS', contextFactsText(options.model, options.injectedContextTokens), 4)
+  if (options.slides === true) {
+    add('SLIDE_DECK', SLIDE_DECK, 8)
+  }
 
   const budgetTokens = options.budgetTokens ?? getPromptBudgetTokens()
   const measure = (list: Section[]) =>

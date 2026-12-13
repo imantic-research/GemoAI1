@@ -359,17 +359,15 @@ export const buildOpenAIRequest = async (
   const providerContextForVision = getProviderContext()
   const questionHasImages = question.files.some((file) => file.isImage)
   let visionEvidence = visionEvidenceOf(providerContextForVision, modelInfo ?? { id: model })
-  if (!visionEvidence.active && questionHasImages && (visionEvidence.source === 'none' || visionEvidence.status === 'unknown')) {
-    const probeVerdict = await probeModelVision(providerContextForVision, model)
-    if (probeVerdict === 'supported') {
-      visionEvidence = { active: true, source: 'server-receipt', status: 'supported' }
-    } else if (probeVerdict === 'unsupported') {
-      visionEvidence = { active: false, source: 'server-receipt', status: 'unsupported' }
-    }
-  }
-  const vision = visionEvidence.active
-  const visionUnsupportedByEvidence =
-    !vision && visionEvidence.source === 'server-receipt'
+  // R5-TTFT — فحص الرؤية يُطلَق فوراً ولا يُنتظر هنا: يعمل بالتوازي مع
+  // تخطيط السياق وطلب الخلاصة، فزمن الشبكة الخاص به يختفي داخل الزمن
+  // الأكبر بدل أن يُضاف تسلسلياً إلى زمن أول كلمة.
+  const visionProbe =
+    !visionEvidence.active &&
+    questionHasImages &&
+    (visionEvidence.source === 'none' || visionEvidence.status === 'unknown')
+      ? probeModelVision(providerContextForVision, model)
+      : null
   const contextLength = Math.floor(
     (modelInfo?.contextLength && modelInfo.contextLength > 0
       ? modelInfo.contextLength
@@ -406,6 +404,60 @@ export const buildOpenAIRequest = async (
     ].reduce((sum, part) => sum + (part ? estimateTextTokens(part) : 0), 0) +
     (injections.toolsReserveTokens ?? 0) +
     (injections.trailReserveTokens ?? 0)
+  // R5-TTFT — تخطيط الجولات ببادئة تقديرية (فارق توكنات الرؤية الضئيل لا
+  // يغيّر قرار الاحتفاظ/الحذف) حتى يستمر العمل بينما فحص الرؤية جارٍ.
+  const provisionalPromptTokens = estimateTextTokens(
+    getSystemPrompt({
+      lean,
+      responseShape,
+      slides: SLIDE_INTENT_RE.test(question.content),
+      model: {
+        id: model,
+        contextTokens: contextLength,
+        maxOutputTokens: modelInfo?.maxOutputTokens ?? null,
+        vision: visionEvidence.active,
+        visionSource: visionEvidence.source,
+      },
+      injectedContextTokens: contextReserve,
+    })
+  )
+  const keptRounds = selectContextRounds(leanHistory, question, contextLength, {
+    reserveTokens: contextReserve,
+    systemPromptTokens: provisionalPromptTokens,
+  })
+  const totalRounds = getContextRounds(leanHistory).length
+  const budgetOmittedRounds =
+    keptRounds.length < totalRounds
+      ? getContextRounds(leanHistory).slice(0, totalRounds - keptRounds.length)
+      : []
+  const capOmittedRounds = getContextRounds(history.slice(0, Math.max(0, history.length - leanHistory.length)))
+  const omittedRounds = [...capOmittedRounds, ...budgetOmittedRounds]
+  // R5-TTFT — طلب الخلاصة يُطلَق الآن (خلفية) قبل انتظار فحص الرؤية: أثقل
+  // عمليتين على المسار الحرج (شبكة الفحص + توليد الخلاصة) تعملان معاً.
+  const summaryTicket =
+    omittedRounds.length > 0 &&
+    useEngineSettings.getState().autoCompact &&
+    !injections.compactSummaryDisabled
+      ? ensureAutoCompactSummary(
+          injections.sessionId ?? '',
+          omittedRounds,
+          (context, request, signal) => completeText(context, request, signal),
+          providerContextForVision,
+          model,
+          undefined
+        )
+      : null
+  if (visionProbe) {
+    const probeVerdict = await visionProbe
+    if (probeVerdict === 'supported') {
+      visionEvidence = { active: true, source: 'server-receipt', status: 'supported' }
+    } else if (probeVerdict === 'unsupported') {
+      visionEvidence = { active: false, source: 'server-receipt', status: 'unsupported' }
+    }
+  }
+  const vision = visionEvidence.active
+  const visionUnsupportedByEvidence =
+    !vision && visionEvidence.source === 'server-receipt'
   // The prompt composer renders only verified facts about the active model.
   const systemPrompt = getSystemPrompt({
     lean,
@@ -420,37 +472,21 @@ export const buildOpenAIRequest = async (
     },
     injectedContextTokens: contextReserve,
   })
-  const keptRounds = selectContextRounds(leanHistory, question, contextLength, {
-    reserveTokens: contextReserve,
-    systemPromptTokens: estimateTextTokens(systemPrompt),
-  })
-  const totalRounds = getContextRounds(leanHistory).length
-  const budgetOmittedRounds =
-    keptRounds.length < totalRounds
-      ? getContextRounds(leanHistory).slice(0, totalRounds - keptRounds.length)
-      : []
-  const capOmittedRounds = getContextRounds(history.slice(0, Math.max(0, history.length - leanHistory.length)))
-  const omittedRounds = [...capOmittedRounds, ...budgetOmittedRounds]
   /* T2-#17 — Auto-compact: عند قصّ جولات فعلي، تُولَّد (مرة واحدة، مخزّنة)
      خلاصة حقيقية عبر النموذج وتحلّ محل هضم أول-72-حرفاً. الفشل أو الإيقاف
      يعودان بالهضم المحلي الحالي — لا نقطة فشل جديدة في الإرسال. */
-  let earlierContext: string | undefined
-  if (omittedRounds.length > 0 && useEngineSettings.getState().autoCompact && !injections.compactSummaryDisabled) {
-    const summary = await ensureAutoCompactSummary(
-      injections.sessionId ?? '',
-      omittedRounds,
-      (context, request, signal) => completeText(context, request, signal),
-      providerContextForVision,
-      model,
-      undefined
-    )
-    earlierContext = summary ? autoCompactContext(summary) : summarizeEarlierRounds(omittedRounds)
-  } else {
-    earlierContext = summarizeEarlierRounds(omittedRounds)
-  }
+  const summary = summaryTicket ? await summaryTicket : null
+  const earlierContext = summary
+    ? autoCompactContext(summary)
+    : summarizeEarlierRounds(omittedRounds)
   const pinnedCodeContext = extractPinnedCodeContext(omittedRounds)
   const scopedFiles = [...question.files, ...keptRounds.flatMap(([user]) => user.files)]
-  const images = vision ? await loadImageDataUrls(scopedFiles) : new Map<string, string>()
+  // R5-TTFT — الصور والنصوص تُحمَّل معاً بالتوازي (كانتا تسلسليتين)،
+  // فتُختصر المدة إلى أقصى قراءة واحدة بدل مجموع القراءات.
+  const [images, texts] = await Promise.all([
+    vision ? loadImageDataUrls(scopedFiles) : Promise.resolve(new Map<string, string>()),
+    loadTextAttachments(scopedFiles),
+  ])
   const questionImages = question.files.filter((file) => file.isImage)
   const visionHonestyNotice =
     !vision && questionImages.length > 0
@@ -461,7 +497,6 @@ export const buildOpenAIRequest = async (
           'In your reply: (1) tell the user clearly, in their language and in the first lines, that the image(s) could not be viewed because the current model has no (verified) vision; (2) never describe, guess or invent the image content; (3) offer the real alternatives: paste the relevant content as text/code, or pick a vision-capable model in Settings → Providers (a model whose capabilities include image input); (4) if the message text alone is answerable, answer it normally.',
         ].join('\n')
       : undefined
-  const texts = await loadTextAttachments(scopedFiles)
   const messages = toOpenAIMessages(
     systemPrompt,
     leanHistory,
