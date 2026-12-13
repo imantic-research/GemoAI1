@@ -100,10 +100,16 @@ test('v2.5: قراءة الردود بصوت أُزيلت من الجذور (ط�
   assert.ok(!exists('src/components/messages/ReadAloudButton.tsx'), 'the read-aloud button is deleted')
 })
 
-test('v2.4: لوحة الصوت بلغة Cloud 2026 — بلا هالات دوّارة ولا توهج صاخب', () => {
+test('v2.6: لوحة الصوت من الجذور على هندسة المرجع — بطاقة داكنة + موجة + زر إيقاف', () => {
   const css = read('src/components/chatInput/VoiceRecorder.module.css')
   assert.ok(!css.includes('voice-blob'), 'rotating blob system removed')
-  assert.ok(css.includes('.identity'), 'Cloud identity disc')
-  assert.ok(css.includes('.levelTrack') && css.includes('.levelFill'), 'precise live level meter')
-  assert.ok(css.includes('--voice-level'), 'voice level drives the design (kept from the auto experience)')
+  assert.ok(!css.includes('.identity'), 'the old identity disc is gone')
+  assert.ok(css.includes('.panel') && css.includes('#191a1d'), 'one dark card in both themes (reference)')
+  assert.ok(css.includes('.bars') && css.includes('.bar'), 'live bar wave required')
+  assert.ok(css.includes('.stop') && css.includes('.square'), 'white circular stop with a dark square')
+  assert.ok(css.includes('.meter') && css.includes('.meterFill'), 'precise live level meter')
+  assert.ok(css.includes('--voice-level'), 'voice level drives the design')
+  const tsx = read('src/components/chatInput/VoiceRecorder.tsx')
+  assert.ok(tsx.includes('styles.transcript') && tsx.includes('voiceRecorderListening'), 'live transcript line kept')
+  assert.ok(tsx.includes('voiceInputCancel'), 'cancel stays available')
 })

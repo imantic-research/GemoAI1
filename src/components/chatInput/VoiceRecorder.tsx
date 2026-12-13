@@ -1,16 +1,15 @@
 import { useEffect, useRef } from 'react'
 import clsx from 'clsx'
-import { ArrowUpIcon, X } from '../base/lucideMood.js'
-import { HeroIcon } from '../base/heroIcons.js'
+import { X } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import type { VoiceInputStatus } from './useVoiceInput.js'
 import styles from './VoiceRecorder.module.css'
 
-const BAR_COUNT = 36
+const BAR_COUNT = 14
 const idleBar = (index: number, tick: number): number => {
   const a = Math.sin(tick * 0.011 + index * 0.55) * 0.5 + 0.5
   const b = Math.sin(tick * 0.023 + index * 1.3) * 0.5 + 0.5
-  return 10 + (a * 0.6 + b * 0.4) * 34
+  return 8 + (a * 0.6 + b * 0.4) * 22
 }
 
 const formatTime = (seconds: number): string => {
@@ -20,16 +19,15 @@ const formatTime = (seconds: number): string => {
 }
 
 /**
- * v2.4 (أمر «تصميم تبع صوت زيله و استعمل نفس تصميم تبع كلاود 2026 ججيبه
- * بي دقه عاديو زيل نضام قديم») — إعادة بناء لوحة الصوت بلغة تصميم صفحة
- * Cloud (2026) نفسها: بطاقة مرتفعة هادئة بلا هالات ولا تدرجات صاخبة،
- * قرص هوية بأيقونة رسمية بغسلة العلامة، سطر تفاصيل دقيق، حبّة حالة،
- * ومقياس مستوى رفيع — كل شيء يتنفس مع مستوى الصوت الفعلي (--voice-level)
- * بدقة: قرص الهوية يشتد، مقياس المستوى يمتلئ، وأعمدة الموجة ترتفع.
+ * v2.6 — لوحة الصوت أُعيد تصميمها من الجذور على غرار المرجع الذي أرسله
+ * المستخدم: بطاقة داكنة واحدة (في الوضعين) بزوايا كبيرة، النص الحي يساراً،
+ * وإلى يمينه موجة أعمدة دقيقة + زر إيقاف أبيض دائري بداخله مربع داكن —
+ * نفس هندسة الصورة، بلا هالات ولا بطاقات داخل بطاقة.
  *
- * حلقة rAF واحدة تقرأ AnalyserNode الحقيقي (إملاء حي أو تسجيل) وتكتب
- * المستوى اللحظي في متغير CSS على جذر اللوحة — بلا حالة React ولا إعادة
- * رسم: الخلفية تتغير مع الكلام نفسه.
+ * حلقة rAF واحدة تقرأ AnalyserNode الحقيقي وتكتب المستوى في --voice-level
+ * على جذر اللوحة (بلا حالة React): الأعمدة تتحرك والشريط السفلي يمتلئ مع
+ * الكلام نفسه. زر × الصغير يبقي الإلغاء متاحاً (وظيفة محفوظة)، وكل الأهداف
+ * اللمسية ≥ 40px.
  */
 export const VoiceRecorder = ({
   status,
@@ -57,7 +55,7 @@ export const VoiceRecorder = ({
       return
     }
     let frame = 0
-    const heights = Array.from({ length: BAR_COUNT }, () => 10)
+    const heights = Array.from({ length: BAR_COUNT }, () => 8)
     const dataHolder: Uint8Array<ArrayBuffer>[] = []
     const tick = () => {
       const root = rootRef.current
@@ -77,10 +75,8 @@ export const VoiceRecorder = ({
           const v = (data[i] - 128) / 128
           sum += v * v
         }
-        level = Math.sqrt(sum / data.length) // RMS 0..1
+        level = Math.sqrt(sum / data.length)
       }
-      /* المستوى المطلق منخفض بطبيعته (0.02–0.2) — يُضخّم ويلين بحركة
-         نموّية حتى يتنفس التصميم مع الكلام لا مع الضجيج */
       const shaped = Math.min(1, Math.pow(level * 4.2, 0.72))
       if (root) {
         root.style.setProperty('--voice-level', shaped.toFixed(3))
@@ -88,13 +84,15 @@ export const VoiceRecorder = ({
       const now = performance.now()
       if (container) {
         for (let i = 0; i < BAR_COUNT; i += 1) {
+          // قمة الموجة في المنتصف: أعلى في الوسط وأقصر عند الطرفين
+          const center = 1 - Math.abs(i - (BAR_COUNT - 1) / 2) / ((BAR_COUNT - 1) / 2)
           const target = analyser
-            ? 10 + shaped * (0.5 + 0.5 * Math.abs(Math.sin(now * 0.006 + i * 0.9))) * 46
+            ? 8 + shaped * (0.35 + 0.65 * Math.abs(Math.sin(now * 0.006 + i * 0.9))) * (14 + center * 20)
             : idleBar(i, now)
-          heights[i] += (target - heights[i]) * 0.35
+          heights[i] += (target - heights[i]) * 0.32
           const bar = container.children[i] as HTMLElement | undefined
           if (bar) {
-            bar.style.height = `${Math.max(4, Math.round(heights[i]))}px`
+            bar.style.height = `${Math.max(5, Math.round(heights[i]))}px`
           }
         }
       }
@@ -108,90 +106,62 @@ export const VoiceRecorder = ({
     return null
   }
 
+  const label = recording ? t('voiceInputStop') : t('voiceRecorderTranscribing')
+
   return (
     <div
       ref={rootRef}
       className={clsx(styles.panel, status === 'transcribing' && styles.transcribing)}
       role="status"
-      aria-label={recording ? t('voiceInputStop') : t('voiceRecorderTranscribing')}
+      aria-label={recording ? t('voiceRecorderListening') : t('voiceRecorderTranscribing')}
     >
-      {/* رأس بلغة صفحة Cloud: قرص هوية + سطر حالة + مؤقّت + حبّة الوضع */}
-      <div className={styles.headerRow}>
-        <span className={styles.identity} aria-hidden>
-          <HeroIcon name="mic-fill" size={17} />
-        </span>
-        <div className={styles.statusText}>
-          <span className={styles.statusTitle}>
-            {recording ? t('voiceRecorderListening') : t('voiceRecorderTranscribing')}
-          </span>
-          <span className={styles.levelTrack} aria-hidden>
-            <span className={styles.levelFill} />
-          </span>
+      <div className={styles.row}>
+        <div className={styles.textCol}>
+          <p className={clsx(styles.transcript, !liveText && styles.transcriptPlaceholder)}>
+            {recording ? liveText || t('voiceRecorderListening') : t('voiceRecorderTranscribing')}
+          </p>
+          {recording ? <span className={styles.timer}>{formatTime(seconds)}</span> : null}
         </div>
-        {recording ? (
-          <span className={styles.timer}>
-            <span className={styles.timerDot} aria-hidden />
-            {formatTime(seconds)}
-          </span>
-        ) : (
-          <span className={clsx(styles.timer, styles.timerBusy)}>
-            <span className={clsx(styles.timerDot, styles.timerDotSpinWrap)} aria-hidden>
-              <span className={styles.spin} />
-            </span>
-            {t('voiceRecorderTranscribing')}
-          </span>
-        )}
-      </div>
 
-      <div className={styles.mainRow}>
-        <button
-          type="button"
-          className={styles.cancelBtn}
-          aria-label={t('voiceInputCancel')}
-          title={t('voiceInputCancel')}
-          onClick={onCancel}
-        >
-          <X size={17} strokeWidth={2.2} aria-hidden />
-        </button>
-        <div className={styles.wave} aria-hidden>
-          <div className={styles.bars} ref={barsRef}>
-            {Array.from({ length: BAR_COUNT }, (_, index) => (
-              <span key={index} className={styles.bar} style={{ height: 10 }} />
-            ))}
+        <div className={styles.controls}>
+          <div className={styles.wave} aria-hidden>
+            <div className={styles.bars} ref={barsRef}>
+              {Array.from({ length: BAR_COUNT }, (_, index) => (
+                <span key={index} className={styles.bar} style={{ height: 8 }} />
+              ))}
+            </div>
           </div>
+
+          <button
+            type="button"
+            className={styles.stop}
+            aria-label={label}
+            title={label}
+            disabled={!recording}
+            onClick={onConfirm}
+          >
+            {recording ? <span className={styles.square} aria-hidden /> : <span className={styles.spin} aria-hidden />}
+          </button>
+
+          <button
+            type="button"
+            className={styles.cancel}
+            aria-label={t('voiceInputCancel')}
+            title={t('voiceInputCancel')}
+            onClick={onCancel}
+          >
+            <X size={14} strokeWidth={2.2} aria-hidden />
+          </button>
         </div>
-        <button
-          type="button"
-          className={clsx(styles.confirmBtn, recording && styles.confirmRecording)}
-          aria-label={t('voiceInputStop')}
-          title={t('voiceInputStop')}
-          disabled={!recording}
-          onClick={onConfirm}
-        >
-          {recording ? (
-            <ArrowUpIcon size={18} strokeWidth={2.4} aria-hidden />
-          ) : (
-            <span className={styles.spin} aria-hidden />
-          )}
-        </button>
       </div>
 
-      <div className={styles.hintsRow} aria-hidden>
-        <span className={styles.hint}>
-          <X size={11} strokeWidth={2.4} />
-          {t('voiceRecorderCancelHint')}
-        </span>
-        <span className={clsx(styles.hint, styles.hintEnd)}>
-          <ArrowUpIcon size={11} strokeWidth={2.4} />
-          {t('voiceRecorderSendHint')}
-        </span>
-      </div>
+      <span className={styles.meter} aria-hidden>
+        <span className={styles.meterFill} />
+      </span>
 
-      {liveText ? (
-        <div className={styles.liveText} aria-live="polite">
-          {liveText}
-        </div>
-      ) : null}
+      <span className={styles.srHint} aria-hidden>
+        {recording ? t('voiceRecorderCancelHint') : t('voiceRecorderSendHint')}
+      </span>
     </div>
   )
 }

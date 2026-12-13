@@ -269,3 +269,45 @@ body:not([data-ds-dark-theme]) .primaryButton:hover {
     margin-top: 4px;
   }
 }
+
+/* v2.6 — مقاسات تفاصيل المهارة على الهواتف: رأس مضغوط، اسم 20px، وشريط
+   إجراءات بلمسة 46px مع مساحة آمنة — بلا خروج عن الشاشة ولا أزرار دقيقة. */
+@media (max-width: 480px) {
+  .page {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px
+      calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .header {
+    margin-bottom: 10px;
+  }
+
+  .backButton {
+    width: 40px;
+    height: 40px;
+  }
+
+  .hero {
+    padding: 12px 0 16px;
+  }
+
+  .name {
+    font-size: 20px;
+    line-height: 27px;
+  }
+
+  .summary {
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .actionBar {
+    padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .actionButton {
+    height: 46px;
+    font-size: 14.5px;
+  }
+}

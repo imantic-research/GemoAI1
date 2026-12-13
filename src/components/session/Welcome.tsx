@@ -104,10 +104,27 @@ export const Welcome = () => {
         <div className={clsx(styles.mascot, styles.enterMascot)}>
           <GemoMascot />
         </div>
-        {/* v0.8.1 — «هذي في الإطار الأحمر»: العلامة الصغيرة تحت التحية أُزيلت
-            (كانت تبدو بقعة غريبة تحت الاسم) — الاسم وحده، نظيف. */}
+        {/* v2.6 — فكرة المرجع الذي أرسله المستخدم (الإطار الأحمر): خط يد مرسوم
+            تحت التحية نفسها. هنا يُرسم مرة واحدة مع الدخول، دافئ وخافت، وليس
+            زخرفة ثابتة تزاحم النص. */}
         <div className={clsx(styles.titleBlock, styles.enterTitle)}>
           <h1 className={styles.title}>{heading}</h1>
+          {heading.trim() ? (
+            <svg className={styles.flourish} viewBox="0 0 148 14" fill="none" aria-hidden>
+              <path
+                className={styles.flourishLine}
+                d="M3 9.2C28 4.6 64 3.1 96 4.4c17 .7 33 2 49 4.2"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              <path
+                className={styles.flourishTail}
+                d="M92 11.6c14 .4 27 1.1 37 2"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : null}
         </div>
         <div className={clsx(styles.cards, styles.enterCards)} role="list">
           {WELCOME_CARDS.map(({ id, Icon, tone, nameKey, draft }) => (

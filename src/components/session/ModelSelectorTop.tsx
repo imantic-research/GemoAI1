@@ -1,23 +1,16 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  BrainIcon,
-  ZapIcon,
-} from '../base/lucideMood.js'
+import { CheckIcon, ChevronDownIcon, BrainIcon } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   useProviders,
   setProviderDefaultModel,
-  setModelEffort,
-  useModelEfforts,
   getActiveModelId,
   getActiveModelInfo,
   GEMO_CLOUD_PROVIDER_ID,
 } from '../../services/providers/store.js'
-import { supportsThinking, getSupportedEfforts, type EffortLevel } from '../../services/providers/capabilities.js'
+import { supportsThinking } from '../../services/providers/capabilities.js'
 import { setThinking, useSettings } from '../../services/settings.js'
 import {
   anchoredFloatingStyle,
@@ -28,15 +21,6 @@ import {
 } from '../base/anchored.js'
 import styles from './ModelSelectorTop.module.css'
 
-const effortLabelKey = (level: EffortLevel) =>
-  level === 'minimal'
-    ? ('modelEffortMinimal' as const)
-    : level === 'low'
-      ? ('modelEffortLow' as const)
-      : level === 'medium'
-        ? ('modelEffortMedium' as const)
-        : ('modelEffortHigh' as const)
-
 type MenuRow =
   | { kind: 'model'; id: string; name: string; tag: string; desc: string; index: number }
   | { kind: 'thinking' }
@@ -46,11 +30,9 @@ export const ModelSelectorTop = () => {
   const providers = useProviders((state) => state.providers)
   const activeId = useProviders((state) => state.activeId)
   const active = providers.find((item) => item.id === activeId)
-  const effortMap = useModelEfforts((state) => state.map)
   const thinking = useSettings((state) => state.thinking)
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState(0)
-  const [effortHighlight, setEffortHighlight] = useState(0)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
   // الجولة 10 — إصلاح «الشريحة المقصوصة»: عند تفعيل DeepThink والقائمة مفتوحة
   // ينمو المحتوى (~85px شرائح قوة التفكير) لكن القياس القديم يبقى → الشريحة
@@ -87,9 +69,7 @@ export const ModelSelectorTop = () => {
   const currentId = getActiveModelId()
   const currentModelMeta = active ? (getActiveModelInfo(currentId) ?? undefined) : undefined
   const thinkingSupported = active ? supportsThinking(active, currentModelMeta) : false
-  const supportedEfforts =
-    active && currentModelMeta ? getSupportedEfforts(active.id, currentModelMeta) : []
-  const measureKey = `${thinking}:${open}:${thinkingSupported}:${supportedEfforts.length}:${active?.id ?? ''}:${currentId}`
+  const measureKey = `${thinking}:${open}:${thinkingSupported}:${active?.id ?? ''}:${currentId}`
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
     anchor: anchorRef,
     side: 'bottom' as Side,
@@ -104,9 +84,6 @@ export const ModelSelectorTop = () => {
   const displayId =
     currentId === 'gemo-max' ? 'super-gemo' : currentId === 'gemo-flash' ? 'gemo-free' : currentId
   const current = models.find((model) => model.id === displayId)
-  const currentEffort = effortMap[`${active.id}::${currentId}`]
-  const activeLevel =
-    currentEffort !== undefined && supportedEfforts.includes(currentEffort) ? currentEffort : undefined
 
   /** صفوف اللوحة المسطّحة للتنقل بلوحة المفاتيح (نماذج + DeepThink) — قوة التفكير
       أصبحت شرائح مدمجة تحتها (الجولة 10، المرجع: منزلق Effort داخل القائمة) */
@@ -117,17 +94,6 @@ export const ModelSelectorTop = () => {
 
   const closeMenu = () => {
     setOpen(false)
-  }
-
-  const effortChoices: (EffortLevel | undefined)[] = [undefined, ...supportedEfforts]
-  const effortActiveIndex = Math.max(0, effortChoices.indexOf(activeLevel))
-
-  const selectEffort = (index: number) => {
-    const level = effortChoices[index]
-    if (level !== undefined && active && currentId) {
-      setModelEffort(active.id, currentId, level)
-      setEffortHighlight(index)
-    }
   }
 
   const activateRow = (row: MenuRow) => {
@@ -158,37 +124,10 @@ export const ModelSelectorTop = () => {
     }
   }
 
-  /** لوحة مفاتيح شرائح قوة التفكير: أسهم يمين/يسار تتنقل، Enter/مسافة تختار */
-  const onEffortTrackKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      event.preventDefault()
-      setEffortHighlight((value) => (value + 1) % effortChoices.length)
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      setEffortHighlight((value) => (value - 1 + effortChoices.length) % effortChoices.length)
-    } else if (event.key === 'Home') {
-      event.preventDefault()
-      setEffortHighlight(0)
-    } else if (event.key === 'End') {
-      event.preventDefault()
-      setEffortHighlight(effortChoices.length - 1)
-    } else if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      selectEffort(effortHighlight)
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      closeMenu()
-      anchorRef.current?.focus()
-    }
-  }
-
   useEffect(() => {
     if (open) {
       setHighlight(0)
-      setEffortHighlight(effortActiveIndex)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   return (
@@ -308,54 +247,6 @@ export const ModelSelectorTop = () => {
                   return null
                 })}
               </div>
-              {}
-              {/* الجولة 10 — شرائح قوة التفكير المدمجة (المرجع: «Effort Max» بمنزلق
-                  ثلاثي داخل القائمة نفسها) — بلا قائمة فرعية تنكسر على الهاتف */}
-              {thinking && thinkingSupported && supportedEfforts.length > 0 ? (
-                <div className={styles.effortBlock}>
-                  <div className={styles.effortHead}>
-                    <span className={styles.effortTitle}>
-                      <ZapIcon aria-hidden />
-                      {t('modelEffortLabel')}
-                    </span>
-                    <span className={clsx(styles.effortValue, activeLevel !== undefined && styles.effortValueActive)}>
-                      {activeLevel !== undefined ? t(effortLabelKey(activeLevel)) : t('modelEffortAuto')}
-                    </span>
-                  </div>
-                  <div
-                    className={styles.effortTrack}
-                    role="radiogroup"
-                    aria-label={t('modelEffortLabel')}
-                    tabIndex={-1}
-                    onKeyDown={onEffortTrackKeyDown}
-                  >
-                    <span
-                      className={styles.effortThumb}
-                      style={{
-                        left: `calc(3px + ${effortActiveIndex} * ((100% - 6px) / ${effortChoices.length}))`,
-                        width: `calc((100% - 6px) / ${effortChoices.length})`,
-                      }}
-                      aria-hidden
-                    />
-                    {effortChoices.map((level, index) => (
-                      <button
-                        key={level ?? 'auto'}
-                        type="button"
-                        role="radio"
-                        aria-checked={activeLevel === level}
-                        tabIndex={index === effortHighlight ? 0 : -1}
-                        className={clsx(styles.effortSeg, activeLevel === level && styles.effortSegActive)}
-                        onFocus={() => setEffortHighlight(index)}
-                        onMouseEnter={() => setEffortHighlight(index)}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => selectEffort(index)}
-                      >
-                        {level === undefined ? t('modelEffortAuto') : t(effortLabelKey(level))}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
             </div>,
             document.body,
           )

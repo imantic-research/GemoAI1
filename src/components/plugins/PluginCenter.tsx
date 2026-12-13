@@ -36,11 +36,8 @@ const SkillRow = ({ id }: { id: string }) => {
   }
   return (
     <div className={clsx(styles.row, styles.rowInteractive)}>
-      <span className={styles.rowIcon}>
-        <SkillIconTile size={36} />
-      </span>
-      {/* v0.6.1 design pass（«لم ا اضغط علي اسم سكيلز مش علي زر اقدر ادخل صفحه»）:
-          文本区整体是真按钮 —— 点名字/描述打开技能详情页（全文 + 操作条）。 */}
+      {/* v2.6 — الأيقونة داخل زر الفتح نفسه: الضغط على القارورة أو الاسم أو
+          الوصف يفتح الصفحة (كانت الأيقونة ميتة على الهاتف). */}
       <button
         type="button"
         className={styles.rowOpen}
@@ -48,6 +45,9 @@ const SkillRow = ({ id }: { id: string }) => {
         aria-label={t('skillOpenAria', { name: skill.name })}
         title={skill.name}
       >
+        <span className={styles.rowIcon}>
+          <SkillIconTile size={36} />
+        </span>
         <span className={styles.rowText}>
           <span className={styles.rowName}>{skill.name}</span>
           <span className={styles.rowDesc}>{skillPromptSummary(skill.description, skill.prompt)}</span>
@@ -78,9 +78,6 @@ const BankRow = ({ id }: { id: string }) => {
   const uses = skill.uses > 0 ? ` · ${t('skillsBankUses', { count: skill.uses })}` : ''
   return (
     <div className={clsx(styles.row, styles.rowInteractive)}>
-      <span className={styles.rowIcon}>
-        <SkillIconTile size={36} />
-      </span>
       <button
         type="button"
         className={styles.rowOpen}
@@ -88,6 +85,9 @@ const BankRow = ({ id }: { id: string }) => {
         aria-label={t('skillOpenAria', { name: skill.name })}
         title={skill.name}
       >
+        <span className={styles.rowIcon}>
+          <SkillIconTile size={36} />
+        </span>
         <span className={styles.rowText}>
           <span className={styles.rowName}>
             {skill.name}
