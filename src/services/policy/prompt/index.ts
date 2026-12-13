@@ -26,6 +26,7 @@ export {
   composeSystemPrompt,
   getPromptBudgetTokens,
   getPromptReport,
+  promptBudgetForContext,
   runtimeCapabilityNote,
   setPromptBudgetTokens,
   type ComposeOptions,

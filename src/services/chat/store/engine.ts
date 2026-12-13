@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/client.js'
 import { classifyCompatibilityError } from '../../api/compatibility.js'
-import { completeText, type OpenAIChatMessage } from '../../api/openai.js'
+import { completeText, type OpenAIChatMessage, type OpenAIChatRequest } from '../../api/openai.js'
 import { extractFileIds, getFileErrorCode } from '../../api/errors.js'
 
 import { cancelUpload } from '../../attachments.js'
@@ -10,9 +10,12 @@ import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
 import { getSkillPrompt, getSkillPromptCompact } from '../../integrations/store.js'
 import { getCustomInstructionsPrompt } from '../../instructions/store.js'
-import { SLIDE_INTENT_RE, composeSystemPrompt, detectResponseShape } from '../../policy/prompt/index.js'
+import { SLIDE_INTENT_RE, composeSystemPrompt, detectResponseShape, promptBudgetForContext } from '../../policy/prompt/index.js'
 import type { ResponseShape } from '../../policy/prompt/index.js'
-import { estimateTextTokens } from '../../tools/tokenEstimate.js'
+import { estimateMessagesTokens, estimateTextTokens, estimateToolSpecsTokens } from '../../tools/tokenEstimate.js'
+import { resolveModelCapabilities } from '../../tokens/registry.js'
+import { calculateOutputBudget } from '../../tokens/adaptiveBudget.js'
+import { buildTokenParameters, stripTokenParameters } from '../../tokens/requestParams.js'
 import type { AgentReason } from '../../tools/types.js'
 import { notifyProviderError, notifyTaskDone } from '../../notifications/store.js'
 import { getVisibleMessages } from '../branches.js'
@@ -67,7 +70,8 @@ export const getSystemPrompt = (opts?: SystemPromptOptions): string => {
     toolNames: opts?.toolNames,
     toolsEnabled: opts?.toolsEnabled,
     injectedContextTokens: opts?.injectedContextTokens,
-    budgetTokens: opts?.budgetTokens,
+    // R7 — ميزانية البرومبت تتبع سعة سياق النموذج الفعلي، لا رقماً عالمياً.
+    budgetTokens: opts?.budgetTokens ?? promptBudgetForContext(opts?.model?.contextTokens ?? null),
   }).text
 }
 
@@ -189,7 +193,8 @@ export const generateOpenAITitle = async (
             content: `Opening message:\n${(question.content || '').slice(0, 400)}`,
           },
         ],
-        max_tokens: 3000,
+        // R7 — مهمة العنوان تحتاج ~40 توكن؛ 3000 كان إهداراً غير مبرر.
+        max_tokens: 256,
         temperature: 0.7,
       },
       new AbortController().signal
@@ -531,29 +536,79 @@ export const buildOpenAIRequest = async (
       ? [messages[0]!, ...injectedSystem, ...messages.slice(1)]
       : messages
   const effort = injections.agentEffort
-  const declaredMaxOutput =
-    modelInfo?.maxOutputTokens && modelInfo.maxOutputTokens > 0 ? modelInfo.maxOutputTokens : null
-  const MAX_OUTPUT_TOKENS = Math.max(
-    4096,
-    Math.min(
-      Math.floor(contextLength * 0.25),
-      32768,
-      declaredMaxOutput ?? Number.POSITIVE_INFINITY
-    )
-  )
-  if (injections.disableReasoning === true) {
-    // v2.5 — «none» ليست قيمة رسمية في أي مزوّد (low/medium/high/minimal فقط)،
-    // وكانت تُرسل مع كل رسالة أولى فيُجيب المزوّد 400/422 فتُفتح دورة
-    // «Recovering from an error». الآن لا تُرسل إطلاقاً: غياب الحقل = بلا
-    // طلب تفكير، وهو الشكل الرسمي الوحيد الذي يقبله كل مزوّد.
-    return { model, messages: assembled, max_tokens: MAX_OUTPUT_TOKENS }
-  }
+  /* R7 — لا سقف عالمي. الجذر القديم: Math.max(4096, min(…)) كان يرفع السقف
+     فوق حد النموذج المعلن كلما كان الحد أقل من 4096 (نموذج بحد 2048 كان
+     يستلم 4096 ⇒ رفض 400 ⇒ دورة «Recovering from an error» من أول رسالة).
+     الآن: القدرات الحقيقية + الميزانية التكيفية، والاسم الصحيح للمعامل. */
+  const capabilities = resolveModelCapabilities({
+    providerId: providerContextForVision.id,
+    providerKind: providerContextForVision.kind,
+    model: {
+      id: model,
+      contextLength: modelInfo?.contextLength ?? null,
+      maxOutputTokens: modelInfo?.maxOutputTokens ?? null,
+    },
+    supportsReasoning: effort !== undefined,
+  })
+  const outputBudget = calculateOutputBudget({
+    capabilities,
+    inputTokens: estimateMessagesTokens(assembled) + (injections.toolsReserveTokens ?? 0),
+    thinkingEnabled: injections.disableReasoning !== true && effort !== undefined,
+  })
+  // v2.5 — لا تُرسل «none» أبداً: غياب الحقل = بلا طلب تفكير، وهو الشكل
+  // الوحيد الذي يقبله كل مزوّد.
   return {
     model,
     messages: assembled,
-    max_tokens: MAX_OUTPUT_TOKENS,
-    ...(effort ? { reasoning_effort: effort } : {}),
-  }
+    ...buildTokenParameters({
+      capabilities,
+      budget: outputBudget,
+      effort: injections.disableReasoning === true ? null : (effort ?? null),
+    }),
+  } as OpenAIChatRequest
+}
+
+export type ModelOutputBudgetArgs = {
+  provider: { id: string; kind: string }
+  modelId: string
+  modelInfo: { id: string; contextLength?: number | null; maxOutputTokens?: number | null } | null
+  thinkingEnabled: boolean
+  effort?: string | null
+  requestedMaxOutputTokens?: number | null
+}
+
+/**
+ * R7 — يعيد حساب سقف المخرجات لطلب جاهز، بنموذج قد يكون بديلاً (fallback)
+ * أو مختلفاً عن نموذج بناء الطلب. كل أسماء السقف القديمة تُحذف أولاً حتى لا
+ * يبقى معامل من نموذج آخر.
+ */
+export const applyModelOutputBudget = (
+  request: OpenAIChatRequest,
+  args: ModelOutputBudgetArgs
+): OpenAIChatRequest => {
+  const capabilities = resolveModelCapabilities({
+    providerId: args.provider.id,
+    providerKind: args.provider.kind,
+    model: {
+      id: args.modelId,
+      contextLength: args.modelInfo?.contextLength ?? null,
+      maxOutputTokens: args.modelInfo?.maxOutputTokens ?? null,
+    },
+    supportsReasoning: Boolean(args.effort),
+  })
+  const tools = Array.isArray(request.tools) ? request.tools : []
+  const budget = calculateOutputBudget({
+    capabilities,
+    inputTokens:
+      estimateMessagesTokens(request.messages) + estimateToolSpecsTokens(tools),
+    thinkingEnabled: args.thinkingEnabled,
+    requestedMaxOutputTokens: args.requestedMaxOutputTokens ?? null,
+  })
+  const base = stripTokenParameters({ ...request, model: args.modelId })
+  return {
+    ...base,
+    ...buildTokenParameters({ capabilities, budget, effort: args.effort ?? null }),
+  } as OpenAIChatRequest
 }
 
 export const isEffortRejected = (error: unknown): boolean => {

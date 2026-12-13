@@ -69,6 +69,11 @@ export class StreamingTracker {
     }
   ) {}
 
+  /** R7 — معرّف الطلب العلني: مفتاح تسجيل الاستهلاك بلا احتساب مزدوج. */
+  get requestId(): string {
+    return this.meta.requestId
+  }
+
   /** بدء دورة قياس جديدة (طلب جديد/إعادة محاولة — يعيد عدّاد المحاولات +1 فقط) */
   start(at: number = Date.now()): void {
     if (this.startedAt !== null) {
