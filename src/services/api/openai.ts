@@ -227,15 +227,18 @@ export const providerProxyCall = async (
   mode: 'verify' | 'models',
   signal?: AbortSignal
 ): Promise<ProviderProxyResult | null> => {
+  // v2.6.0 fix — the server-side proxy is now the primary test path for ALL
+  // callers, signed in or not. Previously this returned null without a Gemo
+  // session token, and the caller downgraded to a direct browser→provider
+  // fetch — the exact request the user's CORS report describes ("blocked
+  // before it left the browser"). CORS never applies to the worker-side call,
+  // so we prefer it unconditionally; the bearer token is attached opportunistically.
   const token = currentToken()
-  if (!token) {
-    return null
-  }
   try {
     const response = await request('/v1/provider-test', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ base_url: context.baseUrl, api_key: context.apiKey ?? '', mode }),

@@ -68,12 +68,16 @@ const UPLOAD_ICON = Upload
 
 export const PlusToolsPopover = ({
   anchor,
+  positionAnchor,
   closing = false,
   onUpload,
   onSelectTool,
   onClose,
 }: {
   anchor: React.RefObject<HTMLButtonElement | null>
+  /** PromptBox v3: مرساة التموضع (الصندوق كله) — القائمة تطفو فوق
+   * الصندوق نفسه بلا تغطية حقل الكتابة (أصل شكوى «تداخل تصميم»). */
+  positionAnchor?: React.RefObject<HTMLDivElement | null>
   closing?: boolean
   onUpload: () => void
   onSelectTool: (tool: ComposerTool) => void
@@ -81,16 +85,16 @@ export const PlusToolsPopover = ({
 }) => {
   const t = useTranslate()
   const [activeIndex, setActiveIndex] = useState(0)
-  // v0.6.1 second pass（«لما اعمل + لي تضهر صلح مكان ضهورها هيا»）:
-  // 弹层不再撑满整个发送框宽度 —— 锚定在 + 按钮本体上方（side top / align start），
-  // 固定 300px 紧凑卡片，空间不足时自动翻面，永不跑偏。
+  // v0.6.1 second pass / PromptBox v3: القائمة ترتفع فوق **الصندوق كله**
+  // (مرساة التموضع = غلاف الصندوق) لا فوق زر + وحده — فلا تغطي حقل
+  // الكتابة أبداً؛ مسافة غير كافية → تُقلب تحت الصندوق تلقائياً.
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(
     true,
     {
-      anchor,
+      anchor: positionAnchor ?? anchor,
       side: 'top',
       align: 'start',
-      offset: 8,
+      offset: 10,
       maxHeight: 380,
       minSpace: 220,
     }

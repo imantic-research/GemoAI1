@@ -1148,7 +1148,19 @@ const handleRequest = async (
       }
 
       if (path === '/v1/provider-test' && request.method === 'POST') {
-        await requireAuth(request, env);
+        // v2.6.0 fix — provider tests no longer require a signed-in session.
+        // Root cause of the "blocked before it left the browser (CORS)" report:
+        // the SPA used to downgrade to a direct browser→provider call whenever
+        // no Gemo session token existed, and most providers reject browser
+        // origins at the preflight. The proxy call is the only reliable verdict
+        // (CORS never applies server-side), so it is now the default path for
+        // everyone. Anonymous callers are already throttled by the edge burst
+        // guard (per-IP, /v1 non-GET); a *present-but-invalid* token is still
+        // a hard auth failure rather than a silent anonymous downgrade.
+        const authHeader = request.headers.get('Authorization');
+        if (authHeader) {
+          await requireAuth(request, env);
+        }
         return await handleProviderTest(request);
       }
 

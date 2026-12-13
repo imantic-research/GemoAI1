@@ -270,7 +270,8 @@ test('v0.7.7: Reduce Motion واحد + صندوق الإدخال ينمو + كو
   const chatInput = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(chatInput.includes('textarea.scrollHeight'), 'textarea height measured from content')
   const chatCss = read('src/components/chatInput/ChatInput.module.css')
-  assert.ok(chatCss.includes('max-height: 168px'), 'growth cap at 168px then inner scroll')
+  assert.ok(chatCss.includes('max-height: 200px'), 'growth cap at 200px (PromptBox v3, ~8 lines) then inner scroll')
+  assert.ok(chatInput.includes('Math.min(textarea.scrollHeight, 200)'), 'TSX cap matches the CSS cap at 200px')
 
   // 3) صندوق الكود بلا اسم ملف — التبويبات اليسار والأزرار اليمين.
   const codeBlock = read('src/components/markdown/CodeBlock.tsx')

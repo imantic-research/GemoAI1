@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -26,6 +26,8 @@ const sources = [
   'worker/src/cors.ts',
   'worker/src/rateLimit.ts',
   'worker/src/observability.ts',
+  'worker/src/errors.ts',
+  'worker/src/providerTest.ts',
   'src/services/tools/jsonRepair.ts',
   'src/services/tools/toolCallAggregator.ts',
   'src/services/tools/contextCompact.ts',
@@ -93,6 +95,20 @@ export const buildUnits = () => {
     ],
     { cwd: root, stdio: 'pipe' },
   )
+  // --moduleResolution bundler preserves extensionless relative imports
+  // (worker style); Node ESM at test runtime needs the .js extension.
+  // Rewrite each extensionless relative import/export specifier once —
+  // specifiers that already carry .js (SPA style) are left untouched.
+  for (const file of readdirSync(outDir, { recursive: true })) {
+    if (typeof file !== 'string' || !file.endsWith('.js')) continue
+    const full = join(outDir, file)
+    const text = readFileSync(full, 'utf8')
+    const patched = text.replace(
+      /(from\s+')(\.\/[^']*)(')/g,
+      (whole, pre, spec, post) => (spec.endsWith('.js') ? whole : `${pre}${spec}.js${post}`)
+    )
+    if (patched !== text) writeFileSync(full, patched)
+  }
   built = true
   const link = resolve(outDir, 'node_modules')
   if (!existsSync(link)) {

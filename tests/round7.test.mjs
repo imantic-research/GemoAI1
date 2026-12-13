@@ -97,7 +97,8 @@ test('إعدادات: صفحة كاملة لا نافذة منبثقة + بطا�
 
 test('composer: مقايس DeepSeek 2026 (سطر واحد مركّز)', () => {
   const css = read('src/components/chatInput/ChatInput.module.css')
-  assert.ok(css.includes('max-height: 168px'), 'mirror growth cap missing')
+  // PromptBox v3: سقف النمو 200px (~8 أسطر) — متطابق مع سقف TSX.
+  assert.ok(css.includes('max-height: 200px'), 'mirror growth cap missing')
   // v0.7.2 — أمر المستخدم: نفس مقايس DeepSeek 2026 app + web — سطر واحد
   // عند البداية («Ask anything») يبدأ منه النمو، بلا حجز 1.5 سطر.
   assert.ok(
@@ -106,7 +107,8 @@ test('composer: مقايس DeepSeek 2026 (سطر واحد مركّز)', () => {
   )
   assert.ok(!css.includes('* 1.5 +'), 'old 1.5-line start still present')
   assert.ok(!css.includes('* 1.25 +'), 'old 1.25-line mobile start still present')
-  assert.ok(css.includes('border-radius: 16px'), 'DeepSeek 2026 16px shell radius')
+  // PromptBox v3 (ChatGPT 2026): زاوية الصندوق 24px بدل 16px.
+  assert.ok(css.includes('border-radius: 24px'), 'PromptBox v3 24px shell radius')
   assert.ok(!css.includes('min-height: 130px'), 'fixed 130px shell height still present')
 })
 

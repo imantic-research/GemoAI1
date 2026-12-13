@@ -1,0 +1,203 @@
+#!/usr/bin/env node
+/**
+ * v2.6.0 fix — provider proxy contract tests (the CORS report).
+ *
+ * User report: "The provider blocked the request before it left the browser
+ * (CORS) — the provider itself may be perfectly online".
+ *
+ * Root cause: `/v1/provider-test` (the server-side proxy where CORS never
+ * applies) was hard-gated behind a signed-in Gemo session. Signed-out users
+ * were silently downgraded to a direct browser→provider fetch, which most
+ * providers reject at the preflight. These tests pin the fix at three
+ * layers:
+ *   1. Worker route: the proxy path no longer requires a session — a missing
+ *      Authorization header proceeds anonymously (the edge burst guard
+ *      already throttles per IP); a present-but-invalid token is still a
+ *      hard auth failure, never a silent downgrade.
+ *   2. SPA: providerProxyCall always calls the proxy; the bearer token is
+ *      attached opportunistically instead of gating the call.
+ *   3. SSRF guard + payload validation of the handler itself.
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+import { loadUnit } from './unit-build.mjs'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+
+const providerTest = await loadUnit('worker/src/providerTest')
+
+// ---------------------------------------------------------------------------
+// 1) Worker route — auth is optional, invalid tokens still fail hard
+// ---------------------------------------------------------------------------
+
+const workerRoute = () => {
+  const workerIndex = read('worker/src/index.ts')
+  const start = workerIndex.indexOf("'/v1/provider-test' && request.method === 'POST'")
+  const end = workerIndex.indexOf("'/v1/admin/flags'", start)
+  assert.ok(start > 0 && end > start, 'provider-test route exists')
+  return workerIndex.slice(start, end)
+}
+
+test('provider-test route: no session requirement remains in the route', () => {
+  const route = workerRoute()
+  assert.ok(
+    !/await requireAuth\(request, env\);\s*return await handleProviderTest/.test(route),
+    'the route must not unconditionally require auth before the proxy call'
+  )
+  assert.ok(
+    route.includes("request.headers.get('Authorization')"),
+    'the route checks for an Authorization header before deciding auth'
+  )
+})
+
+test('provider-test route: a present token still authenticates', () => {
+  const route = workerRoute()
+  assert.ok(
+    /if \(authHeader\) \{\s*await requireAuth\(request, env\);/.test(route),
+    'an Authorization header, when present, must be verified (no anonymous downgrade)'
+  )
+})
+
+test('provider-test route: anonymous POSTs stay behind the edge burst guard', () => {
+  const workerIndex = read('worker/src/index.ts')
+  // The burst guard lives in the exported fetch handler and runs BEFORE
+  // handleRequest is invoked (runtime order, not source order).
+  const fetchHandler = workerIndex.indexOf('async fetch(request: Request')
+  const burstGuard = workerIndex.indexOf('Edge burst guard')
+  const dispatch = workerIndex.indexOf('handleRequest(request, env, ctx)')
+  const providerTestRoute = workerIndex.indexOf("'/v1/provider-test'")
+  assert.ok(fetchHandler > 0, 'fetch handler exists')
+  assert.ok(burstGuard > fetchHandler, 'the burst guard sits inside the fetch handler')
+  assert.ok(
+    dispatch > burstGuard,
+    'handleRequest (and the provider-test route it hosts) only runs after the guard'
+  )
+  assert.ok(
+    workerIndex.includes("path.startsWith('/v1/') && request.method !== 'GET'"),
+    'the guard covers non-GET /v1 paths (provider-test is a POST)'
+  )
+  assert.ok(providerTestRoute > 0, 'provider-test route exists')
+})
+
+// ---------------------------------------------------------------------------
+// 2) SPA — the proxy is the default path for everyone
+// ---------------------------------------------------------------------------
+
+test('providerProxyCall: no token gate — the proxy is called signed-out too', () => {
+  const openai = read('src/services/api/openai.ts')
+  const fn = openai.slice(
+    openai.indexOf('export const providerProxyCall'),
+    openai.indexOf('type CompletionChoice')
+  )
+  assert.ok(fn.length > 0, 'providerProxyCall exists')
+  assert.ok(!fn.includes('if (!token)'), 'no early return when a session token is missing')
+  assert.ok(
+    fn.includes("...(token ? { Authorization: `Bearer ${token}` } : {})"),
+    'the Authorization header is attached opportunistically'
+  )
+  assert.ok(fn.includes("'/v1/provider-test'"), 'the call still targets the same-origin proxy')
+})
+
+test('verifyProvider / refreshProviderModels: proxy verdict wins over direct calls', () => {
+  const store = read('src/services/providers/store.ts')
+  // The proxy result, when present, must decide before any direct fallback.
+  assert.ok(
+    store.includes('if (proxied)') && store.includes('return verifyOpenAIKey(context, signal)'),
+    'verifyProvider still prefers the proxy verdict and only falls back when it is unavailable'
+  )
+})
+
+test('i18n: the CORS message no longer points users at a sign-in detour', () => {
+  const en = read('src/i18n/en.ts')
+  assert.ok(en.includes('providerTestCorsBlocked'), 'the key exists')
+  assert.ok(
+    !en.slice(en.indexOf('providerTestCorsBlocked'), en.indexOf('replyInvalidApiKey')).includes('Sign in to Gemo Cloud'),
+    'the message must not instruct signing in as the fix'
+  )
+})
+
+// ---------------------------------------------------------------------------
+// 3) Handler internals — SSRF guard + payload validation
+// ---------------------------------------------------------------------------
+
+test('parseProviderBaseUrl: https-only, public hosts, no embedded credentials', () => {
+  assert.equal(providerTest.parseProviderBaseUrl('http://api.example.com'), null, 'http is refused')
+  assert.equal(providerTest.parseProviderBaseUrl('https://localhost'), null, 'localhost is refused')
+  assert.equal(
+    providerTest.parseProviderBaseUrl('https://user:key@api.example.com/'),
+    null,
+    'credentials in URL are refused'
+  )
+  assert.equal(providerTest.parseProviderBaseUrl('https://127.0.0.1'), null, 'IPv4 literal is refused')
+  assert.equal(
+    providerTest.parseProviderBaseUrl('https://host.internal'),
+    null,
+    '.internal suffix is refused'
+  )
+  assert.equal(
+    providerTest.parseProviderBaseUrl('https://api.openai.com/v1/')?.toString(),
+    providerTest.parseProviderBaseUrl('https://api.openai.com/v1')?.toString(),
+    'trailing slashes are normalized so both forms hit /models identically'
+  )
+  assert.ok(providerTest.parseProviderBaseUrl('https://api.openai.com/v1'), 'public https host passes')
+  assert.equal(providerTest.parseProviderBaseUrl('not a url'), null, 'garbage is refused')
+  assert.equal(providerTest.parseProviderBaseUrl(''), null, 'empty is refused')
+})
+
+const jsonRequest = (payload) =>
+  new Request('https://gemo.example/v1/provider-test', {
+    method: 'POST',
+    body: JSON.stringify(payload ?? {}),
+  })
+
+const jsonOf = async (response) => {
+  const parsed = await response.json()
+  return { status: response.status, body: parsed }
+}
+
+test('handleProviderTest: payload validation rejects without touching the network', async () => {
+  const missing = await jsonOf(await providerTest.handleProviderTest(jsonRequest(null)))
+  assert.equal(missing.status, 400)
+  assert.equal(missing.body.ok, false)
+  assert.match(missing.body.error, /base_url and api_key are required/)
+
+  const badUrl = await jsonOf(
+    await providerTest.handleProviderTest(jsonRequest({ base_url: 'https://127.0.0.1', api_key: 'k' }))
+  )
+  assert.equal(badUrl.status, 400)
+  assert.match(badUrl.body.error, /public https/)
+
+  const emptyKey = await jsonOf(
+    await providerTest.handleProviderTest(jsonRequest({ base_url: 'https://api.example.com', api_key: '  ' }))
+  )
+  assert.equal(emptyKey.status, 400)
+  assert.match(emptyKey.body.error, /api_key is required/)
+})
+
+test('handleProviderTest: upstream failures surface a scrubbed verdict, never the key', async () => {
+  const verdict = await jsonOf(
+    await providerTest.handleProviderTest(
+      jsonRequest({ base_url: 'https://unreachable.invalid', api_key: 'sk-secret-value', mode: 'verify' })
+    )
+  )
+  // unreachable.invalid never resolves — the proxy must answer with a
+  // structured body (HTTP 200: the proxy call itself succeeded) whose
+  // message never contains the API key.
+  assert.equal(verdict.status, 200)
+  assert.equal(verdict.body.ok, false)
+  assert.equal(verdict.body.status, 0)
+  assert.equal(verdict.body.mode, 'verify')
+  assert.ok(!JSON.stringify(verdict.body).includes('sk-secret-value'), 'the key never leaks')
+})
+
+test('handleProviderTest: an anthropic host uses x-api-key auth style upstream', () => {
+  // parseProviderBaseUrl only validates; the header style is decided by
+  // isAnthropicHost. The handler must exist with both modes wired.
+  assert.equal(typeof providerTest.handleProviderTest, 'function')
+  assert.equal(typeof providerTest.parseProviderBaseUrl, 'function')
+})

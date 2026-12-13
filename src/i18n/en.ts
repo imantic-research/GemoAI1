@@ -85,7 +85,7 @@ export const en = {
   readingLink: 'Reading',
   commonNetworkErrorToast: 'Network Error. Please check your network status.',
   providerTestCorsBlocked:
-    'The provider blocked the request before it left the browser (CORS) — the provider itself may be perfectly online and your key may be valid. Sign in to Gemo Cloud and test again: Gemo then runs the test on its own server, where CORS does not apply.',
+    'The provider blocked the request before it left the browser (CORS) — the provider itself may be perfectly online and your key may be valid. This happens only when the Gemo server could not be reached to run the test on its behalf; retry in a moment and the test will run server-side, where CORS does not apply.',
   replyInvalidApiKey:
     'The API Key is invalid or has been deleted. Please replace it and try again.',
   replySessionExpired:

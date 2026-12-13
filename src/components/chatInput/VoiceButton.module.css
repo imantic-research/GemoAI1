@@ -133,3 +133,11 @@
     transform: rotate(360deg);
   }
 }
+
+/* PromptBox v3 — لمس مريح على الجوال: الزر 36px (مقاس ChatGPT للجوال) */
+@media not all and (min-width: 768px) {
+  .button {
+    width: 36px;
+    height: 36px;
+  }
+}

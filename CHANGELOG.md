@@ -1,5 +1,50 @@
 # Changelog
 
+## R10 — provider tests for everyone (CORS root fix), PromptBox v3 composer
+
+_2026-12-13 (R10 — بطلب المستخدم: «صلح كل مشاكل تبع provider … و صندوق الإدخال … تصميم جديد دقيق متكامل مع نظامنا»)_
+
+1. **Provider tests no longer require a session (the CORS report, root fix).**
+   The user's report — "The provider blocked the request before it left the
+   browser (CORS) — the provider itself may be perfectly online" — traced to
+   `/v1/provider-test`: it was hard-gated behind a signed-in Gemo session, so
+   signed-out users were silently downgraded to a direct browser→provider
+   fetch, which most providers reject at the preflight. The server-side proxy
+   (where CORS never applies) is now the default path for everyone: the worker
+   verifies the token only when one is present (an invalid token still fails
+   hard — no anonymous downgrade), and anonymous POSTs stay behind the
+   existing edge burst guard (per-IP, non-GET `/v1/`). The SPA's
+   `providerProxyCall` calls the proxy unconditionally and attaches the bearer
+   token opportunistically. The stale "Sign in to Gemo Cloud" advice was
+   removed from the CORS message; the direct-fetch fallback remains only as a
+   last resort when the worker itself is unreachable.
+2. **PromptBox v3 — the composer redesigned on the user's ChatGPT-style
+   reference.** New `ChatInput.module.css` from scratch: 24px outer radius,
+   one quiet ambient shadow, focus ring via a brand-tinted border + 3px halo,
+   and a single unified inner grid (`--gemo-pad-x`) so attachments, chips,
+   3D templates, queued and recommendation rows all align on the same 14px
+   edges. Growth cap raised 168→200px (~8 lines, TSX and CSS pinned to the
+   same number), toolbar is a strict single row (`nowrap`): `+` left, effort
+   + send right — the clusters can never crowd each other. All existing
+   behaviours are untouched: tools/skills chips, attachments with retry,
+   voice recorder + glow, queued sends, palettes, recommendation row,
+   Esc-to-stop.
+3. **Plus-menu overlap fixed at the root.** The popover was anchored to the `+`
+   button, so it opened *over* the typing area (one of the "تداخل تصميم"
+   reports). It now anchors to the composer shell: it floats fully above the
+   box (10px gap, 0 overlap), flips under it only when there is no room, is
+   328px wide so descriptions stop truncating, and still dismisses on `+`.
+4. **Right-slot geometry unified.** Send, stop and mic all share the same
+   32px diameter on desktop (the swap between them no longer jumps in width);
+   on phones `+` and mic grow to 36px for comfortable touch.
+5. **Tests:** new `tests/provider-proxy.test.mjs` (10 tests: route contract —
+   auth optional-but-verified, burst-guard ordering; SPA proxy-first wiring;
+   SSRF guard; payload validation; key never echoed back). `unit-build.mjs`
+   now compiles `worker/src/providerTest.ts` and rewrites extensionless
+   worker-style imports for the Node ESM runtime. Gates: typecheck 0, lint 0,
+   314 unit tests, E2E 3/3, build, release integrity 108/108 (version stays
+   2.6.0 — no bump).
+
 ## R9 — effort control, phone sizing, research skills, recorder, welcome mark
 
 _2026-12-13 (R9 — تصميم من الجذور بطلب المستخدم)_

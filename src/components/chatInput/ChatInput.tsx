@@ -406,16 +406,17 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   const [composerFocused, setComposerFocused] = useState(false)
 
-  /* v0.7.7 — النمو الحقيقي لصندوق الإدخال: ارتفاع textarea يُقاس من
-     scrollHeight بعد كل تغيير نص/تركيز، حتى سقف 168px (~6.5 أسطر)
-     ثم يمرّر داخلياً. لا مقاس ثابت ولا قصّ أثناء الكتابة. */
+  /* v0.7.7 / PromptBox v3 — النمو الحقيقي لصندوق الإدخال: ارتفاع textarea
+     يُقاس من scrollHeight بعد كل تغيير نص/تركيز، حتى سقف 200px (~8 أسطر)
+     — مطابق تماماً لسقف max-height في CSS — ثم يمرّر داخلياً. لا مقاس
+     ثابت ولا قصّ أثناء الكتابة. */
   useLayoutEffect(() => {
     const textarea = textareaRef.current
     if (!textarea) {
       return
     }
     textarea.style.height = 'auto'
-    textarea.style.height = `${Math.min(textarea.scrollHeight, 168)}px`
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`
   }, [text, composerFocused, streaming, voiceActive, composing])
 
   // الجولة 13 — مفتاح Esc يوقف البث من أي مكان: كان يعيش داخل لسان «Stop
@@ -772,6 +773,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       {plusPhase !== 'closed' ? (
         <PlusToolsPopover
           anchor={plusButtonRef}
+          positionAnchor={composerRef}
           closing={plusPhase === 'closing'}
           onUpload={() => {
             if (!useChatStore.getState().importingHistory && ensureApiKey()) {

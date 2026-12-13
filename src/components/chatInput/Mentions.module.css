@@ -12,7 +12,7 @@
   z-index: 80;
   /* v1.54.0（用户规格 · 参考图 ChatGPT 的 + 菜单）：300px、16px 圆角、6px 内距 ——
      行距更紧，图标缩为 18px 无底盒，名称与灰色说明同行。 */
-  width: 300px;
+  width: 328px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
   padding: 7px;
@@ -190,7 +190,7 @@
 .pluginPopover {
   position: fixed;
   z-index: 80;
-  width: 300px;
+  width: 328px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
   padding: 5px;

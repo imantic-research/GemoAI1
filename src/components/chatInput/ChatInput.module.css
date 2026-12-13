@@ -1,21 +1,35 @@
-/* v0.7.3 — مضيف المرسل: نفس العرض والتخطيط — بلا تميمة ولا نص «Gemo» فوق
-   الصندوق إطلاقاً (أمر المستخدم: «زيلهن من هناك تمام»). */
+/* ============================================================
+   PromptBox v3 — ChatGPT-style composer (2026 redesign pass).
+   أمر المستخدم: «صندوق ادخال اعمل تصميم جديد دقيق متكامل مع نظامنا».
+   مرجع التصميم: نمط ChatGPT PromptBox (رخاوة خارجية 24px، صندوق واحد
+   هادئ، شريط أدوات سفلي بلا أي تداخل، زر إرسال بارز) مبنية فوق نفس
+   نظام التصميم (رموز dsw-alias) وبكل وظائف النظام كما هي.
+   ============================================================ */
+
+/* شبكة داخلية موحّدة: كل صف (مرفقات/رقائق/قوائم/شريط الأدوات) يستند
+   إلى نفس الحافة — 14px على سطح المكتب، 12px على الشاشات الضيقة —
+   فتتساوى الحواف اليسرى واليمنى للصندوق كله بلا استثناءات. */
 .host {
+  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+  --gemo-composer-focus-ring: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 12%, transparent);
+  --gemo-composer-ambient: 0 4px 20px rgba(16, 20, 30, 0.05);
+  --gemo-composer-lift: 0 8px 30px rgba(16, 20, 30, 0.09);
+  --gemo-pad-x: 14px;
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  /* الجولة 13 — لون حد التركيز يُصدَّر كمتغير يقرؤه الصندوق (تناسق كامل) */
-  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+}
+
+@media not all and (min-width: 520px) {
+  .host {
+    --gemo-pad-x: 12px;
+  }
 }
 
 .wrapper {
-  /* v0.7.2 — مقايس DeepSeek 2026 (app + web) بأمر المستخدم «استعمل نفس
-     مقايس لي يستعملها DeepSeek 2026 في صندوق إرسال»: زوايا 16px، سطر
-     واحد مركّز يبدأ منه النمو، حشوات أضيق (12px علوي / 14px جانبي)،
-     أزرار 28-32px — صندوق مركّز رشيق بدل 130px السابقة. */
   --line-height: 24px;
-  --input-padding-top: 12px;
+  --input-padding-top: 13px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -23,14 +37,14 @@
   cursor: text;
   font-size: 16px;
   line-height: var(--line-height);
-  /* v0.6.1 design pass: Composer 视觉语言 —— 大圆角外壳 + 1px 细描边 + 贴底色的安静底；
-     v0.7.2: الزاوية 16px (DeepSeek 2026 نفسه) — Flat بلا ظلال. */
-  border-radius: 16px;
+  /* الصندوق الخارجي: زاوية ChatGPT الواسعة (24px) + خط رفيع + ظل جوّي
+     واحد هادئ — الوحيدة المقصودة في النظام المسطّح، تعطي الصندوق حضوره
+     دون أي إطار ثقيل. */
+  border-radius: 24px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
-  box-shadow: none;
-  /* v0.7.3 — تموضع نسبي داخل المضيف (بلا طبقات التميمة بعد إزالتها) */
+  box-shadow: var(--gemo-composer-ambient);
   position: relative;
   transition:
     border-color 0.2s var(--ds-ease-out),
@@ -38,21 +52,32 @@
 
   &:hover {
     border-color: var(--dsw-alias-border-l3);
+    box-shadow: var(--gemo-composer-lift);
   }
 
-/* v0.6.1 design pass：聚焦 = 描边提亮（Claude 同款），不再有品牌色光环 */
+  /* التركيز: خط العلامة الهادئ + هالة نقطة brand خفيفة جداً (3px حلقة)
+     — دقيقة، بلا توهج مزعج، تحترم motion-reduced عبر قصرها على الألوان. */
   &:focus-within {
-    border-color: var(--gemo-composer-focus-border, color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent));
-    box-shadow: none;
+    border-color: var(--gemo-composer-focus-border);
+    box-shadow:
+      0 0 0 3px var(--gemo-composer-focus-ring),
+      var(--gemo-composer-ambient);
   }
 }
 
-/* ---------- v0.6.1 design pass: الحد الأحمر المحيط أُزيل من الجذر ----------
- * 用户命令 «شفت بي احمر محيطه خط هاذاك … او اكلع هطا زيله ماهوا جيد اصلا»：
- * Work 模式下 composer 的红色描边 + 红色光环整体退役 —— Claude 2026 Flat
- * 语义下外壳永远保持安静的中性描边；Work 状态已由侧栏的分段选择器
- * （蓝色高亮盒）与发送框里的 agentToggle 如实表达，无需整框变色。
- * --gemo-mode-accent 变量保留（Plan/Agent 小图标仍使用）。 */
+/* ---------- وضعيات السياق (home/session) ---------- */
+
+.home,
+.session {
+  box-shadow: var(--gemo-composer-ambient);
+
+  &:focus-within {
+    box-shadow:
+      0 0 0 3px var(--gemo-composer-focus-ring),
+      var(--gemo-composer-ambient);
+  }
+}
+
 .agentMode {
   --gemo-mode-accent: #e5484d;
 }
@@ -61,10 +86,7 @@
   --gemo-mode-accent: #ff787d;
 }
 
-/* ---------- v0.6.1 second pass: Soft Glow 录音呼吸（«لما ابداي اتكلم انميشين نبض سلس مريح لي عين»）----------
- * 说话时发送框背景出现品牌蓝柔光呼吸 —— 很慢（2.8s）很轻（峰值仅 0.5 透明度的
- * 径向渐变），从底部向上晕开，均匀平滑、不闪烁不刺眼；外壳描边同时染上一丝
- * 品牌蓝。pointer-events:none，绝不挡输入；motion-off / motion-reduced 停帧。 */
+/* ---------- وضع التسجيل: تنفّس الهالة الزرقاء (كما هي بلا مساس) ---------- */
 .wrapper.recordingGlow {
   position: relative;
   border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 42%, var(--dsw-alias-border-l2));
@@ -76,13 +98,12 @@
   inset: 0;
   z-index: 0;
   border-radius: inherit;
-  background:
-    radial-gradient(
-      78% 150% at 50% 112%,
-      color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 38%, transparent) 0%,
-      color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 20%, transparent) 44%,
-      transparent 80%
-    );
+  background: radial-gradient(
+    78% 150% at 50% 112%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 38%, transparent) 0%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 20%, transparent) 44%,
+    transparent 80%
+  );
   opacity: 0.6;
   pointer-events: none;
   animation: composerGlowBreath 2.8s ease-in-out infinite;
@@ -101,14 +122,11 @@
   }
 }
 
-/* ---------- v9.3 动态高度（Composer Expand 180–260ms） ----------
- * 紧凑态（streaming / 未聚焦空草稿）：单行高度 + 功能行压缩为图标行；
- * 完整态：恢复默认两行。附件区照常显示。 */
+/* ---------- الوضع المضغوط (بث/فراغ غير مركّز): صندوق سطر واحد ---------- */
+/* لا قصّ بمقاس أقصى إطلاقاً (درس v9.5.1): كل ما في الصندوق يظهر دائماً. */
 .compact {
   --line-height: 22px;
-  --input-padding-top: 9px;
-  /* v9.5.1：紧凑态只收紧文本行高与内边距；不再用 max-height 硬裁 ——
-     流式期间带附件 / agentStrip 时功能行与停止按钮曾被裁切（重叠感的根因之一） */
+  --input-padding-top: 10px;
   max-height: none;
 }
 
@@ -117,10 +135,9 @@
   min-height: calc(var(--line-height) + var(--input-padding-top));
 }
 
-/* 紧凑时功能行收窄内边距，视觉密度更高（DeepSeek 2026 compact） */
 .compact .functionRow {
-  padding: 6px 10px 8px;
-  min-height: 32px;
+  padding: 5px calc(var(--gemo-pad-x) - 6px) 8px;
+  min-height: 30px;
 }
 
 .functionRow {
@@ -133,30 +150,12 @@
   }
 }
 
-.session {
-  /* v0.6.1 design pass（Claude 2026 · Flat）：会话内外壳同享无投影 —— 视觉与欢迎页一致 */
-  box-shadow: none;
-
-  &:focus-within {
-    box-shadow: none;
-  }
-}
-
-.home {
-  /* v0.6.1 design pass（Claude 2026 · Flat）：欢迎页大环境影移除 —— 外壳 = 描边 + 底色，
-     深浅主题一致（Claude 欢迎屏同款安静） */
-  box-shadow: none;
-
-  &:focus-within {
-    box-shadow: none;
-  }
-}
-
+/* ---------- صف المرفقات ---------- */
 .attachments {
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  padding: 10px 12px 0;
+  padding: 12px var(--gemo-pad-x) 0;
   overflow-x: auto;
   cursor: default;
 }
@@ -167,7 +166,7 @@
   box-sizing: border-box;
   width: 64px;
   height: 64px;
-  border-radius: 16px;
+  border-radius: 14px;
   border: 1px solid var(--dsw-alias-border-l2);
   overflow: hidden;
   background-color: var(--dsw-alias-bg-skeleton);
@@ -210,7 +209,6 @@
   }
 }
 
-/* 上传失败：红色描边 + 暗色蒙层，可重试时中间为重试图标，原因写在图标下方 */
 .attachmentFailed {
   border-color: var(--dsw-alias-state-error-primary);
 }
@@ -234,7 +232,6 @@
   }
 }
 
-/* 不可重试：蒙层更浅，原因贴底 */
 .failedStatic {
   justify-content: flex-end;
   padding-bottom: 7px;
@@ -277,20 +274,49 @@
   transition: opacity var(--ds-transition-duration) var(--ds-ease-out);
 }
 
-/* 不可重试时删除按钮常显，提示需要先删除 */
 .invalidRemove {
   opacity: 1;
   color: var(--dsw-alias-label-primary-foreground);
   background-color: var(--dsw-alias-state-error-primary);
 }
 
-/* v1.6.0：@3d 模板 chips —— 即点即填（横向滚动，不撑破输入框） */
+/* عين معاينة الصورة داخل المصغّرة (v9.7.0 — كما هي) */
+.attachmentPreview {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.35));
+  border-radius: 8px;
+  background: rgba(15, 18, 25, 0.55);
+  color: #fff;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    background: rgba(15, 18, 25, 0.78);
+  }
+
+  &:active {
+    transform: scale(0.92);
+  }
+}
+
+/* ---------- قوالب @3d (كما هي، على نفس الشبكة) ---------- */
 .threeDTemplates {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   width: 100%;
-  padding: 10px 12px 0;
+  padding: 12px var(--gemo-pad-x) 0;
 }
 
 .threeDTemplate {
@@ -320,11 +346,10 @@
   box-shadow: inset 0 0 0 2px #0d9488;
 }
 
+/* ---------- منطقة الكتابة ---------- */
 .textareaWrapper {
   position: relative;
   width: 100%;
-  /* الصندوق مركّز DeepSeek 2026: النمو من السطر الأول بلا امتصاص فرق فوق
-     صف الأزرار (min-height الثابت أُزيل) */
   flex: 1 1 auto;
 }
 
@@ -333,11 +358,11 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
-  /* v0.7.2 — DeepSeek 2026: سطر واحد مركّز عند البداية («Ask anything»)
-     وينمو فقط مع المحتوى الفعلي — بلا حجز مسبق لأسطر إضافية */
+  /* سطر واحد مركّز عند البدء، ينمو مع المحتوى الفعلي حتى سقف 200px
+     (≈ 8 أسطر) ثم يمرّر داخلياً — بلا قصّ أثناء الكتابة. */
   min-height: calc(var(--line-height) + var(--input-padding-top));
   margin: 0;
-  padding: var(--input-padding-top) 14px 0 14px;
+  padding: var(--input-padding-top) var(--gemo-pad-x) 0;
   border: none;
   font: inherit;
   line-height: inherit;
@@ -347,20 +372,17 @@
   overflow: auto;
 }
 
-/* v0.7.7 — النمو من الجذور: textarea في التدفّق بارتفاع تلقائي يقيسه
-   useLayoutEffect (scrollHeight حتى سقف 168px)، والمMirror يصبح طبقة
-   خلفية مطلقة للحركة اللونية. سابقاً height:100% داخل حاوية يقيسها
-   mirror ثابت السقف فبدا الصندوق بمقاس ثابت لا ينمو مع الكتابة. */
 .textarea {
   position: relative;
   height: auto;
-  max-height: 168px;
+  max-height: 200px;
   resize: none;
   outline: none;
   overscroll-behavior: contain;
   background-color: transparent;
   color: var(--dsw-alias-label-primary);
   caret-color: var(--dsw-alias-brand-text);
+  scrollbar-width: thin;
 
   &::placeholder {
     color: var(--dsw-alias-label-caption);
@@ -368,16 +390,9 @@
   }
 }
 
-/* 录音中由频谱接管第一行，隐藏正文但保留高度 */
+/* التسجيل على الجوال: الطيف يأخذ السطر الأول، النص مخفيّ الارتفاع محفوظ */
 .textareaHidden {
   visibility: hidden;
-}
-
-@media not all and (min-width: 440px) {
-  .textarea,
-  .mirror {
-    min-height: calc(var(--line-height) + var(--input-padding-top));
-  }
 }
 
 .mirror {
@@ -407,123 +422,47 @@
   }
 }
 
+/* ---------- شريط الأدوات السفلي: القلب الجديد ----------
+   صف واحد دائم: [+] (يسار) — فاصل مرن — جهد + إرسال (يمين).
+   لا تفاف flex على الإطلاق: العناقيد اليسرى واليمنى لا تتزاحم أبداً،
+   وكل زر بقعة لمس 30px+ على الجوال و28px+ على سطح المكتب. */
 .functionRow {
   display: flex;
   align-items: center;
-  /* v0.7.2 — مقايس DeepSeek 2026: تباعد 8px + حشوات أضيق (8/12/10) —
-     صف أزرار مركّز هادئ بدل الحشوات الواسعة */
-  gap: 8px;
-  margin-top: 2px;
-  padding: 8px 12px 10px;
-  flex-wrap: wrap;
+  gap: 10px;
+  /* min-height هنا للمحتوى (content-box): 34px + 16px حشوات = 50px
+     ارتفاعاً كلياً — مقاس ChatGPT نفسه لشريط أدوات الصندوق. */
+  min-height: 34px;
+  margin-top: 4px;
+  padding: 6px calc(var(--gemo-pad-x) - 6px) 10px;
+  flex-wrap: nowrap;
 }
 
+/* عنقود يسار: زر + فقط (الأدوات عبر Popover) */
 .toggles {
   display: flex;
-  flex: 1;
+  flex: 0 0 auto;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
   min-width: 0;
-  /* 宽度不够时自然换行，绝不压缩重叠、不隐藏标签（修复 effort / 质量档“空胶囊”问题） */
 }
 
-/* v1.56.0：toggleDivider 已随 ModeSelector 迁出 composer 一并退役（v0.6.1 design pass） */
-
 .collapsedToggles .toggleLabel {
-  /* 保留：极端窄屏下的兜底（正常宽度下不再触发） */
   display: none;
 }
 
-.toggle {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 18px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background-color: transparent;
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-  transition:
-    background-color 0.18s var(--ds-ease-out),
-    border-color 0.18s var(--ds-ease-out),
-    color 0.18s var(--ds-ease-out);
-
-  &:hover:not(:disabled) {
-    background-color: var(--dsw-alias-interactive-bg-hover);
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-  }
-
-  &.selected {
-    background-color: var(--dsw-alias-button-ghost-active-fill);
-    color: var(--dsw-alias-brand-text);
-    border-color: var(--dsw-alias-button-ghost-active-border);
-
-    &:hover {
-      background-color: var(--dsw-alias-button-ghost-active-hover);
-    }
-  }
-}
-
+/* عنقود يمين: يلتصق بالنهاية بمسافة مرنة، لا هامش سالب يتقاطع مع
+   ما حوله (أصل أحد أخطاء التداخل القديمة). */
 .right {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   margin-left: auto;
 }
 
-/* v1.50.0：输入行唯一声音开关 —— 幽灵图标钮（与 VoiceButton 同一几何语言），
- * 关闭态图标变哑铃 + 降档不透明度；焦点环与 hover 同既有控件。 */
-.soundToggle {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 9px;
-  background: none;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  outline: none;
-  transition:
-    color var(--ds-transition-duration) var(--ds-ease-in-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    opacity var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.soundToggle:hover {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.soundToggle:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
-}
-
-.soundToggle[aria-pressed='false'] {
-  opacity: 0.62;
-}
-
-/* ---------- v1.13.0 Composer（Codex 参照设计）新增控件 ---------- */
-
-/* + 附件按钮：左下角的安静圆触点 — DeepSeek 2026 مقايس: 28px لمسة / 18px
-   أيقونة؛hover 轻底；正圆几何（radius 999px） */
+/* ---------- زر «+» (28px سطح مكتب / 32px لمسة) ---------- */
 .plusButton {
   display: inline-flex;
   align-items: center;
@@ -562,8 +501,14 @@
   }
 }
 
-/* v1.22.1：+ 按钮的「打开」态 —— 图标旋转 45°（+ → ×），与弹出菜单的开合状态
-   一眼对应；运动都走 160ms（无弹跳），motion-reduced 下由全局策略停帧 */
+@media not all and (min-width: 768px) {
+  .plusButton {
+    /* لمس مريح على الجوال: 36px (مقاس ChatGPT للجوال) — الزر نفسه بلا مساحة سلبية */
+    width: 36px;
+    height: 36px;
+  }
+}
+
 .plusButtonOpen {
   color: var(--dsw-alias-label-primary);
   background: var(--dsw-alias-interactive-bg-hover);
@@ -579,22 +524,16 @@
   transition: transform 0.16s var(--ds-ease-out, ease-out);
 }
 
-/* v1.18.1：زر التفكير المكرر حُذف من شريط المحرر (أمر المستخدم) — المفتاح الواحد
-   في قائمة محدد النموذج؛ أنماط thinkToggle القديمة صارت ميتة فأُزيلت من الجذر */
-
+/* ---------- زر الإرسال: 34px، اللغة الزجاجية نفسها بقياس أدق ---------- */
 .sendButton {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* v0.7.2 — مقايس DeepSeek 2026 + معالجة Liquid Glass (نمط 21st.dev
-     الشائع): زر 32px بدل 34 (DeepSeek نفسه)، بلون كريمي في الداكن /
-     شبه أسود في الفاتح، مع حافة علوية لامعة (specular rim) وظل داخلي
-     سفلي ورفع ناعم — زر حقيقي الملمس بدل دائرة مسطحة، وضغط فيزيائي
-     (scale 0.96) عند اللمس. */
+  /* PromptBox v3: زر 32px — نفس مقاس زر الميكروفون الذي يتشارك معه الفتحة
+     اليمنى (mic ↔ send ↔ stop تبادل في نفس المكان فلا قفز عرض). */
   width: 32px;
   height: 32px;
-  margin-left: 8px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -636,9 +575,8 @@
   }
 }
 
-/* 浅色主题：近黑圆底 + 白箭头 — نفس معالجة اللمعان بدرجة أخف
-   (الحد العاكس على الأسود لا يُرى بقوة البيض على الكريمي) */
-body:not([data-ds-dark-theme]) .sendButton {
+/* الفاتح: دائرة قرب سوداء + سهم أبيض */
+:global(body:not([data-ds-dark-theme])) .sendButton {
   background: #1a1915;
   color: #faf9f5;
   box-shadow:
@@ -647,7 +585,7 @@ body:not([data-ds-dark-theme]) .sendButton {
     0 2px 6px rgba(20, 24, 34, 0.28);
 }
 
-body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
+:global(body:not([data-ds-dark-theme])) .sendButton:not(.disabled):hover {
   background: #2e2c26;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
@@ -655,22 +593,19 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):hover {
     0 3px 8px rgba(20, 24, 34, 0.32);
 }
 
-body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
+:global(body:not([data-ds-dark-theme])) .sendButton:not(.disabled):active {
   transform: scale(0.96);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
     0 1px 3px rgba(20, 24, 34, 0.24);
 }
 
-/* 圆形发送钮内的上箭头（v0.6.1 second pass：精确重绘后的 2.2 圆头箭头，
-   光学对中 —— 0.5px 视觉下沉补偿，避免 lucide 默认箭头的偏浮感） */
 .sendIcon {
   display: block;
   transform: translateY(0.5px);
 }
 
-/* v0.6.1 second pass：右槽换装动画（mic ↔ send ↔ stop 同槽切换）——
-   160ms 淡入 + 4px 上浮，现代感且不抢戏；motion-reduced 全局策略停帧 */
+/* تبادل الحقبة اليمنى (mic ↔ send ↔ stop) — نفس حركة 160ms */
 .actionSwap {
   animation: actionSwapIn 0.16s var(--ds-ease-out, ease-out) both;
 }
@@ -687,8 +622,6 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   }
 }
 
-/* v0.7.2：زر التوقف — نفس لغة الـ Liquid Glass (حافة لامعة + رفع ناعم)،
-   برفع أهدأ من الإرسال لأنه حالة عمل جارية بلا تفاعل */
 .stopButton {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.38),
@@ -709,84 +642,17 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   }
 }
 
-/* ---------- v9.6.4 Plan Mode 无框图标 + 激活工具 Chip（模型名旁） ---------- */
-
-/* Plan Mode：模型名旁的无框图标 —— 无底、无描边（与选择器同排但不做胶囊），
-   未激活时安静（淡色），激活时计划绿 + 轻底 + 微光点 */
-.planToggle {
-  display: inline-flex;
+/* ---------- رقائق الأدوات/المهارات داخل الصندوق ---------- */
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--dsw-alias-label-tertiary, #8a8f99);
-  cursor: pointer;
-  outline: none;
-  transition:
-    background-color 0.16s var(--ds-ease-out, ease-out),
-    color 0.16s var(--ds-ease-out, ease-out),
-    transform 0.15s var(--ds-ease-out, ease-out);
-
-  &:hover {
-    color: var(--dsw-alias-label-primary);
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-  }
-
-  &:active {
-    transform: scale(0.94);
-  }
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px var(--gemo-pad-x) 0;
 }
 
-.planToggleActive {
-  color: #22c55e;
-  background: color-mix(in srgb, #22c55e 12%, transparent);
-
-  &:hover {
-    color: #16a34a;
-    background: color-mix(in srgb, #22c55e 18%, transparent);
-  }
-}
-
-:global(body[data-ds-dark-theme]) .planToggleActive {
-  color: #4ade80;
-  background: color-mix(in srgb, #4ade80 14%, transparent);
-}
-
-/* v9.7.0 Agent Mode（Hammer）：与 Plan 同一带（28px 触点 / 18px 图标 / 8px 圆角），
-   未激活同静（淡色），激活用模式色 —— v1.0.6 与输入框的或色边框同一语言（三态可辨） */
-.agentToggle {
-  &:hover {
-    color: var(--dsw-alias-label-primary);
-  }
-}
-
-.agentToggleActive {
-  color: var(--gemo-mode-accent, #e5484d);
-  background: color-mix(in srgb, var(--gemo-mode-accent, #e5484d) 12%, transparent);
-
-  &:hover {
-    color: var(--gemo-mode-accent, #e5484d);
-    background: color-mix(in srgb, var(--gemo-mode-accent, #e5484d) 18%, transparent);
-  }
-}
-
-:global(body[data-ds-dark-theme]) .agentToggleActive {
-  color: #ff787d;
-  background: color-mix(in srgb, #ff787d 14%, transparent);
-}
-
-/* v0.6.1 second pass：激活工具 Chip（含 Plan）与技能 Chip 统一外壳 ——
-   浅灰描边 + 极淡灰底的 Claude 同款 chip；工具色只保留在图标上（身份点缀）。
-   «نفس نمط تصميم لي في صوره اعمله بي دقه» */
 .toolChip {
   position: relative;
   display: inline-flex;
@@ -810,31 +676,12 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   transition:
     transform 0.16s cubic-bezier(0.32, 0.72, 0.24, 1),
     box-shadow 0.16s var(--ds-ease-out, ease-out);
-  /* Fade In 200ms + 轻缩放（无 Bounce / 无夸张弹跳） */
   animation: toolChipIn 0.2s cubic-bezier(0.32, 0.72, 0.24, 1) both;
 }
 
 .toolChipIcon {
   display: inline-flex;
   flex: none;
-}
-
-/* v0.6.1 second pass：发送框内部 chip 行 —— 位于附件行下、输入行上，
-   Claude «Set up my Knowledge» 同款布局（chip 在框内左上角一行） */
-.chipRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 10px 14px 0;
-}
-
-@media (max-width: 520px) {
-  .chipRow {
-    padding: 8px 12px 0;
-  }
 }
 
 .toolChipName {
@@ -885,12 +732,7 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   }
 }
 
-/* ---------- v0.6.1 design pass: ActiveSkillChip（Try skill 后出现在发送框的技能名） ----------
-   用户命令逐条：
-   «محاط بي صندوق رمادي خفيف» → 浅灰描边 + 极淡灰底的 chip（与彩色 toolChip 同形状）；
-   «اعمل انميشين يتعدي علي نص كا برقه … يتتعدي علي اسم سكيلز» → 电光扫过动画：
-   一道电蓝白光带沿技能名文字反复掠过（background-clip:text + 循环 sweep），
-   就像一道小闪电一次次划过文字 —— 出现时另有 chip 级缩放入场。 */
+/* رقاقة المهارة بمسح البرق (كما هي بلا مساس) */
 .skillChip {
   position: relative;
   display: inline-flex;
@@ -921,9 +763,6 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
 
 .skillChipName {
   pointer-events: none;
-  /* 电光光带（v0.6.1 修正版）：底图 2.5 倍宽 —— 两端静止位（0% / 100%）都落在
-     纯色文字区（永不透明），亮带只在 44–56% 区间；动画把亮带从右往左扫过一次，
-     其余时间文字保持实色可读 —— «كا برقه يتتعدي علي اسم سكيلز»。 */
   background-image: linear-gradient(
     100deg,
     var(--dsw-alias-label-primary) 0%,
@@ -963,11 +802,7 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
 }
 
-/* ---------- v1.40.0 Reduced Motion：无障碍停帧 ----------
- * 全局 motion.css 的 body.motion-off 通配兜底之外，composer 自身的入场 / 呼吸
- * 动画在此显式停帧。上传 spinner 是功能性状态指示，保留不杀。
- * （块内的 body.motion-off / motion-reduced 选择器特异性高于单类声明，位置无关；
- *   v0.7.8: قفل النظام أُزيل من الجذور — body.motion-off وحده يوقف الحركة。） */
+/* ---------- إيقاف الحركة (إمكانية وصول) ---------- */
 :global(body.motion-off) .toolChip,
 :global(body.motion-off) .skillChip,
 :global(body.motion-off) .skillChipName,
@@ -978,7 +813,6 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   animation: none;
 }
 
-/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
 :global(body.motion-reduced) .toolChip,
 :global(body.motion-reduced) .skillChip,
 :global(body.motion-reduced) .skillChipName,
@@ -989,12 +823,7 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   animation: none;
 }
 
-/* v1.22.5：toolChipName / toolChipRemove 随纯图标 Chip 一并退役 */
-
-/* ---------- v9.2 Inline Mentions：着色镜像层 ---------- */
-
-/* textarea 文字透明（着色由镜像层负责），光标保持可见；
-   选区背景为半透明 —— 镜像文字可透出，原生选区体验不变 */
+/* ---------- طبقة المرآة الملونة (mentions/links) ---------- */
 .textarea {
   color: transparent;
 }
@@ -1003,7 +832,6 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   color: var(--dsw-alias-label-primary);
 }
 
-/* 着色层：与 .mirror 完全同版式（共享规则见上），只是可见 + 裁切 */
 .mirrorHighlight {
   visibility: visible;
   overflow: hidden;
@@ -1011,7 +839,6 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   z-index: 0;
 }
 
-/* textarea 盖在着色层之上，不吃点击 */
 .textarea {
   z-index: 1;
 }
@@ -1020,20 +847,14 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   visibility: hidden;
 }
 
-/* @指令标记：按命令自身配色（内联 color 提供），轻底色用 color-mix 从该色生成 ——
-   留在原文位置（布局不变 —— 只着色），命令后跟一个空格的呼吸感见 applyMentionCommand */
 .mentionToken {
   background: color-mix(in srgb, currentColor 9%, transparent);
   border-radius: 5px;
   padding: 0 3px;
   margin: 0 1px 0 -1px;
-  /* v9.4：命令标签用 UI 字体（与正文一致），不再是代码等宽体 */
   font-weight: 580;
 }
 
-/* v1.45.0 Text Chips：链接 / 邮箱标记（镜像层）—— 与 textarea 原生文字逐字符
-   对齐的硬约束：零内边距、零外边距（宽度与纯文本完全一致），只加底色与圆角；
-   颜色由 JSX 内联注入（url #2789D5 / email #0891b2） */
 .linkToken {
   background: color-mix(in srgb, currentColor 10%, transparent);
   border-radius: 5px;
@@ -1042,58 +863,20 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   font-weight: 580;
 }
 
-/* 光标标记（面板定位用零宽 span） */
 .caretMarker {
   display: inline;
   width: 0;
 }
 
-/* v9.7.0 图片缩略图上的「眼睛」预览：左下角常驻小圆钮（Hover 加深），点击打开真实图片 */
-.attachmentPreview {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.35));
-  border-radius: 8px;
-  background: rgba(15, 18, 25, 0.55);
-  color: #fff;
-  cursor: pointer;
-  backdrop-filter: blur(4px);
-  transition:
-    background-color 0.16s var(--ds-ease-out, ease-out),
-    transform 0.15s var(--ds-ease-out, ease-out);
-
-  &:hover {
-    background: rgba(15, 18, 25, 0.78);
-  }
-
-  &:active {
-    transform: scale(0.92);
-  }
-}
-
-/* v1.13.0 Project Row 容器 —— v1.48.0 已从根部拆除（Tool approvals 迁入发送框
-   + 旁的彩色盾形图标），本规则随之删除，不保留死样式。 */
-
-/* ---------- v1.22.0 Queued Sends（排队发送徽标） ---------- */
-/* v2.2 — شريط الحالة الحي (liveRow/TextShimmer) أُزيل من صندوق الإرسال من
-   الجذور: الحالة الحية مصدرها الوحيد منطقة الرد (رأس الخط الزمني)، وصندوق
-   الإرسال يكتفي بزر الإيقاف. */
-
+/* ---------- شريط الإرسال المؤجّل ---------- */
 .queuedRow {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: calc(100% - 24px);
-  margin: 0 12px 8px;
+  width: calc(100% - var(--gemo-pad-x) * 2);
+  margin: 12px var(--gemo-pad-x) 0;
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--gemo-accent, #d7b57f) 28%, transparent);
   background: color-mix(in srgb, var(--gemo-accent, #d7b57f) 8%, transparent);
   animation: queuedRowIn 180ms var(--ds-ease-out, ease-out);
@@ -1104,6 +887,7 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
     opacity: 0;
     transform: translateY(3px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1124,6 +908,7 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   100% {
     opacity: 0.45;
   }
+
   50% {
     opacity: 1;
   }
@@ -1134,9 +919,6 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   min-width: 0;
   font-size: 12px;
   line-height: 1.35;
-  /* v1.22.2（用户实测）：旧值 --dsw-text-secondary 的回退色是白系（暗色主题专用），
-     浅色主题下整个排队条的文字消失（白字落在浅琥珀底上）—— 用户截图圈出的
-     「发送框里文字不见了」。换回主题感知的 label token，双主题都可读。 */
   color: var(--dsw-alias-label-secondary, rgba(120, 128, 140, 0.9));
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1160,18 +942,14 @@ body:not([data-ds-dark-theme]) .sendButton:not(.disabled):active {
   }
 }
 
-/* 系统级「减弱动态效果」：媒体查询与单类声明同特异性 —— 必须放在文件末尾
-   才能压过 .toolChip / .queuedRow / .queuedDot 的入场与呼吸动画。 */
-
-/* ---------- T2-#29: صف توصية النموذج (رؤية / سياق طويل) ---------- */
-
+/* ---------- صف توصية النموذج ---------- */
 .recommendRow {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 4px 8px;
+  margin: 12px var(--gemo-pad-x) 0;
   padding: 5px 8px 5px 10px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent);
 }
