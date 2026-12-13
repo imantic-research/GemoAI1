@@ -18,6 +18,13 @@ _2026-12-13 (R10 — بطلب المستخدم: «صلح كل مشاكل تبع 
    token opportunistically. The stale "Sign in to Gemo Cloud" advice was
    removed from the CORS message; the direct-fetch fallback remains only as a
    last resort when the worker itself is unreachable.
+   **Deeper root found while deploying: the route 500'd for everyone** — it
+   called `handleProviderTest()` without ever importing it (esbuild treats the
+   unknown identifier as a global, so the bundle built green and the route
+   threw at runtime; the SPA swallowed the 500 and downgraded to the
+   CORS-blocked browser call). The import is fixed, and a new guard test
+   refuses any `handleX()` route handler that is neither imported nor declared
+   in `worker/src/index.ts`, so this class of bug cannot ship silently again.
 2. **PromptBox v3 — the composer redesigned on the user's ChatGPT-style
    reference.** New `ChatInput.module.css` from scratch: 24px outer radius,
    one quiet ambient shadow, focus ring via a brand-tinted border + 3px halo,
