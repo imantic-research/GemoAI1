@@ -51,11 +51,11 @@ export const VoiceButton = ({
           }}
         >
           {recording ? (
-            <HeroIcon name="mic-fill" size={16} />
+            <HeroIcon name="mic-fill" size={19} />
           ) : status === 'transcribing' ? (
             <span className={styles.loading} />
           ) : (
-            <HeroIcon name="mic" size={16} />
+            <HeroIcon name="mic" size={19} />
           )}
         </button>
       </Tooltip>

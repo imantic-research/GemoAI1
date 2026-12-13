@@ -1,518 +1,250 @@
-/* EffortControl — v2.6: متحكم الجهد بجوار زر الإرسال + نافذة احترافية.
- * الزر أيقونة أعمدة فقط (بلا نص) بارتفاع 28px مطابق لأزرار الصندوق، والنافذة
- * بطاقة عائمة (bottom sheet على الهواتف) فيها منزلق ستوبات على شبكة نقاط
- * تضيء مع المستوى، واسم المستوى يدخل بتدحرج، والحد الأقصى يكتسب هالة دافئة.
- * كل الألوان من tokens المشروع، والحركة تُقتل مع body.motion-off/reduced. */
+/**
+ * R11 — متحكم الجهد: تصميم من الجذور (أمر «غير تصميم من جذور و تستعمل احدث
+ * شي»). الرقاقة نفس عائلة منتقي النموذج وزر «+»، واللوحة نفس لغة لوحة «+»
+ * البصرية — عائلة موحّدة واحدة داخل صندوق الكتابة. القديم (النافذة
+ * المركزية بالمنزلق والمسارات) أُزيل كلياً.
+ */
 
+/* ---------- الرقاقة (الزر) ---------- */
 .trigger {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 5px;
   flex: none;
-  width: 30px;
-  height: 30px;
-  padding: 0;
+  height: 28px;
+  padding: 0 9px 0 8px;
   border: none;
   border-radius: 999px;
   background: none;
   color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
   outline: none;
   transition:
     background-color 0.16s var(--ds-ease-out, ease-out),
-    color 0.16s var(--ds-ease-out, ease-out),
-    transform 0.15s var(--ds-ease-out, ease-out);
+    color 0.16s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
 }
 
-.trigger:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-
-.trigger:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-}
-
-.trigger:active {
-  transform: scale(0.94);
-}
-
+.triggerOpen,
 .triggerActive {
-  color: var(--dsw-alias-brand-text);
+  color: var(--dsw-alias-label-primary);
 }
 
 .triggerOpen {
   background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
 }
 
-/* ---------- الغلاف ---------- */
-
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1080;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: color-mix(in srgb, #0b0c10 52%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.05);
-  backdrop-filter: blur(10px) saturate(1.05);
-  animation: effortOverlayIn 200ms var(--ds-ease-out, ease-out) both;
-}
-
-@keyframes effortOverlayIn {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-.dialog {
-  /* يطابق PAD في EffortControl.tsx (18px) — المواضع inline بالبكسل */
-  --effort-pad: 18px;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: min(440px, 100%);
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 18px 18px 14px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 22px;
-  background: var(--dsw-alias-bg-elevated);
-  color: var(--dsw-alias-label-primary);
-  box-shadow:
-    0 32px 80px -24px rgba(8, 10, 18, 0.5),
-    0 2px 10px -2px rgba(8, 10, 18, 0.22);
-  outline: none;
-  animation: effortDialogIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes effortDialogIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.headerText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
-.title {
-  font-size: 14px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-.hint {
-  font-size: 11.5px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.valueChip {
-  flex: none;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.12));
-  color: var(--dsw-alias-brand-text);
-  font-size: 11.5px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.close {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 9px;
-  background: none;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.close:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-
-/* ---------- المسرح: اسم المستوى يتدحرج ---------- */
-
-.stage {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 18px 2px 12px;
-  min-height: 88px;
-}
-
-.levelName {
-  display: block;
-  font-size: 30px;
-  line-height: 38px;
-  font-weight: 680;
-  letter-spacing: -0.025em;
-  background: linear-gradient(
-    100deg,
-    var(--dsw-alias-label-primary) 0%,
-    var(--dsw-alias-label-primary) 42%,
-    var(--dsw-alias-brand-text) 50%,
-    var(--dsw-alias-label-primary) 58%,
-    var(--dsw-alias-label-primary) 100%
-  );
-  background-size: 240% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: effortNameIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both,
-    effortNameSweep 1.6s 120ms cubic-bezier(0.4, 0, 0.2, 1) 1 both;
-}
-
-@keyframes effortNameIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px) rotateX(28deg);
-    filter: blur(4px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-    filter: blur(0);
-  }
-}
-
-@keyframes effortNameSweep {
-  0% {
-    background-position: 100% 0;
-  }
-
-  100% {
-    background-position: 0% 0;
-  }
-}
-
-.levelDesc {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  max-width: 46ch;
-}
-
-/* أعلى مستوى: هالة دافئة خفيفة تحت الاسم */
-.stageMax .levelName {
-  text-shadow: 0 0 24px color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
-}
-
-/* ---------- المنزلق ---------- */
-
-.track {
-  position: relative;
-  box-sizing: border-box;
-  height: 48px;
-  margin: 4px 0 2px;
-  border-radius: 14px;
-  background-color: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
-  background-image: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--dsw-alias-label-secondary) 26%, transparent) 1px,
-    transparent 1.2px
-  );
-  background-size: 7px 7px;
-  background-position: 3px 3px;
-  cursor: pointer;
-  touch-action: none;
-  user-select: none;
-  outline: none;
-  transition: box-shadow 0.2s ease, background-color 0.2s ease;
-}
-
-.track:focus-visible {
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-}
-
-.trackDragging {
-  background-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
-}
-
-.fade {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  width: var(--effort-pad);
-  border-start-start-radius: 14px;
-  border-end-start-radius: 14px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--dsw-alias-bg-elevated) 90%, transparent),
-    transparent
-  );
-  pointer-events: none;
-}
-
-/* خط المسار الدائم: يوضّح أن هذا منزلق حتى قبل اختيار أي مستوى */
-.rail {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: var(--effort-pad);
-  inset-inline-end: var(--effort-pad);
-  height: 3px;
-  margin-block-start: -1.5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-label-secondary) 16%, transparent);
-  pointer-events: none;
-}
-
-.fill {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-start: var(--effort-pad);
-  height: 3px;
-  margin-top: -1.5px;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent),
-    var(--dsw-alias-brand-primary)
-  );
-  box-shadow: 0 0 12px color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, transparent);
-  pointer-events: none;
-  transition: width 0.26s cubic-bezier(0.32, 0.72, 0.24, 1), opacity 0.2s ease;
-}
-
-.stop {
-  position: absolute;
-  inset-block-start: 50%;
-  width: 5px;
-  height: 5px;
-  margin-block-start: -2.5px;
-  margin-inline-start: -2.5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 58%, transparent);
-  pointer-events: none;
-  transition:
-    background-color 0.2s ease,
-    transform 0.2s cubic-bezier(0.32, 0.72, 0.24, 1);
-}
-
-.stopOn {
-  background: color-mix(in srgb, #ffffff 82%, var(--dsw-alias-brand-primary));
-}
-
-.stopCurrent {
-  transform: scale(1.4);
-}
-
-/* في حالة «تلقائي» لا نابة مضيئة: لا نوهم المستخدم بمستوى غير مختار */
-.thumb[data-hidden] {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.thumb {
-  position: absolute;
-  inset-block-start: 50%;
-  width: 20px;
-  height: 20px;
-  margin-block-start: -10px;
-  margin-inline-start: -10px;
-  border-radius: 7px;
-  background: #ffffff;
-  box-shadow:
-    0 1px 2px rgba(10, 12, 18, 0.32),
-    0 0 0 0.5px rgba(10, 12, 18, 0.2),
-    0 0 0 4px color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
-  pointer-events: none;
-  transition:
-    inset-inline-start 0.26s cubic-bezier(0.32, 0.72, 0.24, 1),
-    box-shadow 0.2s ease,
-    opacity 0.2s ease;
-}
-
-.trackDragging .thumb {
-  box-shadow:
-    0 2px 6px rgba(10, 12, 18, 0.36),
-    0 0 0 0.5px rgba(10, 12, 18, 0.22),
-    0 0 0 7px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
-}
-
-/* ---------- تسميات المحطات (لمس آمن 44px) ---------- */
-
-.stopLabels {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 4px;
-  margin-top: 4px;
-}
-
-.stopLabel {
-  height: 40px;
-  padding: 0 4px;
-  border: none;
-  border-radius: 10px;
-  background: none;
-  color: var(--dsw-alias-label-tertiary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 550;
-  cursor: pointer;
-  outline: none;
+.triggerLabel {
+  max-width: 64px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color 0.16s ease, background-color 0.16s ease;
 }
 
-.stopLabel:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
+@media not all and (min-width: 768px) {
+  .trigger {
+    height: 36px;
+    padding: 0 11px 0 10px;
+    font-size: 13px;
+  }
+
+  .triggerLabel {
+    max-width: 84px;
+  }
 }
 
-.stopLabel:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
-}
-
-.stopLabelActive,
-.stopLabelActive:hover {
-  color: var(--dsw-alias-label-primary);
-  font-weight: 650;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent);
-}
-
-/* ---------- التذييل ---------- */
-
-.footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
-}
-
-.autoButton {
-  flex: none;
-  height: 30px;
-  padding: 0 12px;
+/* ---------- اللوحة العائمة ---------- */
+.menu {
+  position: fixed;
+  z-index: 80;
+  width: 288px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 7px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
-  background: none;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-elevated, #fff);
+  box-shadow:
+    0 2px 8px -2px rgba(20, 24, 34, 0.08),
+    0 14px 36px -10px rgba(20, 24, 34, 0.2);
+  animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  overflow: visible;
 }
 
-.autoButton:hover {
-  border-color: var(--dsw-alias-border-l3);
-  color: var(--dsw-alias-label-primary);
-}
-
-.autoButtonActive {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 42%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
-  color: var(--dsw-alias-brand-text);
-}
-
-.footerHint {
-  min-width: 0;
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-/* ---------- الهاتف: ورقة من الأسفل بمساحة آمنة ---------- */
-
-@media (max-width: 560px) {
-  .overlay {
-    align-items: flex-end;
-    padding: 8px;
-  }
-
-  .dialog {
-    --effort-pad: 18px;
-    width: 100%;
-    max-height: calc(100dvh - 24px);
-    padding: 16px 14px calc(12px + env(safe-area-inset-bottom, 0px));
-    border-radius: 20px;
-    animation: effortSheetIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .levelName {
-    font-size: 26px;
-    line-height: 34px;
-  }
-
-  .track {
-    height: 52px;
-  }
-
-  .stopLabel {
-    height: 44px;
-  }
-}
-
-@keyframes effortSheetIn {
+@keyframes menu-pop-in {
   from {
     opacity: 0;
-    transform: translateY(28px) scale(0.99);
+    transform: translateY(6px);
   }
 
   to {
     opacity: 1;
-    transform: none;
+    transform: translateY(0);
   }
 }
 
-/* ---------- إيقاف الحركة ---------- */
+.menuClosing {
+  animation: menu-pop-out 0.11s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
 
-:global(body.motion-off) .overlay,
-:global(body.motion-off) .dialog,
-:global(body.motion-off) .levelName,
-:global(body.motion-reduced) .overlay,
-:global(body.motion-reduced) .dialog,
-:global(body.motion-reduced) .levelName {
+@keyframes menu-pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+:global(body.motion-off) .menu,
+:global(body.motion-reduced) .menu {
   animation: none;
 }
 
-:global(body.motion-off) .thumb,
-:global(body.motion-off) .fill,
-:global(body.motion-off) .trigger,
-:global(body.motion-reduced) .thumb,
-:global(body.motion-reduced) .fill,
-:global(body.motion-reduced) .trigger {
-  transition: none;
+.menuHead {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 10px 6px;
+}
+
+.menuTitle {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.menuHint {
+  color: var(--dsw-alias-label-caption);
+  font-size: 11.5px;
+  line-height: 14px;
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menuFooter {
+  padding: 6px 10px 3px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  margin-top: 5px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 11px;
+  line-height: 14px;
+}
+
+/* ---------- صف الخيار ---------- */
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px 7px 8px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.14s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover,
+  &.optionHighlight {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+    outline: none;
+  }
+}
+
+.optionSelected {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.optionGlyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.optionName {
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.optionDesc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--dsw-alias-label-caption);
+  font-size: 11.5px;
+  line-height: 14px;
+}
+
+.optionCheck {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--dsw-alias-label-primary);
+}
+
+.optionCheckHidden {
+  visibility: hidden;
+}
+
+.checkDraw {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+/* علامة «Auto»: دائرة صغيرة بحد — شيء يختار نفسه، لا عمود جهد. */
+.autoGlyph {
+  width: 8px;
+  height: 8px;
+  border: 1.6px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
 }

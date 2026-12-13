@@ -1,8 +1,9 @@
 import clsx from 'clsx'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from '../base/lucideMood.js'
+import { CheckIcon } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { useSettings } from '../../services/settings.js'
 import {
   getActiveModelId,
   getActiveModelInfo,
@@ -15,27 +16,29 @@ import {
   getSupportedEfforts,
   type EffortLevel,
 } from '../../services/providers/capabilities.js'
+import {
+  anchoredFloatingStyle,
+  useAnchoredPosition,
+  useDismiss,
+  type Side,
+  type Align,
+} from '../base/anchored.js'
 import styles from './EffortControl.module.css'
 
 /**
- * متحكم الجهد (Effort) في صندوق الإرسال — نُقل من قائمة النموذج إلى جوار زر
- * الإرسال (أمر «غير مكانها … حطها جنب زر ارسال»)، صار أيقونة أعمدة فقط،
- * والضغط عليها يفتح نافذة منبثقة احترافية فيها منزلق بستوبات، اسم المستوى
- * يدخل بالتدحرج، ومسارات رقمية (lattice) تضيء مع الحركة.
+ * R11 — متحكم الجهد من الجذور (أمر «غير تصميم من جذور و تستعمل احدث شي و
+ * زيل تبع جديد بي دقه من جذور») وربط منطقي صادق (أمر «اتحكم في صندوق شات
+ * اغير رغم انه تبع thinking مسكر عشان تشتغل»):
  *
- * المستويات هنا هي مستويات المشروع الحقيقية من capabilities (minimal/low/
- * medium/high) — لا نُخترع مستوى لا يدعمه النموذج، ولا نُخفي «تلقائي»
- * الذي يلغي الإرسال الصريح.
+ * 1) الجهد لا يظهر ولا يُتحكم فيه إلا والتفكير مفعّل — مجهود التفكير خاصية
+ *    للتفكير، فإغلاق DeepThink يخفي المتحكم كلياً (نفس ما يرسله المحرك
+ *    فعلاً: requestThinking=false ⇒ لا reasoning_effort).
+ * 2) التصميم الجديد: رقاقة أعمدة هادئة بجوار زر الإرسال تفتح لوحة عائمة
+ *    فوق الصندوق (نفس لغة منتقي النموذج ولوحة «+» — 288px / 14px 圆角 /
+ *    ظل واحد / صعود 6px)، صفوف خيارات Auto + المستويات التي يدعمها
+ *    النموذج فعلاً من capabilities، كل صف بأيقونة أعمدة تعبيرية + اسم +
+ *    وصف + علامة اختيار — بلا سحب، بلا مسارات، بلا شبكات.
  */
-
-/** الهامش الداخلي للمسار بالبكسل — يُستخدم في حساب المواضع inline لأن ضرب
- *  طول CSS بنسبة غير مدعوم في المتصفحات (كان يمنع النابة من التحرك). */
-const PAD = 18
-
-/** موضع نسبة (0..1) على المسار مع الحفاظ على الهامش الداخلي — بلا ضرب
- *  داخل calc، فقط نسبة + بكسل. */
-const offsetFor = (ratio: number) =>
-  `calc(${ratio * 100}% + ${(PAD * (1 - 2 * ratio)).toFixed(2)}px)`
 
 const levelLabel = (level: EffortLevel, t: ReturnType<typeof useTranslate>): string =>
   t(EFFORT_LEVEL_KEYS[level] as TranslationKey)
@@ -47,35 +50,38 @@ const levelDescKey: Record<EffortLevel, TranslationKey> = {
   high: 'effortDescHigh',
 }
 
-/** أيقونة الأعمدة — عدد الأعمدة المضيئة يعبّر عن المستوى، بلا نص داخل الزر. */
-const EffortBars = ({ index, count }: { index: number; count: number }) => (
-  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-    {[0, 1, 2, 3].map((bar) => {
-      const on = index >= 0 && bar <= Math.round((index / Math.max(count - 1, 1)) * 3)
-      const x = 2 + bar * 3.4
-      const height = 4 + bar * 2.6
+/** أيقونة الأعمدة الأربعة — عددها المضيء يعبّر عن المستوى (تعبير، لا رقم). */
+const EffortBars = ({ level, bars = 4 }: { level: number; bars?: number }) => (
+  <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden>
+    {Array.from({ length: bars }, (_, bar) => {
+      const on = level >= 0 && bar <= level
+      const height = 4.5 + bar * 2.4
       return (
         <rect
           key={bar}
-          x={x}
-          y={12 - height}
-          width="2.2"
+          x={1.5 + bar * 3.5}
+          y={12.5 - height}
+          width="2.1"
           height={height}
-          rx="1.1"
+          rx="1.05"
           fill="currentColor"
-          opacity={on ? 1 : 0.32}
+          opacity={on ? 1 : 0.3}
         />
       )
     })}
   </svg>
 )
 
-export const EffortControl = () => {
+export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefObject<HTMLDivElement | null> }) => {
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
   const activeId = useProviders((state) => state.activeId)
   const effortMap = useModelEfforts((state) => state.map)
+  const thinking = useSettings((state) => state.thinking)
   const [open, setOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [highlight, setHighlight] = useState(0)
+  const anchorRef = useRef<HTMLButtonElement | null>(null)
 
   const active = providers.find((item) => item.id === activeId)
   const modelId = getActiveModelId()
@@ -84,231 +90,175 @@ export const EffortControl = () => {
   const current = active && modelId ? effortMap[`${active.id}::${modelId}`] : undefined
   const activeLevel =
     current !== undefined && supported.includes(current) ? current : undefined
-  const index = activeLevel ? supported.indexOf(activeLevel) : -1
 
-  if (!active || !modelId || supported.length === 0) {
-    return null
-  }
+  /* البوابة المنطقية: بلا تفكير مفعّل لا متحكم جهد أصلاً — هذا هو إصلاح
+     «التعارض العملاق» من جذوره. (الاستدعاءات كلها قبل أي return — قواعد
+     hooks بلا شرط.) */
+  const gated = !active || !modelId || supported.length === 0 || !thinking
 
   const label = activeLevel ? levelLabel(activeLevel, t) : t('modelEffortAuto')
+  const levelIndex = activeLevel ? supported.indexOf(activeLevel) : -1
+
+  const rows: ({ kind: 'auto' } | { kind: 'level'; level: EffortLevel; index: number })[] = [
+    { kind: 'auto' },
+    ...(gated
+      ? []
+      : supported.map((level, index) => ({ kind: 'level' as const, level, index }))),
+  ]
+
+  const measureKey = `${activeLevel ?? 'auto'}:${open}:${supported.length}:${active?.id ?? ''}:${modelId ?? ''}`
+  const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
+    anchor: positionAnchor ?? anchorRef,
+    side: 'top' as Side,
+    align: 'end' as Align,
+    offset: 10,
+    maxHeight: 420,
+    minSpace: 220,
+    measureKey,
+  })
+  useDismiss(open, [anchorRef, floatingRef], () => setPendingClose())
+
+  const setPendingClose = () => {
+    if (!open || closing) {
+      return
+    }
+    setClosing(true)
+    window.setTimeout(() => {
+      setOpen(false)
+      setClosing(false)
+    }, 110)
+  }
+
+  const closeMenu = () => {
+    setPendingClose()
+    anchorRef.current?.focus()
+  }
+
+  const selectRow = (row: (typeof rows)[number]) => {
+    if (row.kind === 'auto') {
+      setModelEffort(active!.id, modelId!, undefined)
+    } else {
+      setModelEffort(active!.id, modelId!, row.level)
+    }
+    closeMenu()
+  }
+
+  const onMenuKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const delta = event.key === 'ArrowDown' ? 1 : -1
+      setHighlight((value) => (value + delta + rows.length) % rows.length)
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault()
+      const row = rows[highlight]
+      if (row) {
+        selectRow(row)
+      }
+    } else if (event.key === 'Escape') {
+      event.stopPropagation()
+      closeMenu()
+    }
+  }
+
+  useEffect(() => {
+    if (open) {
+      setHighlight(activeLevel ? supported.indexOf(activeLevel) + 1 : 0)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  if (gated) {
+    return null
+  }
 
   return (
     <>
       <button
         type="button"
+        ref={anchorRef}
         className={clsx(styles.trigger, open && styles.triggerOpen, activeLevel && styles.triggerActive)}
-        aria-label={`${t('modelEffortLabel')}: ${label}`}
-        aria-haspopup="dialog"
+        aria-haspopup="listbox"
         aria-expanded={open}
+        aria-label={`${t('modelEffortLabel')}: ${label}`}
         title={`${t('modelEffortLabel')}: ${label}`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (open) {
+            setPendingClose()
+          } else {
+            setOpen(true)
+          }
+        }}
       >
-        <EffortBars index={index} count={supported.length} />
+        <EffortBars level={levelIndex} bars={Math.min(supported.length, 4)} />
+        <span className={styles.triggerLabel}>{label}</span>
       </button>
-      {open ? (
-        <EffortDialog
-          levels={supported}
-          index={index}
-          label={label}
-          onSelect={(level) => setModelEffort(active.id, modelId, level)}
-          onClose={() => setOpen(false)}
-        />
-      ) : null}
-    </>
-  )
-}
-
-const EffortDialog = ({
-  levels,
-  index,
-  label,
-  onSelect,
-  onClose,
-}: {
-  levels: EffortLevel[]
-  index: number
-  label: string
-  onSelect: (level: EffortLevel | undefined) => void
-  onClose: () => void
-}) => {
-  const t = useTranslate()
-  const cardRef = useRef<HTMLDivElement | null>(null)
-  const trackRef = useRef<HTMLDivElement | null>(null)
-  const [dragging, setDragging] = useState(false)
-  const last = Math.max(levels.length - 1, 1)
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onClose()
-      }
-    }
-    document.addEventListener('keydown', onKeyDown)
-    const focusTimer = window.setTimeout(() => cardRef.current?.focus({ preventScroll: true }), 30)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      window.clearTimeout(focusTimer)
-    }
-  }, [onClose])
-
-  const pick = useCallback(
-    (at: number) => {
-      const level = levels[Math.max(0, Math.min(last, at))]
-      if (level) {
-        onSelect(level)
-      }
-    },
-    [last, levels, onSelect]
-  )
-
-  const indexFromX = (clientX: number) => {
-    const track = trackRef.current
-    if (!track) {
-      return 0
-    }
-    const rect = track.getBoundingClientRect()
-    const usable = Math.max(rect.width - PAD * 2, 1)
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left - PAD) / usable))
-    return Math.round(ratio * last)
-  }
-
-  const shown = index >= 0 ? index : Math.max(0, levels.indexOf('medium' as EffortLevel))
-  const position = shown / last
-
-  return createPortal(
-    <div className={styles.overlay} role="presentation" onMouseDown={onClose}>
-      <div
-        ref={cardRef}
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('modelEffortLabel')}
-        tabIndex={-1}
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className={styles.header}>
-          <div className={styles.headerText}>
-            <span className={styles.title}>{t('modelEffortLabel')}</span>
-            <span className={styles.hint}>{t('effortDialogHint')}</span>
-          </div>
-          <span className={styles.valueChip}>{label}</span>
-          <button type="button" className={styles.close} aria-label={t('cancel')} onClick={onClose}>
-            <X size={15} strokeWidth={2} aria-hidden />
-          </button>
-        </div>
-
-        <div className={clsx(styles.stage, index >= 0 && index >= last && styles.stageMax)}>
-          <span key={`${label}-${shown}`} className={styles.levelName} aria-hidden>
-            {index >= 0 ? levelLabel(levels[shown], t) : t('modelEffortAuto')}
-          </span>
-          <p className={styles.levelDesc}>
-            {index >= 0 ? t(levelDescKey[levels[shown]]) : t('effortDescAuto')}
-          </p>
-        </div>
-
-        <div
-          ref={trackRef}
-          className={clsx(styles.track, dragging && styles.trackDragging)}
-          role="slider"
-          tabIndex={0}
-          aria-label={t('modelEffortLabel')}
-          aria-valuemin={0}
-          aria-valuemax={last}
-          aria-valuenow={index >= 0 ? index : 0}
-          aria-valuetext={index >= 0 ? levelLabel(levels[shown], t) : t('modelEffortAuto')}
-          onPointerDown={(event) => {
-            event.preventDefault()
-            event.currentTarget.setPointerCapture(event.pointerId)
-            event.currentTarget.focus({ preventScroll: true })
-            setDragging(true)
-            pick(indexFromX(event.clientX))
-          }}
-          onPointerMove={(event) => {
-            if (dragging) {
-              pick(indexFromX(event.clientX))
-            }
-          }}
-          onPointerUp={(event) => {
-            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-              event.currentTarget.releasePointerCapture(event.pointerId)
-            }
-            setDragging(false)
-          }}
-          onPointerCancel={() => setDragging(false)}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
-              event.preventDefault()
-              pick((index < 0 ? 0 : index) + 1)
-            } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
-              event.preventDefault()
-              pick((index < 0 ? 0 : index) - 1)
-            } else if (event.key === 'Home') {
-              event.preventDefault()
-              pick(0)
-            } else if (event.key === 'End') {
-              event.preventDefault()
-              pick(last)
-            }
-          }}
-        >
-          <span className={styles.fade} aria-hidden />
-          <span className={styles.rail} aria-hidden />
-          <span
-            className={styles.fill}
-            style={{
-              width: `calc(${position * 100}% - ${(PAD * 2 * position).toFixed(2)}px)`,
-              opacity: index >= 0 ? 1 : 0,
-            }}
-            aria-hidden
-          />
-          {levels.map((level, at) => (
-            <span
-              key={level}
-              className={clsx(
-                styles.stop,
-                at <= shown && index >= 0 && styles.stopOn,
-                at === shown && index >= 0 && styles.stopCurrent
-              )}
-              style={{ insetInlineStart: offsetFor(at / last) }}
-              aria-hidden
-            />
-          ))}
-          <span
-            className={styles.thumb}
-            style={{ insetInlineStart: offsetFor(position) }}
-            data-hidden={index < 0 ? '' : undefined}
-            aria-hidden
-          />
-        </div>
-
-        <div className={styles.stopLabels}>
-          {levels.map((level, at) => (
-            <button
-              key={level}
-              type="button"
-              className={clsx(styles.stopLabel, at === shown && index >= 0 && styles.stopLabelActive)}
-              aria-pressed={at === index}
-              onClick={() => onSelect(level)}
+      {open
+        ? createPortal(
+            <div
+              ref={(node) => {
+                floatingRef.current = node
+              }}
+              className={clsx(styles.menu, closing && styles.menuClosing)}
+              style={anchoredFloatingStyle(position)}
+              role="listbox"
+              aria-label={t('modelEffortLabel')}
+              tabIndex={-1}
+              onKeyDown={onMenuKeyDown}
             >
-              {levelLabel(level, t)}
-            </button>
-          ))}
-        </div>
-
-        <div className={styles.footer}>
-          <button
-            type="button"
-            className={clsx(styles.autoButton, index < 0 && styles.autoButtonActive)}
-            aria-pressed={index < 0}
-            onClick={() => onSelect(undefined)}
-          >
-            {t('modelEffortAuto')}
-          </button>
-          <span className={styles.footerHint}>{t('effortDialogFooter')}</span>
-        </div>
-      </div>
-    </div>,
-    document.body
+              <div className={styles.menuHead}>
+                <span className={styles.menuTitle}>{t('modelEffortLabel')}</span>
+                <span className={styles.menuHint}>{t('effortDialogHint')}</span>
+              </div>
+              <div className={styles.menuList}>
+                {rows.map((row, index) => {
+                  const selected =
+                    row.kind === 'auto'
+                      ? activeLevel === undefined
+                      : activeLevel === row.level
+                  return (
+                    <button
+                      key={row.kind === 'auto' ? 'auto' : row.level}
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      className={clsx(
+                        styles.option,
+                        selected && styles.optionSelected,
+                        index === highlight && !selected && styles.optionHighlight
+                      )}
+                      onMouseEnter={() => setHighlight(index)}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => selectRow(row)}
+                    >
+                      {row.kind === 'auto' ? (
+                        <span className={styles.optionGlyph}>
+                          <span className={styles.autoGlyph} aria-hidden />
+                        </span>
+                      ) : (
+                        <span className={styles.optionGlyph}>
+                          <EffortBars level={row.index} bars={supported.length} />
+                        </span>
+                      )}
+                      <span className={styles.optionText}>
+                        <span className={styles.optionName}>
+                          {row.kind === 'auto' ? t('modelEffortAuto') : levelLabel(row.level, t)}
+                        </span>
+                        <span className={styles.optionDesc}>
+                          {row.kind === 'auto' ? t('effortDescAuto') : t(levelDescKey[row.level])}
+                        </span>
+                      </span>
+                      <span className={clsx(styles.optionCheck, !selected && styles.optionCheckHidden)}>
+                        <CheckIcon className={styles.checkDraw} aria-hidden />
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className={styles.menuFooter}>{t('effortDialogFooter')}</div>
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   )
 }

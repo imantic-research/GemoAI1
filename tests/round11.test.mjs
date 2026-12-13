@@ -38,12 +38,14 @@ test('v0.8.0: الخلفية المنقطة دائمة بعد v2.3 (لا مفت�
 test('v0.8.0: تميمة Gemo بلا أي تأثير', () => {
   assert.ok(exists('src/components/session/GemoMascot.tsx'), 'GemoMascot component required')
   const mascot = read('src/components/session/GemoMascot.tsx')
-  // v2.2.0-update (R6) — «غيّرها لي هذي وخليها»: صورة المستخدم نفسها
-  // (gemo-wizard.png) هي التميمة؛ بلا نسخة نهار/ليل وبلا أي تأثير فوقها.
-  assert.ok(!mascot.includes('night'), 'single variant only')
-  assert.ok(mascot.includes('gemo-wizard.png'), 'the user-supplied wizard image is the mascot')
-  assert.ok(mascot.includes('<img'), 'rendered as an image, not redrawn/re-styled art')
-  assert.ok(exists('src/assets/brand/gemo-wizard.png'), 'wizard image asset exists')
+  // R11 — «غيّرها بي هذذه بي دقه نفسها»: شخصية المستخدم الجديدة (قبعة
+  // الساحر بالنجوم والهلال) في نسختين مطابقتي التكوين لكل ثيم — بلا
+  // أي تأثير فوق أي منهما.
+  assert.ok(!mascot.includes('night'), 'no hour-based variant, the switch is the app theme')
+  assert.ok(mascot.includes('gemo-wizard-light.png') && mascot.includes('gemo-wizard-dark.png'), 'theme-precise light+dark art of the same character')
+  assert.ok(mascot.includes('<img'), 'rendered as images, not redrawn/re-styled art')
+  assert.ok(exists('src/assets/brand/gemo-wizard-light.png'), 'light art asset exists')
+  assert.ok(exists('src/assets/brand/gemo-wizard-dark.png'), 'dark art asset exists')
 
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('isNightHour'), 'no hour-based variant switch')

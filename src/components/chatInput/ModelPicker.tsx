@@ -19,25 +19,33 @@ import {
   type Side,
   type Align,
 } from '../base/anchored.js'
-import styles from './ModelSelectorTop.module.css'
+import styles from './ModelPicker.module.css'
 
 type MenuRow =
   | { kind: 'model'; id: string; name: string; tag: string; desc: string; index: number }
   | { kind: 'thinking' }
 
-export const ModelSelectorTop = () => {
+/**
+ * R11 (أمر المستخدم: «تبع اختيار نموذج غير و يصير في تبع صندوق تبع كتابه حطه
+ * بي دقه جنب + و حسنه فتحه و فتح و تصميمي») — منتقي النموذج انتقل من رأس
+ * الصفحة إلى داخل صندوق الكتابة نفسه، بجوار زر «+» مباشرة: رقاقة هادئة تحمل
+ * اسم النموذج الحالي، تفتح قائمة عائمة فوق الصندوق (لا تغطي حقل الكتابة)
+ * بنفس لغة لوحة «+» البصرية — 320px / 16px 圆角 / ظل واحد هادئ / صعود ناعم.
+ *
+ * صف التفكير (DeepThink) يبقى ذيل القائمة بأيقونة الدماغ الحقيقية وحالة
+ * On/Off — نفس سلوك v2.6 لكن في المكان الجديد الموحّد (مكتبي + جوال).
+ */
+export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObject<HTMLDivElement | null> }) => {
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
   const activeId = useProviders((state) => state.activeId)
   const active = providers.find((item) => item.id === activeId)
   const thinking = useSettings((state) => state.thinking)
   const [open, setOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
   const [highlight, setHighlight] = useState(0)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
-  // الجولة 10 — إصلاح «الشريحة المقصوصة»: عند تفعيل DeepThink والقائمة مفتوحة
-  // ينمو المحتوى (~85px شرائح قوة التفكير) لكن القياس القديم يبقى → الشريحة
-  // تحت طيّ التمرير. الحسابات الصافية رُفعت فوق الخطافات وmeasureKey يجبر
-  // إعادة القياس كلما تغيّر المحتوى الفعلي للقائمة.
+
   const isCloud = active ? active.id === GEMO_CLOUD_PROVIDER_ID : false
   const models = active
     ? isCloud
@@ -71,36 +79,46 @@ export const ModelSelectorTop = () => {
   const thinkingSupported = active ? supportsThinking(active, currentModelMeta) : false
   const measureKey = `${thinking}:${open}:${thinkingSupported}:${active?.id ?? ''}:${currentId}`
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
-    anchor: anchorRef,
-    side: 'bottom' as Side,
+    anchor: positionAnchor ?? anchorRef,
+    side: 'top' as Side,
     align: 'start' as Align,
-    offset: 6,
+    offset: 10,
     maxHeight: 460,
+    minSpace: 220,
     measureKey,
   })
-  useDismiss(open, [anchorRef, floatingRef], () => setOpen(false))
+  useDismiss(open, [anchorRef, floatingRef], () => setPendingClose())
   if (!active) return null
 
   const displayId =
     currentId === 'gemo-max' ? 'super-gemo' : currentId === 'gemo-flash' ? 'gemo-free' : currentId
   const current = models.find((model) => model.id === displayId)
 
-  /** صفوف اللوحة المسطّحة للتنقل بلوحة المفاتيح (نماذج + DeepThink) — قوة التفكير
-      أصبحت شرائح مدمجة تحتها (الجولة 10، المرجع: منزلق Effort داخل القائمة) */
   const rows: MenuRow[] = [
     ...models.map((model, index): MenuRow => ({ kind: 'model', ...model, index })),
     { kind: 'thinking' },
   ]
 
   const closeMenu = () => {
-    setOpen(false)
+    setPendingClose()
+    anchorRef.current?.focus()
+  }
+
+  const setPendingClose = () => {
+    if (!open || closing) {
+      return
+    }
+    setClosing(true)
+    window.setTimeout(() => {
+      setOpen(false)
+      setClosing(false)
+    }, 110)
   }
 
   const activateRow = (row: MenuRow) => {
     if (row.kind === 'model') {
       setProviderDefaultModel(active.id, row.id)
       closeMenu()
-      anchorRef.current?.focus()
     } else if (thinkingSupported) {
       setThinking(!thinking)
     }
@@ -111,7 +129,7 @@ export const ModelSelectorTop = () => {
       event.preventDefault()
       const delta = event.key === 'ArrowDown' ? 1 : -1
       setHighlight((value) => (value + delta + rows.length) % rows.length)
-    } else if (event.key === 'Enter') {
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
       event.preventDefault()
       const row = rows[highlight]
       if (row) {
@@ -120,7 +138,6 @@ export const ModelSelectorTop = () => {
     } else if (event.key === 'Escape') {
       event.stopPropagation()
       closeMenu()
-      anchorRef.current?.focus()
     }
   }
 
@@ -138,11 +155,18 @@ export const ModelSelectorTop = () => {
         className={clsx(styles.trigger, open && styles.triggerOpen)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        aria-label={`${t('modelSelectorLabel')}${current ? `: ${current.name}` : ''}`}
+        title={t('modelSelectorLabel')}
+        onClick={() => {
+          if (open) {
+            setPendingClose()
+          } else {
+            setOpen(true)
+          }
+        }}
       >
-        {}
         <span className={styles.triggerLabel}>{current?.name ?? active.name}</span>
-        <ChevronDownIcon className={styles.chevron} aria-hidden />
+        <ChevronDownIcon className={clsx(styles.chevron, open && styles.chevronOpen)} aria-hidden />
       </button>
       {open
         ? createPortal(
@@ -150,16 +174,16 @@ export const ModelSelectorTop = () => {
               ref={(node) => {
                 floatingRef.current = node
               }}
-              className={styles.menu}
+              className={clsx(styles.menu, closing && styles.menuClosing)}
               style={anchoredFloatingStyle(position)}
               role="listbox"
               aria-label={t('modelSelectorLabel')}
               tabIndex={-1}
               onKeyDown={onMenuKeyDown}
             >
-              {
-}
-              <div className={styles.menuSection} aria-hidden>{t('modelSectionModels')}</div>
+              <div className={styles.menuSection} aria-hidden>
+                {t('modelSectionModels')}
+              </div>
               <div className={styles.menuList}>
                 {rows.map((row, index) => {
                   if (row.kind === 'model') {
@@ -203,48 +227,45 @@ export const ModelSelectorTop = () => {
                       </button>
                     )
                   }
-                  if (row.kind === 'thinking') {
-                    return (
-                      <span key="thinking-sep">
-                        <span className={styles.menuDivider} aria-hidden />
-                        <button
-                          type="button"
-                          role="option"
-                          aria-selected={thinking}
-                          aria-disabled={!thinkingSupported}
+                  return (
+                    <span key="thinking-sep" className={styles.thinkingWrap}>
+                      <span className={styles.menuDivider} aria-hidden />
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={thinking}
+                        aria-disabled={!thinkingSupported}
+                        className={clsx(
+                          styles.option,
+                          styles.optionCompact,
+                          index === highlight && styles.optionHighlight
+                        )}
+                        onMouseEnter={() => setHighlight(index)}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => activateRow(row)}
+                      >
+                        <span className={clsx(styles.optionGlyph, thinking && thinkingSupported && styles.optionGlyphOn)}>
+                          <BrainIcon aria-hidden />
+                        </span>
+                        <span className={styles.optionText}>
+                          <span className={styles.optionHead}>
+                            <span className={styles.optionName}>{t('modelThinkingItem')}</span>
+                          </span>
+                          {!thinkingSupported ? (
+                            <span className={styles.optionDesc}>{t('modelThinkingUnsupported')}</span>
+                          ) : null}
+                        </span>
+                        <span
                           className={clsx(
-                            styles.option,
-                            styles.optionCompact,
-                            index === highlight && styles.optionHighlight
+                            styles.optionState,
+                            thinking && thinkingSupported && styles.optionStateOn
                           )}
-                          onMouseEnter={() => setHighlight(index)}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => activateRow(row)}
                         >
-                          <span className={styles.optionGlyph}>
-                            <BrainIcon aria-hidden />
-                          </span>
-                          <span className={styles.optionText}>
-                            <span className={styles.optionHead}>
-                              <span className={styles.optionName}>{t('modelThinkingItem')}</span>
-                            </span>
-                            {!thinkingSupported ? (
-                              <span className={styles.optionDesc}>{t('modelThinkingUnsupported')}</span>
-                            ) : null}
-                          </span>
-                          <span
-                            className={clsx(
-                              styles.optionState,
-                              thinking && thinkingSupported && styles.optionStateOn
-                            )}
-                          >
-                            {!thinkingSupported ? '' : thinking ? t('thinkingStateOn') : t('thinkingStateOff')}
-                          </span>
-                        </button>
-                      </span>
-                    )
-                  }
-                  return null
+                          {!thinkingSupported ? '' : thinking ? t('thinkingStateOn') : t('thinkingStateOff')}
+                        </span>
+                      </button>
+                    </span>
+                  )
                 })}
               </div>
             </div>,

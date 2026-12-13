@@ -154,3 +154,75 @@ export const modelsResponse = (): unknown => ({
     output_modalities: model.id.startsWith('gemo-image') ? ['image'] : ['text'],
   })),
 });
+
+/* ---------------------------------------------------------------------------
+ * R11 (user order: «شوف مشكله تبع provider is busy..... تضخر صلح من عروق
+ * مشكله») — chain-model cooldown memory.
+ *
+ * Root cause: free-tier OpenRouter models 429 often, and the chain walked the
+ * SAME order for every request, so the same busy model was tried first again
+ * and again — the client kept seeing "Provider is busy" for every turn.
+ *
+ * Fix at the root: a model that just answered 429 goes on an in-memory
+ * cooldown (per isolate) and is demoted to the tail of its chain for
+ * subsequent requests in the same isolate; fresh models are tried first.
+ * When everything is cooling, the model whose cooldown expires soonest
+ * leads, so the chain never dead-ends. Cooldown honors the upstream
+ * Retry-After header when present.
+ * ------------------------------------------------------------------------ */
+
+const chainCooldowns = new Map<string, number>();
+
+/** Seconds clamped to a sane window (0..10 min). */
+const clampCooldownSeconds = (seconds: number): number =>
+  Number.isFinite(seconds) && seconds > 0 ? Math.min(600, Math.ceil(seconds)) : 90;
+
+export const markChainModelLimited = (
+  upstreamModel: string,
+  retryAfterSeconds: number | null,
+  now: number = Date.now(),
+): void => {
+  const seconds = clampCooldownSeconds(retryAfterSeconds ?? Number.NaN);
+  const until = now + seconds * 1000;
+  const previous = chainCooldowns.get(upstreamModel) ?? 0;
+  chainCooldowns.set(upstreamModel, Math.max(until, previous));
+};
+
+const cooldownRemainingMs = (upstreamModel: string, now: number): number => {
+  const until = chainCooldowns.get(upstreamModel) ?? 0;
+  return Math.max(0, until - now);
+};
+
+/** True while the model's cooldown window is still open. */
+export const isChainModelCooling = (upstreamModel: string, now: number = Date.now()): boolean =>
+  cooldownRemainingMs(upstreamModel, now) > 0;
+
+/**
+ * Chain order for THIS request: cooling models demoted to the tail (keeping
+ * relative order), fresh models first (keeping relative order). When every
+ * model is cooling, the one expiring soonest leads so the wait is minimal.
+ */
+export const chainOrderFor = (chain: readonly string[], now: number = Date.now()): readonly string[] => {
+  if (chain.length <= 1) {
+    return chain;
+  }
+  const scored = chain.map((model) => ({ model, cooldown: cooldownRemainingMs(model, now) }));
+  if (scored.every((entry) => entry.cooldown === 0)) {
+    return chain;
+  }
+  if (scored.every((entry) => entry.cooldown > 0)) {
+    // All busy: soonest-expiring first (shortest total wait).
+    return [...scored]
+      .sort((a, b) => a.cooldown - b.cooldown)
+      .map((entry) => entry.model);
+  }
+  return [
+    ...scored.filter((entry) => entry.cooldown === 0).map((entry) => entry.model),
+    ...scored.filter((entry) => entry.cooldown > 0).map((entry) => entry.model),
+  ];
+};
+
+/** Test/ops helper. */
+export const resetChainCooldowns = (): void => {
+  chainCooldowns.clear();
+};

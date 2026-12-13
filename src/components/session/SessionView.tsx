@@ -4,7 +4,6 @@ import type { Session } from '../../services/chat/types.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MessageList } from '../messages/MessageList.js'
 import { MobileHeader } from './MobileHeader.js'
-import { ModelSelectorTop } from './ModelSelectorTop.js'
 import styles from './SessionView.module.css'
 
 export const SessionView = ({
@@ -19,16 +18,10 @@ export const SessionView = ({
   const title = session.title || t('untitledChat')
   return (
     <div className={styles.view}>
-      {isMobile ? (
-        <MobileHeader title={title} />
-      ) : (
-        <div className={styles.header}>
-          {}
-          <ModelSelectorTop />
-          <div className={styles.headerActions}>
-          </div>
-        </div>
-      )}
+      {isMobile ? <MobileHeader title={title} /> : null}
+      {/* R11 — منتقي النموذج انتقل إلى داخل صندوق الكتابة بجوار زر «+»
+          (أمر «حطه بي دقه جنب +»): رأس الجلسة لم يبق فيه عناصر فأُزيل،
+          والاختيار صار في مكان واحد موحّد مكتبيًا وجواليًا. */}
       <MessageList
         session={session}
         streaming={streaming}

@@ -45,6 +45,8 @@ import {
   openRouterChainOf,
   publicIdForUpstream,
   MIMO_FALLBACK,
+  chainOrderFor,
+  markChainModelLimited,
 } from './models';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
@@ -457,6 +459,24 @@ const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 const retryableUpstreamStatus = (status: number): boolean =>
   status === 403 || status === 404 || status === 408 || status === 429 || status >= 500;
 
+/** R11 — upstream Retry-After (seconds) or null; accepts both numeric and
+ *  HTTP-date forms (bounded to 10 minutes). */
+const readRetryAfterSeconds = (raw: string | null): number | null => {
+  if (!raw) {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    const seconds = Number(trimmed);
+    return Number.isFinite(seconds) && seconds >= 0 ? Math.min(600, Math.ceil(seconds)) : null;
+  }
+  const date = Date.parse(trimmed);
+  if (Number.isFinite(date)) {
+    return Math.min(600, Math.max(1, Math.ceil((date - Date.now()) / 1000)));
+  }
+  return null;
+};
+
 /** True when an HTTP-200 OpenRouter body is actually an error envelope. */
 const isOpenRouterErrorBody = (body: unknown): number | null => {
   if (typeof body !== 'object' || body === null) return null;
@@ -592,8 +612,13 @@ const handleOpenRouterChat = async (
   const streaming = payload.stream === true;
   let lastFailure: ProviderFailure | null = null;
 
-  for (let index = 0; index < chain.length; index += 1) {
-    const upstreamModel = chain[index]!;
+  /* R11 — تبريد السلسلة: نموذج 429 يُخفض لذيل السلسلة للطلبات التالية
+     في نفس الـisolate، فلا يُقرع المشغول نفسه أولاً في كل مرة (جذر
+     «Provider is busy» المتكرر). */
+  const orderedChain = chainOrderFor(chain);
+
+  for (let index = 0; index < orderedChain.length; index += 1) {
+    const upstreamModel = orderedChain[index]!;
     const body: Record<string, unknown> = { ...payload, model: upstreamModel };
     if (streaming && typeof body.usage === 'undefined') {
       body.usage = { include: true };
@@ -630,11 +655,18 @@ const handleOpenRouterChat = async (
 
     if (!upstream.ok) {
       const text = await upstream.text().catch(() => null);
+      const retryAfterSeconds = readRetryAfterSeconds(upstream.headers.get('retry-after'));
+      if (upstream.status === 429) {
+        markChainModelLimited(upstreamModel, retryAfterSeconds);
+      }
       lastFailure = classifyUpstreamFailure(upstream.status, text);
+      if (retryAfterSeconds !== null) {
+        lastFailure.retryAfterSeconds = retryAfterSeconds;
+      }
       // 401 on OpenRouter = the shared upstream key itself is broken — retrying
       // other free models with the same key cannot fix it; fail honestly now.
       if (upstream.status === 401) break;
-      if (retryableUpstreamStatus(upstream.status) && index + 1 < chain.length) continue;
+      if (retryableUpstreamStatus(upstream.status) && index + 1 < orderedChain.length) continue;
       break;
     }
 
@@ -649,8 +681,11 @@ const handleOpenRouterChat = async (
       }
       const errorCode = isOpenRouterErrorBody(parsed);
       if (errorCode !== null) {
+        if (errorCode === 429) {
+          markChainModelLimited(upstreamModel, null);
+        }
         lastFailure = classifyUpstreamFailure(errorCode, text);
-        if (retryableUpstreamStatus(errorCode) && index + 1 < chain.length) continue;
+        if (retryableUpstreamStatus(errorCode) && index + 1 < orderedChain.length) continue;
         break;
       }
       await record(extractUsageFromBody(text));

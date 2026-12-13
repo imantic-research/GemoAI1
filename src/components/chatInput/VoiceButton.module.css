@@ -48,9 +48,9 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* v0.7.2 — DeepSeek 2026 مقايس: 32px مطابقة لزر الإرسال في نفس الفتحة */
-  width: 32px;
-  height: 32px;
+  /* R11 — 34px: نفس مقاس زر الإرسال في الفتحة اليمنى (تكامل المقاسات) */
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: none;
   border-radius: 50%;

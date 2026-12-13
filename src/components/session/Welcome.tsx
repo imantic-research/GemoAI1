@@ -7,7 +7,6 @@ import { ChatInput } from '../chatInput/ChatInput.js'
 import { DottedBackground } from './DottedBackground.js'
 import { GemoMascot } from './GemoMascot.js'
 import { MobileHeader } from './MobileHeader.js'
-import { ModelSelectorTop } from './ModelSelectorTop.js'
 import { useAuth } from '../../services/auth/store.js'
 import { useSettings } from '../../services/settings.js'
 import type { TranslationKey } from '../../i18n/index.js'
@@ -86,18 +85,8 @@ export const Welcome = () => {
       {/* v0.8.0 — خلفية منقطة تعمل فقط في Beta mood UI، خلف المحتوى */}
       <DottedBackground />
       {isMobile ? <MobileHeader /> : null}
-      {!isMobile ? (
-        <div
-          style={{
-            position: 'absolute',
-            top: 14,
-            insetInlineStart: 16,
-            zIndex: 30,
-          }}
-        >
-          <ModelSelectorTop />
-        </div>
-      ) : null}
+      {/* R11 — منتقي النموذج انتقل إلى داخل صندوق الكتابة بجوار زر «+»؛
+          موضعه القديم أعلى الترحيب أُزيل (أمر «حطه بي دقه جنب +»). */}
       <div className={clsx(styles.welcome, 'motion-page')}>
         {/* v0.8.2 — «خلي هذه فقط»: تميمة واحدة بقبعة الساحر دائماً، بلا
             نسخة نهار/ليل، وبلا أي تأثير. */}

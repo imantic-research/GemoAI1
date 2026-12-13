@@ -193,6 +193,8 @@ reply: initial,
     pathFixUsed: false,
     finalizationRounds: 0,
     rateLimitRetries: 0,
+    /** R11 — معرّف صف «Provider is busy» الواحد الجاري دمجه (فارغ = لا حلقة انتظار مفتوحة) */
+    rateLimitStageId: '' as string,
     providerFallbackUsed: false,
     networkRetries: 0,
     emptyResponseRetries: 0,
@@ -266,6 +268,23 @@ export const settleStage = (ctx: TurnState, id: string, status: 'done' | 'failed
     blocks: ctx.reply.blocks.map((block) =>
       block.type === 'agent_stage' && block.id === id
         ? { ...block, status, ...(detail !== undefined ? { detail } : {}), endedAt: Date.now() }
+        : block
+    ),
+  }
+  flush(ctx)
+}
+
+/* R11 — تحديث نص صف مرحلة نشط دون تغيير حالته: قلب دمج صفوف
+   «Provider is busy» في صف واحد حي يتحدث مع كل إعادة (بلا تكديس). */
+export const updateStageDetail = (ctx: TurnState, id: string, detail: string) => {
+  if (!id) {
+    return
+  }
+  ctx.reply = {
+    ...ctx.reply,
+    blocks: ctx.reply.blocks.map((block) =>
+      block.type === 'agent_stage' && block.id === id && block.status === 'active'
+        ? { ...block, detail }
         : block
     ),
   }

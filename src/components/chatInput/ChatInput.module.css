@@ -310,42 +310,6 @@
   }
 }
 
-/* ---------- قوالب @3d (كما هي، على نفس الشبكة) ---------- */
-.threeDTemplates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-  padding: 12px var(--gemo-pad-x) 0;
-}
-
-.threeDTemplate {
-  height: 26px;
-  padding: 0 11px;
-  border: 1px solid color-mix(in srgb, #0d9488 30%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, #0d9488 8%, transparent);
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-  cursor: pointer;
-  outline: none;
-  transition:
-    border-color var(--ds-transition-duration) var(--ds-ease-out),
-    color var(--ds-transition-duration) var(--ds-ease-out);
-}
-
-.threeDTemplate:hover {
-  border-color: #0d9488;
-  color: var(--dsw-alias-label-primary);
-}
-
-.threeDTemplate:focus-visible {
-  box-shadow: inset 0 0 0 2px #0d9488;
-}
-
 /* ---------- منطقة الكتابة ---------- */
 .textareaWrapper {
   position: relative;
@@ -530,10 +494,10 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* PromptBox v3: زر 32px — نفس مقاس زر الميكروفون الذي يتشارك معه الفتحة
-     اليمنى (mic ↔ send ↔ stop تبادل في نفس المكان فلا قفز عرض). */
-  width: 32px;
-  height: 32px;
+  /* R11 (أمر «ايقوناته مش متكامل و صغيره»): 34px — مقاس فتحة يمين موحّد
+     (send ↔ stop ↔ mic تبادل في نفس المكان)، والأيقونة 20px داخله. */
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -603,6 +567,12 @@
 .sendIcon {
   display: block;
   transform: translateY(0.5px);
+}
+
+/* زر الإيقاف: أيقونة 20px داخل 34px — نفس مقياس سهم الإرسال (تكامل بصري). */
+.stopButton svg {
+  width: 20px;
+  height: 20px;
 }
 
 /* تبادل الحقبة اليمنى (mic ↔ send ↔ stop) — نفس حركة 160ms */

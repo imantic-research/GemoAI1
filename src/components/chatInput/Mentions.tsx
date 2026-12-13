@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Box, ImagePlus, Telescope, Upload, type LucideIcon } from '../base/lucideMood.js'
+import { ImagePlus, Telescope, Upload, type LucideIcon } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { anchoredFloatingStyle, useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import type { ComposerToolId } from '../../services/chat/mentionTypes.js'
@@ -41,22 +41,11 @@ export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
     sendToken: '@deepresearch',
     Icon: Telescope,
   },
-  '3d': {
-    id: '3d',
-    token: '3d',
-    nameKey: 'toolName3D',
-    descKey: 'toolDesc3D',
-    color: '#0d9488',
-    iconBg: '#D8F5EF',
-    sendToken: '@3d',
-    Icon: Box,
-  },
 }
 
 export const COMPOSER_TOOL_LIST: ComposerTool[] = [
   COMPOSER_TOOLS.image,
   COMPOSER_TOOLS.deepresearch,
-  COMPOSER_TOOLS['3d'],
 ]
 
 export const ToolGlyph = ({ id, size = 20 }: { id: ComposerToolId; size?: number }) => {

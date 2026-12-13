@@ -28,7 +28,6 @@ import {
   updateSession,
 } from './core.js'
 import { streamReply } from './stream/index.js'
-import { THREE_D_TOKEN } from '../threeD.js'
 import { showToast } from '../../../components/base/toastState.js'
 import { ensureSignedIn, useAuth } from '../../auth/store.js'
 import { cloudChannelActive } from '../../providers/store.js'
@@ -243,14 +242,11 @@ export const sendMessage = (
       ? '@image '
       : draftState.tool === 'deepresearch'
         ? '@deepresearch '
-        : draftState.tool === '3d'
-          ? `${THREE_D_TOKEN} `
-          : ''
+        : ''
   const activeText = `${toolToken}${text}`
   const searchRequested = /@(?:deepresearch|research|web)\b/i.test(activeText)
   const toolsRequested = /@tools?\b/i.test(activeText)
   const imageRequested = /@(?:image|img)\b/i.test(activeText)
-  const threeDRequested = /@3d\b/i.test(activeText)
   const messageText = activeText
     .replace(/@(?:deepresearch|research|web|tools?|image|img|3d|plugin)\b\s*/gi, ' ')
     .replace(/\s{2,}/g, ' ')
@@ -258,7 +254,6 @@ export const sendMessage = (
   const sentTools: import('../mentionTypes.js').ComposerToolId[] = [
     ...(imageRequested ? (['image'] as const) : []),
     ...(searchRequested ? (['deepresearch'] as const) : []),
-    ...(threeDRequested ? (['3d'] as const) : []),
   ]
   const now = Date.now()
   let sessionId = targetSessionId
@@ -324,11 +319,10 @@ export const sendMessage = (
     ...(draftState.skill ? { skill: draftState.skill } : {}),
   }
   const intent: AssistantMessage['intent'] =
-    toolsRequested || imageRequested || threeDRequested
+    toolsRequested || imageRequested
       ? {
           tools: toolsRequested,
           image: imageRequested,
-          threeD: threeDRequested,
         }
       : undefined
   const reply: AssistantMessage = {
@@ -357,7 +351,6 @@ export const sendMessage = (
     question,
     tools: toolsRequested,
     image: imageRequested,
-    threeD: threeDRequested,
     ...(draftState.skill ? { skill: draftState.skill } : {}),
   }).catch(() => {
     // R8 — بدء البث فشل: الحجز يُحرر حتى لا يبقى الطلب معلقاً في السجل.

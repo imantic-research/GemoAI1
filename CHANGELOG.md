@@ -1,5 +1,84 @@
 # Changelog
 
+## R11 — model picker into the composer, effort gated on thinking, 3D removed, provider-busy root fix, new mascot
+
+_2026-12-13 (R11 — بطلب المستخدم: «حطه بي دقه جنب + … تبع effort غير تصميم من جذور … رغم انه تبع thinking مسكر … زيل تبع 3D … مشكله provider is busy تضخر صلح من عروق … صوره غيررها بي هذذه بي دقه نفسها»)_
+
+1. **Model selector moved INTO the composer, beside the `+` button (order
+   «حطه بي دقه جنب +»).** New `src/components/chatInput/ModelPicker.tsx` from
+   scratch: a quiet pill carrying the active model name + chevron, rendered
+   directly after the `+` button in the toolbar row on desktop **and** mobile —
+   one unified place instead of three different headers. Its menu is a floating
+   328px/16px panel in the exact visual language of the `+` popover (same
+   border, radius, single quiet shadow, same 160ms pop-in, same `motion-off` /
+   `motion-reduced` gates), anchored to the composer shell like the `+`
+   popover, so it never covers the typing area (the project rule born from the
+   «تداخل تصميم» complaint). Rows: model name + tag + description with a
+   checkmark for the current one, full keyboard navigation (arrows / Enter /
+   Tab / Escape), live highlight, `measureKey` re-measure when the thinking row
+   grows. The old `ModelSelectorTop` was deleted from the roots — unmounted
+   from `SessionView`, `Welcome` and `MobileHeader`, files removed.
+2. **Effort redesigned from the roots AND logically gated on thinking (the
+   «تعارض عملاق» fix).** `EffortControl` was rebuilt completely: the old
+   centered dialog with the draggable slider/lattice is gone; it is now a
+   compact 4-bar chip beside the send button that opens a floating options
+   list (Auto + the levels the model actually supports from `capabilities`),
+   each row with expressive bar-icon + name + description + checkmark — same
+   anchored-panel language as the model menu, same keyboard model. The root
+   conflict fix: the control renders **only while DeepThink is enabled** —
+   closing thinking hides it entirely, exactly matching what the engine
+   already does on the wire (`requestThinking=false` ⇒ no `reasoning_effort`
+   is ever sent), so the UI can no longer promise something the request
+   ignores.
+3. **The thinking icon is now a real brain, everywhere.** `BrainIcon` was
+   mapped to `academic-cap` (a graduation cap — expressive of a school, not
+   of thinking); it now resolves to the official Lucide `Brain` through
+   `HERO_REGISTRY`, fixing the model-menu thinking row, and the timeline's
+   `OP_ICONS.thinking` (was an hourglass) uses the same brain so thinking
+   rows read as thinking everywhere they appear.
+4. **3D removed from the design completely (order «زيله من تصميم و نشام
+   تمام و حتا من تبع +»).** The `'3d'` composer tool is deleted from the
+   roots: gone from `ComposerToolId`, the `+` popover, the `@` mention
+   palette and the `COMPOSER_TOOL_LIST`; the `THREE_D_TEMPLATES` toolbar row
+   inside the composer and its CSS are removed; the send path no longer
+   stamps a `@3d` token or `threeD` intent. Legacy session payloads with
+   `threeD:true` still render (the stream plumbing stays), but nothing in
+   the UI can create a new 3D turn.
+5. **"Provider is busy" fixed from the roots, worker + SPA.**
+   - *Worker:* a per-isolate **chain-model cooldown memory** — a model that
+     answers 429 is demoted to the tail of its OpenRouter chain for
+     subsequent requests (honoring the upstream `Retry-After` when present,
+     90s default, 10min cap), so the same busy model is no longer knocked
+     first on every turn; when all models are cooling, the one expiring
+     soonest leads. 429 responses now carry the real upstream window back
+     to the SPA (`Retry-After` header + `error.retry_after`), so the client
+     waits the true burst window instead of an exponential overshoot.
+   - *SPA:* the retry loop no longer stacks one "Provider is busy" timeline
+     row per attempt — the whole rate-limit episode is **one live row**
+     (`ctx.rateLimitStageId`) that updates in place per retry
+     (`updateStageDetail`), settles `done` on the first real content
+     ("resumed after waiting out the rate limit"), and `failed` on abort or
+     exhaustion; the end-of-turn sweep still force-settles anything active.
+6. **New mascot from the user's uploads, theme-precise (order «غيررها بي
+   هذذه بي دقه نفسها» + «تدقيق مع ثيمات بي دقه»).** The same wizard
+   character now ships as two 1600×1600 transparent renders: the Photoroom
+   cutout (blue hat, dark outlines) for the light theme, and the white line
+   art with its black background stripped (processed at full resolution) for
+   the dark theme; `GemoMascot` renders both `<img>`s and CSS switches them
+   on `body[data-ds-dark-theme]` — no effects, no frame, v2.3 rules intact.
+7. **Composer writing + icons precision.** `dir="auto"` on the textarea and
+   its highlight mirror — Arabic text settles right, English left, no
+   reversed punctuation (root of the «مشاكل كتابه» report). The right-slot
+   family is one integrated size set: send/stop/mic share a 34px slot with
+   20px artwork (arrow stroke 2.4, stop square and mic optically matched,
+   `+` stays 28px desktop / 36px touch).
+8. **Verification.** `scripts/r11-verify.mjs` drives the real built bundle
+   with a mock provider and asserts 23 DOM-precise facts (chip adjacent to
+   `+`, menus above the input, brain row, 5 effort rows, thinking-off ⇒
+   effort count 0, RTL, 34px slot, mascot pair per theme) — all 23 pass, and
+   a VLM pass over the captures confirmed clean rendering in both themes.
+   Round tests updated to the new contracts; version stays **2.6.0**.
+
 ## R10 — provider tests for everyone (CORS root fix), PromptBox v3 composer
 
 _2026-12-13 (R10 — بطلب المستخدم: «صلح كل مشاكل تبع provider … و صندوق الإدخال … تصميم جديد دقيق متكامل مع نظامنا»)_

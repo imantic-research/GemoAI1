@@ -3,7 +3,6 @@ import { useTranslate } from '../../i18n/index.js'
 import { newChat } from '../../services/chat/store/index.js'
 import { IconButton } from '../base/IconButton.js'
 import { openMobileSider } from '../sider/mobileSiderState.js'
-import { ModelSelectorTop } from './ModelSelectorTop.js'
 import styles from './MobileHeader.module.css'
 
 export const MobileHeader = ({ title }: { title?: string }) => {
@@ -17,13 +16,10 @@ export const MobileHeader = ({ title }: { title?: string }) => {
         aria-label={t('expandSiderbarButton')}
         onClick={openMobileSider}
       />
-      {/* الجولة 10 — إصلاح «مشكله علي هواتف تبع إختيار نماذج» من الجذور: على الهاتف
-          كان المنتقي غائباً كلياً (الفرع المكتبي فقط كان يركّبه) — لا تغيير نموذج
-          ولا قوة تفكير من الجوال أصلاً. الآن جيب المنتقي نفسه (بشرائح Effort
-          المدمجة) في رأس الهاتف: الترحيب يوسّطه بعد فراغ، والجلسة تضع العنوان
-          أولاً ثم المنتقي مع الملفات ومحادثة جديدة */}
+      {/* R11 — منتقي النموذج انتقل إلى داخل صندوق الكتابة بجوار زر «+»
+          (أمر «حطه بي دقه جنب +»): المكان واحد موحّد في كل المقاسات،
+          ورأس الهاتف صار نظيفاً تماماً. */}
       {title === undefined ? <div className={styles.spacer} aria-hidden /> : null}
-      <ModelSelectorTop />
       {title === undefined ? null : (
         <>
           <div className={styles.title}>{title}</div>

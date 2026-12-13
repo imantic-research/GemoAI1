@@ -69,6 +69,7 @@ import {
   resetTrail,
   saveLoopCheckpoint,
   settleStage,
+  updateStageDetail,
   IMAGE_KEYWORD_FALLBACK_RE,
   rememberTraced,
   type TurnState,
@@ -349,6 +350,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               }
             }
             receivedContent ||= event.type === 'content_block_start' || event.type === 'agent_tool_calls'
+            /* R11 — أول محتوى فعلي بعد الانتظار يسوّي صف «Provider is busy»
+                الواحد نجاحاً («استؤنف») — لحظة انتهاء الحلقة موثّقة من
+                المصدر نفسه. */
+            if (receivedContent && ctx.rateLimitStageId) {
+              settleStage(ctx, ctx.rateLimitStageId, 'done', 'resumed after waiting out the rate limit')
+              ctx.rateLimitStageId = ''
+            }
             roundHadContent ||= event.type === 'content_block_start' || event.type === 'agent_tool_calls'
             if (event.type === 'content_block_delta' || event.type === 'content_block_start') {
               ctx.streamTracker.noteContentEvent()
@@ -1040,25 +1048,45 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             const info = readRateLimitInfo(error)
             const delay = computeBackoff(ctx.rateLimitRetries, info.retryAfterMs)
             const waitSeconds = Math.max(1, Math.round(delay / 1000))
-            const recoveryId = emitStage(ctx, 
-              'error_recovery',
-              `rate limit detected · waiting ${waitSeconds}s before retry ${ctx.rateLimitRetries}/${ctx.engineSettings.rateLimitMaxRetries}`
-            )
+            /* R11 (أمر «شوف مشكله تبع provider is busy..... تضخر صلح من عروق
+                مشكله»): دمج صفوف الانتظار في صف واحد حي — أول 429 يفتح
+                الصف، وكل إعادة داخل نفس الحلقة تحدّثه فحسب (لا تكديس
+                «Provider is busy» فوق بعضها). الصف يُسوّى «done» عند أول
+                وصول فعلي للمحتوى، أو «failed» عند الإلغاء/الاستنفاد. */
+            if (!ctx.rateLimitStageId) {
+              ctx.rateLimitStageId = emitStage(
+                ctx,
+                'error_recovery',
+                `rate limit detected · waiting ${waitSeconds}s before retry ${ctx.rateLimitRetries}/${ctx.engineSettings.rateLimitMaxRetries}`
+              )
+            } else {
+              updateStageDetail(
+                ctx,
+                ctx.rateLimitStageId,
+                `rate limit persists · waiting ${waitSeconds}s before retry ${ctx.rateLimitRetries}/${ctx.engineSettings.rateLimitMaxRetries}`
+              )
+            }
             setAgentPhase(ctx.sessionId, 'waiting')
             const survived = await waitWithAbort(delay, ctx.controller.signal)
             if (!survived) {
-              settleStage(ctx, recoveryId, 'failed', 'cancelled while waiting')
+              settleStage(ctx, ctx.rateLimitStageId, 'failed', 'cancelled while waiting')
+              ctx.rateLimitStageId = ''
               ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
               break
             }
-            settleStage(ctx, recoveryId, 'done', 'resuming task')
             attempt -= 1
             continue
           }
-          settleStage(ctx, 
-            emitStage(ctx, 'error_recovery', 'rate limit retries exhausted'),
-            'failed'
-          )
+          if (ctx.rateLimitStageId) {
+            settleStage(ctx, ctx.rateLimitStageId, 'failed', 'rate limit retries exhausted')
+            ctx.rateLimitStageId = ''
+          } else {
+            settleStage(
+              ctx,
+              emitStage(ctx, 'error_recovery', 'rate limit retries exhausted'),
+              'failed'
+            )
+          }
         }
         // R4 — فشل شبكة أثناء محاولة على مزود fallback: لا نستمر في قرع
         // نقطة لا يستطيع المتصفح الوصول إليها أصلًا. نعلّمها (ذاكرة

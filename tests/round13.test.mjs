@@ -11,18 +11,23 @@ import { test } from 'node:test'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-test('v0.8.2: تميمة واحدة فقط — صورة الساحر دائماً، بلا نسخة ليل/نهار', () => {
+test('v0.8.2: تميمة واحدة فقط — شخصية الساحر نفسها في الثيمين (R11)', () => {
   const mascot = read('src/components/session/GemoMascot.tsx')
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('isNightHour') && !welcome.includes('night='), 'no day/night switch')
   assert.ok(!mascot.includes('night'), 'mascot component takes no night variant')
-  // v2.2.0-update (R6) — صورة المستخدم (الساحر الدائري) هي النسخة الوحيدة،
-  // منسوخة حرفيًا (نفس md5) وغير معدّلة — الاختبار يثبّت البصمة حتى لا
-  // يعيد أي تحديث لاحق ضغطها أو تعديلها دون قصد.
-  assert.ok(mascot.includes('gemo-wizard.png'), 'the wizard image is the single mascot')
-  const wizard = readFileSync(resolve(root, 'src/assets/brand/gemo-wizard.png'))
-  const fingerprint = createHash('md5').update(wizard).digest('hex')
-  assert.equal(fingerprint, 'df3c3d6cac6339ff6ca6d1ac3f29cbaa', 'the wizard image is byte-identical to the user upload')
+  // R11 (أمر «في وسط شات صوره غيررها بي هذذه بي دقه نفسها» + «تدقيق مع
+  // ثيمات بي دقه»): نفس الشخصية (الساحر بالنجوم والهلال) في نسختين
+  // متطابقتي التكوين — فاتحة وداكنة — والتبديل بثيم التطبيق نفسه عبر CSS.
+  assert.ok(mascot.includes('gemo-wizard-light.png') && mascot.includes('gemo-wizard-dark.png'), 'the same wizard character, one art per theme')
+  const mascotCss = read('src/components/session/GemoMascot.module.css')
+  assert.ok(mascotCss.includes("body[data-ds-dark-theme]"), 'the switch is the app theme attribute')
+  for (const art of ['src/assets/brand/gemo-wizard-light.png', 'src/assets/brand/gemo-wizard-dark.png']) {
+    const bytes = readFileSync(resolve(root, art))
+    assert.ok(bytes.length > 100_000, `${art} is the full-quality user art`)
+  }
+  // الأصل القديم لم يعد يُستخدم — الأصول الجديدة هي المرجع الوحيد.
+  assert.ok(!mascot.includes('gemo-wizard.png'), 'the old single art is no longer referenced')
 })
 
 test('v2.3: التميمة بلا لوحة — أيقونة دائرية فقط (أمر «زيله خلي فقط ايقونه دائريه»)', () => {

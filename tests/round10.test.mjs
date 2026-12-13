@@ -53,28 +53,39 @@ test('الموافقات: نظام الموافقات العام أُزيل — 
   assert.ok(security.includes('requiresUserConfirmation'), 'sensitive external actions keep user confirmation')
 })
 
-test('منتقي النماذج: بلا شرائح جهد مدمجة + قائمة هاتف مضبوطة', () => {
-  const tsx = read('src/components/session/ModelSelectorTop.tsx')
-  // v2.6 — الجهد انتقل إلى صندوق الإرسال (بجوار زر الإرسال)؛ لا شرائح هنا.
+test('منتقي النماذج: داخل صندوق الكتابة بجوار + (R11)', () => {
+  const tsx = read('src/components/chatInput/ModelPicker.tsx')
+  // R11 — الجهد غادر قائمة النموذج كلياً؛ القائمة للنماذج + صف التفكير فقط.
   assert.ok(!tsx.includes('effortTrack') && !tsx.includes('effortThumb'), 'effort left the model menu')
   assert.ok(!tsx.includes('effortPopover'), 'no side submenu at all')
-  const css = read('src/components/session/ModelSelectorTop.module.css')
-  assert.ok(!css.includes('.effortPopover'), 'dead submenu CSS removed')
-  assert.ok(!css.includes('.effortTrack') && !css.includes('.effortSeg'), 'effort CSS removed from the menu')
-  assert.ok(css.includes('max-width: 520px') && css.includes('left: 8px !important'), 'phone menu stretches edge-to-edge')
-  assert.ok(css.includes('dvh'), 'phone menu height is bounded by the real viewport')
+  assert.ok(tsx.includes("setProviderDefaultModel"), 'selecting a model writes the provider default')
+  assert.ok(tsx.includes("'thinking'"), 'DeepThink row stays at the menu tail')
+  assert.ok(tsx.includes('BrainIcon'), 'the thinking row uses the real brain icon')
+  const input = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(input.includes('<ModelPicker positionAnchor={composerRef} />'), 'composer mounts the picker beside + with the composer as position anchor')
+  const css = read('src/components/chatInput/ModelPicker.module.css')
+  assert.ok(css.includes('menu-pop-in'), 'menu opens with the shared pop-in language')
+  assert.ok(css.includes('body.motion-off') && css.includes('body.motion-reduced'), 'motion switches respected')
+  // المكان القديم أُزيل من الجذر — لا منتقي في أي رأس.
+  for (const header of ['src/components/session/SessionView.tsx', 'src/components/session/Welcome.tsx', 'src/components/session/MobileHeader.tsx']) {
+    assert.ok(!read(header).includes('ModelSelectorTop'), `${header} no longer mounts the top selector`)
+  }
+  assert.ok(!existsSync(resolve(root, 'src/components/session/ModelSelectorTop.tsx')), 'old selector file deleted')
 })
 
-test('الجهد: متحكم بجوار زر الإرسال يفتح نافذة منزلقة (v2.6)', () => {
+test('الجهد: يظهر فقط عند تفعيل التفكير + لوحة عائمة من الجذور (R11)', () => {
   const input = read('src/components/chatInput/ChatInput.tsx')
-  assert.ok(input.includes('<EffortControl />'), 'composer renders the effort control next to send')
+  assert.ok(input.includes('<EffortControl positionAnchor={composerRef} />'), 'composer mounts the effort control next to send, anchored to the composer')
   const control = read('src/components/session/EffortControl.tsx')
-  assert.ok(control.includes('styles.track') && control.includes('styles.thumb'), 'segmented slider with a moving thumb')
-  assert.ok(control.includes('role="dialog"') && control.includes('aria-modal'), 'accessible dialog')
-  assert.ok(control.includes('setPointerCapture'), 'pointer drag supported')
+  // البوابة المنطقية — إصلاح «التعارض العملاق»: لا متحكم جهد والتفكير مغلق.
+  assert.ok(control.includes('useSettings((state) => state.thinking)'), 'the control reads the thinking switch')
+  assert.ok(control.includes('!thinking'), 'the gate hides the control while thinking is off')
+  assert.ok(control.includes('role="listbox"'), 'accessible options list')
   assert.ok(control.includes('setModelEffort'), 'writes the real effort setting')
+  // المنزلق القديم (مسار/سحب/شبكات) أُزيل من الجذور.
+  assert.ok(!control.includes('styles.track') && !control.includes('setPointerCapture'), 'the old slider is gone')
   const css = read('src/components/session/EffortControl.module.css')
-  assert.ok(css.includes('env(safe-area-inset-bottom'), 'phone safe area respected')
+  assert.ok(css.includes('menu-pop-in'), 'same floating language as the model menu')
   assert.ok(css.includes('body.motion-off') && css.includes('body.motion-reduced'), 'motion switches respected')
 })
 
@@ -177,16 +188,18 @@ test('v0.7.2: أيقونات Beta mood + مقايس DeepSeek 2026 في الإر�
   assert.ok(hero.includes("from 'lucide-react'"), 'icons come from the official Lucide React package')
   assert.ok(hero.includes('width={px}') && hero.includes('height={box}'), 'requested px must drive the svg box')
 
-  // 2) مقايس DeepSeek 2026 (أمر «استعمل نفس مقايس لي يستعملها DeepSeek 2026»):
-  //    زر إرسال 32px بدل 34، + زر 28px بدل 32، زوايا صندوق 16px، ومعالجة
-  //    Liquid Glass (نمط 21st.dev): حافة علوية لامعة + ظل داخلي سفلي + رفع ناعم.
+  // 2) R11 (أمر «ايقوناته مش متكامل و صغيره»): زر الإرسال 34px والأيقونة
+  //    20px داخله (نفس مقياس سهم/إيقاف/مايك) — عائلة واحدة متكاملة؛ + زر
+  //    28px، زوايا صندوق 16px، ومعالجة Liquid Glass (نمط 21st.dev): حافة
+  //    علوية لامعة + ظل داخلي سفلي + رفع ناعم.
   const css = read('src/components/chatInput/ChatInput.module.css')
-  assert.ok(css.includes('width: 32px') && css.includes('height: 32px'), '32px DeepSeek send button')
+  assert.ok(css.includes('width: 34px') && css.includes('height: 34px'), '34px unified send/stop/mic slot')
+  assert.ok(css.includes('.stopButton svg') && css.includes('width: 20px'), 'stop icon optically matches the send arrow')
   assert.ok(css.includes('inset 0 1px 0 rgba(255, 255, 255, 0.42)'), 'liquid glass specular rim')
   assert.ok(css.includes('scale(0.96)'), 'physical press feedback')
 
   const voice = read('src/components/chatInput/VoiceButton.module.css')
-  assert.ok(voice.includes('width: 32px'), 'mic slot matches the 32px send button')
+  assert.ok(voice.includes('width: 34px'), 'mic slot matches the 34px send button')
 })
 
 test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood (أمر «Text Shimmer مش شغال، صلح من جذور»)', () => {
@@ -296,7 +309,7 @@ test('v0.7.8: عقد حركة واحد — لا قفل نظام تشغيل يق�
     'src/components/messages/timeline/ActivityTimeline.module.css',
     'src/components/chatInput/ChatInput.module.css',
     'src/components/session/Welcome.module.css',
-    'src/components/session/ModelSelectorTop.module.css',
+    'src/components/chatInput/ModelPicker.module.css',
   ]) {
     const css = read(rel).replace(/\/\*[\s\S]*?\*\//g, '')
     assert.ok(!/@media[^{]*prefers-reduced-motion/.test(css), `no OS reduce-motion gate in ${rel}`)

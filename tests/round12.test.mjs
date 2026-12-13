@@ -52,8 +52,11 @@ test('v0.8.1: العرض الكامل نافذة كاملة لا نافذة من
 
 test('v0.8.1: التميمة صورة المستخدم داخل لوحة الثيم وبلا تأثير', () => {
   const mascot = read('src/components/session/GemoMascot.tsx')
-  // v2.2.0-update (R6) — الصورة الأصلية كما هي داخل لوحة الثيم؛ لا إعادة رسم
-  assert.ok(mascot.includes('gemo-wizard.png') && mascot.includes('<img'), 'the wizard image is rendered as-is')
+  // R11 — صورتا المستخدم الجديدتان كما هما داخل الثيم؛ لا إعادة رسم.
+  assert.ok(
+    mascot.includes('gemo-wizard-light.png') && mascot.includes('gemo-wizard-dark.png') && mascot.includes('<img'),
+    'the user wizard art renders as-is (theme pair)'
+  )
   const mascotCss = read('src/components/session/GemoMascot.module.css')
   assert.ok(!mascotCss.includes('filter') && !mascotCss.includes('box-shadow'), 'no filter/shadow over the image')
   const welcome = read('src/components/session/Welcome.tsx')

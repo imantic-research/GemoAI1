@@ -18,7 +18,6 @@ import {
   FolderIcon,
   FolderPlusIcon,
   GlobeIcon,
-  HourglassIcon,
   Image as ImageIcon,
   ListChecksIcon,
   LockIcon,
@@ -84,7 +83,7 @@ type Translate = ReturnType<typeof useTranslate>
 
 /* أيقونات العمليات — مكتبة واحدة (Lucide) بوزن ومقاس موحّدين عبر CSS */
 const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
-  thinking: HourglassIcon,
+  thinking: BrainIcon,
   plan: ListChecksIcon,
   search: SearchIcon,
   'search-x': SearchXIcon,

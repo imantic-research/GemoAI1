@@ -59,12 +59,12 @@ import { estimateTextTokens } from '../../services/tools/tokenEstimate.js'
 import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
-import { THREE_D_TEMPLATES } from '../../services/chat/threeD.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
+import { ModelPicker } from './ModelPicker.js'
 import { EffortControl } from '../session/EffortControl.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
@@ -512,21 +512,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     >
       {}
       {}
-      {}
-      {draft.tool === '3d' ? (
-        <div className={styles.threeDTemplates} role="toolbar" aria-label={t('toolName3D')}>
-          {THREE_D_TEMPLATES.map((template) => (
-            <button
-              key={template.id}
-              type="button"
-              className={styles.threeDTemplate}
-              onClick={() => setText(template.prompt)}
-            >
-              {template.title}
-            </button>
-          ))}
-        </div>
-      ) : null}
       <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
       {}
       {queuedThisSession && sessionId ? (
@@ -604,6 +589,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         <textarea
           ref={textareaRef}
           data-chat-input
+          dir="auto"
           className={clsx(
             styles.textarea,
             composing && styles.textareaComposing,
@@ -717,8 +703,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         />
         {recording && isMobile ? <Spectrum getAnalyser={voice.getAnalyser} /> : null}
         {}
+        {/* R11 (أمر «صلح مشاكل كتابه»): dir=auto على الحقل والمرآة معاً —
+            النص العربي يستقر يميناً أثناء الكتابة والإنجليزية يساراً، بلا
+            علامات ترقيم معكوسة، والمرآة تتبع نفس الاتجاه فبلا انزياح
+            إبراز عند فتح لوحات @ و/. */}
         <div
           ref={mirrorRef}
+          dir="auto"
           className={clsx(styles.mirror, styles.mirrorHighlight, composing && styles.mirrorHidden)}
           aria-hidden
         >
@@ -809,16 +800,19 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               <PlusIcon className={styles.plusIcon} aria-hidden />
             </button>
           </Tooltip>
-          {/* الجولة 10 — متحكم الموافقات (يد الـ tool approval) انتقل من صندوق الإرسال
-              إلى Settings → General (أمر «زيلها من صندوق إرسال و غيرها في settings
-              هناك افضل») — الموافقات المعلّقة تُحل من مركز الإشعارات ومن الخط الزمني */}
+          {/* R11 (أمر «حطه بي دقه جنب +») — منتقي النموذج داخل الصندوق بجوار
+              زر «+» مباشرة: مكان واحد موحّد (مكتبي + جوال)، والقائمة تفتح
+              فوق الصندوق نفسه (مرساة الغلاف — نفس قاعدة لوحة «+» فلا تغطي
+              حقل الكتابة أبداً). */}
+          <ModelPicker positionAnchor={composerRef} />
           {}
         </div>
         <div className={styles.right}>
           {/* v2.6 — متحكم الجهد انتقل هنا من قائمة النموذج: أيقونة صغيرة
-              ملتصقة بزر الإرسال (أمر «حطها جنب زر ارسال») وتفتح نافذة
-              منزلقة احترافية. يظهر فقط لنموذج يعلن دعم مستويات الجهد. */}
-          <EffortControl />
+              ملتصقة بزر الإرسال (أمر «حطها جنب زر ارسال») وتفتح لوحة عائمة
+              فوق الصندوق (R11: مرساة الغلاف — نفس القاعدة، لا تداخل).
+              يظهر فقط لنموذج يعلن دعم مستويات الجهد **والتفكير مفعّل**. */}
+          <EffortControl positionAnchor={composerRef} />
           <input
             ref={fileInputRef}
             type="file"
@@ -934,12 +928,12 @@ const ActiveToolChip = ({
 const SendArrowIcon = () => (
   <svg
     className={styles.sendIcon}
-    width="18"
-    height="18"
+    width="20"
+    height="20"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth={2.2}
+    strokeWidth={2.4}
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden

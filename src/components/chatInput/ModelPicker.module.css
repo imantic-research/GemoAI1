@@ -1,0 +1,334 @@
+/**
+ * R11 — منتقي النموذج داخل صندوق الكتابة (بجوار +).
+ * الرقاقة: نفس عائلة زر «+» (28px مكتبي / 36px جوال) — اسم النموذج +
+ * شيفرون يدور عند الفتح. القائمة: نفس لغة لوحة «+» البصرية حرفياً
+ * (320px / 16px 圆角 / ظل واحد / صعود 6px في 160ms) — عائلة واحدة موحّدة.
+ */
+
+/* ---------- الرقاقة (الزر) ---------- */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  max-width: 220px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    color 0.16s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.triggerOpen {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.triggerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  opacity: 0.75;
+  transition: transform 0.18s var(--ds-ease-out, ease-out);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+@media not all and (min-width: 768px) {
+  .trigger {
+    height: 36px;
+    max-width: 46vw;
+    padding: 0 8px 0 12px;
+    font-size: 14px;
+  }
+
+  .chevron {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* ---------- القائمة العائمة ---------- */
+.menu {
+  position: fixed;
+  z-index: 80;
+  width: 328px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-elevated, #fff);
+  box-shadow:
+    0 2px 8px -2px rgba(20, 24, 34, 0.08),
+    0 14px 36px -10px rgba(20, 24, 34, 0.2);
+  animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  overflow: visible;
+}
+
+@keyframes menu-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.menuClosing {
+  animation: menu-pop-out 0.11s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes menu-pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+:global(body.motion-off) .menu,
+:global(body.motion-reduced) .menu {
+  animation: none;
+}
+
+.menuSection {
+  padding: 6px 10px 4px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menuDivider {
+  display: block;
+  height: 1px;
+  margin: 6px 8px 5px;
+  background: var(--dsw-alias-border-l2);
+}
+
+/* ---------- صف النموذج ---------- */
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.14s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover:not([aria-disabled='true']),
+  &.optionHighlight {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+    outline: none;
+  }
+}
+
+.optionSelected {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.optionHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.optionName {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionDesc {
+  overflow: hidden;
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionTag {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.optionTagMax {
+  background: color-mix(in srgb, #7c5cff 12%, transparent);
+  color: #6a4ce0;
+}
+
+.optionTagFlash {
+  background: color-mix(in srgb, #0ea5e9 12%, transparent);
+  color: #0284c7;
+}
+
+.optionTagLite {
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  color: #b45309;
+}
+
+:global(body[data-ds-dark-theme]) .optionTagMax {
+  color: #a892ff;
+}
+
+:global(body[data-ds-dark-theme]) .optionTagFlash {
+  color: #6fc7f5;
+}
+
+:global(body[data-ds-dark-theme]) .optionTagLite {
+  color: #f3c26a;
+}
+
+.optionCheck {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--dsw-alias-label-primary);
+}
+
+.optionCheckHidden {
+  visibility: hidden;
+}
+
+.checkDraw {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+
+/* ---------- صف التفكير ---------- */
+.thinkingWrap {
+  display: block;
+}
+
+.optionCompact {
+  padding: 7px 10px 7px 8px;
+}
+
+.optionGlyph {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  transition:
+    background-color 0.18s var(--ds-ease-out, ease-out),
+    color 0.18s var(--ds-ease-out, ease-out);
+}
+
+.optionGlyph svg {
+  width: 16px;
+  height: 16px;
+}
+
+.optionGlyphOn {
+  background: color-mix(in srgb, #7c5cff 14%, transparent);
+  color: #6a4ce0;
+}
+
+:global(body[data-ds-dark-theme]) .optionGlyphOn {
+  color: #a892ff;
+}
+
+.optionState {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 13px;
+}
+
+.optionStateOn {
+  background: color-mix(in srgb, #7c5cff 14%, transparent);
+  color: #6a4ce0;
+}
+
+:global(body[data-ds-dark-theme]) .optionStateOn {
+  color: #a892ff;
+}

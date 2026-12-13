@@ -38,6 +38,8 @@ export interface ProviderFailure {
   status: number;
   /** Upstream status, surfaced for diagnostics */
   upstreamStatus: number;
+  /** R11 — upstream Retry-After (seconds) when the provider said how long to wait. */
+  retryAfterSeconds?: number;
 }
 
 export const classifyUpstreamFailure = (
@@ -94,18 +96,30 @@ export const sanitizeUpstreamDetail = (body: string | null): string | null => {
 };
 
 /** Uniform JSON error response for provider failures. */
-export const providerErrorResponse = (failure: ProviderFailure): Response =>
-  new Response(
+export const providerErrorResponse = (failure: ProviderFailure): Response => {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json; charset=utf-8' };
+  const retryAfterSeconds =
+    typeof failure.retryAfterSeconds === 'number' && Number.isFinite(failure.retryAfterSeconds)
+      ? Math.max(1, Math.ceil(failure.retryAfterSeconds))
+      : undefined;
+  if (retryAfterSeconds !== undefined && failure.status === 429) {
+    // R11 — the client waits the real upstream window (bounded by its own cap),
+    // instead of an exponential guess that overshoots a short burst limit.
+    headers['Retry-After'] = String(retryAfterSeconds);
+  }
+  return new Response(
     JSON.stringify({
       error: {
         message: failure.message,
         type: providerErrorType(failure.kind),
         code: failure.status,
         upstream_status: failure.upstreamStatus,
+        ...(retryAfterSeconds !== undefined ? { retry_after: retryAfterSeconds } : {}),
       },
     }),
     {
       status: failure.status,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      headers,
     },
   );
+};
