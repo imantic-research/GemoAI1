@@ -106,7 +106,9 @@ const maybeCorrectFalseClaims = async (
         model: ctx.attemptedModel ?? ctx.requestModel,
         messages: buildClaimCorrectionMessages(text, flags),
         temperature: 0,
-        max_tokens: Math.min(4096, Math.max(512, estimateTextTokens(text) * 2)),
+        // حد أدنى 2048: نماذج الاستدلال تحرق توكنات تفكير قبل المحتوى —
+        // سقف أقل يعيد نصًا فارغًا فيُلغى الجسر بصمت رغم وجوده.
+        max_tokens: Math.min(8192, Math.max(2048, estimateTextTokens(text) * 2)),
       },
       controller.signal
     )
