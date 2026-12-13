@@ -17,33 +17,78 @@ const toDataUrl = (blob: Blob, mimeType: string) =>
 const dataUrlCache = new Map<string, string>()
 const DATA_URL_CACHE_MAX = 16
 
-export const loadImageDataUrls = async (files: FileAttachment[]): Promise<Map<string, string>> => {
-  const images = new Map<string, string>()
-  for (const file of files) {
-    if (!file.isImage || images.has(file.id)) {
-      continue
+/**
+ * R5-TTFT — جذر موازي لتحميل المرفقات: كل ملفات الجولة تُقرأ من IDB في
+ * نفس اللحظة (Promise.all) بدل طابور تسلسلي كان يضيف مجموع أزمنة القراءة
+ * إلى زمن أول كلمة. المُحمِّل قابل للحقن للاختبار الصرف.
+ */
+export type FileBlobLoader = (fileId: string) => Promise<Blob | undefined>
+
+const loadBlobsInParallel = async (
+  files: FileAttachment[],
+  loader: FileBlobLoader
+): Promise<Map<string, Blob>> => {
+  const blobs = new Map<string, Blob>()
+  const settled = await Promise.all(
+    files.map(async (file) => {
+      try {
+        const blob = await loader(file.id)
+        return blob ? ([file.id, blob] as const) : null
+      } catch {
+        return null
+      }
+    })
+  )
+  for (const entry of settled) {
+    if (entry) {
+      blobs.set(entry[0], entry[1])
     }
+  }
+  return blobs
+}
+
+export const loadImageDataUrls = async (
+  files: FileAttachment[],
+  loader: FileBlobLoader = (fileId) => db.loadFile(fileId)
+): Promise<Map<string, string>> => {
+  const images = new Map<string, string>()
+  const targets = files.filter((file) => file.isImage && !images.has(file.id))
+  if (targets.length === 0) {
+    return images
+  }
+  const needed = targets.filter((file) => !dataUrlCache.has(file.id))
+  const blobs = await loadBlobsInParallel(needed, loader)
+  const conversions = await Promise.all(
+    needed.map(async (file) => {
+      const blob = blobs.get(file.id)
+      if (!blob) {
+        return null
+      }
+      try {
+        return [file.id, await toDataUrl(blob, file.mimeType)] as const
+      } catch {
+        return null
+      }
+    })
+  )
+  for (const entry of conversions) {
+    if (entry) {
+      images.set(entry[0], entry[1])
+      dataUrlCache.set(entry[0], entry[1])
+      if (dataUrlCache.size > DATA_URL_CACHE_MAX) {
+        const oldest = dataUrlCache.keys().next().value
+        if (oldest !== undefined) {
+          dataUrlCache.delete(oldest)
+        }
+      }
+    }
+  }
+  for (const file of targets) {
     const cached = dataUrlCache.get(file.id)
     if (cached) {
       dataUrlCache.delete(file.id)
       dataUrlCache.set(file.id, cached)
       images.set(file.id, cached)
-      continue
-    }
-    try {
-      const blob = await db.loadFile(file.id)
-      if (blob) {
-        const url = await toDataUrl(blob, file.mimeType)
-        images.set(file.id, url)
-        dataUrlCache.set(file.id, url)
-        if (dataUrlCache.size > DATA_URL_CACHE_MAX) {
-          const oldest = dataUrlCache.keys().next().value
-          if (oldest !== undefined) {
-            dataUrlCache.delete(oldest)
-          }
-        }
-      }
-    } catch {
     }
   }
   return images
@@ -63,25 +108,42 @@ const TEXT_ATTACHMENT_MAX_FILES = 6
 export type TextAttachment = { name: string; text: string; truncated: boolean }
 
 export const loadTextAttachments = async (
-  files: FileAttachment[]
+  files: FileAttachment[],
+  loader: FileBlobLoader = (fileId) => db.loadFile(fileId)
 ): Promise<Map<string, TextAttachment>> => {
   const texts = new Map<string, TextAttachment>()
-  for (const file of files) {
-    if (!isTextualAttachment(file) || texts.has(file.id) || texts.size >= TEXT_ATTACHMENT_MAX_FILES) {
-      continue
-    }
-    try {
-      const blob = await db.loadFile(file.id)
-      if (!blob) {
-        continue
+  const eligible = files.filter(
+    (file) => isTextualAttachment(file) && !texts.has(file.id)
+  )
+  const batch = eligible.slice(0, TEXT_ATTACHMENT_MAX_FILES)
+  if (batch.length === 0) {
+    return texts
+  }
+  // R5-TTFT — قراءة الملفات النصية بالتوازي أيضاً: نفس جذر Promise.all.
+  const settled = await Promise.all(
+    batch.map(async (file) => {
+      try {
+        const blob = await loader(file.id)
+        if (!blob) {
+          return null
+        }
+        const raw = await blob.text()
+        return [
+          file.id,
+          {
+            name: file.name,
+            text: raw.length > TEXT_ATTACHMENT_MAX_CHARS ? raw.slice(0, TEXT_ATTACHMENT_MAX_CHARS) : raw,
+            truncated: raw.length > TEXT_ATTACHMENT_MAX_CHARS,
+          },
+        ] as const
+      } catch {
+        return null
       }
-      const raw = await blob.text()
-      texts.set(file.id, {
-        name: file.name,
-        text: raw.length > TEXT_ATTACHMENT_MAX_CHARS ? raw.slice(0, TEXT_ATTACHMENT_MAX_CHARS) : raw,
-        truncated: raw.length > TEXT_ATTACHMENT_MAX_CHARS,
-      })
-    } catch {
+    })
+  )
+  for (const entry of settled) {
+    if (entry) {
+      texts.set(entry[0], entry[1])
     }
   }
   return texts
