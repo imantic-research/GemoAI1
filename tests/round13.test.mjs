@@ -3,7 +3,7 @@
 // لوحة Providers أهدأ وأقل كلاماً، وأيقونات Beta بوزن ومقاس واحدين.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -11,23 +11,27 @@ import { test } from 'node:test'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-test('v0.8.2: تميمة واحدة فقط — شخصية الساحر نفسها في الثيمين (R11)', () => {
+test('v0.8.2: تميمة واحدة فقط — نفس شخصية السورا في الثيمين (v2.7)', () => {
   const mascot = read('src/components/session/GemoMascot.tsx')
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('isNightHour') && !welcome.includes('night='), 'no day/night switch')
   assert.ok(!mascot.includes('night'), 'mascot component takes no night variant')
-  // R11 (أمر «في وسط شات صوره غيررها بي هذذه بي دقه نفسها» + «تدقيق مع
-  // ثيمات بي دقه»): نفس الشخصية (الساحر بالنجوم والهلال) في نسختين
-  // متطابقتي التكوين — فاتحة وداكنة — والتبديل بثيم التطبيق نفسه عبر CSS.
-  assert.ok(mascot.includes('gemo-wizard-light.png') && mascot.includes('gemo-wizard-dark.png'), 'the same wizard character, one art per theme')
+  // v2.7 (أمر «رح نحدث تبيع الصورة لي تظهر في الشات … صورة جديدة ونزيل
+  // القديمات كلهم»): نفس سحابة السورا في نسختين متطابقتي التكوين — سوداء
+  // للفاتح وبيضاء للداكن (الإسناد بلون الرسم مُدقّق بال VLM) — والتبديل
+  // بثيم التطبيق نفسه عبر CSS.
+  assert.ok(mascot.includes('sora-white.png') && mascot.includes('sora-black.png'), 'the same sora character, one art per theme')
   const mascotCss = read('src/components/session/GemoMascot.module.css')
   assert.ok(mascotCss.includes("body[data-ds-dark-theme]"), 'the switch is the app theme attribute')
-  for (const art of ['src/assets/brand/gemo-wizard-light.png', 'src/assets/brand/gemo-wizard-dark.png']) {
+  for (const art of ['src/assets/brand/sora-white.png', 'src/assets/brand/sora-black.png']) {
     const bytes = readFileSync(resolve(root, art))
-    assert.ok(bytes.length > 100_000, `${art} is the full-quality user art`)
+    assert.ok(bytes.length > 10_000, `${art} is the full-quality user art`)
   }
-  // الأصل القديم لم يعد يُستخدم — الأصول الجديدة هي المرجع الوحيد.
-  assert.ok(!mascot.includes('gemo-wizard.png'), 'the old single art is no longer referenced')
+  // كل أصول الشخصيات القديمة (الساحر والتميمة القديمة) لم تبقَ على القرص.
+  assert.ok(!mascot.includes('gemo-wizard'), 'the old wizard art is no longer referenced')
+  assert.ok(!existsSync(resolve(root, 'src/assets/brand/gemo-wizard-light.png')), 'old wizard light art deleted')
+  assert.ok(!existsSync(resolve(root, 'src/assets/brand/gemo-wizard-dark.png')), 'old wizard dark art deleted')
+  assert.ok(!existsSync(resolve(root, 'src/assets/brand/gemo-mascot.png')), 'old mascot art deleted')
 })
 
 test('v2.3: التميمة بلا لوحة — أيقونة دائرية فقط (أمر «زيله خلي فقط ايقونه دائريه»)', () => {

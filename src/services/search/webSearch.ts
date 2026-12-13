@@ -513,33 +513,75 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
   if (!trimmed) {
     return []
   }
-  const runAll = async (searchQuery: string) => {
-    const [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] = await Promise.all([
-      searchWikipedia(searchQuery, signal),
-      searchDuckDuckGo(searchQuery, signal),
-      searchDuckDuckGoLite(searchQuery, signal),
-      searchHackerNews(searchQuery, signal),
-      searchStackExchange(searchQuery, signal),
-      searchReddit(searchQuery, signal),
-      searchGitHub(searchQuery, signal),
-      searchWikidata(searchQuery, signal),
-      searchOpenLibrary(searchQuery, signal),
-      searchCrossref(searchQuery, signal),
-      searchOpenAlex(searchQuery, signal),
-    ])
-    return [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] as WebHit[][]
+  const key = trimmed.toLowerCase()
+  if (signal?.aborted) {
+    return []
   }
-  let pools = await runAll(trimmed)
-  let merged = mergePools(pools, trimmed)
-  if (merged.length < 4) {
-    const simplified = simplifyQuery(trimmed)
-    if (simplified && simplified !== trimmed.toLowerCase()) {
-      const retryPools = await runAll(simplified)
-      merged = mergePools([...pools, ...retryPools], trimmed)
+  // v2.7 (أمر «طور البحث») — طبقة ذكاء فوق البحث نفسه:
+  //  1) ذاكرة قصيرة العمر (90 ثانية): تدفق البحث الواحد يستدعي searchWeb
+  //     بنفس الاستعلام من أكثر من مسار (أداة + بحث تدفق + مهارة بحث عميق)
+  //     — الآن رحلة شبكة واحدة فعلية لكل استعلام، لا 11×N طلباً متكرراً.
+  //  2) دمج الطلبات المتزامنة: نداءان لنفس الاستعلام في نفس اللحظة يشاركان
+  //     الوعد نفسه (in-flight coalescing) فلا تتحرك الشبكة مرتين.
+  const cached = searchCache.get(key)
+  if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS) {
+    return cached.hits
+  }
+  const running = searchInflight.get(key)
+  if (running) {
+    return running
+  }
+  const task = (async () => {
+    const runAll = async (searchQuery: string) => {
+      const [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] = await Promise.all([
+        searchWikipedia(searchQuery, signal),
+        searchDuckDuckGo(searchQuery, signal),
+        searchDuckDuckGoLite(searchQuery, signal),
+        searchHackerNews(searchQuery, signal),
+        searchStackExchange(searchQuery, signal),
+        searchReddit(searchQuery, signal),
+        searchGitHub(searchQuery, signal),
+        searchWikidata(searchQuery, signal),
+        searchOpenLibrary(searchQuery, signal),
+        searchCrossref(searchQuery, signal),
+        searchOpenAlex(searchQuery, signal),
+      ])
+      return [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] as WebHit[][]
     }
+    let pools = await runAll(trimmed)
+    let merged = mergePools(pools, trimmed)
+    if (merged.length < 4) {
+      const simplified = simplifyQuery(trimmed)
+      if (simplified && simplified !== trimmed.toLowerCase()) {
+        const retryPools = await runAll(simplified)
+        merged = mergePools([...pools, ...retryPools], trimmed)
+      }
+    }
+    if (merged.length > 0) {
+      searchCache.set(key, { at: Date.now(), hits: merged })
+      if (searchCache.size > SEARCH_CACHE_MAX_ENTRIES) {
+        const oldest = searchCache.keys().next().value
+        if (oldest !== undefined) {
+          searchCache.delete(oldest)
+        }
+      }
+    }
+    return merged
+  })()
+  searchInflight.set(key, task)
+  try {
+    return await task
+  } finally {
+    searchInflight.delete(key)
   }
-  return merged
 }
+
+/* v2.7 — ذاكرة نتائج البحث: قصيرة العمر (مثل انتهاء صلاحية خبار SERP
+ * الطازجة) بسقف 40 استعلاماً؛ تُخزن النتائج المدمجة النهائية فقط. */
+const SEARCH_CACHE_TTL_MS = 90_000
+const SEARCH_CACHE_MAX_ENTRIES = 40
+const searchCache = new Map<string, { at: number; hits: WebHit[] }>()
+const searchInflight = new Map<string, Promise<WebHit[]>>()
 
 const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
   const byUrl = new Map<string, WebHit>()

@@ -11,6 +11,99 @@ const STORE_META = 'meta'
 const FILE_KEY_SEP = '\u0000'
 const PREFIX = '/__gemo-preview/'
 
+/* ==========================================================================
+ * v2.7 — PWA offline shell (order: «تحديث PWA بي اعلي جوده»)
+ * --------------------------------------------------------------------------
+ * The service worker now does two jobs:
+ *   1. The preview server (unchanged behavior) for /__gemo-preview/* URLs.
+ *   2. A PWA app-shell: precache the shell (/, icons, manifest) on install,
+ *      cache-first for content-hashed /static/* chunks, network-first for
+ *      navigations with an offline fallback, and a capped runtime cache.
+ *      The /v1/* API is NEVER intercepted (chat, auth, quota stay live-only),
+ *      and neither are cross-origin requests or non-GET methods.
+ * ========================================================================== */
+
+const SHELL_CACHE = 'gemo-shell-v1'
+const RUNTIME_CACHE = 'gemo-runtime-v1'
+const CACHE_ALLOWLIST = [SHELL_CACHE, RUNTIME_CACHE]
+
+/** Capped so a long-lived install cannot grow unbounded across releases. */
+const RUNTIME_CACHE_MAX_ENTRIES = 120
+
+const PRECACHE_URLS = [
+  '/',
+  'favicon.png',
+  'appicon-192.png',
+  'appicon-512.png',
+  'appicon-512-maskable.png',
+  'apple-touch-icon.png',
+  'manifest.webmanifest',
+]
+
+const API_PREFIX = '/v1/'
+const STATIC_PREFIX = '/static/'
+const IMMUTABLE_ROOT_FILES = new Set([
+  '/favicon.png',
+  '/appicon-192.png',
+  '/appicon-512.png',
+  '/appicon-512-maskable.png',
+  '/apple-touch-icon.png',
+  '/manifest.webmanifest',
+])
+
+const offlineFallbackPage = (): Response =>
+  new Response(
+    `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gemo AI — offline</title><style>
+      :root{color-scheme:dark}
+      body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#151517;color:#f5f5f4;font:16px/1.7 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+      main{max-width:520px;padding:32px;text-align:center}
+      .cloud{width:64px;height:64px;margin:0 auto 18px;display:block}
+      h1{font-size:20px;font-weight:600;margin:0 0 10px}
+      p{margin:0 0 22px;color:#a8a8a3;font-size:14px}
+      a{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 18px;border-radius:999px;background:#f5f5f4;color:#151517;font-size:14px;font-weight:600;text-decoration:none}
+    </style></head><body><main>
+    <svg class="cloud" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v9"/><path d="M12 4.5l3 3"/><path d="M12 4.5l-3 3"/><path d="M4.6 12.6a6.5 6.5 0 0 1 12.3-2.3 4.5 4.5 0 0 1 2.9 7.2H6.7a4.3 4.3 0 0 1-2.1-4.9Z"/></svg>
+    <h1>You are offline</h1>
+    <p>Gemo AI could not reach the network. Your chats are safe on this device — reconnect and reload to continue.</p>
+    <a href="/">Reload</a>
+    </main></body></html>`,
+    {
+      status: 200,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    },
+  )
+
+/** Keep the runtime cache small: drop the oldest cached entries first. */
+const trimRuntimeCache = async (): Promise<void> => {
+  const cache = await caches.open(RUNTIME_CACHE)
+  const keys = await cache.keys()
+  if (keys.length <= RUNTIME_CACHE_MAX_ENTRIES) {
+    return
+  }
+  const overflow = keys.length - RUNTIME_CACHE_MAX_ENTRIES
+  for (const request of keys.slice(0, overflow)) {
+    await cache.delete(request)
+  }
+}
+
+const precacheShell = async (): Promise<void> => {
+  const cache = await caches.open(SHELL_CACHE)
+  await Promise.all(
+    PRECACHE_URLS.map(async (path) => {
+      // cache: 'reload' — bypass the HTTP cache so a fresh worker install
+      // always stores the deployed bytes, never a stale intermediate copy.
+      const request = new Request(new URL(path, self.location.origin).toString(), {
+        cache: 'reload',
+        credentials: 'same-origin',
+      })
+      const response = await fetch(request)
+      if (response.ok) {
+        await cache.put(new URL(path, self.location.origin).toString(), response)
+      }
+    }),
+  )
+}
+
 const MIME_BY_EXT: Record<string, string> = {
   html: 'text/html; charset=utf-8',
   htm: 'text/html; charset=utf-8',
@@ -209,12 +302,89 @@ const handlePreviewRequest = async (url: URL): Promise<Response> => {
   )
 }
 
-self.addEventListener('install', () => {
+/* ==========================================================================
+ * PWA fetch strategies
+ * ========================================================================== */
+
+/** Navigations: network-first; the fresh HTML also refreshes the cached shell
+ *  so the next offline visit matches the deployed build. Offline → cached
+ *  shell → inline offline page. */
+const handleNavigation = async (request: Request): Promise<Response> => {
+  const cache = await caches.open(SHELL_CACHE)
+  try {
+    const response = await fetch(request)
+    if (response.ok) {
+      cache.put('/', response.clone()).catch(() => {})
+    }
+    return response
+  } catch {
+    const cached = (await cache.match('/')) ?? (await cache.match(new URL('/', self.location.origin).toString()))
+    return cached ?? offlineFallbackPage()
+  }
+}
+
+/** Content-hashed chunks under /static/*: cache-first (immutable filenames). */
+const handleStaticAsset = async (request: Request): Promise<Response> => {
+  const cache = await caches.open(RUNTIME_CACHE)
+  const cached = await cache.match(request)
+  if (cached) {
+    return cached
+  }
+  try {
+    const response = await fetch(request)
+    if (response.ok) {
+      cache.put(request, response.clone()).catch(() => {})
+      void trimRuntimeCache()
+    }
+    return response
+  } catch {
+    return new Response('', { status: 504, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+  }
+}
+
+/** Icons + manifest: stale-while-revalidate (fresh copy every fetch). */
+const handleImmutableRootFile = async (request: Request): Promise<Response> => {
+  const cache = await caches.open(SHELL_CACHE)
+  const cached = await cache.match(request)
+  const refresh = fetch(request)
+    .then((response) => {
+      if (response.ok) {
+        cache.put(request, response.clone()).catch(() => {})
+      }
+      return response
+    })
+    .catch(() => null)
+  if (cached) {
+    return cached
+  }
+  const fresh = await refresh
+  return fresh ?? new Response('', { status: 504, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        await precacheShell()
+      } catch {
+        // A failed precache (e.g. first install while briefly offline) must not
+        // block the worker: navigations still populate the shell at runtime.
+      }
+    })(),
+  )
   void self.skipWaiting()
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(
+    (async () => {
+      const names = await caches.keys()
+      await Promise.all(
+        names.map((name) => (CACHE_ALLOWLIST.includes(name) ? null : caches.delete(name))),
+      )
+      await self.clients.claim()
+    })(),
+  )
 })
 
 self.addEventListener('message', (event) => {
@@ -222,30 +392,65 @@ self.addEventListener('message', (event) => {
   if (data?.type === 'gemo-preview-ping' && event.source) {
     ;(event.source as Client).postMessage({ source: 'gemo-preview-server', type: 'pong' })
   }
+  if (data?.type === 'gemo-cache-trim') {
+    event.waitUntil?.(trimRuntimeCache())
+  }
 })
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
-  if (!url.pathname.startsWith(PREFIX) || url.origin !== self.location.origin) {
-    return
-  }
-  if (event.request.method !== 'GET' && event.request.method !== 'HEAD') {
+
+  // ---- 1. Preview server first (unchanged behavior) ----
+  if (url.pathname.startsWith(PREFIX) && url.origin === self.location.origin) {
+    if (event.request.method !== 'GET' && event.request.method !== 'HEAD') {
+      event.respondWith(
+        new Response('Preview server serves GET/HEAD only', {
+          status: 405,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        }),
+      )
+      return
+    }
     event.respondWith(
-      new Response('Preview server serves GET/HEAD only', {
-        status: 405,
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-      })
-    )
-    return
-  }
-  event.respondWith(
-    handlePreviewRequest(url).catch((error: unknown) =>
-      htmlResponse(
-        500,
-        'Gemo preview — server error',
-        `Preview server failed to serve this request: ${escapeHtml(error instanceof Error ? error.message : String(error))}`,
-        url.searchParams.get('gemoRun') ?? ''
+      handlePreviewRequest(url).catch((error: unknown) =>
+        htmlResponse(
+          500,
+          'Gemo preview — server error',
+          `Preview server failed to serve this request: ${escapeHtml(error instanceof Error ? error.message : String(error))}`,
+          url.searchParams.get('gemoRun') ?? ''
+        )
       )
     )
-  )
+    return
+  }
+
+  // ---- 2. Never intercept anything else cross-origin or non-GET ----
+  if (url.origin !== self.location.origin || event.request.method !== 'GET') {
+    return
+  }
+
+  // ---- 3. The API stays live-only ----
+  if (url.pathname.startsWith(API_PREFIX)) {
+    return
+  }
+
+  // ---- 4. Navigations: network-first + offline shell ----
+  if (event.request.mode === 'navigate') {
+    event.respondWith(handleNavigation(event.request))
+    return
+  }
+
+  // ---- 5. Hashed chunks: cache-first ----
+  if (url.pathname.startsWith(STATIC_PREFIX)) {
+    event.respondWith(handleStaticAsset(event.request))
+    return
+  }
+
+  // ---- 6. Icons + manifest: stale-while-revalidate ----
+  if (IMMUTABLE_ROOT_FILES.has(url.pathname)) {
+    event.respondWith(handleImmutableRootFile(event.request))
+    return
+  }
+
+  // Everything else: pass through to the network untouched.
 })

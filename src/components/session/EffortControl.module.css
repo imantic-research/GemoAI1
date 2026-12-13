@@ -124,8 +124,8 @@
 .menuHead {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding: 7px 10px 6px;
+  gap: 2px;
+  padding: 8px 12px 9px;
 }
 
 .menuTitle {
@@ -136,23 +136,23 @@
 
 .menuHint {
   color: var(--dsw-alias-label-caption);
-  font-size: 11.5px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+/* v2.7 — فاصل شعري واحد بين الرأس والقائمة: نفس لغة فاصل منتقي النموذج
+   (أمر «صلح تبع المسافات») — الرأس منطقة مستقلة بعد الآن. */
+.menuDivider {
+  height: 1px;
+  margin: 2px 8px 5px;
+  background: var(--dsw-alias-border-l2);
 }
 
 .menuList {
   display: flex;
   flex-direction: column;
   gap: 1px;
-}
-
-.menuFooter {
-  padding: 6px 10px 3px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
-  margin-top: 5px;
-  color: var(--dsw-alias-label-caption);
-  font-size: 11px;
-  line-height: 14px;
+  padding-bottom: 3px;
 }
 
 /* ---------- صف الخيار ---------- */
@@ -162,7 +162,8 @@
   gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  padding: 7px 10px 7px 8px;
+  min-height: 38px;
+  padding: 7px 10px 7px 9px;
   border: none;
   border-radius: 10px;
   background: none;
@@ -207,18 +208,19 @@
 
 .optionName {
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
 }
 
+/* v2.7 — الأوصاف سطر واحد (أمر «انظف»): نصوص قصيرة مطابقة لنسخة
+   منتقي النموذج — بلا قص ثلاثي النقاط ولا يتيمة كلمة. */
 .optionDesc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
   overflow: hidden;
   color: var(--dsw-alias-label-caption);
-  font-size: 11.5px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .optionCheck {

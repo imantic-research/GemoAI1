@@ -209,6 +209,7 @@ export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefOb
                 <span className={styles.menuTitle}>{t('modelEffortLabel')}</span>
                 <span className={styles.menuHint}>{t('effortDialogHint')}</span>
               </div>
+              <div className={styles.menuDivider} aria-hidden />
               <div className={styles.menuList}>
                 {rows.map((row, index) => {
                   const selected =
@@ -254,7 +255,9 @@ export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefOb
                   )
                 })}
               </div>
-              <div className={styles.menuFooter}>{t('effortDialogFooter')}</div>
+              {/* v2.7 — التذييل أُزيل: نصه كان يكرر تلميح الرأس وحده الصف
+                  «Auto» ثلاث مرات (أمر «بي دقه … انظف»)؛ يبقى تلميح واحد
+                  نظيف في الرأس فقط. */}
             </div>,
             document.body,
           )

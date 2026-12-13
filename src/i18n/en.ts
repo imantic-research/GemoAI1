@@ -84,6 +84,9 @@ export const en = {
   toolFindFailTooltip: 'No related content found',
   readingLink: 'Reading',
   commonNetworkErrorToast: 'Network Error. Please check your network status.',
+  // v2.7 — PWA connection indicator toasts (offline shell is fully usable).
+  connectionOfflineToast: "You're offline — chats stay saved on this device.",
+  connectionBackToast: 'Back online.',
   providerTestCorsBlocked:
     'The provider blocked the request before it left the browser (CORS) — the provider itself may be perfectly online and your key may be valid. This happens only when the Gemo server could not be reached to run the test on its behalf; retry in a moment and the test will run server-side, where CORS does not apply.',
   replyInvalidApiKey:
@@ -708,13 +711,13 @@ export const en = {
   // ---------- Model effort ----------
   modelEffortLabel: 'Reasoning effort',
   modelEffortAuto: 'Auto',
-  effortDialogHint: 'How long the model may think before it answers',
+  effortDialogHint: 'How deeply the model thinks.',
   effortDialogFooter: 'Auto lets the model choose the effort for each turn.',
-  effortDescAuto: 'The model picks the effort level that fits the question.',
-  effortDescMinimal: 'Fastest reply, almost no extra thinking. Best for short or simple asks.',
-  effortDescLow: 'A light pass over the question. Good for quick edits and direct answers.',
-  effortDescMedium: 'Balanced: checks its reasoning before answering. A safe default.',
-  effortDescHigh: 'Thinks the longest, explores alternatives and verifies before it answers.',
+  effortDescAuto: 'The model decides per turn.',
+  effortDescMinimal: 'Fastest replies, least thinking.',
+  effortDescLow: 'Quick answers, light thinking.',
+  effortDescMedium: 'Balanced thinking and speed.',
+  effortDescHigh: 'Deepest thinking, most thorough.',
   modelEffortMinimal: 'Minimal',
   modelEffortLow: 'Low',
   modelEffortMedium: 'Medium',

@@ -36,19 +36,26 @@
 /* v1.5.0：Claude 风格回答标记（answerStar/starSpin）已移入 ReplyArea.module.css
  * —— 星芒现在与发丝分界线同排（ReplyArea 的 dividerRow），不再浮空在正文上方。 */
 
+/* v2.7 (أمر «يظهر بي احمر بي دقه و بدمج مع الشات») — الخطأ يُعرض كبطاقة
+ * حمراء مدمجة داخل مجرى المحادثة: خلفية حمراء 6% + حد أحمر 26% + نص
+ * أحمر كامل + إجراءات حمراء — نفس لغة الرسائل (نفس الأبعاد، نفس القوس)
+ * فلا يبدو كعنصر غريب فوق المحادثة. الأزمار الهادئة (اقتطاع فقط) تبقى
+ * نصاً ثانوياً بلا بطاقة. */
 .notice {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: 6px;
+  gap: 6px 8px;
   margin-top: 8px;
-  font-size: 14px;
-  line-height: 22px;
-  color: var(--dsw-alias-state-error-primary);
+  padding: 2px 0;
+  font-size: 13.5px;
+  line-height: 21px;
+  color: var(--dsw-alias-label-secondary);
 
   > svg {
     flex-shrink: 0;
-    margin-top: 4px;
+    margin-top: 3px;
+    color: var(--dsw-alias-state-error-primary);
   }
 
   > span {
@@ -56,6 +63,20 @@
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
+}
+
+.noticeError {
+  box-sizing: border-box;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 26%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 6%, transparent);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.noticeError > svg {
+  margin-top: 1px;
 }
 
 /* v1.22.1：服务商原始报文（内容风控等）—— 独占一行的次要层级：
@@ -79,12 +100,19 @@
   cursor: text;
 }
 
+/* داخل البطاقة الحمراء يبقى تفصيل المزود بأرضية أعمق قليلاً من بطاقة الخطأ
+   نفسها — هرمية بصرية نظيفة بلا حد إضافي. */
+.noticeError .noticeDetail {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 9%, transparent);
+}
+
 .noticeAction {
   padding: 0;
   border: none;
   background: none;
   font: inherit;
-  color: var(--dsw-alias-brand-text);
+  font-weight: 600;
+  color: var(--dsw-alias-state-error-primary);
   text-decoration: none;
   cursor: pointer;
 

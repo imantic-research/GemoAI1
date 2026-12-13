@@ -8,9 +8,12 @@ import { Button } from '../base/Button.js'
 import { GoogleMark, AppleMark } from './providerMarks.js'
 import styles from './SignInCard.module.css'
 
-const CLOUD_ORANGE = new URL('../../assets/brand/cloud-orange.png', import.meta.url).href
-const CLOUD_BLUE = new URL('../../assets/brand/cloud-blue.png', import.meta.url).href
-const SIGNIN_ART = new URL('../../assets/brand/signin-garden.png', import.meta.url).href
+/* v2.7 — الإسناد بلون الرسم نفسه (مُدقّق بال VLM): الأبيض يبرز على الداكن
+ * والأسود يبرز على الفاتح — التصيين السابق كان معكوساً فكانت التميمة
+ * شبه مختفية في الثيمين. */
+const SORA_LIGHT = new URL('../../assets/brand/sora-black.png', import.meta.url).href
+const SORA_DARK = new URL('../../assets/brand/sora-white.png', import.meta.url).href
+const SIGNIN_ART = new URL('../../assets/brand/sora-art.webp', import.meta.url).href
 
 export const SignInCard = () => {
   const t = useTranslate()
@@ -40,8 +43,8 @@ export const SignInCard = () => {
         <div className={styles.stage}>
           <div className={styles.hero}>
             <span className={styles.mascot} aria-hidden>
-              <img className={styles.iconLight} src={CLOUD_ORANGE} alt="" draggable={false} />
-              <img className={styles.iconDark} src={CLOUD_BLUE} alt="" draggable={false} />
+              <img className={styles.iconLight} src={SORA_LIGHT} alt="" draggable={false} />
+              <img className={styles.iconDark} src={SORA_DARK} alt="" draggable={false} />
             </span>
             <div className={styles.title}>{mode === 'signup' ? t('authSignupTitle') : t('authSigninTitle')}</div>
             <p className={styles.subtitle}>{t('authSubtitle')}</p>

@@ -6,9 +6,12 @@
     <meta name="theme-color" content="#151517" />
     <meta name="color-scheme" content="dark light" />
     <meta name="description" content="Gemo AI — your AI chat workspace." />
-    <link rel="icon" type="image/png" sizes="32x32" href="favicon.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="appicon-192.png" />
-    <link rel="manifest" href="manifest.webmanifest" />
+    <!-- v2.7 — روابط مطلقة من الجذور: الروابط النسبية كانت تُحلّ مقابل مسار
+         SPA العميق (/chat/<id>) فتطلب /chat/favicon.png → 404/قشرة على كل
+         مسار عميق. المسارات المطلقة تعمل من كل مسار. -->
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>Gemo AI</title>
   </head>
   <body>

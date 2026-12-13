@@ -10,6 +10,8 @@ import { initRouter } from './services/nav.js'
 import { applySettingsSection } from './components/settings/settingsDialogState.js'
 import { getToolEngineDiagnostics, setRegistryCountsProvider } from './services/tools/toolDiagnostics.js'
 import { listTools } from './services/tools/core/registry.js'
+import { showToast } from './components/base/toastState.js'
+import { translate } from './i18n/index.js'
 import './app/theme.css'
 import './app/fonts.css'
 import './app/global.css'
@@ -19,6 +21,20 @@ import './styles/tw.css'
 ensureKatex()
 setupTheme()
 setupAppearance()
+
+// v2.7 — PWA (أمر «تحديث PWA بي اعلي جوده»): مؤشر حالة الاتصال — تنويه
+// واحد هادئ عند فقد الاتصال (الشات مخزن محلياً — القشرة تعمل بلا شبكة)
+// وتنويه عند العودة، حتى لا يكتب المستخدم رسالة ثم يكتشف الفشل.
+if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'onLine' in navigator) {
+  const notifyConnection = (online: boolean) => {
+    showToast(translate(online ? 'connectionBackToast' : 'connectionOfflineToast'))
+  }
+  window.addEventListener('offline', () => notifyConnection(false))
+  window.addEventListener('online', () => notifyConnection(true))
+  if (!navigator.onLine) {
+    notifyConnection(false)
+  }
+}
 
 bindAuth()
 

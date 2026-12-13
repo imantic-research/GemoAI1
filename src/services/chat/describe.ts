@@ -9,6 +9,8 @@ export type Notice = {
   presentation?: 'response'
   action?: 'apiKey' | 'topUp' | 'switchModel' | 'signIn'
   detail?: string
+  /** v2.7 — سياق العرض: «error» أحمر كامل، «soft» تحذير هادئ (اقتطاع). */
+  tone?: 'error' | 'soft'
 }
 
 const getTemplateText = (reply: AssistantMessage) =>
@@ -17,6 +19,16 @@ const getTemplateText = (reply: AssistantMessage) =>
     .join('')
 
 export const describeReply = (reply: AssistantMessage): Notice | null => {
+  const notice = describeReplyNotice(reply)
+  // v2.7 — كل إشعار بلا نبرة صريحة هو خطأ (أمر «بي احمر بي دقه»): الرفض
+  // والفشل والعطل أحمر كامل؛ الاقطاع (max_tokens) وحده «soft» هادئ.
+  if (notice && !notice.tone) {
+    notice.tone = 'error'
+  }
+  return notice
+}
+
+const describeReplyNotice = (reply: AssistantMessage): Notice | null => {
   if (reply.status === 'error' && reply.error) {
     const { kind, status, localMessage } = reply.error
     const message =
@@ -95,7 +107,7 @@ export const describeReply = (reply: AssistantMessage): Notice | null => {
   }
   // v2.1 (S2) — بلوغ حد التوكنات ليس اكتمالًا طبيعيًا: يظهر الاقتطاع بوضوح.
   if (reply.status === 'done' && reply.stopReason === 'max_tokens' && !template && hasRenderableContent(reply)) {
-    return { text: translate('replyTruncated') }
+    return { text: translate('replyTruncated'), tone: 'soft' }
   }
   if (
     reply.status === 'done' &&

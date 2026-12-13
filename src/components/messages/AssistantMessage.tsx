@@ -197,7 +197,10 @@ export const AssistantMessage = memo(function AssistantMessage({
           </Button>
         </div>
       ) : notice ? (
-        <div className={styles.notice}>
+        <div
+          className={clsx(styles.notice, notice.tone !== 'soft' && styles.noticeError)}
+          role={notice.tone !== 'soft' ? 'alert' : 'status'}
+        >
           <IconWarningOutline16 />
           <span>
             {notice.text}

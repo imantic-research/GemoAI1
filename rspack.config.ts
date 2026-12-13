@@ -118,6 +118,16 @@ export const createConfig = ({
           toType: 'file',
         },
         {
+          from: path.resolve(root, 'src/assets/appicon-512-maskable.png'),
+          to: 'appicon-512-maskable.png',
+          toType: 'file',
+        },
+        {
+          from: path.resolve(root, 'src/assets/apple-touch-icon.png'),
+          to: 'apple-touch-icon.png',
+          toType: 'file',
+        },
+        {
           from: path.resolve(root, 'public/manifest.webmanifest'),
           to: 'manifest.webmanifest',
           toType: 'file',

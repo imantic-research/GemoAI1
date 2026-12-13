@@ -1,5 +1,89 @@
 # Changelog
 
+## v2.7 — sora brand system from the user's files, PWA offline shell, red error cards, composer breathing room, flourish under the name, search cache
+
+_2026-12-14 (بطلب المستخدم: «رح نحدث تبع الصوره او ايقونه لي تضهر في شات … صوره جديد و نزيل قديمات كلهم … تحديث PWA بي اعلي جوده … الخط الاحترافي بي دقه تحت الاسم مش متوسط … تحسه من اسفل تكسر … يظهر بي احمر بي دقه و بدمج مع الشات … تبع effort بي دقه … بي اعلي جوده و احدث معماريات»)_
+
+1. **The sora brand system replaces every old image (order «صوره جديد و
+   نزيل قديمات كلهم»).** 29 legacy assets deleted from the roots — 10 agent
+   avatars, the 7 old brand pieces (wizard pair, mascot, signin garden,
+   welcome estate, alpha-themis, cloud pair) and the 12 wallpapers; zero
+   dangling references remain (audited). From the user's four sora files a
+   clean set was derived: `sora-white.png` / `sora-black.png` (640×640
+   transparent pairs), `sora-art.webp` (1024×1024 stage art for the sign-in
+   hero) and a full icon family — favicon 32, rail 64, appicon 192/512,
+   **maskable 512** and **apple-touch 180** — all the same cloud character
+   on the blue gradient. The chat mascot, sign-in hero and every icon in the
+   tab/rail/install surfaces now come from one character system.
+2. **Mascot theme pairing fixed at the roots (VLM-verified).** The pair is
+   assigned by **art color**, not by theme name: light theme renders the
+   black cloud (crisp on light surfaces), dark theme the white cloud (pops
+   on dark). The first pass had them inverted — the mascot was literally
+   invisible in dark mode; a 2×2 theme matrix audit proved the pairing and
+   the files were renamed (`sora-white`/`sora-black`) so the mapping can
+   never be misread again.
+3. **PWA upgraded to a true offline app (order «تحديث PWA بي اعلي جوده»).**
+   - *Manifest:* `id`, `lang`, `dir: auto`, `orientation`, `categories`,
+     maskable 512 icon.
+   - *Root fix:* the shell links (`favicon.png`, `apple-touch-icon.png`,
+     `manifest.webmanifest`) were **relative** — on SPA deep routes
+     (`/chat/<id>`) they resolved to `/chat/favicon.png` and broke. All
+     shell links are now absolute and work from every route.
+   - *Service worker:* the preview server behavior is untouched, and the
+     worker now also runs a real offline shell — precached `/` + icons +
+     manifest on install (`cache: 'reload'`), network-first navigations
+     that refresh the cached shell on every load, cache-first for
+     content-hashed `/static/*` chunks (capped runtime cache, oldest
+     trimmed), stale-while-revalidate for icons/manifest, an inline
+     offline fallback page — and the `/v1/*` API is **never** intercepted
+     (chat, auth and quota stay live-only). Verified offline at a deep
+     URL: full shell, messages, fonts and icons render with the network
+     cut (`offline shell rendered root content: true`, zero page errors).
+   - *Connection indicator:* quiet toasts — "You're offline — chats stay
+     saved on this device." / "Back online." — so nobody types a message
+     only to discover the network is gone.
+4. **The flourish sits precisely under the name (order «تحت الاسم بي دقه
+   مش متوسط»).** The hand-drawn stroke is no longer a centered decoration
+   under the whole greeting: the first name renders inside a shrink-wrapped
+   span and the stroke stretches to the name's exact width
+   (`preserveAspectRatio="none"`), with the pen width measured live
+   (`ResizeObserver`) and compensated (`2.4 × 148/nameWidth`, clamped) so
+   short names keep a full-weight stroke instead of a hairline. Without a
+   name the stroke keeps its old centered place under the greeting.
+5. **Chat errors are red and fully integrated (order «يظهر بي احمر بي دقه
+   و بدمج مع الشات»).** `Notice` now carries a `tone` — every failure
+   (provider errors, refusals, empty responses) renders as a rounded red
+   card inside the message flow: red-tinted surface + hairline red border,
+   warning icon, red text, **red** action links (Retry / Change API key /
+   Top up / Switch model) and the provider detail box nested one shade
+   deeper. Only the max_tokens truncation warning stays a quiet soft line.
+   VLM-verified: reads unmistakably as an error, inline, not a modal.
+6. **The composer's bottom "break" fixed at the root (order «تحسه من اسفل
+   تكسر»).** Desktop had **zero** bottom padding — the card touched the
+   viewport edge and its ambient shadow was clipped, which read as a crack
+   at the bottom of the screen. The composer now floats with an 18px
+   breathing gap (mobile keeps `6px + safe-area`), shadow fully visible on
+   all sides — VLM-verified against the reference ChatGPT feel.
+7. **Reasoning effort menu refined (order «بي دقه … انظف»).** Same bars
+   glyph, cleaner type: every description rewritten to a single line that
+   never truncates («Fastest replies, least thinking.» … «Deepest thinking,
+   most thorough.»), the hint is one short line («How deeply the model
+   thinks.»), a hairline divider now separates the header zone, rows are
+   family-aligned with the model picker (13.5px names, 12px descriptions,
+   uniform 38px height), and the redundant footer (which repeated the hint
+   and the Auto row copy a third time) is removed entirely.
+8. **Search upgraded (order «طور البحث»).** `searchWeb` gained a 90-second
+   result memory and **in-flight coalescing** — the same query fired from
+   several paths during one research turn now costs one real network pass
+   across the 11 pools instead of 11×N fetches; empty results are never
+   cached (an aborted search can't poison the cache) and the store trims to
+   40 queries.
+9. **Verified:** typecheck clean, oxlint clean, **315/315 unit tests**,
+   production build, live mock-provider chat + error + offline capture run
+   (`scripts/v27-capture.mjs`) with zero page errors; VLM pass on all seven
+   captures (dark/light welcome with the name flourish, live-chat bottom,
+   red error card, effort menu, offline shell). **Version stays 2.6.0.**
+
 ## R11 — model picker into the composer, effort gated on thinking, 3D removed, provider-busy root fix, new mascot
 
 _2026-12-13 (R11 — بطلب المستخدم: «حطه بي دقه جنب + … تبع effort غير تصميم من جذور … رغم انه تبع thinking مسكر … زيل تبع 3D … مشكله provider is busy تضخر صلح من عروق … صوره غيررها بي هذذه بي دقه نفسها»)_

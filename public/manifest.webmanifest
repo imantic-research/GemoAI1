@@ -2,11 +2,16 @@
   "name": "Gemo AI",
   "short_name": "Gemo",
   "description": "Gemo AI — your AI chat workspace.",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
+  "lang": "en",
+  "dir": "auto",
   "background_color": "#151517",
   "theme_color": "#151517",
+  "categories": ["productivity", "utilities"],
   "icons": [
     {
       "src": "appicon-192.png",
@@ -21,7 +26,7 @@
       "purpose": "any"
     },
     {
-      "src": "appicon-512.png",
+      "src": "appicon-512-maskable.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setDraftText } from '../../services/chat/drafts.js'
@@ -63,6 +64,26 @@ const greetingForTime = (): TranslationKey => {
   return 'greetingEvening'
 }
 
+/** v2.7 (أمر «الخط الاحترافي بي دقه تحت الاسم مش متوسط») — الخط المرسوم
+ *  يُلصق تحت الاسم نفسه: span نسبي حول الاسم الأول والخط بعرضه بالضبط،
+ *  لا خط متوسط تحت التحية كاملة. بلا اسم يبقى الخط تحت التحية كما هو. */
+const Flourish = () => (
+  <svg className={clsx(styles.flourish)} viewBox="0 0 148 14" fill="none" aria-hidden>
+    <path
+      className={styles.flourishLine}
+      d="M3 9.2C28 4.6 64 3.1 96 4.4c17 .7 33 2 49 4.2"
+      strokeWidth="2.4"
+      strokeLinecap="round"
+    />
+    <path
+      className={styles.flourishTail}
+      d="M92 11.6c14 .4 27 1.1 37 2"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+    />
+  </svg>
+)
+
 export const Welcome = () => {
   const t = useTranslate()
   const isMobile = useIsMobile()
@@ -72,11 +93,32 @@ export const Welcome = () => {
   // v2.5 — التحية تقرأ الاسم من الحساب أولاً ثم من الملف المحلي، ولا تعرض
   // تحية «زائر» أثناء تحميل الجلسة. حساب مسجّل بلا اسم = «Welcome back».
   const name = user?.displayName?.trim() || localName?.trim() || ''
+  const firstName = name ? name.split(/\s+/)[0] : ''
+  const withName = authStatus !== 'loading' && firstName !== ''
+  /* v2.7 — قياس عرض الاسم المعروض فعلياً لتعويض سماكة الخط: الرسم يتمدد
+     بعرض الاسم (preserveAspectRatio=none)، فسماكة القلم تبصر ثابتة بصرياً
+     بضرب سماكة viewBox بسعر التمدد — بلا قياس ترفع القلم رفيعاً للأسماء
+     القصيرة. */
+  const nameRef = useRef<HTMLSpanElement | null>(null)
+  const [nameWidth, setNameWidth] = useState(0)
+  useLayoutEffect(() => {
+    const node = nameRef.current
+    if (!node) {
+      return
+    }
+    const update = () => setNameWidth(node.getBoundingClientRect().width)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [firstName])
+  const strokeWidth =
+    nameWidth > 0 ? Math.min(Math.max(2.4 * (148 / nameWidth), 1.4), 5) : 2.4
   const heading =
     authStatus === 'loading'
       ? ' '
       : name
-        ? t('greetingWithName', { greeting: t(greetingForTime()), name: name.split(/\s+/)[0] })
+        ? t('greetingWithName', { greeting: t(greetingForTime()), name: firstName })
         : user
           ? t('welcomeMessageChat250808')
           : t('welcomeTitleGemo')
@@ -97,23 +139,39 @@ export const Welcome = () => {
             تحت التحية نفسها. هنا يُرسم مرة واحدة مع الدخول، دافئ وخافت، وليس
             زخرفة ثابتة تزاحم النص. */}
         <div className={clsx(styles.titleBlock, styles.enterTitle)}>
-          <h1 className={styles.title}>{heading}</h1>
-          {heading.trim() ? (
-            <svg className={styles.flourish} viewBox="0 0 148 14" fill="none" aria-hidden>
-              <path
-                className={styles.flourishLine}
-                d="M3 9.2C28 4.6 64 3.1 96 4.4c17 .7 33 2 49 4.2"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              <path
-                className={styles.flourishTail}
-                d="M92 11.6c14 .4 27 1.1 37 2"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          ) : null}
+          <h1 className={styles.title}>
+            {withName ? (
+              <>
+                {t(greetingForTime())},{' '}
+                <span className={styles.nameUnder} ref={nameRef}>
+                  {firstName}
+                  <svg
+                    className={styles.flourishUnder}
+                    viewBox="0 0 148 14"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    aria-hidden
+                  >
+                    <path
+                      className={styles.flourishLine}
+                      d="M3 9.2C28 4.6 64 3.1 96 4.4c17 .7 33 2 49 4.2"
+                      strokeWidth={strokeWidth}
+                      strokeLinecap="round"
+                    />
+                    <path
+                      className={styles.flourishTail}
+                      d="M92 11.6c14 .4 27 1.1 37 2"
+                      strokeWidth={Math.max(1, strokeWidth * 0.75)}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+              </>
+            ) : (
+              heading
+            )}
+          </h1>
+          {heading.trim() && !withName ? <Flourish /> : null}
         </div>
         <div className={clsx(styles.cards, styles.enterCards)} role="list">
           {WELCOME_CARDS.map(({ id, Icon, tone, nameKey, draft }) => (

@@ -124,6 +124,27 @@
   stroke: #f0a17d;
 }
 
+/* v2.7 — الخط تحت الاسم بالضبط (أمر «مش متوسط، تحت الاسم بي دقه»):
+   span نسبي ينسد حول الاسم الأول، والخط المرسوم يتمدد بعرض الاسم نفسه
+   (preserveAspectRatio=none) ويجلس تحت خط الأساس مباشرة. */
+.nameUnder {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.flourishUnder {
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  display: block;
+  width: 100%;
+  height: 13px;
+  margin: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
 @keyframes flourishDraw {
   to {
     stroke-dashoffset: 0;
@@ -276,6 +297,11 @@
   .flourish {
     width: 118px;
     height: 12px;
+  }
+
+  .flourishUnder {
+    bottom: -4px;
+    height: 11px;
   }
 
   .cards {

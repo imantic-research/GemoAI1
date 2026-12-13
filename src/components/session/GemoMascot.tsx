@@ -2,21 +2,21 @@ import clsx from 'clsx'
 import styles from './GemoMascot.module.css'
 
 /**
- * R11 (أمر «في وسط شات صوره غيررها بي هذذه بي دقه نفسها» + «تدقيق مع
- * ثيمات بي دقه»): التميمة الجديدة — نفس الشخصية (قبعة الساحر الزرقاء
- * بالنجوم والهلال) بنسختين متطابقتين التكوين من ملفات المستخدم:
+ * v2.7 (user order: «رح نحدث تبع الصوره او ايقونه لي تضهر في شات … صوره جديد
+ * و نزيل قديمات كلهم») — the chat mascot is the new sora cloud. The pair is
+ * assigned by ART COLOR so each pops on its surface (VLM-verified pairing):
  *
- *  - الفاتح: القصّة الداكنة (Photoroom) — قبعة زرقاء بحدود سوداء ووجه
- *    داكن يظهر بوضوح فوق خلفية فاتحة.
- *  - الداكن: الخطوط البيضاء على شفافية (بعد نزع خلفيتها السوداء) —
- *    تلمع فوق الوضع الداكن.
+ *  - Light theme → sora-black (black cloud silhouette: crisp on light
+ *    surfaces; the white art would camouflage there).
+ *  - Dark theme → sora-white (white cloud, same starry eyes: pops on dark;
+ *    the black art was invisible there — fixed at the roots).
  *
- * تُختار النسخة بـCSS حسب ثيم الجذر (data-ds-dark-theme) — لا أي تأثير
- * ولا حركة ولا إطار: نفس قاعدة v2.3 («أيقونة دائرية فقط، حرفياً بلا أي
- * معالجة»).
+ * The version is picked purely by CSS on the root theme
+ * (data-ds-dark-theme) — no effects, no motion, circular icon only, exactly
+ * like the v2.3 rule the user set («أيقونة دائرية فقط، بلا أي معالجة»).
  */
-const LIGHT_ART = new URL('../../assets/brand/gemo-wizard-light.png', import.meta.url).href
-const DARK_ART = new URL('../../assets/brand/gemo-wizard-dark.png', import.meta.url).href
+const LIGHT_ART = new URL('../../assets/brand/sora-black.png', import.meta.url).href
+const DARK_ART = new URL('../../assets/brand/sora-white.png', import.meta.url).href
 
 export const GemoMascot = ({ className }: { className?: string }) => (
   <span className={clsx(styles.mascot, className)} data-slot="gemo-mascot" aria-hidden>
