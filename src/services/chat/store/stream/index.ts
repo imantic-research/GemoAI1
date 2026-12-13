@@ -51,6 +51,7 @@ import { bumpEngineCounter } from '../../../tools/toolDiagnostics.js'
 import { extractDeliveryFiles } from '../../fileDelivery.js'
 import { notifySystem } from '../../../notifications/store.js'
 import { recordUsage } from '../../../usage/store.js'
+import { hasActiveTurn, releaseTurn, settleTurn } from '../../../tokens/requestGuard.js'
 import { applyEvent, canContinueReply, getReplyText, hasRenderableContent, settleReply } from '../../reply.js'
 import { replyStyleDirective } from '../../replyStyle.js'
 import { dequeueQueuedSend } from '../sendQueue.js'
@@ -1463,6 +1464,19 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       } catch {
         // الكاشف لا يكسر الرد أبداً
       }
+    }
+  }
+  // R8 — حجز الجولة: النجاح يثبّت الاستهلاك مرة واحدة، والإلغاء أو الخطأ يحرر
+  // الحجز بلا استهلاك. لا يمس البث: يعمل بعد استقرار الرد فقط.
+  if (hasActiveTurn(ctx.sessionId)) {
+    const settledUsage = ctx.reply.usage
+    if ((ctx.reply.status === 'done' || ctx.reply.status === 'stopped') && settledUsage) {
+      settleTurn(
+        ctx.sessionId,
+        (settledUsage.input_tokens ?? 0) + (settledUsage.output_tokens ?? 0)
+      )
+    } else {
+      releaseTurn(ctx.sessionId)
     }
   }
   if (

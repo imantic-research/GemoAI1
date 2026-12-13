@@ -1,5 +1,31 @@
 # Changelog
 
+## R8 — send-path guard wired, politeness boundary
+
+_2026-12-13 (R8 — إغلاق الفجوتين المتبقيتين من R7)_
+
+1. **`ConcurrentUsageManager` is now on the send path.** New
+   `src/services/tokens/requestGuard.ts` reserves one turn per session before
+   the provider call, reuses the reservation on a retry/resume, settles the
+   real usage once, and releases it when the turn is cancelled or fails. The
+   user id comes from the signed-in account, or `local` when signed out. A
+   quota applies only when a caller passes one; no number is invented.
+2. **Politeness boundary.** New `src/services/policy/politeness.ts`: an insult
+   aimed at the assistant is not sent to the model. The user gets a firm reply
+   that says why, and after three insults inside ten minutes sending pauses
+   for five minutes for that user. Ordinary complaints pass through
+   untouched, and another user is never affected. The reply is firm, not
+   abusive: the assistant does not insult back.
+3. **Wiring:** `sendMessage` and `sendPlainMessage` run the politeness check
+   and the turn reservation before dispatch; the stream's settlement block
+   settles or releases the reservation after the reply settles. Streaming,
+   recovery, policies and the UI are unchanged.
+4. **Tests:** `tests/r8-guard.test.mjs` — 9 tests (reserve/retry, settle once,
+   release, two users, in-flight limit, stated quota, normal text, insults in
+   Arabic/Darija/English, three strikes then pause, per-user isolation).
+   Gates: typecheck 0 errors, lint 0 errors (297 files), 303 unit tests, build
+   and E2E.
+
 ## R7 — provider-agnostic token management (no global Max Tokens)
 
 _2026-12-13 (R7 — «لا يوجد حد Max Tokens عالمي مفروض على جميع النماذج»)_
