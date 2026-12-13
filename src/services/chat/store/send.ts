@@ -30,8 +30,55 @@ import {
 import { streamReply } from './stream/index.js'
 import { THREE_D_TOKEN } from '../threeD.js'
 import { showToast } from '../../../components/base/toastState.js'
-import { ensureSignedIn } from '../../auth/store.js'
+import { ensureSignedIn, useAuth } from '../../auth/store.js'
 import { cloudChannelActive } from '../../providers/store.js'
+import { translate } from '../../../i18n/index.js'
+import { beginTurn, releaseTurn } from '../../tokens/requestGuard.js'
+import { evaluatePoliteness } from '../../policy/politeness.js'
+
+/** R8 — هوية المستخدم لحجز الاستهلاك: الحساب إن وُجد، وإلا جلسة محلية. */
+const turnOwner = (): string => useAuth.getState().user?.uid ?? 'local'
+
+/**
+ * R8 — رد محلي: لا يذهب إلى المزود، ويظهر في المحادثة كرسالة مكتملة.
+ * يُستخدم لبوابة الأدب ولحجز الطلب المكرر. يعيد معرّف الرد.
+ */
+const answerLocally = (sessionId: string, text: string, toast: string): string => {
+  const reply: AssistantMessage = {
+    ...createReply(),
+    status: 'done',
+    blocks: [{ type: 'text', text }],
+  }
+  updateSession(sessionId, (session) => ({
+    ...appendBranch(session, getVisibleMessages(session).at(-1)?.id ?? null, [reply]),
+    updatedAt: Date.now(),
+  }))
+  persist(sessionId)
+  showToast(toast)
+  return reply.id
+}
+
+/**
+ * R8 — بوابة الأدب: الشتيمة لا تُرسل إلى النموذج. بعد ثلاثة تجاوزات يتوقف
+ * الإرسال خمس دقائق للمستخدم نفسه. تعيد معرّف الرد المحلي، أو null عند السماح.
+ */
+const politenessBlock = (sessionId: string, text: string): string | null => {
+  const decision = evaluatePoliteness(turnOwner(), text)
+  if (decision.action === 'allow') {
+    return null
+  }
+  return answerLocally(sessionId, decision.message, decision.toast)
+}
+
+/** R8 — حجز الجولة قبل الإرسال. يعيد معرّف الرد عندما يُرفض الطلب. */
+const gateTurn = (sessionId: string, text: string): string | null => {
+  const gate = beginTurn({ sessionId, userId: turnOwner(), text })
+  if (gate.ok) {
+    return null
+  }
+  const message = translate('requestAlreadyRunning')
+  return answerLocally(sessionId, message, message)
+}
 export const sendPlainMessage = (
   sessionId: string,
   content: string,
@@ -46,6 +93,14 @@ export const sendPlainMessage = (
   const text = content.trim()
   if (!text) {
     return null
+  }
+  const blocked = politenessBlock(sessionId, text)
+  if (blocked) {
+    return blocked
+  }
+  const gated = gateTurn(sessionId, text)
+  if (gated) {
+    return gated
   }
   const history = getVisibleMessages(session)
   const now = Date.now()
@@ -62,7 +117,10 @@ export const sendPlainMessage = (
     updatedAt: now,
   }))
   persist(sessionId)
-  void streamReply(sessionId, reply, { history, question })
+  void streamReply(sessionId, reply, { history, question }).catch(() => {
+    // R8 — بدء البث فشل: الحجز يُحرر حتى لا يبقى الطلب معلقاً في السجل.
+    releaseTurn(sessionId)
+  })
   return reply.id
 }
 
@@ -236,6 +294,17 @@ export const sendMessage = (
   if (!current) {
     return false
   }
+  if (politenessBlock(sessionId, messageText)) {
+    if (targetSessionId === null) {
+      carryDraftFlags(null, sessionId)
+    }
+    clearSentDraft(targetSessionId)
+    return true
+  }
+  if (gateTurn(sessionId, messageText)) {
+    clearSentDraft(targetSessionId)
+    return true
+  }
   const history = getVisibleMessages(current)
   const question: UserMessage = {
     id: createId(),
@@ -290,6 +359,9 @@ export const sendMessage = (
     image: imageRequested,
     threeD: threeDRequested,
     ...(draftState.skill ? { skill: draftState.skill } : {}),
+  }).catch(() => {
+    // R8 — بدء البث فشل: الحجز يُحرر حتى لا يبقى الطلب معلقاً في السجل.
+    releaseTurn(sessionId)
   })
   return true
 }

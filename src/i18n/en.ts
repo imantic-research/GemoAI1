@@ -1260,6 +1260,14 @@ export const en = {
     "The provider's safety/risk engine rejected this request as high-risk and it was NOT processed — this is the provider's content filter, not a Gemo or network failure. Try rewording the request or splitting it into smaller steps, then retry, or switch model/provider.",
   riskNoticeSwitchModel: 'Switch model',
   errorQuotaExceeded: 'Provider quota exceeded — the current API key has no remaining quota. Add a different key in Providers, or switch to another configured provider.',
+  politenessStrikeToast: 'Message not sent — insults toward the assistant are not accepted ({strikes}/{max})',
+  politenessCooldownToast: 'Sending paused for {minutes} min after repeated insults',
+  politenessStrikeMessage:
+    'That message was not sent to the model, and I will not answer it. I do not accept insults from anyone. Write what you need in plain words and I will do the work.',
+  politenessCooldownMessage:
+    'Repeated insults paused sending for {minutes} minutes. When the timer ends, send your question and I will answer it. Say what you need — that is the fastest way to get help.',
+  requestAlreadyRunning:
+    'This session already has a request in flight. Wait for it to finish, then send again.',
   providerFallbackNotice: 'Rate limit — switched to provider "{provider}"',
   resumeTaskAction: 'Resume task',
   memoryMasterSwitch: 'Memory',
