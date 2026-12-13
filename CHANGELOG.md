@@ -1,5 +1,39 @@
 # Changelog
 
+## R7 — provider-agnostic token management (no global Max Tokens)
+
+_2026-12-13 (R7 — «لا يوجد حد Max Tokens عالمي مفروض على جميع النماذج»)_
+
+1. **Root cause removed.** `buildOpenAIRequest` computed
+   `Math.max(4096, Math.min(context * 0.25, 32768, declaredCap))`. The
+   `Math.max(4096, …)` *raised* the cap above the model's declared limit
+   whenever that limit was below 4096 (a 2048 model received 4096), so the
+   provider answered 400 and the UI opened a "Recovering from an error" cycle
+   on the first message. The constant is gone.
+2. **New modules under `src/services/tokens/`:** `registry.ts`
+   (ModelCapabilityRegistry: provider, model, context window, max output,
+   tokenizer, reasoning/cache support, accepted parameters; provider-declared
+   limits win, published limits are a short documented table, everything else
+   is `unknown`), `adaptiveBudget.ts` (cap from the real limits, remaining
+   context, reasoning reserve and the user request), `requestParams.ts`
+   (correct field name per dialect, no field when no limit is known),
+   `usageTracker.ts` (provider usage first, local estimate marked
+   `estimated`, retries counted once), `contextWindow.ts` (pinned system
+   prompt and question, output reserved before history) and `concurrency.ts`
+   (per-user ledgers, in-flight reservations, idempotent retries).
+3. **Prompt budget follows the model window** (`promptBudgetForContext`):
+   2% of the context window, floor 2000 (measured essential modules = 1970),
+   cap 16000. The 4800 default remains only as a fallback for an unknown
+   window.
+4. **Recovery now learns the real limit.** A `max_tokens` rejection is parsed
+   (`parseStatedOutputLimit`) and stored per provider+model, so a stated limit
+   is never exceeded again, even after a reload.
+5. **Tests:** `tests/r7-tokens.test.mjs` — 18 tests covering 2048/4096/16384
+   caps, differing context windows, overflow, missing capability data,
+   dialect differences, concurrency per user, retries, missing usage data and
+   an exhaustive never-exceed property. Gates: typecheck, lint, 294 unit
+   tests, production build and 3 E2E tests pass.
+
 ## 2.6.0 — R5: TTFT from the roots (parallel pre-flight, stable prompt prefix), background auto-compact, seamless continuation
 
 _2026-12-13 (v2.6.0 — per user order: «تقليل زمن أول كلمة (TTFT) بالتوازي والضغط» + «زر تابع ذكي + autoContinue محسّن للردود الطويلة دون قطع» + «ضغط سياق المحادثات تلقائياً دون فقد المعلومات المهمة» + «التوليد المتوازي»)_

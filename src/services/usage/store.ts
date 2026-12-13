@@ -3,6 +3,7 @@ import { createId } from '../../utils/id.js'
 import { estimateCost } from '../api/openai.js'
 import type { DiscoveredModel } from '../providers/types.js'
 import type { MessageUsage } from '../api/types.js'
+import { TokenUsageTracker } from '../tokens/usageTracker.js'
 
 export type UsageRecord = {
   id: string
@@ -14,9 +15,16 @@ export type UsageRecord = {
   cachedTokens: number
   completionTokens: number
   reasoningTokens: number | null
+  totalTokens: number
+  /** 'provider' = the provider reported it; 'estimated' = we counted it locally */
+  source: 'provider' | 'estimated'
+  requestId?: string
   costUsd: number | null
   sessionId?: string
 }
+
+/** R7 — سجل الطلبات بمفتاح requestId: إعادة المحاولة لا تُحتسب مرتين. */
+export const requestUsageTracker = new TokenUsageTracker()
 
 const STORAGE_KEY = 'chat-demo:usage'
 const FEEDBACK_KEY = 'chat-demo:usage-feedback'
@@ -49,7 +57,20 @@ const readStored = (): UsageRecord[] => {
       return []
     }
     const value = JSON.parse(raw)
-    return Array.isArray(value) ? value.filter((item) => typeof item?.at === 'number') : []
+    if (!Array.isArray(value)) {
+      return []
+    }
+    // R7 — سجلات قديمة قد تفتقد totalTokens/source؛ تُكمَّل بلا فقد بيانات.
+    return value
+      .filter((item) => typeof item?.at === 'number')
+      .map((item) => ({
+        ...item,
+        totalTokens:
+          typeof item.totalTokens === 'number'
+            ? item.totalTokens
+            : (item.promptTokens ?? 0) + (item.completionTokens ?? 0),
+        source: item.source === 'estimated' ? 'estimated' : 'provider',
+      }))
   } catch {
     return []
   }
@@ -76,8 +97,25 @@ export const recordUsage = (
   modelId: string,
   modelInfo: DiscoveredModel | null,
   usage: MessageUsage,
-  sessionId?: string
+  sessionId?: string,
+  meta?: { requestId?: string; userId?: string }
 ) => {
+  const requestId = meta?.requestId ?? createId()
+  const tracked = requestUsageTracker.record({
+    requestId,
+    userId: meta?.userId ?? 'local',
+    provider: provider.id,
+    model: modelId,
+    inputTokens: usage.input_tokens,
+    outputTokens: usage.output_tokens,
+    reasoningTokens: usage.reasoning_tokens ?? null,
+    cachedTokens: usage.cache_read_input_tokens,
+    source: 'provider',
+  })
+  if (!tracked.recorded) {
+    // نفس الطلب (إعادة محاولة/استئناف) — الاستهلاك مسجّل بالفعل.
+    return
+  }
   const record: UsageRecord = {
     id: createId(),
     at: Date.now(),
@@ -88,6 +126,10 @@ export const recordUsage = (
     cachedTokens: usage.cache_read_input_tokens,
     completionTokens: usage.output_tokens,
     reasoningTokens: usage.reasoning_tokens ?? null,
+    totalTokens: tracked.record.totalTokens,
+    source: 'provider',
+    requestId,
+    ...(meta?.userId ? { userId: meta.userId } : {}),
     costUsd: estimateCost(modelInfo, {
       input_tokens: usage.input_tokens,
       cache_read_input_tokens: usage.cache_read_input_tokens,

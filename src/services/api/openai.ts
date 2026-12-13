@@ -29,6 +29,10 @@ export type OpenAIChatRequest = {
   model: string
   messages: OpenAIChatMessage[]
   max_tokens?: number
+  /** OpenAI reasoning families accept this field instead of max_tokens */
+  max_completion_tokens?: number
+  /** native dialect (e.g. Gemini-compatible) output cap field */
+  max_output_tokens?: number
   temperature?: number
   reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high'
   tools?: OpenAIToolSpec[]

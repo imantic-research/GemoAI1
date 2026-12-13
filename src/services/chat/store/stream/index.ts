@@ -57,7 +57,9 @@ import { dequeueQueuedSend } from '../sendQueue.js'
 import { createLatestReminder } from '../../latestReminder.js'
 import type { AssistantMessage } from '../../types.js'
 import { clearStreamPulse, deletingSessions, get, getSession, persist, replyWaiters, set, streamFlushes, titleRequests, toolCallHash, updateReply, updateSession } from '../core.js'
-import { buildOpenAIRequest, generateOpenAITitle, isEffortRejected, isMaxTokensRejected, mapErrorToReason, notifyReplyError, notifyReplySettled, prepareFiles, reuploadInvalidatedFiles, runtimeCapabilityNote, waitForRetry, FILE_RETRY_WINDOW_MS, type Request } from '../engine.js'
+import { applyModelOutputBudget, buildOpenAIRequest, generateOpenAITitle, isEffortRejected, isMaxTokensRejected, mapErrorToReason, notifyReplyError, notifyReplySettled, prepareFiles, reuploadInvalidatedFiles, runtimeCapabilityNote, waitForRetry, FILE_RETRY_WINDOW_MS, type Request } from '../engine.js'
+import { stripTokenParameters } from '../../../tokens/requestParams.js'
+import { learnOutputLimit, parseStatedOutputLimit } from '../../../tokens/registry.js'
 import {
   createTurnContext,
   emitStage,
@@ -503,17 +505,33 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               }
             }
           }
-          const openAIRequest = {
-            ...baseRequest,
-            ...(ctx.fallbackModel ? { model: ctx.fallbackModel } : {}),
-            messages:
-              ctx.agentTrail.length > 0
-                ? [...baseRequest.messages, ...sanitizeTrailForResume(ctx.agentTrail)]
-                : baseRequest.messages,
-            ...(ctx.tools.length > 0 ? { tools: ctx.tools, tool_choice: 'auto' as const } : {}),
-          }
+          /* R7 — السقف يُعاد حسابه للنموذج الفعلي (بعد أي fallback) من قدراته
+             الحقيقية وسياق الطلب، لا من رقم ثابت مبني على النموذج الأصلي. */
+          const budgetProvider =
+            ctx.fallbackModel && ctx.fallbackProviderRecord
+              ? ctx.fallbackProviderRecord
+              : ctx.snapshotProviderRecord
+          const budgetModelId = ctx.fallbackModel ?? baseRequest.model
+          let openAIRequest = applyModelOutputBudget(
+            {
+              ...baseRequest,
+              ...(ctx.fallbackModel ? { model: ctx.fallbackModel } : {}),
+              messages:
+                ctx.agentTrail.length > 0
+                  ? [...baseRequest.messages, ...sanitizeTrailForResume(ctx.agentTrail)]
+                  : baseRequest.messages,
+              ...(ctx.tools.length > 0 ? { tools: ctx.tools, tool_choice: 'auto' as const } : {}),
+            },
+            {
+              provider: budgetProvider,
+              modelId: budgetModelId,
+              modelInfo: getModelInfoIn(budgetProvider, budgetModelId),
+              thinkingEnabled: !ctx.sendReasoningOff && ctx.agentEffort !== undefined,
+              effort: ctx.sendReasoningOff ? null : (ctx.agentEffort ?? null),
+            }
+          )
           if (ctx.maxTokensStripped) {
-            delete (openAIRequest as { max_tokens?: number }).max_tokens
+            openAIRequest = stripTokenParameters(openAIRequest)
           }
           // R1 — بوابات القدرة المتعلَّمة على المعاملة الفعلية (مزوّد+نموذج
           // ما بعد الـfallback): لا تُرسل reasoning_effort لنموذج عُلِم أن
@@ -1198,6 +1216,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         if (!receivedContent && !ctx.maxTokensRetried && isMaxTokensRejected(error)) {
           ctx.maxTokensRetried = true
           ctx.maxTokensStripped = true
+          // R7 — تعلّم الحد الذي ذكره المزوّد فعلاً (إن ذكره) حتى لا يتكرر الرفض
+          // مع هذا النموذج بعد إعادة تحميل الصفحة، وحتى لا نرسل رقماً أكبر مجدداً.
+          const statedLimit =
+            error instanceof ApiError ? parseStatedOutputLimit(error.message) : null
+          if (statedLimit) {
+            learnOutputLimit(ctx.attemptedContext.id, ctx.attemptedModel, statedLimit)
+          }
           settleStage(ctx, emitStage(ctx, 'error_recovery', 'max_tokens rejected → resending without it'), 'done')
           continue
         }
@@ -1451,7 +1476,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       ctx.requestModel,
       getModelInfoIn(ctx.snapshotProviderRecord, ctx.requestModel),
       ctx.reply.usage,
-      ctx.sessionId
+      ctx.sessionId,
+      { requestId: ctx.streamTracker.requestId }
     )
   }
   notifyReplySettled(ctx.sessionId, ctx.reply)

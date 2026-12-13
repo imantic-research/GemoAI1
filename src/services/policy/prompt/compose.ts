@@ -4,9 +4,12 @@
  * Rules:
  *  - Static text never changes between turns; only the dynamic facts appended
  *    here do (active model, tool belt, context budget, response shape).
- *  - The budget is configurable, default 4000 tokens. Essential modules are
- *    never dropped; optional modules are dropped from lowest value upward and
- *    the drop list is reported instead of silently truncating text.
+ *  - The budget follows the active model's context window
+ *    (promptBudgetForContext). The constant fallback is used only when the
+ *    window is unknown — it is not a global per-model budget.
+ *  - Essential modules are never dropped; optional modules are dropped from
+ *    lowest value upward and the drop list is reported instead of silently
+ *    truncating text.
  */
 import { estimateTextTokens } from '../../tools/tokenEstimate.js'
 import {
@@ -33,9 +36,28 @@ import {
 } from './modules.js'
 
 export const DEFAULT_PROMPT_BUDGET_TOKENS = 4800
-const MIN_PROMPT_BUDGET_TOKENS = 1500
+// R7 — قياس فعلي: الوحدات الإلزامية وحدها = 1970 توكن، فالحد الأدنى 2000.
+const MIN_PROMPT_BUDGET_TOKENS = 2000
 const MAX_PROMPT_BUDGET_TOKENS = 16000
+const PROMPT_CONTEXT_SHARE = 0.02
 const BUDGET_STORAGE_KEY = 'gemo:prompt-budget-tokens'
+
+/**
+ * R7 — ميزانية البرومبت مشتقة من سعة سياق النموذج: 2% من النافذة، بحد أدنى
+ * 2000 (قياس الوحدات الإلزامية 1970) وأقصى 16000 (قياس البناء الكامل 4616).
+ * سعة مجهولة ⇒ القيمة الاحتياطية المحافظة فقط.
+ */
+export const promptBudgetForContext = (
+  contextTokens: number | null | undefined
+): number => {
+  if (typeof contextTokens !== 'number' || !Number.isFinite(contextTokens) || contextTokens <= 0) {
+    return DEFAULT_PROMPT_BUDGET_TOKENS
+  }
+  return Math.min(
+    MAX_PROMPT_BUDGET_TOKENS,
+    Math.max(MIN_PROMPT_BUDGET_TOKENS, Math.floor(contextTokens * PROMPT_CONTEXT_SHARE))
+  )
+}
 
 export const getPromptBudgetTokens = (): number => {
   try {
