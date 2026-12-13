@@ -1,5 +1,68 @@
 # Changelog
 
+## 2.6.0 — R5: TTFT from the roots (parallel pre-flight, stable prompt prefix), background auto-compact, seamless continuation
+
+_2026-12-13 (v2.6.0 — per user order: «تقليل زمن أول كلمة (TTFT) بالتوازي والضغط» + «زر تابع ذكي + autoContinue محسّن للردود الطويلة دون قطع» + «ضغط سياق المحادثات تلقائياً دون فقد المعلومات المهمة» + «التوليد المتوازي»)_
+
+1. **TTFT from the roots — the pre-flight is parallel now, not a queue.**
+   `buildOpenAIRequest` ran its heavy steps serially before the stream could
+   start: vision probe → context planning → auto-compact summary (a full
+   blocking model call) → image loads → text loads. Now the vision probe is
+   kicked immediately and overlaps planning; the compact summary is started
+   before the probe is awaited; images and text attachments load together
+   via `Promise.all` (each loader is itself parallel per file, with an
+   injectable loader for strict tests). The hot path pays `max()` instead of
+   `sum()` of those latencies.
+
+2. **Auto-compact generation no longer holds the first token hostage.**
+   The summary call had no wait bound: a long session could spend seconds
+   blocking before the first streamed word. Now the live request waits at
+   most `AUTO_COMPACT_MAX_WAIT_MS = 1500ms`; on timeout it falls back to the
+   local digest for one turn while the generation *continues in the
+   background* and lands in the cache for the next turn. Concurrent
+   callers with the same key share one in-flight generation (dedup), and
+   failures never pollute the cache.
+
+3. **Background compact prefetch — the summary exists before the next
+   request needs it.** After every settled reply, a pure predictor
+   (`autoCompactPrefetch.ts`, mirrors the engine's exact omission formula
+   message-cap included) computes which rounds the next request will omit
+   and generates that summary in the background (`maxWaitMs: 0`). The next
+   request finds it cached — zero hot-path cost, same information-preserving
+   handover (goals, decisions, state, open threads).
+
+4. **Stable prompt prefix for provider-side caching.** `compose.ts` now
+   emits every static module first (byte-identical across turns) and pushes
+   all per-turn dynamic facts (tool belt, model facts, context facts,
+   response shape) to the tail. Providers with prompt prefix caching can
+   reuse the KV of the static block across turns — less prefill, lower TTFT
+   and lower input cost. Content and drop policy are unchanged; only the
+   join order moved. A live probe on the Discovery API (glm-5.3, 18.3k-char
+   prompt) measured warm-prefix TTFT ~24% faster in one batch and within
+   noise in another — the endpoint's variance dominates at ~600–900ms; the
+   reordering is an enablement, not a guarantee.
+
+5. **Continuations join seamlessly — no duplicated seam text.** When a
+   reply is resumed (Continue button or autoContinue after the token
+   limit), models often re-emit the tail of the previous part before
+   continuing, showing a repeated sentence fragment at the join. The new
+   continuation seam (`continuationSeam.ts`) strips the longest verbatim
+   overlap at the join on the fly (replace semantics, self-correcting as
+   deltas arrive, with a hold window so partial matches never flash).
+   Legitimate mid-word completions (`comp` + `uter`) pass untouched;
+   re-emitted words (`comp` + `computer`) are stripped to one occurrence.
+   The seam applies to the first text block of every continuation request,
+   across tool rounds.
+
+6. **Strict test coverage.** `tests/update-r5-ttft.test.mjs` (33 tests):
+   seam stripping/adapters/pending-hold, prefetch prediction matching the
+   engine formula (message-based caps, growth, key parity), auto-compact
+   cap/background/dedup/failure behavior, compose static-prefix byte
+   stability and tail placement, and parallel attachment loading with
+   injected loaders. Full suite: 276/276, typecheck and lint clean.
+   `scripts/ttft_probe.mjs` measures live cold-vs-warm TTFT through the
+   real composed prompt (key from env only).
+
 ## 2.5.0 — Lucide icons from the roots, read-aloud removed, first-message recovery root, greeting and Intern AI Discovery
 
 _2026-12-12 (v2.5.0 — per user order: «نضام ايقونات… Lucide Icons for React» + «زيل تمامل Read replies aloud automatically و كمان تبع Read-aloud voice» + «مشكله recovery… من أول سؤال» + «حساب مسجل» + «https://discovery-api.intern-ai.org.cn/v1»)_
