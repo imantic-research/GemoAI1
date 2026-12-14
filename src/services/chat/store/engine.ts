@@ -20,7 +20,8 @@ import { buildTokenParameters, stripTokenParameters } from '../../tokens/request
 import type { ToolRunReason } from '../../tools/types.js'
 import { notifyProviderError, notifyTaskDone } from '../../notifications/store.js'
 import { getVisibleMessages } from '../branches.js'
-import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, selectContextRounds, toOpenAIMessages } from '../openaiRequest.js'
+import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, planContextRounds, toOpenAIMessages } from '../openaiRequest.js'
+import { digestEarlierRounds } from '../historyDigest.js'
 import { getContextRounds } from '../reply.js'
 import { autoCompactContext, ensureAutoCompactSummary } from '../autoCompact.js'
 import { useEngineSettings } from '../../tools/engineSettings.js'
@@ -264,40 +265,21 @@ export const needsFullPrompt = (
   return TASK_VERB_RE.test(content)
 }
 
+const replyTextOf = (reply: ReturnType<typeof getContextRounds>[number][1]): string =>
+  (reply.blocks || [])
+    .map((block) => (block.type === 'text' && !block.isTemplate ? block.text : ''))
+    .join('\n')
+
+/** الهضم المحلي للجولات المُقصّة — يغطّي أحدثها (الأقرب للنافذة الحيّة). */
 const summarizeEarlierRounds = (
   rounds: ReturnType<typeof getContextRounds>
-): string | undefined => {
-  const parts: string[] = []
-  for (const [user, reply] of rounds) {
-    const text = (user.content || '').replace(/\s+/g, ' ').trim()
-    if (!text) {
-      continue
-    }
-    const intent = text.length > 72 ? `${text.slice(0, 72)}…` : text
-    const replyText = (reply.blocks || [])
-      .map((block) => (block.type === 'text' && !block.isTemplate ? block.text : ''))
-      .join('\n')
-    const fenceTags = [...replyText.matchAll(/```\s*([^`\n]{0,48})/g)]
-      .map((match) => (match[1] ?? '').trim())
-      .filter(Boolean)
-    let replyNote = ''
-    if (fenceTags.length > 0) {
-      const uniqueTags = [...new Set(fenceTags)].slice(0, 3).join(', ')
-      replyNote = `[${fenceTags.length} code block(s): ${uniqueTags}]`
-    } else {
-      const firstLine = replyText.replace(/\s+/g, ' ').trim()
-      replyNote = firstLine.length > 72 ? `${firstLine.slice(0, 72)}…` : firstLine
-    }
-    parts.push(replyNote ? `- ${intent} → ${replyNote}` : `- ${intent}`)
-    if (parts.length >= 8) {
-      break
-    }
-  }
-  if (parts.length === 0) {
-    return undefined
-  }
-  return `[Earlier conversation, condensed]:\n${parts.join('\n')}`
-}
+): string | undefined =>
+  digestEarlierRounds(
+    rounds.map(([user, reply]) => ({
+      userText: user.content || '',
+      replyText: replyTextOf(reply),
+    }))
+  )
 
 const PINNED_CODE_MAX_CHARS = 6000
 
@@ -419,15 +401,23 @@ export const buildOpenAIRequest = async (
       injectedContextTokens: contextReserve,
     })
   )
-  const keptRounds = selectContextRounds(leanHistory, question, contextLength, {
+  // v2.9.1 (R3-context) — خطة السياق تُحسب مرة واحدة لكل طلب، وتُستخدم
+  // لاختيار الجولات ولتحميل المرفقات وللبناء النهائي معاً. كان البناء النهائي
+  // (toOpenAIMessages) يعيد الحساب من الصفر بتقدير مختلف قليلاً، فكان ممكناً
+  // أن تختار الطبقتان مجموعتين مختلفتين.
+  const contextPlan = planContextRounds(leanHistory, question, contextLength, {
     reserveTokens: contextReserve,
     systemPromptTokens: provisionalPromptTokens,
   })
-  const totalRounds = getContextRounds(leanHistory).length
-  const budgetOmittedRounds =
-    keptRounds.length < totalRounds
-      ? getContextRounds(leanHistory).slice(0, totalRounds - keptRounds.length)
-      : []
+  const keptRounds = contextPlan.rounds.map(
+    ({ user, reply }) => [user, reply] as [UserMessage, AssistantMessage]
+  )
+  const allRounds = getContextRounds(leanHistory)
+  // المُقصّ = كل جولة ليست في الخطة (لا «أول N») — المخطط قد يُبقي الجولة
+  // الافتتاحية مع نافذة حديثة، فحساب «أول N» كان يعدّ جولات مُرسلة ضمن
+  // المُقصّة فيتكرر ذكرها في الهضم.
+  const keptUserIds = new Set(keptRounds.map(([user]) => user.id))
+  const budgetOmittedRounds = allRounds.filter(([user]) => !keptUserIds.has(user.id))
   const capOmittedRounds = getContextRounds(history.slice(0, Math.max(0, history.length - leanHistory.length)))
   const omittedRounds = [...capOmittedRounds, ...budgetOmittedRounds]
   // R5-TTFT — طلب الخلاصة يُطلَق الآن (خلفية) قبل انتظار فحص الرؤية: أثقل
@@ -442,7 +432,10 @@ export const buildOpenAIRequest = async (
           (context, request, signal) => completeText(context, request, signal),
           providerContextForVision,
           model,
-          undefined
+          undefined,
+          // TTFT — المسار الحي لا ينتظر توليد الخلاصة إطلاقاً: يبدأ التوليد
+          // في الخلفية ويُخزَّن للدور القادم، ويُستخدم الهضم المحلي الآن.
+          { maxWaitMs: 0 }
         )
       : null
   if (visionProbe) {
@@ -503,7 +496,8 @@ export const buildOpenAIRequest = async (
     injections.prefix,
     contextLength,
     texts,
-    contextReserve
+    contextReserve,
+    contextPlan
   )
   const injectedSystem = [
     earlierContext,

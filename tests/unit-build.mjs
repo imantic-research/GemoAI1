@@ -46,6 +46,8 @@ const sources = [
   'src/services/tools/catalog/skills.ts',
   'src/services/tools/catalog/compact.ts',
   'src/services/chat/contextPlan.ts',
+  'src/services/chat/historyDigest.ts',
+  'src/services/markdown/parse.ts',
   'src/services/policy/responsePolicy.ts',
   'src/services/policy/prompt/modules.ts',
   'src/services/policy/prompt/compose.ts',

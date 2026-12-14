@@ -2,7 +2,7 @@ import type { OpenAIChatMessage, OpenAIContentPart } from '../api/openai.js'
 import type { FileAttachment, AssistantMessage, Message, UserMessage } from './types.js'
 import { getContextRounds, getReplyText } from './reply.js'
 import { estimateTextTokens } from '../tools/tokenEstimate.js'
-import { planRoundSelection } from './contextPlan.js'
+import { planRoundSelection, truncateReplyToTokens } from './contextPlan.js'
 import { normalizeOutgoingText } from './textNormalize.js'
 import * as db from './db.js'
 
@@ -286,14 +286,21 @@ export const toOpenAIMessages = (
   prefix?: AssistantMessage,
   contextTokens?: number | null,
   texts?: Map<string, TextAttachment>,
-  reserveTokens?: number
+  reserveTokens?: number,
+  preparedPlan?: ContextPlan
 ): OpenAIChatMessage[] => {
   const safeTexts = texts ?? new Map<string, TextAttachment>()
   const messages: OpenAIChatMessage[] = [{ role: 'system', content: systemPrompt }]
-  const plan = planContextRounds(history, question, contextTokens, {
-    reserveTokens,
-    systemPromptTokens: estimateTokens(systemPrompt),
-  })
+  // v2.9.1 (R3-context) — خطة السياق تُحسب مرة واحدة في مسار الطلب وتُمرَّر
+  // هنا. إعادة الحساب كانت تمرّ على كل الجولات مرة ثانية بتقدير مختلف قليلاً
+  // (نص رسالة النظام الحقيقي)، فيمكن أن تختار الطبقتان مجموعتين مختلفتين:
+  // مرفقات جولات غير مُرسلة تُقرأ من التخزين، وجولات مُرسلة بلا خلاصة.
+  const plan =
+    preparedPlan ??
+    planContextRounds(history, question, contextTokens, {
+      reserveTokens,
+      systemPromptTokens: estimateTokens(systemPrompt),
+    })
   const prefixText = prefix?.prefix ? getReplyText(prefix).trim() : ''
   const kept: OpenAIChatMessage[] = []
   let remaining = plan.budgetTokens - (prefixText ? estimateTokens(prefixText) : 0)
@@ -302,12 +309,23 @@ export const toOpenAIMessages = (
     if (!userMessage) {
       continue
     }
-    const roundTokens = estimateContentTokens(userMessage.content) + estimateTokens(replyText)
-    if (roundTokens > remaining) {
+    const userTokens = estimateContentTokens(userMessage.content)
+    if (userTokens > remaining) {
+      // حتى سؤال المستخدم لا يتسع: تخطّي هذه الجولة أفضل من إرسال نصفها.
       continue
     }
-    remaining -= roundTokens
-    kept.push(userMessage, { role: 'assistant', content: replyText })
+    // v2.9.1 (R3-context) — عند حجز بادئة استئناف تقلّ المساحة، وكانت الجولة
+    // التي لا تتسع تُسقَط كاملةً — فتبقى جولات أقدم وتضيع الجولة الأحدث (وهي
+    // الأهم)، وينشأ فجوة في التاريخ. الآن يُقصّ ذيل الرد بقدر المساحة.
+    let replyOut = replyText
+    if (userTokens + estimateTokens(replyText) > remaining) {
+      replyOut = truncateReplyToTokens(replyText, remaining - userTokens)
+      if (replyText.trim() && !replyOut) {
+        continue
+      }
+    }
+    remaining -= userTokens + estimateTokens(replyOut)
+    kept.push(userMessage, { role: 'assistant', content: replyOut })
   }
   messages.push(...kept)
   const current = toUserMessage(question, images, safeTexts)

@@ -64,7 +64,7 @@ import {
   modelsResponse,
   GEMO_MODEL_ID,
 } from './models';
-import { SSEReframer } from './sseReframe';
+import { SSEReframer, translateModelFrame } from './sseReframe';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import { fetchUpstreamWithRetry, stripOutputCaps } from './upstream';
 // v2.6.0 fix — مسار اختبار المزوّد كان يستدعي handleProviderTest بلا استيراد.
@@ -173,19 +173,6 @@ const effectiveErrorStatus = (status: number, body: string | null): number => {
   return status;
 };
 
-/** إعادة كتابة إطار SSE: اسم النموذج يُعرض دائماً Gemo-2.7 (علامة موحدة،
- *  يُخفى معرّف المزوّد العلوي) — والباقي يُمرَّر حرفياً. */
-const translateGemoFrame = (data: string): string => {
-  if (!data || data === '[DONE]') return data;
-  try {
-    const frame = JSON.parse(data) as Record<string, unknown>;
-    if (typeof frame.model === 'string') frame.model = GEMO_MODEL_ID;
-    return JSON.stringify(frame);
-  } catch {
-    return data;
-  }
-};
-
 const proxyGemoStream = (
   upstream: Response,
   ctx: ExecutionContext,
@@ -209,7 +196,7 @@ const proxyGemoStream = (
       }
       const found = extractUsageFromLine(data);
       if (found) usage = found;
-      await writer.write(encoder.encode(`data: ${translateGemoFrame(data)}\n\n`));
+      await writer.write(encoder.encode(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`));
     };
     try {
       const reader = upstream.body!.getReader();

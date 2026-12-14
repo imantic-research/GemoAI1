@@ -26,7 +26,7 @@ import { loadUnit } from './unit-build.mjs'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-const { SSEReframer } = await loadUnit('worker/src/sseReframe')
+const { SSEReframer, translateModelFrame } = await loadUnit('worker/src/sseReframe')
 
 /** تغذية سلسلة نصية عبر شنكات بحجم ثابت — محاكاة reader.read() الحقيقي. */
 const feed = (reframer, text, chunkSize) => {
@@ -183,7 +183,26 @@ test('بوابة نوع المحتوى: 200 بلا text/event-stream يُصنَ�
 test('الإطار المُعاد يحمل اسم العلامة الموحدة Gemo-2.7', () => {
   const src = workerIndex()
   assert.ok(
-    src.includes('frame.model = GEMO_MODEL_ID'),
-    'الترجمة تبقى: اسم النموذج المعروض للعميل دائماً gemo-2.7'
+    src.includes('translateModelFrame(data, GEMO_MODEL_ID)'),
+    'الترجمة تبقى: اسم النموذج المعروض للعميل دائماً gemo-2.7 عبر الدالة الصرفة'
   )
+})
+
+test('ترجمة الإطار: دلتا بلا model تُمرَّر حرفياً بلا تحليل ولا إعادة بناء', () => {
+  const delta = '{"choices":[{"delta":{"content":"هلا"}}]}'
+  assert.equal(translateModelFrame(delta, 'Gemo-2.7'), delta, 'لا تغيير في بايتات دلتا بلا model')
+  assert.equal(translateModelFrame('[DONE]', 'Gemo-2.7'), '[DONE]')
+  assert.equal(translateModelFrame('not json at all', 'Gemo-2.7'), 'not json at all')
+  const named = JSON.stringify({ model: 'deepseek-v4.1-flash-1017', choices: [{ delta: { content: 'x' } }] })
+  assert.deepEqual(JSON.parse(translateModelFrame(named, 'Gemo-2.7')), {
+    model: 'Gemo-2.7',
+    choices: [{ delta: { content: 'x' } }],
+  })
+  assert.equal(
+    translateModelFrame(named, 'Gemo-2.7').includes('deepseek'),
+    false,
+    'معرّف المزوّد العلوي لا يظهر للعميل'
+  )
+  const already = '{"model":"Gemo-2.7","choices":[]}'
+  assert.equal(translateModelFrame(already, 'Gemo-2.7'), already, 'الاسم الصحيح لا يُعاد بناؤه')
 })

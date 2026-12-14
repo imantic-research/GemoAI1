@@ -28,9 +28,6 @@ export type EngineSettingsState = {
   toolOutputBudget: number
   skillPromptBudget: number
   memoryEnabled: boolean
-  /** جسر تصحيح الادعاءات: جولة إعادة صياغة صامتة قبل العرض عند رصد ادعاء غير منفّذ (الافتراضي مفعّل) */
-  claimCorrection: boolean
-  maxAutoFixRounds: number
   skillEvolution: boolean
   traceDisplay: 'speech' | 'full'
 }
@@ -53,8 +50,6 @@ const DEFAULTS: EngineSettingsState = {
   skillPromptBudget: 24_000,
   loopDeadlineMinutes: 30,
   memoryEnabled: true,
-  claimCorrection: true,
-  maxAutoFixRounds: 2,
   skillEvolution: true,
   traceDisplay: 'full',
 }
@@ -103,7 +98,6 @@ const read = (): EngineSettingsState => {
     autoCompact: bool('autoCompact', DEFAULTS.autoCompact),
     dynamicStepBudget: bool('dynamicStepBudget', DEFAULTS.dynamicStepBudget),
     memoryEnabled: bool('memoryEnabled', DEFAULTS.memoryEnabled),
-    claimCorrection: bool('claimCorrection', DEFAULTS.claimCorrection),
     skillEvolution: bool('skillEvolution', DEFAULTS.skillEvolution),
     traceDisplay: saved.traceDisplay === 'speech' ? 'speech' : 'full',
     toolOutputBudget:
@@ -115,7 +109,6 @@ const read = (): EngineSettingsState => {
     networkMaxRetries: Math.max(0, Math.min(6, Number(saved.networkMaxRetries ?? 3))),
     backoffMaxMs: Math.max(10_000, Math.min(300_000, Number(saved.backoffMaxMs ?? 60_000))),
     backoffBaseMs: Math.max(400, Math.min(10_000, Number(saved.backoffBaseMs ?? 1_200))),
-    maxAutoFixRounds: Math.max(0, Math.min(10, Number(saved.maxAutoFixRounds ?? 2))),
     loopDeadlineMinutes: Math.max(5, Math.min(240, Number(saved.loopDeadlineMinutes ?? 30))),
   }
 }

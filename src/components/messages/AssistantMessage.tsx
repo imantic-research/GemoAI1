@@ -33,7 +33,6 @@ import { ReplyArea } from './ReplyArea.js'
 import { AnswerOutline } from './AnswerOutline.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { useReplyView } from './useReplyView.js'
-import { usePacedText } from '../markdown/usePacedText.js'
 import {
   BranchSwitcher,
   type MessageVersions,
@@ -54,18 +53,17 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
   cacheKey: string
   sources?: Parameters<typeof Markdown>[0]['sources']
 }) {
-  const display0 = useMemo(() => convertProseQuestionsToCard(markdown) ?? markdown, [markdown])
-  // v2.2 — كشف OpenCode المُوقّت: الدفعات الصغيرة فورية، والتراكم الكبير
-  // يُكشف بشرائح 24ms عند حدود الكلمات (لا typewriter ولا تأخير مفتعل).
-  const { display, catching } = usePacedText(display0, streaming)
+  // طبقة كشف واحدة فقط: `Markdown` نفسه يدير paced-text. التشغيل المزدوج
+  // هنا (ثم داخل Markdown) كان يضاعف حالة البث لكل توكن ويؤخر الظهور.
+  const display = useMemo(() => convertProseQuestionsToCard(markdown) ?? markdown, [markdown])
   return (
     <Markdown
       className={clsx(
         'ds-assistant-message-main-content',
-        (streaming || catching) && 'ds-streaming'
+        streaming && 'ds-streaming'
       )}
       content={display}
-      loading={streaming || catching}
+      loading={streaming}
       cacheKey={cacheKey}
       disableLink={false}
       sources={sources}

@@ -170,18 +170,31 @@ export const updateSession = (id: string, update: (session: Session) => Session)
     }
   })
 
-export const updateReply = (sessionId: string, reply: AssistantMessage) =>
+/** إيقاع تحديث وقت الجلسة أثناء البث: القائمة الجانبية تبقى حية،
+ *  لكن لا تُعاد ملخصات كل الجلسات وتُفرز≈60 مرة/ثانية لكل توكن. */
+export const LIVE_UPDATED_AT_INTERVAL_MS = 1_000
+const liveUpdatedAtBumps = new Map<string, number>()
+
+export const updateReply = (sessionId: string, reply: AssistantMessage) => {
+  const live = reply.status === 'pending' || reply.status === 'streaming'
+  const now = Date.now()
+  const bump =
+    !live || now - (liveUpdatedAtBumps.get(sessionId) ?? 0) >= LIVE_UPDATED_AT_INTERVAL_MS
+  if (bump) {
+    liveUpdatedAtBumps.set(sessionId, now)
+  }
   updateSession(sessionId, (session) => ({
     ...session,
-    // الجولة 7: كل تحديث رد يرفع updatedAt — القائمة الجانبية تبقى حية أثناء البث
-    // (كانت تتجمد على وقت آخر إرسال ثم تقفز بعد إعادة التحميل — خلل "تحديث الجلسات")
-    updatedAt: Date.now(),
+    // الجولة 7: أول تحديث (ونهاية البث) يرفع updatedAt — والقائمة الجانبية
+    // تبقى حية. أثناء البث نفسه يُقيَّد الرفع بالثانية الواحدة.
+    updatedAt: bump ? now : session.updatedAt,
     messages: session.messages.map((message) =>
       message.id === reply.id
         ? { ...reply, parentId: message.parentId, selectedChildId: message.selectedChildId }
         : message
     ),
   }))
+}
 export const applyCodeBlockEdit = (oldCode: string, newCode: string): boolean => {
   if (!oldCode || oldCode === newCode) {
     return false

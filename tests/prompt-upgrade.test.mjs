@@ -88,81 +88,27 @@ test('برومبت-ترقية: كل وحدة موثّقة بسطر المشكل�
   }
 })
 
-test('جسر-التصحيح: بناء رسائل التصحيح يشمل كل اعلام الرصد والنص الأصلي', () => {
-  const cases = [
-    {
-      reply: 'I have tested the integration and all tests pass.',
-      phrase: 'claims actions were performed',
-    },
-    {
-      reply: 'Here is the file report.docx for your review.',
-      phrase: 'file delivery is claimed',
-    },
-    {
-      reply: 'I have found this source: https://example.com/a',
-      phrase: 'links are presented as live search results',
-    },
-  ]
-  for (const { reply, phrase } of cases) {
-    const flags = responsePolicy.detectFalseClaims(reply, { executedTools: [], deliveredFiles: 0 })
-    assert.ok(flags.length > 0, `expected at least one flag for: ${reply}`)
-    const messages = responsePolicy.buildClaimCorrectionMessages(reply, flags)
-    assert.equal(messages.length, 2)
-    assert.equal(messages[0].role, 'system')
-    assert.equal(messages[1].role, 'user')
-    assert.ok(messages[0].content.includes(phrase), `flag reason missing: ${phrase}`)
-    assert.ok(messages[1].content.includes(reply), 'original reply must be embedded')
-    assert.ok(messages[0].content.includes('Output ONLY the corrected reply'), 'directive must bound output')
-  }
+test('جسر-التصحيح: كود الجسر الميت أُزيل من وحدة السياسة (لا تصديرات يتيمة)', () => {
+  assert.equal(responsePolicy.buildClaimCorrectionMessages, undefined, 'بناء رسائل التصحيح لم يبق له مستدعٍ')
+  assert.equal(responsePolicy.isClaimCorrectionAcceptable, undefined, 'فحص القبول لم يبق له مستدعٍ')
+  assert.equal(typeof responsePolicy.detectFalseClaims, 'function', 'الكشف الحي باقٍ ويُعرض تحذيراً')
 })
 
-test('جسر-التصحيح: فحص القبول يقبل إصلاحًا صادقًا ويرفض النواتج المعيبة', () => {
-  const evidence = { executedTools: [], deliveredFiles: 0 }
-  const original = 'I have tested the integration and all tests pass.\n\nThe module is ready.'
-  const flags = responsePolicy.detectFalseClaims(original, evidence)
-  assert.ok(flags.length > 0)
-
-  // قبول: الادعاء استُبدل بصدقٍ، البقية كما هي
-  const honest = 'I did not run any tests this turn.\n\nThe module is ready.'
-  assert.equal(
-    responsePolicy.isClaimCorrectionAcceptable(original, honest, evidence, flags.length).acceptable,
-    true
-  )
-
-  const reject = (corrected, label) => {
-    const verdict = responsePolicy.isClaimCorrectionAcceptable(original, corrected, evidence, flags.length)
-    assert.equal(verdict.acceptable, false, `must reject: ${label}`)
-  }
-  reject('', 'empty')
-  reject(original, 'unchanged')
-  reject('Sure, here is the corrected reply: all tests pass.', 'meta preamble')
-  reject('ok', 'length gutting')
-  reject('I did not run any tests this turn and the module is ready.'.repeat(40), 'length blow-up')
-  // الادعاء باقٍ في الناتج → لا يقلل الرصد → رفض
-  reject('I have verified everything thoroughly this turn and it all works.', 'still flagged')
-})
-
-test('جسر-التصحيح: لا يُقبل ناتج يُفقد سياق كود مسلّمًا في الأصل', () => {
-  const evidence = { executedTools: [], deliveredFiles: 0 }
-  const original = 'Here is the file:\n```ts index.ts\nexport const x = 1\n```\nI have tested it.'
-  const flags = responsePolicy.detectFalseClaims(original, evidence)
-  assert.ok(flags.length > 0)
-  const lostFence = 'Here is the file (content omitted). I did not run any tests this turn.'
-  const verdict = responsePolicy.isClaimCorrectionAcceptable(original, lostFence, evidence, flags.length)
-  assert.equal(verdict.acceptable, false, 'fences must not vanish in a correction')
-  assert.equal(verdict.reason, 'fences')
-})
-
-test('جسر-التصحيح: إعداد claimCorrection مفعّل افتراضيًا ويقرأ من المخزن', async () => {
+test('جسر-التصحيح: لا جولة نموذج صامتة بعد اكتمال الرد (إعدادات الجسر أُزيلت)', async () => {
   const settings = await loadUnit('src/services/tools/engineSettings')
   const state = settings.getEngineSettings()
-  assert.equal(state.claimCorrection, true, 'claim correction must default on')
-  assert.ok(state.maxAutoFixRounds >= 1, 'auto-fix rounds must allow at least one round')
+  assert.equal(state.claimCorrection, undefined, 'the hidden correction round setting is gone')
+  assert.equal(state.maxAutoFixRounds, undefined, 'the auto-fix round budget is gone')
 })
 
 test('جسر-التصحيح: البث لا يحوي مسميات البوابة المحظورة (عقد الشات فقط)', () => {
   const streamSrc = read('src/services/chat/store/stream/index.ts')
   assert.equal(streamSrc.includes('selfCheck'), false, 'selfCheck must stay gone from the stream')
   assert.equal(streamSrc.includes('qualityGate'), false, 'qualityGate must stay gone from the stream')
-  assert.ok(streamSrc.includes('claimCorrection'), 'the bridge must be gated by claimCorrection')
+  assert.equal(
+    streamSrc.includes('maybeCorrectFalseClaims'),
+    false,
+    'no hidden correction model round may run after the reply completes'
+  )
+  assert.ok(streamSrc.includes('detectFalseClaims'), 'claim flags are still detected and shown')
 })

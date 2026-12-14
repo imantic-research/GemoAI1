@@ -1,6 +1,6 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import type { Source } from '../../services/chat/view.js'
-import { toMdAst } from '../../services/markdown/parse.js'
+import { toMdAstIncremental } from '../../services/markdown/parse.js'
 import { useScrollToBottom } from '../messages/scrollContext.js'
 import { MarkdownAstRenderer } from './MarkdownAstRenderer.js'
 import { usePacedText } from './usePacedText.js'
@@ -31,10 +31,22 @@ export const Markdown = memo(function Markdown({
 }) {
   const scrollToBottom = useScrollToBottom()
   const paced = usePacedText(content, loading)
-  const ast = useMemo(
-    () => (paced.display ? toMdAst(paced.display, { sources, disableLink }) : null),
-    [paced.display, sources, disableLink]
-  )
+  // R3 — تحليل تزايدي: الرأس المستقر يُحلَّل مرة واحدة (أو مرة لكل إعادة
+  // بناء عند تجاوز الذيل)، وكل إطار أثناء البث يحلّل الذيل المتغيّر فقط.
+  // أي شرط أمان لا يتحقق يعود تلقائياً إلى التحليل الكامل داخل الدالة.
+  const parseCache = useRef<Parameters<typeof toMdAstIncremental>[2]>(null)
+  const ast = useMemo(() => {
+    if (!paced.display) {
+      return null
+    }
+    const result = toMdAstIncremental(
+      paced.display,
+      { sources, disableLink },
+      parseCache.current
+    )
+    parseCache.current = result.cache
+    return result.ast
+  }, [paced.display, sources, disableLink])
   return ast ? (
     <MarkdownAstRenderer
       key={cacheKey}

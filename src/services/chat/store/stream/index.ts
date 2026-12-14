@@ -5,7 +5,7 @@ import type { ToolCall } from '../../../api/types.js'
 import { completeText, streamOpenAIMessage } from '../../../api/openai.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
-import { buildClaimCorrectionMessages, detectFalseClaims, isClaimCorrectionAcceptable, type ClaimEvidence, type ClaimFlag } from '../../../policy/responsePolicy.js'
+import { detectFalseClaims } from '../../../policy/responsePolicy.js'
 import { finishLiveProjectBuild } from '../../../preview/webProjectState.js'
 import { buildThreeDPrompt } from '../../threeD.js'
 import { describeUploadError } from '../../../attachments.js'
@@ -19,7 +19,7 @@ import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
 import { markEffortParamSupported, markEffortUnsupported, markEffortValueSupported, markEffortValueUnsupported, isEffortUnsupported, isEffortValueSupported } from '../../../providers/capabilities.js'
 import { buildToolDeclarations } from '../../../tools/core/registry.js'
 import { buildToolUseDirective } from '../../../tools/core/prompt.js'
-import { estimateTextTokens, estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
+import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
 import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
 import { getSkillsPrompt } from '../../../tools/skills.js'
 import { settleToolPhase, setToolPhase } from '../../../tools/toolRuntime.js'
@@ -65,66 +65,10 @@ import {
   settleStage,
   updateStageDetail,
   rememberTraced,
-  type TurnState,
 } from './context.js'
 import { resolveLiveRoundRequest } from './continueRound.js'
 import { runResearchPhase } from './research.js'
 import { runToolBatches } from './tools.js'
-
-// P2 — جسر التصحيح: الكاشف لم يبقَ تحذيرًا بعد الفوات فحسب؛ عند رصد ادعاء
-// غير منفّذ في الرد النهائي، جولة تصحيح صامتة واحدة (بلا أدوات، حرارة 0،
-// مهلة 30 ثانية) تُعيد صياغة الأجزاء المعنية بصدق قبل تسليم الرد النهائي.
-// claimCorrection يبوّب الجسر وmaxAutoFixRounds>0 شرط تشغيله؛ أي فشل أو
-// ناتج لا يجتاز فحص القبول يعيد المسار القديم (تحذير تحت الرد) بلا تغيير النص.
-const CLAIM_CORRECTION_TIMEOUT_MS = 30_000
-
-const maybeCorrectFalseClaims = async (
-  ctx: TurnState,
-  text: string,
-  flags: ClaimFlag[],
-  evidence: ClaimEvidence
-): Promise<string | null> => {
-  if (!ctx.engineSettings.claimCorrection || ctx.engineSettings.maxAutoFixRounds <= 0) {
-    return null
-  }
-  if (ctx.controller.signal.aborted) {
-    return null
-  }
-  // تصحيح موضعي آمن فقط: رد نصي واحد متصل؛ تعدد القطع النصية أو القوالب
-  // يعود للمسار القديم (التحذير) — لا نلمح بنية الرد بجولة إعادة كتابة.
-  const textBlocks = ctx.reply.blocks.filter((block) => block.type === 'text' && !block.isTemplate)
-  if (textBlocks.length !== 1) {
-    return null
-  }
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), CLAIM_CORRECTION_TIMEOUT_MS)
-  const onAbort = () => controller.abort()
-  ctx.controller.signal.addEventListener('abort', onAbort, { once: true })
-  try {
-    const raw = await completeText(
-      ctx.providerContext,
-      {
-        model: ctx.attemptedModel ?? ctx.requestModel,
-        messages: buildClaimCorrectionMessages(text, flags),
-        temperature: 0,
-        // حد أدنى 2048: نماذج الاستدلال تحرق توكنات تفكير قبل المحتوى —
-        // سقف أقل يعيد نصًا فارغًا فيُلغى الجسر بصمت رغم وجوده.
-        max_tokens: Math.min(8192, Math.max(2048, estimateTextTokens(text) * 2)),
-      },
-      controller.signal
-    )
-    if (!raw || !raw.trim()) {
-      return null
-    }
-    const verdict = isClaimCorrectionAcceptable(text, raw, evidence, flags.length)
-    return verdict.acceptable ? raw.trim() : null
-  } catch {
-    return null
-  } finally {
-    clearTimeout(timer)
-    ctx.controller.signal.removeEventListener('abort', onAbort)
-  }
-}
 
 export const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const ctx = await createTurnContext(sessionId, initial, request)
@@ -1303,25 +1247,16 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       .join('\n\n')
       .trim()
     if (text) {
-      // P2 — كاشف الادعاءات الكاذبة ثم جسر التصحيح: الفحص مقابل الأدوات
-      // التي اشتغلت فعلاً هذه الجولة؛ عند الرصد، جولة تصحيح صامتة تُعيد
-      // صياغة الجزء المعني قبل الوصول للمستخدم، وعند فشلها يبقى التحذير
-      // تحت الرد كما كان.
+      // P2 — كاشف الادعاءات: تحذير تحت الرد فقط، بلا أي طلب نموذج بعد
+      // اكتمال الرد. جولة التصحيح الصامتة القديمة كانت تُطيل إنهاء الرسالة
+      // (طلب كامل إضافي) وتُعيد كتابة نص ظهر للمستخدم — أُزيلت من الجذر.
       try {
-        const evidence = { executedTools: ctx.executedTools, deliveredFiles: 0 }
-        const claimFlags = detectFalseClaims(text, evidence)
+        const claimFlags = detectFalseClaims(text, {
+          executedTools: ctx.executedTools,
+          deliveredFiles: ctx.deliveredFileBlocks.length,
+        })
         if (claimFlags.length > 0) {
-          const corrected = await maybeCorrectFalseClaims(ctx, text, claimFlags, evidence)
-          if (corrected && !ctx.controller.signal.aborted) {
-            ctx.reply = {
-              ...ctx.reply,
-              blocks: ctx.reply.blocks.map((block) =>
-                block.type === 'text' && !block.isTemplate ? { ...block, text: corrected } : block
-              ),
-            }
-          } else {
-            ctx.reply = { ...ctx.reply, claimFlags }
-          }
+          ctx.reply = { ...ctx.reply, claimFlags }
           updateReply(ctx.sessionId, ctx.reply)
         }
       } catch {

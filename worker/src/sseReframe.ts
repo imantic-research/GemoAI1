@@ -31,6 +31,31 @@
 export const SSE_CARRY_LIMIT_CHARS = 8 * 1024 * 1024
 
 /**
+ * v2.9.1 (perf pass) — ترجمة اسم النموذج في إطار SSE واحد (دالة صرفة، بلا I/O).
+ *
+ * الجذر (P2 — كلفة لكل إطار): النسخة السابقة كانت تُحلّل كل إطار
+ * JSON.parse ثم تُعيد بناءه JSON.stringify حتى حين لا يحمل الإطار أي
+ * `model` (معظم دلتا المحتوى لا تحمله)، ثم تُعيد المقارنة داخل المُستدعي.
+ * هنا: مسار سريع بلا تحليل حين يغيب المفتاح أو حين يكون الاسم صحيحاً
+ * أصلاً؛ وإعادة البناء تُجرى فقط حين يتغيّر اسم فعلاً.
+ */
+export const translateModelFrame = (data: string, modelId: string): string => {
+  if (!data || data === '[DONE]' || !data.includes('"model"')) {
+    return data
+  }
+  try {
+    const frame = JSON.parse(data) as Record<string, unknown>
+    if (typeof frame.model !== 'string' || frame.model === modelId) {
+      return data
+    }
+    frame.model = modelId
+    return JSON.stringify(frame)
+  } catch {
+    return data
+  }
+}
+
+/**
  * الحالة الحرفية للمعيد: نص ناقص من آخر شنكة (carry) وأسطر data: مجمَّعة
  * لحدث لم يُفصل بعد. الخروج دائماً مصفوفة أحمال data ناضجة — فارغة إن
  * لم ينضج حدث.
