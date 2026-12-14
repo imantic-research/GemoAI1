@@ -107,7 +107,12 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       : state.skills.filter((skill) => skill.enabled)
   )
   const voiceEnabled = isPluginEnabled('plugin-voice-input')
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  /* v2.8 (أمر «رح تصير photo and document and camera») — ثلاثة مداخل
+     إرفاق منفصلة: معرض الصور، المستندات، الكاميرا — كل واحد بمنتقٍ خاص
+     فيفتح ما يريده المستخدم مباشرة، بلا قائمة وسيطة داخل النظام. */
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const docInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
   const plusButtonRef = useRef<HTMLButtonElement>(null)
@@ -766,16 +771,17 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           anchor={plusButtonRef}
           positionAnchor={composerRef}
           closing={plusPhase === 'closing'}
-          onUpload={() => {
-            if (!useChatStore.getState().importingHistory && ensureApiKey()) {
-              fileInputRef.current?.click()
+          onPick={(kind) => {
+            if (useChatStore.getState().importingHistory || !ensureApiKey()) {
+              return
             }
-          }}
-          onSelectTool={(tool) => {
-            setDraftTool(sessionId, tool.id)
-            requestAnimationFrame(() => {
-              textareaRef.current?.focus({ preventScroll: true })
-            })
+            if (kind === 'photo') {
+              photoInputRef.current?.click()
+            } else if (kind === 'document') {
+              docInputRef.current?.click()
+            } else {
+              cameraInputRef.current?.click()
+            }
           }}
           onClose={() => setPlusOpen(false)}
         />
@@ -813,12 +819,39 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               فوق الصندوق (R11: مرساة الغلاف — نفس القاعدة، لا تداخل).
               يظهر فقط لنموذج يعلن دعم مستويات الجهد **والتفكير مفعّل**. */}
           <EffortControl positionAnchor={composerRef} />
+          {/* v2.8 — ثلاثة مداخل إرفاق: الصور (معرض الجهاز أولاً — accept=image/*
+              بلا capture يفتح منتقي الصور بسرعة)، المستندات (كل الأنواع
+              المدعومة + zip — سلوك الرفع القديم كاملاً)، والكاميرا
+              (capture=environment يفتح العدسة مباشرة، صورة واحدة تُرفق).
+              مسار القبول/الرفع واحد (acceptFiles) فلا تكرار منطقي. */}
           <input
-            ref={fileInputRef}
+            ref={photoInputRef}
+            type="file"
+            multiple
+            hidden
+            accept="image/*"
+            onChange={(event) => {
+              acceptFiles(Array.from(event.target.files ?? []))
+              event.target.value = ''
+            }}
+          />
+          <input
+            ref={docInputRef}
             type="file"
             multiple
             hidden
             accept={`${ACCEPT},.zip`}
+            onChange={(event) => {
+              acceptFiles(Array.from(event.target.files ?? []))
+              event.target.value = ''
+            }}
+          />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            hidden
+            accept="image/*"
+            capture="environment"
             onChange={(event) => {
               acceptFiles(Array.from(event.target.files ?? []))
               event.target.value = ''

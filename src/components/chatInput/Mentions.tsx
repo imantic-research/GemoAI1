@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { ImagePlus, Telescope, Upload, type LucideIcon } from '../base/lucideMood.js'
+import { Camera, FileText, ImagePlus, Telescope, type LucideIcon } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { anchoredFloatingStyle, useAnchoredPosition, useDismiss } from '../base/anchored.js'
 import type { ComposerToolId } from '../../services/chat/mentionTypes.js'
@@ -53,14 +53,30 @@ export const ToolGlyph = ({ id, size = 20 }: { id: ComposerToolId; size?: number
   return <Icon size={size} strokeWidth={1.6} aria-hidden />
 }
 
-const UPLOAD_ICON = Upload
+/** نوع مرفق قائمة «+» — v2.8 (أمر «رح تصير photo and document and camera»). */
+export type AttachKind = 'photo' | 'document' | 'camera'
 
+/**
+ * v2.8 (أمر المستخدم: «تبع + لما اضغط عليها … رح تصير photo and document and
+ * camera … الصوره تبع جهاز مش يعني يصور … تسهل انه يفتح بي سرعه تبع الصور
+ * في الجهاز وبي دقه تصميم») — قائمة «+» صارت ثلاثة مسارات إرفاق واضحة:
+ *
+ *  - Photos: منتقي صور النظام (accept="image/*" بلا capture) — يفتح معرض
+ *    الجهاز مباشرة، أسرع مسار للصور، ويقبل تحديداً متعدداً.
+ *  - Documents: منتقي المستندات (كل الامتدادات المدعومة + .zip) — نفس
+ *    سلوك الرفع القديم كاملاً.
+ *  - Camera: الكاميرا مباشرة (capture="environment") — صورة واحدة تُرفق
+ *    لحظة تصويرها.
+ *
+ * التصميم: نفس لغة الصفوف المرجعية (أيقونة 17px بلا صندوق + اسم + وصف
+ * رمادي في نفس السطر)، مع لون مميز لكل مسار (برتقالي/بنفسجي/أزرق) —
+ * الطلب «بي دقه تصميم و حسن فيه».
+ */
 export const PlusToolsPopover = ({
   anchor,
   positionAnchor,
   closing = false,
-  onUpload,
-  onSelectTool,
+  onPick,
   onClose,
 }: {
   anchor: React.RefObject<HTMLButtonElement | null>
@@ -68,8 +84,7 @@ export const PlusToolsPopover = ({
    * الصندوق نفسه بلا تغطية حقل الكتابة (أصل شكوى «تداخل تصميم»). */
   positionAnchor?: React.RefObject<HTMLDivElement | null>
   closing?: boolean
-  onUpload: () => void
-  onSelectTool: (tool: ComposerTool) => void
+  onPick: (kind: AttachKind) => void
   onClose: () => void
 }) => {
   const t = useTranslate()
@@ -96,24 +111,35 @@ export const PlusToolsPopover = ({
     focusOnMount.current()
   }, [])
 
-  const rows = useMemo(
+  const rows = useMemo<{
+    id: AttachKind
+    name: string
+    desc: string
+    color: string
+    Icon: LucideIcon
+  }[]>(
     () => [
       {
-        id: 'upload' as const,
-        name: t('uploadFile'),
-        desc: t('plusToolUploadDesc'),
+        id: 'photo',
+        name: t('attachPhoto'),
+        desc: t('attachPhotoDesc'),
         color: '#C2410C',
-        iconBg: '#FFE9DB',
-        Icon: UPLOAD_ICON,
+        Icon: ImagePlus,
       },
-      ...COMPOSER_TOOL_LIST.map((tool) => ({
-        id: tool.id as ComposerToolId | 'upload',
-        name: t(tool.nameKey),
-        desc: t(tool.descKey),
-        color: tool.color,
-        iconBg: tool.iconBg,
-        Icon: tool.Icon,
-      })),
+      {
+        id: 'document',
+        name: t('attachDocument'),
+        desc: t('attachDocumentDesc'),
+        color: '#6558D9',
+        Icon: FileText,
+      },
+      {
+        id: 'camera',
+        name: t('attachCamera'),
+        desc: t('attachCameraDesc'),
+        color: '#2789D5',
+        Icon: Camera,
+      },
     ],
     [t]
   )
@@ -122,11 +148,7 @@ export const PlusToolsPopover = ({
     if (!row) {
       return
     }
-    if (row.id === 'upload') {
-      onUpload()
-    } else {
-      onSelectTool(COMPOSER_TOOLS[row.id as ComposerToolId])
-    }
+    onPick(row.id)
     onClose()
   }
   return createPortal(

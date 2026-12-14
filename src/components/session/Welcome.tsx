@@ -6,7 +6,6 @@ import { setDraftText } from '../../services/chat/drafts.js'
 import { Globe, Presentation, Telescope, Clapperboard, ImagePlus } from '../base/lucideMood.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { DottedBackground } from './DottedBackground.js'
-import { GemoMascot } from './GemoMascot.js'
 import { MobileHeader } from './MobileHeader.js'
 import { useAuth } from '../../services/auth/store.js'
 import { useSettings } from '../../services/settings.js'
@@ -129,12 +128,10 @@ export const Welcome = () => {
       {isMobile ? <MobileHeader /> : null}
       {/* R11 — منتقي النموذج انتقل إلى داخل صندوق الكتابة بجوار زر «+»؛
           موضعه القديم أعلى الترحيب أُزيل (أمر «حطه بي دقه جنب +»). */}
+      {/* v2.8 (أمر «زيلها مانريد صوره في وسط») — تميمة السورا أُزيلت من
+          وسط شاشة الشات كلياً: التحية والقدرات وصندوق الكتابة فقط.
+          الأصول تبقى لشاشة تسجيل الدخول (SignInCard) ولا تُعرض هنا. */}
       <div className={clsx(styles.welcome, 'motion-page')}>
-        {/* v0.8.2 — «خلي هذه فقط»: تميمة واحدة بقبعة الساحر دائماً، بلا
-            نسخة نهار/ليل، وبلا أي تأثير. */}
-        <div className={clsx(styles.mascot, styles.enterMascot)}>
-          <GemoMascot />
-        </div>
         {/* v2.6 — فكرة المرجع الذي أرسله المستخدم (الإطار الأحمر): خط يد مرسوم
             تحت التحية نفسها. هنا يُرسم مرة واحدة مع الدخول، دافئ وخافت، وليس
             زخرفة ثابتة تزاحم النص. */}

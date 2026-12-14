@@ -26,7 +26,10 @@
     }
   ],
   "vars": {
-    "FIREBASE_API_KEY": "REMOVED_LEAKED_SECRET",
+    // v2.8 security fix (GitHub secret-scanning alert): FIREBASE_API_KEY
+    // لم يعد يُكتب في الملف — يُضبط كسر Worker عبر `wrangler secret put
+    // FIREBASE_API_KEY` (الأسرار تعيش في Cloudflare وتحفظ قيمتها عبر كل
+    // نشر). التشغيل المحلي يستخدم .env (راجع .env.example).
     "FIREBASE_PROJECT_ID": "gemo-e647e",
     "MIMO_BASE_URL": "https://token-plan-sgp.xiaomimimo.com/v1",
     "DAILY_TOKEN_LIMIT": "1000000",

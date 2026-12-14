@@ -83,16 +83,18 @@
 .menu {
   position: fixed;
   z-index: 80;
-  width: 328px;
+  /* v2.8 (أمر «المافذه لي تفتح مره مره كبيره صغر فيها و حسن فيها») —
+     284px بدل 328px وصفوف أضيق: قائمة خفيفة فوق الصندوق، لا نافذة. */
+  width: 284px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
-  padding: 7px;
+  padding: 6px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--dsw-alias-bg-elevated, #fff);
   box-shadow:
-    0 2px 8px -2px rgba(20, 24, 34, 0.08),
-    0 14px 36px -10px rgba(20, 24, 34, 0.2);
+    0 1px 5px -1px rgba(20, 24, 34, 0.1),
+    0 10px 28px -8px rgba(20, 24, 34, 0.18);
   animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
   overflow: visible;
 }
@@ -132,9 +134,9 @@
 }
 
 .menuSection {
-  padding: 6px 10px 4px;
+  padding: 4px 9px 3px;
   color: var(--dsw-alias-label-caption);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -150,7 +152,7 @@
 .menuDivider {
   display: block;
   height: 1px;
-  margin: 6px 8px 5px;
+  margin: 4px 7px 4px;
   background: var(--dsw-alias-border-l2);
 }
 
@@ -158,12 +160,12 @@
 .option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   width: 100%;
   box-sizing: border-box;
-  padding: 7px 10px;
+  padding: 5px 8px;
   border: none;
-  border-radius: 10px;
+  border-radius: 9px;
   background: none;
   font: inherit;
   text-align: start;
@@ -203,7 +205,7 @@
 .optionName {
   overflow: hidden;
   color: var(--dsw-alias-label-primary);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -212,21 +214,21 @@
 .optionDesc {
   overflow: hidden;
   color: var(--dsw-alias-label-caption);
-  font-size: 12px;
-  line-height: 15px;
+  font-size: 11.5px;
+  line-height: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .optionTag {
   flex: none;
-  padding: 2px 7px;
+  padding: 1.5px 6px;
   border-radius: 999px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 600;
-  line-height: 12px;
+  line-height: 11px;
   white-space: nowrap;
 }
 
@@ -260,8 +262,8 @@
 .optionCheck {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex: none;
   color: var(--dsw-alias-label-primary);
 }
@@ -271,8 +273,8 @@
 }
 
 .checkDraw {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   stroke-width: 2;
 }
 
@@ -282,16 +284,16 @@
 }
 
 .optionCompact {
-  padding: 7px 10px 7px 8px;
+  padding: 5px 8px 5px 6px;
 }
 
 .optionGlyph {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   flex: none;
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
   transition:
@@ -300,8 +302,8 @@
 }
 
 .optionGlyph svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .optionGlyphOn {
@@ -315,13 +317,13 @@
 
 .optionState {
   flex: none;
-  padding: 3px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
-  line-height: 13px;
+  line-height: 12px;
 }
 
 .optionStateOn {

@@ -147,13 +147,17 @@
   transform: scale(1.08);
 }
 
-/* 参考图为纯图标无底色 —— 保留空类名以避免组件引用落空 */
+/* 参考图为纯图标无底色 —— 保留空类名以避免组件引用落空
+ * v2.8: نفس القاعدة لصفوف قائمة «+» الجديدة (صور/مستند/كاميرا). */
 .ti_image,
 .ti_gif,
 .ti_deepresearch,
 .ti_3d,
 .ti_plugins,
-.ti_upload {
+.ti_upload,
+.ti_photo,
+.ti_document,
+.ti_camera {
   background: none;
 }
 

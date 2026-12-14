@@ -190,12 +190,19 @@ test('v0.7.2: أيقونات Beta mood + مقايس DeepSeek 2026 في الإر�
 
   // 2) R11 (أمر «ايقوناته مش متكامل و صغيره»): زر الإرسال 34px والأيقونة
   //    20px داخله (نفس مقياس سهم/إيقاف/مايك) — عائلة واحدة متكاملة؛ + زر
-  //    28px، زوايا صندوق 16px، ومعالجة Liquid Glass (نمط 21st.dev): حافة
-  //    علوية لامعة + ظل داخلي سفلي + رفع ناعم.
+  //    28px، زوايا صندوق 16px.
+  //    v2.8 (أمر «زيل منها الشادو المحيط بيها خليها نضيفه مع صندوق الإدخال»):
+  //    عائلة Liquid Glass على زر الإرسال أُزيلت من الجذور — لا حافة علوية
+  //    لامعة ولا ظل داخلي سفلي ولا ظل خارجي في أي حالة أو ثيم: دائرة مسطحة
+  //    نظيفة تندمج مع صندوق الإدخال، والرد السليم للضغط يبقى scale(0.96).
   const css = read('src/components/chatInput/ChatInput.module.css')
   assert.ok(css.includes('width: 34px') && css.includes('height: 34px'), '34px unified send/stop/mic slot')
   assert.ok(css.includes('.stopButton svg') && css.includes('width: 20px'), 'stop icon optically matches the send arrow')
-  assert.ok(css.includes('inset 0 1px 0 rgba(255, 255, 255, 0.42)'), 'liquid glass specular rim')
+  assert.ok(!css.includes('inset 0 1px 0 rgba(255, 255, 255, 0.42)'), 'v2.8: liquid glass specular rim removed')
+  assert.ok(!css.includes('inset 0 1px 0'), 'v2.8: no inset rim on the send button in any state')
+  assert.ok(!css.includes('0 2px 8px rgba(20, 24, 34, 0.18)') && !css.includes('0 2px 6px rgba(20, 24, 34, 0.28)'), 'v2.8: no drop shadow around the send button')
+  const sendRule = css.match(/\.sendButton \{[^}]*\}/s)?.[0] ?? ''
+  assert.ok(sendRule.includes('box-shadow: none'), 'v2.8: the send button is flat by contract')
   assert.ok(css.includes('scale(0.96)'), 'physical press feedback')
 
   const voice = read('src/components/chatInput/VoiceButton.module.css')

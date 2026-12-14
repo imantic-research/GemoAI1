@@ -29,13 +29,9 @@
 }
 
 /* ---------- v1.43.0 入场动画（用户命令 «حسن انميشين عن دخول كا انميشين event»） ----------
- * 三段错峰：吉祥物 → 标题 → 卡片 → 发送框，各段 fade + rise 16px，
- * 弹性收尾曲线（cubic-bezier(0.22, 1, 0.36, 1)），stagger 70ms；
- * المفتاح الوحيد body.motion-off يوقف كل الحركات (v0.7.8). */
-.enterMascot {
-  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
+ * v2.8: مرحلة التميمة حُذفت مع التميمة — التحية → البطاقات → صندوق
+ * الكتابة، fade + rise 16px، منحنى مرن (cubic-bezier(0.22, 1, 0.36, 1))،
+ * stagger 70ms؛ المفتاح الوحيد body.motion-off يوقف كل الحركات (v0.7.8). */
 .enterTitle {
   animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
 }
@@ -60,14 +56,8 @@
   }
 }
 
-/* ---------- تميمة Gemo (v0.8.2) ----------
- * صورة واحدة داخل لوحة الثيم (GemoMascot.module.css). هنا المسافة فقط —
- * لا ظل، لا توهج، لا فلتر، ولا حركة على التميمة نفسها. */
-.mascot {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 18px;
-}
+/* v2.8 (أمر «زيلها مانريد صوره في وسط») — تميمة وسط الشات أُزيلت من
+ * الجذور: لا صورة فوق التحية في الشاشة الرئيسية ولا على الجوال. */
 
 /* ---------- كتلة التحية (v0.8.1): الاسم وحده — العلامة الصغيرة تحته أُزيلت ---------- */
 .titleBlock {
@@ -234,7 +224,6 @@
 }
 
 /* ---------- Motion Studio 关闭 / 减弱动效：全部停帧 ---------- */
-:global(body.motion-off) .enterMascot,
 :global(body.motion-off) .enterTitle,
 :global(body.motion-off) .enterCards,
 :global(body.motion-off) .enterComposer {
@@ -276,12 +265,7 @@
     padding: 0 16px;
   }
 
-  /* P1.12 — «أظهر الماسكوت»: بدل الإخفاء نهائياً، يظهر بحجم مضغوط
-     حتى لا يأكل مساحة الشاشة الصغيرة */
-  .mascot {
-    display: flex;
-    margin-bottom: 8px;
-  }
+  /* P1.12 — أُلغي مع التميمة (v2.8): لا صورة في وسط الشات على الجوال */
 
   .titleBlock {
     flex-shrink: 0;

@@ -1,5 +1,76 @@
 # Changelog
 
+## 2.8.0 — v2.8 — welcome de-clutter, compact model menu, flat send button, photo/document/camera attach menu, CI trigger + Firebase key secret migration
+
+_2026-12-14 (بطلب المستخدم: «زيلها مانريد صوره في وسط … المافذه لي تفتح مره مره كبيره صغر فيها و حسن فيها … كلمه high مقطوعه او مدري … زيل منها الشادو المحيط بيها خليها نضيفه مع صندوق الإدخال … رح تصير photo and document and camera … الصوره تبع جهاز مش يعني يصور … بي دقه تصميم اعمله ووحسن فيه و صلح … تدقيق و إصلاح اي عطب قديم»)_
+
+1. **No image in the middle of the chat (order «زيلها مانريد صوره في وسط»).**
+   The sora mascot was removed from the welcome screen from the roots —
+   desktop and mobile: the chat center is now greeting → capability pills →
+   composer, nothing else. The mascot component and the sora art stay on
+   disk for the sign-in hero (SignInCard) which the order does not cover;
+   the Welcome entrance stagger lost its mascot phase (title → cards →
+   composer) and the dead `.mascot` / `enterMascot` rules were deleted.
+   Round-13's mascot contract tests still pass — they pin the component,
+   not its presence on the chat screen.
+2. **The model menu is smaller and sharper (order «المافذه لي تفتح مره مره
+   كبيره صغر فيها و حسن فيها»).** Width 328px → **284px**, corner 16px →
+   14px, single soft shadow, row padding 7px → 5px, name 13.5px → 13px,
+   desc 12px → 11.5px, tags/checkmark/glyph boxes all tightened, and the
+   floating panel height cap 460px → **380px** with internal scrolling for
+   long lists. Same structure, same anchoring rules (never covers the text
+   field) — just lighter and precise.
+3. **"High" no longer looks cut off (order «كلمه high مقطوعه او مدري»).**
+   VLM review of the user's screenshot confirmed the effort chip was
+   horizontally starved: the 64px hard clip on the label, a 5px icon gap
+   and a 6px gap to the send button made the word feel amputated at larger
+   system font scales. Fixed at the roots: the label is `flex: none` with a
+   generous bounded width (96px desktop / 38vw mobile, still ellipsized as
+   a last resort for absurd scales), the icon gap is 7px, the right padding
+   is 12px on mobile, the chip is `white-space: nowrap` end-to-end, and the
+   right cluster gap is 8px so the chip breathes away from the send button.
+4. **The send button is a clean flat circle (order «زيل منها الشادو المحيط
+   بيها خليها نضيفه مع صندوق الإدخال»).** The whole liquid-glass family —
+   specular rim, inner bottom shadow and the external drop shadow in every
+   state and both themes — was removed from the roots on the send button
+   **and** the stop button that swaps into the same 34px slot. What remains
+   is a solid flat circle that blends with the input box: hover = color
+   change + 1px lift, press = 0.96 scale. The old round-10 test that pinned
+   the glass rim was rewritten to pin the new flat contract instead.
+5. **The + menu became Photo / Document / Camera (order «رح تصير photo and
+   document and camera … الصوره تبع جهاز مش يعني يصور … تسهل انه يفتح بي
+   سرعه تبع الصور في الجاهز وبي دقه تصميم»).** Three explicit attach
+   paths, each opening the exact system picker the user meant:
+   - **Photos** — `accept="image/*"` without `capture`, multiple: opens the
+     device gallery/photo picker directly (the fastest path), no camera
+     detour.
+   - **Documents** — the full accepted extension set + `.zip`, multiple:
+     byte-identical behavior with the old upload row.
+   - **Camera** — `accept="image/*" capture="environment"`: opens the rear
+     lens immediately, one shot attached as soon as it is taken.
+   All three flow through the same `acceptFiles` pipeline (size/count
+   guards, draft chips, error toasts). The rows keep the reference pill
+   design (17px icon, no box, name + grey description on one line) with one
+   accent color per path (orange/violet/blue), a new official Heroicons
+   `Camera` export was added, and `@image` / `@deepresearch` remain
+   reachable through the @ palette exactly as before.
+6. **Security: the Firebase API key left `wrangler.jsonc` (GitHub secret
+   alert, «صلح مشكله بي دقه»).** The key that GitHub's secret scanning
+   flagged now lives as a Worker secret on Cloudflare (`wrangler secret put
+   FIREBASE_API_KEY`), set on both `gemo-chat` and `gemo-ai` before this
+   deploy — runtime behavior is unchanged, and the same migration was
+   pushed to the `GemoAi` and `Gemo-Chat` repos. Note: the key is also
+   hardcoded in `src/services/auth/firebase.ts`, where Firebase requires it
+   at bootstrap (a Firebase Web API key is public by design and ships in
+   every client bundle) — the durable fix is rotating + HTTP-referrer/API
+   restrictions in Google Cloud Console, then closing the alerts as
+   revoked/false-positive.
+7. **CI trigger repaired in the sibling repos.** `GemoAi` and `Gemo-Chat`
+   carried a corrupted trigger (`branches: ain]` — valid YAML matching a
+   literal branch named `ain]`), so CI silently never ran on pushes to
+   `main` there; `GemoAI1` was already correct. Both repos were fixed via
+   the API in the same security commit.
+
 ## v2.7 — sora brand system from the user's files, PWA offline shell, red error cards, composer breathing room, flourish under the name, search cache
 
 _2026-12-14 (بطلب المستخدم: «رح نحدث تبع الصوره او ايقونه لي تضهر في شات … صوره جديد و نزيل قديمات كلهم … تحديث PWA بي اعلي جوده … الخط الاحترافي بي دقه تحت الاسم مش متوسط … تحسه من اسفل تكسر … يظهر بي احمر بي دقه و بدمج مع الشات … تبع effort بي دقه … بي اعلي جوده و احدث معماريات»)_

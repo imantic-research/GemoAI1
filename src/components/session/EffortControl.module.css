@@ -9,10 +9,12 @@
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  /* v2.8 (أمر «كلمه high مقطوعه») — تنفّس أفقي: فجوة أوسع بين الأيقونة
+     والكلمة، وبريمين أوسع، فلا تلتصق الكلمة بزر الإرسال ولا تنقصعر. */
+  gap: 7px;
   flex: none;
   height: 28px;
-  padding: 0 9px 0 8px;
+  padding: 0 10px 0 8px;
   border: none;
   border-radius: 999px;
   background: none;
@@ -21,6 +23,7 @@
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   outline: none;
   transition:
@@ -51,7 +54,11 @@
 }
 
 .triggerLabel {
-  max-width: 64px;
+  /* v2.8 — القص 64px كان يخنق الكلمة («High» تبدو مقطوعة): بلا قص صارم
+     عند المقاس العادي، مع سقف مرن يتسع حتى لأطول تسمية («Minimal») تحت
+     تكبير خط النظام، والرقاقة نفسها flex: none فلا تنضغط من الخارج. */
+  flex: none;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -60,12 +67,14 @@
 @media not all and (min-width: 768px) {
   .trigger {
     height: 36px;
-    padding: 0 11px 0 10px;
+    padding: 0 12px 0 10px;
     font-size: 13px;
   }
 
   .triggerLabel {
-    max-width: 84px;
+    /* الجوال: سقف مرن بنسبة الشاشة بدل 84px الثابت — لا انقطاع حتى مع
+       تكبير الخط 150%+ على شاشة صغيرة. */
+    max-width: 38vw;
   }
 }
 

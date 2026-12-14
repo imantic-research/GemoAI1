@@ -417,12 +417,13 @@
 }
 
 /* عنقود يمين: يلتصق بالنهاية بمسافة مرنة، لا هامش سالب يتقاطع مع
-   ما حوله (أصل أحد أخطاء التداخل القديمة). */
+   ما حوله (أصل أحد أخطاء التداخل القديمة). v2.8 — الفجوة 8px بدل 6px:
+   رقاقة الجهد لا تلتصق بزر الإرسال (أمر «كلمه high مقطوعه»). */
 .right {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -488,7 +489,10 @@
   transition: transform 0.16s var(--ds-ease-out, ease-out);
 }
 
-/* ---------- زر الإرسال: 34px، اللغة الزجاجية نفسها بقياس أدق ---------- */
+/* ---------- زر الإرسال: 34px، دائرة نظيفة مسطحة ----------
+ * v2.8 (أمر «زيل منها الشادو المحيط بيها خليها نضيفه مع صندوق الإدخال") —
+ * كل الظلال المحيطة والإبرازات الداخلية أُزيلت من الجذور في الثيمين: دائرة
+ * صلبة نظيفة تندمج مع صندوق الإدخال، بلا أي glow أو ظل خارجي في أي حالة. */
 .sendButton {
   display: flex;
   align-items: center;
@@ -504,64 +508,43 @@
   background: #f0eee6;
   color: #1f1e1d;
   cursor: pointer;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.14),
-    0 2px 8px rgba(20, 24, 34, 0.18);
+  box-shadow: none;
   transition:
     background-color 0.16s var(--ds-ease-out, ease-out),
     color 0.16s var(--ds-ease-out, ease-out),
-    transform 0.15s var(--ds-ease-out, ease-out),
-    box-shadow 0.16s var(--ds-ease-out, ease-out);
+    transform 0.15s var(--ds-ease-out, ease-out);
 
   &:not(.disabled):hover {
     background: #faf9f5;
     transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.5),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.14),
-      0 3px 10px rgba(20, 24, 34, 0.22);
   }
 
   &:not(.disabled):active {
     transform: scale(0.96);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.32),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.1),
-      0 1px 4px rgba(20, 24, 34, 0.16);
   }
 
   &.disabled {
     color: var(--dsw-alias-label-caption);
     background: var(--dsw-alias-bg-skeleton);
     cursor: not-allowed;
-    box-shadow: none;
   }
 }
 
-/* الفاتح: دائرة قرب سوداء + سهم أبيض */
+/* الفاتح: دائرة قرب سوداء + سهم أبيض — نفس النظافة المسطحة */
 :global(body:not([data-ds-dark-theme])) .sendButton {
   background: #1a1915;
   color: #faf9f5;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
-    0 2px 6px rgba(20, 24, 34, 0.28);
+  box-shadow: none;
 }
 
 :global(body:not([data-ds-dark-theme])) .sendButton:not(.disabled):hover {
   background: #2e2c26;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
-    0 3px 8px rgba(20, 24, 34, 0.32);
+  box-shadow: none;
 }
 
 :global(body:not([data-ds-dark-theme])) .sendButton:not(.disabled):active {
   transform: scale(0.96);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 1px 3px rgba(20, 24, 34, 0.24);
+  box-shadow: none;
 }
 
 .sendIcon {
@@ -592,19 +575,15 @@
   }
 }
 
+/* v2.8 — زر الإيقاف يشغل نفس فتحة زر الإرسال (34px) فيستحق نفس
+   النظافة المسطحة: بلا حافة زجاجية ولا ظل خارجي، مثل السهم تماماً. */
 .stopButton {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
-    0 1px 5px rgba(20, 24, 34, 0.2);
+  box-shadow: none;
 
   &:not(.disabled):hover {
     background: var(--dsw-alias-button-primary-hover);
     transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.44),
-      inset 0 -1px 0 rgba(0, 0, 0, 0.12),
-      0 3px 8px rgba(20, 24, 34, 0.24);
+    box-shadow: none;
   }
 
   &:not(.disabled):active {

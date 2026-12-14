@@ -1176,8 +1176,15 @@ export const en = {
   accountImageUsageNote: 'Daily image quota · resets at midnight',
   memoryTitle: 'Memory',
 
-  plusToolsLabel: 'Tools & upload',
-  plusToolUploadDesc: 'Attach files, ZIPs, or images to this message',
+  /* v2.8 (أمر «+ لما اضغط عليها … رح تصير photo and document and camera») —
+     قائمة «+» صارت مسارات إرفاق: صور الجهاز، مستند، كاميرا. */
+  plusToolsLabel: 'Attach',
+  attachPhoto: 'Photos',
+  attachPhotoDesc: 'Pick images from your device',
+  attachDocument: 'Documents',
+  attachDocumentDesc: 'Attach files, ZIPs, and more',
+  attachCamera: 'Camera',
+  attachCameraDesc: 'Take a photo and attach it',
   followUpsLabel: 'Suggested follow-up questions',
   chatInputPlaceholderUnified: 'Ask anything',
 
