@@ -59,8 +59,6 @@ type Settings = {
   fontSize: number
   lineHeight: number
   notifyTaskCompletion: boolean
-  imageProviderId: string | null
-  imageModelId: string | null
   avatar: string | null
   displayName: string | null
   autoSave: boolean
@@ -93,8 +91,6 @@ const KEYS = {
   fontSize: 'chat-demo:font-size',
   lineHeight: 'chat-demo:line-height',
   notifyTaskCompletion: 'chat-demo:notify-task-completion',
-  imageProviderId: 'chat-demo:image-provider',
-  imageModelId: 'chat-demo:image-model',
   avatar: 'chat-demo:avatar',
   displayName: 'chat-demo:display-name',
   autoSave: 'chat-demo:auto-save',
@@ -237,8 +233,6 @@ export const useSettings = create<Settings>(() => ({
   fontSize: initialFontSize(),
   lineHeight: initialLineHeight(),
   notifyTaskCompletion: read(KEYS.notifyTaskCompletion) !== 'false',
-  imageProviderId: read(KEYS.imageProviderId),
-  imageModelId: read(KEYS.imageModelId),
   avatar: read(KEYS.avatar),
   displayName: read(KEYS.displayName),
   autoSave: read(KEYS.autoSave) !== 'false',
@@ -345,12 +339,6 @@ export const setLineHeight = (lineHeight: number) => {
 export const setNotifyTaskCompletion = (enabled: boolean) => {
   write(KEYS.notifyTaskCompletion, String(enabled))
   useSettings.setState({ notifyTaskCompletion: enabled })
-}
-
-export const setImageGenTarget = (imageProviderId: string | null, imageModelId: string | null) => {
-  write(KEYS.imageProviderId, imageProviderId)
-  write(KEYS.imageModelId, imageModelId)
-  useSettings.setState({ imageProviderId, imageModelId })
 }
 
 export const setAvatar = (avatar: string | null) => {

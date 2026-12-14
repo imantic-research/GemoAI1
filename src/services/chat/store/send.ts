@@ -237,24 +237,17 @@ export const sendMessage = (
   }
   const { text, files } = prepared
   const draftState = getDraft(targetSessionId)
-  const toolToken =
-    draftState.tool === 'image'
-      ? '@image '
-      : draftState.tool === 'deepresearch'
-        ? '@deepresearch '
-        : ''
+  const toolToken = draftState.tool === 'deepresearch' ? '@deepresearch ' : ''
   const activeText = `${toolToken}${text}`
   const searchRequested = /@(?:deepresearch|research|web)\b/i.test(activeText)
   const toolsRequested = /@tools?\b/i.test(activeText)
-  const imageRequested = /@(?:image|img)\b/i.test(activeText)
   const messageText = activeText
-    .replace(/@(?:deepresearch|research|web|tools?|image|img|3d|plugin)\b\s*/gi, ' ')
+    .replace(/@(?:deepresearch|research|web|tools?|3d|plugin)\b\s*/gi, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim() || text
-  const sentTools: import('../mentionTypes.js').ComposerToolId[] = [
-    ...(imageRequested ? (['image'] as const) : []),
-    ...(searchRequested ? (['deepresearch'] as const) : []),
-  ]
+  const sentTools: import('../mentionTypes.js').ComposerToolId[] = searchRequested
+    ? ['deepresearch']
+    : []
   const now = Date.now()
   let sessionId = targetSessionId
   if (
@@ -318,13 +311,7 @@ export const sendMessage = (
     /* v0.7.4 — المهارة المثبّتة تُرسل مع الرسالة: شريحة في المحادثة + توجيه أولوية للنموذج */
     ...(draftState.skill ? { skill: draftState.skill } : {}),
   }
-  const intent: AssistantMessage['intent'] =
-    toolsRequested || imageRequested
-      ? {
-          tools: toolsRequested,
-          image: imageRequested,
-        }
-      : undefined
+  const intent: AssistantMessage['intent'] = toolsRequested ? { tools: true } : undefined
   const reply: AssistantMessage = {
     ...(searchRequested ? { ...createReply(), search: true } : createReply()),
     ...(intent ? { intent } : {}),
@@ -350,7 +337,6 @@ export const sendMessage = (
     history,
     question,
     tools: toolsRequested,
-    image: imageRequested,
     ...(draftState.skill ? { skill: draftState.skill } : {}),
   }).catch(() => {
     // R8 — بدء البث فشل: الحجز يُحرر حتى لا يبقى الطلب معلقاً في السجل.
@@ -405,7 +391,6 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     history,
     question,
     tools: intent?.tools === true,
-    image: intent?.image === true,
     threeD: intent?.threeD === true,
   })
 }
@@ -511,7 +496,6 @@ export const retryUpload = (sessionId: string, messageId: string) => {
     history: path.slice(0, index - 1),
     question,
     tools: previous.intent?.tools === true,
-    image: previous.intent?.image === true,
     threeD: previous.intent?.threeD === true,
   })
 }

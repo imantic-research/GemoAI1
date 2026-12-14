@@ -5,9 +5,6 @@ import type { AgentToolCall } from '../../../api/types.js'
 import { completeText, streamOpenAIMessage } from '../../../api/openai.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
-import { hasImageIntent } from '../../../search/webSearch.js'
-import { prepareImagePrompt } from '../../imagePromptClean.js'
-import { canGenerateImage, refreshImageQuota } from '../../imageQuota.js'
 import { buildClaimCorrectionMessages, detectFalseClaims, isClaimCorrectionAcceptable, type ClaimEvidence, type ClaimFlag } from '../../../policy/responsePolicy.js'
 import { finishLiveProjectBuild } from '../../../preview/webProjectState.js'
 import { buildThreeDPrompt } from '../../threeD.js'
@@ -15,14 +12,13 @@ import { describeUploadError } from '../../../attachments.js'
 import { showToast } from '../../../../components/base/toastState.js'
 import { useSettings } from '../../../settings.js'
 import { playSound } from '../../../sounds.js'
-import { getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, resolveImageGen, useProviders, type ImageGenTarget } from '../../../providers/store.js'
+import { getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, useProviders } from '../../../providers/store.js'
 import { refreshToken } from '../../../auth/store.js'
-import { isChatCapableModel, validateOperation } from '../../../providers/modelModality.js'
+import { isChatCapableModel } from '../../../providers/modelModality.js'
 import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
 import { markEffortParamSupported, markEffortUnsupported, markEffortValueSupported, markEffortValueUnsupported, isEffortUnsupported, isEffortValueSupported } from '../../../providers/capabilities.js'
 import { buildToolDeclarations } from '../../../tools/core/registry.js'
 import { buildToolUseDirective } from '../../../tools/core/prompt.js'
-import { generateChatImage } from '../../../tools/core/imagePipeline.js'
 import { estimateTextTokens, estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
 import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
 import { getSkillsPrompt } from '../../../tools/skills.js'
@@ -70,7 +66,6 @@ import {
   saveLoopCheckpoint,
   settleStage,
   updateStageDetail,
-  IMAGE_KEYWORD_FALLBACK_RE,
   rememberTraced,
   type TurnState,
 } from './context.js'
@@ -194,144 +189,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         updateReply(ctx.sessionId, ctx.reply)
         persist(ctx.sessionId)
         ctx.model = ctx.requestModel
-        const activeModelInfo = getModelInfoIn(ctx.snapshotProviderRecord, ctx.model)
-        const imageIntentRequested =
-          ctx.request.image === true || hasImageIntent(prepared.question.content)
-        const imageIntentRoutable =
-          !prepared.prefix && ctx.request.threeD !== true && imageIntentRequested
-        let imageRoutable = imageIntentRoutable && canGenerateImage()
-        if (imageIntentRoutable && !canGenerateImage()) {
-          ctx.imageHonestyNotice = [
-            'SYSTEM NOTICE (image quota): the user has reached the daily image generation limit (5 images per day for this account).',
-            'In your reply: tell the user (in their language) in one short, friendly line that the daily limit of 5 images is used up today and resets tomorrow. Do NOT generate an SVG, canvas or CSS drawing as a substitute, and never claim an image was generated.',
-          ].join('\n')
-        }
-        const imageResolution = imageRoutable
-          ? resolveImageGen({ chatModelId: ctx.model, chatModelOutputModalities: activeModelInfo?.outputModalities })
-          : null
-        const imageConfigReady =
-          (imageRoutable
-            ? imageResolution
-            : resolveImageGen({ chatModelId: ctx.model, chatModelOutputModalities: activeModelInfo?.outputModalities })
-          )?.target != null
-        ctx.toolAvailability = {
-            imageReady: imageConfigReady,
-          }
-        let imageTarget: ImageGenTarget | null = imageResolution?.target ?? null
-        let imageIntentDetected = imageRoutable && !imageTarget
-        if (imageIntentDetected && imageResolution?.reason === 'model-modality-incompatible') {
-          ctx.imageHonestyNotice = [
-            'SYSTEM NOTICE (image generation): the request was blocked locally before any network call - the explicitly selected image model is structurally incompatible with image generation.',
-            `Preflight diagnosis: ${imageResolution.incompatibility?.explanation ?? 'model modality conflict'}.`,
-            `What to do instead: ${imageResolution.incompatibility?.recommendation ?? 'select an image-output model in Settings > Providers > Image Model'}.`,
-            'In your reply: tell the user (in their language) that the selected image model is not an image model, that nothing was sent to the provider, and point them to the Image Model setting with the Test button.',
-          ].join('\n')
-        } else if (imageIntentDetected) {
-          ctx.imageHonestyNotice = [
-            'SYSTEM NOTICE (image generation): the user is asking for a real image, but no image generation model is currently configured for this workspace.',
-            'In your reply: (1) say clearly and briefly (in the user\'s language) that real image generation needs an image model which is not configured yet; (2) point them to Settings > Providers > Image Model, where they can pick any configured provider and model for image generation independently of the chat provider, with a Test button to verify it actually works; (3) do NOT generate an SVG, canvas or CSS drawing as a substitute for the requested photo/artwork unless the user explicitly asks for code-drawn graphics; (4) never claim an image was generated.',
-          ].join('\n')
-        } else if (imageConfigReady && !imageRoutable && IMAGE_KEYWORD_FALLBACK_RE.test(prepared.question.content)) {
-          ctx.imageCapabilityNotice = [
-            'SYSTEM NOTICE (image capability): this workspace HAS a working image generation model. Gemo routes image requests to it automatically.',
-            'If the user asks to create, draw, or make an image/photo/picture/logo/artwork and no image card appeared for this turn, never claim you cannot create images and never fake it with SVG, canvas or CSS: briefly ask the user (in their language) to tap + then Image in the composer, or to start their message with "make an image of ...", so the request goes through the image pipeline.',
-            'For web/UI/code deliverables keep building the requested artifact.',
-          ].join('\n')
-        }
-        if (imageTarget) {
-          const imagePrepared = await prepareImagePrompt(
-            prepared.question.content,
-            ctx.providerContext,
-            ctx.model,
-            {
-              referenceImages: prepared.question.files.filter((file) => file.isImage).length,
-              signal: ctx.controller.signal,
-            }
-          )
-          const prompt = imagePrepared.prompt
-          const modalityInfo = imageTarget.provider.models.find((candidate) => candidate.id === imageTarget.modelId)
-          const imagePreflight = validateOperation({
-            operation: 'image.generation',
-            protocol: imageTarget.context.kind,
-            baseUrl: imageTarget.context.baseUrl,
-            modelId: imageTarget.modelId,
-            modelModalities: modalityInfo
-              ? { inputModalities: modalityInfo.inputModalities, outputModalities: modalityInfo.outputModalities }
-              : undefined,
-          })
-          if (!imagePreflight.compatible) {
-            ctx.reply = { ...ctx.reply, model: imageTarget.modelId, status: 'streaming' }
-            ctx.reply = {
-              ...ctx.reply,
-              blocks: [{ type: 'image', image: { url: '', prompt }, startedAt: Date.now() }],
-            }
-            ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
-              kind: 'http',
-              status: 400,
-              message: imagePreflight.explanation,
-            })
-            break
-          }
-          ctx.reply = { ...ctx.reply, model: imageTarget.modelId, status: 'streaming' }
-          ctx.reply = {
-            ...ctx.reply,
-            blocks: [{ type: 'image', image: { url: '', prompt } }],
-          }
-          flush(ctx)
-          const startedAt = Date.now()
-          ctx.reply = {
-            ...ctx.reply,
-            blocks: [{ type: 'image', image: { url: '', prompt }, startedAt }],
-          }
-          flush(ctx)
-          // المسار الموحّد لتوليد الصور (core/imagePipeline) — مسار واحد لكل التطبيق
-          const pipelineOutcome = await generateChatImage(
-            { context: imageTarget.context, modelId: imageTarget.modelId },
-            { prompt, signal: ctx.controller.signal },
-            {
-              enhance: true,
-              enhanceContext: { provider: ctx.requestContext, model: ctx.requestModel },
-            }
-          )
-          if (pipelineOutcome.ok) {
-            ctx.imagesGenerated += 1
-            ctx.reply = {
-              ...ctx.reply,
-              blocks: [
-                {
-                  type: 'image',
-                  image: { url: pipelineOutcome.src, prompt },
-                  startedAt,
-                  endedAt: Date.now(),
-                },
-              ],
-            }
-            ctx.reply = settleReply(ctx.reply, 'done', Date.now())
-          } else {
-            if (ctx.controller.signal.aborted) {
-              ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
-              break
-            }
-            // حصة السيرفر هي الحكم: عند رفض حصة الصور نُحدّث العرض من السيرفر
-            if (/image[_ ]?quota/i.test(pipelineOutcome.error.message ?? '')) {
-              void refreshImageQuota()
-            }
-            ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
-              kind: pipelineOutcome.error.kind,
-              message: pipelineOutcome.error.message,
-              status: pipelineOutcome.error.status,
-              localMessage: pipelineOutcome.error.localMessage,
-            })
-          }
-          if (!getSession(ctx.sessionId)?.title) {
-            const fallback = prompt.slice(0, 24)
-            if (fallback) {
-              updateSession(ctx.sessionId, (session) => (session.title ? session : { ...session, title: fallback }))
-              persist(ctx.sessionId)
-            }
-          }
-          break
-        }
         const consumeStream = async (
           events: AsyncGenerator<import('../../../api/types.js').MessageStreamEvent>,
           onToolCalls?: (calls: AgentToolCall[]) => void
@@ -471,7 +328,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 'The user explicitly pinned this skill for this message. Follow this skill\'s playbook from the skill registry above with priority, and apply its rules to the whole reply. Do not mention this directive.',
               ].join('\n')
             : undefined,
-          imageNotice: ctx.imageHonestyNotice ?? ctx.imageCapabilityNotice,
           searchNotice: ctx.searchNotice,
           threeDContext: ctx.request.threeD === true ? buildThreeDPrompt() : undefined,
           /* T2-#16 — نمط الرد الشخصي من إعداد واحد موحد */
@@ -817,7 +673,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             prefix: ctx.reply.prefix,
             aborted: false,
             resume: ctx.request.resume !== undefined,
-            image: ctx.request.image === true,
             threeD: ctx.request.threeD === true,
             hasRenderable: hasRenderableContent(ctx.reply),
             depth: ctx.request.autoContinueDepth ?? 0,

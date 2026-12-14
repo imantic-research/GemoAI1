@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setDraftText } from '../../services/chat/drafts.js'
-import { Globe, Presentation, Telescope, Clapperboard, ImagePlus } from '../base/lucideMood.js'
+import { Globe, Presentation, Telescope } from '../base/lucideMood.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { DottedBackground } from './DottedBackground.js'
 import { MobileHeader } from './MobileHeader.js'
@@ -34,20 +34,8 @@ const WELCOME_CARDS = [
     nameKey: 'welcomeCardResearch' as const,
     draft: 'Research this topic deeply and give me a sourced summary: ',
   },
-  {
-    id: 'image',
-    Icon: ImagePlus,
-    tone: '#a855f7',
-    nameKey: 'welcomeCardImage' as const,
-    draft: 'Generate an image of ',
-  },
-  {
-    id: 'video',
-    Icon: Clapperboard,
-    tone: '#f59e0b',
-    nameKey: 'welcomeCardVideo' as const,
-    draft: 'Write a short video script about ',
-  },
+  // v2.9 — بطاقتا «Make an image» و«Make a video» أُزيلتا من الجذور مع ميزة
+  // توليد الصور (لا مزوّد صور بعد الآن) — التركيز على الشات البحثي والبناء.
 ] as const
 
 /** P1.13 — تحية حسب حالة الحساب والوقت: داخل الحساب → «صباح الخير يا فلان»،

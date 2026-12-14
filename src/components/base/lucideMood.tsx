@@ -136,5 +136,7 @@ export const Link2Icon = defineHero('link')
 export const UnlinkIcon = defineHero('link-slash')
 export const Scale = defineHero('scale')
 export const Brain = defineHero('academic-cap')
+// v2.9 — أيقونة الذاكرة الحقيقية: cpu-chip (كان Brain يرسم قبعة تخرج).
+export const MemoryChip = defineHero('cpu-chip')
 export const ChevronRightIcon = ChevronRight
 export const MailIcon = Mail

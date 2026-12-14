@@ -170,13 +170,9 @@ test('usage limits: exceeding maxCallsPerTurn refuses further calls of the same 
 // توليد الصور: بوابة التوفّر والعقد
 // ---------------------------------------------------------------------------
 
-test('images: image_generate is only declared when an image model is configured', () => {
-  const off = coreRegistry.buildToolDeclarations({ imageReady: false })
-  assert.equal(off.some((spec) => spec.function.name === 'image_generate'), false)
-  const on = coreRegistry.buildToolDeclarations({ imageReady: true })
-  const imageSpec = on.find((spec) => spec.function.name === 'image_generate')
-  assert.ok(imageSpec, 'image_generate must be declared when the model is ready')
-  assert.ok(imageSpec.function.description.includes('no extra approval'), 'direct execution contract')
-  assert.ok(imageSpec.function.description.includes('"latest"'), 'source referencing contract')
+test('images: the image feature is retired from roots — image_generate is never declared (v2.9)', () => {
+  const specs = coreRegistry.buildToolDeclarations({})
+  assert.equal(specs.some((spec) => spec.function.name === 'image_generate'), false)
+  assert.equal([...coreRegistry.toolNames()].includes('image_generate'), false)
   void coreSecurity
 })

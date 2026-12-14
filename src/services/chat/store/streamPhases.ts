@@ -133,7 +133,6 @@ export type AutoContinueInput = {
   prefix: boolean
   aborted: boolean
   resume: boolean
-  image: boolean
   threeD: boolean
   hasRenderable: boolean
   /** عمق الاستمرار الحالي (عدد الجولات المنفذة) */
@@ -153,7 +152,6 @@ export const shouldAutoContinue = (input: AutoContinueInput): boolean =>
   input.prefix &&
   !input.aborted &&
   !input.resume &&
-  !input.image &&
   !input.threeD &&
   input.hasRenderable &&
   input.depth < MAX_AUTO_CONTINUE_ROUNDS &&

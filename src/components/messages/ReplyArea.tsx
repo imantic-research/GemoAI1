@@ -1,8 +1,8 @@
-import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Ban, Download, ImageOff, Maximize2, RefreshCw } from '../base/lucideMood.js'
+import { Ban, Download, ImageOff, Maximize2 } from '../base/lucideMood.js'
 import { IconButton } from '../base/IconButton.js'
 import { IconCloseOutline16 } from '../base/icons.js'
 import type { AssistantMessage } from '../../services/chat/types.js'
@@ -17,7 +17,7 @@ import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
 import { useAgentLiveStatus } from './timeline/agentLiveStatus.js'
 import { getActiveModelEffort } from '../../services/providers/store.js'
-import { regenerateImage, useImageRegen, useChatStore } from '../../services/chat/store/index.js'
+import { useChatStore } from '../../services/chat/store/index.js'
 import styles from './ReplyArea.module.css'
 
 export const ReplyArea = memo(function ReplyArea({
@@ -147,87 +147,13 @@ const StepItem = ({
   }
 }
 
-const IMAGE_SUGGESTION_RULES: {
-  test: RegExp
-  suggestions: { id: string; instruction: string }[]
-}[] = [
-  {
-    test: /\b(portrait|face|man|woman|person|boy|girl|model|avatar|customer|user)\b|وجه|شخص|فتاة|بورتريه|إنسان|صورة شخصية/i,
-    suggestions: [
-      { id: 'closeup', instruction: 'tight close-up portrait shot, shallow depth of field, facial details sharp and faithful' },
-      { id: 'background', instruction: 'replace the background with a clean softly-blurred studio backdrop, subject unchanged and centered' },
-      { id: 'studio', instruction: 'professional studio lighting on the subject, crisp detail, neutral color grade' },
-    ],
-  },
-  {
-    test: /\b(cat|dog|animal|bird|owl|lion|horse|pet|kitten|puppy)\b|قطة|قط|كلب|أسد|حيوان|طائر|بومة/i,
-    suggestions: [
-      { id: 'closeup', instruction: 'tight close-up of the animal, fur texture ultra-detailed, eyes sharp and expressive' },
-      { id: 'background', instruction: 'replace the background with a soft natural bokeh scene, the animal unchanged and prominent' },
-      { id: 'playful', instruction: 'playful warm tone, gentle rim light, lively composition' },
-    ],
-  },
-  {
-    test: /\b(logo|icon|badge|emblem|app icon|brand)\b|شعار|أيقونة|ايقونة|لوجو/i,
-    suggestions: [
-      { id: 'flat', instruction: 'convert to a clean flat vector-style version, minimal shapes, no gradients' },
-      { id: 'mono', instruction: 'monochrome single-color version, pure black on transparent-looking white' },
-      { id: 'rounded', instruction: 'modern rounded app-icon style with soft inner shadow and subtle depth' },
-    ],
-  },
-  {
-    test: /\b(landscape|sunset|mountain|nature|city|forest|sea|sky|scenery)\b|منظر|طبيعة|جبال|غروب|مدينة|بحر/i,
-    suggestions: [
-      { id: 'golden', instruction: 'golden hour lighting, warm sun glow, dramatic sky' },
-      { id: 'wide', instruction: 'ultra-wide cinematic composition, deep perspective, atmospheric haze' },
-      { id: 'vivid', instruction: 'richer vivid color grade, higher dynamic range, crystal clarity' },
-    ],
-  },
-]
-
-const UNIVERSAL_SUGGESTIONS: { id: string; instruction: string }[] = [
-  { id: 'hd', instruction: 'enhance resolution and overall detail, ultra-sharp, high definition' },
-  { id: 'cinematic', instruction: 'cinematic lighting, dramatic soft shadows, film-like color grading' },
-  { id: 'vibrant', instruction: 'vibrant saturated colors, balanced contrast' },
-  { id: 'square', instruction: 'recompose as a perfectly centered square 1:1 composition' },
-]
-
-const imageEditSuggestions = (prompt: string): { id: string; instruction: string }[] => {
-  const picked: { id: string; instruction: string }[] = []
-  for (const rule of IMAGE_SUGGESTION_RULES) {
-    if (rule.test.test(prompt)) {
-      for (const suggestion of rule.suggestions) {
-        if (picked.length < 3 && !picked.some((item) => item.id === suggestion.id)) {
-          picked.push(suggestion)
-        }
-      }
-      if (picked.length >= 3) {
-        break
-      }
-    }
-  }
-  for (const suggestion of UNIVERSAL_SUGGESTIONS) {
-    if (picked.length >= 4) {
-      break
-    }
-    if (!picked.some((item) => item.id === suggestion.id)) {
-      picked.push(suggestion)
-    }
-  }
-  return picked.slice(0, 4)
-}
-
 const ImageViewer = ({
   url,
   prompt,
-  suggestions,
-  onApplySuggestion,
   onClose,
 }: {
   url: string
   prompt: string
-  suggestions: { id: string; instruction: string }[]
-  onApplySuggestion: (instruction: string) => void
   onClose: () => void
 }) => {
   const t = useTranslate()
@@ -269,18 +195,6 @@ const ImageViewer = ({
         />
       </div>
       <img className={styles.imageViewerImg} src={url} alt={prompt || 'AI generated image'} onClick={(event) => event.stopPropagation()} />
-      <div className={styles.imageViewerChips} onClick={(event) => event.stopPropagation()}>
-        {suggestions.map((suggestion) => (
-          <button
-            key={suggestion.id}
-            type="button"
-            className={styles.imageSuggestionChip}
-            onClick={() => onApplySuggestion(suggestion.instruction)}
-          >
-            {t(`imageSuggestion_${suggestion.id}` as TranslationKey)}
-          </button>
-        ))}
-      </div>
     </div>,
     document.body,
   )
@@ -289,7 +203,6 @@ const ImageViewer = ({
 const ImageCard = ({
   step,
   message,
-  sessionId,
 }: {
   step: Extract<Step, { type: 'image' }>
   message: AssistantMessage
@@ -298,34 +211,12 @@ const ImageCard = ({
 }) => {
   const t = useTranslate()
   const block = step.block
-  const regenRunning = useImageRegen(
-    (state) => Boolean(state.running[`${message.id}:${step.key}`])
-  )
   const hasUrl = block.image.url !== ''
   const [viewerOpen, setViewerOpen] = useState(false)
-  const [activeSuggestion, setActiveSuggestion] = useState<string | null>(null)
-  const queued = !hasUrl && block.startedAt == null && !regenRunning
   const failed = !hasUrl && (block.failed === true || message.error != null)
   const cancelled = !hasUrl && !failed && message.status === 'stopped'
 
-  const suggestions = useMemo(
-    () => (hasUrl ? imageEditSuggestions(block.image.prompt) : []),
-    [hasUrl, block.image.prompt]
-  )
-
-  const applySuggestion = (id: string, instruction: string) => {
-    if (activeSuggestion) {
-      return
-    }
-    setActiveSuggestion(id)
-    setViewerOpen(false)
-    void regenerateImage(sessionId, message.id, step.key, instruction).finally(() => {
-      setActiveSuggestion(null)
-    })
-  }
-
   if (hasUrl) {
-    const regenerating = activeSuggestion !== null || regenRunning
     return (
       <figure className={styles.imageCard}>
         <button
@@ -344,21 +235,10 @@ const ImageCard = ({
             <Maximize2 size={15} strokeWidth={1.8} />
           </span>
         </button>
-        {}
-        {regenerating ? (
-          <span className={styles.imageEditPending} aria-live="polite">
-            <span className={styles.imageEditPendingBar} />
-          </span>
-        ) : null}
         {viewerOpen ? (
           <ImageViewer
             url={block.image.url}
             prompt={block.image.prompt}
-            suggestions={suggestions}
-            onApplySuggestion={(instruction) => {
-              const target = suggestions.find((item) => item.instruction === instruction)
-              applySuggestion(target?.id ?? 'custom', instruction)
-            }}
             onClose={() => setViewerOpen(false)}
           />
         ) : null}
@@ -375,15 +255,6 @@ const ImageCard = ({
         <span className={styles.imageIssueText}>
           {failed ? t('imageFailed') : t('imageCancelled')}
         </span>
-        <button
-          type="button"
-          className={styles.imageRetryAction}
-          disabled={regenRunning}
-          onClick={() => void regenerateImage(sessionId, message.id, step.key)}
-        >
-          <RefreshCw size={13} strokeWidth={1.8} aria-hidden />
-          {t('imageRetryAction')}
-        </button>
       </figure>
     )
   }
@@ -391,19 +262,12 @@ const ImageCard = ({
   return (
     <figure className={styles.imageCard} aria-live="polite">
       <div className={styles.imageCanvas}>
-        {}
         <span className={clsx(styles.imageGlow, styles.imageGlowA)} aria-hidden />
         <span className={clsx(styles.imageGlow, styles.imageGlowB)} aria-hidden />
-        {}
         <span className={styles.imageShimmer} aria-hidden />
         <span className={styles.imagePendingBody}>
-          <span className={styles.imagePendingTitle}>
-            {queued ? t('imageQueued') : t('imageCreating')}
-          </span>
-          <span className={styles.imagePendingHint}>
-            {queued ? t('imageQueuedHint') : t('imageCreatingHint')}
-          </span>
-          {}
+          <span className={styles.imagePendingTitle}>{t('imageCreating')}</span>
+          <span className={styles.imagePendingHint}>{t('imageCreatingHint')}</span>
           <span className={styles.imageDots} aria-hidden>
             {[0, 1, 2].map((index) => (
               <span

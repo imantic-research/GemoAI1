@@ -124,17 +124,14 @@ test('v2: لا نظام موافقات عام — تأكيد فقط للإجرا
   assert.equal(engineSettings.includes("from './permissions.js'"), false, 'engine settings must not re-export old permissions')
 })
 
-test('v2: مسار صور موحد واحد — imagePipeline هو المسار الوحيد للتوليد', () => {
-  const pipeline = read('src/services/tools/core/imagePipeline.ts')
-  assert.ok(pipeline.includes('generateImage(target.context'), 'pipeline must call the provider API')
-
+test('v2.9: ميزة توليد الصور أُزيلت من الجذور — لا pipeline ولا أدوات ولا مسار', () => {
+  // الملفات الثلاثة القديمة لم تعد موجودة إطلاقاً في المستودع
+  assert.equal(exists('src/services/tools/core/imagePipeline.ts'), false)
+  assert.equal(exists('src/services/chat/store/imageRegen.ts'), false)
+  assert.equal(exists('src/services/api/imageGen.ts'), false)
+  // ولا أي تلميح توليد في مسار البث
   const streamIndex = read('src/services/chat/store/stream/index.ts')
-  assert.ok(streamIndex.includes('generateChatImage('), 'direct image requests must run through the pipeline')
-  assert.equal(streamIndex.includes("await generateImage("), false, 'no raw generation calls in the stream loop')
-
-  const imageRegen = read('src/services/chat/store/imageRegen.ts')
-  assert.ok(imageRegen.includes('generateChatImage('), 'regeneration must run through the pipeline')
-  assert.equal(imageRegen.includes('await generateImage('), false, 'no raw generation calls in regen')
+  assert.equal(streamIndex.includes('generateChatImage'), false)
 })
 
 test('v2: تعليمات الأدوات تتطابق مع الأدوات المعلنة فعلًا', () => {
@@ -144,20 +141,17 @@ test('v2: تعليمات الأدوات تتطابق مع الأدوات الم�
     modulesSrc.includes('until the matching result confirms it'),
     'no-success-before-result rule missing (anti false-claim)'
   )
-  assert.ok(modulesSrc.includes('image_generate'), 'direct image generation guidance missing')
   const promptSrc = read('src/services/tools/core/prompt.ts')
   assert.ok(promptSrc.includes('multiple tool calls in the same turn'), 'multi-call guidance missing')
 })
 
-test('v2: الأدوات غير المتاحة لا تُعلن (لا وعد بقدرة غير موجودة)', async () => {
+test('v2.9: الأدوات المتقاعدة لا وجود لها في السجل (لا وعد بقدرة غير موجودة)', async () => {
   const declared = coreRegistry
-    .buildToolDeclarations({ imageReady: false })
+    .buildToolDeclarations({})
     .map((spec) => spec.function.name)
   assert.equal(declared.includes('image_generate'), false)
   assert.equal(declared.includes('send_message'), false)
   assert.equal(declared.includes('search'), false)
-  const availabilityProbe = coreRegistry.getTool('image_generate')
-  assert.equal(availabilityProbe.isAvailable({ imageReady: false }), false)
-  assert.equal(availabilityProbe.isAvailable({ imageReady: true }), true)
+  assert.equal(coreRegistry.getTool('image_generate'), undefined, 'retired image tool must not exist at all')
   void coreExecutor
 })

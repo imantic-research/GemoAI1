@@ -23,7 +23,6 @@ import { createAgentStep } from '../../../tools/core/stepFactory.js'
 import {
   finalizeRunningSteps,
   hasRunningSteps,
-  markImagePlaceholderFailed,
   settleAgentStepBlock,
 } from '../../../tools/core/stepLifecycle.js'
 import { runToolCallCycle, partitionBatch, runParallel, type ToolCallRequest, type CycleOutcome } from '../../../tools/core/executor.js'
@@ -149,27 +148,6 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
   ctx.executedTools.push(call.name)
   ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, { ...step, round: ctx.engineRound }] }
 
-  // T4 — حجز مكان الصورة قبل بدء توليد الصورة (تجربة مستخدم حية):
-  // بطاقة placeholder واحدة مربوطة بمعرّف التنفيذ toolimg_<call.id>.
-  let imageToolRef: string | null = null
-  if (call.name === 'image_generate' && !ctx.controller.signal.aborted) {
-    const queuedPrompt = typeof earlyInput.prompt === 'string' ? earlyInput.prompt.trim().slice(0, 200) : ''
-    if (queuedPrompt) {
-      imageToolRef = `toolimg_${call.id}`
-      ctx.reply = {
-        ...ctx.reply,
-        blocks: [
-          ...ctx.reply.blocks,
-          {
-            type: 'image',
-            image: { url: '', prompt: queuedPrompt },
-            startedAt: Date.now(),
-            toolRef: imageToolRef,
-          },
-        ],
-      }
-    }
-  }
   flush(ctx)
   // T2 — حالة المحرك الحية تعكس الأداة العاملة فعليًا (وليس "النموذج يكتب").
   setAgentPhase(ctx.sessionId, 'working', { tool: call.name })
@@ -209,11 +187,6 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
         'failed',
         outcome.kind === 'rejected' ? 'input rejected' : 'declined by user'
       )
-      if (imageToolRef != null) {
-        ctx.reply = { ...ctx.reply, blocks: markImagePlaceholderFailed(ctx.reply.blocks, imageToolRef) }
-        imageToolRef = null
-        flush(ctx)
-      }
       pairResult(outcome.message)
       if (outcome.kind === 'rejected') {
         settleStage(
@@ -360,48 +333,6 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
       }
     }
 
-    // T4 — الصورة الناتجة تحل محل الحجز نفسه (بالـ toolRef) دون إنشاء بطاقة جديدة
-    if (result.ok && result.imageBlocks && result.imageBlocks.length > 0) {
-      ctx.imagesGenerated += result.imageBlocks.length
-      const now = Date.now()
-      for (const block of result.imageBlocks.slice(0, 12)) {
-        const placeholderIndex =
-          imageToolRef != null
-            ? ctx.reply.blocks.findIndex(
-                (candidate) => candidate.type === 'image' && candidate.toolRef === imageToolRef
-              )
-            : -1
-        const finalBlock = {
-          type: 'image' as const,
-          image: { url: block.url, prompt: block.prompt ?? '' },
-          startedAt: step.startedAt,
-          endedAt: now,
-        }
-        if (placeholderIndex >= 0) {
-          const blocks = [...ctx.reply.blocks]
-          blocks[placeholderIndex] = finalBlock
-          imageToolRef = null
-          ctx.reply = { ...ctx.reply, blocks }
-        } else {
-          ctx.reply = { ...ctx.reply, blocks: [...ctx.reply.blocks, finalBlock] }
-        }
-      }
-    }
-    // فشل التوليد: الحجز يبقى في مكانه بحالة failed (إعادة محاولة من نفس البطاقة)
-    if (!result.ok && imageToolRef != null) {
-      ctx.reply = { ...ctx.reply, blocks: markImagePlaceholderFailed(ctx.reply.blocks, imageToolRef) }
-      imageToolRef = null
-    }
-    // حجز بلا نتيجة (إلغاء مبكر): يُزال لأن التنفيذ لم يبدأ فعلًا
-    if (imageToolRef != null) {
-      ctx.reply = {
-        ...ctx.reply,
-        blocks: ctx.reply.blocks.filter(
-          (block) => !(block.type === 'image' && block.toolRef === imageToolRef)
-        ),
-      }
-      imageToolRef = null
-    }
     flush(ctx)
 
     let trailContent = trailContentFor(result, {
@@ -434,10 +365,6 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
     settleStep('failed', {
       summary: `Tool "${call.name}" crashed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 160),
     })
-    if (imageToolRef != null) {
-      ctx.reply = { ...ctx.reply, blocks: markImagePlaceholderFailed(ctx.reply.blocks, imageToolRef) }
-      imageToolRef = null
-    }
     flush(ctx)
     pairResult(
       `Tool "${call.name}" crashed while processing its result: ${

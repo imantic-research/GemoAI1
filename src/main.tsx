@@ -6,6 +6,7 @@ import { setupAppearance } from './app/appearance.js'
 import { ensureKatex } from './services/markdown/katex.js'
 
 import { bindAuth } from './services/auth/store.js'
+import { initFirebaseConfig } from './services/auth/firebase.js'
 import { initRouter } from './services/nav.js'
 import { applySettingsSection } from './components/settings/settingsDialogState.js'
 import { getToolEngineDiagnostics, setRegistryCountsProvider } from './services/tools/toolDiagnostics.js'
@@ -18,9 +19,14 @@ import './app/global.css'
 import './app/motion.css'
 import './styles/tw.css'
 
-ensureKatex()
-setupTheme()
-setupAppearance()
+// v2.9 — الإقلاع صار async من الجذر: مفتاح Firebase يُجلب من الـWorker
+// (GET /v1/firebase-config — سرّ في Cloudflare) قبل أي استخدام للـAuth،
+// فلا يوجد مفتاح في الكود ولا في الحزمة (إصلاح تحذير GitHub من الجذر).
+const boot = async (): Promise<void> => {
+  await initFirebaseConfig()
+  ensureKatex()
+  setupTheme()
+  setupAppearance()
 
 // v2.7 — PWA (أمر «تحديث PWA بي اعلي جوده»): مؤشر حالة الاتصال — تنويه
 // واحد هادئ عند فقد الاتصال (الشات مخزن محلياً — القشرة تعمل بلا شبكة)
@@ -70,12 +76,15 @@ if (typeof window !== 'undefined') {
   })
 }
 
-if (typeof location !== 'undefined' && location.hash.includes('design-harness')) {
-  void import('./app/DesignHarness.js')
-} else {
-  createRoot(document.getElementById('root') as HTMLElement).render(
-    <AppErrorBoundary>
-      <App />
-    </AppErrorBoundary>
-  )
+  if (typeof location !== 'undefined' && location.hash.includes('design-harness')) {
+    void import('./app/DesignHarness.js')
+  } else {
+    createRoot(document.getElementById('root') as HTMLElement).render(
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
+    )
+  }
 }
+
+void boot()

@@ -411,17 +411,6 @@ export const en = {
   providerModelsNone: 'No models discovered',
   providerDefaultModel: 'Default model',
 
-  imageModelTitle: 'Image Model',
-  imageModelProviderLabel: 'Image provider',
-  imageModelProviderAuto: 'Follow chat provider',
-  imageModelLabel: 'Image model',
-  imageModelAutoModel: 'Auto (first image model)',
-  imageModelTest: 'Test',
-  imageModelTesting: 'Testing…',
-  imageModelResolved: 'Active: {model} on {provider}',
-  imageModelNone: 'No image model available yet — requests for real images will be answered honestly instead of drawing SVG.',
-  imageModelTestOk: 'Works — a real test image was generated.',
-  imageModelTestFailed: 'Test failed — check the key/model, then try again.',
   imageTestDiagAdvice: 'Recommendation',
   modalityIncompatibleSpeechSynthesis: 'speech synthesis (TTS)',
   modalityIncompatibleSpeechRecognition: 'speech recognition (ASR)',
@@ -605,8 +594,6 @@ export const en = {
   usageByModel: 'By model',
   usageConsumption: 'Consumption',
   usageShareHint: 'Share of total consumption',
-  usageImagesToday: 'Images today',
-  usageImagesTodayMeter: '{used} of {limit} images',
   usageRequestCount: '{count} requests',
   usageTokensInOut: '↑{input} / ↓{output}',
   usageRecentTitle: 'Recent requests',
@@ -736,30 +723,14 @@ export const en = {
   // ---------- Image generation ----------
   imageCreating: 'Creating image',
   imageCreatingHint: 'May take a moment',
-  imageQueued: 'Queued',
-  imageQueuedHint: 'Starting up…',
   imageFailed: 'Image generation failed',
   imageCancelled: 'Image generation cancelled',
   imageRegenerateAction: 'Regenerate',
-  imageRetryAction: 'Try again',
   imageDownloadAction: 'Download image',
   imageOpenAction: 'View image',
   imageCopyLinkAction: 'Copy link',
   imageViewerOpen: 'Open image viewer',
   imageDailyLimitReached: 'Daily image limit reached (5 images today). Resets tomorrow.',
-  imageSuggestion_closeup: 'Close-up shot',
-  imageSuggestion_background: 'Change background',
-  imageSuggestion_studio: 'Studio lighting',
-  imageSuggestion_playful: 'Warm & playful',
-  imageSuggestion_flat: 'Flat version',
-  imageSuggestion_mono: 'Monochrome',
-  imageSuggestion_rounded: 'App icon style',
-  imageSuggestion_golden: 'Golden hour',
-  imageSuggestion_wide: 'Wide cinematic',
-  imageSuggestion_vivid: 'Vivid colors',
-  imageSuggestion_hd: 'Enhance details',
-  imageSuggestion_cinematic: 'Cinematic light',
-  imageSuggestion_square: 'Square 1:1',
 
   // ---------- Integration Hub extras ----------
   featuredMcpGithub: 'Official GitHub MCP: repos, issues, PRs, code search and automation.',
@@ -873,8 +844,6 @@ export const en = {
 
   // ---------- File delivery ----------
   deliveryDownloadZip: 'Download ZIP',
-  toolNameImage: 'Image',
-  toolDescImage: 'Create images.',
   toolNameDeepResearch: 'Deep Research',
   toolDescDeepResearch: 'Explore complex topics.',
   toolName3D: '3D',
@@ -1107,24 +1076,17 @@ export const en = {
   welcomeCardWebsite: 'Build a website',
   welcomeCardSlides: 'Create slides',
   welcomeCardResearch: 'Research a topic',
-  welcomeCardImage: 'Make an image',
-  welcomeCardVideo: 'Make a video',
-  modelGemoMaxName: 'Super Gemo',
-  modelGemoMaxTag: 'Most capable',
-  modelGemoMaxDesc: 'Deep reasoning and long agentic runs on the strongest free models.',
-  modelGemoFlashName: 'Gemo Free',
-  modelGemoFlashTag: 'Free',
-  modelGemoFlashDesc: 'Free everyday answers on OpenRouter free models.',
-  modelGemoLiteName: 'Gemo Lite',
-  modelGemoLiteTag: 'Lite',
-  modelGemoLiteDesc: 'Lightweight answers on Workers AI — runs last in the chain.',
+  // v2.9 — نموذج واحد من الجذور (أمر «غيرهم بي Gemo-2.7»)
+  modelGemo27Name: 'Gemo-2.7',
+  modelGemo27Tag: '2.7',
+  modelGemo27Desc: 'One fast engine — 1M-token context, built-in thinking and image understanding.',
   modelSectionModels: 'Models',
   settingsSectionAccount: 'Account',
   settingsSectionPersonality: 'Personality',
 
   authSigninTitle: 'Welcome back!',
   authSignupTitle: 'Create your account',
-  authSubtitle: 'Sign in to use Gemo Cloud models with 1M tokens per day, synced across your devices.',
+  authSubtitle: 'Sign in to use Gemo-2.7 with your 5-hour daily usage window, synced across your devices.',
   authContinueGoogle: 'Continue with Google',
   authContinueGoogleSignup: 'Sign up with Google',
   authContinueGithub: 'Continue with GitHub',
@@ -1170,10 +1132,10 @@ export const en = {
   accountMenuHelp: 'Get help',
   accountMenuSignOut: 'Sign out',
   accountDailyUsage: 'Today’s usage',
-  accountDailyUsageNote: 'Resets at 00:00 UTC · limit 1,000,000 tokens / day',
-  accountImageUsage: 'Images today',
-  accountImageUsageMeter: '{used} / {limit} images',
-  accountImageUsageNote: 'Daily image quota · resets at midnight',
+  // v2.9 — نافذة الـ5 ساعات اليومية (بأسلوب Claude) بدل نسبة التوكنات
+  accountUsageWindowLeft: '{time} left',
+  accountUsageWindowNote: '5-hour daily usage window · resets at 00:00 UTC',
+  accountUsageRenew: 'Renews in {time}',
   memoryTitle: 'Memory',
 
   /* v2.8 (أمر «+ لما اضغط عليها … رح تصير photo and document and camera») —
@@ -1565,7 +1527,7 @@ export const en = {
     'Gemo AI is an AI chat application that connects to language models through the Gemo Cloud service or through providers you configure yourself. AI output can be inaccurate or incomplete — you are responsible for reviewing generated content before relying on it.',
   termsAccountsHeading: '3. Accounts',
   termsAccountsBody:
-    'Some features (cloud models, image generation, saved quotas) require a free Gemo account. You are responsible for keeping your credentials safe and for the activity that happens in your account.',
+    'Some features (cloud models, synced usage) require a free Gemo account. You are responsible for keeping your credentials safe and for the activity that happens in your account.',
   termsUsageHeading: '4. Fair use',
   termsUsageFair: 'Use Gemo lawfully and respect other people\'s rights and privacy.',
   termsUsageQuota:
@@ -1681,7 +1643,6 @@ export const en = {
   chatSearchEmpty: 'No chats match this search.',
 
   // ---------- v0.7.1 — العدّ التنازلي لتجدد حصة الصور ----------
-  accountImageUsageRenew: 'Renews in {time}',
 
   // ---------- v0.7.1 — مفتاح منظومة الأيقونات (Icon mood UI) ----------
 }

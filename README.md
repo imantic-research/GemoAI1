@@ -1,12 +1,12 @@
 # Gemo AI
 
 Gemo AI is a chat-first AI app: a React single-page app served from the same
-origin as a Cloudflare Worker that proxies chat, images and integrations behind
+origin as a Cloudflare Worker that proxies chat, vision input and integrations behind
 one authenticated `/v1` API. Every page has a real URL (`/chat/:id`,
 `/settings/providers`, `/skills/…`), so Back/Forward, refresh and sharing
 links all behave like a normal website.
 
-**Current version: 2.8.0** — verified by `npm run verify:release`.
+**Current version: 2.9.0** — verified by `npm run verify:release`.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ npm run verify:release  # version 0.7.3 consistency across the app
 | `src/components` | UI (`base/` + CSS Modules, `ui/` + Tailwind, `markdown/`, …) |
 | `src/services` | chat store, engine, providers, memory, integrations, routing (`nav.ts`) |
 | `src/i18n` | `en.ts` — all UI strings |
-| `worker/src` | Cloudflare Worker: `/v1` proxy, auth, quotas (tokens + images, D1), flags |
+| `worker/src` | Cloudflare Worker: `/v1` proxy (single model Gemo-2.7), auth, usage window (5h/day, D1), flags |
 | `migrations/` | D1 schema (`npm run db:migrate`, `npm run db:migrate:remote`) |
 | `public/` | static files copied as-is (`_headers`, `manifest.webmanifest`) |
 | `scripts/` | live test suites (`test-*`), mocks, deploy and release-integrity utilities |
@@ -73,11 +73,17 @@ All secrets are Worker-side. The full list, with placeholders, is in
 `.env.example`. In production use Worker secrets:
 
 ```bash
-npx wrangler secret put MIMO_API_KEY
-npx wrangler secret put OPENROUTER_API_KEY
+# v2.9 — the single live provider (Gemo-2.7 = deepseek-v4.1-flash-1017)
+npx wrangler secret put GEMO_API_KEY
+# Firebase web key — served to the SPA at runtime via GET /v1/firebase-config
+npx wrangler secret put FIREBASE_API_KEY
 npx wrangler secret put BROWSER_RUN_API_TOKEN
 npx wrangler secret put ADMIN_TOKEN
 ```
+
+There are no daily token limits any more: usage is shown as an honest 5-hour
+daily window (`usage_windows` in D1) that drains with real generation time and
+resets at 00:00 UTC — display only, nothing is ever blocked.
 
 Never commit a key, and never put one in the SPA.
 

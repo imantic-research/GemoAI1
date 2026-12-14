@@ -21,16 +21,6 @@ export type ComposerTool = {
 }
 
 export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
-  image: {
-    id: 'image',
-    token: 'image',
-    nameKey: 'toolNameImage',
-    descKey: 'toolDescImage',
-    color: '#6558D9',
-    iconBg: '#E9E7FF',
-    sendToken: '@image',
-    Icon: ImagePlus,
-  },
   deepresearch: {
     id: 'deepresearch',
     token: 'deepresearch',
@@ -44,7 +34,6 @@ export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
 }
 
 export const COMPOSER_TOOL_LIST: ComposerTool[] = [
-  COMPOSER_TOOLS.image,
   COMPOSER_TOOLS.deepresearch,
 ]
 

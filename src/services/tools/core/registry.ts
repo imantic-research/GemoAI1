@@ -10,7 +10,6 @@
 import type { OpenAIToolSpec } from '../../api/openai.js'
 import { isToolEnabled } from '../../integrations/store.js'
 import { toolFacts as webTools } from '../catalog/web.js'
-import { toolFacts as imageTools } from '../catalog/image.js'
 import { toolFacts as memoryTools } from '../catalog/memory.js'
 import { toolFacts as skillTools } from '../catalog/skills.js'
 import { compactContextTool } from '../catalog/compact.js'
@@ -22,7 +21,6 @@ import type { GemoToolDefinition, ToolAvailability } from './types.js'
  */
 const ALL_TOOLS: readonly GemoToolDefinition[] = [
   ...webTools,
-  ...imageTools,
   ...memoryTools,
   ...skillTools,
   compactContextTool,

@@ -85,7 +85,6 @@ export type Request = {
   question: UserMessage
   prefix?: AssistantMessage
   tools?: boolean
-  image?: boolean
   threeD?: boolean
   /** v0.7.4 — مهارة مثبّتة من لوحة «/» أو «Try skill»: توجيه أولوية لهذه الجولة + شريحة في الرسالة. */
   skill?: { id: string; name: string }
@@ -224,7 +223,6 @@ type RequestInjections = {
   semanticContext?: string
   skillsContext?: string
   skillDirective?: string
-  imageNotice?: string
   searchNotice?: string
   threeDContext?: string
   /** T2-#16 — توجيه نمط الرد الشخصي (concise/detailed/code)؛ null = متوازن بلا حقن */
@@ -402,7 +400,6 @@ export const buildOpenAIRequest = async (
       injections.searchContext,
       injections.skillsContext,
       injections.skillDirective,
-      injections.imageNotice,
       injections.searchNotice,
       injections.threeDContext,
       injections.capabilityNote,
@@ -524,7 +521,6 @@ export const buildOpenAIRequest = async (
     injections.searchContext,
     injections.autonomyPrompt,
     injections.threeDContext,
-    injections.imageNotice,
     visionHonestyNotice,
     injections.searchNotice,
     ...(injections.capabilityNote ? [injections.capabilityNote] : []),

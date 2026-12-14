@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { estimateCost } from '../api/openai.js'
+import { currentToken } from '../auth/store.js'
 import type { DiscoveredModel } from '../providers/types.js'
 import type { MessageUsage } from '../api/types.js'
 import { TokenUsageTracker } from '../tokens/usageTracker.js'
@@ -265,4 +267,139 @@ export const getUsageByDay = (records: UsageRecord[], days: number): DayUsage[] 
     }
   }
   return [...buckets.values()].sort((a, b) => a.label - b.label)
+}
+
+// ---------------------------------------------------------------------------
+// v2.9 — نافذة الاستخدام اليومية (5 ساعات، بأسلوب Claude): عدّاد عرض فقط.
+// يُعرض «الوقت المتبقي اليوم» وينزل مع زمن التوليد الفعلي ويتجدد عند منتصف
+// الليل UTC. لا يوجد أي حد يُفرض على أحد في أي مكان في النظام — العرض
+// صادق من D1 عبر GET /v1/quota (حقل window).
+// ---------------------------------------------------------------------------
+
+export type UsageWindowState = {
+  usedSeconds: number
+  limitSeconds: number
+  remainingSeconds: number
+  /** لحظة تجدد النافذة (epoch ms) — من resetsInSeconds على السيرفر */
+  resetAt: number
+  /** true بعد أول استجابة ناجحة من السيرفر */
+  synced: boolean
+}
+
+const DEFAULT_WINDOW_SECONDS = 5 * 60 * 60
+
+const nextUtcMidnight = (): number => {
+  const now = new Date()
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)
+}
+
+const initialWindow = (): UsageWindowState => ({
+  usedSeconds: 0,
+  limitSeconds: DEFAULT_WINDOW_SECONDS,
+  remainingSeconds: DEFAULT_WINDOW_SECONDS,
+  resetAt: nextUtcMidnight(),
+  synced: false,
+})
+
+export const useUsageWindow = create<UsageWindowState>(() => initialWindow())
+
+/** يطبّق لقطة السيرفر (window + resetsInSeconds) على المتجر. */
+export const applyServerUsageWindow = (
+  snapshot: { usedSeconds?: unknown; limitSeconds?: unknown; remainingSeconds?: unknown } | null | undefined,
+  resetsInSeconds?: unknown,
+): void => {
+  if (!snapshot) {
+    if (typeof resetsInSeconds === 'number' && Number.isFinite(resetsInSeconds) && resetsInSeconds > 0) {
+      useUsageWindow.setState({ resetAt: Date.now() + resetsInSeconds * 1000 })
+    }
+    return
+  }
+  const used =
+    typeof snapshot.usedSeconds === 'number' ? Math.max(0, Math.floor(snapshot.usedSeconds)) : null
+  const limit =
+    typeof snapshot.limitSeconds === 'number' ? Math.max(0, Math.floor(snapshot.limitSeconds)) : null
+  const remaining =
+    typeof snapshot.remainingSeconds === 'number'
+      ? Math.max(0, Math.floor(snapshot.remainingSeconds))
+      : null
+  const resets =
+    typeof resetsInSeconds === 'number' && Number.isFinite(resetsInSeconds) && resetsInSeconds > 0
+      ? Date.now() + resetsInSeconds * 1000
+      : nextUtcMidnight()
+  useUsageWindow.setState((state) => ({
+    usedSeconds: used ?? state.usedSeconds,
+    limitSeconds: limit ?? state.limitSeconds,
+    remainingSeconds:
+      remaining ?? (used !== null && limit !== null ? Math.max(0, limit - used) : state.remainingSeconds),
+    resetAt: resets,
+    synced: true,
+  }))
+}
+
+let windowRefreshInFlight: Promise<void> | null = null
+
+/** يجلب النافذة الحقيقية من السيرفر (بلا أي تخزين محلي — السيرفر المصدر الوحيد). */
+export const refreshUsageWindow = async (): Promise<void> => {
+  if (windowRefreshInFlight) {
+    return windowRefreshInFlight
+  }
+  windowRefreshInFlight = (async () => {
+    const token = currentToken()
+    if (!token) {
+      return
+    }
+    try {
+      const response = await fetch('/v1/quota', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!response.ok) {
+        return
+      }
+      const body = (await response.json()) as {
+        window?: { usedSeconds?: unknown; limitSeconds?: unknown; remainingSeconds?: unknown }
+        resetsInSeconds?: unknown
+      }
+      applyServerUsageWindow(body.window, body.resetsInSeconds)
+    } catch {
+      // الشبكة أو السيرفر غير متاح — نبقي آخر حالة معروفة
+    } finally {
+      windowRefreshInFlight = null
+    }
+  })()
+  return windowRefreshInFlight
+}
+
+/** «4h 12m» / «42m» / «45s» */
+export const formatWindowDuration = (seconds: number): string => {
+  const total = Math.max(0, Math.floor(seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`
+  }
+  if (minutes > 0) {
+    return `${minutes}m`
+  }
+  return `${Math.max(1, total)}s`
+}
+
+/** v2.9 — hook العدّ التنازلي الحي حتى تجدد النافذة: يعيد «4h 12m» ويُحدّث
+ *  نفسه كل 30 ثانية (ومع رجوع التبويب للواجهة) من طابع resetAt — بلا طلبات شبكة. */
+export const useUsageRenewCountdown = (): string => {
+  const resetAt = useUsageWindow((state) => state.resetAt)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const timer = setInterval(() => tick((value) => value + 1), 30_000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        tick((value) => value + 1)
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+  return formatWindowDuration(Math.max(0, Math.floor((resetAt - Date.now()) / 1000)))
 }

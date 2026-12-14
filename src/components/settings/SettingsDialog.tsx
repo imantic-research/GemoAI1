@@ -3,7 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import {
   BarChart3,
   Bell,
-  Brain,
+  MemoryChip,
   Database,
   Moon,
   Palette,
@@ -96,7 +96,7 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
   {
     value: 'memory',
     label: 'settingDialogAsideMemoryOptionLabel',
-    icon: <Brain size={16} strokeWidth={1.8} />,
+    icon: <MemoryChip size={16} strokeWidth={1.8} />,
   },
   {
     value: 'usage',

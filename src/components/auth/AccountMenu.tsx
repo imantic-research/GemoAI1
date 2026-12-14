@@ -4,14 +4,19 @@ import { createPortal } from 'react-dom'
 import {
   UserRound,
   Settings as SettingsIcon,
-  Brain,
+  MemoryChip,
   CircleHelp,
   LogOut,
 } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
-import { useAuth, signOutFromGemo } from '../../services/auth/store.js'
+import { useAuth, signOutFromGemo, currentToken } from '../../services/auth/store.js'
 import { openPage } from '../../services/nav.js'
-import { applyServerImageQuota, imageQuotaView, useImageQuota, useImageQuotaCountdown } from '../../services/chat/imageQuota.js'
+import {
+  applyServerUsageWindow,
+  formatWindowDuration,
+  useUsageWindow,
+  useUsageRenewCountdown,
+} from '../../services/usage/store.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import {
   anchoredFloatingStyle,
@@ -21,14 +26,23 @@ import {
 } from '../base/anchored.js'
 import styles from './AccountMenu.module.css'
 
-type Quota = {
-  used: number
-  limit: number
-}
+/**
+ * v2.9 (أوامر المستخدم: «غيره تضهر بي ساعات 5 و تمشي و تنزل» و «صلح ايقونه
+ * memory غالطه فيه») — نافذة الحساب من الجذور:
+ *
+ * 1) الاستخدام اليومي صار نافذة 5 ساعات بأسلوب Claude: يُعرض «الوقت المتبقي»
+ *    (مثل 4h 12m) مع شريط ينزل مع الاستخدام ويتجدد عند منتصف الليل UTC —
+ *    لا نسبة % بعد الآن ولا أي حد يُفرض؛ العرض صادق من D1 عبر /v1/quota.
+ * 2) قسم حصة الصور أُزيل كلياً مع ميزة توليد الصور.
+ * 3) أيقونة Memory صارت cpu-chip الحقيقية (كانت academic-cap — قبعة تخرج).
+ */
 
 type QuotaBody = {
-  quota?: Quota
-  images?: { used?: unknown; limit?: unknown }
+  window?: {
+    usedSeconds?: unknown
+    limitSeconds?: unknown
+    remainingSeconds?: unknown
+  }
   resetsInSeconds?: unknown
 }
 
@@ -37,13 +51,6 @@ const initialsOf = (name: string | null, email: string | null): string => {
   const parts = source.split(/[\s._-]+/).filter(Boolean)
   const letters = parts.length >= 2 ? `${parts[0][0]}${parts[1][0]}` : source.slice(0, 2)
   return letters.toUpperCase()
-}
-
-const formatTokens = (value: number): string => {
-  if (value >= 1000) {
-    return `${(value / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 })}K`
-  }
-  return value.toLocaleString('en-US')
 }
 
 const Row = ({
@@ -70,7 +77,8 @@ const Row = ({
 
 const AccountRowIcon = UserRound
 const SettingsRowIcon = SettingsIcon
-const MemoryRowIcon = Brain
+/** v2.9 — أيقونة الذاكرة الحقيقية (cpu-chip) بدل قبعة التخرج. */
+const MemoryRowIcon = MemoryChip
 const HelpRowIcon = CircleHelp
 const ExitRowIcon = LogOut
 
@@ -93,23 +101,21 @@ export const AccountMenu = ({
     maxHeight: 420,
   })
   useDismiss(open, [anchorRef, floatingRef], () => onOpenChange(false))
-  // Today's real usage from the Worker (GET /v1/quota with the Firebase token).
-  const [quota, setQuota] = useState<Quota | null>(null)
-  const [quotaState, setQuotaState] = useState<'loading' | 'ready' | 'hidden'>('loading')
-  const imageQuota = useImageQuota(imageQuotaView)
-  // v0.7.1 — العدّ التنازلي الحي حتى تجدد الحصة (من resetsInSeconds على السيرفر)
-  const quotaCountdown = useImageQuotaCountdown()
+  // نافذة الـ5 ساعات اليومية من الـWorker (GET /v1/quota بتوكن Firebase).
+  const usageWindow = useUsageWindow()
+  const [windowState, setWindowState] = useState<'loading' | 'ready' | 'hidden'>('loading')
+  // العدّ التنازلي الحي حتى تجدد النافذة (من resetsInSeconds على السيرفر)
+  const renewCountdown = useUsageRenewCountdown()
   useEffect(() => {
     if (!open) {
-      setQuota(null)
-      setQuotaState('loading')
+      setWindowState('loading')
       return
     }
     let cancelled = false
     const load = async () => {
-      const token = (await import('../../services/auth/store.js')).currentToken()
+      const token = currentToken()
       if (!token) {
-        if (!cancelled) setQuotaState('hidden')
+        if (!cancelled) setWindowState('hidden')
         return
       }
       try {
@@ -119,16 +125,10 @@ export const AccountMenu = ({
         if (!response.ok) throw new Error('quota unavailable')
         const body = (await response.json()) as QuotaBody
         if (cancelled) return
-        // P0.6 — حصة الصور تعرض من السيرفر نفسه (نفس الاستجابة)
-        applyServerImageQuota(body.images, body.resetsInSeconds)
-        if (body.quota) {
-          setQuota(body.quota)
-          setQuotaState('ready')
-        } else {
-          setQuotaState('hidden')
-        }
+        applyServerUsageWindow(body.window, body.resetsInSeconds)
+        setWindowState(body.window ? 'ready' : 'hidden')
       } catch {
-        if (!cancelled) setQuotaState('hidden')
+        if (!cancelled) setWindowState('hidden')
       }
     }
     void load()
@@ -148,6 +148,9 @@ export const AccountMenu = ({
   }, [open, position, anchorRef, floatingRef])
 
   if (!open || !user) return null
+
+  const remainingRatio =
+    (usageWindow.remainingSeconds / Math.max(1, usageWindow.limitSeconds)) * 100
 
   return createPortal(
     <div
@@ -175,35 +178,41 @@ export const AccountMenu = ({
 
       {}
       <div
-        className={clsx(styles.usageShell, quotaState === 'hidden' && styles.usageShellCollapsed)}
-        aria-hidden={quotaState !== 'ready'}
+        className={clsx(styles.usageShell, windowState === 'hidden' && styles.usageShellCollapsed)}
+        aria-hidden={windowState !== 'ready'}
       >
         <div className={styles.usageShellInner}>
-          {quotaState === 'ready' && quota ? (
+          {windowState === 'ready' ? (
             <div className={styles.usage}>
               {}
               <div className={styles.usageHead}>
                 <span className={styles.usageTitle}>{t('accountDailyUsage')}</span>
                 <span
                   className={styles.usageValue}
-                  title={`${formatTokens(quota.used)} / ${formatTokens(quota.limit)}`}
+                  title={t('accountUsageWindowNote')}
                 >
-                  {Math.min(100, Math.max(0, (quota.used / Math.max(1, quota.limit)) * 100)).toFixed(0)}%
+                  {t('accountUsageWindowLeft', {
+                    time: formatWindowDuration(usageWindow.remainingSeconds),
+                  })}
                 </span>
               </div>
               <div
                 className={styles.usageBar}
                 role="progressbar"
-                aria-valuenow={quota.used}
                 aria-valuemin={0}
-                aria-valuemax={quota.limit}
+                aria-valuemax={usageWindow.limitSeconds}
+                aria-valuenow={usageWindow.remainingSeconds}
               >
                 <span
                   className={styles.usageFill}
                   style={{
-                    width: `${Math.min(100, Math.max(0.5, (quota.used / Math.max(1, quota.limit)) * 100))}%`,
+                    width: `${Math.min(100, Math.max(0.5, remainingRatio))}%`,
                   }}
                 />
+              </div>
+              {/* v2.9 — «Renews in 4h 12m»: حتى تتجدد نافذة اليوم من جديد */}
+              <div className={styles.usageRenew}>
+                {t('accountUsageRenew', { time: renewCountdown })}
               </div>
             </div>
           ) : (
@@ -218,37 +227,6 @@ export const AccountMenu = ({
             </div>
           )}
         </div>
-      </div>
-
-      {}
-      <div className={styles.usage}>
-        <div className={styles.usageHead}>
-          <span className={styles.usageTitle}>{t('accountImageUsage')}</span>
-          <span
-            className={clsx(styles.usageValue, imageQuota.used >= imageQuota.limit && styles.usageValueFull)}
-          >
-            {t('accountImageUsageMeter', { used: imageQuota.used, limit: imageQuota.limit })}
-          </span>
-        </div>
-        <div
-          className={styles.usageBar}
-          role="meter"
-          aria-valuemin={0}
-          aria-valuemax={imageQuota.limit}
-          aria-valuenow={imageQuota.used}
-          aria-label={t('accountImageUsageMeter', { used: imageQuota.used, limit: imageQuota.limit })}
-          title={t('accountImageUsageNote')}
-        >
-          <span
-            className={clsx(styles.usageFill, imageQuota.used >= imageQuota.limit && styles.usageFillFull)}
-            style={{
-              width: `${Math.max(0.5, (imageQuota.used / Math.max(1, imageQuota.limit)) * 100)}%`,
-            }}
-          />
-        </div>
-        {/* v0.7.1 — «Renews in 4h 12m»: الوقت المتبقي لإعادة تعيين حصة الصور
-            (الـWorker يعيد resetsInSeconds أصلاً) */}
-        <div className={styles.usageRenew}>{t('accountImageUsageRenew', { time: quotaCountdown })}</div>
       </div>
 
       <div className={styles.divider} role="separator" />

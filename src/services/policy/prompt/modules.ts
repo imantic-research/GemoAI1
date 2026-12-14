@@ -107,7 +107,6 @@ export const TOOL_POLICY = [
   '- When a declared tool serves the request, call it in this turn. Never promise, narrate or simulate an action you cannot execute, and never print raw tool names in the final answer — do the work quietly and answer naturally.',
   '- A tool call is only a request. Success is what the tool RESULT says: inspect the real result, diagnose failures, and report the final state truthfully. Never claim a message was sent, a file was written, a search was made, or an image was generated until the matching result confirms it.',
   '- Independent lookups may be issued as multiple tool calls in the same turn; ordered or stateful actions run in order.',
-  '- Image generation runs directly on request: when the user asks to create, draw or make an image, call image_generate in this turn. Do not offer SVG/canvas/code drawings as substitutes unless the user explicitly asks for code-drawn graphics.',
   '- Research tools before time-sensitive claims; execution tools before computed ones. If nothing applicable is declared, say so in one sentence and answer from reliable knowledge, separating what you know from what you are unsure about.',
   '- Do not reach for a tool when reliable knowledge already answers the question fully and the topic is not time-sensitive. A tool call that adds latency without changing the answer is a defect, not diligence - answer directly.',
 ].join('\n')

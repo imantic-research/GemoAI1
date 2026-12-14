@@ -1,4 +1,27 @@
+/**
+ * v2.9 — نظام الاستخدام من الجذور (أمر المستخدم: «استعمال 5 ساعات يومي …
+ * غيره تضهر بي ساعات 5 و تمشي و تنزل … ماتخلي فيه حد الإستعمال»).
+ *
+ * ما عاد هناك أي «حد» يمنع أحداً من الكلام:
+ *  - حصة الصور اليومية (images_daily) أُزيلت مع ميزة توليد الصور كلياً.
+ *  - سقف التوكنات اليومي (DAILY_TOKEN_LIMIT + QuotaExceededError) أُزيل —
+ *    لا يوجد أي فرض حد على المسار.
+ *
+ * ما بقي — وللعرض فقط — مصدران صادقان:
+ *  1. usage_daily: عدّ التوكنات (إحصاء فقط، لا يُفرض كحد).
+ *  2. usage_windows: نافذة الاستخدام اليومية بأسلوب Claude — 5 ساعات
+ *     (18000 ثانية) من زمن التوليد الفعلي لكل مستخدم لكل يوم؛ تُعرض
+ *     كـ«الوقت المتبقي اليوم» وتنزل مع الاستخدام وتتجدد عند منتصف الليل.
+ *     لا تحظر شيئاً — عدد صادق فقط.
+ */
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** النافذة اليومية: 5 ساعات استعمال في اليوم (عرض فقط، لا فرض). */
+export const DAILY_WINDOW_SECONDS = 5 * 60 * 60;
+
+/** سقف تسجيل مزمن لكل طلب واحد (10 دقائق) حتى لا يتضخم العدد بفشل معلق. */
+export const MAX_RECORDABLE_REQUEST_SECONDS = 900;
 
 export const utcDayFor = (timestamp = Date.now()): string =>
   new Date(timestamp).toISOString().slice(0, 10);
@@ -36,12 +59,12 @@ const ensureQuotaSchema = async (db: D1Database): Promise<void> => {
          PRIMARY KEY (uid, day)
        )`,
     ),
-    // P0.6 — server-side daily image quota (authoritative, per user, in D1).
+    // v2.9 — نافذة الـ5 ساعات اليومية: ثواني التوليد الفعلية لكل مستخدم.
     db.prepare(
-      `CREATE TABLE IF NOT EXISTS images_daily (
+      `CREATE TABLE IF NOT EXISTS usage_windows (
          uid TEXT NOT NULL,
          day TEXT NOT NULL,
-         images INTEGER NOT NULL DEFAULT 0,
+         active_seconds INTEGER NOT NULL DEFAULT 0,
          updated_at INTEGER NOT NULL DEFAULT 0,
          PRIMARY KEY (uid, day)
        )`,
@@ -50,28 +73,16 @@ const ensureQuotaSchema = async (db: D1Database): Promise<void> => {
   schemaReady = true;
 };
 
+/** لقطة التوكنات — إحصاء معلوماتي فقط (لا يوجد أي فرض حد في أي مكان). */
 export interface QuotaSnapshot {
   day: string;
   used: number;
-  limit: number;
-  remaining: number;
   requests: number;
-}
-
-export class QuotaExceededError extends Error {
-  readonly snapshot: QuotaSnapshot;
-  readonly retryAfterSeconds: number;
-  constructor(snapshot: QuotaSnapshot, retryAfterSeconds: number) {
-    super('Daily token quota exceeded');
-    this.snapshot = snapshot;
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
 }
 
 export const getQuota = async (
   db: D1Database,
   uid: string,
-  limit: number,
   day = utcDayFor(),
 ): Promise<QuotaSnapshot> => {
   await ensureQuotaSchema(db);
@@ -85,23 +96,8 @@ export const getQuota = async (
   return {
     day,
     used,
-    limit,
-    remaining: Math.max(0, limit - used),
     requests: row?.requests ?? 0,
   };
-};
-
-export const ensureWithinQuota = async (
-  db: D1Database,
-  uid: string,
-  limit: number,
-  estimatedPromptTokens = 0,
-): Promise<QuotaSnapshot> => {
-  const snapshot = await getQuota(db, uid, limit);
-  if (snapshot.remaining < 1 || estimatedPromptTokens > snapshot.remaining) {
-    throw new QuotaExceededError(snapshot, secondsUntilUtcMidnight());
-  }
-  return snapshot;
 };
 
 export const recordUsage = async (
@@ -147,80 +143,63 @@ export const touchUser = async (
 };
 
 // ---------------------------------------------------------------------------
-// P0.6 — Image quota: the daily 5-image allowance lives in D1 (images_daily),
-// not in the client's localStorage. The server is the only source of truth:
-// the UI displays what these functions report, and generation is rejected
-// here when the allowance is spent.
+// v2.9 — نافذة الاستخدام اليومية (5 ساعات): العدّاد الذي «يمشي وينزل».
 // ---------------------------------------------------------------------------
 
-export const DAILY_IMAGE_LIMIT = 5;
-
-export interface ImageQuotaSnapshot {
+export interface UsageWindowSnapshot {
   day: string;
-  used: number;
-  limit: number;
-  remaining: number;
+  usedSeconds: number;
+  limitSeconds: number;
+  remainingSeconds: number;
 }
 
-export class ImageQuotaExceededError extends Error {
-  readonly snapshot: ImageQuotaSnapshot;
-  readonly retryAfterSeconds: number;
-  constructor(snapshot: ImageQuotaSnapshot, retryAfterSeconds: number) {
-    super('Daily image quota exceeded');
-    this.snapshot = snapshot;
-    this.retryAfterSeconds = retryAfterSeconds;
-  }
-}
-
-export const getImageQuota = async (
+export const getWindow = async (
   db: D1Database,
   uid: string,
-  limit = DAILY_IMAGE_LIMIT,
+  limitSeconds = DAILY_WINDOW_SECONDS,
   day = utcDayFor(),
-): Promise<ImageQuotaSnapshot> => {
+): Promise<UsageWindowSnapshot> => {
   await ensureQuotaSchema(db);
   const row = await db
-    .prepare('SELECT images FROM images_daily WHERE uid = ? AND day = ?')
+    .prepare('SELECT active_seconds FROM usage_windows WHERE uid = ? AND day = ?')
     .bind(uid, day)
-    .first<{ images: number | null }>();
-  const used = Math.max(0, row?.images ?? 0);
-  return { day, used, limit, remaining: Math.max(0, limit - used) };
+    .first<{ active_seconds: number | null }>();
+  const usedSeconds = Math.max(0, row?.active_seconds ?? 0);
+  return {
+    day,
+    usedSeconds,
+    limitSeconds,
+    remainingSeconds: Math.max(0, limitSeconds - usedSeconds),
+  };
 };
 
-export const ensureWithinImageQuota = async (
+/** يسجّل ثواني التوليد الفعلية داخل نافذة اليوم — عرض فقط، لا فرض. */
+export const recordWindowSeconds = async (
   db: D1Database,
   uid: string,
-  limit = DAILY_IMAGE_LIMIT,
-): Promise<ImageQuotaSnapshot> => {
-  const snapshot = await getImageQuota(db, uid, limit);
-  if (snapshot.remaining < 1) {
-    throw new ImageQuotaExceededError(snapshot, secondsUntilUtcMidnight());
-  }
-  return snapshot;
-};
-
-export const recordImageGenerated = async (
-  db: D1Database,
-  uid: string,
+  seconds: number,
   day = utcDayFor(),
-): Promise<ImageQuotaSnapshot> => {
+): Promise<void> => {
+  const clamped = Math.min(
+    MAX_RECORDABLE_REQUEST_SECONDS,
+    Math.max(0, Number.isFinite(seconds) ? seconds : 0),
+  );
+  if (clamped <= 0) return;
   await ensureQuotaSchema(db);
   await db
     .prepare(
-      `INSERT INTO images_daily (uid, day, images, updated_at)
-       VALUES (?, ?, 1, ?)
+      `INSERT INTO usage_windows (uid, day, active_seconds, updated_at)
+       VALUES (?, ?, ?, ?)
        ON CONFLICT (uid, day) DO UPDATE SET
-         images = images + 1,
+         active_seconds = active_seconds + excluded.active_seconds,
          updated_at = excluded.updated_at`,
     )
-    .bind(uid, day, Date.now())
+    .bind(uid, day, Math.round(clamped), Date.now())
     .run();
-  return getImageQuota(db, uid, DAILY_IMAGE_LIMIT, day);
 };
 
-// Cheap deterministic token estimate (~4 chars/token, denser for CJK) used only
-// for the pre-flight rejection. Authoritative counting always comes from the
-// upstream `usage` chunk.
+// تقدير توكنات حتمي رخيص (~4 حروف/توكن، أكثف للـCJK) — لا يُستخدم الآن إلا
+// كتقدير بديل عند تسجيل الإحصاء إن غاب usage العلوي.
 export const estimatePromptTokens = (messages: unknown): number => {
   let chars = 0;
   const walk = (value: unknown, depth = 0): void => {

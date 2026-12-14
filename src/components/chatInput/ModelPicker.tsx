@@ -9,6 +9,7 @@ import {
   getActiveModelId,
   getActiveModelInfo,
   GEMO_CLOUD_PROVIDER_ID,
+  GEMO_MODEL_ID,
 } from '../../services/providers/store.js'
 import { supportsThinking } from '../../services/providers/capabilities.js'
 import { setThinking, useSettings } from '../../services/settings.js'
@@ -55,22 +56,10 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
     ? isCloud
       ? [
           {
-            id: 'super-gemo',
-            name: t('modelGemoMaxName'),
-            tag: t('modelGemoMaxTag'),
-            desc: t('modelGemoMaxDesc'),
-          },
-          {
-            id: 'gemo-free',
-            name: t('modelGemoFlashName'),
-            tag: t('modelGemoFlashTag'),
-            desc: t('modelGemoFlashDesc'),
-          },
-          {
-            id: 'gemo-lite',
-            name: t('modelGemoLiteName'),
-            tag: t('modelGemoLiteTag'),
-            desc: t('modelGemoLiteDesc'),
+            id: GEMO_MODEL_ID,
+            name: t('modelGemo27Name'),
+            tag: t('modelGemo27Tag'),
+            desc: t('modelGemo27Desc'),
           },
         ]
       : active.models
@@ -96,8 +85,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   useDismiss(open, [anchorRef, floatingRef], () => setPendingClose())
   if (!active) return null
 
-  const displayId =
-    currentId === 'gemo-max' ? 'super-gemo' : currentId === 'gemo-flash' ? 'gemo-free' : currentId
+  // v2.9 — معرّف واحد للسحابة مهما كان المخزّن القديم في localStorage.
+  const displayId = isCloud ? GEMO_MODEL_ID : currentId
   const current = models.find((model) => model.id === displayId)
 
   const rows: MenuRow[] = [
@@ -213,16 +202,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                           <span className={styles.optionHead}>
                             <span className={styles.optionName}>{row.name}</span>
                             {row.tag ? (
-                              <span
-                                className={clsx(
-                                  styles.optionTag,
-                                  (row.id === 'super-gemo' || row.id === 'gemo-max') && styles.optionTagMax,
-                                  (row.id === 'gemo-free' || row.id === 'gemo-flash') && styles.optionTagFlash,
-                                  row.id === 'gemo-lite' && styles.optionTagLite
-                                )}
-                              >
-                                {row.tag}
-                              </span>
+                              <span className={styles.optionTag}>{row.tag}</span>
                             ) : null}
                           </span>
                           {row.desc ? <span className={styles.optionDesc}>{row.desc}</span> : null}

@@ -1,3 +1,16 @@
+/**
+ * v2.9 (أمر المستخدم: «نموذ رح نستعملوا deepseek-v4.1-flash-1017 = Gemo-2.7 …
+ * كل شي قديم زيله من جذور») — نظام نموذج واحد من الجذور.
+ *
+ * كل المستويات القديمة (Gemo Free / Super Gemo / Gemo Lite) وسلاسل OpenRouter
+ * والمسار الاحتياطي MiMo وموديلات توليد الصور (gemo-image / gemo-image-pro)
+ * والربط `AI` (Workers AI) والمنطق المتأخر (chain cooldowns) أُزيلت كلياً:
+ * لم يعد هناك سلسلة ولا تعتيم ولا صور — نموذج واحد حي واحد فقط.
+ *
+ * المزوّد: https://discovery-api.intern-ai.org.cn/v1 عبر سرّ GEMO_API_KEY
+ * على الـWorker حصراً — لا مفتاح في الملفات ولا في المستودع ولا في الواجهة.
+ */
+
 export interface PublicModel {
   id: string;
   object: 'model';
@@ -10,126 +23,55 @@ export interface PublicModel {
   description: string;
 }
 
+/** المعرف العام المعروض للعميل — العلامة الموحدة الوحيدة. */
+export const GEMO_MODEL_ID = 'gemo-2.7';
+export const GEMO_MODEL_NAME = 'Gemo-2.7';
+
+/** المعرف الحقيقي عند المزوّد (مؤكد حيًا: رد 200 مع reasoning_content). */
+export const GEMO_UPSTREAM_MODEL = 'deepseek-v4.1-flash-1017';
+
+/**
+ * المعرفات المتقاعدة — كلها تُوجَّه إلى النموذج الوحيد حتى لا تنكسر أي جلسة
+ * قديمة أو مسودة قديمة تشير إلى اسم لم يعد موجوداً؛ لا بديل صامت لمزوّد
+ * آخر — نفس النموذج الوحيد هو الجواب دائماً.
+ */
 export const MODEL_RENAMES: Readonly<Record<string, string>> = {
-  // Canonical Gemo Cloud ids (what /v1/models advertises).
-  'gemo-free': 'openrouter:free-fast',
-  'super-gemo': 'openrouter:free-strong',
-  'gemo-lite': '@cf/mistralai/mistral-small-3.1-24b-instruct',
-  // Legacy ids — accepted for backward compatibility, same live chains.
-  'gemo-flash': 'openrouter:free-fast',
-  'gemo-max': 'openrouter:free-strong',
-  'mimo-v2.6-flash': 'openrouter:free-fast',
-  'mimo-v2.6-pro': 'openrouter:free-strong',
-  'mimo-v2.6-pro-ultraspeed': 'openrouter:free-fast',
+  [GEMO_MODEL_ID]: GEMO_UPSTREAM_MODEL,
+  'gemo-free': GEMO_UPSTREAM_MODEL,
+  'super-gemo': GEMO_UPSTREAM_MODEL,
+  'gemo-lite': GEMO_UPSTREAM_MODEL,
+  'gemo-flash': GEMO_UPSTREAM_MODEL,
+  'gemo-max': GEMO_UPSTREAM_MODEL,
+  'mimo-v2.6-flash': GEMO_UPSTREAM_MODEL,
+  'mimo-v2.6-pro': GEMO_UPSTREAM_MODEL,
+  'mimo-v2.6-pro-ultraspeed': GEMO_UPSTREAM_MODEL,
+  // موديلات الصور المتقاعدة — الطلبات القديمة تُوجَّه للمحادثة النصية.
+  'gemo-image': GEMO_UPSTREAM_MODEL,
+  'gemo-image-pro': GEMO_UPSTREAM_MODEL,
 };
 
-export const OPENROUTER_CHAINS: Readonly<Record<'free-fast' | 'free-strong', readonly string[]>> = {
-  'free-fast': [
-    'nvidia/nemotron-3.5-lightning:free',
-    'baidu/ernie-5.5-flash-preview:free',
-    'particle-ai/particle-1:free',
-    'recursive/flint-v1.1:free',
-    'google/gemma-4-31b-it:free',
-    'liquid/lfm-3-1.7b:free',
-  ],
-  'free-strong': [
-    'nvidia/nemotron-3-ultra-550b-a55b:free',
-    'nvidia/nemotron-3.5-super-vl:free',
-    'baidu/ernie-5.5-flash-preview:free',
-    'particle-ai/particle-1:free',
-    'nvidia/nemotron-3.5-lightning:free',
-  ],
-};
-
-export const isWorkersAiModel = (upstreamModel: string): boolean =>
-  upstreamModel.startsWith('@cf/');
-
-export const isOpenRouterModel = (upstreamModel: string): boolean =>
-  upstreamModel.startsWith('openrouter:');
-
-export const openRouterChainOf = (upstreamModel: string): readonly string[] =>
-  OPENROUTER_CHAINS[
-    upstreamModel.slice('openrouter:'.length) as keyof typeof OPENROUTER_CHAINS
-  ] ?? OPENROUTER_CHAINS['free-fast'];
-
-/** Legacy MiMo upstream for the graceful-degradation path (OpenRouter unset). */
-export const MIMO_FALLBACK: Readonly<Record<string, string>> = {
-  'openrouter:free-fast': 'mimo-v2.6-flash',
-  'openrouter:free-strong': 'mimo-v2.6-pro',
-};
-
+/** كتالوج واحد صادق: Gemo-2.7 فقط (سياق 1M توكن — من بيانات المزوّد الحية). */
 export const GEMO_MODELS: readonly PublicModel[] = [
   {
-    id: 'gemo-free',
+    id: GEMO_MODEL_ID,
     object: 'model',
-    created: 1764806400, // 2025-12-04T00:00:00Z
+    created: 1797238246, // v2.9 go-live
     owned_by: 'gemo',
-    display_name: 'Gemo Free',
-    upstream_id: 'openrouter:free-fast',
-    context_window: 1048576,
-    max_output_tokens: 16384,
+    display_name: GEMO_MODEL_NAME,
+    upstream_id: GEMO_UPSTREAM_MODEL,
+    context_window: 1_048_576,
+    max_output_tokens: 32_768,
     description:
-      'Gemo Free — the free everyday tier. Runs on OpenRouter free models (Nemotron Lightning & friends) with an automatic fallback chain.',
-  },
-  {
-    id: 'super-gemo',
-    object: 'model',
-    created: 1764806400,
-    owned_by: 'gemo',
-    display_name: 'Super Gemo',
-    upstream_id: 'openrouter:free-strong',
-    context_window: 1048576,
-    max_output_tokens: 32768,
-    description:
-      'Super Gemo — the most capable Gemo tier. Deep reasoning on the strongest OpenRouter free models (Nemotron 3 Ultra 550B) with an automatic fallback chain.',
-  },
-  {
-    id: 'gemo-lite',
-    object: 'model',
-    created: 1764806400,
-    owned_by: 'gemo',
-    display_name: 'Gemo Lite',
-    upstream_id: '@cf/mistralai/mistral-small-3.1-24b-instruct',
-    context_window: 32768,
-    max_output_tokens: 8192,
-    description:
-      'Lightweight Gemo tier on Cloudflare Workers AI (Mistral Small 3.1 24B) — quick light answers, runs last in the chain.',
-  },
-  {
-    id: 'gemo-image',
-    object: 'model',
-    created: 1764806400,
-    owned_by: 'gemo',
-    display_name: 'Gemo Image',
-    upstream_id: 'gemo-image',
-    context_window: 0,
-    max_output_tokens: 0,
-    description: 'Built-in image generation on Cloudflare Workers AI (FLUX-1-schnell).',
-  },
-  {
-    id: 'gemo-image-pro',
-    object: 'model',
-    created: 1764806400,
-    owned_by: 'gemo',
-    display_name: 'Gemo Image Pro',
-    upstream_id: 'gemo-image-pro',
-    context_window: 0,
-    max_output_tokens: 0,
-    description: 'Higher quality built-in image generation (Leonardo Phoenix 1.0).',
+      'Gemo-2.7 — one fast live engine with a 1M-token context, built-in deep thinking and image understanding.',
   },
 ];
 
-/** The public id shown back to the client for each chain (upstream ids stay hidden). */
-export const publicIdForUpstream = (upstreamModel: string): string => {
-  if (upstreamModel === 'openrouter:free-fast') return 'gemo-free';
-  if (upstreamModel === 'openrouter:free-strong') return 'super-gemo';
-  if (upstreamModel.startsWith('@cf/')) return 'gemo-lite';
-  return upstreamModel;
-};
+/** المعرف العام دائماً Gemo-2.7 مهما كان المعرّف العلوي الحقيقي. */
+export const publicIdForUpstream = (): string => GEMO_MODEL_ID;
 
 export const resolveUpstreamModel = (requested: string | undefined): string => {
   const key = (requested ?? '').trim().toLowerCase();
-  return MODEL_RENAMES[key] ?? 'openrouter:free-fast';
+  return MODEL_RENAMES[key] ?? GEMO_UPSTREAM_MODEL;
 };
 
 export const modelsResponse = (): unknown => ({
@@ -139,90 +81,15 @@ export const modelsResponse = (): unknown => ({
     object: model.object,
     created: model.created,
     owned_by: model.owned_by,
-    // `name` is what Gemo's model discovery renders in the picker; keep both.
+    // `name` هي ما يعرضه منتقي النموذج عند الاكتشاف — نحتفظ بالاثنين.
     name: model.display_name,
     display_name: model.display_name,
     description: model.description,
     context_window: model.context_window,
     context_length: model.context_window,
     max_output_tokens: model.max_output_tokens,
-    input_modalities: model.id.startsWith('gemo-image')
-      ? ['text']
-      : model.id === 'gemo-lite'
-        ? ['text']
-        : ['text', 'image'],
-    output_modalities: model.id.startsWith('gemo-image') ? ['image'] : ['text'],
+    // مؤكد من بيانات المزوّد الحية: إدخال نص + صور (url/base64)، إخراج نص.
+    input_modalities: ['text', 'image'],
+    output_modalities: ['text'],
   })),
 });
-
-/* ---------------------------------------------------------------------------
- * R11 (user order: «شوف مشكله تبع provider is busy..... تضخر صلح من عروق
- * مشكله») — chain-model cooldown memory.
- *
- * Root cause: free-tier OpenRouter models 429 often, and the chain walked the
- * SAME order for every request, so the same busy model was tried first again
- * and again — the client kept seeing "Provider is busy" for every turn.
- *
- * Fix at the root: a model that just answered 429 goes on an in-memory
- * cooldown (per isolate) and is demoted to the tail of its chain for
- * subsequent requests in the same isolate; fresh models are tried first.
- * When everything is cooling, the model whose cooldown expires soonest
- * leads, so the chain never dead-ends. Cooldown honors the upstream
- * Retry-After header when present.
- * ------------------------------------------------------------------------ */
-
-const chainCooldowns = new Map<string, number>();
-
-/** Seconds clamped to a sane window (0..10 min). */
-const clampCooldownSeconds = (seconds: number): number =>
-  Number.isFinite(seconds) && seconds > 0 ? Math.min(600, Math.ceil(seconds)) : 90;
-
-export const markChainModelLimited = (
-  upstreamModel: string,
-  retryAfterSeconds: number | null,
-  now: number = Date.now(),
-): void => {
-  const seconds = clampCooldownSeconds(retryAfterSeconds ?? Number.NaN);
-  const until = now + seconds * 1000;
-  const previous = chainCooldowns.get(upstreamModel) ?? 0;
-  chainCooldowns.set(upstreamModel, Math.max(until, previous));
-};
-
-const cooldownRemainingMs = (upstreamModel: string, now: number): number => {
-  const until = chainCooldowns.get(upstreamModel) ?? 0;
-  return Math.max(0, until - now);
-};
-
-/** True while the model's cooldown window is still open. */
-export const isChainModelCooling = (upstreamModel: string, now: number = Date.now()): boolean =>
-  cooldownRemainingMs(upstreamModel, now) > 0;
-
-/**
- * Chain order for THIS request: cooling models demoted to the tail (keeping
- * relative order), fresh models first (keeping relative order). When every
- * model is cooling, the one expiring soonest leads so the wait is minimal.
- */
-export const chainOrderFor = (chain: readonly string[], now: number = Date.now()): readonly string[] => {
-  if (chain.length <= 1) {
-    return chain;
-  }
-  const scored = chain.map((model) => ({ model, cooldown: cooldownRemainingMs(model, now) }));
-  if (scored.every((entry) => entry.cooldown === 0)) {
-    return chain;
-  }
-  if (scored.every((entry) => entry.cooldown > 0)) {
-    // All busy: soonest-expiring first (shortest total wait).
-    return [...scored]
-      .sort((a, b) => a.cooldown - b.cooldown)
-      .map((entry) => entry.model);
-  }
-  return [
-    ...scored.filter((entry) => entry.cooldown === 0).map((entry) => entry.model),
-    ...scored.filter((entry) => entry.cooldown > 0).map((entry) => entry.model),
-  ];
-};
-
-/** Test/ops helper. */
-export const resetChainCooldowns = (): void => {
-  chainCooldowns.clear();
-};

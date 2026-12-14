@@ -8,11 +8,10 @@ import {
   getUsageTotals,
   useUsage,
 } from '../../services/usage/store.js'
-import { imageQuotaView, refreshImageQuota, useImageQuota, useImageQuotaCountdown } from '../../services/chat/imageQuota.js'
 import { useChatStore } from '../../services/chat/store/index.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import settingsStyles from './Settings.module.css'
 import styles from './UsageIntelligence.module.css'
 
@@ -44,14 +43,7 @@ export const UsageIntelligence = () => {
   const records = useUsage((state) => state.records)
   const sessions = useChatStore((state) => state.sessions)
   const feedback = useUsage((state) => state.feedback)
-  const imageQuota = useImageQuota(imageQuotaView)
-  // v0.7.1 — العدّ التنازلي الحي حتى تجدد حصة الصور (resetsInSeconds من السيرفر)
-  const quotaCountdown = useImageQuotaCountdown()
   const [confirming, setConfirming] = useState(false)
-  // P0.6 — حصة الصور من السيرفر (D1) عند فتح صفحة الاستخدام
-  useEffect(() => {
-    void refreshImageQuota()
-  }, [])
   const totals = getUsageTotals(records)
   const byModel = getUsageByModel(records)
   const byDay = getUsageByDay(records, 14)
@@ -135,33 +127,6 @@ export const UsageIntelligence = () => {
       </div>
 
       {}
-      <div className={styles.block}>
-        <div className={styles.blockTitle}>{t('usageImagesToday')}</div>
-        <div
-          className={styles.imageQuotaRow}
-          role="meter"
-          aria-valuemin={0}
-          aria-valuemax={imageQuota.limit}
-          aria-valuenow={imageQuota.used}
-          aria-label={t('usageImagesTodayMeter', { used: imageQuota.used, limit: imageQuota.limit })}
-        >
-          <span className={styles.imageQuotaTicks} aria-hidden>
-            {Array.from({ length: imageQuota.limit }, (_, index) => (
-              <i
-                key={index}
-                className={clsx(styles.tick, index < imageQuota.used && styles.tickOn)}
-                style={{ animationDelay: `${index * 60}ms` }}
-              />
-            ))}
-          </span>
-          <span className={styles.imageQuotaValue}>
-            {t('accountImageUsageMeter', { used: imageQuota.used, limit: imageQuota.limit })}
-          </span>
-        </div>
-        {/* v0.7.1 — «Renews in 4h 12m»: الوقت المتبقي لإعادة تعيين حصة الصور */}
-        <div className={styles.imageQuotaRenew}>{t('accountImageUsageRenew', { time: quotaCountdown })}</div>
-      </div>
-
       <div className={styles.block}>
         <div className={styles.blockTitle}>{t('usageTrend14Days')}</div>
         <div className={styles.chart} role="img" aria-label={t('usageTrend14Days')}>

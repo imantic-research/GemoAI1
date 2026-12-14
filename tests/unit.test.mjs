@@ -577,7 +577,7 @@ test('v2 security: SSRF guard blocks local and private addresses', () => {
 
 test('v2 security: confirmation only for sensitive external actions (no general agent approval)', () => {
   assert.equal(coreSecurity.requiresUserConfirmation({ name: 'web_search', risk: 'readonly' }), false)
-  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'image_generate', risk: 'generate' }), false)
+  assert.equal(coreSecurity.requiresUserConfirmation({ name: 'demo_generate', risk: 'generate' }), false)
   assert.equal(coreSecurity.requiresUserConfirmation({ name: 'search', risk: 'external-read' }), false)
   assert.equal(coreSecurity.requiresUserConfirmation({ name: 'create', risk: 'external-write' }), true)
   assert.equal(coreSecurity.requiresUserConfirmation({ name: 'delete', risk: 'external-sensitive' }), true)
@@ -617,13 +617,13 @@ test('v2 registry: exactly one source of truth with the unified tool names', () 
   const names = [...coreRegistry.toolNames()]
   for (const expected of [
     'web_search', 'web_open', 'web_download', 'http_request',
-    'image_generate', 'image_edit', 'image_analyze', 'image_upscale', 'image_variation', 'image_export',
     'memory_save', 'memory_search',
   ]) {
+    // v2.9 — أدوات الصور أُزيلت من الجذور مع الميزة نفسها
     assert.ok(names.includes(expected), `registry must declare ${expected}`)
   }
   // لا أدوات قديمة من النظام السابق ولا أفعال الخدمات المتصلة المحذوفة
-  for (const legacy of ['read_link', 'api_request', 'tool_search', 'tool_describe', 'tool_list_available', 'github_search', 'gmail_read', 'search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message']) {
+  for (const legacy of ['read_link', 'api_request', 'tool_search', 'tool_describe', 'tool_list_available', 'github_search', 'gmail_read', 'search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message', 'image_generate', 'image_edit', 'image_analyze', 'image_upscale', 'image_variation', 'image_export']) {
     assert.ok(!names.includes(legacy), `registry must NOT declare legacy ${legacy}`)
   }
   // كل أداة تحمل تنفيذًا فعليًا
@@ -632,19 +632,16 @@ test('v2 registry: exactly one source of truth with the unified tool names', () 
   }
 })
 
-test('v2 registry: unavailable tools are never declared (image model off)', () => {
-  const specs = coreRegistry.buildToolDeclarations({ imageReady: false })
+test('v2 registry: image tools are retired from roots (v2.9) and never declared', () => {
+  const specs = coreRegistry.buildToolDeclarations({})
   const names = specs.map((spec) => spec.function.name)
-  assert.ok(!names.includes('image_generate'), 'no image model configured → not declared')
+  assert.ok(!names.includes('image_generate'), 'the image feature is retired — never declared')
   assert.ok(names.includes('web_search'), 'web tools stay declared')
   assert.ok(names.includes('memory_search'), 'memory tools stay declared')
   // أفعال الخدمات المتصلة أُزيلت من السجل بالكامل — لا تُعلن أبدًا
   for (const verb of ['search', 'read', 'list', 'create', 'update', 'delete', 'upload', 'send_message']) {
     assert.ok(!names.includes(verb), `removed unified verb ${verb} must never be declared`)
   }
-
-  const withImage = coreRegistry.buildToolDeclarations({ imageReady: true }).map((spec) => spec.function.name)
-  assert.ok(withImage.includes('image_generate'))
 })
 
 test('v2 executor: parse → validate → resolve → execute cycle pairs results to call ids', async () => {
@@ -652,7 +649,7 @@ test('v2 executor: parse → validate → resolve → execute cycle pairs result
   const outcome = await coreExecutor.runToolCallCycle(
     { id: 'call_x', name: 'memory_save', arguments: '{"content":"v2 cycle note for the rebuild","category":"decision"}' },
     { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
-    { availability: { imageReady: false }, signal: new AbortController().signal }
+    { availability: {}, signal: new AbortController().signal }
   )
   assert.equal(outcome.kind, 'executed')
   assert.equal(outcome.tool.name, 'memory_save')
@@ -664,7 +661,7 @@ test('v2 executor: unknown tools and schema violations are rejected (never execu
   const unknown = await coreExecutor.runToolCallCycle(
     { id: 'call_u', name: 'github_search', arguments: '{}' },
     { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
-    { availability: { imageReady: false }, signal: new AbortController().signal }
+    { availability: {}, signal: new AbortController().signal }
   )
   assert.equal(unknown.kind, 'rejected')
   assert.ok(unknown.message.includes('Unknown tool'))
@@ -672,7 +669,7 @@ test('v2 executor: unknown tools and schema violations are rejected (never execu
   const badSchema = await coreExecutor.runToolCallCycle(
     { id: 'call_s', name: 'web_search', arguments: '{}' },
     { provider: { baseUrl: 'http://127.0.0.1:1', apiKey: 'none' }, signal: new AbortController().signal },
-    { availability: { imageReady: false }, signal: new AbortController().signal }
+    { availability: {}, signal: new AbortController().signal }
   )
   assert.equal(badSchema.kind, 'rejected')
   assert.ok(badSchema.message.includes('schema validation'))
@@ -685,13 +682,13 @@ test('v2 executor: parallel batch partitions readonly tools vs unavailable order
       { id: 'b', name: 'web_search', arguments: '{"query":"y"}' },
       { id: 'd', name: 'image_generate', arguments: '{"prompt":"x"}' },
     ],
-    { imageReady: false }
+    {}
   )
   assert.deepEqual(
     parallel.map((call) => call.id),
     ['a', 'b']
   )
-  // image_generate غير متاح أصلًا (لا موديل صور) فتبقى تتابعية
+  // image_generate متقاعدة (أُزيلت من السجل) فتبقى تتابعية لترفض برسالة واضحة
   assert.deepEqual(
     sequential.map((call) => call.id),
     ['d']
@@ -699,7 +696,7 @@ test('v2 executor: parallel batch partitions readonly tools vs unavailable order
 })
 
 test('v2 prompt: the tool-use directive follows the registry (multi-call + no premature success)', () => {
-  const directive = corePrompt.buildToolUseDirective({ imageReady: false })
+  const directive = corePrompt.buildToolUseDirective({})
   assert.ok(directive.includes('web_search'))
   assert.ok(directive.includes('multiple tool calls in the same turn'))
   assert.ok(directive.includes('Never claim'))

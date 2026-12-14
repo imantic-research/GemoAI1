@@ -33,4 +33,3 @@ export {
   sendPlainMessageToNewSession,
 } from './send.js'
 export { isAutoResumeCandidate, maybeAutoResume } from './autoResume.js'
-export { regenerateImage, useImageRegen } from './imageRegen.js'

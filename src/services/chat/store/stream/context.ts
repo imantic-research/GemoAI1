@@ -21,10 +21,6 @@ import type { AssistantMessage } from '../../types.js'
 import { get, getSession, set, noteStreamPulse, streamFlushes, titleRequests, updateReply } from '../core.js'
 import type { Request } from '../engine.js'
 
-export const IMAGE_KEYWORD_FALLBACK_RE =
-  /\b(?:image|images|picture|pictures|pics?|photo|photos|photograph|draw|drawing|paint|painting|sketch|illustration|artwork|logo|poster|wallpaper|portrait|avatar|sticker|pfp)\b|صور|ارسم|رسم|رسمة|لوحة|لوجو|لوغو/i
-
-
 export const rememberTraced = (
   content: string,
   category: MemoryCategory,
@@ -96,8 +92,8 @@ const createState = (
    * (regex) يقرر عن المستخدم أن الرسالة «تستحق» إعلانات أدوات، فترفض
    * المزودات الطلب 400 وتظهر دورة «Recovering from an error» في أول رسالة
    * أو مع أي صياغة سؤال غريبة تطابق المصنّف خطأً. الآن: الأدوات تُفعَّل
-   * حصراً بطلب صريح من المستخدم — @tools أو زر الأدوات أو أوضاع البحث
-   * والصور و@3d — والشات الصريح يبقى شاتاً نقياً بلا أي تدخل خفي. */
+   * حصراً بطلب صريح من المستخدم — @tools أو زر الأدوات أو وضع البحث
+   * و@3d — والشات الصريح يبقى شاتاً نقياً بلا أي تدخل خفي. */
   const toolsEnabled = request.tools === true
 
     const AGENT_TOOL_NAMES: ReadonlySet<string> = registryToolNames()
@@ -145,7 +141,7 @@ const createState = (
     searchContext: undefined as string | undefined,
     providerContext: requestContext,
     model: requestModel,
-    toolAvailability: { imageReady: false } as ToolAvailability,
+    toolAvailability: {} as ToolAvailability,
     tools: [] as import('../../../api/openai.js').OpenAIToolSpec[],
     toolCalls: [] as AgentToolCall[],
     blockedRepeatCalls: new Set<string>(),
@@ -175,9 +171,6 @@ reply: initial,
     permissionRefusalFixUsed: false,
     claimFixUsed: false,
     deliveryClaimed: false,
-    imagesGenerated: 0,
-    imageHonestyNotice: undefined as string | undefined,
-    imageCapabilityNotice: undefined as string | undefined,
     searchNotice: undefined as string | undefined,
     engineRound: 0,
     qualityFixRounds: 0,

@@ -1,29 +1,17 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
-import { useSettings } from '../settings.js'
 import { currentToken } from '../auth/store.js'
 import { listModels, providerProxyCall, verifyOpenAIKey, type ProviderProxyResult } from '../api/openai.js'
-import { isImageModel, type ImageErrorKind } from '../api/imageGen.js'
 import { ApiError } from '../api/client.js'
 import type { DiscoveredModel, Provider, ProviderContext, ProviderKind } from './types.js'
 import { invalidateModel, invalidateProvider } from './capabilityCache.js'
 import { getValidEffort } from './capabilities.js'
-import { isChatCapableModel, miMoTokenPlanRegionPreserved, recognizeMiMoTokenPlanRegion } from './modelModality.js'
+import { isChatCapableModel } from './modelModality.js'
 import {
-  resolveImageTarget,
-  type ImageCapabilityEvidence,
-  type ImageCapabilityStatus,
-  type ImageOperation,
-  type ImageResolutionLayer,
-  type ImageResolutionReason,
-} from './imageRouter.js'
-import {
-  imageSelectionClass,
   ingestCatalogForProvider,
   invalidateProviderCapabilities,
   isChatModelProviderRejected,
   operationRegistrySnapshot,
-  recordImageGenerationOutcome,
 } from './operationRegistry.js'
 
 const PROVIDERS_KEY = 'chat-demo:providers'
@@ -35,10 +23,17 @@ export const GEMO_CLOUD_PROVIDER_ID = 'gemo-cloud'
 
 export const GEMO_CLOUD_BASE_URL = '/v1'
 
+/**
+ * v2.9 (أمر «زيل من جذور تبع free gemo and lite and super gemo و غيرهم بي
+ * Gemo-2.7») — نموذج مدمج واحد فقط: Gemo-2.7 على deepseek-v4.1-flash-1017.
+ * موديلات الصور المدمجة أُزيلت مع ميزة التوليد كلياً.
+ */
+export const GEMO_MODEL_ID = 'gemo-2.7'
+
 const gemoCloudSnapshot = (): DiscoveredModel[] => [
   {
-    id: 'super-gemo',
-    name: 'Super Gemo',
+    id: GEMO_MODEL_ID,
+    name: 'Gemo-2.7',
     ownedBy: 'gemo',
     ready: true,
     contextLength: 1048576,
@@ -46,58 +41,6 @@ const gemoCloudSnapshot = (): DiscoveredModel[] => [
     inputModalities: ['text', 'image'],
     outputModalities: ['text'],
     streaming: true,
-    pricing: { prompt: null, cachedPrompt: null, completion: null },
-    rateLimitPerMinute: null,
-  },
-  {
-    id: 'gemo-free',
-    name: 'Gemo Free',
-    ownedBy: 'gemo',
-    ready: true,
-    contextLength: 1048576,
-    maxOutputTokens: 16384,
-    inputModalities: ['text', 'image'],
-    outputModalities: ['text'],
-    streaming: true,
-    pricing: { prompt: null, cachedPrompt: null, completion: null },
-    rateLimitPerMinute: null,
-  },
-  {
-    id: 'gemo-lite',
-    name: 'Gemo Lite',
-    ownedBy: 'gemo',
-    ready: true,
-    contextLength: 32768,
-    maxOutputTokens: 8192,
-    inputModalities: ['text'],
-    outputModalities: ['text'],
-    streaming: true,
-    pricing: { prompt: null, cachedPrompt: null, completion: null },
-    rateLimitPerMinute: null,
-  },
-  {
-    id: 'gemo-image',
-    name: 'Gemo Image',
-    ownedBy: 'gemo',
-    ready: true,
-    contextLength: null,
-    maxOutputTokens: null,
-    inputModalities: ['text'],
-    outputModalities: ['image'],
-    streaming: false,
-    pricing: { prompt: null, cachedPrompt: null, completion: null },
-    rateLimitPerMinute: null,
-  },
-  {
-    id: 'gemo-image-pro',
-    name: 'Gemo Image Pro',
-    ownedBy: 'gemo',
-    ready: true,
-    contextLength: null,
-    maxOutputTokens: null,
-    inputModalities: ['text'],
-    outputModalities: ['image'],
-    streaming: false,
     pricing: { prompt: null, cachedPrompt: null, completion: null },
     rateLimitPerMinute: null,
   },
@@ -115,18 +58,10 @@ const builtinProviders = (): Provider[] => [
     createdAt: 0,
     models: gemoCloudSnapshot(),
     modelsFetchedAt: null,
-    defaultModel: 'super-gemo',
+    defaultModel: GEMO_MODEL_ID,
   },
 ]
 
-const withCloudImageModels = (models: DiscoveredModel[]): DiscoveredModel[] => {
-  const missing = gemoCloudSnapshot().filter(
-    (snapshotModel) =>
-      snapshotModel.outputModalities.includes('image') &&
-      !models.some((model) => model.id === snapshotModel.id)
-  )
-  return missing.length === 0 ? models : [...models, ...missing.map(normalizeModel)]
-}
 
 const normalizeModel = (model: DiscoveredModel): DiscoveredModel => ({
   ...model,
@@ -162,8 +97,16 @@ const readProviders = (): Provider[] | null => {
       const local = byId.get(preset.id)
       const mergedBase: Provider = { ...preset, ...local }
       if (preset.id === GEMO_CLOUD_PROVIDER_ID) {
-        mergedBase.models = withCloudImageModels(Array.isArray(local?.models) ? local!.models : [])
+        // v2.9 — قائمة المدمج من الكود دائماً: أي قائمة قديمة محلية
+        // (gemo-free / super-gemo / gemo-image …) لا تعود تظهر إطلاقاً.
+        mergedBase.models = gemoCloudSnapshot()
         mergedBase.name = preset.name
+        if (
+          !mergedBase.defaultModel ||
+          !mergedBase.models.some((model) => model.id === mergedBase.defaultModel)
+        ) {
+          mergedBase.defaultModel = GEMO_MODEL_ID
+        }
       }
       const merged = mergedBase
       if (!Array.isArray(merged.models)) {
@@ -351,14 +294,6 @@ export const updateProviderInput = (
   input: { name: string; baseUrl: string; apiKey: string | null }
 ) => {
   const before = getState().providers.find((item) => item.id === id)
-  if (before && !miMoTokenPlanRegionPreserved(before.baseUrl, input.baseUrl)) {
-    const region = recognizeMiMoTokenPlanRegion(before.baseUrl)
-    throw new Error(
-      `MiMo Token Plan region mismatch: the provider is currently bound to the ${region?.label ?? ''} region (${before.baseUrl}). ` +
-        `Changing the base URL to "${input.baseUrl}" would silently move inference and connection tests to a different region. ` +
-        'Update the region explicitly (and re-verify the API key belongs to that region) instead of relying on an accidental edit.'
-    )
-  }
   updateProvider(id, (provider) => ({
     ...provider,
     name: input.name.trim() || provider.name,
@@ -395,7 +330,7 @@ export const setProviderModels = (id: string, models: DiscoveredModel[]) => {
     if (models.length === 0) {
       return provider
     }
-    const finalModels = id === GEMO_CLOUD_PROVIDER_ID ? withCloudImageModels(models) : models
+    const finalModels = models
     return {
       ...provider,
       models: finalModels,
@@ -503,7 +438,7 @@ export const getActiveModelId = (): string => {
     return provider.defaultModel
   }
   return (
-    provider.models.find((model) => chatUsable(model.id))?.id ?? provider.models[0]?.id ?? 'glm-5.3'
+    provider.models.find((model) => chatUsable(model.id))?.id ?? provider.models[0]?.id ?? GEMO_MODEL_ID
   )
 }
 
@@ -512,222 +447,6 @@ export const getActiveModelInfo = (modelId: string): DiscoveredModel | null =>
 
 export const getModelInfoIn = (provider: Provider | null | undefined, modelId: string): DiscoveredModel | null =>
   provider ? provider.models.find((model) => model.id === modelId) ?? null : null
-
-export const findImageModelId = (provider?: Provider): string | null => {
-  const target = provider ?? getActiveProvider()
-  const { records, now } = operationRegistrySnapshot()
-  const usable = target.models.filter(
-    (model) => isImageModel(model) && imageSelectionClass(records, target.id, model.id, now) !== 'excluded'
-  )
-  return (
-    usable.find((model) => imageSelectionClass(records, target.id, model.id, now) === 'confirmed')?.id ??
-    usable[0]?.id ??
-    null
-  )
-}
-
-export type ImageGenTarget = {
-  provider: Provider
-  context: ProviderContext
-  modelId: string
-  source: 'explicit' | 'auto'
-  resolution: {
-    operation: ImageOperation
-    layer: ImageResolutionLayer
-    capability: ImageCapabilityEvidence
-    capabilityStatus: ImageCapabilityStatus
-  }
-}
-
-export type ImageGenResolution = {
-  target: ImageGenTarget | null
-  operation: ImageOperation
-  layer: ImageResolutionLayer
-  capability: ImageCapabilityEvidence
-  capabilityStatus: ImageCapabilityStatus
-  registryDetail?: string
-  reason?: ImageResolutionReason
-  incompatibility?: { explanation: string; recommendation?: string }
-}
-
-export type GetImageGenTargetOptions = {
-  chatModelId?: string
-  chatModelOutputModalities?: string[]
-}
-
-export const resolveImageGen = (options?: GetImageGenTargetOptions): ImageGenResolution => {
-  const { imageProviderId, imageModelId } = useSettings.getState()
-  const { providers, activeId } = getState()
-  const activeProvider = providers.find((item) => item.id === activeId) ?? providers[0]
-  const chatModelId = options?.chatModelId ?? activeProvider?.defaultModel ?? activeProvider?.models[0]?.id ?? ''
-  const chatModelInfo = activeProvider
-    ? getModelInfoIn(activeProvider, chatModelId)
-    : null
-  const resolved = resolveImageTarget({
-    operation: 'image.generation',
-    imageProviderId,
-    imageModelId,
-    providers,
-    activeProviderId: activeProvider?.id ?? '',
-    activeModelId: chatModelId,
-    activeModelOutputModalities:
-      options?.chatModelOutputModalities ?? chatModelInfo?.outputModalities ?? [],
-    registry: operationRegistrySnapshot(),
-  })
-  if (!resolved.target) {
-    return {
-      target: null,
-      operation: resolved.operation,
-      layer: resolved.layer,
-      capability: resolved.capability,
-      capabilityStatus: resolved.capabilityStatus,
-      ...(resolved.registryDetail ? { registryDetail: resolved.registryDetail } : {}),
-      ...(resolved.incompatibility ? { incompatibility: resolved.incompatibility } : {}),
-      reason: resolved.reason,
-    }
-  }
-  const provider = providers.find((item) => item.id === resolved.target!.providerId)
-  if (!provider) {
-    return { target: null, operation: resolved.operation, layer: 'none', capability: null, capabilityStatus: null, reason: 'explicit-provider-missing' }
-  }
-  return {
-    operation: resolved.operation,
-    layer: resolved.layer,
-    capability: resolved.capability,
-    capabilityStatus: resolved.capabilityStatus,
-    target: {
-      provider,
-      context: getProviderContext(provider),
-      modelId: resolved.target.modelId,
-      source: resolved.target.source,
-      resolution: {
-        operation: resolved.operation,
-        layer: resolved.layer,
-        capability: resolved.capability,
-        capabilityStatus: resolved.capabilityStatus,
-      },
-    },
-  }
-}
-
-export const getImageGenTarget = (options?: GetImageGenTargetOptions): ImageGenTarget | null =>
-  resolveImageGen(options).target
-
-export type ImageTestDiagnostics = {
-  operation: ImageOperation
-  layer: ImageResolutionLayer
-  capability: ImageCapabilityEvidence
-  capabilityStatus: ImageCapabilityStatus
-  requestSent: boolean
-  providerId: string
-  providerName: string
-  modelId: string
-  baseUrl: string
-  endpoint: string | null
-  attemptedEndpoints: string[]
-  status?: number
-}
-
-export type ImageTestResult =
-  | { ok: true; src: string; endpoint: string; diagnostics: ImageTestDiagnostics }
-  | { ok: false; reason: ImageErrorKind; error: string; diagnostics: ImageTestDiagnostics }
-
-const imageTestDiagnostics = (
-  target: ImageGenTarget,
-  attemptedEndpoints: string[]
-): Pick<ImageTestDiagnostics, 'operation' | 'layer' | 'capability' | 'capabilityStatus' | 'requestSent' | 'providerId' | 'providerName' | 'modelId' | 'baseUrl' | 'attemptedEndpoints'> => ({
-  operation: target.resolution.operation,
-  layer: target.resolution.layer,
-  capability: target.resolution.capability,
-  capabilityStatus: target.resolution.capabilityStatus,
-  requestSent: true,
-  providerId: target.provider.id,
-  providerName: target.provider.name,
-  modelId: target.modelId,
-  baseUrl: target.context.baseUrl,
-  attemptedEndpoints,
-})
-
-export const testImageGeneration = async (
-  target: ImageGenTarget,
-  signal?: AbortSignal
-): Promise<ImageTestResult> => {
-  const { validateOperation } = await import('./modelModality.js')
-  const preflight = validateOperation({
-    operation: 'image.generation',
-    protocol: target.context.kind,
-    baseUrl: target.context.baseUrl,
-    modelId: target.modelId,
-    modelModalities: {
-      inputModalities: target.provider.models.find((model) => model.id === target.modelId)?.inputModalities,
-      outputModalities: target.provider.models.find((model) => model.id === target.modelId)?.outputModalities,
-    },
-  })
-  if (!preflight.compatible) {
-    return {
-      ok: false,
-      reason: 'model',
-      error: preflight.explanation,
-      diagnostics: {
-        operation: target.resolution.operation,
-        layer: target.resolution.layer,
-        capability: target.resolution.capability,
-        capabilityStatus: 'excluded',
-        endpoint: null,
-        requestSent: false,
-        providerId: target.provider.id,
-        providerName: target.provider.name,
-        modelId: target.modelId,
-        baseUrl: target.context.baseUrl,
-        attemptedEndpoints: [],
-      },
-    }
-  }
-  const { generateImage, imageEndpointCandidates, cachedImageEndpoint, classifyImageError } = await import('../api/imageGen.js')
-  const cached = cachedImageEndpoint(target.context.id, target.context.baseUrl)
-  const candidates = imageEndpointCandidates(target.context.baseUrl, target.modelId)
-  const attemptedEndpoints = [...new Set([cached, ...candidates].filter(Boolean) as string[])]
-  const base = imageTestDiagnostics(target, attemptedEndpoints)
-  try {
-    const result = await generateImage(
-      target.context,
-      target.modelId,
-      'A single small red circle centered on a plain white background, minimal compatibility test.',
-      signal
-    )
-    recordImageGenerationOutcome(target.context.id, target.modelId, {
-      ok: true,
-      endpoint: result.endpoint,
-    })
-    return {
-      ok: true,
-      src: result.src,
-      endpoint: result.endpoint ?? '',
-      diagnostics: { ...base, endpoint: result.endpoint ?? attemptedEndpoints[0] ?? null },
-    }
-  } catch (error) {
-    const info = classifyImageError(error)
-    recordImageGenerationOutcome(target.context.id, target.modelId, {
-      ok: false,
-      kind: info.kind,
-      detail: info.message,
-    })
-    const lastAttempted = attemptedEndpoints[attemptedEndpoints.length - 1] ?? null
-    return {
-      ok: false,
-      reason: info.kind,
-      error: info.message || info.kind,
-      diagnostics: { ...base, endpoint: lastAttempted, status: info.status },
-    }
-  }
-}
-
-const ANIMATED_MODEL_RE = /(cogvideo|kling|wanx|wan2|video|t2v|i2v|anim|gif)/i
-
-export const findAnimatedModelId = (provider?: Provider): string | null => {
-  const target = provider ?? getActiveProvider()
-  return target.models.find((model) => ANIMATED_MODEL_RE.test(model.id))?.id ?? null
-}
 
 type PinnedModelsState = {
   map: Record<string, string[]>

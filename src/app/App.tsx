@@ -20,7 +20,6 @@ import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
 import { usePageNav } from '../services/nav.js'
 import { chatPathForSession, replacePath, setActiveSessionId } from '../services/nav.js'
-import { refreshImageQuota } from '../services/chat/imageQuota.js'
 import { useAuth } from '../services/auth/store.js'
 import { consumeAfterAuth } from '../components/auth/signInDialogState.js'
 import { PluginCenter } from '../components/plugins/PluginCenter.js'
@@ -158,9 +157,6 @@ export const App = () => {
   // وP1.10 — استهلاك فعل «Sign in and retry» بعد نجاح الدخول
   useEffect(() => {
     consumeAfterAuth(Boolean(user))
-    if (user) {
-      void refreshImageQuota()
-    }
   }, [user])
 
   return (

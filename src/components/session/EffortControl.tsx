@@ -50,11 +50,14 @@ const levelDescKey: Record<EffortLevel, TranslationKey> = {
   high: 'effortDescHigh',
 }
 
-/** أيقونة الأعمدة الأربعة — عددها المضيء يعبّر عن المستوى (تعبير، لا رقم). */
-const EffortBars = ({ level, bars = 4 }: { level: number; bars?: number }) => (
+/** v2.9 — عدّاد جهد بأربعة أعمدة دائمة: عدد الأعمدة المضيئة يعبّر عن
+ *  المستوى نسبيًا (نصف = Low، كامل = High) — بلا أعمدة صغيرة يبدو أنها
+ *  مكسورة عندما يدعم النموذج مستويين فقط (أمر المستخدم حول أيقونة جنب
+ *  «High»).
+ */
+const EffortBars = ({ lit, total = 4 }: { lit: number; total?: number }) => (
   <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden>
-    {Array.from({ length: bars }, (_, bar) => {
-      const on = level >= 0 && bar <= level
+    {Array.from({ length: total }, (_, bar) => {
       const height = 4.5 + bar * 2.4
       return (
         <rect
@@ -65,12 +68,16 @@ const EffortBars = ({ level, bars = 4 }: { level: number; bars?: number }) => (
           height={height}
           rx="1.05"
           fill="currentColor"
-          opacity={on ? 1 : 0.3}
+          opacity={bar < lit ? 1 : 0.3}
         />
       )
     })}
   </svg>
 )
+
+/** عدد الأعمدة المضيئة لمستوى داخل قائمة من `count` مستوى — نسبي دائماً. */
+const litBarsFor = (index: number, count: number): number =>
+  Math.max(1, Math.round(((index + 1) / Math.max(1, count)) * 4))
 
 export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefObject<HTMLDivElement | null> }) => {
   const t = useTranslate()
@@ -189,7 +196,7 @@ export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefOb
           }
         }}
       >
-        <EffortBars level={levelIndex} bars={Math.min(supported.length, 4)} />
+        <EffortBars lit={activeLevel ? litBarsFor(levelIndex, supported.length) : 0} />
         <span className={styles.triggerLabel}>{label}</span>
       </button>
       {open
@@ -237,7 +244,7 @@ export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefOb
                         </span>
                       ) : (
                         <span className={styles.optionGlyph}>
-                          <EffortBars level={row.index} bars={supported.length} />
+                          <EffortBars lit={litBarsFor(row.index, supported.length)} />
                         </span>
                       )}
                       <span className={styles.optionText}>

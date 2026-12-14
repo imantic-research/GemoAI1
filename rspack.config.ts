@@ -185,6 +185,13 @@ export default defineConfig(
       historyApiFallback: true,
       proxy: [
         {
+          // v2.9 — محلياً: مسارات /v1 تصل إلى `wrangler dev` (127.0.0.1:8787)
+          // فيعمل /v1/firebase-config و/quota والشات في التطوير كما في الإنتاج.
+          context: ['/v1'],
+          target: 'http://127.0.0.1:8787',
+          changeOrigin: true,
+        },
+        {
           context: ['/intern-ai-proxy'],
           target: 'https://discovery-api.intern-ai.org.cn',
           changeOrigin: true,

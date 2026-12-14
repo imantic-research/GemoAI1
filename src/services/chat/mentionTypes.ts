@@ -1,1 +1,1 @@
-export type ComposerToolId = 'image' | 'deepresearch'
+export type ComposerToolId = 'deepresearch'

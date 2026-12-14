@@ -23,7 +23,7 @@ const MINIMAL_LOW_MEDIUM_HIGH: EffortLevel[] = ['minimal', 'low', 'medium', 'hig
 const LOW_HIGH: EffortLevel[] = ['low', 'high']
 
 const MODEL_EFFORT_OVERRIDES: Record<string, EffortLevel[] | null> = {
-  'gemo-lite': null,
+  'gemo-2.7': LOW_HIGH, // same live engine: deepseek-v4.1-flash-1017
   'agents-a1': MINIMAL_LOW_MEDIUM_HIGH,
   'atria-dawn': MINIMAL_LOW_MEDIUM_HIGH,
   'atria-dawn-preview': MINIMAL_LOW_MEDIUM_HIGH,

@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // v0.7.0 — اسم الـWorker يطابق النشر الحي (gemo-chat.imanticresearch.workers.dev)
+  // v2.9 — اسم الـWorker يطابق النشر الحي (gemo-chat.imanticresearch.workers.dev)
   "name": "gemo-chat",
   "build": {
     "command": "npm run build",
@@ -26,13 +26,20 @@
     }
   ],
   "vars": {
-    // v2.8 security fix (GitHub secret-scanning alert): FIREBASE_API_KEY
-    // لم يعد يُكتب في الملف — يُضبط كسر Worker عبر `wrangler secret put
-    // FIREBASE_API_KEY` (الأسرار تعيش في Cloudflare وتحفظ قيمتها عبر كل
-    // نشر). التشغيل المحلي يستخدم .env (راجع .env.example).
+    // ---------------------------------------------------------------------------
+    // v2.9 (أمر «صلح wrangler.jsonc كيف مخلي مفتاح في ملف هيك» + «رح يصير
+    // هذه هوا تبع sk-… و https://discovery-api.intern-ai.org.cn/v1»):
+    // لا مفتاح في هذا الملف إطلاقاً — ولا مفتاح في أي ملف في المستودع.
+    //   - GEMO_API_KEY        → سرّ Worker فقط: npx wrangler secret put GEMO_API_KEY
+    //   - FIREBASE_API_KEY    → سرّ Worker فقط: npx wrangler secret put FIREBASE_API_KEY
+    //   - مفتاح Firebase      → يُجلب وقت التشغيل عبر /v1/firebase-config
+    // الأسرار تعيش في Cloudflare وتحفظ قيمتها عبر كل نشر. التشغيل المحلي
+    // يستخدم .env (راجع .env.example).
+    // ---------------------------------------------------------------------------
     "FIREBASE_PROJECT_ID": "gemo-e647e",
-    "MIMO_BASE_URL": "https://token-plan-sgp.xiaomimimo.com/v1",
-    "DAILY_TOKEN_LIMIT": "1000000",
+    // المزوّد الوحيد v2.9 — Gemo-2.7 (deepseek-v4.1-flash-1017).
+    "GEMO_BASE_URL": "https://discovery-api.intern-ai.org.cn/v1",
+    // زر Browser Run في الواجهة يفحص هذا المتغير عبر رسالة الإعداد الصادقة.
     "CF_ACCOUNT_ID": "6778bba84f19a93209f036fc9d7c5baf",
   }
 }

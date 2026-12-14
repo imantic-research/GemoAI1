@@ -17,8 +17,9 @@ We aim to acknowledge a report within 3 business days.
 
 | Secret | Location | Never |
 |---|---|---|
-| `MIMO_API_KEY`, `OPENROUTER_API_KEY`, `BROWSER_RUN_API_TOKEN`, `ADMIN_TOKEN` | Cloudflare Worker secrets (`wrangler secret put`) | in `wrangler.jsonc`, in the repo, in the SPA |
-| `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID` | Worker `vars` (public by design) | — |
+| `GEMO_API_KEY` (the single provider key, v2.9), `BROWSER_RUN_API_TOKEN`, `ADMIN_TOKEN` | Cloudflare Worker secrets (`wrangler secret put`) | in `wrangler.jsonc`, in the repo, in the SPA |
+| `FIREBASE_API_KEY` | Worker secret; served to the SPA at runtime via `GET /v1/firebase-config` (v2.9 — never committed; the public GitHub secret-scanning alert was purged from git history) | in any file in the repo, in the SPA bundle |
+| `FIREBASE_PROJECT_ID`, `GEMO_BASE_URL` | Worker `vars` (public identifiers by design) | — |
 | User provider API keys | the user's own browser storage | on the server |
 
 ## Known trust boundaries

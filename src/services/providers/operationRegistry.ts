@@ -1,11 +1,8 @@
 import { create } from 'zustand'
 import type { DiscoveredModel } from './types.js'
-import { isImageModel } from '../api/imageGen.js'
 
 export type OperationId =
   | 'chat.completion'
-  | 'image.generation'
-  | 'image.edit'
   | 'speech.synthesis'
   | 'speech.recognition'
   | 'embeddings'
@@ -107,31 +104,6 @@ export const ingestCatalogMetadata = (
     const inputModalities = model.inputModalities ?? []
     if (modalities.length === 0 && inputModalities.length === 0) {
       continue
-    }
-    if (modalities.length > 0) {
-      const existing = effectiveOperationRecord(next, providerId, model.id, 'image.generation', now)
-      if (existing?.evidence !== 'server-receipt') {
-        if (!modalities.includes('image') && isImageModel({ id: model.id, outputModalities: modalities })) {
-          next = setOperationRecord(next, providerId, model.id, 'image.generation', null, now)
-        } else {
-          const declared = modalities.includes('image')
-            ? { status: 'supported' as const }
-            : { status: 'unsupported' as const }
-          next = setOperationRecord(
-            next,
-            providerId,
-            model.id,
-            'image.generation',
-            {
-              ...declared,
-              evidence: 'metadata',
-              verifiedAt: now,
-              expiresAt: 0,
-            },
-            now
-          )
-        }
-      }
     }
     next = ingestModalityOperation(next, providerId, model.id, 'speech.synthesis', modalities, 'audio', now)
     next = ingestModalityOperation(next, providerId, model.id, 'speech.recognition', inputModalities, 'audio', now)
@@ -237,21 +209,6 @@ export const purgeProviderRecords = (
   return changed ? next : state
 }
 
-export type ImageSelectionClass = 'confirmed' | 'unverified' | 'excluded'
-
-export const imageSelectionClass = (
-  state: OperationRegistryState,
-  providerId: string,
-  modelId: string,
-  now: number
-): ImageSelectionClass => {
-  const record = effectiveOperationRecord(state, providerId, modelId, 'image.generation', now)
-  if (!record) {
-    return 'unverified'
-  }
-  return record.status === 'supported' ? 'confirmed' : 'excluded'
-}
-
 const STORAGE_KEY = 'chat-demo:operation-capabilities'
 
 const loadStoredState = (): OperationRegistryState => {
@@ -290,27 +247,6 @@ export const operationRegistrySnapshot = (): { records: OperationRegistryState; 
 export const ingestCatalogForProvider = (providerId: string, models: DiscoveredModel[]) => {
   const now = Date.now()
   const records = ingestCatalogMetadata(useOperationCapabilities.getState().records, providerId, models, now)
-  useOperationCapabilities.setState({ records })
-  persistState(records)
-}
-
-export const recordImageGenerationOutcome = (
-  providerId: string,
-  modelId: string,
-  outcome: { ok: boolean; kind?: string; endpoint?: string; detail?: string }
-) => {
-  if (!providerId || !modelId) {
-    return
-  }
-  const now = Date.now()
-  let records = useOperationCapabilities.getState().records
-  if (outcome.ok) {
-    records = recordOperationPositive(records, providerId, modelId, 'image.generation', outcome.endpoint, now)
-  } else if (outcome.kind === 'model') {
-    records = recordOperationNegative(records, providerId, modelId, 'image.generation', outcome.detail, now)
-  } else {
-    return
-  }
   useOperationCapabilities.setState({ records })
   persistState(records)
 }

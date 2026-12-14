@@ -78,8 +78,6 @@ export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 export type ReplyIntent = {
   plan?: boolean
   tools?: boolean
-  image?: boolean
-  gif?: boolean
   threeD?: boolean
 }
 

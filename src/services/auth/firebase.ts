@@ -9,15 +9,56 @@ import {
   type Auth,
 } from 'firebase/auth'
 
+/**
+ * v2.9 (أمر «صلح wrangler.jsonc كيف مخلي مفتاح في ملف هيك» + تحذير GitHub
+ * secret-scanning) — المفتاح ما عاد يُكتب في أي ملف إطلاقاً:
+ *
+ *  - apiKey يُجلب وقت التشغيل من الـWorker عبر GET /v1/firebase-config
+ *    (القيمة تعيش في سرّ Cloudflare حصراً — انظر wrangler.jsonc).
+ *  - باقي الحقول معرّفات عامة بتصميم Firebase نفسه (كل تطبيق ويب يعرضها)،
+ *    وهي التي تربط الجلسة بمشروع gemo-e647e — لا تحذير أمني عليها.
+ *  - main.tsx يستدعي initFirebaseConfig() قبل أول رسم، فلا مسار يستدعي
+ *    getGemoAuth() قبل جهوزية المفتاح.
+ */
+
 export const FIREBASE_CONFIG = {
-  apiKey: 'REMOVED_LEAKED_SECRET',
+  apiKey: '',
   authDomain: 'gemo-e647e.firebaseapp.com',
   projectId: 'gemo-e647e',
   storageBucket: 'gemo-e647e.firebasestorage.app',
   messagingSenderId: '525265592216',
   appId: '1:525265592216:web:fc8cfd2579c5b6156315ed',
   measurementId: 'G-D1130JYY53',
-} as const
+}
+
+let configPromise: Promise<void> | null = null
+
+/** يجلب مفتاح Firebase من الـWorker مرة واحدة قبل أول رسم (idempotent). */
+export const initFirebaseConfig = (): Promise<void> => {
+  if (configPromise) {
+    return configPromise
+  }
+  configPromise = (async () => {
+    if (FIREBASE_CONFIG.apiKey) {
+      return
+    }
+    try {
+      const response = await fetch('/v1/firebase-config', {
+        headers: { Accept: 'application/json' },
+      })
+      if (!response.ok) {
+        return
+      }
+      const body = (await response.json()) as { apiKey?: unknown }
+      if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
+        FIREBASE_CONFIG.apiKey = body.apiKey.trim()
+      }
+    } catch {
+      // أول تحميل بلا شبكة (PWA shell) — الدخول يفشل بصدق حتى المحاولة القادمة
+    }
+  })()
+  return configPromise
+}
 
 let authInstance: Auth | null = null
 

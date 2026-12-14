@@ -249,9 +249,6 @@ export const canonicalOperationEndpoint = (
   switch (operation) {
     case 'chat.completion':
       return `${base}/chat/completions`
-    case 'image.generation':
-    case 'image.edit':
-      return `${base}/images/generations`
     case 'speech.synthesis':
       return /(^|[^a-z])tts([^a-z]|$)/i.test(modelId) && /^mimo-v/i.test(modelId)
         ? `${base}/chat/completions`
@@ -266,16 +263,12 @@ export const canonicalOperationEndpoint = (
 }
 
 const OPERATION_REQUIRED_OUTPUTS: Partial<Record<OperationId, readonly ModelModality[]>> = {
-  'image.generation': ['image-generation'],
-  'image.edit': ['image-editing'],
   'speech.synthesis': ['speech-synthesis'],
   'speech.recognition': ['speech-recognition'],
   embeddings: ['embeddings'],
 }
 
 const OPERATION_FORBIDDEN_OUTPUTS: Partial<Record<OperationId, readonly ModelModality[]>> = {
-  'image.generation': [...IMAGE_INCOMPATIBLE_OUTPUTS],
-  'image.edit': [...IMAGE_INCOMPATIBLE_OUTPUTS],
   'speech.synthesis': ['embeddings', 'speech-recognition', 'video-generation'],
   'speech.recognition': ['speech-synthesis', 'voice-design', 'voice-cloning', 'embeddings'],
   embeddings: ['speech-synthesis', 'speech-recognition', 'image-generation'],
@@ -319,30 +312,7 @@ export const validateOperation = (input: OperationValidationInput): OperationVal
 }
 
 const RECOMMENDATION_BY_OPERATION: Partial<Record<OperationId, string>> = {
-  'image.generation': 'Select an image-output model (metadata declares image output, or a known image family) for image generation.',
-  'image.edit': 'Image editing requires an image-editing model; use image generation for new images.',
   'speech.synthesis': 'Select a TTS model (e.g. mimo-v2.5-tts family) for speech synthesis.',
   'speech.recognition': 'Select an ASR model (e.g. mimo-v2.5-asr / whisper family) for speech recognition.',
   embeddings: 'Select an embedding model (e.g. bge / text-embedding family) for embeddings.',
-}
-
-export const MIMO_TOKEN_PLAN_REGIONS: ReadonlyArray<{ id: string; label: string; baseUrl: string }> = [
-  { id: 'singapore', label: 'Singapore', baseUrl: 'https://token-plan-sgp.xiaomimimo.com/v1' },
-  { id: 'china', label: 'China', baseUrl: 'https://token-plan-cn.xiaomimimo.com/v1' },
-  { id: 'europe', label: 'Europe (Amsterdam)', baseUrl: 'https://token-plan-ams.xiaomimimo.com/v1' },
-]
-
-export const recognizeMiMoTokenPlanRegion = (baseUrl: string): { regionId: string; label: string } | null => {
-  const normalized = baseUrl.trim().replace(/\/+$/, '').toLowerCase()
-  const match = MIMO_TOKEN_PLAN_REGIONS.find((region) => normalized.startsWith(region.baseUrl.toLowerCase()))
-  return match ? { regionId: match.id, label: match.label } : null
-}
-
-export const miMoTokenPlanRegionPreserved = (previousBaseUrl: string, nextBaseUrl: string): boolean => {
-  const previous = recognizeMiMoTokenPlanRegion(previousBaseUrl)
-  const next = recognizeMiMoTokenPlanRegion(nextBaseUrl)
-  if (!previous && !next) {
-    return true
-  }
-  return previous?.regionId === next?.regionId
 }

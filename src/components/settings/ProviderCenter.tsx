@@ -14,10 +14,6 @@ import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { classifyApiError } from '../../services/api/errors.js'
 import { ApiError } from '../../services/api/client.js'
 import {
-  setImageGenTarget,
-  useSettings,
-} from '../../services/settings.js'
-import {
   GEMO_CLOUD_PROVIDER_ID,
   addProvider,
   getProviderContext,
@@ -31,9 +27,6 @@ import {
   verifyProvider,
 } from '../../services/providers/store.js'
 import { isChatCapableModel } from '../../services/providers/modelModality.js'
-import { isImageModel } from '../../services/api/imageGen.js'
-import { resolveImageGen, testImageGeneration } from '../../services/providers/store.js'
-import type { SelectOption } from '../base/Select.js'
 import { PROVIDER_CATALOG, catalogModel, type ProviderCatalogEntry } from '../../services/providers/catalog.js'
 import type { Provider } from '../../services/providers/types.js'
 import { notifyTestResult } from '../../services/notifications/store.js'
@@ -189,7 +182,6 @@ export const ProviderCenter = () => {
         ))}
       </div>
       <DefaultModelSection />
-      <ImageModelSection />
       <div className={styles.securityNote}>
         <span className={styles.securityIcon} aria-hidden>
           <HeroIcon name="lock-closed" size={15} />
@@ -387,109 +379,6 @@ const ProviderRow = ({
           </button>
         </div>
       ) : null}
-    </div>
-  )
-}
-
-const ImageModelSection = () => {
-  const t = useTranslate()
-  const providers = useProviders((state) => state.providers)
-  const imageProviderId = useSettings((state) => state.imageProviderId)
-  const imageModelId = useSettings((state) => state.imageModelId)
-  const [testing, setTesting] = useState(false)
-  const [testResult, setTestResult] = useState<'ok' | 'failed' | null>(null)
-
-  const providerOptions: SelectOption<string>[] = [
-    { value: '', label: t('imageModelProviderAuto') },
-    ...providers.map((item) => ({ value: item.id, label: item.name })),
-  ]
-  const selectedProvider = imageProviderId
-    ? (providers.find((item) => item.id === imageProviderId) ?? null)
-    : null
-  const imageModels = (selectedProvider?.models ?? []).filter((model) => isImageModel(model))
-  const modelOptions: SelectOption<string>[] = [
-    { value: '', label: t('imageModelAutoModel') },
-    ...imageModels.map((model) => ({ value: model.id, label: model.name })),
-  ]
-
-  const resolution = resolveImageGen()
-  const resolvedLabel =
-    resolution.target && resolution.layer !== 'none'
-      ? t('imageModelResolved', { model: resolution.target.modelId, provider: resolution.target.provider.name })
-      : t('imageModelNone')
-
-  const runTest = async () => {
-    if (testing || resolution.target === null) {
-      return
-    }
-    setTesting(true)
-    setTestResult(null)
-    try {
-      const result = await testImageGeneration(resolution.target)
-      setTestResult(result.ok ? 'ok' : 'failed')
-    } catch {
-      setTestResult('failed')
-    } finally {
-      setTesting(false)
-    }
-  }
-
-  return (
-    <div className={clsx(settingsStyles.cell, styles.imageModelSection)}>
-      <div className={settingsStyles.row}>
-        <span className={styles.sectionBadge} aria-hidden>
-          <HeroIcon name="photo" size={16} />
-        </span>
-        <div className={settingsStyles.text}>
-          <div className={settingsStyles.label}>{t('imageModelTitle')}</div>
-          <div className={settingsStyles.description}>{resolvedLabel}</div>
-        </div>
-        <div className={styles.modelActions}>
-          {resolution.target && resolution.layer !== 'none' ? (
-            <Button variant="outlined" size="s" disabled={testing} onClick={() => void runTest()}>
-              {testing ? <span className={styles.spinner} /> : null}
-              {testing ? t('imageModelTesting') : t('imageModelTest')}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      <div className={styles.imageModelRows}>
-        <label className={styles.imageModelField}>
-          <span className={styles.imageModelLabel}>{t('imageModelProviderLabel')}</span>
-          <Select
-            ariaLabel={t('imageModelProviderLabel')}
-            className={styles.modelSelect}
-            value={imageProviderId ?? ''}
-            options={providerOptions}
-            onChange={(value) => {
-              setTestResult(null)
-              setImageGenTarget(value === '' ? null : value, null)
-            }}
-          />
-        </label>
-        {selectedProvider ? (
-          <label className={styles.imageModelField}>
-            <span className={styles.imageModelLabel}>{t('imageModelLabel')}</span>
-            <Select
-              ariaLabel={t('imageModelLabel')}
-              className={styles.modelSelect}
-              value={imageModelId ?? ''}
-              placeholder={t('imageModelNone')}
-              options={modelOptions}
-              onChange={(value) => {
-                setTestResult(null)
-                setImageGenTarget(imageProviderId, value === '' ? null : value)
-              }}
-            />
-          </label>
-        ) : null}
-        {testResult === 'ok' ? (
-          <span className={clsx(styles.imageModelStatus, styles.imageModelStatusOk)}>{t('imageModelTestOk')}</span>
-        ) : null}
-        {testResult === 'failed' ? (
-          <span className={clsx(styles.imageModelStatus, styles.imageModelStatusFail)}>{t('imageModelTestFailed')}</span>
-        ) : null}
-      </div>
     </div>
   )
 }
