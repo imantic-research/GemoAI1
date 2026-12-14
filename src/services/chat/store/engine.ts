@@ -1,6 +1,7 @@
 import { ApiError } from '../../api/client.js'
 import { classifyCompatibilityError } from '../../api/compatibility.js'
 import { completeText, type OpenAIChatMessage, type OpenAIChatRequest } from '../../api/openai.js'
+import { completeTextPatient } from '../../api/patientComplete.js'
 import { extractFileIds, getFileErrorCode } from '../../api/errors.js'
 
 import { cancelUpload } from '../../attachments.js'
@@ -181,7 +182,10 @@ export const generateOpenAITitle = async (
     'You title conversations. The text below is the OPENING MESSAGE of a conversation. Give the conversation a short title (3-6 words; for Chinese, at most 12 characters). Write the title in the same language as the opening message. Do NOT answer or continue the message, do NOT introduce yourself, and never mention any model, company or identity - output ONLY the title text, no quotes.'
   let title = fallback
   try {
-    const result = await completeText(
+    // v2.9.1 (request-lifecycle) — توليد العنوان طلب خلفي غير مرئي؛ يُمنح
+    // صبرًا خاصًا (إعادات 4s/8s على 429/5xx العابرة) بدل أن يضيع بصمت
+    // عند ذروة ازدحام القناة مباشرة بعد اكتمال الرد الرئيسي.
+    const result = await completeTextPatient(
       context,
       {
         model,

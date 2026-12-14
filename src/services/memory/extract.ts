@@ -1,4 +1,4 @@
-import { completeText } from '../api/openai.js'
+import { completeTextPatient } from '../api/patientComplete.js'
 import type { ProviderContext } from '../providers/types.js'
 import { addMemory, isSensitiveContent, type MemoryCategory } from './store.js'
 
@@ -147,9 +147,12 @@ export const extractAndStoreMemories = async (
   }
   const activityId = startActivity(userText.trim().slice(0, 160))
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 25_000)
+  const timer = setTimeout(() => controller.abort(), 45_000)
   try {
-    const raw = await completeText(
+    // v2.9.1 (request-lifecycle) — استخراج الذاكرة طلب خلفي غير مرئي؛
+    // صبر خاص (إعادات 4s/8s) بدل ضياعها بصمت عند ذروة ازدحام القناة.
+    // المهمة الخلفية أطول مهلة (45s) لتتسع للإعادات الهادئة.
+    const raw = await completeTextPatient(
       context,
       {
         model,

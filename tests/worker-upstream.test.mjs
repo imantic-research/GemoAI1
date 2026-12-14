@@ -68,7 +68,7 @@ test('upstream retry: 429 عابرة واحدة تُعاد ثم تنجح — ا�
   assert.ok(outcome.waitedMs >= 800 && outcome.waitedMs <= 1200)
 })
 
-test('upstream retry: 429 × 3 (نفاد المحاولات) — آخر 429 يُعاد صادقًا', async () => {
+test('upstream retry: 429 × 4 (نفاد المحاولات) — آخر 429 يُعاد صادقًا', async () => {
   let calls = 0
   const sleeps = []
   const outcome = await upstream.fetchUpstreamWithRetry('https://x.example/v1/chat/completions', { method: 'POST' }, {
@@ -80,13 +80,14 @@ test('upstream retry: 429 × 3 (نفاد المحاولات) — آخر 429 يُ
       sleeps.push(ms)
     },
   })
-  assert.equal(calls, 3)
-  assert.equal(outcome.attempts, 3)
+  assert.equal(calls, 4)
+  assert.equal(outcome.attempts, 4)
   assert.equal(outcome.response.status, 429)
-  assert.equal(sleeps.length, 2)
-  // 1s ثم 3s (±20% jitter لكل منهما).
+  assert.equal(sleeps.length, 3)
+  // 1s ثم 3s ثم 6s (±20% jitter لكل واحد).
   assert.ok(sleeps[0] >= 800 && sleeps[0] <= 1200, `delay1 in range: ${sleeps[0]}`)
   assert.ok(sleeps[1] >= 2400 && sleeps[1] <= 3600, `delay2 in range: ${sleeps[1]}`)
+  assert.ok(sleeps[2] >= 4800 && sleeps[2] <= 7200, `delay3 in range: ${sleeps[2]}`)
 })
 
 test('upstream retry: 500 لا تُعاد — تُصنّف عند المستدعي مباشرة', async () => {
@@ -130,6 +131,8 @@ test('upstream retryDelayMs: أُسّي قصير + jitter + سقف Retry-After',
     assert.ok(first >= 800 && first <= 1200, `first: ${first}`)
     const second = upstream.retryDelayMs(2)
     assert.ok(second >= 2400 && second <= 3600, `second: ${second}`)
+    const third = upstream.retryDelayMs(3)
+    assert.ok(third >= 4800 && third <= 7200, `third: ${third}`)
   }
   // Retry-After صريح أكبر من جدولنا → يُستخدم (مقيّدًا).
   assert.equal(upstream.retryDelayMs(1, 5), 5000)

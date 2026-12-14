@@ -28,22 +28,25 @@
 
 export type UpstreamFetch = typeof fetch
 
-/** عدد المحاولات الإجمالي (المحاولة الأولى + إعادتان) — بأس الأنظمة الكبرى. */
-export const UPSTREAM_MAX_ATTEMPTS = 3
+/** عدد المحاولات الإجمالي (المحاولة الأولى + 3 إعادات) — قياسًا على القناة
+ * الحية: التهدئة الفعلية بين 8 و16 ثانية بعد الطلب الناجح، وبلا Retry-After
+ * علوي إطلاقًا (قياس مباشر) — فالجدول [1s, 3s, 6s] ≈ 11 ثانية صبرًا
+ * يمتص الازدحام المُقاس دون أن يقترب من مهلة أول بايت عند العميل (25s). */
+export const UPSTREAM_MAX_ATTEMPTS = 4
 /** أقصى انتظار نتركه لـRetry-After العلوي (الثواني) قبل أن نكتفي بجدولنا. */
 export const UPSTREAM_RETRY_AFTER_CAP_S = 8
 /** أقصى زمن جانبي إجمالي يسمح به قرار إعادة المحاولة (ميلي ثانية). */
-export const UPSTREAM_RETRY_BUDGET_MS = 12_000
+export const UPSTREAM_RETRY_BUDGET_MS = 16_000
 
-const BASE_DELAYS_MS = [1_000, 3_000]
+const BASE_DELAYS_MS = [1_000, 3_000, 6_000]
 
 /**
  * انتظار المحاولة رقم `attempt` (1-based على المحاولات الفاشلة):
- * أُسّي قصير (1s ثم 3s) مع jitter ±20%، محترمًا Retry-After العلوي
+ * أُسّي قصير (1s ثم 3s ثم 6s) مع jitter ±20%، محترمًا Retry-After العلوي
  * (مقيّدًا بالسقف) حين يتفوق على جدولنا. دالة نقية — تُختبر كما هي.
  */
 export const retryDelayMs = (attempt: number, retryAfterSeconds?: number | null): number => {
-  const base = BASE_DELAYS_MS[Math.min(Math.max(attempt, 1), BASE_DELAYS_MS.length) - 1] ?? 3_000
+  const base = BASE_DELAYS_MS[Math.min(Math.max(attempt, 1), BASE_DELAYS_MS.length) - 1] ?? 6_000
   const jitter = base * (Math.random() * 0.4 - 0.2)
   const ours = Math.max(250, Math.round(base + jitter))
   const headerHint =
