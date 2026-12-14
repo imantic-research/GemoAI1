@@ -1,55 +1,134 @@
-/* Provider Center（极简版）：头部 + 一行一卡的服务商列表 + 默认模型行 + 添加/编辑弹窗 */
+/* Provider Center v3.1 — هيكل Master/Detail كما في الصورة المرسلة، بأحجام
+ * مدقّقة: كل المدخلات 36px، Advanced سطر خفيف مكشوف (لا صندوق)، والتذييل
+ * كما في الصورة (حاشية + Back + Save). بنفس رموز تصميم Gemo (dsw-alias). */
 
-/* v0.8.2 — رأس هادئ ودقيق: بلا تدرّج ولا ظل، وأيقونة بمسحة علامة فقط */
-.header {
+/* ---------- البطاقة الكبيرة: قائمة يسار + لوحة يمين ---------- */
+
+.shell {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-elevated);
+  overflow: hidden;
+  height: clamp(420px, calc(100dvh - 240px), 620px);
+}
+
+/* القائمة اليسرى: صفوف قرص هوية + حالة — الشريط الفاصل كما في الصورة */
+.rail {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 236px;
+  gap: 2px;
+  padding: 10px;
+  border-inline-end: 1px solid var(--dsw-alias-border-l2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+  }
+}
+
+.item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
-  margin-top: 4px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--dsw-alias-bg-elevated);
+  background: transparent;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background-color 0.15s var(--ds-ease-in-out, ease-in-out),
+    border-color 0.15s var(--ds-ease-in-out, ease-in-out);
 }
 
-.headerIcon {
+.item:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.item:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+/* الصف المحدد: سطح مرفوع هادئ + سهم لليمين — كما في الصورة */
+.itemActive {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* شريط علامة رفيع على الحافة للمحدد — لغة Gemo الموحدة */
+.itemActive::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary);
+}
+
+/* ---------- قرص الهوية: شعار رسمي أو حرف أول ---------- */
+
+/* قرص الشعار الرسمي (Claude/Codex/…): سطح محايد والشعار يحمل لون علامته —
+ * كما في الصورة (قرص داكن + شعار ملون) */
+.tile,
+.panelTile {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--dsw-alias-brand-primary-opacity-12);
+  user-select: none;
+}
+
+.tile {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--tile-c, var(--dsw-alias-brand-primary)) 26%, transparent);
+  background: color-mix(in srgb, var(--tile-c, var(--dsw-alias-brand-primary)) 13%, transparent);
+  color: var(--tile-c, var(--dsw-alias-brand-text));
+}
+
+.tileBrand {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
+}
+
+.tileCloud {
+  --tile-c: var(--dsw-alias-brand-primary);
   color: var(--dsw-alias-brand-text);
 }
 
-/* v2.3 — قرص هوية المزود بأيقونة Freehand Duotone حقيقية (32px) بلون
-   ثابت مشتق من الاسم — نفس المزود = نفس اللون والأيقونة دائماً */
-.identity {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 26%, transparent);
-  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 13%, transparent);
-  color: var(--avatar-c, var(--dsw-alias-brand-text));
-  user-select: none;
-  transition:
-    border-color 0.15s var(--ds-ease-in-out, ease-in-out),
-    background-color 0.15s var(--ds-ease-in-out, ease-in-out);
+.tileApi {
+  --tile-c: var(--dsw-alias-label-secondary);
 }
 
-.identityActive {
-  border-color: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 52%, transparent);
-  background: color-mix(in srgb, var(--avatar-c, var(--dsw-alias-brand-primary)) 20%, transparent);
+/* حرف أول محايد للمزود بلا شعار رسمي — لون ثابت مشتق من الاسم */
+.monogram,
+.monogramBig {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
 }
 
-/* سطرا الهوية: الاسم فوق، والتفاصيل (المضيف + عدد النماذج) تحت */
-.identityText {
+.monogramBig {
+  font-size: 17px;
+}
+
+/* ---------- نص الصف وحالته ---------- */
+
+.itemText {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -57,196 +136,139 @@
   min-width: 0;
 }
 
-.nameRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.detailRow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.modelCount {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.modelCount svg {
-  color: var(--dsw-alias-brand-primary);
-  opacity: 0.85;
-}
-
-/* شارة أيقونات لأقسام النماذج (الافتراضي/توليد الصور) — نفس لغة الهوية */
-.sectionBadge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  border: 1px solid var(--dsw-alias-brand-primary-opacity-18);
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  color: var(--dsw-alias-brand-text);
-}
-
-.titleWrap {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.title {
-  flex: none;
-  min-width: 0;
+.itemName {
+  overflow: hidden;
   font-size: 13.5px;
   line-height: 19px;
-  font-weight: 650;
-  letter-spacing: -0.005em;
+  font-weight: 600;
   color: var(--dsw-alias-label-primary);
-}
-
-.subtitle {
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--dsw-alias-label-tertiary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 服务商列表：细边框行卡；超过 4 个时整体可滚动 */
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-.listScroll {
-  max-height: 208px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-}
-
-.item {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+/* سطر الحالة: نقطة مربعة صغيرة + نص — كما في الصورة */
+.status {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-elevated);
-  transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out), background-color 0.15s var(--ds-ease-in-out, ease-in-out);
-}
-
-/* شريط علامة رفيع على الحافة للنشط — بلا تدرّج */
-.item::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 0;
-  top: 9px;
-  bottom: 9px;
-  width: 2px;
-  border-radius: 999px;
-  background: var(--dsw-alias-brand-primary);
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.item:hover {
-  border-color: var(--dsw-alias-button-ghost-active-border);
-}
-
-.itemActive {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, var(--dsw-alias-bg-elevated));
-}
-
-.itemActive::before {
-  opacity: 1;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   min-width: 0;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
-.activate {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.statusDot {
   flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  background: none;
-  cursor: pointer;
-  outline: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--dsw-alias-border-l3);
 }
 
-.activate:focus-visible .radio {
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-12);
+.status-active .statusDot {
+  background: var(--dsw-alias-brand-primary);
 }
 
-.radio {
+.status-active {
+  color: var(--dsw-alias-brand-text);
+  font-weight: 600;
+}
+
+.status-connected .statusDot {
+  background: var(--dsw-static-green-500);
+}
+
+.itemChevron {
   display: flex;
   align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--dsw-alias-border-l3);
-  border-radius: 50%;
-  color: var(--dsw-static-neutral-bluish-00);
-  transition:
-    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
 
   svg {
-    width: 12px;
-    height: 12px;
+    width: 14px;
+    height: 14px;
   }
 }
 
-.radioActive {
-  border-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-brand-primary);
+/* ---------- لوحة التفاصيل اليمنى ---------- */
+
+.panel {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+  }
 }
 
-.name {
-  flex: 0 1 auto;
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
+}
+
+.panelTile {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--tile-c, var(--dsw-alias-brand-primary)) 26%, transparent);
+  background: color-mix(in srgb, var(--tile-c, var(--dsw-alias-brand-primary)) 13%, transparent);
+  color: var(--tile-c, var(--dsw-alias-brand-text));
+}
+
+.panelTile.tileBrand {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
+}
+
+.panelTitleWrap {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.panelTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.panelTitle {
   overflow: hidden;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 22px;
+  font-size: 15.5px;
+  line-height: 21px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
   color: var(--dsw-alias-label-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.panelHeadRight {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* شارة «Active» — نفس لغة الشارة الموحدة */
 .pill {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 0 7px;
   border-radius: 6px;
   background: var(--dsw-alias-brand-primary-opacity-12);
@@ -263,316 +285,140 @@
   color: var(--dsw-alias-brand-text);
 }
 
-.host {
-  /* الجولة 13 — الأساس صفر: المضيف/الملاحظة يأخذان الفائض فقط ولا يسحقان الاسم */
+.panelDivider {
+  flex-shrink: 0;
+  height: 1px;
+  background: var(--dsw-alias-border-l2);
+}
+
+/* ---------- الأقسام (AUTHENTICATION / MODEL) — كما في الصورة ---------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sectionLabel {
   flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-/* 删除确认态的垃圾桶按钮：危险色（两级选择器确保压过 IconButton 的 tone 色） */
-.actions .danger {
-  color: var(--dsw-alias-state-error-primary);
-}
-
-.confirmText {
-  flex-shrink: 0;
-  margin-inline-end: 2px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  white-space: nowrap;
-}
-
-/* v0.7.0：内置通道行的受管提示（Gemo Cloud —— 无需配置，无编辑入口） */
-.builtinNote {
-  /* الجولة 13 — الأساس صفر: تأخذ الفائض فقط، فالاسم يبقى كاملاً عند الضيق */
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: end;
-}
-
-/* 测试结果：行下一行浅色文字（勾/叉 + 原因），可手动关闭、8s 自动消失 */
-.result {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 0 2px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--dsw-alias-label-tertiary);
 }
 
-.result > svg {
+/* علامة «?» الدائرية بجانب الحقول والأقسام — كما في الصورة */
+.helpMark {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
-  width: 13px;
-  height: 13px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  cursor: help;
+  outline: none;
+  transition: color 0.15s var(--ds-ease-in-out, ease-in-out), border-color 0.15s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+    border-color: var(--dsw-alias-button-ghost-active-border);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
 }
 
-.resultOk > svg {
-  color: var(--dsw-static-green-500);
-}
-
-.resultFail > svg {
-  color: var(--dsw-static-red-400);
-}
-
-.resultText {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.resultClose {
+/* صف «Connected as …» بعد الدخول */
+.authConnected {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.authCheckCircle {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
   width: 20px;
   height: 20px;
-  padding: 0;
-  border: none;
   border-radius: 50%;
-  background: none;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-  outline: none;
-  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+  background: color-mix(in srgb, var(--dsw-static-green-500) 15%, transparent);
+  color: var(--dsw-static-green-500);
 
   svg {
     width: 12px;
     height: 12px;
   }
-
-  &:hover {
-    color: var(--dsw-alias-label-primary);
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
-  }
 }
 
-/* 行内 spinner：测试 / 刷新进行中替换图标 */
-.spinner {
-  display: block;
-  width: 14px;
-  height: 14px;
-  border: 1.5px solid var(--dsw-alias-border-l2);
-  border-top-color: var(--dsw-alias-label-secondary);
-  border-radius: 50%;
-  animation: pcSpin 0.7s linear infinite;
+.authConnectedText {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--dsw-alias-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-@keyframes pcSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-
-:global(body.motion-off) .spinner {
-  animation: none;
-}
-
-/* 激活服务商的默认模型 */
-.modelActions {
+/* بطاقة معلومات الموديل المدمج: صف واحد — الاسم + سياق واحد */
+.modelInfo {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-specific-input-major);
 }
 
-.modelSelect {
-  width: 220px;
+.modelInfoName {
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* 添加 / 编辑弹窗 */
-.editDialog {
-  width: 460px;
-  max-width: calc(100vw - 32px);
-  padding-top: 22px;
+.modelChip {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
 }
 
-.footerSpacer {
-  flex: 1;
-}
+/* ---------- نموذج API providers — كما في الصورة الثانية ---------- */
 
 .form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-}
-
-/* v1.48.7 — 路径选择区（Add Provider 从根重设）：双步流的第一步 */
-.pathSection {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* 步骤标签：小号大写风格的小节头（与目录浏览器 catalogTitle 同一语言） */
-.stepLabel {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-  letter-spacing: 0.02em;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.stepLabelRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-/* 「更换路径」：安静的文字按钮 —— 路径切换不丢已输入的字段 */
-.changePath {
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-brand-text);
-  cursor: pointer;
-  outline: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
-    border-radius: 4px;
-  }
-}
-
-/* 五张路径卡：两列网格（OpenRouter / Claude / Intern AI / 目录 / Custom） */
-.pathGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-}
-
-.pathCard {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 12px 14px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
-  background: transparent;
-  text-align: start;
-  cursor: pointer;
-  user-select: none;
-  outline: none;
-  transition:
-    border-color 0.15s var(--ds-ease-in-out, ease-in-out),
-    background-color 0.15s var(--ds-ease-in-out, ease-in-out),
-    box-shadow 0.15s var(--ds-ease-in-out, ease-in-out);
-
-  &:hover {
-    border-color: var(--dsw-alias-button-ghost-active-border);
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
-  }
-}
-
-.pathCardBrand {
-  grid-column: span 1;
-}
-
-.pathCardSelected {
-  border-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
-}
-
-.pathIcon {
-  display: flex;
-  margin-bottom: 3px;
-  color: var(--dsw-alias-label-tertiary);
-
-  svg {
-    width: 16px;
-    height: 16px;
-  }
-}
-
-.pathIconBrand {
-  color: var(--dsw-alias-brand-text);
-}
-
-.pathName {
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--dsw-alias-label-primary);
-}
-
-.pathHint {
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-/* Base URL 行头：标签 + 认证风格芯片（自动识别，明示不猜） */
-.fieldLabelRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 0;
-}
-
-.authChip {
-  flex-shrink: 0;
-  padding: 1px 8px;
-  border-radius: 100px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 40%, transparent);
-  color: var(--dsw-alias-brand-text);
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  font-size: 10.5px;
-  line-height: 17px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  cursor: help;
-}
-
-.authChipAnthropic {
-  border-color: color-mix(in srgb, #d97757 45%, transparent);
-  color: #c2643f;
-  background: color-mix(in srgb, #d97757 12%, transparent);
-
-  [data-ds-dark-theme] & {
-    color: #e8a28d;
-  }
+  gap: 12px;
 }
 
 .field {
@@ -581,21 +427,24 @@
   gap: 6px;
 }
 
+.fieldLabelRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .fieldLabel {
   font-size: 13px;
   line-height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
 
-.fieldHint {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
+/* المدخلات: 36px — نفس ارتفاع قوائم Select بالضبط */
 .input {
   box-sizing: border-box;
-  height: 38px;
+  width: 100%;
+  height: 36px;
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--dsw-alias-border-l2);
@@ -621,25 +470,40 @@
   }
 }
 
-.keyLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  align-self: flex-start;
-  color: var(--dsw-alias-brand-text);
-  font-size: 12px;
-  line-height: 18px;
-  text-decoration: none;
-  border-radius: 4px;
-  outline: none;
+.providerSelect {
+  width: 100%;
+}
 
-  svg {
-    width: 12px;
-    height: 12px;
-  }
+/* حقل المفتاح مع عين إظهار/إخفاء كما في الصورة */
+.keyRow {
+  position: relative;
+  display: block;
+}
+
+.keyInput {
+  padding-inline-end: 40px;
+}
+
+.keyToggle {
+  position: absolute;
+  inset-inline-end: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition: color 0.15s var(--ds-ease-in-out, ease-in-out);
 
   &:hover {
-    text-decoration: underline;
+    color: var(--dsw-alias-label-primary);
   }
 
   &:focus-visible {
@@ -647,13 +511,190 @@
   }
 }
 
-/* v1.48.5 — 目录浏览器（老设计回归 · 整理版）：搜索 + 分类片 + 紧凑网格。
- * 复用同一套 token（边框 / 圆角 / 文字色），与弹窗其余部分同一视觉语言。 */
+/* Advanced settings — سطر مكشوف خفيف كما في الصورة: مثلث صغير + عنوان،
+ * بلا صندوق ولا حدّ (v3.1: كان صندوقاً ضخماً فاعتُمد شكل الصورة بدقة) */
+.advanced {
+  margin-top: 2px;
+}
+
+.advancedSummary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  margin-inline-start: -6px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  outline: none;
+  transition: background-color 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.advancedChevron {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
+  transition: transform 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.advanced[open] > .advancedSummary .advancedChevron {
+  transform: rotate(180deg);
+}
+
+.advancedLabel {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.advancedBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 2px;
+  padding: 6px 0 2px 22px;
+}
+
+.modelRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.modelSelect {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* spinner داخل زر تحديث النماذج */
+.spinner {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--dsw-alias-border-l2);
+  border-top-color: var(--dsw-alias-label-secondary);
+  border-radius: 50%;
+  animation: pcSpin 0.7s linear infinite;
+}
+
+@keyframes pcSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:global(body.motion-off) .spinner,
+:global(body.motion-off) .advancedSummary,
+:global(body.motion-off) .advancedChevron {
+  transition: none;
+}
+
+:global(body.motion-off) .spinner {
+  animation: none;
+}
+
+/* ---------- تذييل اللوحة — كما في الصورة: حاشية + Back + Save ---------- */
+
+.footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+.footerLead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+.footerNote {
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.deleteBtn {
+  flex-shrink: 0;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+  outline: none;
+  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-state-error-primary);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+    border-radius: 4px;
+  }
+}
+
+/* زر الحذف في وضع التأكيد: خطر (محددان لضمان القوة فوق لون IconButton) */
+.footer .danger {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.confirmText {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  white-space: nowrap;
+}
+
+/* ---------- متصفح الكتالوج (More providers…) ---------- */
+
 .catalog {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .catalogHeader {
@@ -681,10 +722,10 @@
   font-size: 12px;
   line-height: 18px;
   outline: none;
-}
 
-.catalogSearch:focus {
-  border-color: var(--dsw-alias-brand-primary);
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
 }
 
 .catalogChips {
@@ -703,10 +744,10 @@
   line-height: 16px;
   cursor: pointer;
   transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out), color 0.15s var(--ds-ease-in-out, ease-in-out);
-}
 
-.catalogChip:hover {
-  border-color: var(--dsw-alias-button-ghost-active-border);
+  &:hover {
+    border-color: var(--dsw-alias-button-ghost-active-border);
+  }
 }
 
 .catalogChipActive {
@@ -718,11 +759,16 @@
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 6px;
-  max-height: 220px;
+  max-height: 260px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 2px;
   scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+    width: 0;
+  }
 }
 
 .catalogItem {
@@ -737,10 +783,10 @@
   text-align: start;
   cursor: pointer;
   transition: border-color 0.15s var(--ds-ease-in-out, ease-in-out);
-}
 
-.catalogItem:hover {
-  border-color: var(--dsw-alias-button-ghost-active-border);
+  &:hover {
+    border-color: var(--dsw-alias-button-ghost-active-border);
+  }
 }
 
 .catalogItemName {
@@ -783,127 +829,63 @@
   color: var(--dsw-alias-label-secondary);
 }
 
-@media not all and (min-width: 768px) {
+/* ---------- الهاتف: القائمة شريط أفقي واللوحة تحته ---------- */
+
+@media not all and (min-width: 880px) {
+  .shell {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .rail {
+    flex-direction: row;
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 10px;
+    border-inline-end: none;
+    border-bottom: 1px solid var(--dsw-alias-border-l2);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .item {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 8px 10px;
+  }
+
+  .itemText {
+    flex: 0 1 auto;
+  }
+
+  .panel {
+    overflow-y: visible;
+    padding: 16px;
+  }
+
   .catalogSearch {
     flex: 1 0 0;
-  }
-
-  /* الجولة 13 — رأس المزودين على الهاتف: النص يتنفس بعرض كامل وزر الإضافة
-     ينزل صفاً كاملاً بارتفاع لمس مريح بدل الانضغاط بجانب النص */
-  .header {
-    flex-wrap: wrap;
-    row-gap: 10px;
-  }
-
-  .header > button {
-    flex: 1 0 100%;
-    min-height: 44px;
   }
 
   .catalogList {
     grid-template-columns: 1fr;
   }
+}
 
-  .row {
-    flex-wrap: wrap;
+@media not all and (min-width: 640px) {
+  .footer {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .host {
-    flex-basis: calc(100% - 30px);
-    margin-inline-start: 30px;
+  .footerActions {
+    flex-direction: column;
+    align-items: stretch;
+    margin-inline-start: 0;
   }
 
-  .presets {
-    grid-template-columns: 1fr;
-  }
-
-  .modelSelect {
-    width: 160px;
-  }
-
-  .editDialog {
-    align-self: flex-end;
+  .footerActions > button {
     width: 100%;
-    max-width: none;
-    height: auto;
-    max-height: calc(100% - 64px);
-    border-radius: 24px 24px 0 0;
+    min-height: 44px;
   }
-}
-
-/* ---------- v1.50.0 Image Model 区块（诚实告知里的路径第一次可操作） ---------- */
-
-.imageModelSection {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.imageModelRows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.imageModelField {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.imageModelLabel {
-  flex: none;
-  min-width: 96px;
-  font-size: 12.5px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.imageModelField > *:last-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.imageModelStatus {
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.imageModelStatusOk {
-  color: var(--dsw-alias-status-success, #22c55e);
-}
-
-.imageModelStatusFail {
-  color: var(--dsw-alias-status-danger, #ef4444);
-}
-
-/* الجولة 8 — حاشية الخصوصية: المفاتيح على هذا الجهاز فقط */
-.securityNote {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-elevated);
-  font-size: 11.5px;
-  line-height: 17px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.securityIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
-}
-
-.securityText {
-  min-width: 0;
 }

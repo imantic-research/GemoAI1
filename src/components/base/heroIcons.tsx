@@ -57,6 +57,7 @@ export const HERO_REGISTRY: Record<string, IconComponent> = {
   camera: pick('Camera'),
   chart: pick('ChartColumn', 'BarChart3', 'ChartNoAxesColumn'),
   'chart-bar': pick('ChartColumn', 'BarChart3', 'ChartNoAxesColumn'),
+  'chart-no-axes-column': pick('ChartNoAxesColumn', 'ChartColumn', 'BarChart3'),
   'chat-bubble-oval-left': pick('MessageCircle'),
   check: pick('Check'),
   'check-badge': pick('BadgeCheck', 'BadgeCheckIcon'),
@@ -69,6 +70,10 @@ export const HERO_REGISTRY: Record<string, IconComponent> = {
   'clipboard-document-check': pick('ClipboardCheck'),
   clock: pick('Clock'),
   cloud: pick('Cloud'),
+  /* v3.1 (أمر المستخدم: أيقونات Lucide الثلاث المرسلة) — السحابة
+   * الخفيفة cloudy والنجم بجانب المستخدم user-round-star وأعمدة
+   * الرسم النظيفة chart-no-axes-column — كلها رسمية من Lucide. */
+  cloudy: pick('Cloudy'),
   code: pick('Code'),
   'code-bracket': pick('Code'),
   'cog-6-tooth': pick('Settings'),
@@ -80,6 +85,7 @@ export const HERO_REGISTRY: Record<string, IconComponent> = {
   'ellipsis-horizontal': pick('Ellipsis'),
   envelope: pick('Mail'),
   eye: pick('Eye'),
+  'eye-off': pick('EyeOff'),
   feather: pick('Feather'),
   film: pick('Clapperboard'),
   fire: pick('Flame'),
@@ -113,6 +119,7 @@ export const HERO_REGISTRY: Record<string, IconComponent> = {
   'pencil-square': pick('SquarePen', 'PenSquare', 'Pencil'),
   photo: pick('Image'),
   play: pick('Play'),
+  plug: pick('Plug'),
   plus: pick('Plus'),
   'presentation-chart-bar': pick('Presentation'),
   printer: pick('Printer'),
@@ -139,6 +146,7 @@ export const HERO_REGISTRY: Record<string, IconComponent> = {
   trash: pick('Trash2'),
   user: pick('User'),
   'user-group': pick('Users'),
+  'user-round-star': pick('UserRoundStar'),
   'volume-off': pick('VolumeX'),
   'volume-on': pick('Volume2'),
   warning: pick('TriangleAlert', 'AlertTriangle'),

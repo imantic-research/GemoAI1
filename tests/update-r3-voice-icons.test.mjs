@@ -116,16 +116,21 @@ test('v2.3: الإملاء الحي أولاً + أنيميشن الصوت يت�
   assert.ok(voiceBtn.includes('.recording'), 'recording state is a quiet brand identity disc')
 })
 
-test('v2.4: صفحتا المزودين والشخصية بتفاصيل أيقونات Heroicons', () => {
+test('v3.1: صفحتا المزودين والشخصية — شعارات رسمية ونقاء', () => {
   const provider = read('src/components/settings/ProviderCenter.tsx')
-  assert.ok(provider.includes('providerIdentityIcon'), 'every provider has a stable official identity icon')
-  assert.ok(provider.includes("return 'cloud'"), 'Gemo Cloud keeps its cloud icon')
-  assert.ok(provider.includes('pcModelCount'), 'model count detail line')
-  assert.ok(provider.includes('sectionBadge'), 'model sections carry icon badges')
+  // v3.1 (أمر «ماتستعمل ايونه في provider بل logo لي كل بي دقه») —
+  // الأيقونات العامة استُبدلت بالشعارات الرسمية الحقيقية.
+  assert.ok(provider.includes('ProviderIdentityTile'), 'providers render an identity tile')
+  assert.ok(!provider.includes('providerIdentityIcon'), 'the old generic identity icons are gone')
+  const logos = read('src/components/settings/providerLogos.tsx')
+  assert.ok(logos.includes('providerBrandId') && logos.includes('ProviderBrandLogo'), 'official brand logo module exists')
+  assert.ok(logos.includes('simple-icons'), 'the artwork source is documented (simple-icons/lobehub, never hand-drawn)')
 
   const personality = read('src/components/settings/CustomInstructions.tsx')
-  assert.ok(personality.includes("icon: 'sparkles'"), 'personality cards carry official icons')
-  assert.ok(personality.includes('personalityCheck'), 'active card shows a check chip')
-  assert.ok(personality.includes('STYLE_ICONS'), 'reply style options carry icons')
-  assert.ok(personality.includes('fieldIcon'), 'field heads carry icon badges')
+  // v3.1 (أمر «بي طريقه انضف صفحه من غير كلام كثير او ايقونات كثيرره») —
+  // الصفحة نظيفة: لا شارات أيقونية على كل رأس، ولا أيقونات داخل الخيارات.
+  assert.ok(!personality.includes('fieldIcon'), 'no icon badges on field heads')
+  assert.ok(!personality.includes('personalityIcon'), 'no icons inside personality options')
+  assert.ok(personality.includes('setPersonality'), 'personality selection still wired')
+  assert.ok(personality.includes('setReplyStyle'), 'reply style still wired')
 })

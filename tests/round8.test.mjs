@@ -84,11 +84,13 @@ test('التميمة: أُزيلت تماماً من فوق صندوق الإر�
 
 test('Providers: تصميم كرياتيف + حاشية الخصوصية', () => {
   const tsx = read('src/components/settings/ProviderCenter.tsx')
-  assert.ok(tsx.includes('pcSubtitle') && tsx.includes('pcSecurityNote'), 'header subtitle + security note required')
+  // v3.1 — العنوان الزائد أُزيل من الجذور؛ حاشية الأمان تبقى.
+  assert.ok(tsx.includes('pcSecurityNote'), 'security note required')
+  assert.ok(!tsx.includes('pcSubtitle'), 'verbose header subtitle removed')
   const css = read('src/components/settings/ProviderCenter.module.css')
   assert.ok(css.includes('.itemActive::before'), 'active accent bar required')
   const en = read('src/i18n/en.ts')
-  assert.ok(en.includes("pcSubtitle:") && en.includes("pcSecurityNote:"), 'en keys missing')
+  assert.ok(en.includes("pcSecurityNote:"), 'en key missing')
 })
 
 test('جودة التنفيذ: بروتوكول بأسلوب البحث العميق — حُذفت وحدة DEV_LOOP الميتة', () => {

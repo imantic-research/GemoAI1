@@ -1,18 +1,18 @@
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
 import {
-  BarChart3,
   Bell,
-  MemoryChip,
+  ChartNoAxesColumn,
+  Cloudy,
   Database,
+  MemoryChip,
   Moon,
   Palette,
   Save,
-  Server,
   Settings as SettingsIcon,
-  Sparkles,
   TrendingUp,
   User,
+  UserRoundStar,
   Volume2,
   X,
 } from '../base/lucideMood.js'
@@ -81,12 +81,14 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
   {
     value: 'personality',
     label: 'settingsSectionPersonality',
-    icon: <Sparkles size={16} strokeWidth={1.8} />,
+    // v3.1 — أيقونة المستخدم بنجمة الرسمية (أمر المستخدم)
+    icon: <UserRoundStar size={16} strokeWidth={1.8} />,
   },
   {
     value: 'providers',
     label: 'settingDialogAsideProvidersOptionLabel',
-    icon: <Server size={16} strokeWidth={1.8} />,
+    // v3.1 — سحابة خفيفة رسمية بدل خادم الأسطر (أمر المستخدم)
+    icon: <Cloudy size={16} strokeWidth={1.8} />,
   },
   {
     value: 'appearance',
@@ -101,7 +103,8 @@ const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode
   {
     value: 'usage',
     label: 'settingDialogAsideUsageOptionLabel',
-    icon: <BarChart3 size={16} strokeWidth={1.8} />,
+    // v3.1 — الأعمدة الثلاثة النظيفة الرسمية (أمر المستخدم)
+    icon: <ChartNoAxesColumn size={16} strokeWidth={1.8} />,
   },
   { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <Database size={16} strokeWidth={1.8} /> },
 ]

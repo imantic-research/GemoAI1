@@ -115,7 +115,13 @@ export const LogOutIcon = LogOut
 export const Trash2 = defineHero('trash')
 export const Trash2Icon = Trash2
 export const BarChart3 = defineHero('chart-bar')
-export const ChartNoAxesColumn = defineHero('chart-bar')
+// v3.1 — الأيقونة الرسمية المرسلة من المستخدم (Lucide chart-no-axes-column):
+// كانت ترسم chart-bar خطأً؛ صارت رسمها الحقيقي النظيف (3 أعمدة بلا محاور).
+export const ChartNoAxesColumn = defineHero('chart-no-axes-column')
+// v3.1 — أيقونة قائمة الإعدادات تبع المزودين: السحابة الخفيفة الرسمية.
+export const Cloudy = defineHero('cloudy')
+// v3.1 — أيقونة صفحة الشخصية: المستخدم بنجمة الرسمية.
+export const UserRoundStar = defineHero('user-round-star')
 export const Bell = defineHero('bell')
 export const AudioLines = defineHero('speaker-wave')
 export const Hand = defineHero('hand-raised')
@@ -135,8 +141,12 @@ export const Box = defineHero('cube')
 export const Link2Icon = defineHero('link')
 export const UnlinkIcon = defineHero('link-slash')
 export const Scale = defineHero('scale')
-export const Brain = defineHero('academic-cap')
-// v2.9 — أيقونة الذاكرة الحقيقية: cpu-chip (كان Brain يرسم قبعة تخرج).
-export const MemoryChip = defineHero('cpu-chip')
+// v3.0 (أمر «هذه ايقونه و اسمها brain») — Brain صارت دماغ Lucide الرسمي
+// الحقيقي (نفس مسار الـ SVG المرسل من المستخدم حرفياً) بعد أن كانت
+// قبعة تخرج — والاسم المُصدَّر هو brain.
+export const Brain = defineHero('brain')
+// v3.0 — أيقونة الذاكرة في كل الواجهة (قائمة الحساب + عمود الإعدادات):
+// دماغ brain نفسها — واحدة موحدة بدل cpu-chip.
+export const MemoryChip = Brain
 export const ChevronRightIcon = ChevronRight
 export const MailIcon = Mail

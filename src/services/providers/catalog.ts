@@ -48,6 +48,18 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [m('gpt-5.1'), m('gpt-5.1-mini'), m('gpt-4.1'), m('gpt-4o-mini')],
   },
   {
+    /* v3.1 — مدخل Codex الرسمي (أمر «logo claude and codex»): نماذج
+     * gpt-5.1-codex الحقيقية عبر نفس نهاية OpenAI، وشعاره الأزرق الرسمي. */
+    id: 'codex',
+    name: 'Codex',
+    baseUrl: 'https://api.openai.com/v1',
+    category: 'labs',
+    region: 'Global',
+    siteUrl: 'https://openai.com',
+    keyUrl: 'https://platform.openai.com/api-keys',
+    models: [m('gpt-5.1-codex'), m('gpt-5.1-codex-mini'), m('gpt-5-codex')],
+  },
+  {
     id: 'anthropic',
     name: 'Anthropic Claude',
     baseUrl: 'https://api.anthropic.com/v1',

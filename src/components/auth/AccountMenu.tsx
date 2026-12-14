@@ -34,7 +34,9 @@ import styles from './AccountMenu.module.css'
  *    (مثل 4h 12m) مع شريط ينزل مع الاستخدام ويتجدد عند منتصف الليل UTC —
  *    لا نسبة % بعد الآن ولا أي حد يُفرض؛ العرض صادق من D1 عبر /v1/quota.
  * 2) قسم حصة الصور أُزيل كلياً مع ميزة توليد الصور.
- * 3) أيقونة Memory صارت cpu-chip الحقيقية (كانت academic-cap — قبعة تخرج).
+ * 3) v3.0 (أمر «هذه ايقونه و اسمها brain»): أيقونة Memory صارت دماغ
+ *    Lucide الرسمي (brain — نفس الـ SVG المرسل حرفياً) بعد أن كانت
+ *    cpu-chip، موحدة مع عمود الإعدادات وقائمة الحساب.
  */
 
 type QuotaBody = {
@@ -77,7 +79,7 @@ const Row = ({
 
 const AccountRowIcon = UserRound
 const SettingsRowIcon = SettingsIcon
-/** v2.9 — أيقونة الذاكرة الحقيقية (cpu-chip) بدل قبعة التخرج. */
+/** v3.0 — دماغ Lucide الرسمي: أيقونة الذاكرة في القائمة والحساب. */
 const MemoryRowIcon = MemoryChip
 const HelpRowIcon = CircleHelp
 const ExitRowIcon = LogOut

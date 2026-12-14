@@ -1,3 +1,7 @@
+/* Personality v3.1 — صفحة نظيفة كما في أمر «بي طريقه انضف صفحه من عير
+ * كلام كثير او ايقونات كثيرره»: نص فقط، حبوب مضغوطة، بلا أيقونات وبلا
+ * إطارات شارحة — بنفس رموز تصميم Gemo (dsw-alias). */
+
 .panel {
   display: flex;
   flex: 1;
@@ -6,11 +10,11 @@
 }
 
 .header {
-  padding: 12px 0 16px;
+  padding: 12px 0 4px;
 }
 
 .field {
-  margin-top: 18px;
+  margin-top: 20px;
 }
 
 .fieldHead {
@@ -34,145 +38,114 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 昵称单行输入 */
-.input {
-  box-sizing: border-box;
-  width: 100%;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-specific-login-input);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 14px;
-  line-height: 20px;
-  outline: none;
-  transition: border-color var(--ds-transition-duration) var(--ds-ease-in-out);
+/* ---------- الشخصيات: شبكة حبوب مضغوطة — الاسم فقط ---------- */
 
-  &::placeholder {
-    color: var(--dsw-alias-label-caption);
+.personalityGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.personalityPill {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 550;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 0.15s var(--ds-ease-in-out, ease-in-out),
+    color 0.15s var(--ds-ease-in-out, ease-in-out),
+    background-color 0.15s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover:not(:disabled) {
+    border-color: var(--dsw-alias-button-ghost-active-border);
+    color: var(--dsw-alias-label-primary);
   }
 
-  &:focus {
-    border-color: var(--dsw-alias-brand-primary);
-    box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-18);
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
   }
 
   &:disabled {
     opacity: 0.55;
+    cursor: default;
   }
 }
 
-/* ---------- 性格预设卡片网格（الجولة 9 — أعيد بناؤها من الجذر） ----------
-   كل شخصية تحمل لونها الخاص (--persona-c) عبر TSX: شارة أيقونة بلون الشخصية،
-   بطاقة نشطة بهالة اللون نفسه + تدرج ناعم، ووصف قصير ظاهر على كل بطاقة
-   (كانت الشبكة تبدو فارغة: أيقونة واسم فقط) */
-
-.personalityGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 10px;
-}
-
-.personalityDisabled {
-  opacity: 0.55;
-  pointer-events: none;
-}
-
-.personalityCard {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  box-sizing: border-box;
-  min-height: 96px;
-  padding: 12px 12px 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 13px;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 4%, transparent), transparent 55%),
-    var(--dsw-specific-login-input);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  outline: none;
-  transition:
-    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out),
-    transform 0.15s ease;
-
-  &:hover {
-    border-color: color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 38%, transparent);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(15, 17, 26, 0.08);
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
-  }
-}
-
-.personalityCardActive {
-  border-color: color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 55%, transparent);
-  background:
-    linear-gradient(160deg, color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 12%, transparent), color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 4%, transparent) 60%),
-    var(--dsw-specific-login-input);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 40%, transparent),
-    0 3px 10px color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 14%, transparent);
-}
-
-.personalityIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 26%, transparent);
-  background: color-mix(in srgb, var(--persona-c, var(--dsw-alias-brand-primary)) 14%, transparent);
-  color: var(--persona-c, var(--dsw-alias-brand-text));
-  transition:
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    color var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.personalityCardActive .personalityIcon {
-  background: var(--persona-c, var(--dsw-alias-brand-primary));
-  color: #fff;
-}
-
-.personalityName {
-  font-size: 13px;
-  line-height: 18px;
+.personalityPillActive {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 45%, transparent);
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
   font-weight: 600;
 }
 
-.personalityDesc {
-  font-size: 11px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow: hidden;
+.personalityDisabled {
+  opacity: 0.75;
 }
 
-.personalityCardActive .personalityDesc {
-  -webkit-line-clamp: 2;
-  color: var(--dsw-alias-label-secondary);
+/* ---------- نمط الرد: مقسّم واحد هادئ بلا أيقونات ---------- */
+
+.styleSegmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover);
 }
+
+.styleOption {
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 0.15s var(--ds-ease-in-out, ease-in-out),
+    background-color 0.15s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+.styleOptionActive {
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+/* ---------- الحقول النصية ---------- */
 
 .textarea {
   box-sizing: border-box;
   width: 100%;
-  min-height: 96px;
+  min-height: 88px;
   max-height: 240px;
-  padding: 10px 14px;
-  border-radius: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-specific-login-input);
   color: var(--dsw-alias-label-primary);
@@ -189,7 +162,6 @@
 
   &:focus {
     border-color: var(--dsw-alias-brand-primary);
-    box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-18);
   }
 
   &:disabled {
@@ -197,153 +169,20 @@
   }
 }
 
-.preview {
-  margin-top: 20px;
-}
+/* ---------- الهاتف: الحبوب عمودان ---------- */
 
-.previewTitle {
-  margin-bottom: 8px;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.previewBody {
-  box-sizing: border-box;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 12%, transparent);
-  background: var(--dsw-alias-interactive-bg-hover);
-  font-size: 12px;
-  line-height: 19px;
-  color: var(--dsw-alias-label-secondary);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.empty {
-  color: var(--dsw-alias-label-caption);
-}
-
-/* v1.50.0（أرقى）：أيقونة الرأس — نفس معاملة sectionIcon/rowIcon في بقية الإعدادات */
-.headerIcon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border-radius: 8px;
-  background: var(--dsw-alias-button-ghost-active-fill);
-  color: var(--dsw-alias-brand-text);
-}
-
-/* ---------- T2-#16: نمط الرد الشخصي — تحكم مقسّم ---------- */
-
-.styleSegmented {
-  display: flex;
-  gap: 6px;
-  padding: 4px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.styleOption {
-  flex: 1;
-  padding: 7px 10px;
-  border: none;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 16px;
-  cursor: pointer;
-  transition:
-    background-color 0.16s var(--ds-ease-out, ease-out),
-    color 0.16s var(--ds-ease-out, ease-out);
-
-  &:hover {
-    color: var(--dsw-alias-label-primary);
+@media not all and (min-width: 640px) {
+  .personalityGrid {
+    grid-template-columns: repeat(2, 1fr);
   }
 
-  &:focus-visible {
-    outline: 2px solid var(--dsw-alias-brand-primary);
-    outline-offset: 1px;
+  .styleSegmented {
+    display: flex;
+    width: 100%;
   }
-}
 
-.styleOptionActive {
-  background: var(--dsw-alias-bg-base);
-  color: var(--dsw-alias-label-primary);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-}
-
-.styleHint {
-  margin-top: 6px;
-  font-size: 11.5px;
-  line-height: 16px;
-  color: var(--dsw-alias-label-caption);
-}
-
-
-/* v2.3 — علامة اختيار صغيرة على زاوية البطاقة النشطة (تفاصيل صفحة كلاود) */
-.personalityCheck {
-  position: absolute;
-  top: 9px;
-  inset-inline-end: 9px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--persona-c, var(--dsw-alias-brand-primary));
-  color: #ffffff;
-  opacity: 0;
-  transform: scale(0.6);
-  transition:
-    opacity 0.16s var(--ds-ease-out, ease-out),
-    transform 0.16s var(--ds-ease-out, ease-out);
-}
-
-.personalityCard {
-  position: relative;
-}
-
-.personalityCardActive .personalityCheck {
-  opacity: 1;
-  transform: scale(1);
-}
-
-/* v2.3 — شارة أيقونة رأس الحقل: قرص صغير بلون العلامة على يسار العنوان */
-.fieldIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  border-radius: 7px;
-  border: 1px solid var(--dsw-alias-brand-primary-opacity-18);
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  color: var(--dsw-alias-brand-text);
-}
-
-.fieldHeadIcon {
-  margin-inline-end: 2px;
-}
-
-/* v2.3 — أيقونة صغيرة داخل خيارات نمط الرد */
-.styleIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--dsw-alias-label-tertiary);
-  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.styleOptionActive .styleIcon {
-  color: var(--dsw-alias-brand-text);
+  .styleOption {
+    flex: 1 1 0;
+    padding: 0 6px;
+  }
 }
