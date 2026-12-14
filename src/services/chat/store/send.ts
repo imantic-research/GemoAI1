@@ -5,13 +5,8 @@ import { enqueueQueuedSend, setQueuedSendFlusher } from './sendQueue.js'
 import { pruneSentUploads, useUploads } from '../../attachments.js'
 import { useSettings } from '../../settings.js'
 import { playSound } from '../../sounds.js'
-import { getCheckpoint, hasResumableCheckpoint } from '../../tools/checkpoints.js'
 import { canContinueReply } from '../reply.js'
-import {
-  deriveSnapshotFromMessage,
-  isCheckpointResumableWithSnapshot,
-  snapshotFromCheckpoint,
-} from '../requestSnapshot.js'
+import { deriveSnapshotFromMessage } from '../requestSnapshot.js'
 import { toSessionSummary, type AssistantMessage, type Session, type UserMessage } from '../types.js'
 import {
   createReply,
@@ -139,7 +134,6 @@ export const sendPlainMessageToNewSession = (
     title: '',
     createdAt: now,
     updatedAt: now,
-    mode: 'chat',
     messages: [],
     rootMessageId: null,
   }
@@ -156,78 +150,8 @@ export const sendPlainMessageToNewSession = (
   return { sessionId: session.id, replyId }
 }
 
-export const resumeAgentTask = (
-  sessionId: string,
-  opts?: { source?: 'auto-resume' | 'user' }
-): boolean => {
-  if (get().importingHistory || !get().ready) {
-    return false
-  }
-  const session = getSession(sessionId)
-  if (!session || getStreamController(sessionId) || deletingSessions.has(sessionId)) {
-    return false
-  }
-  const checkpoint = getCheckpoint(sessionId)
-  if (!checkpoint || checkpoint.agentTrail.length === 0) {
-    return false
-  }
-  const validity = isCheckpointResumableWithSnapshot(checkpoint)
-  if (!validity.ok) {
-    return false
-  }
-  const resumeTarget = snapshotFromCheckpoint(checkpoint)
-  const history = getVisibleMessages(session)
-  const now = Date.now()
-  const lastQuestion = [...history].reverse().find((message) => message.role === 'user')
-  const question: UserMessage =
-    lastQuestion && lastQuestion.role === 'user'
-      ? { ...lastQuestion, id: createId(), createdAt: now }
-      : {
-          id: createId(),
-          role: 'user',
-          content: checkpoint.goal,
-          files: [],
-          createdAt: now,
-        }
-  const reply: AssistantMessage = {
-    id: createId(),
-    role: 'assistant',
-    createdAt: now,
-    model: resumeTarget.snapshot.modelId,
-    thinking: resumeTarget.snapshot.thinking,
-    requestSnapshot: resumeTarget.snapshot,
-    prefix: true,
-    status: 'pending',
-    blocks: [],
-    // C2 — وسم دائم: هذا الرد نتج عن استئناف مهمة مقاطعة، لا تدفق جديد
-    // غير مرتبط بالرد الأصلي.
-    ...(opts?.source === 'auto-resume' ? { resumedAfterInterruption: true as const } : {}),
-  }
-  updateSession(sessionId, (current) => ({
-    ...appendBranch(current, history.at(-1)?.id ?? null, [reply]),
-    updatedAt: now,
-  }))
-  persist(sessionId)
-  void streamReply(sessionId, reply, {
-    history,
-    question,
-    resume: {
-      taskId: checkpoint.taskId,
-      agentTrail: checkpoint.agentTrail,
-      completedSteps: checkpoint.completedSteps,
-      filesDelivered: checkpoint.filesDelivered,
-      resumeNote: checkpoint.resumeNote,
-    },
-  })
-  return true
-}
 
-export const hasResumableTask = (sessionId: string): boolean => hasResumableCheckpoint(sessionId)
-
-export const sendMessage = (
-  targetSessionId: string | null,
-  options?: { forceMode?: 'auto' | 'chat' | 'agent' }
-) => {
+export const sendMessage = (targetSessionId: string | null) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
@@ -266,7 +190,6 @@ export const sendMessage = (
       title: '',
       createdAt: now,
       updatedAt: now,
-      mode: options?.forceMode ?? 'chat',
       messages: [],
       rootMessageId: null,
     }

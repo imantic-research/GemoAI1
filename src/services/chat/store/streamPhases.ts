@@ -13,10 +13,10 @@ export type StepBudgetInput = {
   settings: StepBudgetSettings
   question: Pick<UserMessage, 'content' | 'files'>
   /** نفس EffortLevel في providers/capabilities (نسخة خفيفة بلا استيراد ثقيل) */
-  agentEffort: 'minimal' | 'low' | 'medium' | 'high' | undefined
+  effort: 'minimal' | 'low' | 'medium' | 'high' | undefined
 }
 
-export const deriveStepBudget = ({ settings, question, agentEffort }: StepBudgetInput): number => {
+export const deriveStepBudget = ({ settings, question, effort }: StepBudgetInput): number => {
   if (!settings.dynamicStepBudget) {
     return 32
   }
@@ -25,8 +25,8 @@ export const deriveStepBudget = ({ settings, question, agentEffort }: StepBudget
   if (text.length > 500) budget += 12
   if (text.length > 1500) budget += 16
   if (question.files.length > 0) budget += 12
-  if (agentEffort === 'high') budget += 24
-  if (agentEffort === 'low') budget -= 12
+  if (effort === 'high') budget += 24
+  if (effort === 'low') budget -= 12
   return Math.max(16, Math.min(128, budget))
 }
 
@@ -59,7 +59,7 @@ export type WatchdogTickInput = {
   pendingFrame: boolean
   /** ms منذ آخر flush حقيقي (بايت/مرحلة/قلب) */
   quietMs: number
-  /** المراحل النشطة الحالية (agent_stage blocks) */
+  /** المراحل النشطة الحالية (process_stage blocks) */
   activeStages: WatchdogStageLike[]
   /**
    * S1 — عدد الأدوات التي تنفَّذ الآن داخل مهلتها المعتمدة (نبض حي).
@@ -132,7 +132,6 @@ export type AutoContinueInput = {
   stopReason?: string
   prefix: boolean
   aborted: boolean
-  resume: boolean
   threeD: boolean
   hasRenderable: boolean
   /** عمق الاستمرار الحالي (عدد الجولات المنفذة) */
@@ -151,7 +150,6 @@ export const shouldAutoContinue = (input: AutoContinueInput): boolean =>
   input.stopReason === 'max_tokens' &&
   input.prefix &&
   !input.aborted &&
-  !input.resume &&
   !input.threeD &&
   input.hasRenderable &&
   input.depth < MAX_AUTO_CONTINUE_ROUNDS &&

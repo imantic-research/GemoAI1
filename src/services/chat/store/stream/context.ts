@@ -1,6 +1,6 @@
 import { createId } from '../../../../utils/id.js'
 import { ApiError } from '../../../api/client.js'
-import type { AgentToolCall } from '../../../api/types.js'
+import type { ToolCall } from '../../../api/types.js'
 import type { OpenAIChatMessage } from '../../../api/openai.js'
 import { getActiveModelEffort, getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID } from '../../../providers/store.js'
 import { ensureFreshToken } from '../../../auth/store.js'
@@ -10,13 +10,12 @@ import { deriveSnapshotFromMessage, resolveSnapshotProvider, resolveRequestEffor
 import { toolNames as registryToolNames } from '../../../tools/core/registry.js'
 import type { ToolAvailability } from '../../../tools/core/types.js'
 import { StreamingTracker } from '../../../tools/streamingMetrics.js'
-import type { AgentStageId, AgentStagePart } from '../../../tools/types.js'
+import type { ProcessStageId, ProcessStagePart } from '../../../tools/types.js'
 import { useEngineSettings } from '../../../tools/engineSettings.js'
 import { annotateStalledStages, deriveStepBudget, evaluateWatchdogTick, WATCHDOG_TICK_MS } from '../streamPhases.js'
 import { addMemoryDetailed, toMemoryPrompt, type MemoryCategory } from '../../../memory/store.js'
-import { saveCheckpointDebounced, type TaskCheckpoint } from '../../../tools/checkpoints.js'
-import { estimateTokens, sanitizeTrailForResume, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
-import { shouldEmitAgentStage } from '../../stageGate.js'
+import { estimateTokens } from '../../../tools/contextCompact.js'
+import { shouldEmitStage } from '../../stageGate.js'
 import type { AssistantMessage } from '../../types.js'
 import { get, getSession, set, noteStreamPulse, streamFlushes, titleRequests, updateReply } from '../core.js'
 import type { Request } from '../engine.js'
@@ -27,6 +26,21 @@ export const rememberTraced = (
   options?: { source?: 'user' | 'auto'; baseScore?: number; expiresAt?: number; pinned?: boolean; sessionId?: string }
 ): string => addMemoryDetailed(content, category, options).status
 
+/**
+ * Gemo Chat Runtime v3 — سياق الجولة (TurnState).
+ *
+ * فصل الميزانيات (المرحلة 4 من إزالة نظام الوكيل):
+ *   • TOOL_MAX_STEPS — سقف عدد استدعاءات الأدوات في الجولة (Tool Runtime).
+ *   • REQUEST_RETRY_BUDGET — سقف إعادات إرسال طلب النموذج (rate limit /
+ *     شبكة / هوية / جهد / توكنات / رد فارغ). قيمة ثابتة مستقلة تمامًا عن
+ *     سقف الأدوات — كانت ميزانية الوكيل القديمة (75% من الخطوات، أرضية 12)
+ *     تربط إعادة محاولة النموذج بعدد خطوات الأدوات، فكانت المحادثة
+ *     البسيطة تحمل ميزانية وكيل لا تخصها. الآن: الشات البسيط بلا أدوات له
+ *     كامل ميزانية الإعادة لنفسه، والأدوات لا تستهلكها إطلاقًا (جولات
+ *     الأدوات تُحسب بـ toolSteps وسقف TOOL_MAX_STEPS الخاص بها).
+ *   • TURN_DEADLINE_MS — السقف الزمني للجولة كاملة (بلا أدوات: رد واحد).
+ */
+const REQUEST_RETRY_BUDGET = 24
 
 const createState = (
   sessionId: string,
@@ -36,12 +50,6 @@ const createState = (
 ) => {
 
   const sessionRecord = getSession(sessionId)
-
-  // Chat-only engine: every turn runs the chat pipeline (tools stay available).
-  const engineDecision = 'chat' as const
-
-  const isAgentSession = false as const
-
 
   const requestThinking = initial.thinking === true
 
@@ -66,8 +74,6 @@ const createState = (
     modelId: requestModel,
   })
 
-  const agentPipeline = request.tools === true
-
   const engineSettings = useEngineSettings.getState()
 
   const memoryContext =
@@ -77,36 +83,30 @@ const createState = (
 
   const executedTools: string[] = []
 
-  const agentTrail: OpenAIChatMessage[] = []
+  /** مسار الأدوات داخل الجولة الحية فقط — سجل بروتوكول الأدوات، لا ذاكرة وكيل */
+  const toolTrail: OpenAIChatMessage[] = []
 
   const trailTokens = { value: 0 }
 
   const deliveredFileBlocks: { name: string; language: string; content: string }[] = []
 
-  const toolHistory: import('../../../tools/checkpoints.js').CheckpointToolRecord[] = []
-
-  const checkpointTaskId = request.resume?.taskId ?? `task_${createId()}`
-
   /* v2.4 (أمر «كان تحقق احس مزال في نضام اجينت فمشروو في انضمه تبه تتحكم بي
-   * نضام شات») — إزالة جذرية لنظام الوكيل الصامت من الشات: كان مصنّف نص
-   * (regex) يقرر عن المستخدم أن الرسالة «تستحق» إعلانات أدوات، فترفض
-   * المزودات الطلب 400 وتظهر دورة «Recovering from an error» في أول رسالة
-   * أو مع أي صياغة سؤال غريبة تطابق المصنّف خطأً. الآن: الأدوات تُفعَّل
-   * حصراً بطلب صريح من المستخدم — @tools أو زر الأدوات أو وضع البحث
-   * و@3d — والشات الصريح يبقى شاتاً نقياً بلا أي تدخل خفي. */
+   * نضام شات») — الأدوات تُفعَّل حصراً بطلب صريح من المستخدم — @tools أو زر
+   * الأدوات أو وضع البحث و@3d — والشات الصريح يبقى شاتاً نقياً.
+   * v3: لا يوجد أي تمييز «جلسة وكيل»؛ الأدوات خدمة داخل الشات لا وضع جلسة. */
   const toolsEnabled = request.tools === true
 
-    const AGENT_TOOL_NAMES: ReadonlySet<string> = registryToolNames()
+  const KNOWN_TOOL_NAMES: ReadonlySet<string> = registryToolNames()
 
-    const isKnownTool = (name: string): boolean => AGENT_TOOL_NAMES.has(name)
+  const isKnownTool = (name: string): boolean => KNOWN_TOOL_NAMES.has(name)
 
-    const AGENT_LOOP_DEADLINE_MS = engineSettings.loopDeadlineMinutes * 60_000
+  const TURN_DEADLINE_MS = engineSettings.loopDeadlineMinutes * 60_000
 
-    const loopStartedAt = Date.now()
+  const turnStartedAt = Date.now()
 
-    const repeatedCallCounts = new Map<string, number>()
+  const repeatedCallCounts = new Map<string, number>()
 
-    const toolCallCounts = new Map<string, number>()
+  const toolCallCounts = new Map<string, number>()
 
   const ctx = {
     sessionId,
@@ -114,28 +114,23 @@ const createState = (
     request,
     controller,
     sessionRecord,
-    engineDecision,
-    isAgentSession,
     requestThinking,
     requestSnapshot,
     snapshotProviderRecord,
     requestModel,
     requestContext,
     streamTracker,
-    agentPipeline,
     engineSettings,
     memoryContext,
     executedTools,
-    agentTrail,
+    toolTrail,
     trailTokens,
     deliveredFileBlocks,
-    toolHistory,
-    checkpointTaskId,
     toolsEnabled,
-    AGENT_TOOL_NAMES,
+    KNOWN_TOOL_NAMES,
     isKnownTool,
-    AGENT_LOOP_DEADLINE_MS,
-    loopStartedAt,
+    TURN_DEADLINE_MS,
+    turnStartedAt,
     repeatedCallCounts,
     toolCallCounts,
     searchContext: undefined as string | undefined,
@@ -143,12 +138,12 @@ const createState = (
     model: requestModel,
     toolAvailability: {} as ToolAvailability,
     tools: [] as import('../../../api/openai.js').OpenAIToolSpec[],
-    toolCalls: [] as AgentToolCall[],
+    toolCalls: [] as ToolCall[],
     blockedRepeatCalls: new Set<string>(),
-    agentEffort: undefined as EffortLevel | undefined,
+    turnEffort: undefined as EffortLevel | undefined,
     requestEffort: undefined as EffortLevel | undefined,
-    AGENT_MAX_STEPS: 0,
-    AGENT_ATTEMPT_BUDGET: 0,
+    TOOL_MAX_STEPS: 0,
+    REQUEST_RETRY_BUDGET,
     turnWatchdog: null as unknown as number | NodeJS.Timeout,
     /** S1 — عدد الأدوات التي تنفَّذ الآن (نبض حي داخل سياج مهلتها) */
     activeToolRuns: 0,
@@ -161,7 +156,7 @@ reply: initial,
     maxTokensRetried: false,
     maxTokensStripped: false,
     sendReasoningOff: !requestThinking,
-    agentSteps: 0,
+    toolSteps: 0,
     filesDelivered: 0,
     fileWriteAttempts: 0,
     correctiveRoundsUsed: 0,
@@ -181,7 +176,7 @@ reply: initial,
     failStreakTool: '',
     failStreakCount: 0,
     pathVerificationTriggered: false,
-    agentToolsOffered: true,
+    toolsOffered: true,
     rescueUsed: false,
     pathFixUsed: false,
     finalizationRounds: 0,
@@ -207,11 +202,9 @@ reply: initial,
     contextWindowScale: 1,
     overflowShrinks: 0,
   }
-  ctx.agentEffort = ctx.requestThinking ? clampEffortToModel(ctx, resolveRequestEffort(ctx.initial, ctx.requestSnapshot, getActiveModelEffort())) : undefined
-  ctx.requestEffort = ctx.agentEffort
-  ctx.AGENT_MAX_STEPS = computeStepBudget(ctx)
-  // Attempt budget mirrors the old budget engine: 75% of steps, floor of 12 (retries incl.).
-  ctx.AGENT_ATTEMPT_BUDGET = Math.max(12, Math.ceil(ctx.AGENT_MAX_STEPS * 0.75))
+  ctx.turnEffort = ctx.requestThinking ? clampEffortToModel(ctx, resolveRequestEffort(ctx.initial, ctx.requestSnapshot, getActiveModelEffort())) : undefined
+  ctx.requestEffort = ctx.turnEffort
+  ctx.TOOL_MAX_STEPS = computeStepBudget(ctx)
   return ctx
 }
 
@@ -228,8 +221,8 @@ export const flush = (ctx: TurnState) => {
   updateReply(ctx.sessionId, ctx.reply)
 }
 
-export const emitStage = (ctx: TurnState, stage: AgentStageId, detail?: string): string => {
-  if (!shouldEmitAgentStage(stage, { agentPipeline: ctx.agentPipeline })) {
+export const emitStage = (ctx: TurnState, stage: ProcessStageId, detail?: string): string => {
+  if (!shouldEmitStage(stage, { toolsRound: ctx.toolsEnabled })) {
     return ''
   }
   const id = `stage_${stage}_${createId()}`
@@ -238,14 +231,14 @@ export const emitStage = (ctx: TurnState, stage: AgentStageId, detail?: string):
     blocks: [
       ...ctx.reply.blocks,
       {
-        type: 'agent_stage',
+        type: 'process_stage',
         id,
         stage,
         status: 'active',
         detail,
         round: Math.max(1, ctx.engineRound),
         startedAt: Date.now(),
-      } satisfies AgentStagePart,
+      } satisfies ProcessStagePart,
     ],
   }
   flush(ctx)
@@ -259,7 +252,7 @@ export const settleStage = (ctx: TurnState, id: string, status: 'done' | 'failed
   ctx.reply = {
     ...ctx.reply,
     blocks: ctx.reply.blocks.map((block) =>
-      block.type === 'agent_stage' && block.id === id
+      block.type === 'process_stage' && block.id === id
         ? { ...block, status, ...(detail !== undefined ? { detail } : {}), endedAt: Date.now() }
         : block
     ),
@@ -276,7 +269,7 @@ export const updateStageDetail = (ctx: TurnState, id: string, detail: string) =>
   ctx.reply = {
     ...ctx.reply,
     blocks: ctx.reply.blocks.map((block) =>
-      block.type === 'agent_stage' && block.id === id && block.status === 'active'
+      block.type === 'process_stage' && block.id === id && block.status === 'active'
         ? { ...block, detail }
         : block
     ),
@@ -297,7 +290,7 @@ export const startStageHeartbeat = (ctx: TurnState, id: string, label: string): 
     ctx.reply = {
       ...ctx.reply,
       blocks: ctx.reply.blocks.map((block) =>
-        block.type === 'agent_stage' && block.id === id && block.status === 'active'
+        block.type === 'process_stage' && block.id === id && block.status === 'active'
           ? { ...block, detail: `${label} · ${seconds}s` }
           : block
       ),
@@ -317,49 +310,21 @@ export const clampEffortToModel = (ctx: TurnState, effort: EffortLevel | undefin
 }
 
 export const computeStepBudget = (ctx: TurnState): number =>
-  deriveStepBudget({ settings: ctx.engineSettings, question: ctx.request.question, agentEffort: ctx.agentEffort })
+  deriveStepBudget({ settings: ctx.engineSettings, question: ctx.request.question, effort: ctx.turnEffort })
 
 export const pushTrail = (ctx: TurnState, ...messages: OpenAIChatMessage[]) => {
-  ctx.agentTrail.push(...messages)
+  ctx.toolTrail.push(...messages)
   ctx.trailTokens.value += estimateTokens(messages)
 }
 
 export const resetTrail = (ctx: TurnState, messages: OpenAIChatMessage[]) => {
-  ctx.agentTrail.length = 0
-  ctx.agentTrail.push(...messages)
-  ctx.trailTokens.value = estimateTokens(ctx.agentTrail)
+  ctx.toolTrail.length = 0
+  ctx.toolTrail.push(...messages)
+  ctx.trailTokens.value = estimateTokens(ctx.toolTrail)
 }
 
-  export const isKnownTool = (ctx: TurnState, name: string): boolean =>
-    ctx.AGENT_TOOL_NAMES.has(name)
-
-export const saveLoopCheckpoint = (
-  ctx: TurnState,
-  status: TaskCheckpoint['status'],
-  failure?: TaskCheckpoint['failure'],
-  trail?: OpenAIChatMessage[]
-) => {
-  if (!ctx.engineSettings.taskCheckpoints || !ctx.toolsEnabled) {
-    return
-  }
-  saveCheckpointDebounced({
-    taskId: ctx.checkpointTaskId,
-    sessionId: ctx.sessionId,
-    goal: ctx.request.question.content.slice(0, 400),
-    phase: 'agent_loop',
-    completedSteps: ctx.agentSteps,
-    toolHistory: ctx.toolHistory.slice(-24),
-    agentTrail: sanitizeTrailForResume(trimTrailToSafeBoundary(trail ?? [], 80)),
-    filesDelivered: ctx.filesDelivered,
-    failure,
-    providerId: ctx.requestContext.id,
-    modelId: ctx.requestModel,
-    thinking: ctx.requestThinking,
-    effort: ctx.requestEffort,
-    status,
-    savedAt: Date.now(),
-  })
-}
+export const isKnownTool = (ctx: TurnState, name: string): boolean =>
+  ctx.KNOWN_TOOL_NAMES.has(name)
 
 export const createTurnContext = async (
   sessionId: string,
@@ -383,7 +348,7 @@ export const createTurnContext = async (
   streamFlushes.set(sessionId, () => flush(ctx))
   ctx.turnWatchdog = globalThis.setInterval(() => {
     const activeStages = ctx.reply.blocks.flatMap((block) =>
-      block.type === 'agent_stage' && block.status === 'active'
+      block.type === 'process_stage' && block.status === 'active'
         ? [{ id: block.id, stage: block.stage as string, status: 'active', detail: block.detail }]
         : []
     )
@@ -411,7 +376,7 @@ export const createTurnContext = async (
       ctx.reply = {
         ...ctx.reply,
         blocks: ctx.reply.blocks.map((block) => {
-          if (block.type !== 'agent_stage') {
+          if (block.type !== 'process_stage') {
             return block
           }
           const patch = byId.get(block.id)
@@ -434,4 +399,3 @@ export const createTurnContext = async (
   }, WATCHDOG_TICK_MS)
   return ctx
 }
-

@@ -27,9 +27,6 @@ type Draft = {
   text: string
   attachments: DraftAttachment[]
   tool: ComposerToolId | null
-  /** Legacy Work-mode flags (chat-only build keeps them for storage compatibility). */
-  plan?: boolean
-  agent?: boolean
   skill: DraftSkill | null
 }
 
@@ -249,8 +246,6 @@ export const clearSentDraft = (sessionId: string | null) => {
   getDraft(sessionId).attachments.forEach((attachment) => releaseAttachment(attachment, false))
   updateDraft(sessionId, (draft) => ({
     ...EMPTY_DRAFT,
-    plan: draft.plan,
-    agent: draft.agent,
     skill: draft.skill,
   }))
 }
@@ -266,13 +261,12 @@ export const carryDraftFlags = (from: string | null, to: string | null) => {
     return
   }
   const source = getDraft(from)
-  if (!source.plan && !source.agent) {
+  if (!source.skill) {
     return
   }
   updateDraft(to, (draft) => ({
     ...draft,
-    plan: source.plan || draft.plan,
-    agent: source.agent || draft.agent,
+    skill: source.skill,
   }))
 }
 

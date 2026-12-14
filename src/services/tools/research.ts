@@ -2,7 +2,7 @@ import { completeText } from '../api/openai.js'
 import { searchWeb, type WebHit } from '../search/webSearch.js'
 import { readPage } from './catalog/web.js'
 type PageContent = { url: string; title: string; text: string }
-import type { AgentReason, ResearchStepPart } from './types.js'
+import type { ToolRunReason, ResearchProgressPart } from './types.js'
 import type { ProviderContext } from '../providers/types.js'
 
 const MAX_QUERIES = 8
@@ -20,16 +20,16 @@ export type ResearchInput = {
   context: ProviderContext
   model: string
   signal: AbortSignal
-  onProgress: (patch: Partial<ResearchStepPart>) => void
+  onProgress: (patch: Partial<ResearchProgressPart>) => void
   onSearchStep: (query: string, hits: WebHit[]) => void
-  onResearchers?: (researchers: NonNullable<ResearchStepPart['researchers']>) => void
-  onVerification?: (verification: NonNullable<ResearchStepPart['verification']>) => void
-  onSourceMap?: (sourceMap: NonNullable<ResearchStepPart['sourceMap']>) => void
+  onResearchers?: (researchers: NonNullable<ResearchProgressPart['researchers']>) => void
+  onVerification?: (verification: NonNullable<ResearchProgressPart['verification']>) => void
+  onSourceMap?: (sourceMap: NonNullable<ResearchProgressPart['sourceMap']>) => void
 }
 
 export type ResearchOutput =
   | { ok: true; context: string; sources: number }
-  | { ok: false; reason: AgentReason }
+  | { ok: false; reason: ToolRunReason }
 
 const parsePlannerOutput = (text: string): string[] => {
   const trimmed = text.trim()
@@ -77,7 +77,7 @@ type HitRecord = {
   citedBy: number
 }
 
-const parseVerification = (raw: string): NonNullable<ResearchStepPart['verification']> | null => {
+const parseVerification = (raw: string): NonNullable<ResearchProgressPart['verification']> | null => {
   const text = raw.trim()
   const candidates: string[] = []
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
@@ -198,7 +198,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
   }
 
   const useResearchers = queries.length >= 3
-  let researchersState: NonNullable<ResearchStepPart['researchers']> = []
+  let researchersState: NonNullable<ResearchProgressPart['researchers']> = []
 
   if (useResearchers) {
     const groups: string[][] = Array.from({ length: MAX_RESEARCHERS }, () => [])
@@ -319,7 +319,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
   }
   onProgress({ read: pages.length, sources: hitRecords.size })
 
-  let verification: NonNullable<ResearchStepPart['verification']> | null = null
+  let verification: NonNullable<ResearchProgressPart['verification']> | null = null
   if (pages.length >= 2) {
     onProgress({ phase: 'analyzing' })
     const digest = pages

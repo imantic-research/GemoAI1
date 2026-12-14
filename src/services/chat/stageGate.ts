@@ -1,13 +1,15 @@
-import type { AgentStageId } from '../tools/types.js'
+import type { ProcessStageId } from '../tools/types.js'
 
 /**
- * v2.1 (S1) — «tool_execution» لم تعد مرحلة تنسيق مكتومة: كتمها كان يجعل
- * الـ Watchdog يرى صمتًا كاملًا أثناء تنفيذ الأدوات فيقتل أداة تعمل داخل
- * مهلتها عند 90s، ويُبطل نبض المرحلة الذي يوثّق الحياة. المرحلة تبقى غير
- * معروضة للمستخدم (stageMapping في activity.ts لا يعرضها) — لكن كتلتها
- * موجودة فتُغذّي المراقب والنبض.
+ * Gemo v3 — بوابة مراحل العرض داخل الجولة (بديل نظام الوكيل القديم).
+ *
+ * «tool_execution» ليست مرحلة تنسيق مكتومة: كتمها كان يجعل الـ Watchdog يرى
+ * صمتًا كاملًا أثناء تنفيذ الأدوات فيقتل أداة تعمل داخل مهلتها عند 90s،
+ * ويُبطل نبض المرحلة الذي يوثّق الحياة. المرحلة تبقى غير معروضة للمستخدم
+ * (stageMapping في activity.ts لا يعرضها) — لكن كتلتها موجودة فتُغذّي
+ * المراقب والنبض.
  */
-export const INTERNAL_ORCHESTRATION_STAGES: ReadonlySet<AgentStageId> = new Set<AgentStageId>([
+export const INTERNAL_ORCHESTRATION_STAGES: ReadonlySet<ProcessStageId> = new Set<ProcessStageId>([
   'tool_selection',
   'observation',
   'evaluation',
@@ -15,7 +17,8 @@ export const INTERNAL_ORCHESTRATION_STAGES: ReadonlySet<AgentStageId> = new Set<
   'final_response',
 ])
 
-export const AGENT_PIPELINE_STAGES: ReadonlySet<AgentStageId> = new Set<AgentStageId>([
+/** مراحل مسار الأدوات — تُعرض فقط حين تُفعَّل الأدوات في الجولة بطلب المستخدم */
+export const TOOL_PIPELINE_STAGES: ReadonlySet<ProcessStageId> = new Set<ProcessStageId>([
   'planning',
   'delegation',
   'verification',
@@ -23,12 +26,13 @@ export const AGENT_PIPELINE_STAGES: ReadonlySet<AgentStageId> = new Set<AgentSta
 ])
 
 export type StageGateContext = {
-  agentPipeline: boolean
+  /** هل الجولة الحالية تدير أدوات (طلب صريح من المستخدم)؟ */
+  toolsRound: boolean
 }
 
-export const shouldEmitAgentStage = (stage: AgentStageId, context: StageGateContext): boolean => {
+export const shouldEmitStage = (stage: ProcessStageId, context: StageGateContext): boolean => {
   if (INTERNAL_ORCHESTRATION_STAGES.has(stage)) {
     return false
   }
-  return context.agentPipeline || !AGENT_PIPELINE_STAGES.has(stage)
+  return context.toolsRound || !TOOL_PIPELINE_STAGES.has(stage)
 }

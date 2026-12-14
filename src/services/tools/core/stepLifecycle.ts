@@ -1,5 +1,5 @@
 /**
- * Gemo Tools v2.1 — تسوية بلوكات خطوات الأدوات (agent_step) داخل رد المساعد.
+ * Gemo Tools v3 — تسوية بلوكات خطوات الأدوات (tool_step) داخل رد المساعد.
  *
  * طبقة صرفة بلا أي استيراد تشغيلي: تُستخدم من مسار المحادثة
  * (store/stream/tools.ts) لضمان دورة حياة موحّدة لكل تنفيذ أداة:
@@ -7,24 +7,24 @@
  * وضمانات التسوية النهائية في جميع المسارات (نجاح/خطأ/timeout/إلغاء).
  */
 
-import type { AgentStepPart } from '../types.js'
+import type { ToolStepPart } from '../types.js'
 
 export type StepSettlePatch = {
-  status: AgentStepPart['status']
+  status: ToolStepPart['status']
   endedAt?: number
-  result?: AgentStepPart['result']
+  result?: ToolStepPart['result']
   /** تحديث الإدخال بعد نجاح التحقق (نفس المعاملات المحلَّلة) */
   input?: Record<string, unknown>
 }
 
 /** عدّل نفس بلوك الخطوة (بالاسم المستقر id) — لا تنشئ بطاقة جديدة عند كل انتقال. */
-export const settleAgentStepBlock = <B extends { type: string; id?: string }>(
+export const settleToolStepBlock = <B extends { type: string; id?: string }>(
   blocks: readonly B[],
   stepId: string,
   patch: StepSettlePatch
 ): B[] =>
   blocks.map((block) =>
-    block.type === 'agent_step' && block.id === stepId
+    block.type === 'tool_step' && block.id === stepId
       ? ({
           ...block,
           status: patch.status,
@@ -45,14 +45,14 @@ export const finalizeRunningSteps = <B extends { type: string; status?: string }
   now = Date.now()
 ): B[] =>
   blocks.map((block) =>
-    block.type === 'agent_step' && block.status === 'running'
+    block.type === 'tool_step' && block.status === 'running'
       ? ({ ...block, status: finalStatus, endedAt: now } as B)
       : block
   )
 
 /** هل بقي أي بلوك أداة في حالة running؟ (تشخيص + ضمانة نهاية الدفعة) */
 export const hasRunningSteps = (blocks: readonly { type: string; status?: string }[]): boolean =>
-  blocks.some((block) => block.type === 'agent_step' && block.status === 'running')
+  blocks.some((block) => block.type === 'tool_step' && block.status === 'running')
 
 /**
  * علِّم حجز صورة الأداة (toolRef) بحالة فشل — البطاقة تبقى في مكانها

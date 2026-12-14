@@ -138,26 +138,26 @@ const baseRequest = () => ({
 test('T1: tool step block exists with status running while the tool is still executing', () => {
   // المحرك ينشئ الخطوة قبل tool.execute — البطاقة (running) تُشتق في
   // طبقة العرض فورًا، قبل أي نتيجة.
-  const step = factory.createAgentStep('web_search', { query: 'gemo' })
+  const step = factory.createToolStep('web_search', { query: 'gemo' })
   assert.equal(step.status, 'running')
   const view = vw.buildReplyView(
     { role: 'assistant', prefix: true, status: 'streaming', thinking: true, blocks: [step] },
     true
   )
-  const toolStep = view.steps.find((s) => s.type === 'agent_tool')
+  const toolStep = view.steps.find((s) => s.type === 'tool')
   assert.ok(toolStep, 'the running tool card must be visible in the timeline while executing')
   assert.equal(toolStep.block.status, 'running')
 })
 
 test('T1: queued → running → completed keeps ONE card (same id, in-place update)', () => {
-  const step = factory.createAgentStep('read_project_file', { path: 'a.ts' })
+  const step = factory.createToolStep('read_project_file', { path: 'a.ts' })
   const blocks = [
-    lifecycle.settleAgentStepBlock([{ ...step, round: 1 }], step.id, {
+    lifecycle.settleToolStepBlock([{ ...step, round: 1 }], step.id, {
       status: 'done',
       result: { summary: 'read 42 lines' },
     }),
   ].flat()
-  const cards = blocks.filter((b) => b.type === 'agent_step')
+  const cards = blocks.filter((b) => b.type === 'tool_step')
   assert.equal(cards.length, 1, 'no duplicate card per transition — same block updated in place')
   assert.equal(cards[0].id, step.id, 'stable id across the whole lifecycle')
   assert.equal(cards[0].status, 'done')
@@ -165,8 +165,8 @@ test('T1: queued → running → completed keeps ONE card (same id, in-place upd
 })
 
 test('T1: exception path settles the card to failed (never left running)', () => {
-  const step = factory.createAgentStep('python_run', { code: 'boom' })
-  const settled = lifecycle.settleAgentStepBlock([step], step.id, {
+  const step = factory.createToolStep('python_run', { code: 'boom' })
+  const settled = lifecycle.settleToolStepBlock([step], step.id, {
     status: 'failed',
     result: { summary: 'crashed' },
   })
@@ -176,8 +176,8 @@ test('T1: exception path settles the card to failed (never left running)', () =>
 
 test('T1: timeout and cancellation finalize every running step at end of batch', () => {
   const running = [
-    factory.createAgentStep('web_search', { query: 'a' }),
-    factory.createAgentStep('web_search', { query: 'b' }),
+    factory.createToolStep('web_search', { query: 'a' }),
+    factory.createToolStep('web_search', { query: 'b' }),
   ]
   const cancelled = lifecycle.finalizeRunningSteps(running, 'aborted')
   assert.ok(cancelled.every((b) => b.status === 'aborted' && b.endedAt))
@@ -187,13 +187,13 @@ test('T1: timeout and cancellation finalize every running step at end of batch',
 })
 
 test('T1: two parallel tools keep their declaration order regardless of completion order', () => {
-  const first = factory.createAgentStep('web_search', { query: 'first' })
-  const second = factory.createAgentStep('web_search', { query: 'second' })
+  const first = factory.createToolStep('web_search', { query: 'first' })
+  const second = factory.createToolStep('web_search', { query: 'second' })
   // بطاقتا الإعلان تُنشآن بترتيب الإعلان؛ الاكتمال يأتي معكوسًا (الثانية أولًا)
   let blocks = [first, second]
-  blocks = lifecycle.settleAgentStepBlock(blocks, second.id, { status: 'done', result: { summary: 'second done' } })
-  blocks = lifecycle.settleAgentStepBlock(blocks, first.id, { status: 'done', result: { summary: 'first done' } })
-  const cards = blocks.filter((b) => b.type === 'agent_step')
+  blocks = lifecycle.settleToolStepBlock(blocks, second.id, { status: 'done', result: { summary: 'second done' } })
+  blocks = lifecycle.settleToolStepBlock(blocks, first.id, { status: 'done', result: { summary: 'first done' } })
+  const cards = blocks.filter((b) => b.type === 'tool_step')
   assert.equal(cards[0].id, first.id, 'declaration order is the display order — not completion order')
   assert.equal(cards[1].id, second.id)
 })
@@ -270,28 +270,28 @@ test('S1: a tool that finishes inside its fence succeeds (100s-scenario, scaled)
 // ---------------------------------------------------------------------------
 
 test('T2: live status title reflects the actually-running tool (Searching / Creating image)', () => {
-  const searchStep = factory.createAgentStep('web_search', { query: 'gemo' })
+  const searchStep = factory.createToolStep('web_search', { query: 'gemo' })
   const timeline = act.deriveActivityTimeline(
-    [{ type: 'agent_tool', key: searchStep.id, block: searchStep }],
-    { streaming: true, variant: 'agent' }
+    [{ type: 'tool', key: searchStep.id, block: searchStep }],
+    { streaming: true, variant: 'tools' }
   )
   assert.ok(timeline.active, 'a running tool is the active operation')
   assert.equal(timeline.active.label.key, 'actSearchingWeb')
 
-  const imageStep = factory.createAgentStep('image_generate', { prompt: 'a cat' })
+  const imageStep = factory.createToolStep('image_generate', { prompt: 'a cat' })
   const imageTimeline = act.deriveActivityTimeline(
-    [{ type: 'agent_tool', key: imageStep.id, block: imageStep }],
-    { streaming: true, variant: 'agent' }
+    [{ type: 'tool', key: imageStep.id, block: imageStep }],
+    { streaming: true, variant: 'tools' }
   )
   assert.ok(imageTimeline.active)
   assert.equal(imageTimeline.active.label.key, 'actCreatingImage')
 })
 
 test('T2: with no running tool the timeline reports no active operation (fallback = generating)', () => {
-  const doneStep = { ...factory.createAgentStep('web_search', { query: 'a' }), status: 'done', endedAt: Date.now() }
+  const doneStep = { ...factory.createToolStep('web_search', { query: 'a' }), status: 'done', endedAt: Date.now() }
   const timeline = act.deriveActivityTimeline(
-    [{ type: 'agent_tool', key: doneStep.id, block: doneStep }],
-    { streaming: true, variant: 'agent' }
+    [{ type: 'tool', key: doneStep.id, block: doneStep }],
+    { streaming: true, variant: 'tools' }
   )
   assert.equal(timeline.active, null, 'no misleading tool title once tools finish — model generating')
 })
@@ -623,8 +623,6 @@ test('S2: length triggers the continue decision (no premature done)', () => {
       stopReason: 'max_tokens',
       prefix: true,
       aborted: false,
-      resume: false,
-      image: false,
       threeD: false,
       hasRenderable: true,
       depth: 0,
@@ -647,8 +645,6 @@ test('S2: continue respects the round budget and never runs after abort', () => 
       stopReason: 'max_tokens',
       prefix: true,
       aborted: false,
-      resume: false,
-      image: false,
       threeD: false,
       hasRenderable: true,
       depth: sp.MAX_AUTO_CONTINUE_ROUNDS,
@@ -663,8 +659,6 @@ test('S2: continue respects the round budget and never runs after abort', () => 
       stopReason: 'end_turn',
       prefix: true,
       aborted: false,
-      resume: false,
-      image: false,
       threeD: false,
       hasRenderable: true,
       depth: 0,
@@ -679,8 +673,6 @@ test('S2: continue respects the round budget and never runs after abort', () => 
       stopReason: 'max_tokens',
       prefix: true,
       aborted: true, // إلغاء المستخدم
-      resume: false,
-      image: false,
       threeD: false,
       hasRenderable: true,
       depth: 0,
@@ -708,7 +700,7 @@ test('S2: a truncated reply stays explicitly continuable (no fake completion)', 
 
 test('C1: text before and after a tool call forms ONE connected answer', () => {
   const before = { type: 'text', text: 'Let me check the project file.\n\n' }
-  const tool = { ...factory.createAgentStep('read_project_file', { path: 'a.ts' }), status: 'done', endedAt: Date.now() }
+  const tool = { ...factory.createToolStep('read_project_file', { path: 'a.ts' }), status: 'done', endedAt: Date.now() }
   const after = { type: 'text', text: 'The file exports a single helper.' }
   const view = vw.buildReplyView(
     { role: 'assistant', prefix: true, status: 'done', thinking: true, blocks: [before, tool, after] },
@@ -725,7 +717,7 @@ test('C1: text before and after a tool call forms ONE connected answer', () => {
   // التفاصيل تبقى في الـ Timeline — ولا نص في الـ Timeline
   const textStep = view.steps.find((s) => s.type === 'text')
   assert.equal(textStep, undefined, 'assistant text never moves into the timeline')
-  const toolStep = view.steps.find((s) => s.type === 'agent_tool' || (s.type === 'execution' && s.items.length > 0))
+  const toolStep = view.steps.find((s) => s.type === 'tool' || (s.type === 'execution' && s.items.length > 0))
   assert.ok(toolStep, 'tool execution details stay in the timeline')
 })
 
@@ -781,7 +773,7 @@ test('C2: resume keeps completed tool results in the trail (no re-execution need
     { role: 'tool', tool_call_id: 'call_1', content: 'Saved to memory.' },
     { role: 'user', content: 'Task resumed. The tool results above are your completed work.' },
   ]
-  const sanitized = contextCompact.sanitizeTrailForResume(trail)
+  const sanitized = contextCompact.sanitizeTrailForModel(trail)
   const toolMsg = sanitized.find((m) => m.role === 'tool')
   assert.ok(toolMsg, 'resume keeps the completed tool result paired with its call id')
   assert.equal(toolMsg.tool_call_id, 'call_1')

@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/client.js'
 import { classifyCompatibilityError } from '../../api/compatibility.js'
-import { completeText, type OpenAIChatMessage, type OpenAIChatRequest } from '../../api/openai.js'
+import { completeText, type OpenAIChatRequest } from '../../api/openai.js'
 import { completeTextPatient } from '../../api/patientComplete.js'
 import { extractFileIds, getFileErrorCode } from '../../api/errors.js'
 
@@ -17,7 +17,7 @@ import { estimateMessagesTokens, estimateTextTokens, estimateToolSpecsTokens } f
 import { resolveModelCapabilities } from '../../tokens/registry.js'
 import { calculateOutputBudget } from '../../tokens/adaptiveBudget.js'
 import { buildTokenParameters, stripTokenParameters } from '../../tokens/requestParams.js'
-import type { AgentReason } from '../../tools/types.js'
+import type { ToolRunReason } from '../../tools/types.js'
 import { notifyProviderError, notifyTaskDone } from '../../notifications/store.js'
 import { getVisibleMessages } from '../branches.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, selectContextRounds, toOpenAIMessages } from '../openaiRequest.js'
@@ -89,13 +89,6 @@ export type Request = {
   threeD?: boolean
   /** v0.7.4 — مهارة مثبّتة من لوحة «/» أو «Try skill»: توجيه أولوية لهذه الجولة + شريحة في الرسالة. */
   skill?: { id: string; name: string }
-  resume?: {
-    taskId: string
-    agentTrail: OpenAIChatMessage[]
-    completedSteps: number
-    filesDelivered: number
-    resumeNote?: string
-  }
   autoContinueDepth?: number
 }
 
@@ -106,12 +99,11 @@ export const notifyReplySettled = (sessionId: string, reply: AssistantMessage) =
     return
   }
   const session = getSession(sessionId)
-  const isAgentSession = session?.mode === 'agent'
-  const hasAgentWork = reply.blocks.some(
-    (block) => block.type === 'agent_step' || block.type === 'research_step' || block.type === 'plan_step'
+  const hasToolWork = reply.blocks.some(
+    (block) => block.type === 'tool_step' || block.type === 'research_progress'
   )
   const durationMs = Date.now() - reply.createdAt
-  if (!isAgentSession && !hasAgentWork && durationMs < NOTIFY_MIN_DURATION_MS) {
+  if (!hasToolWork && durationMs < NOTIFY_MIN_DURATION_MS) {
     return
   }
   const firstQuestion = session?.messages.find((message) => message.role === 'user')
@@ -137,7 +129,7 @@ export const notifyReplySettled = (sessionId: string, reply: AssistantMessage) =
       params: summary ? { title, summary } : { title },
     },
     `task-done:${reply.id}`,
-    isAgentSession || hasAgentWork
+    hasToolWork
   )
 }
 
@@ -167,9 +159,9 @@ export const notifyReplyError = (reply: AssistantMessage) => {
   )
 }
 
-// سياسة تنفيذ الأدوات المُصلَّبة (مهلة + إعادة محاولة عابرة) انتقلت في الجولة 4
-// إلى agent/toolExecution.ts — محرك التنفيذ الموحّد الذي يستهلكه منفّذ البث
-// (stream/tools.ts) والوكيل الفرعي (subagent.ts) عبر نفس السياسة.
+// سياسة تنفيذ الأدوات المُصلَّبة (مهلة + إعادة محاولة عابرة) تعيش في
+// tools/core/executor.ts — المنفّذ الموحّد الذي يستهلكه مسار البث
+// (stream/tools.ts) عبر نفس السياسة.
 
 export const generateOpenAITitle = async (
   sessionId: string,
@@ -220,7 +212,7 @@ export const generateOpenAITitle = async (
 type RequestInjections = {
   prefix?: AssistantMessage
   searchContext?: string
-  agentEffort?: EffortLevel
+  effort?: EffortLevel
   autonomyPrompt?: string
   memoryContext?: string
   projectRules?: string
@@ -535,7 +527,7 @@ export const buildOpenAIRequest = async (
     injectedSystem.length > 0
       ? [messages[0]!, ...injectedSystem, ...messages.slice(1)]
       : messages
-  const effort = injections.agentEffort
+  const effort = injections.effort
   /* R7 — لا سقف عالمي. الجذر القديم: Math.max(4096, min(…)) كان يرفع السقف
      فوق حد النموذج المعلن كلما كان الحد أقل من 4096 (نموذج بحد 2048 كان
      يستلم 4096 ⇒ رفض 400 ⇒ دورة «Recovering from an error» من أول رسالة).
@@ -768,7 +760,7 @@ export const waitForRetry = (attempt: number, signal: AbortSignal) =>
     )
     signal.addEventListener('abort', onAbort, { once: true })
   })
-export const mapErrorToReason = (error: AssistantMessage['error']): AgentReason => {
+export const mapErrorToReason = (error: AssistantMessage['error']): ToolRunReason => {
   if (!error) {
     return 'interrupted'
   }

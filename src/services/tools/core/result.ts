@@ -7,7 +7,7 @@
  * (content يحمل النتيجة التي يقرؤها النموذج ويبني عليها رده).
  */
 
-import type { AgentReason } from '../types.js'
+import type { ToolRunReason } from '../types.js'
 import type { ToolExecuteResult, ToolContext } from './types.js'
 import { getEngineSettings } from '../engineSettings.js'
 
@@ -54,7 +54,7 @@ export type ToolStatusValue = 'success' | 'failed' | 'declined'
 export type UnifiedToolResult = {
   status: ToolStatusValue
   data?: Record<string, unknown>
-  error?: { message: string; reason?: AgentReason }
+  error?: { message: string; reason?: ToolRunReason }
   meta: {
     tool: string
     callId: string

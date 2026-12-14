@@ -1,5 +1,16 @@
 import { create } from 'zustand'
 
+/**
+ * Gemo Chat Runtime — إعدادات المحرك الحية (بديل agent-engine القديم).
+ *
+ * v3 (إزالة نظام الوكيل): كل إعداد هنا له مستهلك فعلي واحد على الأقل.
+ * أُزيلت الإعدادات اليتيمة التالية بلا مستهلك: taskCheckpoints (نظام
+ * الاستئناف القديم أُزيل كليًا)، progressBudgetExtension، backgroundTasks،
+ * routingPolicy، qualityGate، projectIndexing، dependencyAnalysis،
+ * contextRetrievalLimit، browserVerification.
+ *
+ * المفتاح القديم «gemocode:agent-engine» يُقرأ مرة واحدة للترحيل ثم يُحذف.
+ */
 export type EngineSettingsState = {
   autoRetryRateLimit: boolean
   rateLimitMaxRetries: number
@@ -8,37 +19,24 @@ export type EngineSettingsState = {
   backoffMaxMs: number
   backoffBaseMs: number
   allowProviderFallback: boolean
-  taskCheckpoints: boolean
   contextCompaction: boolean
   /** T2-#17 — Auto-compact: خلاصة حقيقية بالـنموذج للجولات المقصوصة عند الاقتراب من نافذة السياق */
   autoCompact: boolean
   dynamicStepBudget: boolean
+  /** السقف الزمني للجولة الكاملة (بلا أدوات: رد واحد؛ بأدوات: كل جولات الأدوات) */
   loopDeadlineMinutes: number
-  progressBudgetExtension: boolean
   toolOutputBudget: number
   skillPromptBudget: number
   memoryEnabled: boolean
   /** جسر تصحيح الادعاءات: جولة إعادة صياغة صامتة قبل العرض عند رصد ادعاء غير منفّذ (الافتراضي مفعّل) */
   claimCorrection: boolean
-  qualityGate: boolean
   maxAutoFixRounds: number
   skillEvolution: boolean
   traceDisplay: 'speech' | 'full'
-  /** سياسة توجيه النماذج (modelRouter): 'quality' | 'balanced' | 'cheap' — وضع المراقبة يبقى القرار الفعلي */
-  routingPolicy: 'quality' | 'balanced' | 'cheap'
-  /** المهام الخلفية: طابور موظف مستقل (سقف تزامن 2 + جدار زمني مستقل) */
-  backgroundTasks: boolean
-  /** P0: فهرسة فهم المشروع (project_analyze/task_context/change_impact/verify_edit تعمل عند التشغيل) */
-  projectIndexing: boolean
-  /** P1/P2: تحليل الاعتماديات (سياق المهمة + أثر التغيير) */
-  dependencyAnalysis: boolean
-  /** P1: سقف توكنات حزمة سياق المهمة (2000-24000؛ الافتراضي 8000) */
-  contextRetrievalLimit: number
-  /** P4/P5: تحقق المتصفح الحقيقي بعد التحرير (browser_verify) */
-  browserVerification: boolean
 }
 
-const KEY = 'gemocode:agent-engine'
+const KEY = 'gemocode:chat-runtime'
+const LEGACY_KEY = 'gemocode:agent-engine'
 
 const DEFAULTS: EngineSettingsState = {
   autoRetryRateLimit: true,
@@ -48,38 +46,51 @@ const DEFAULTS: EngineSettingsState = {
   backoffMaxMs: 60_000,
   backoffBaseMs: 1_200,
   allowProviderFallback: true,
-  taskCheckpoints: true,
   contextCompaction: true,
   autoCompact: true,
   dynamicStepBudget: true,
-  progressBudgetExtension: true,
   toolOutputBudget: 32_000,
   skillPromptBudget: 24_000,
   loopDeadlineMinutes: 30,
   memoryEnabled: true,
   claimCorrection: true,
-  qualityGate: true,
   maxAutoFixRounds: 2,
   skillEvolution: true,
   traceDisplay: 'full',
-  routingPolicy: 'quality',
-  backgroundTasks: false,
-  projectIndexing: true,
-  dependencyAnalysis: true,
-  contextRetrievalLimit: 8_000,
-  browserVerification: true,
 }
 
-const read = (): EngineSettingsState => {
+/** قراءة المفتاح الحالي، مع ترحيل المفتاح القديم مرة واحدة إن وُجد */
+const readRaw = (): Partial<EngineSettingsState> & Record<string, unknown> => {
+  if (typeof localStorage === 'undefined') {
+    return {}
+  }
   let saved: Partial<EngineSettingsState> & Record<string, unknown> = {}
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       saved = JSON.parse(raw) as Partial<EngineSettingsState> & Record<string, unknown>
     }
+    if (Object.keys(saved).length === 0) {
+      const legacyRaw = localStorage.getItem(LEGACY_KEY)
+      if (legacyRaw) {
+        const legacy = JSON.parse(legacyRaw) as Partial<EngineSettingsState> & Record<string, unknown>
+        // الإعدادات القديمة اليتيمة لا تُرحَّل — تُترك لقيمها الافتراضية الجديدة
+        for (const key of Object.keys(DEFAULTS) as (keyof EngineSettingsState)[]) {
+          if (legacy[key] !== undefined) {
+            ;(saved as Record<string, unknown>)[key] = legacy[key]
+          }
+        }
+        localStorage.setItem(KEY, JSON.stringify(saved))
+      }
+    }
   } catch {
     saved = {}
   }
+  return saved
+}
+
+const read = (): EngineSettingsState => {
+  const saved = readRaw()
   const bool = (key: keyof EngineSettingsState, fallback: boolean): boolean =>
     typeof saved[key] === 'boolean' ? (saved[key] as boolean) : fallback
   return {
@@ -88,30 +99,18 @@ const read = (): EngineSettingsState => {
     autoRetryRateLimit: bool('autoRetryRateLimit', DEFAULTS.autoRetryRateLimit),
     networkAutoRetry: bool('networkAutoRetry', DEFAULTS.networkAutoRetry),
     allowProviderFallback: bool('allowProviderFallback', DEFAULTS.allowProviderFallback),
-    taskCheckpoints: bool('taskCheckpoints', DEFAULTS.taskCheckpoints),
     contextCompaction: bool('contextCompaction', DEFAULTS.contextCompaction),
     autoCompact: bool('autoCompact', DEFAULTS.autoCompact),
     dynamicStepBudget: bool('dynamicStepBudget', DEFAULTS.dynamicStepBudget),
-    progressBudgetExtension: bool('progressBudgetExtension', DEFAULTS.progressBudgetExtension),
+    memoryEnabled: bool('memoryEnabled', DEFAULTS.memoryEnabled),
+    claimCorrection: bool('claimCorrection', DEFAULTS.claimCorrection),
+    skillEvolution: bool('skillEvolution', DEFAULTS.skillEvolution),
+    traceDisplay: saved.traceDisplay === 'speech' ? 'speech' : 'full',
     toolOutputBudget:
       Number(saved.toolOutputBudget) === 0
         ? 0
         : Math.max(8_000, Math.min(131_072, Number(saved.toolOutputBudget ?? 32_000))),
     skillPromptBudget: Math.max(8_000, Math.min(65_536, Number(saved.skillPromptBudget ?? 24_000))),
-    memoryEnabled: bool('memoryEnabled', DEFAULTS.memoryEnabled),
-    claimCorrection: bool('claimCorrection', DEFAULTS.claimCorrection),
-    qualityGate: bool('qualityGate', DEFAULTS.qualityGate),
-    skillEvolution: bool('skillEvolution', DEFAULTS.skillEvolution),
-    traceDisplay: saved.traceDisplay === 'speech' ? 'speech' : 'full',
-    routingPolicy:
-      saved.routingPolicy === 'balanced' || saved.routingPolicy === 'cheap' || saved.routingPolicy === 'quality'
-        ? saved.routingPolicy
-        : DEFAULTS.routingPolicy,
-    backgroundTasks: bool('backgroundTasks', DEFAULTS.backgroundTasks),
-    projectIndexing: bool('projectIndexing', DEFAULTS.projectIndexing),
-    dependencyAnalysis: bool('dependencyAnalysis', DEFAULTS.dependencyAnalysis),
-    browserVerification: bool('browserVerification', DEFAULTS.browserVerification),
-    contextRetrievalLimit: Math.max(2_000, Math.min(24_000, Number(saved.contextRetrievalLimit ?? 8_000))),
     rateLimitMaxRetries: Math.max(1, Math.min(8, Number(saved.rateLimitMaxRetries ?? 5))),
     networkMaxRetries: Math.max(0, Math.min(6, Number(saved.networkMaxRetries ?? 3))),
     backoffMaxMs: Math.max(10_000, Math.min(300_000, Number(saved.backoffMaxMs ?? 60_000))),
@@ -123,16 +122,7 @@ const read = (): EngineSettingsState => {
 
 const write = (state: EngineSettingsState) => {
   try {
-    let existing: Record<string, unknown> = {}
-    try {
-      const raw = localStorage.getItem(KEY)
-      if (raw) {
-        existing = JSON.parse(raw) as Record<string, unknown>
-      }
-    } catch {
-      existing = {}
-    }
-    localStorage.setItem(KEY, JSON.stringify({ ...existing, ...state }))
+    localStorage.setItem(KEY, JSON.stringify(state))
   } catch {
   }
 }
@@ -145,13 +135,11 @@ export const setEngineSetting = <K extends keyof EngineSettingsState>(
   key: K,
   value: EngineSettingsState[K]
 ) => {
-  const next = { ...useEngineSettings.getState(), [key]: value }
   useEngineSettings.setState({ [key]: value })
-  write(next)
+  write(useEngineSettings.getState())
 }
 
 export const resetEngineSettings = () => {
   useEngineSettings.setState(DEFAULTS)
   write(DEFAULTS)
 }
-

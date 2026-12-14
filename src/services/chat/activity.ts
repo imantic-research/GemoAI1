@@ -1,6 +1,6 @@
 import type { TranslationKey } from '../../i18n/index.js'
 import { translate } from '../../i18n/index.js'
-import type { AgentReason, AgentStageId, AgentStepPart } from '../tools/types.js'
+import type { ToolRunReason, ProcessStageId, ToolStepPart } from '../tools/types.js'
 import type { Step } from './view.js'
 
 export type ActivityStatus = 'pending' | 'active' | 'completed' | 'failed' | 'cancelled' | 'skipped'
@@ -26,7 +26,6 @@ export type ActivityOperation =
   | 'plan'
   | 'thinking'
   | 'narration'
-  | 'subagent.delegate'
   | 'verification'
   | 'recovery'
   | 'approval'
@@ -47,7 +46,6 @@ export type ActivityEventType =
   | 'model_thinking'
   | 'model_narration'
   | 'research_progress'
-  | 'plan_progress'
   | 'image_progress'
 
 /** عقد الحدث الموحّد — يُشتق من بلوك حقيقي واحد (لا أحداث مُصنّعة) */
@@ -63,12 +61,12 @@ export type ActivityEvent = {
   endedAt?: number
   durationMs?: number
   /** نتيجة التنفيذ الحقيقية كما كتبها المحرك (ملخّص + diff + معاينة ملف) */
-  result?: AgentStepPart['result']
+  result?: ToolStepPart['result']
   error?: string
   /** الخطوة الخام التي وُلد منها الحدث (للتفاصيل التفاعلية الغنية) */
   step?: Step
   /** المرحلة الأصلية (أحداث engine_stage فقط) */
-  stage?: AgentStageId
+  stage?: ProcessStageId
   /** عدد مصادر البحث الحقيقية (أحداث server_tool من نوع search) */
   sourceCount?: number
   /** اكتشاف/تنسيق داخلي — يُحجب من العرض ما لم يفشل */
@@ -113,7 +111,7 @@ export const DISCOVERY_TOOLS: ReadonlySet<string> = new Set([
 
 /** مراحل الأنابيب الميكانيكية: لا تُعرض للمستخدم في النمطين (Part 2) —
  *  تشمل tool_execution لتحصين بيانات التاريخ القديمة أيضاً */
-export const HIDDEN_STAGES: ReadonlySet<AgentStageId> = new Set<AgentStageId>([
+export const HIDDEN_STAGES: ReadonlySet<ProcessStageId> = new Set<ProcessStageId>([
   'tool_selection',
   'observation',
   'evaluation',
@@ -159,7 +157,7 @@ export const humanToolAction = (rawTool: string): string => {
     : mapped.label.text
 }
 
-export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | 'status'>): ToolMapping => {
+export const toolActivity = (tool: string, step: Pick<ToolStepPart, 'input' | 'status'>): ToolMapping => {
   const input = step.input ?? {}
   const path = displayPath(asText(input.path, 120))
   const settledDone = step.status === 'done'
@@ -231,19 +229,6 @@ export const toolActivity = (tool: string, step: Pick<AgentStepPart, 'input' | '
       return { operation: 'image.generate', icon: 'image', label: { kind: 'key', key: settledDone ? 'actCreatedAnimation' : 'actCreatingAnimation' } }
     case 'preview_run':
       return { operation: 'browser.preview', icon: 'monitor', label: { kind: 'key', key: settledDone ? 'actOpenedPreview' : 'actOpeningPreview' } }
-    case 'delegate_task':
-    case 'agent_delegate': {
-      const role = asText(input.role, 24)
-      return {
-        operation: 'subagent.delegate',
-        icon: 'users',
-        label: {
-          kind: 'key',
-          key: settledDone ? 'actDelegated' : 'actDelegating',
-          params: role ? { role } : undefined,
-        },
-      }
-    }
     case 'memory_save':
       return { operation: 'memory.write', icon: 'database', label: { kind: 'key', key: settledDone ? 'actSavedMemory' : 'actSavingMemory' } }
     case 'memory_search':
@@ -299,7 +284,7 @@ export const thinkingSpanMs = (
   return Math.max(0, (last > 0 ? last : now) - first)
 }
 
-const stepStatus = (status: AgentStepPart['status'], streaming: boolean): ActivityStatus => {
+const stepStatus = (status: ToolStepPart['status'], streaming: boolean): ActivityStatus => {
   if (status === 'running') {
     return streaming ? 'active' : 'failed'
   }
@@ -309,7 +294,7 @@ const stepStatus = (status: AgentStepPart['status'], streaming: boolean): Activi
   if (status === 'failed') {
     return 'failed'
   }
-  const reason = status as AgentReason
+  const reason = status as ToolRunReason
   if (reason === 'user_cancelled' || reason === 'aborted' || reason === 'interrupted') {
     return 'cancelled'
   }
@@ -323,7 +308,7 @@ const stageStatus = (status: 'active' | 'done' | 'failed', streaming: boolean): 
   return status === 'done' ? 'completed' : 'failed'
 }
 
-const eventFromAgentStep = (step: AgentStepPart, streaming: boolean): ActivityEvent => {
+const eventFromToolStep = (step: ToolStepPart, streaming: boolean): ActivityEvent => {
   const status = stepStatus(step.status, streaming)
   const isDiscovery = DISCOVERY_TOOLS.has(step.tool)
   const mapped = toolActivity(step.tool, step)
@@ -339,23 +324,21 @@ const eventFromAgentStep = (step: AgentStepPart, streaming: boolean): ActivityEv
     durationMs: step.endedAt ? Math.max(0, step.endedAt - step.startedAt) : undefined,
     result: step.result,
     error: status === 'failed' ? step.result?.summary || step.result?.detail?.slice(0, 200) : undefined,
-    step: { type: 'agent_tool', key: step.id, block: step },
+    step: { type: 'tool', key: step.id, block: step },
     internal: isDiscovery,
   }
 }
 
-type StageBlock = { id: string; stage: AgentStageId; status: 'active' | 'done' | 'failed'; detail?: string; startedAt: number; endedAt?: number }
+type StageBlock = { id: string; stage: ProcessStageId; status: 'active' | 'done' | 'failed'; detail?: string; startedAt: number; endedAt?: number }
 
 const stageMapping = (
-  stage: AgentStageId
+  stage: ProcessStageId
 ): { operation: ActivityOperation; icon: ActivityIcon; key: TranslationKey } | null => {
   switch (stage) {
     case 'planning':
       return { operation: 'plan', icon: 'plan', key: 'actPlanning' }
     case 'permission_check':
       return { operation: 'approval', icon: 'lock', key: 'actApproval' }
-    case 'delegation':
-      return { operation: 'subagent.delegate', icon: 'users', key: 'actDelegatingStage' }
     case 'error_recovery':
       return { operation: 'recovery', icon: 'life-buoy', key: 'actRecovering' }
     case 'verification':
@@ -446,7 +429,7 @@ export const formatActivityDuration = (startedAt: number, endedAt?: number): str
 const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
   switch (event.eventType) {
     case 'tool_lifecycle': {
-      const block = (event.step as Extract<Step, { type: 'agent_tool' }>).block
+      const block = (event.step as Extract<Step, { type: 'tool' }>).block
       const mapped = toolActivity(block.tool, block)
       return {
         id: event.eventId,
@@ -588,23 +571,6 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
         event,
       }
     }
-    case 'plan_progress': {
-      const step = event.step as Extract<Step, { type: 'plan' }>
-      return {
-        id: event.eventId,
-        operation: 'plan',
-        icon: 'plan',
-        status: event.status,
-        startedAt: step.block.startedAt,
-        endedAt: step.block.endedAt,
-        label: { kind: 'key', key: 'actPlanning' },
-        params: {
-          done: String(step.block.items.filter((item) => item.status === 'done' || item.status === 'failed').length),
-          total: String(step.block.items.length),
-        },
-        event,
-      }
-    }
     case 'model_thinking':
       return {
         id: event.eventId,
@@ -630,7 +596,7 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
 
 export const deriveActivityTimeline = (
   steps: Step[],
-  options: { streaming: boolean; variant: 'chat' | 'agent' }
+  options: { streaming: boolean; variant: 'chat' | 'tools' }
 ): ActivityTimeline => {  const { streaming, variant } = options
   const events: ActivityEvent[] = []
   const seen = new Set<string>()
@@ -648,14 +614,14 @@ export const deriveActivityTimeline = (
 
   for (const step of steps) {
     switch (step.type) {
-      case 'agent_tool':
-        push(eventFromAgentStep(step.block, streaming))
+      case 'tool':
+        push(eventFromToolStep(step.block, streaming))
         break
       case 'execution':
         for (const item of step.items) {
           push(eventFromStage(item.stage, streaming))
           for (const tool of item.tools) {
-            push(eventFromAgentStep(tool, streaming))
+            push(eventFromToolStep(tool, streaming))
           }
         }
         break
@@ -729,22 +695,6 @@ export const deriveActivityTimeline = (
           step,
         })
         break
-      case 'plan':
-        push({
-          eventId: step.key,
-          eventType: 'plan_progress',
-          operation: 'plan',
-          status:
-            step.block.state === 'draft'
-              ? 'pending'
-              : step.block.state === 'cancelled'
-                ? 'cancelled'
-                : 'completed',
-          timestamp: step.block.startedAt,
-          endedAt: step.block.endedAt,
-          step,
-        })
-        break
     }
   }
 
@@ -811,7 +761,7 @@ export const deriveActivityTimeline = (
       continue
     }
     const isCompletedFileOp =
-      variant === 'agent' &&
+      variant === 'tools' &&
       FILE_GROUP_OPERATIONS.has(event.operation) &&
       event.status === 'completed'
     const isCompletedVerification =
@@ -965,7 +915,7 @@ const COMMAND_INPUT_KEYS = ['command', 'cmd', 'script', 'code', 'expression'] as
  * الحقيقي الأول الموجود، ويُعيد null لأدوات الملفات/البحث (تفاصيلها ليست أوامر).
  */
 export const commandOfStep = (step?: Step): string | null => {
-  if (!step || step.type !== 'agent_tool') {
+  if (!step || step.type !== 'tool') {
     return null
   }
   const input = step.block.input ?? {}

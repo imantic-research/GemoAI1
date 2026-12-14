@@ -68,10 +68,9 @@ export type ReplyBlock =
   | TextPart
   | ImagePart
   | ServerToolBlock
-  | import('../tools/types.js').AgentStepPart
-  | import('../tools/types.js').ResearchStepPart
-  | import('../tools/types.js').PlanStepPart
-  | import('../tools/types.js').AgentStagePart
+  | import('../tools/types.js').ToolStepPart
+  | import('../tools/types.js').ResearchProgressPart
+  | import('../tools/types.js').ProcessStagePart
 
 export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 
@@ -110,8 +109,7 @@ export type AssistantMessage = MessageBranch & {
   }
   /** v2.1 (S2) — جولة استمرار جارية (finish_reason: length): الدور لم يكتمل بعد */
   continuing?: true
-  /** v2.1 (C2) — هذا الرد نتج عن استئناف مهمة مقاطعة (checkpoint resume) */
-  resumedAfterInterruption?: true
+  /** v2.1 (C2) — هذا الرد استُكمل تلقائيًا بعد انقطاع التدفق عند إعادة الفتح */
   autoResume?: true
 }
 
@@ -122,16 +120,13 @@ export type Session = {
   title: string
   createdAt: number
   updatedAt: number
-  mode?: 'chat' | 'agent' | 'auto'
-  plan?: boolean
-  agentId?: string
   messages: Message[]
   rootMessageId?: string | null
 }
 
 export type SessionSummary = Pick<
   Session,
-  'id' | 'title' | 'createdAt' | 'updatedAt' | 'mode' | 'plan' | 'agentId'
+  'id' | 'title' | 'createdAt' | 'updatedAt'
 >
 
 export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
@@ -139,7 +134,4 @@ export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
   title: session.title,
   createdAt: session.createdAt,
   updatedAt: session.updatedAt,
-  mode: session.mode,
-  plan: session.plan,
-  agentId: session.agentId,
 })

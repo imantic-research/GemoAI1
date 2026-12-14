@@ -4,8 +4,8 @@ import { isToolEnabled } from '../../../integrations/store.js'
 import { runDeepResearch } from '../../../tools/research.js'
 import { openSearchPanel, updateSearchPanelSources } from '../../../../components/search/searchPanelState.js'
 import type { Source as PanelSource } from '../../../chat/view.js'
-import { setAgentPhase } from '../../../tools/runtime.js'
-import type { ResearchStepPart } from '../../../tools/types.js'
+import { setToolPhase } from '../../../tools/toolRuntime.js'
+import type { ResearchProgressPart } from '../../../tools/types.js'
 import { flush, type TurnState } from './context.js'
 
 export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'continue'> => {
@@ -35,7 +35,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
       }
       if (wantSearch && webSearchEnabled && !ctx.controller.signal.aborted) {
         if (deepResearchEnabled) {
-          setAgentPhase(ctx.sessionId, 'planning')
+          setToolPhase(ctx.sessionId, 'planning')
           const researchId = `research_${createId()}`
           ctx.reply = {
             ...ctx.reply,
@@ -43,7 +43,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
             blocks: [
               ...ctx.reply.blocks,
               {
-                type: 'research_step',
+                type: 'research_progress',
                 id: researchId,
                 phase: 'planning',
                 queries: [],
@@ -51,7 +51,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
                 read: 0,
                 sources: 0,
                 startedAt: Date.now(),
-              } satisfies ResearchStepPart,
+              } satisfies ResearchProgressPart,
             ],
           }
           flush(ctx)
@@ -81,12 +81,12 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
             }
           }
           openSearchPanel(researchPanelEntry, [])
-          const patchResearch = (patch: Partial<ResearchStepPart>) => {
-            const patched: { block: ResearchStepPart | null } = { block: null }
+          const patchResearch = (patch: Partial<ResearchProgressPart>) => {
+            const patched: { block: ResearchProgressPart | null } = { block: null }
             ctx.reply = {
               ...ctx.reply,
               blocks: ctx.reply.blocks.map((block) => {
-                if (block.type === 'research_step' && block.id === researchId) {
+                if (block.type === 'research_progress' && block.id === researchId) {
                   patched.block = { ...block, ...patch }
                   return patched.block
                 }

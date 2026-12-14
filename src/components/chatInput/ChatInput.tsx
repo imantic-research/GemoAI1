@@ -88,14 +88,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
      الجذور (أمر المستخدم: يظهر مرتين). الحالة الحية مصدرها الوحيد الآن
      منطقة الرد: رأس الخط الزمني + صفا التفكير/الأدوات (ReplyArea)،
      وصندوق الإرسال يكتفي بزر الإيقاف. */
-  const sessionMode = useChatStore((state) => {
-    if (sessionId === null) {
-      return null
-    }
-    const summary = state.sessions.find((item) => item.id === sessionId)
-    return summary?.mode ?? state.sessionCache[sessionId]?.mode ?? null
-  })
-  const agentPressed = sessionId === null ? draft.agent : sessionMode === 'agent'
   const importingHistory = useChatStore((state) => state.importingHistory)
   const isMobile = useIsMobile()
   useIntegrations((state) => state.plugins)
@@ -505,7 +497,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       className={clsx(
         styles.wrapper,
         sessionId === null ? styles.home : styles.session,
-        agentPressed && styles.agentMode,
+
         (streaming || (!composerFocused && text.length === 0)) && styles.compact,
         voiceActive && styles.recordingGlow
       )}

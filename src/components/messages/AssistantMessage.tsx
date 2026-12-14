@@ -1,8 +1,6 @@
 import {
   continueReply,
-  hasResumableTask,
   regenerateReply,
-  resumeAgentTask,
   setMessageFeedback,
 } from '../../services/chat/store/index.js'
 import { useTranslate } from '../../i18n/index.js'
@@ -128,12 +126,6 @@ export const AssistantMessage = memo(function AssistantMessage({
         <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')} aria-live="polite">
           <IconWarningOutline16 />
           <span>{t('replyInterruptedAwaitingResume')}</span>
-        </div>
-      ) : null}
-      {message.resumedAfterInterruption ? (
-        <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')} aria-live="polite">
-          <IconWarningOutline16 />
-          <span>{t('replyResumingAfterInterruption')}</span>
         </div>
       ) : null}
       {refused ? null : (
@@ -380,21 +372,6 @@ export const AssistantMessage = memo(function AssistantMessage({
               }}
             >
               {t('continueGenerating')}
-            </Button>
-          ) : null}
-          {}
-          {isLast && !busy && (message.status === 'stopped' || message.status === 'error') && hasResumableTask(sessionId) ? (
-            <Button
-              variant="primary"
-              size="s"
-              className={styles.continueButton}
-              onClick={() => {
-                if (!resumeAgentTask(sessionId)) {
-                  showToast({ key: 'resumeTaskFailed', type: 'error' })
-                }
-              }}
-            >
-              {t('resumeTaskAction')}
             </Button>
           ) : null}
         </div>

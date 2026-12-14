@@ -1,7 +1,7 @@
 let extractionTurnCounter = 0
 
 import { ApiError } from '../../../api/client.js'
-import type { AgentToolCall } from '../../../api/types.js'
+import type { ToolCall } from '../../../api/types.js'
 import { completeText, streamOpenAIMessage } from '../../../api/openai.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
@@ -22,12 +22,11 @@ import { buildToolUseDirective } from '../../../tools/core/prompt.js'
 import { estimateTextTokens, estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
 import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
 import { getSkillsPrompt } from '../../../tools/skills.js'
-import { settleAgentPhase, setAgentPhase } from '../../../tools/runtime.js'
-import type { AgentReason } from '../../../tools/types.js'
+import { settleToolPhase, setToolPhase } from '../../../tools/toolRuntime.js'
+import type { ToolRunReason } from '../../../tools/types.js'
 import { AUTO_CONTINUE_DELAY_MS, shouldAutoContinue } from '../streamPhases.js'
 import { extractFromAssistantReply, extractFromUserMessage } from '../../../memory/store.js'
 import { extractAndStoreMemories } from '../../../memory/extract.js'
-import { clearCheckpoint, markCheckpointConsumed } from '../../../tools/checkpoints.js'
 import { computeBackoff, isRecoverableNetworkError, isRecoverableRateLimit, readRateLimitInfo, waitForOnline, waitWithAbort } from '../../../tools/recovery.js'
 import { selectFallback } from '../../../providers/fallbackSelection.js'
 import {
@@ -37,7 +36,7 @@ import {
   markProviderUnreachable,
   reachabilityCooldown,
 } from '../../../providers/reachability.js'
-import { compactAgentTrail, sanitizeTrailForResume, summarizeTrailForToollessFallback, trimTrailToSafeBoundary } from '../../../tools/contextCompact.js'
+import { compactToolTrail, sanitizeTrailForModel, summarizeTrailForToollessFallback } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
 import { ensureAutoCompactSummary } from '../../autoCompact.js'
 import { predictNextOmittedRounds } from '../../autoCompactPrefetch.js'
@@ -63,7 +62,6 @@ import {
   flush,
   pushTrail,
   resetTrail,
-  saveLoopCheckpoint,
   settleStage,
   updateStageDetail,
   rememberTraced,
@@ -146,30 +144,22 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
       return
     }
-    if (ctx.request.resume) {
-      resetTrail(ctx, sanitizeTrailForResume(trimTrailToSafeBoundary(ctx.request.resume.agentTrail, 80)))
-      ctx.agentSteps = ctx.request.resume.completedSteps
-      ctx.filesDelivered = ctx.request.resume.filesDelivered
-      markCheckpointConsumed(ctx.sessionId)
-      pushTrail(ctx, {
-        role: 'user',
-        content:
-          ctx.request.resume.resumeNote ??
-          'Task resumed from the last checkpoint. The tool results above are your completed work — do NOT repeat them. Continue from where you stopped and deliver the final result.',
-      })
-    }
+    /* v3 (إزالة نظام الوكيل) — لا مسار استئناف مهام هنا: لا Checkpoint ولا
+       "استكمال من حيث توقف الوكيل"؛ دورة حياة الشات تبدأ من سؤال المستخدم
+       وتنتهي بتسوية الرد. جولات الأدوات داخل الجولة نفسها تحفظ نتائجها في
+       toolTrail فلا تُعاد أداة ناجحة عند إعادة إرسال الطلب. */
     // (النظام الجديد) لا حالة اكتشاف تدريجي تُصفّر — التسجيل المركزي يعلن المجموعة المتاحة كاملة كل دورة
-    for (let attempt = 0; attempt < ctx.AGENT_ATTEMPT_BUDGET; attempt += 1) {
+    for (let attempt = 0; attempt < ctx.REQUEST_RETRY_BUDGET; attempt += 1) {
       ctx.streamTracker.start()
       let preparing = true
       let receivedContent = false
       let roundHadContent = false
       try {
-        if (attempt > 0 && Date.now() - ctx.loopStartedAt > ctx.AGENT_LOOP_DEADLINE_MS) {
+        if (attempt > 0 && Date.now() - ctx.turnStartedAt > ctx.TURN_DEADLINE_MS) {
           settleStage(ctx, 
             emitStage(ctx, 
               'error_recovery',
-              `attempt budget: ${ctx.AGENT_ATTEMPT_BUDGET} rounds or ${ctx.engineSettings.loopDeadlineMinutes}min wall clock reached`
+              `retry budget: ${ctx.REQUEST_RETRY_BUDGET} resends or ${ctx.engineSettings.loopDeadlineMinutes}min wall clock reached`
             ),
             'failed'
           )
@@ -191,7 +181,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         ctx.model = ctx.requestModel
         const consumeStream = async (
           events: AsyncGenerator<import('../../../api/types.js').MessageStreamEvent>,
-          onToolCalls?: (calls: AgentToolCall[]) => void
+          onToolCalls?: (calls: ToolCall[]) => void
         ) => {
           const blockIndexes = new Map<number, number>()
           for await (const event of events) {
@@ -292,7 +282,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           ? buildToolUseDirective(ctx.toolAvailability)
           : undefined
         const declaredToolsRound1 =
-          ctx.toolsEnabled && ctx.agentToolsOffered
+          ctx.toolsEnabled && ctx.toolsOffered
             ? buildToolDeclarations(ctx.toolAvailability)
             : []
         const toolsReserveTokens = Math.ceil(estimateToolSpecsTokens(declaredToolsRound1) * 1.4)
@@ -302,7 +292,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             : getModelInfoIn(ctx.snapshotProviderRecord, ctx.model)?.contextLength
         ) ?? null
         const trailReserveTokens =
-          ctx.toolsEnabled && ctx.isAgentSession
+          ctx.toolsEnabled
             ? Math.floor(
                 (modelWindow && modelWindow > 0 ? modelWindow : UNKNOWN_CONTEXT_WINDOW_TOKENS) *
                   ctx.contextWindowScale *
@@ -312,7 +302,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         const baseRequest = await buildOpenAIRequest(ctx.model, prepared.history, prepared.question, {
           prefix: prepared.prefix,
           searchContext: prepared.prefix ? undefined : ctx.searchContext,
-          agentEffort: ctx.agentEffort,
+          effort: ctx.turnEffort,
           disableReasoning: ctx.sendReasoningOff,
           autonomyPrompt,
           memoryContext: ctx.memoryContext ?? undefined,
@@ -337,11 +327,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           toolsReserveTokens,
           trailReserveTokens,
           contextWindowScale: ctx.contextWindowScale,
-          capabilityNote: runtimeCapabilityNote(declaredToolsRound1, ctx.toolsEnabled && ctx.agentToolsOffered),
+          capabilityNote: runtimeCapabilityNote(declaredToolsRound1, ctx.toolsEnabled && ctx.toolsOffered),
         })
         while (true) {
           roundHadContent = false
-          if (Date.now() - ctx.loopStartedAt > ctx.AGENT_LOOP_DEADLINE_MS) {
+          if (Date.now() - ctx.turnStartedAt > ctx.TURN_DEADLINE_MS) {
             settleStage(ctx, 
               emitStage(ctx, 'error_recovery', `wall clock limit reached (${ctx.engineSettings.loopDeadlineMinutes}min)`),
               'failed'
@@ -351,11 +341,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           }
           ctx.engineRound += 1
           const toolsDecl =
-            ctx.toolsEnabled && ctx.agentToolsOffered
+            ctx.toolsEnabled && ctx.toolsOffered
               ? buildToolDeclarations(ctx.toolAvailability)
               : []
           ctx.tools = toolsDecl
-          if (ctx.engineSettings.contextCompaction && ctx.agentTrail.length > 0) {
+          if (ctx.engineSettings.contextCompaction && ctx.toolTrail.length > 0) {
             const contextLength = Math.floor(
               ((ctx.fallbackModel && ctx.fallbackProviderRecord
                 ? getModelInfoIn(ctx.fallbackProviderRecord, ctx.fallbackModel)?.contextLength
@@ -364,7 +354,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             )
             const budget = Math.floor((contextLength > 0 ? contextLength : UNKNOWN_CONTEXT_WINDOW_TOKENS) * 0.22)
             if (ctx.trailTokens.value > budget) {
-              const compacted = compactAgentTrail(ctx.agentTrail, budget)
+              const compacted = compactToolTrail(ctx.toolTrail, budget)
               if (compacted.compacted) {
                 resetTrail(ctx, compacted.trail)
               }
@@ -382,8 +372,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               ...baseRequest,
               ...(ctx.fallbackModel ? { model: ctx.fallbackModel } : {}),
               messages:
-                ctx.agentTrail.length > 0
-                  ? [...baseRequest.messages, ...sanitizeTrailForResume(ctx.agentTrail)]
+                ctx.toolTrail.length > 0
+                  ? [...baseRequest.messages, ...sanitizeTrailForModel(ctx.toolTrail)]
                   : baseRequest.messages,
               ...(ctx.tools.length > 0 ? { tools: ctx.tools, tool_choice: 'auto' as const } : {}),
             },
@@ -391,8 +381,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               provider: budgetProvider,
               modelId: budgetModelId,
               modelInfo: getModelInfoIn(budgetProvider, budgetModelId),
-              thinkingEnabled: !ctx.sendReasoningOff && ctx.agentEffort !== undefined,
-              effort: ctx.sendReasoningOff ? null : (ctx.agentEffort ?? null),
+              thinkingEnabled: !ctx.sendReasoningOff && ctx.turnEffort !== undefined,
+              effort: ctx.sendReasoningOff ? null : (ctx.turnEffort ?? null),
             }
           )
           if (ctx.maxTokensStripped) {
@@ -435,8 +425,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               }
             }
           }
-          ctx.toolCalls = [] as AgentToolCall[]
-          setAgentPhase(ctx.sessionId, 'streaming')
+          ctx.toolCalls = [] as ToolCall[]
+          setToolPhase(ctx.sessionId, 'streaming')
           await consumeStream(
             streamOpenAIMessage(
               ctx.providerContext,
@@ -500,7 +490,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             break
           }
 
-          if (ctx.toolCalls.length > 0 && ctx.agentSteps >= ctx.AGENT_MAX_STEPS && !ctx.controller.signal.aborted) {
+          if (ctx.toolCalls.length > 0 && ctx.toolSteps >= ctx.TOOL_MAX_STEPS && !ctx.controller.signal.aborted) {
             if (ctx.finalizationRounds >= 1) {
               pushTrail(ctx, 
                 ...ctx.toolCalls.map((call) => ({
@@ -514,7 +504,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             }
             ctx.finalizationRounds += 1
             settleStage(ctx, 
-              emitStage(ctx, 'error_recovery', `step budget exhausted (${ctx.AGENT_MAX_STEPS} steps) — finalizing without tools`),
+              emitStage(ctx, 'error_recovery', `step budget exhausted (${ctx.TOOL_MAX_STEPS} steps) — finalizing without tools`),
               'done',
               'final answer round'
             )
@@ -540,10 +530,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   'STEP BUDGET EXHAUSTED: no further tool calls can be executed in this run. Using the results already collected above, deliver your best complete final answer now, in the user\'s language: what was accomplished, what was delivered, and what remains unfinished. Do not promise further tool work in this run.',
               }
             )
-            ctx.agentToolsOffered = false
+            ctx.toolsOffered = false
             continue
           }
-          if (ctx.toolCalls.length === 0 || ctx.agentSteps >= ctx.AGENT_MAX_STEPS || ctx.controller.signal.aborted) {
+          if (ctx.toolCalls.length === 0 || ctx.toolSteps >= ctx.TOOL_MAX_STEPS || ctx.controller.signal.aborted) {
             if (!ctx.controller.signal.aborted && ctx.toolsEnabled) {
               settleStage(ctx, emitStage(ctx, 'final_response'), 'done')
             }
@@ -597,11 +587,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           }
           await runToolBatches(ctx)
         }
-        if (ctx.toolsEnabled && ctx.agentSteps > 0 && !ctx.controller.signal.aborted) {
+        if (ctx.toolsEnabled && ctx.toolSteps > 0 && !ctx.controller.signal.aborted) {
           settleStage(ctx, 
             emitStage(ctx, 
               'completion',
-              `${ctx.agentSteps} tool step(s) · ${ctx.filesDelivered} file(s) delivered${
+              `${ctx.toolSteps} tool step(s) · ${ctx.filesDelivered} file(s) delivered${
                 ctx.independentVerificationIssues.length > 0
                   ? ` · ${ctx.independentVerificationIssues.length} verification issue(s)`
                   : ''
@@ -630,10 +620,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               error: undefined,
               blocks: ctx.reply.blocks.filter(
                 (block) =>
-                  block.type === 'agent_step' ||
-                  block.type === 'agent_stage' ||
-                  block.type === 'research_step' ||
-                  block.type === 'plan_step'
+                  block.type === 'tool_step' ||
+                  block.type === 'process_stage' ||
+                  block.type === 'research_progress'
               ),
             }
             flush(ctx)
@@ -672,7 +661,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             stopReason: ctx.reply.stopReason,
             prefix: ctx.reply.prefix,
             aborted: false,
-            resume: ctx.request.resume !== undefined,
             threeD: ctx.request.threeD === true,
             hasRenderable: hasRenderableContent(ctx.reply),
             depth: ctx.request.autoContinueDepth ?? 0,
@@ -930,7 +918,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 `rate limit persists · waiting ${waitSeconds}s before retry ${ctx.rateLimitRetries}/${ctx.engineSettings.rateLimitMaxRetries}`
               )
             }
-            setAgentPhase(ctx.sessionId, 'waiting')
+            setToolPhase(ctx.sessionId, 'waiting')
             const survived = await waitWithAbort(delay, ctx.controller.signal)
             if (!survived) {
               settleStage(ctx, ctx.rateLimitStageId, 'failed', 'cancelled while waiting')
@@ -999,7 +987,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               'error_recovery',
               `connection lost${offline ? ' (offline)' : ''} → reconnecting, retry ${ctx.networkRetries}/${ctx.engineSettings.networkMaxRetries} in ${waitSeconds}s`
             )
-            setAgentPhase(ctx.sessionId, 'waiting')
+            setToolPhase(ctx.sessionId, 'waiting')
             const backOnline = await waitForOnline(ctx.controller.signal, 15_000)
             if (!backOnline) {
               settleStage(ctx, recoveryId, 'failed', 'cancelled while waiting to reconnect')
@@ -1013,7 +1001,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               break
             }
             settleStage(ctx, recoveryId, 'done', 'connection restored — resending')
-            setAgentPhase(ctx.sessionId, 'working')
+            setToolPhase(ctx.sessionId, 'working')
             attempt -= 1
             continue
           }
@@ -1056,14 +1044,14 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         }
         if (
           !receivedContent &&
-          ctx.agentToolsOffered &&
+          ctx.toolsOffered &&
           error instanceof ApiError &&
           error.status === 400 &&
           /tool|function/i.test(error.message) &&
           !/duplicate/i.test(error.message)
         ) {
-          ctx.agentToolsOffered = false
-          const toollessDigest = summarizeTrailForToollessFallback(ctx.agentTrail)
+          ctx.toolsOffered = false
+          const toollessDigest = summarizeTrailForToollessFallback(ctx.toolTrail)
           resetTrail(ctx, [])
           if (toollessDigest) {
             pushTrail(ctx, {
@@ -1079,9 +1067,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           settleStage(ctx, emitStage(ctx, 'error_recovery', 'tools not supported → resending without tool declarations (work digest preserved)'), 'done')
           continue
         }
-        if (!receivedContent && !ctx.effortRetried && (ctx.agentEffort !== undefined || ctx.sendReasoningOff) && isEffortRejected(error)) {
+        if (!receivedContent && !ctx.effortRetried && (ctx.turnEffort !== undefined || ctx.sendReasoningOff) && isEffortRejected(error)) {
           ctx.effortRetried = true
-          ctx.agentEffort = undefined
+          ctx.turnEffort = undefined
           ctx.sendReasoningOff = false
           // R1 — تصنيف الرفض بدقة بدل الوسم الخشن الذي كان يقتل مفتاح Thinking
           // ويتكرر في كل رسالة (المسار القديم لا يمنع إرسال 'none' لاحقاً):
@@ -1216,7 +1204,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   ctx.reply = {
     ...ctx.reply,
     blocks: ctx.reply.blocks.map((block) => {
-      if (block.type !== 'agent_stage' || block.status !== 'active') {
+      if (block.type !== 'process_stage' || block.status !== 'active') {
         return block
       }
       return {
@@ -1227,7 +1215,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       }
     }),
   }
-  const finalReason: AgentReason =
+  const finalReason: ToolRunReason =
     ctx.reply.status === 'done'
       ? 'completed'
       : ctx.reply.status === 'stopped'
@@ -1240,7 +1228,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     ctx.reply = {
       ...ctx.reply,
       blocks: ctx.reply.blocks.map((block) => {
-        if (block.type !== 'research_step' || block.phase === 'done' || block.phase === 'failed') {
+        if (block.type !== 'research_progress' || block.phase === 'done' || block.phase === 'failed') {
           return block
         }
         if (ctx.reply.status === 'done') {
@@ -1252,28 +1240,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         return { ...block, phase: 'failed' as const, endedAt: Date.now(), reason: finalReason }
       }),
     }
-    settleAgentPhase(
+    settleToolPhase(
       ctx.sessionId,
       ctx.reply.status === 'done' ? 'done' : ctx.reply.status === 'stopped' ? 'idle' : 'blocked',
       finalReason
     )
-  }
-  const hadAgentWork = ctx.reply.blocks.some(
-    (block) => block.type === 'agent_step' || block.type === 'agent_stage'
-  )
-
-  if (hadAgentWork) {
-    if (ctx.reply.status === 'stopped' && ctx.agentSteps > 0 && !ctx.request.resume) {
-      saveLoopCheckpoint(ctx, 'resumable', { reason: 'user_cancelled', message: 'stopped by user' }, ctx.agentTrail)
-    } else if (ctx.reply.status === 'error' && ctx.agentSteps > 0 && !ctx.request.resume) {
-      saveLoopCheckpoint(ctx, 
-        'resumable',
-        { reason: finalReason, message: ctx.reply.error?.message ?? '' },
-        ctx.agentTrail
-      )
-    } else if (ctx.reply.status === 'done') {
-      clearCheckpoint(ctx.sessionId)
-    }
   }
   if (ctx.engineSettings.memoryEnabled && ctx.reply.status === 'done' && !ctx.request.prefix) {
     const userText = ctx.request.question.content

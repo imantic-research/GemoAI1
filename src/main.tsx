@@ -8,6 +8,7 @@ import { ensureKatex } from './services/markdown/katex.js'
 import { bindAuth } from './services/auth/store.js'
 import { initFirebaseConfig } from './services/auth/firebase.js'
 import { initRouter } from './services/nav.js'
+import { purgeAgentLegacyStorage } from './services/tools/legacyCleanup.js'
 import { applySettingsSection } from './components/settings/settingsDialogState.js'
 import { getToolEngineDiagnostics, setRegistryCountsProvider } from './services/tools/toolDiagnostics.js'
 import { listTools } from './services/tools/core/registry.js'
@@ -23,6 +24,10 @@ import './styles/tw.css'
 // (GET /v1/firebase-config — سرّ في Cloudflare) قبل أي استخدام للـAuth،
 // فلا يوجد مفتاح في الكود ولا في الحزمة (إصلاح تحذير GitHub من الجذر).
 const boot = async (): Promise<void> => {
+  // v3 (إزالة نظام الوكيل) — تنظيف بقايا التخزين القديم مرة واحدة عند الإقلاع:
+  // نقاط استئناف مهام الوكيل (gemocode:agent-checkpoints) ومفتاح إعدادات
+  // المحرك القديم بعد ترحيله إلى gemocode:chat-runtime.
+  purgeAgentLegacyStorage()
   await initFirebaseConfig()
   ensureKatex()
   setupTheme()

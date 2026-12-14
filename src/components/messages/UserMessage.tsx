@@ -28,7 +28,6 @@ export const UserMessage = memo(function UserMessage({
   isLast,
   busy,
   animate,
-  agent,
   versions,
   onSelectVersion,
 }: {
@@ -39,7 +38,6 @@ export const UserMessage = memo(function UserMessage({
   isLast: boolean
   busy: boolean
   animate?: boolean
-  agent?: boolean
   versions: MessageVersions
   onSelectVersion: SelectMessageVersion
 }) {
@@ -121,7 +119,7 @@ export const UserMessage = memo(function UserMessage({
           {message.content ? (
             /* v2.2 — dir="auto" من الجذور: رسائل المستخدم العربية كانت تُصفّ
                LTR (محاذاة/ترقيم خاطئة) لأن الفقاعة بلا اتجاه. */
-            <div className={clsx(styles.bubble, agent && styles.agentBubble)} dir="auto">
+            <div className={styles.bubble} dir="auto">
               {}
               {message.tools && message.tools.length > 0 ? (
                 <span className={styles.toolChipsRow} aria-label={t('toolChipRemove')}>

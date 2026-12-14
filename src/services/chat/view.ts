@@ -6,7 +6,7 @@ import type {
   WebSearchToolResultBlock,
 } from '../api/types.js'
 import type { AssistantMessage, ImagePart, ThinkingPart } from './types.js'
-import type { AgentStagePart, AgentStepPart, PlanStepPart, ResearchStepPart } from '../tools/types.js'
+import type { ProcessStagePart, ToolStepPart, ResearchProgressPart } from '../tools/types.js'
 
 export type Source = {
   url: string
@@ -66,25 +66,22 @@ export type Step =
   | ThinkingStep
   | PreambleStep
   | ImageStep
-  | AgentToolViewStep
+  | ToolViewStep
   | ResearchViewStep
-  | PlanViewStep
   | ExecutionViewStep
 
-export type AgentToolViewStep = { type: 'agent_tool'; key: string; block: AgentStepPart }
+export type ToolViewStep = { type: 'tool'; key: string; block: ToolStepPart }
 
 export type ResearchViewStep = {
   type: 'research'
   key: string
-  block: ResearchStepPart
+  block: ResearchProgressPart
   search?: SearchStep
 }
 
-export type PlanViewStep = { type: 'plan'; key: string; block: PlanStepPart }
-
 export type ExecutionItem = {
-  stage: AgentStagePart
-  tools: AgentStepPart[]
+  stage: ProcessStagePart
+  tools: ToolStepPart[]
 }
 
 export type ExecutionViewStep = {
@@ -220,7 +217,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   const answerText: { index: number; text: string; citations?: TextCitation[] }[] = []
 
   let execution: ExecutionViewStep | null = null
-  let unclaimedTools: AgentStepPart[] = []
+  let unclaimedTools: ToolStepPart[] = []
   const lastExecutionToolStage = (): ExecutionItem | undefined => {
     if (!execution) {
       return undefined
@@ -239,14 +236,14 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
         target.tools.push(...unclaimedTools)
       } else {
         for (const block of unclaimedTools) {
-          steps.push({ type: 'agent_tool', key: block.id, block })
+          steps.push({ type: 'tool', key: block.id, block })
         }
       }
       unclaimedTools = []
     }
     execution = null
   }
-  const pushExecutionStage = (block: AgentStagePart) => {
+  const pushExecutionStage = (block: ProcessStagePart) => {
     if (!execution) {
       execution = { type: 'execution', key: `exec-${block.id}`, items: [] }
       steps.push(execution)
@@ -257,7 +254,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       unclaimedTools = []
     }
   }
-  const pushExecutionTool = (block: AgentStepPart) => {
+  const pushExecutionTool = (block: ToolStepPart) => {
     if (execution) {
       const target = lastExecutionToolStage()
       if (target) {
@@ -266,7 +263,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
         unclaimedTools.push(block)
       }
     } else {
-      steps.push({ type: 'agent_tool', key: block.id, block })
+      steps.push({ type: 'tool', key: block.id, block })
     }
   }
 
@@ -323,26 +320,21 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       return
     }
     if (
-      block.type === 'agent_step' ||
-      block.type === 'research_step' ||
-      block.type === 'plan_step' ||
-      block.type === 'agent_stage'
+      block.type === 'tool_step' ||
+      block.type === 'research_progress' ||
+      block.type === 'process_stage'
     ) {
       mergedThinking = null
-      if (block.type === 'agent_stage') {
+      if (block.type === 'process_stage') {
         pushExecutionStage(block)
         return
       }
-      if (block.type === 'agent_step') {
+      if (block.type === 'tool_step') {
         pushExecutionTool(block)
         return
       }
       flushExecution()
-      steps.push(
-        block.type === 'research_step'
-          ? { type: 'research', key: block.id, block }
-          : { type: 'plan', key: block.id, block }
-      )
+      steps.push({ type: 'research', key: block.id, block })
       return
     }
     if (block.type !== 'text' && block.type !== 'thinking' && block.type !== 'image') {

@@ -10,7 +10,7 @@
  *    عندما تكون الأداة آمنة للتزامن.
  */
 
-import type { AgentReason } from '../types.js'
+import type { ToolRunReason } from '../types.js'
 import type { ProviderContext } from '../../providers/types.js'
 import type { WebHit } from '../../search/webSearch.js'
 
@@ -35,7 +35,7 @@ export type ToolExecuteResult = {
   ok: boolean
   summary: string
   output: string
-  reason?: AgentReason
+  reason?: ToolRunReason
   fileBlock?: { name: string; language: string; content: string }
   imageBlocks?: { url: string; prompt?: string }[]
 }

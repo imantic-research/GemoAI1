@@ -78,14 +78,8 @@
   }
 }
 
-.agentMode {
-  --gemo-mode-accent: #e5484d;
-}
 
-:global(body[data-ds-dark-theme]) .agentMode {
-  --gemo-mode-accent: #ff787d;
-}
-
+:global(body[data-ds-dark-theme]) 
 /* ---------- وضع التسجيل: تنفّس الهالة الزرقاء (كما هي بلا مساس) ---------- */
 .wrapper.recordingGlow {
   position: relative;

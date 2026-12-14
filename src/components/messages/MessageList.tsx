@@ -102,7 +102,6 @@ export const MessageList = ({
   useEffect(() => {
     mountTimeRef.current = Date.now()
   }, [session.id])
-  const isAgentSession = session.mode === 'agent'
   const scrollToBottom = useCallback(() => {
     const el = scrollRef.current
     if (el && stickyRef.current) {
@@ -202,7 +201,6 @@ export const MessageList = ({
                   isLast={absoluteIndex === lastIndex || absoluteIndex === lastIndex - 1}
                   busy={streaming}
                   animate={message.createdAt > mountTimeRef.current}
-                  agent={isAgentSession}
                   versions={versions.get(message.id) ?? EMPTY_VERSIONS}
                   onSelectVersion={selectVersion}
                 />

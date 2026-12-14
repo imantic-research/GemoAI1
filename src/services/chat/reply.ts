@@ -161,10 +161,10 @@ export const settleReply = (
         return [{ ...block, endedAt: now }]
       }
       if (
-        (block.type === 'agent_step' || block.type === 'agent_stage') &&
+        (block.type === 'tool_step' || block.type === 'process_stage') &&
         (block.status === 'running' || block.status === 'active')
       ) {
-        if (block.type === 'agent_step') {
+        if (block.type === 'tool_step') {
           return [{ ...block, status: 'aborted', endedAt: now }]
         }
         return [{ ...block, status: 'failed', detail: block.detail ?? 'interrupted', endedAt: now }]
@@ -187,10 +187,9 @@ export const hasRenderableContent = (reply: AssistantMessage): boolean =>
         return block.text.trim().length > 0
       case 'image':
         return true
-      case 'agent_step':
-      case 'agent_stage':
-      case 'research_step':
-      case 'plan_step':
+      case 'tool_step':
+      case 'process_stage':
+      case 'research_progress':
         return true
       default:
         return false
@@ -207,9 +206,8 @@ export const canContinueReply = (reply: AssistantMessage): boolean => {
         block.type === 'server_tool_use' ||
         block.type === 'web_search_tool_result' ||
         block.type === 'web_fetch_tool_result' ||
-        block.type === 'agent_step' ||
-        block.type === 'research_step' ||
-        block.type === 'plan_step' ||
+        block.type === 'tool_step' ||
+        block.type === 'research_progress' ||
         (block.type === 'text' && block.isTemplate)
     )
   ) {

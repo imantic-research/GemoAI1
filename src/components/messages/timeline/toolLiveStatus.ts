@@ -2,28 +2,28 @@ import { useMemo } from 'react'
 import { useTranslate } from '../../../i18n/index.js'
 import { useSettings } from '../../../services/settings.js'
 import { getActiveModelEffort } from '../../../services/providers/store.js'
-import { useAgentRuntime } from '../../../services/tools/runtime.js'
+import { useToolRuntime } from '../../../services/tools/toolRuntime.js'
 import { deriveActivityTimeline } from '../../../services/chat/activity.js'
 import type { Step } from '../../../services/chat/view.js'
 
-export type AgentLiveStatus = {
+export type ToolLiveStatus = {
   /** عنوان الحالة الحي — ملصق العملية الملموسة أو «Generating response…» */
   title: string
   /** العملية الحية من العقد الموحّد (نفس ما يعرضه رأس الخط الزمني) */
   active: boolean
-  /** طور المحرك الحقيقي (waiting = بانتظار موافقة المستخدم) */
+  /** طور الأدوات الحقيقي (waiting = بانتظار موافقة المستخدم) */
   runtimePhase: 'planning' | 'working' | 'streaming' | 'waiting' | 'done' | 'blocked' | 'idle' | undefined
   since: number
 }
 
-export const useAgentLiveStatus = (
+export const useToolLiveStatus = (
   sessionId: string,
   streaming: boolean,
   steps: Step[]
-): AgentLiveStatus => {
+): ToolLiveStatus => {
   const t = useTranslate()
-  const runtimePhase = useAgentRuntime((state) => state.sessions[sessionId]?.phase)
-  const runtimeSince = useAgentRuntime((state) => state.sessions[sessionId]?.since)
+  const runtimePhase = useToolRuntime((state) => state.sessions[sessionId]?.phase)
+  const runtimeSince = useToolRuntime((state) => state.sessions[sessionId]?.since)
   const thinkingOn = useSettings((state) => state.thinking)
   const effort = thinkingOn ? getActiveModelEffort() : undefined
   const effortLabel = effort
@@ -41,7 +41,7 @@ export const useAgentLiveStatus = (
   const withEffort = (title: string): string => (effortLabel ? `${title} · ${effortLabel}` : title)
 
   const model = useMemo(
-    () => deriveActivityTimeline(steps, { streaming, variant: 'agent' }),
+    () => deriveActivityTimeline(steps, { streaming, variant: 'tools' }),
     [steps, streaming]
   )
 

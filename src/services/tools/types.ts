@@ -1,8 +1,18 @@
 import type { TranslationKey } from '../../i18n/index.js'
 
+/**
+ * Gemo Tool Runtime v3 — نظام الأدوات المستقل عن أي Agent Mode.
+ *
+ * الطبقة 1: طور الأداة الحي داخل الجولة (ToolPhase).
+ * الطبقة 2: سبب تسوية الدورة عند الانتهاء (ToolRunReason).
+ * الطبقة 3: بطاقات العرض — خطوة أداة (tool_step)، تقدم بحث (research_progress)،
+ *           ومرحلة عملية (process_stage). لا وجود لأي "agent_step" أو "agent
+ *           stage" بعد الآن؛ الأسماء القديمة تُطبَّع عند تحميل الجلسات القديمة.
+ */
+
 // ---------- Layer 1: Phase ----------
 
-export type AgentPhase =
+export type ToolPhase =
   | 'idle'
   | 'planning'
   | 'working'
@@ -11,7 +21,7 @@ export type AgentPhase =
   | 'done'
   | 'blocked'
 
-export const AGENT_PHASES: readonly AgentPhase[] = [
+export const TOOL_PHASES: readonly ToolPhase[] = [
   'idle',
   'planning',
   'working',
@@ -23,8 +33,8 @@ export const AGENT_PHASES: readonly AgentPhase[] = [
 
 // ---------- Layer 2: Reason ----------
 
-export type AgentReason =
-  | 'completed'
+export type ToolRunReason =
+  | 'completed' // Completed اكتمل التنفيذ
   | 'user_cancelled' // Cancelled أُلغي التنفيذ
   | 'interrupted' // Interrupted انقطع التنفيذ
   | 'aborted' // Aborted تم إيقاف التنفيذ
@@ -36,7 +46,7 @@ export type AgentReason =
   | 'recovery_failed' // Recovery Failed فشلت الاستعادة
   | 'unavailable' // Storage Unavailable التخزين غير متاح
 
-export const AGENT_REASONS: readonly AgentReason[] = [
+export const TOOL_RUN_REASONS: readonly ToolRunReason[] = [
   'completed',
   'user_cancelled',
   'interrupted',
@@ -52,13 +62,13 @@ export const AGENT_REASONS: readonly AgentReason[] = [
 
 // ---------- Layer 3: Presentation ----------
 
-export type AgentTone = 'neutral' | 'progress' | 'success' | 'warning' | 'danger' | 'waiting'
+export type StatusTone = 'neutral' | 'progress' | 'success' | 'warning' | 'danger' | 'waiting'
 
-export type AgentReasonPresentation = {
+export type ReasonPresentation = {
   en: string
   ar: string
   zh: string
-  tone: AgentTone
+  tone: StatusTone
   icon: StatusIconName
 }
 
@@ -74,7 +84,7 @@ export type StatusIconName =
   | 'recovery'
   | 'check'
 
-export const REASON_PRESENTATION: Record<AgentReason, AgentReasonPresentation> = {
+export const REASON_PRESENTATION: Record<ToolRunReason, ReasonPresentation> = {
   completed: { en: 'Completed', ar: 'اكتمل التنفيذ', zh: '已完成', tone: 'success', icon: 'check' },
   user_cancelled: {
     en: 'Cancelled',
@@ -144,29 +154,30 @@ export const REASON_PRESENTATION: Record<AgentReason, AgentReasonPresentation> =
 
 export type PhasePresentation = {
   activeKey: TranslationKey
-  tone: AgentTone
+  tone: StatusTone
 }
 
-export const PHASE_PRESENTATION: Record<AgentPhase, PhasePresentation> = {
-  idle: { activeKey: 'agentPhaseIdle', tone: 'neutral' },
-  planning: { activeKey: 'agentPhasePlanning', tone: 'progress' },
-  working: { activeKey: 'agentPhaseWorking', tone: 'progress' },
-  streaming: { activeKey: 'agentPhaseStreaming', tone: 'progress' },
-  waiting: { activeKey: 'agentPhaseWaiting', tone: 'waiting' },
-  done: { activeKey: 'agentPhaseDone', tone: 'success' },
-  blocked: { activeKey: 'agentPhaseBlocked', tone: 'danger' },
+export const PHASE_PRESENTATION: Record<ToolPhase, PhasePresentation> = {
+  idle: { activeKey: 'toolPhaseIdle', tone: 'neutral' },
+  planning: { activeKey: 'toolPhasePlanning', tone: 'progress' },
+  working: { activeKey: 'toolPhaseWorking', tone: 'progress' },
+  streaming: { activeKey: 'toolPhaseStreaming', tone: 'progress' },
+  waiting: { activeKey: 'toolPhaseWaiting', tone: 'waiting' },
+  done: { activeKey: 'toolPhaseDone', tone: 'success' },
+  blocked: { activeKey: 'toolPhaseBlocked', tone: 'danger' },
 }
 
 /** أسماء الأدوات تُدار مركزيًا في tools/core/registry.ts — لا قوائم مكررة هنا */
-export type AgentToolName = string
+export type ToolName = string
 
-export type AgentStepPart = {
-  type: 'agent_step'
+/** بطاقة خطوة أداة واحدة داخل الجولة الحالية (بديل agent_step القديم) */
+export type ToolStepPart = {
+  type: 'tool_step'
   id: string
-  tool: AgentToolName
+  tool: ToolName
   input: Record<string, unknown>
   label: string
-  status: 'running' | 'done' | 'failed' | AgentReason
+  status: 'running' | 'done' | 'failed' | ToolRunReason
   round?: number
   startedAt: number
   endedAt?: number
@@ -178,17 +189,18 @@ export type AgentStepPart = {
   subSteps?: { tool: string; label: string; status: 'running' | 'done' | 'failed' }[]
 }
 
-export type ResearchStepPart = {
-  type: 'research_step'
+/** بطاقة تقدم البحث العميق (بديل research_step القديم) */
+export type ResearchProgressPart = {
+  type: 'research_progress'
   id: string
   phase: 'planning' | 'searching' | 'reading' | 'analyzing' | 'writing' | 'done' | 'failed'
   queries: string[]
   searched: number
   read: number
   sources: number
-   startedAt: number
+  startedAt: number
   endedAt?: number
-  reason?: AgentReason
+  reason?: ToolRunReason
   researchers?: { role: string; queries: string[]; status: 'running' | 'done' | 'failed'; steps: number }[]
   verification?: {
     corroborated: string[]
@@ -198,22 +210,7 @@ export type ResearchStepPart = {
   sourceMap?: { title: string; url: string; site: string; citedBy: number }[]
 }
 
-export type PlanStepPart = {
-  type: 'plan_step'
-  id: string
-  title: string
-  items: {
-    text: string
-    status: 'pending' | 'active' | 'done' | 'failed'
-    tools?: string[]
-    retries?: number
-  }[]
-  state: 'draft' | 'approved' | 'running' | 'done' | 'cancelled'
-  startedAt: number
-  endedAt?: number
-}
-
-export type AgentStageId =
+export type ProcessStageId =
   | 'planning'
   | 'tool_selection'
   | 'permission_check'
@@ -227,7 +224,7 @@ export type AgentStageId =
   | 'final_response'
   | 'completion'
 
-export const AGENT_STAGES: readonly AgentStageId[] = [
+export const PROCESS_STAGES: readonly ProcessStageId[] = [
   'planning',
   'tool_selection',
   'permission_check',
@@ -242,7 +239,7 @@ export const AGENT_STAGES: readonly AgentStageId[] = [
   'completion',
 ]
 
-export const STAGE_NUMBER: Record<AgentStageId, number> = {
+export const STAGE_NUMBER: Record<ProcessStageId, number> = {
   planning: 5,
   tool_selection: 6,
   permission_check: 7,
@@ -257,13 +254,31 @@ export const STAGE_NUMBER: Record<AgentStageId, number> = {
   completion: 16,
 }
 
-export type AgentStagePart = {
-  type: 'agent_stage'
+/** مرحلة عملية داخل الجولة (بديل agent_stage القديم) */
+export type ProcessStagePart = {
+  type: 'process_stage'
   id: string
-  stage: AgentStageId
+  stage: ProcessStageId
   status: 'active' | 'done' | 'failed'
   round?: number
   detail?: string
   startedAt: number
   endedAt?: number
 }
+
+/**
+ * تطبيع بطاقات الرد القديمة عند تحميل جلسة محفوظة قبل إزالة نظام الوكيل:
+ * الأسماء القديمة (agent_step / agent_stage / research_step) تُحوَّل إلى
+ * أسمائها الجديدة مرة واحدة عند القراءة، فتعرض الجلسات القديمة سليمة
+ * بلا أي مسار تنفيذ قديم حي.
+ */
+export const LEGACY_BLOCK_TYPE_MAP: Record<string, string> = {
+  agent_step: 'tool_step',
+  agent_stage: 'process_stage',
+  research_step: 'research_progress',
+}
+
+export const normalizeLegacyBlockType = <B extends { type: string }>(block: B): B =>
+  Object.hasOwn(LEGACY_BLOCK_TYPE_MAP, block.type)
+    ? ({ ...block, type: LEGACY_BLOCK_TYPE_MAP[block.type] } as B)
+    : block

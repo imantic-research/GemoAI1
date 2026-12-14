@@ -30,6 +30,125 @@
 
 ---
 
+## 2.9.1 — إزالة ميراث نظام الوكيل (Agent Legacy Removal) وفصل الأنظمة الثلاثة
+
+_2026-12-14 (بطلب المالك: تم حذف Agent Mode من المنتج؛ المطلوب تدقيق عدم
+بقاء أي محرك/دورة حياة/استئناف/توجيه قديم يؤثر في Chat Runtime، مع بقاء
+Tool Execution يعمل بالكامل — إنشاء الملفات وتعديلها والتسليم — بلا إعادة
+بناء Agent Mode، وتنفيذ المراحل الخمس: تدقيق البقايا، الفصل المطلوب،
+الاستئناف والـCheckpoints، الميزانية والتكرار، والاختبارات الإلزامية الاثنا
+عشر، بلا رفع لرقم النسخة)_
+
+**تدقيق البقايا (المرحلة 1 — بمسار تنفيذ مُثبت، لا بمجرد وجود اسم):**
+عُدَّ 27 مُعرّفًا من قائمة المالك في `src/` و`worker/`. النتيجة لم تكن
+أسماء ميتة فقط بل **مسارات حية تجري داخل الشات العادي**:
+
+- **نظام Checkpoint كامل حي:** `gemocode:agent-checkpoints` في LocalStorage
+  (TTL 7 أيام، 512KB)، يُكتب بعد كل أداة (`saveLoopCheckpoint('running')`)
+  وعند الإلغاء/الخطأ (`'resumable'`)، وزر «Resume task» ظاهر في الواجهة،
+  واستئناف تلقائي (`maybeAutoResume` → `resumeAgentTask`) يفتح الجلسة
+  القديمة ويعيد ضخ `agentTrail` مخزّن في طلب شات عادي — أثر وكيل قديم يدخل
+  دورة حياة الشات الحية من الباب.
+- **ميزانيات الوكيل تحيط الشات العادي:** حلقة الطلب كانت مقيدة بـ
+  `AGENT_ATTEMPT_BUDGET = max(12, 0.75×AGENT_MAX_STEPS)` — إعادة محاولة
+  النموذج مربوتة بعدد خطوات الأدوات، والشات البسيط يورث ميزانية وكيل لا
+  تخصه، مع `AGENT_LOOP_DEADLINE_MS` و`AGENT_MAX_STEPS` بنفس التسمية.
+- **جلسة الوكيل حية كبنية:** `setSessionEngineMode('agent')` مع `agentId:
+  'gemo'` و`session.plan` في النموذج والواجهة (شارة وكيل في القائمة الجانبية،
+  متغير `agent` في بطاقة الرسالة)، و`plan_step` نوع بلوك ميت لا يُنشأ أبدًا،
+  و`engineRouting.ts`/`intentClassifier.ts` وحدات shim بلا مستهلك، و9
+  إعدادات محرك يتيمة بلا أي مستهلك (taskCheckpoints/backgroundTasks/
+  routingPolicy/qualityGate/projectIndexing/dependencyAnalysis/
+  contextRetrievalLimit/browserVerification/progressBudgetExtension).
+
+**الفصل المطلوب (المرحلة 2) — ثلاثة أنظمة مستقلة لا تعتمد على Agent
+Session:**
+
+- **Chat Runtime** (`services/chat/`): دورة حياة المحادثة والتاريخ والسياق
+  والذاكرة وتركيب البرومبت وميزانية التوكنات والبث والاستمرار التلقائي
+  عند اقتطاع `max_tokens`. سياق الجولة (TurnState) يحمل الآن
+  `REQUEST_RETRY_BUDGET = 24` **ثابتة مستقلة** + `TURN_DEADLINE_MS` — لا
+  علاقة لهما بسقف الأدوات.
+- **Tool Runtime** (`services/tools/`): السجل والتحقق والأذونات وموافقة
+  المستخدم والمهلة والإلغاء وسياسة الإعادة والتنفيذ المتوازي-الآمن ومعالجة
+  النتائج — في `toolRuntime.ts` (طور الأداة الحي)، `core/executor.ts`،
+  `core/validation.ts`، `core/security.ts`. سقف الأدوات `TOOL_MAX_STEPS`
+  (اشتقاق `deriveStepBudget`) يخص الأدوات وحدها؛ عدّاد `toolSteps` لا
+  يستهلك ميزانية الإعادة.
+- **Artifact Runtime**: إنشاء الملفات وتحريرها وتسليمها (بلوكات التسليم +
+  `fileTracker` created→modified + لوحة Artifacts والمعاينة الحية والتصدير)
+  بلا أي اعتماد على جلسة وكيل.
+
+**الاستئناف والـCheckpoints (المرحلة 3):** حُذف `tools/checkpoints.ts`
+كاملًا وحُذف زر «Resume task» والاستئناف التلقائي لمهام الوكيل؛ مسار
+إعادة التحميل بعد الانقطاع أصبح استكمال نص المحادثة فقط
+(`interruptedReply.ts` → `continueReply` بنفس معرف الرسالة — لا تكرار).
+سجل استدعاءات الأدوات **داخل الجولة الحية** (`toolTrail`) بقي كما هو —
+صحة بروتوكول الأدوات. `purgeAgentLegacyStorage()` يمسح
+`gemocode:agent-checkpoints` وينقذ `gemocode:agent-engine` إلى
+`gemocode:chat-runtime` مرة واحدة عند الإقلاع — مثبت حيًا: حقن مفتاح
+Checkpoints في متصفح حقيقي ثم تحديث الصفحة → المفتاح محذوف.
+
+**الميزانية والتكرار (المرحلة 4):** فُكّ الارتباط كليًا (كان
+0.75×الخطوات): سقف إعادة المحاولة الآن قيمة ثابتة (24) مستقلة عن سقف
+الأدوات؛ إعادة الإرسال ترسل نتائج الأدوات المنجزة داخل المسار
+(`sanitizeTrailForModel`) فلا تُعاد أداة ناجحة (اختبار C2)؛ استكمال
+`max_tokens` لا يطلق مهامًا مكررة (سقف جولات + حارس التكرار `repeats>=4`
+  + إلغاء المستخدم يوقف كل الأدوات عبر AbortSignal واحد (اختبار 7)؛ لا
+حلقة غير محدودة (سقف جولات + سقف خطوات + مراقب 90s).
+
+**ترحيل البيانات القديمة:** الجلسات المحفوظة قبل الإزالة تحمل
+`agent_step/agent_stage/research_step` و`mode:'agent'` و`plan/agentId` —
+`normalizeSession` يطبّع أسماء البطاقات إلى
+`tool_step/process_stage/research_progress` ويحذف حقول وضع الوكيل عند
+التحميل، فتعرض الجلسات القديمة سليمًا بلا أي مسار وكيل حي (مثبت حيًا:
+زرعت جلسة بصيغة الوكيل القديمة في IndexedDB وفتحتها — تُعرض كبطاقات
+أدوات عادية بشارة «Worked for 2s / Searched the web»، بلا شارة وكيل ولا
+زر استئناف).
+
+**الملفات المحذوفة جذريًا:** `tools/checkpoints.ts`، `tools/runtime.ts`
+(→ `toolRuntime.ts`)، `store/autoResume.ts` (→ `interruptedReply.ts`)،
+`timeline/agentLiveStatus.ts` (→ `toolLiveStatus.ts`، وأصلح فيه خطأ قائم
+`odel` بدل `model` في تبعيات useMemo)، `chat/engineRouting.ts`،
+`chat/intentClassifier.ts`، `docs/STREAM_TOOL_LIFECYCLE_FIX.md`. أُزيلت
+الواجهات الميتة: زر Resume، شارة الوكيل في القائمة، `agent` prop في
+بطاقة الرسالة، `agentBubble` CSS، PlanRow/SubagentRow الميتان، 9 إعدادات
+يتيمة، وi18n: agentPhase*→toolPhase*، agentTool*→toolName*،
+thinkingReasonAgent→thinkingReasonToolWork، وكل نص مرئي يذكر Agent
+(«Agent Engine»→«Chat Engine»، «Agent activity»→«Tool activity»، هوية
+النموذج «agentic workspace»→«tool-enabled workspace»). حدث البرومبت
+الجذر: `agentEffort`→`effort`، عقد @3d بلا «agent mode».
+
+**الاختبارات (المرحلة 5):** `tests/agent-legacy-removal.test.mjs` جديد
+يغطي الإلزامية الاثني عشر: جولة نصية صرفة، ضغط سياق الجولات الطويلة،
+إنشاء ملف، تعديل ملف (created→modified)، أدوات متوازية في طلب واحد،
+بوابة الموافقة، الإلغاء، فشل الأداة وعدم إعادة الناجحة، استكمال
+max_tokens، جلسة Checkpoint قديمة (تطبيع + تنظيف LocalStorage)، إعادة
+تحميل أثناء البث (استكمال نص فقط)، ومسح شامل أن `src/` كله (290+ ملف)
+خالٍ من المُعرّفات المحظورة في الكود التنفيذي (27 مُعرّفًا؛ الاستثناء
+المقصود الوحيد: نص حدث السلك `agent_tool_calls` الثابت من مزوّد البروتوكول
++ سطور ترحيل البيانات). المجموعة الكاملة: **290 اختبار وحدة + 3 e2e +
+type + lint + verify:release كلها خضراء.**
+
+**التحقق الحي (متصفح حقيقي على النشر):** حساب اختبار جديد → (1) رسالة
+نصية بسيطة: رد نظيف واحد بلا أي rate limit/recovery/switch؛ (5)
+@deepresearch: مسار الأدوات حي — بحث موازٍ، 12 مصدرًا، «Report ready»
+بـ44 ثانية بلا أخطاء؛ (3) طلب إنشاء ملف: تسليم المحتوى كملف عبر Artifact
+Runtime؛ (10) جلسة وكيل قديمة: تُعرض نظيفة؛ (11) إعادة تحميل أثناء
+البث: المقال اكتمل بلا مقاطعة ولا زر استئناف؛ LocalStorage نظيف تمامًا
+(لا مفتاح وكيل واحدًا). لقطات الشاشة في `download/gemo-screens/`.
+
+**السيئات بلا تجميل:** (1) حدث السلك `agent_tool_calls` من بروتوكول
+المزوّد بقي باسمه — تغييره يكسر التوافق مع جهة الإرسال، وهو مصطلح سلك
+لا نظام وكيل. (2) `plugin-python-agent` معرّف إضافة قديم بقي لتوافق
+الإعدادات المحفوظة (التسمية المرئية «Python sandbox» سليمة). (3) عائلات
+النماذج `agents-a1` من تسمية المزوّد نفسه. (4) ذاكرة PWA قد تخدم نسخة
+مسبقة لجلسة واحدة بعد النشر حتى يحدث الـSW (سلوك PWA قياسي). (5) الجلسات
+القديمة جداً ذات `rootMessageId: null` صريحًا تُعرض فارغة — عيب بيانات
+موجود سابقًا في العارض لا في الإزالة (الجلسات الحقيقية لا تكتب null).
+
+---
+
 ## 2.9.1 — إصلاح جذور دورة حياة الطلب: «rate limit / switch provider /
 recovery / Provider is busy» من أول رسالة
 

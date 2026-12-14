@@ -70,11 +70,11 @@ test('التميمة: أُزيلت تماماً من فوق صندوق الإر�
   assert.ok(!input.includes('GemoComposerMascot'), 'mascot must not render above the composer')
   // v2.2 — أمر المستخدم: «Generating…» كان يظهر مرتين (صندوق الإرسال +
   // منطقة الرد). سطر الحالة الحي أُزيل من صندوق الإرسال من الجذور؛ مصدره
-  // الوحيد الآن منطقة الرد (رأس الخط الزمني/التفكير) عبر agentLiveStatus
+  // الوحيد الآن منطقة الرد (رأس الخط الزمني/التفكير) عبر toolLiveStatus
   // الذي يستمد طور المحرك الحقيقي (T2 محفوظ هناك لا هنا).
   assert.ok(!input.includes('liveStatusTitle'), 'composer must not render a live status title (v2.2)')
   assert.ok(!input.includes('liveRow'), 'composer live status row removed from the roots (v2.2)')
-  const replyArea = read('src/components/messages/timeline/agentLiveStatus.ts')
+  const replyArea = read('src/components/messages/timeline/toolLiveStatus.ts')
   assert.ok(replyArea.includes('runtimePhase'), 'reply-area live status must derive from the real engine phase (T2)')
   assert.ok(!exists('src/components/chatInput/GemoComposerMascot.tsx'), 'mascot component deleted')
   assert.ok(!exists('src/components/chatInput/mascotStatusText.ts'), 'status phrases file deleted')

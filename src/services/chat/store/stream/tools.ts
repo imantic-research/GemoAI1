@@ -8,31 +8,31 @@
  * المستخدم. هذه الطبقة مسؤولة عن العرض (خطوات/مراحل/صور/ملفات) فقط،
  * أما الدورة المجرّدة فتعيش في tools/core/executor.
  *
- * v2.1 — دورة حياة معلنة قبل التنفيذ (T1/T2/T4/S1):
- *   1. بطاقة الخطوة (agent_step) والمرحلة (tool_execution) والنبض تُنشأ
- *      فور اعتماد الاستدعاء وقبل tool.execute — فتظهر الأداة "running"
- *      أثناء عملها الحقيقي، ويتغذى عنوان الحالة الحي من الأداة النشطة.
+ * v3 — فصل Tool Runtime عن Chat Runtime: لا Checkpoint ولا ميزانية وكيل؛
+ *     سجل الاستدعاءات يبقى داخل الجولة الحية (toolTrail) لصحة بروتوكول
+ *     الأدوات فقط. بطاقة الخطوة (tool_step) والمرحلة (tool_execution) والنبض
+ *     تُنشأ فور اعتماد الاستدعاء وقبل tool.execute.
  *   2. حجز صورة image_generate يُنشأ قبل بدء التوليد ويُستبدل بالصورة
  *      عند النجاح، أو يُعلَّم failed عند الفشل (بطاقة ثابتة بمعرّف التنفيذ).
  *   3. عدّاد activeToolRuns يعزل نبض الأداة عن مراقب تدفق النموذج:
  *      ما دامت أداة تنبض داخل مهلتها المعتمدة لا يجهضها مراقب الـ 90s.
  */
 
-import type { AgentToolCall } from '../../../api/types.js'
-import { createAgentStep } from '../../../tools/core/stepFactory.js'
+import type { ToolCall } from '../../../api/types.js'
+import { createToolStep } from '../../../tools/core/stepFactory.js'
 import {
   finalizeRunningSteps,
   hasRunningSteps,
-  settleAgentStepBlock,
+  settleToolStepBlock,
 } from '../../../tools/core/stepLifecycle.js'
 import { runToolCallCycle, partitionBatch, runParallel, type ToolCallRequest, type CycleOutcome } from '../../../tools/core/executor.js'
 import { trailContentFor } from '../../../tools/core/result.js'
 import { parseToolArguments } from '../../../tools/core/validation.js'
 import type { GemoToolDefinition, ToolContext } from '../../../tools/core/types.js'
-import { setAgentPhase, bumpAgentSteps } from '../../../tools/runtime.js'
-import { summarizeArgs } from '../../../tools/checkpoints.js'
+import { setToolPhase, bumpToolSteps } from '../../../tools/toolRuntime.js'
+
 import { recordFileWrite } from '../../../tools/fileTracker.js'
-import { compactAgentTrail } from '../../../tools/contextCompact.js'
+import { compactToolTrail } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
 import { getModelInfoIn } from '../../../providers/store.js'
 import { requestToolApproval } from '../../../notifications/store.js'
@@ -45,7 +45,6 @@ import {
   startStageHeartbeat,
   pushTrail,
   resetTrail,
-  saveLoopCheckpoint,
   flush,
   type TurnState,
 } from './context.js'
@@ -77,7 +76,7 @@ const toolContextFor = (ctx: TurnState): ToolContext => ({
         ctx.contextWindowScale
     )
     const budget = Math.floor((contextLength > 0 ? contextLength : UNKNOWN_CONTEXT_WINDOW_TOKENS) * 0.22)
-    const compacted = compactAgentTrail(ctx.agentTrail, budget)
+    const compacted = compactToolTrail(ctx.toolTrail, budget)
     if (compacted.compacted) {
       resetTrail(ctx, compacted.trail)
     }
@@ -88,7 +87,7 @@ const toolContextFor = (ctx: TurnState): ToolContext => ({
 /** تأكيد المستخدم للإجراء الخارجي الحساس — نفس بطاقة الاعتماد في مركز الإشعارات */
 const confirmWithUser = (ctx: TurnState) => async (tool: GemoToolDefinition, input: Record<string, unknown>) => {
   const permissionStageId = emitStage(ctx, 'permission_check', tool.name)
-  setAgentPhase(ctx.sessionId, 'waiting', { tool: tool.name })
+  setToolPhase(ctx.sessionId, 'waiting', { tool: tool.name })
   const approvalMapping = toolActivity(tool.name, { input, status: 'running' })
   const approvalLabel = approvalMapping.label
   const actionText =
@@ -106,14 +105,14 @@ const confirmWithUser = (ctx: TurnState) => async (tool: GemoToolDefinition, inp
   return approved
 }
 
-const noteRepeatGuard = (ctx: TurnState, call: AgentToolCall): boolean => {
+const noteRepeatGuard = (ctx: TurnState, call: ToolCall): boolean => {
   if (ctx.blockedRepeatCalls.has(call.id)) {
     return true
   }
   return false
 }
 
-export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Promise<void> => {
+export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<void> => {
   let paired = false
   const pairResult = (content: string) => {
     if (paired) {
@@ -141,7 +140,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
   // معرّف ثابت (step.id) يربط كل تحديثات الحالة اللاحقة بنفس البطاقة.
   // ---------------------------------------------------------------------------
   const earlyInput = parseToolArguments(call.arguments)
-  const step = createAgentStep(call.name, earlyInput)
+  const step = createToolStep(call.name, earlyInput)
   const execStageId = emitStage(ctx, 'tool_execution', call.name)
   // S1 — النبض أثناء التنفيذ: دليل حياة فقط (ثوانٍ حقيقية)، لا ادعاء تقدّم.
   const stopStageHeartbeat = startStageHeartbeat(ctx, execStageId, call.name)
@@ -150,15 +149,15 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
 
   flush(ctx)
   // T2 — حالة المحرك الحية تعكس الأداة العاملة فعليًا (وليس "النموذج يكتب").
-  setAgentPhase(ctx.sessionId, 'working', { tool: call.name })
-  bumpAgentSteps(ctx.sessionId, call.name)
+  setToolPhase(ctx.sessionId, 'working', { tool: call.name })
+  bumpToolSteps(ctx.sessionId, call.name)
   // S1 — أداة حيّة داخل مهلتها: عدّاد يعزله عن مراقب تدفق النموذج.
   ctx.activeToolRuns += 1
 
   const settleStep = (status: typeof step.status, result?: typeof step.result) => {
     ctx.reply = {
       ...ctx.reply,
-      blocks: settleAgentStepBlock(ctx.reply.blocks, step.id, { status, result }),
+      blocks: settleToolStepBlock(ctx.reply.blocks, step.id, { status, result }),
     }
   }
 
@@ -199,7 +198,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
       return
     }
 
-    const { tool, input, result, durationMs } = outcome
+    const { tool, result, durationMs } = outcome
 
     // T1 — تسوية نفس البطاقة (نفس id) بنتيجة التنفيذ الفعلية.
     stopStageHeartbeat()
@@ -344,15 +343,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
       trailContent += `\n\nVALIDATION ISSUES (fix or work around them, do not pretend they passed): ${evaluationIssues.join('; ')}`
     }
     pairResult(trailContent)
-    ctx.agentSteps += 1
-    ctx.toolHistory.push({
-      tool: tool.name,
-      argsSummary: summarizeArgs(input),
-      ok: result.ok,
-      summary: result.summary.slice(0, 120),
-      at: Date.now(),
-    })
-    saveLoopCheckpoint(ctx, 'running', undefined, ctx.agentTrail)
+    ctx.toolSteps += 1
   } catch (error) {
     stopStageHeartbeat()
     settleStage(
@@ -384,7 +375,7 @@ export const executeToolCall = async (ctx: TurnState, call: AgentToolCall): Prom
  * ترتيب الإعلان هو ترتيب إنشاء البطاقات؛ اكتمال التنفيذ المتوازي لا يغيّره.
  */
 export const runToolBatches = async (ctx: TurnState): Promise<void> => {
-  const remainingBudget = ctx.AGENT_MAX_STEPS - ctx.agentSteps
+  const remainingBudget = ctx.TOOL_MAX_STEPS - ctx.toolSteps
   const batch = ctx.toolCalls.slice(0, Math.max(1, remainingBudget))
   const droppedCalls = ctx.toolCalls.slice(batch.length)
   for (const call of droppedCalls) {
@@ -399,15 +390,15 @@ export const runToolBatches = async (ctx: TurnState): Promise<void> => {
     })
   }
   ctx.streamTracker.noteToolCallStart()
-  setAgentPhase(ctx.sessionId, 'working')
+  setToolPhase(ctx.sessionId, 'working')
   try {
     const { parallel, sequential } = partitionBatch(
       batch.map((call) => ({ id: call.id, name: call.name, arguments: call.arguments })),
       ctx.toolAvailability
     )
-    await runParallel(parallel, 4, (request) => executeToolCall(ctx, request as AgentToolCall))
+    await runParallel(parallel, 4, (request) => executeToolCall(ctx, request as ToolCall))
     for (const request of sequential) {
-      await executeToolCall(ctx, request as AgentToolCall)
+      await executeToolCall(ctx, request as ToolCall)
     }
   } finally {
     // ضمانة التسوية: لا تبقى أي أداة "running" بعد نهاية الدفعة (أي مسار).
@@ -421,7 +412,7 @@ export const runToolBatches = async (ctx: TurnState): Promise<void> => {
       }
       flush(ctx)
     }
-    setAgentPhase(ctx.sessionId, 'working')
+    setToolPhase(ctx.sessionId, 'working')
     ctx.streamTracker.noteToolCallEnd()
   }
 }

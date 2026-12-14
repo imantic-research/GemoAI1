@@ -8,7 +8,7 @@ export type Skill = {
   triggers: string[]
   steps: string[]
   tools: string[]
-  origin: 'agent' | 'user'
+  origin: 'model' | 'user'
   version: number
   uses: number
   createdAt: number
@@ -118,7 +118,7 @@ const similarityOf = (input: SkillSaveInput, skill: Skill): number => {
 
 const SIMILARITY_THRESHOLD = 0.42
 
-export const saveSkill = (input: SkillSaveInput, origin: 'agent' | 'user' = 'agent'): SkillSaveResult => {
+export const saveSkill = (input: SkillSaveInput, origin: 'model' | 'user' = 'model'): SkillSaveResult => {
   const issues = validateSkillInput(input)
   if (issues.length > 0) {
     return { ok: false, error: 'validation failed', issues }

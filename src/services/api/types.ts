@@ -167,7 +167,7 @@ export type ContentBlockDelta =
   | { type: 'citations_delta'; citation: TextCitation }
   | { type: 'input_json_delta'; partial_json: string }
 
-export type AgentToolCall = {
+export type ToolCall = {
   id: string
   name: string
   arguments: string
@@ -193,7 +193,7 @@ export type MessageStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'ping' }
-  | { type: 'agent_tool_calls'; calls: AgentToolCall[] }
+  | { type: 'agent_tool_calls'; calls: ToolCall[] }
 
 export type FilePurpose = 'rich_layout_recognition' | 'user_data'
 

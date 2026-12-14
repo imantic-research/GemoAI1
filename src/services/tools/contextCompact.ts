@@ -9,7 +9,8 @@ const OLD_TOOL_LIMIT = 240
 export const estimateTokens = (messages: OpenAIChatMessage[]): number =>
   estimateMessagesTokens(messages)
 
-export const compactAgentTrail = (
+/** ضغط مسار الأدوات: يقلّص مخرجات الأدوات القديمة ويبقي الحديثة كاملة */
+export const compactToolTrail = (
   trail: OpenAIChatMessage[],
   budgetTokens: number
 ): { trail: OpenAIChatMessage[]; compacted: boolean; summary: string } => {
@@ -115,7 +116,12 @@ export const summarizeTrailForToollessFallback = (
   return digest
 }
 
-export const sanitizeTrailForResume = (trail: OpenAIChatMessage[]): OpenAIChatMessage[] => {
+/**
+ * تنظيف المسار قبل إرساله للنموذج: كل رسالة tool يجب أن تقترن باستدعائها؛
+ * الاستدعاءات المعلّقة بلا نتيجة تُختم برسالة نتيجة صريحة «لم تُنفَّذ»
+ * (بديل sanitizeTrailForResume القديم — يُستخدم كل جولة أدوات، لا للاستئناف).
+ */
+export const sanitizeTrailForModel = (trail: OpenAIChatMessage[]): OpenAIChatMessage[] => {
   const pending = new Map<string, number>()
   const cleaned: OpenAIChatMessage[] = []
   for (const message of trail) {

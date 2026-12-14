@@ -5,20 +5,8 @@ import * as db from '../db.js'
 import type { ChatModel } from '../../api/types.js'
 import { getActiveModelId } from '../../providers/store.js'
 import { useSettings } from '../../settings.js'
-import { flushCheckpoints } from '../../tools/checkpoints.js'
 import { captureRequestSnapshot } from '../requestSnapshot.js'
 export const getModel = (): ChatModel => getActiveModelId()
-
-if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      flushCheckpoints()
-    }
-  })
-  if (typeof window !== 'undefined') {
-    window.addEventListener('pagehide', () => flushCheckpoints())
-  }
-}
 const canonicalJson = (value: unknown): string => {
   if (Array.isArray(value)) {
     return `[${value.map(canonicalJson).join(',')}]`
@@ -117,11 +105,7 @@ export const getStreamController = (id: string) => {
 export const sameSummary = (a: SessionSummary, b: SessionSummary) =>
   a.title === b.title &&
   a.createdAt === b.createdAt &&
-  a.updatedAt === b.updatedAt &&
-  a.mode === b.mode &&
-  // الجولة 7: plan/agentId جزء من الملخص — تجاهلهما كان يجمّد القائمة الحية عند توجيه وكيل/خطة
-  a.plan === b.plan &&
-  a.agentId === b.agentId
+  a.updatedAt === b.updatedAt
 
 export const sessionAccess = new Map<string, number>()
 export const unsavedSessions = new Set<string>()
@@ -408,7 +392,7 @@ export const patchReplyBlock = (
       return {
         ...message,
         blocks: message.blocks.map((block) =>
-          block.type === 'agent_step' || block.type === 'research_step' || block.type === 'plan_step'
+          block.type === 'tool_step' || block.type === 'research_progress' || block.type === 'process_stage'
             ? block.id === blockId
               ? ({ ...block, ...patch } as typeof block)
               : block

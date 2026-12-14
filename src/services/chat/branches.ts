@@ -1,17 +1,58 @@
 import type { Message, Session } from './types.js'
+import { normalizeLegacyBlockType } from '../tools/types.js'
 
-export const normalizeSession = (session: Session): Session =>
-  session.rootMessageId !== undefined
-    ? session
+/**
+ * تطبيع الجلسة عند التحميل من التخزين:
+ *   1. بناء شجرة الفروع إن غاب rootMessageId.
+ *   2. ترحيل بيانات ما قبل إزالة نظام الوكيل: أسماء البطاقات القديمة
+ *      (agent_step/agent_stage/research_step) تُحوَّل إلى أسمائها الجديدة
+ *      (tool_step/process_stage/research_progress)، وحقول وضع الوكيل
+ *      (mode/plan/agentId/resumedAfterInterruption) تُحذف من الجلسة،
+ *      فتعرض الجلسات القديمة سليمة بلا أي مسار وكيل حي.
+ */
+const normalizeLegacyAssistantBlocks = (message: Message): Message => {
+  if (message.role !== 'assistant') {
+    return message
+  }
+  let hadLegacy = false
+  const blocks = message.blocks.map((block) => {
+    const normalized = normalizeLegacyBlockType(block as { type: string })
+    if (normalized !== (block as unknown)) {
+      hadLegacy = true
+    }
+    return normalized
+  })
+  if (!hadLegacy) {
+    return message
+  }
+  return { ...message, blocks: blocks as typeof message.blocks }
+}
+
+export const normalizeSession = (session: Session): Session => {
+  const base: Session = {
+    ...session,
+    messages: session.messages.map(normalizeLegacyAssistantBlocks),
+  }
+  const legacy = base as Session & { mode?: string; plan?: boolean; agentId?: string }
+  const hasLegacyFields = legacy.mode !== undefined || legacy.plan !== undefined || legacy.agentId !== undefined
+  const cleaned = hasLegacyFields
+    ? (() => {
+        const { mode: _m, plan: _p, agentId: _a, ...rest } = legacy
+        return rest as Session
+      })()
+    : base
+  return cleaned.rootMessageId !== undefined
+    ? cleaned
     : {
-        ...session,
-        rootMessageId: session.messages[0]?.id ?? null,
-        messages: session.messages.map((message, index, messages) => ({
+        ...cleaned,
+        rootMessageId: cleaned.messages[0]?.id ?? null,
+        messages: cleaned.messages.map((message, index, messages) => ({
           ...message,
           parentId: messages[index - 1]?.id ?? null,
           selectedChildId: messages[index + 1]?.id,
         })),
       }
+}
 
 export const getVisibleMessages = (session: Session): Message[] => {
   if (session.rootMessageId === undefined) {

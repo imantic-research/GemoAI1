@@ -1,8 +1,8 @@
 /**
- * Gemo Tools v2 — مصنع خطوات الواجهة (agent_step) للدورة الحالية.
+ * Gemo Tools v3 — مصنع خطوات الأدوات (tool_step) للجولة الحالية.
  */
 
-import type { AgentStepPart } from '../types.js'
+import type { ToolStepPart } from '../types.js'
 import type { GemoToolDefinition } from './types.js'
 
 const asText = (value: unknown): string => (typeof value === 'string' ? value : '')
@@ -54,12 +54,12 @@ export const stepLabel = (tool: string, input: Record<string, unknown>): string 
   }
 }
 
-export const createAgentStep = (
+export const createToolStep = (
   tool: GemoToolDefinition['name'] | string,
   input: Record<string, unknown>
-): AgentStepPart => ({
-  type: 'agent_step',
-  id: `agent_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+): ToolStepPart => ({
+  type: 'tool_step',
+  id: `tool_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
   tool,
   input,
   label: stepLabel(tool, input),

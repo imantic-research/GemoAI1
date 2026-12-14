@@ -4,9 +4,8 @@ import { normalizeSession, selectVersion } from '../branches.js'
 import { settleReply } from '../reply.js'
 import { clearAllDrafts, clearDraft } from '../drafts.js'
 import { forgetInteractiveCardsForMessages } from '../interactive.js'
-import { hasResumableCheckpoint } from '../../tools/checkpoints.js'
-import { maybeAutoResume } from './autoResume.js'
-import { clearAgentSession } from '../../tools/runtime.js'
+import { maybeContinueInterruptedReply } from './interruptedReply.js'
+import { clearToolSession } from '../../tools/toolRuntime.js'
 import { discardQueuedSend } from './sendQueue.js'
 import { clearSessionTrackedFiles } from '../../tools/fileTracker.js'
 import { recordFeedback } from '../../usage/store.js'
@@ -37,41 +36,21 @@ import {
   waitForIdle,
 } from './core.js'
 const settleInterrupted = (session: Session): Session => {
-  const hasCheckpoint = hasResumableCheckpoint(session.id)
   if (
-    !session.messages.some((m, index) => {
-      if (m.role !== 'assistant') {
-        return false
-      }
-      if (m.status === 'pending' || m.status === 'streaming') {
-        return true
-      }
-      return (
-        index === session.messages.length - 1 &&
-        m.status === 'error' &&
-        m.error?.kind === 'network' &&
-        hasCheckpoint
-      )
-    })
+    !session.messages.some(
+      (m) => m.role === 'assistant' && (m.status === 'pending' || m.status === 'streaming')
+    )
   ) {
     return session
   }
   return {
     ...session,
-    messages: session.messages.map((m, index) => {
+    messages: session.messages.map((m) => {
       if (m.role !== 'assistant') {
         return m
       }
       if (m.status === 'pending' || m.status === 'streaming') {
         return { ...settleReply(m, 'stopped', session.updatedAt), autoResume: true }
-      }
-      if (
-        index === session.messages.length - 1 &&
-        m.status === 'error' &&
-        m.error?.kind === 'network' &&
-        hasCheckpoint
-      ) {
-        return { ...m, autoResume: true }
       }
       return m
     }),
@@ -108,8 +87,8 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
       // دائماً؛ حقول الميتا فقط تأتي من المصدر الأحدث في الوقت.
       const fresherMeta =
         summary.updatedAt > settled.updatedAt
-          ? { title: summary.title, updatedAt: summary.updatedAt, mode: summary.mode, plan: summary.plan, agentId: summary.agentId }
-          : { title: settled.title, updatedAt: settled.updatedAt, mode: settled.mode, plan: settled.plan, agentId: settled.agentId }
+          ? { title: summary.title, updatedAt: summary.updatedAt }
+          : { title: settled.title, updatedAt: settled.updatedAt }
       const session = { ...settled, ...fresherMeta }
       touchSession(id)
       set((state) => ({ sessionCache: { ...state.sessionCache, [id]: session } }))
@@ -117,7 +96,7 @@ const ensureSessionLoaded = (id: string): Promise<void> => {
         persist(id)
       }
       trimSessionCache()
-      maybeAutoResume(id)
+      maybeContinueInterruptedReply(id)
     } catch (error) {
       if (epoch === historyEpoch && sessionLoads.get(id) === load) {
         set((state) => ({ sessionLoadErrors: { ...state.sessionLoadErrors, [id]: true } }))
@@ -268,7 +247,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
     if (sessionRecord) {
       forgetInteractiveCardsForMessages(sessionRecord.messages.map((message) => message.id))
     }
-    clearAgentSession(id)
+    clearToolSession(id)
     // (v2) لا حالة اكتشاف لكل جلسة بعد الآن
     clearSessionTrackedFiles(id)
     set((state) => ({
@@ -305,32 +284,6 @@ const removeSessionData = async (id: string): Promise<boolean> => {
 }
 
 export const stopReply = (sessionId: string) => getStreamController(sessionId)?.abort()
-export const setSessionEngineMode = (sessionId: string, mode: 'chat' | 'agent' | 'auto') => {
-  if (deletingSessions.has(sessionId) || !getSession(sessionId)) {
-    return
-  }
-  updateSession(sessionId, (session) => {
-    if (session.mode === mode) {
-      return session
-    }
-    if (mode === 'agent') {
-      return { ...session, mode, agentId: 'gemo' }
-    }
-    if (mode === 'chat') {
-      return { ...session, mode, agentId: undefined }
-    }
-    return { ...session, mode }
-  })
-  persist(sessionId)
-}
-
-export const setSessionPlanMode = (sessionId: string, plan: boolean) => {
-  if (deletingSessions.has(sessionId) || !getSession(sessionId)) {
-    return
-  }
-  updateSession(sessionId, (session) => (session.plan === plan ? session : { ...session, plan }))
-  persist(sessionId)
-}
 export const selectMessageVersion = (sessionId: string, messageId: string) => {
   if (get().importingHistory || deletingSessions.has(sessionId)) {
     return

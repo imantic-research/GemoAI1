@@ -83,15 +83,6 @@ export const SessionItem = memo(function SessionItem({
             </svg>
           ) : null}
         </span>
-      ) : session.mode === 'agent' ? (
-        <span className={styles.agentBadge} aria-hidden>
-          <svg viewBox="0 0 16 16" fill="none">
-            <rect x="3.4" y="4.4" width="9.2" height="6.6" rx="1.8" stroke="currentColor" strokeWidth="1.4" />
-            <circle cx="6.4" cy="7.7" r="0.9" fill="currentColor" />
-            <circle cx="9.6" cy="7.7" r="0.9" fill="currentColor" />
-            <path d="M8 11v1.6M5.6 14h4.8" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" />
-          </svg>
-        </span>
       ) : null}
       {}
       <div className={styles.title} dir="auto" title={displayTitle}>

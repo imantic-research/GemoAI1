@@ -74,7 +74,7 @@ test('خطوط: خط نظام واحد DM Sans — لا منتقي ولا خطو
 test('جلسات: الملخص حي والاستعادة بلا فقدان تحديث (خلل تحديث الجلسات)', () => {
   const core = read('src/services/chat/store/core.ts')
   assert.ok(core.includes('updatedAt: Date.now()'), 'updateReply must bump updatedAt (live sidebar)')
-  assert.ok(core.includes('a.plan === b.plan') && core.includes('a.agentId === b.agentId'), 'sameSummary must compare plan/agentId')
+  assert.ok(!core.includes('a.plan === b.plan') && !core.includes('a.agentId === b.agentId'), 'sameSummary no longer compares removed agent-mode fields (v3 agent legacy removal)')
   const sessions = read('src/services/chat/store/sessions.ts')
   assert.ok(sessions.includes('fresherMeta'), 'restore must use fresher-wins meta merge')
   assert.ok(!sessions.includes('{ ...settled, ...summary }'), 'old lossy restore merge still present')

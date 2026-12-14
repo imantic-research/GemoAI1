@@ -15,9 +15,8 @@ import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
-import { useAgentLiveStatus } from './timeline/agentLiveStatus.js'
+import { useToolLiveStatus } from './timeline/toolLiveStatus.js'
 import { getActiveModelEffort } from '../../services/providers/store.js'
-import { useChatStore } from '../../services/chat/store/index.js'
 import styles from './ReplyArea.module.css'
 
 export const ReplyArea = memo(function ReplyArea({
@@ -34,13 +33,8 @@ export const ReplyArea = memo(function ReplyArea({
   sessionId: string
 }) {
   const t = useTranslate()
-  const sessionMode = useChatStore(
-    (state) =>
-      state.sessions.find((summary) => summary.id === sessionId)?.mode ??
-      (state.sessionCache[sessionId] as { mode?: 'chat' | 'agent' } | undefined)?.mode
-  )
-  const liveStatus = useAgentLiveStatus(sessionId, streaming, view.steps)
-  const variant: 'chat' | 'agent' = sessionMode === 'agent' || view.steps.length > 0 ? 'agent' : 'chat'
+  const liveStatus = useToolLiveStatus(sessionId, streaming, view.steps)
+  const variant: 'chat' | 'tools' = view.steps.length > 0 ? 'tools' : 'chat'
   if (view.steps.length === 0) {
     if (!streaming) {
       return null
@@ -57,11 +51,8 @@ export const ReplyArea = memo(function ReplyArea({
   const hasThinking = message.thinking === true
   const thinkingReason = (() => {
     const effort = hasThinking ? getActiveModelEffort() : undefined
-    const sessionMode =
-      useChatStore.getState().sessions.find((summary) => summary.id === sessionId)?.mode ??
-      useChatStore.getState().sessionCache[sessionId]?.mode
-    const agentMode = sessionMode === 'agent' || view.steps.some((step) => step.type !== 'thinking')
-    const base = agentMode ? t('thinkingReasonAgent') : t('thinkingReasonChat')
+    const toolsWork = view.steps.some((step) => step.type !== 'thinking')
+    const base = toolsWork ? t('thinkingReasonToolWork') : t('thinkingReasonChat')
     if (!effort) {
       return base
     }
@@ -102,7 +93,6 @@ export const ReplyArea = memo(function ReplyArea({
         {}
         {hasResponse ? (
           <div className={styles.dividerRow}>
-            {sessionMode === 'agent' ? <AnswerStar active={streaming} /> : null}
             <div className={styles.areaDivider} aria-hidden />
           </div>
         ) : null}
@@ -110,20 +100,6 @@ export const ReplyArea = memo(function ReplyArea({
     </InteractiveProvider>
   )
 })
-
-const AnswerStar = ({ active }: { active: boolean }) => (
-  <span className={clsx(styles.answerStar, active && styles.answerStarLive)} aria-hidden>
-    <svg viewBox="0 0 20 20">
-      <path
-        d="M10 2.4v15.2M2.4 10h15.2M4.6 4.6l10.8 10.8M15.4 4.6L4.6 15.4"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        fill="none"
-      />
-    </svg>
-  </span>
-)
 
 const StepItem = ({
   step,
@@ -138,8 +114,6 @@ const StepItem = ({
   sessionId: string
 }) => {
   switch (step.type) {
-    case 'plan':
-      return null
     case 'image':
       return <ImageCard step={step} message={message} streaming={streaming} sessionId={sessionId} />
     default:

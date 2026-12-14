@@ -3,7 +3,6 @@ import clsx from 'clsx'
 import {
   BookOpenIcon,
   BrainIcon,
-  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CircleXIcon,
@@ -36,10 +35,9 @@ import {
 
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'
-import type { PlanStepPart, ResearchStepPart } from '../../../services/tools/types.js'
+import type { ResearchProgressPart } from '../../../services/tools/types.js'
 import { useEngineSettings } from '../../../services/tools/engineSettings.js'
 
-import { Diamond } from '@/components/ui/diamond.js'
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
@@ -66,7 +64,7 @@ import {
   type ActivityTimeline as TimelineModel,
 } from '../../../services/chat/activity.js'
 import { executionOutputs } from '../../../services/chat/view.js'
-import { DiffDetail, toReasonSafe, toolDisplayLabel, useReasonLabel } from './shared.js'
+import { DiffDetail } from './shared.js'
 
 import styles from './ActivityTimeline.module.css'
 
@@ -140,21 +138,6 @@ const useNowTick = (active: boolean): number => {
   }, [active])
   return now
 }
-
-/** checkmark مرسوم: مسار SVG يُرسم مرة واحدة عند الإنجاز — لا حركة مستمرة */
-const CheckDraw = () => (
-  <svg viewBox="0 0 16 16" className={styles.checkDraw} aria-hidden>
-    <path
-      d="M3.4 8.6l3 3 6.2-7.2"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      pathLength={1}
-    />
-  </svg>
-)
 
 /* ---------------- حاوية Command / Output — التبويبان الحقيقيان ---------------- */
 
@@ -777,7 +760,7 @@ const ResearchRow = ({
   if (!step || step.type !== 'research') {
     return null
   }
-  const block: ResearchStepPart = step.block
+  const block: ResearchProgressPart = step.block
   const active = streaming && block.phase !== 'done' && block.phase !== 'failed'
   const failed = block.phase === 'failed'
   const phaseLabel = (() => {
@@ -859,148 +842,6 @@ const ResearchRow = ({
   )
 }
 
-/** سطر الخطة: تقدّم حقيقي (done/total) — الخطوات بالنقر (المسوّدة بطاقة موافقة خارجية) */
-const PlanRow = ({ item, streaming }: { item: ActivityItem; streaming: boolean }) => {
-  const t = useTranslate()
-  const [open, setOpen] = useState(false)
-  const step = item.event?.step
-  if (!step || step.type !== 'plan' || step.block.state === 'draft') {
-    return null
-  }
-  const block: PlanStepPart = step.block
-  const active = streaming && (block.state === 'running' || block.state === 'approved')
-  const done = block.items.filter((planItem) => planItem.status === 'done' || planItem.status === 'failed').length
-  const title = `${t('workStepsPlanningTitle')} — ${done}/${block.items.length}`
-  return (
-    <li className={clsx(styles.row, active && styles.rowActive)} role="listitem">
-      <div
-        className={clsx(styles.rowMain, styles.rowClickable)}
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            setOpen((value) => !value)
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-expanded={open}
-        aria-label={t('actDetailsAria')}
-      >
-        <OpIcon icon="plan" className={clsx(styles.opIcon, active && styles.opIconActive)} />
-        <span className={styles.rowTitleText}>{title}</span>
-        {open ? (
-          <ChevronDownIcon className={styles.chev} aria-hidden />
-        ) : (
-          <ChevronRightIcon className={styles.chev} aria-hidden />
-        )}
-      </div>
-      {open ? (
-        <div className={styles.detail}>
-          {block.items.map((planItem, index) => (
-            <div key={index} className={styles.planItem}>
-              <span className={styles.planItemBadge}>
-                {planItem.status === 'active' ? (
-                  <Diamond size={12} />
-                ) : planItem.status === 'failed' ? (
-                  <CircleXIcon className={styles.chipFailIcon} />
-                ) : planItem.status === 'done' ? (
-                  <CheckIcon className={styles.planItemDone} aria-hidden />
-                ) : null}
-              </span>
-              <span className={styles.pageLinkText}>{planItem.text}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-    </li>
-  )
-}
-
-const SubagentRow = ({
-  item,
-  streaming,
-  now,
-}: {
-  item: ActivityItem
-  streaming: boolean
-  now?: number
-}) => {
-  const t = useTranslate()
-  const reasonLabel = useReasonLabel()
-  const [open, setOpen] = useState(false)
-  const block = item.event?.step?.type === 'agent_tool' ? item.event.step.block : null
-  if (!block) {
-    return <ToolRow item={item} now={now} />
-  }
-  const running = block.status === 'running' && streaming
-  const failed = block.status !== 'running' && block.status !== 'done'
-  const hasResult = !running && block.result && (block.result.summary || block.result.detail || block.result.file)
-  const label = labelOf(item, t)
-  return (
-    <li className={clsx(styles.row, running && styles.rowActive, failed && styles.rowFailed)} role="listitem">
-      <div
-        className={clsx(styles.rowMain, hasResult && styles.rowClickable)}
-        onClick={hasResult ? () => setOpen((value) => !value) : undefined}
-        onKeyDown={
-          hasResult
-            ? (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  setOpen((value) => !value)
-                }
-              }
-            : undefined
-        }
-        role={hasResult ? 'button' : undefined}
-        tabIndex={hasResult ? 0 : undefined}
-        aria-expanded={hasResult ? open : undefined}
-        aria-label={t('actDetailsAria')}
-      >
-        <OpIcon icon="users" className={clsx(styles.opIcon, running && styles.opIconActive, failed && styles.opIconFailed)} />
-        <span className={styles.rowTitleText}>{label}</span>
-        {block.label ? (
-          <span className={styles.rowReason} title={block.label}>
-            {block.label}
-          </span>
-        ) : null}
-        {hasResult ? (
-          open ? (
-            <ChevronDownIcon className={styles.chev} aria-hidden />
-          ) : (
-            <ChevronRightIcon className={styles.chev} aria-hidden />
-          )
-        ) : null}
-        {running ? null : failed ? (
-          <span className={clsx(styles.rowMeta, styles.rowMetaFailed)}>{reasonLabel(toReasonSafe(block.status))}</span>
-        ) : null}
-      </div>
-      {/* الوكيل الفرعي الحي: خطواته تُبثّ مباشرة تحت السطر */}
-      {running && block.subSteps && block.subSteps.length > 0 ? (
-        <div className={styles.subSteps} role="list">
-          {block.subSteps.map((sub, index) => (
-            <div key={`${index}-${sub.tool}`} className={styles.subStep}>
-              <span className={styles.subStepBadge}>
-                {sub.status === 'running' ? (
-                  <Diamond size={12} />
-                ) : sub.status === 'failed' ? (
-                  <CircleXIcon className={styles.chipFailIcon} />
-                ) : (
-                  <CheckDraw />
-                )}
-              </span>
-              <span className={styles.pageLinkText} title={sub.label}>
-                {sub.label || toolDisplayLabel(sub.tool, t)}
-              </span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {hasResult && open ? <DetailBody item={item} failed={failed} /> : null}
-    </li>
-  )
-}
-
 /** موافقة الأذونات داخل الخط الزمني (سلوك محفوظ كما هو) */
 const InlineApproval = ({ sessionId }: { sessionId?: string }) => {
   const t = useTranslate()
@@ -1070,7 +911,7 @@ const speechCountersOf = (steps: Step[]) => {
       counters.read += step.links.length
     } else if (step.type === 'open') {
       counters.read += step.pages.length
-    } else if (step.type === 'agent_tool') {
+    } else if (step.type === 'tool') {
       counters.toolSteps += 1
     } else if (step.type === 'execution') {
       counters.toolSteps += step.items.reduce((sum, item) => sum + item.tools.length, 0)
@@ -1100,7 +941,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   steps: Step[]
   streaming: boolean
   /** نمط العرض: chat = بلا سكة؛ agent = السكة الكاملة المتصلة */
-  variant: 'chat' | 'agent'
+  variant: 'chat' | 'tools'
   /** عنوان الحالة عندما لا عملية ملموسة نشطة («Generating response…») */
   liveTitle?: string
   thinkingReason?: string
@@ -1128,9 +969,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     return null
   }
 
-  const isPassThrough = (step: Step) =>
-    (step.type === 'plan' && step.block.state === 'draft') ||
-    step.type === 'image'
+  const isPassThrough = (step: Step) => step.type === 'image'
 
   const passThroughSteps = steps.filter(isPassThrough)
 
@@ -1214,10 +1053,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         )
       case 'research':
         return <ResearchRow key={item.id} item={item} streaming={streaming} sessionId={sessionId} />
-      case 'plan':
-        return <PlanRow key={item.id} item={item} streaming={streaming} />
-      case 'subagent.delegate':
-        return <SubagentRow key={item.id} item={item} streaming={streaming} now={now} />
       case 'image.generate':
         return step?.type === 'image' ? null : (
           <ToolRow key={item.id} item={item} now={now} />

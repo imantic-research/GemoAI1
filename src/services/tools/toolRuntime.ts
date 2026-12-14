@@ -1,25 +1,33 @@
 import { create } from 'zustand'
-import type { AgentPhase, AgentReason } from './types.js'
+import type { ToolPhase, ToolRunReason } from './types.js'
 import { canSettleRuntimePhase } from './executionState.js'
 
-export type AgentSessionState = {
-  phase: AgentPhase
-  reason?: AgentReason
+/**
+ * Gemo Tool Runtime v3 — حالة الأدوات الحية لكل جلسة شات.
+ *
+ * هذا مخزن Tool Runtime المستقل: يوثّق طور الأدوات (planning/working/waiting…)
+ * وعدد خطوات الأدوات المنفذة داخل الجولة. لا علاقة له بأي Agent Session —
+ * الشات العادي يستخدمه حين تُفعَّل الأدوات بطلب صريح من المستخدم.
+ */
+
+export type ToolSessionState = {
+  phase: ToolPhase
+  reason?: ToolRunReason
   tool?: string
   steps: number
   since: number
 }
 
-type AgentRuntimeState = {
-  sessions: Record<string, AgentSessionState>
+type ToolRuntimeState = {
+  sessions: Record<string, ToolSessionState>
 }
 
-export const useAgentRuntime = create<AgentRuntimeState>(() => ({ sessions: {} }))
+export const useToolRuntime = create<ToolRuntimeState>(() => ({ sessions: {} }))
 
-const LIVE_PHASES: ReadonlySet<AgentPhase> = new Set(['planning', 'working', 'streaming', 'waiting'])
-const TERMINAL_PHASES: ReadonlySet<AgentPhase> = new Set(['done', 'blocked'])
+const LIVE_PHASES: ReadonlySet<ToolPhase> = new Set(['planning', 'working', 'streaming', 'waiting'])
+const TERMINAL_PHASES: ReadonlySet<ToolPhase> = new Set(['done', 'blocked'])
 
-const isLegalTransition = (from: AgentPhase | undefined, to: AgentPhase): boolean => {
+const isLegalTransition = (from: ToolPhase | undefined, to: ToolPhase): boolean => {
   if (from === undefined || from === 'idle') {
     return true
   }
@@ -32,12 +40,12 @@ const isLegalTransition = (from: AgentPhase | undefined, to: AgentPhase): boolea
   return false
 }
 
-export const setAgentPhase = (
+export const setToolPhase = (
   sessionId: string,
-  phase: AgentPhase,
+  phase: ToolPhase,
   extra?: { tool?: string; steps?: number }
 ) => {
-  useAgentRuntime.setState((state) => {
+  useToolRuntime.setState((state) => {
     const current = state.sessions[sessionId]
     if (current && !isLegalTransition(current.phase, phase)) {
       return state
@@ -57,12 +65,12 @@ export const setAgentPhase = (
   })
 }
 
-export const settleAgentPhase = (
+export const settleToolPhase = (
   sessionId: string,
   phase: 'done' | 'blocked' | 'idle',
-  reason: AgentReason
+  reason: ToolRunReason
 ) => {
-  useAgentRuntime.setState((state) => {
+  useToolRuntime.setState((state) => {
     const current = state.sessions[sessionId]
     if (current && !canSettleRuntimePhase(current.phase, phase, reason)) {
       return state
@@ -76,8 +84,8 @@ export const settleAgentPhase = (
   })
 }
 
-export const bumpAgentSteps = (sessionId: string, tool: string) => {
-  useAgentRuntime.setState((state) => {
+export const bumpToolSteps = (sessionId: string, tool: string) => {
+  useToolRuntime.setState((state) => {
     const current = state.sessions[sessionId]
     if (current && TERMINAL_PHASES.has(current.phase)) {
       return state
@@ -97,11 +105,11 @@ export const bumpAgentSteps = (sessionId: string, tool: string) => {
   })
 }
 
-export const getAgentState = (sessionId: string): AgentSessionState | undefined =>
-  useAgentRuntime.getState().sessions[sessionId]
+export const getToolState = (sessionId: string): ToolSessionState | undefined =>
+  useToolRuntime.getState().sessions[sessionId]
 
-export const clearAgentSession = (sessionId: string) => {
-  useAgentRuntime.setState((state) => ({
+export const clearToolSession = (sessionId: string) => {
+  useToolRuntime.setState((state) => ({
     sessions: Object.fromEntries(Object.entries(state.sessions).filter(([id]) => id !== sessionId)),
   }))
 }

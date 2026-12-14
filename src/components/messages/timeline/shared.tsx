@@ -1,8 +1,5 @@
 import type { TranslationKey } from '../../../i18n/index.js'
-import type {
-  AgentReason,
-  AgentToolName,
-} from '../../../services/tools/types.js'
+import type { ToolRunReason, ToolName } from '../../../services/tools/types.js'
 import { REASON_PRESENTATION } from '../../../services/tools/types.js'
 import { formatDurationMs } from '../../../services/chat/activity.js'
 import { useSettings } from '../../../services/settings.js'
@@ -10,31 +7,31 @@ import { CircleCheckIcon, CircleIcon, CircleXIcon } from '../../base/lucideMood.
 
 import { Diamond } from '@/components/ui/diamond.js'
 
-export const TOOL_NAME_KEY: Partial<Record<AgentToolName, TranslationKey>> = {
-  web_search: 'agentToolWebSearch',
-  read_link: 'agentToolReadLink',
-  image_generate: 'agentToolImageGenerate',
-  web_download: 'agentToolWebDownload',
-  tool_search: 'agentToolSearchTools',
-  tool_describe: 'agentToolDescribeTool',
-  tool_list_available: 'agentToolListTools',
-  skill_save: 'agentToolSkillSave',
-  skill_list: 'agentToolSkillList',
+export const TOOL_NAME_KEY: Partial<Record<ToolName, TranslationKey>> = {
+  web_search: 'toolNameWebSearch',
+  read_link: 'toolNameReadLink',
+  image_generate: 'toolNameImageGenerate',
+  web_download: 'toolNameWebDownload',
+  tool_search: 'toolNameSearchTools',
+  tool_describe: 'toolNameDescribeTool',
+  tool_list_available: 'toolNameListTools',
+  skill_save: 'toolNameSkillSave',
+  skill_list: 'toolNameSkillList',
 }
 
-export const toolNameKey = (tool: AgentToolName) => TOOL_NAME_KEY[tool] ?? 'agentToolPlugin'
+export const toolNameKey = (tool: ToolName) => TOOL_NAME_KEY[tool] ?? 'toolNamePlugin'
 
 export const toolDisplayLabel = (tool: string, t: (key: TranslationKey) => string) => {
-  const key = TOOL_NAME_KEY[tool as AgentToolName]
+  const key = TOOL_NAME_KEY[tool as ToolName]
   return key ? t(key) : tool.replace(/_/g, ' ')
 }
 
-export const toReasonSafe = (status: string): AgentReason =>
-  (REASON_PRESENTATION[status as AgentReason] ? (status as AgentReason) : 'aborted')
+export const toReasonSafe = (status: string): ToolRunReason =>
+  (REASON_PRESENTATION[status as ToolRunReason] ? (status as ToolRunReason) : 'aborted')
 
-export const useReasonLabel = (): ((reason: AgentReason) => string) => {
+export const useReasonLabel = (): ((reason: ToolRunReason) => string) => {
   const locale = useSettings((state) => state.locale)
-  return (reason: AgentReason) =>
+  return (reason: ToolRunReason) =>
     locale === ('zh-CN' as string) ? REASON_PRESENTATION[reason].zh : REASON_PRESENTATION[reason].en
 }
 

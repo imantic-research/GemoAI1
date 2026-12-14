@@ -24,7 +24,7 @@ const THREE_D_TYPES: Record<ThreeDType, ThreeDTypeSpec> = {
 }
 
 const THREE_D_CONTRACT = [
-  'THREE D BUILD CONTRACT (@3d turn — you are FORCED into agent mode with real tools for this reply)',
+  'THREE D BUILD CONTRACT (@3d turn — you are REQUIRED to produce the real deliverable file in this reply)',
   'The user wants a real 3D deliverable. Pick exactly ONE deliverable type from the request:',
   `- WEB SCENE: ${THREE_D_TYPES.web.instruction}`,
   `- 3D MODEL: ${THREE_D_TYPES.modeling.instruction}`,
