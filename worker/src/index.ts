@@ -1,5 +1,16 @@
 /**
- * Gemo Cloud Worker — v2.9 (موديل واحد من الجذور).
+ * Gemo Cloud Worker — v2.9.1 (إصلاح جذر البث: إطار واحد لكل حدث).
+ *
+ * v2.9.1 — الجذران المُصلَحان هنا (أمر «مشاكل كثير في اخر نسخه … حللل
+ * مشكله في جذور»):
+ *  - P0/1 — تكرار النص المتداخل: كل إطار SSE كان يُكتب للعميل مرتين
+ *    (خام + معاد صياغته) فتكررت الدلتا. الآن: تحليل أسطر المزوّد وإرسال
+ *    كل حدث مرة واحدة (worker/src/sseReframe.ts).
+ *  - P0/2 — [DONE] المصنَّع: كان يُكتب في finally دائماً حتى بعد انقطاع
+ *    المزوّد — فتسوّى الردود المبتورة «مكتملة» أو ظهر بث فارغ باسم
+ *    «connection interrupted». الآن تُمرر [DONE] فقط إن أرسلها المزوّد
+ *    فعلاً، وانقطاعه الحقيقي يمر EOF نظيفاً بلا علامة اكتمال — وسياسة
+ *    S6 عند العميل (streamTermination.ts) تحكم بصدق.
  *
  * نظام v2.9 (أوامر المستخدم):
  *  - نموذج حي واحد: Gemo-2.7 ← deepseek-v4.1-flash-1017 عبر
@@ -48,6 +59,7 @@ import {
   modelsResponse,
   GEMO_MODEL_ID,
 } from './models';
+import { SSEReframer } from './sseReframe';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
 // v2.6.0 fix — مسار اختبار المزوّد كان يستدعي handleProviderTest بلا استيراد.
@@ -145,6 +157,19 @@ const extractUsageFromLine = (line: string): { prompt: number; completion: numbe
   return null;
 };
 
+/** v2.9.1 — جسم JSON بحالة 200 من البوابة: استخرج الحالة الدلالية من
+ *  error.type/error.code إن حملها (مثل rate_limit_exceeded) — وإلا الحالة
+ *  الأصلية تُصنَّف كما هي. */
+const effectiveErrorStatus = (status: number, body: string | null): number => {
+  if (!body || status !== 200) return status;
+  const match = /"(?:type|code)"\s*:\s*"([^"]+)"/.exec(body);
+  if (!match) return status;
+  if (/rate.?limit/i.test(match[1])) return 429;
+  if (/insufficient|balance/i.test(match[1])) return 402;
+  if (/content.?filter/i.test(match[1])) return 421;
+  return status;
+};
+
 /** إعادة كتابة إطار SSE: اسم النموذج يُعرض دائماً Gemo-2.7 (علامة موحدة،
  *  يُخفى معرّف المزوّد العلوي) — والباقي يُمرَّر حرفياً. */
 const translateGemoFrame = (data: string): string => {
@@ -168,41 +193,58 @@ const proxyGemoStream = (
   const scanner = (async (): Promise<void> => {
     const decoder = new TextDecoder();
     const encoder = new TextEncoder();
-    let line = '';
+    const reframer = new SSEReframer();
     let usage: { prompt: number; completion: number } | null = null;
     let pingTimer: ReturnType<typeof setInterval> | null = null;
+    // v2.9.1 — كل حدث يُكتب للعميل مرة واحدة فقط. الكتابة الخام
+    // (writer.write(value)) بالإضافة إلى إعادة الصياغة كانت تكتب كل إطار
+    // مرتين — جذر تكرار النص المتداخل في الردود المنشورة.
+    const writeEvent = async (data: string): Promise<void> => {
+      if (data === '[DONE]') {
+        await writer.write(encoder.encode('data: [DONE]\n\n'));
+        return;
+      }
+      const found = extractUsageFromLine(data);
+      if (found) usage = found;
+      await writer.write(encoder.encode(`data: ${translateGemoFrame(data)}\n\n`));
+    };
     try {
       const reader = upstream.body!.getReader();
       pingTimer = setInterval(() => {
+        // نبضة تعليق تحفظ اتصال العميل عبر الوسائط؛ لا تُفسد إطاراً: كل
+        // حدث يُكتب كتابة واحدة ذرّية، والنبضات تعيش بين الأحداث فقط.
         writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
       }, 12_000);
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        await writer.write(value);
-        line += decoder.decode(value, { stream: true });
-        const parts = line.split(/\r?\n/);
-        line = parts.pop() ?? '';
-        for (const part of parts) {
-          const trimmed = part.trim();
-          if (!trimmed.startsWith('data:')) continue;
-          const found = extractUsageFromLine(trimmed);
-          if (found) usage = found;
-          const translated = translateGemoFrame(trimmed.slice(5).trim());
-          await writer.write(encoder.encode(`data: ${translated}\n\n`));
+        for (const data of reframer.push(decoder.decode(value, { stream: true }))) {
+          await writeEvent(data);
         }
       }
+      // EOF نظيف: آخر سطر بلا فاصل + الحدث المعلق يُرسلان مرة أخيرة
+      // (مواصفة SSE). [DONE] لا تُصنَّع هنا أبداً — تُمرر فقط إن أرسلها
+      // المزوّد فعلاً؛ نهايته بلا علامات تمر كما هي وسياسة S6 عند
+      // العميل (EOF بلا finish_reason و بلا [DONE] = interrupted) تحكم
+      // بصدق، فلا يُعلَن اكتمال رد مبتور.
+      for (const data of reframer.end()) {
+        await writeEvent(data);
+      }
     } catch {
-      /* upstream aborted — usage for what already streamed is still recorded */
+      // انقطع الاتصال العلوي فعلاً: ما اكتمل من أسطره يُسلَّم (النص
+      // الجزئي عند العميل محفوظ)، ونصف السطر المبتور يُهمَل — ولا
+      // [DONE] ولا إغلاق بعلامة اكتمال مهما حدث.
+      for (const data of reframer.endAbrupt()) {
+        await writeEvent(data).catch(() => undefined);
+      }
     } finally {
       if (pingTimer) {
         clearInterval(pingTimer);
       }
       try {
-        await writer.write(encoder.encode('data: [DONE]\n\n'));
         await writer.close();
       } catch {
-        /* client aborted */
+        /* client aborted — لا شيء يُكتب بعد الآن */
       }
       await onComplete(usage).catch(() => undefined);
     }
@@ -211,7 +253,7 @@ const proxyGemoStream = (
   return new Response(readable, {
     status: upstream.status,
     headers: {
-      'Content-Type': upstream.headers.get('Content-Type') ?? 'text/event-stream; charset=utf-8',
+      'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache',
     },
   });
@@ -335,6 +377,16 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
   }
 
   if (payload.stream === true) {
+    // v2.9.1 — بوابة نوع المحتوى: بعض أخطاء البوابة (مثل «Channel rate
+    // limit reached for model») تُعاد بحالة 200 وبجسم JSON لا بثّ SSE.
+    // تمريرها كبث كان يجوّع العميل من الأحداث فينتهي بـ«connection
+    // interrupted» بلا سبب مفهوم — الآن تُصنَّف خطأً صادقاً بسردها الحقيقي.
+    const contentType = (upstreamResponse.headers.get('Content-Type') ?? '').toLowerCase();
+    if (!contentType.includes('text/event-stream')) {
+      const text = await upstreamResponse.text().catch(() => null);
+      const effectiveStatus = effectiveErrorStatus(upstreamResponse.status, text);
+      return providerErrorResponse(classifyUpstreamFailure(effectiveStatus, text));
+    }
     return proxyGemoStream(upstreamResponse, ctx, record);
   }
 

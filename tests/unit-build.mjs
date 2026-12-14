@@ -28,6 +28,7 @@ const sources = [
   'worker/src/observability.ts',
   'worker/src/errors.ts',
   'worker/src/providerTest.ts',
+  'worker/src/sseReframe.ts',
   'src/services/tools/jsonRepair.ts',
   'src/services/tools/toolCallAggregator.ts',
   'src/services/tools/contextCompact.ts',
