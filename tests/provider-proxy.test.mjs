@@ -63,25 +63,24 @@ test('provider-test route: a present token still authenticates', () => {
   )
 })
 
-test('provider-test route: anonymous POSTs stay behind the edge burst guard', () => {
+test('provider-test route: no self-imposed rate limiter guards /v1 anymore (v2.9.1 root removal)', () => {
   const workerIndex = read('worker/src/index.ts')
-  // The burst guard lives in the exported fetch handler and runs BEFORE
-  // handleRequest is invoked (runtime order, not source order).
+  // v2.9.1 (request-lifecycle) — الجذر: حارس البurst كان يَعُدّ كل POST مرتين
+  // (حافة + داخل المسار) في ذاكرة معزولة، أي حدًّا وهميًّا من عندنا فوق
+  // حد المزوّد الحقيقي — وأمر المستخدم صريح: «ماتعمل حدود». الاختبار الآن
+  // يرفض عودته أبدًا: لا checkRateLimit ولا RATE_LIMIT_PER_MINUTE ولا
+  // ردّ 429 من عندنا في أي مسار (المزوّد العلوي هو السلطة الوحيدة،
+  // وإعادة محاولة 429 العابرة صارت في worker/src/upstream.ts بصمت).
   const fetchHandler = workerIndex.indexOf('async fetch(request: Request')
-  const burstGuard = workerIndex.indexOf('Edge burst guard')
-  const dispatch = workerIndex.indexOf('handleRequest(request, env, ctx)')
   const providerTestRoute = workerIndex.indexOf("'/v1/provider-test'")
   assert.ok(fetchHandler > 0, 'fetch handler exists')
-  assert.ok(burstGuard > fetchHandler, 'the burst guard sits inside the fetch handler')
-  assert.ok(
-    dispatch > burstGuard,
-    'handleRequest (and the provider-test route it hosts) only runs after the guard'
-  )
-  assert.ok(
-    workerIndex.includes("path.startsWith('/v1/') && request.method !== 'GET'"),
-    'the guard covers non-GET /v1 paths (provider-test is a POST)'
-  )
+  assert.ok(!workerIndex.includes('checkRateLimit'), 'no in-memory burst limiter in the worker entry')
+  assert.ok(!workerIndex.includes('RATE_LIMIT_PER_MINUTE'), 'no self-imposed rate limit env')
+  assert.ok(!workerIndex.includes('rate_limited'), 'no self-issued 429 rate_limited payload')
   assert.ok(providerTestRoute > 0, 'provider-test route exists')
+  // الطريق الوحيد المتبقي لـ429: قراءة رد المزوّد العلوي نفسه في upstream.ts.
+  const upstreamUnit = read('worker/src/upstream.ts')
+  assert.ok(upstreamUnit.includes('status === 429'), 'upstream retry keys strictly on real upstream 429')
 })
 
 test('worker routes: every called handler is imported or declared (no silent globals)', () => {

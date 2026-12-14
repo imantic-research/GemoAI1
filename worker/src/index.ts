@@ -1,16 +1,21 @@
 /**
- * Gemo Cloud Worker — v2.9.1 (إصلاح جذر البث: إطار واحد لكل حدث).
+ * Gemo Cloud Worker — v2.9.1 (إصلاح جذري لدورة حياة الطلب على المزوّد الوحيد).
  *
- * v2.9.1 — الجذران المُصلَحان هنا (أمر «مشاكل كثير في اخر نسخه … حللل
- * مشكله في جذور»):
- *  - P0/1 — تكرار النص المتداخل: كل إطار SSE كان يُكتب للعميل مرتين
- *    (خام + معاد صياغته) فتكررت الدلتا. الآن: تحليل أسطر المزوّد وإرسال
- *    كل حدث مرة واحدة (worker/src/sseReframe.ts).
- *  - P0/2 — [DONE] المصنَّع: كان يُكتب في finally دائماً حتى بعد انقطاع
- *    المزوّد — فتسوّى الردود المبتورة «مكتملة» أو ظهر بث فارغ باسم
- *    «connection interrupted». الآن تُمرر [DONE] فقط إن أرسلها المزوّد
- *    فعلاً، وانقطاعه الحقيقي يمر EOF نظيفاً بلا علامة اكتمال — وسياسة
- *    S6 عند العميل (streamTermination.ts) تحكم بصدق.
+ * v2.9.1 — request-lifecycle roots (أوامر المستخدم: «حلل الجذور الجذور
+ * الجذور … ما تغشنيش … ماكس توكن أنا عاد مش عامل max token … ماتعمل حدود»):
+ *  - القناة العلوية ترجع 429 عابرة عند تتابع الطلبات؛ كان يصل العميل
+ *    فورًا فتنفجر عنده آلة recovery/switch-provider من أول رسالة، بينما
+ *    تطبيق آخر بنفس المفتاح «لا يرى شيئًا» لأنه يعيد المحاولة بصمت.
+ *    الآن (worker/src/upstream.ts): إعادة محاولة 429 في الـWorker نفسه
+ *    بbackoff أُسّي قصير + احترام Retry-After — أسلوب DeepSeek/OpenAI.
+ *  - أُزيل عدّاد الـrate limit الداخلي للـWorker كليًا (كان مزدوجًا:
+ *    حارس الحافة + فحص داخل المسار، أي طلبين لكل مكالمة). لا نُنزل
+ *    على مستخدمنا أي حد من عندنا — المزوّد هو السلطة الوحيدة.
+ *  - كل حقول سقف المخرجات (max_tokens وعائلتها) تُجرد من جسم الطلب
+ *    قبل التمرير، وحد 32768 المختلق أُزيل من /v1/models: المزوّد نفسه
+ *    لا يعلن أي سقف مخرجات — «بلا حدود» حرفيًا.
+ *  - إصلاحات البث v2.9.1 السابقة (إطار واحد لكل حدث + [DONE] الصادقة)
+ *    باقية كما هي في sseReframe.ts / proxyGemoStream.
  *
  * نظام v2.9 (أوامر المستخدم):
  *  - نموذج حي واحد: Gemo-2.7 ← deepseek-v4.1-flash-1017 عبر
@@ -61,7 +66,7 @@ import {
 } from './models';
 import { SSEReframer } from './sseReframe';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
-import { callerIdentity, checkRateLimit, resolveRateLimit } from './rateLimit';
+import { fetchUpstreamWithRetry, stripOutputCaps } from './upstream';
 // v2.6.0 fix — مسار اختبار المزوّد كان يستدعي handleProviderTest بلا استيراد.
 import { handleProviderTest } from './providerTest';
 import {
@@ -85,8 +90,6 @@ export interface Env {
   ADMIN_TOKEN?: string;
   /** Comma-separated extra origins allowed to call /v1 (unset = same-origin). */
   ALLOWED_ORIGINS?: string;
-  /** Burst cap per identity per 60s (default 30). */
-  RATE_LIMIT_PER_MINUTE?: string;
   /** Reported by /version so a deploy can be identified without guesswork. */
   GEMO_VERSION?: string;
   ASSETS?: { fetch(request: Request): Promise<Response> };
@@ -284,23 +287,11 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
     throw error;
   }
 
-  const burst = checkRateLimit(
-    callerIdentity(request, user.uid),
-    resolveRateLimit(env.RATE_LIMIT_PER_MINUTE),
-  );
-  if (!burst.allowed) {
-    return json(
-      {
-        error: {
-          message: 'Too many requests — slow down and retry shortly.',
-          type: 'rate_limited',
-          code: 429,
-        },
-      },
-      429,
-      { 'Retry-After': String(burst.retryAfterSeconds) },
-    );
-  }
+  // v2.9.1 (request-lifecycle) — لا عدّاد داخلي إطلاقًا: كان الحارس على
+  // الحافة يَعُدّ الطلب ثم يعُدّه الفحص داخل هذا المسار مرة ثانية (طلبان
+  // لكل مكالمة)، فكنّا نُنزل حدًّا من عندنا على مستخدمنا بينما المزوّد
+  // نفسه هو السلطة الوحيدة (أمر المستخدم: «ماتعمل حدود»). حماية الإساءة
+  // بقيت في التحقق + الحصص الصادقة عند المزوّد العلوي.
 
   let payload: {
     model?: string;
@@ -349,18 +340,31 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
     return Promise.all([tokens, seconds]).then(() => undefined);
   };
 
-  const body = JSON.stringify({ ...payload, model: upstreamModel });
+  // v2.9.1 (request-lifecycle) — «بلا حدود» من الجذر: كل حقول سقف
+  // المخرجات تُجرد قبل التمرير. المزوّد نفسه لا يعلن سقفًا في /models
+  // (تحقق مباشر)، فحد 32768 الذي أعلنّاه سابقًا كان مختلقًا من عندنا
+  // يقطع الردود الطويلة. حدود المزوّد الفعلية هي التي تحكم؛ وإن قصّ هو
+  // الرد فيُعيد finish_reason=length الصادق فيكمله الاستئناف التلقائي
+  // عند العميل — بلا أي رقم نخترعه نحن.
+  const body = JSON.stringify({ ...stripOutputCaps(payload), model: upstreamModel });
 
   let upstreamResponse: Response;
   try {
-    upstreamResponse = await fetch(`${env.GEMO_BASE_URL.replace(/\/+$/, '')}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.GEMO_API_KEY}`,
-        'Content-Type': 'application/json',
+    // v2.9.1 (request-lifecycle) — 429 العابرة من القناة تُعاد محاولتها
+    // هنا بصمت (3 محاولات، backoff أُسّي قصير + Retry-After العلوي)
+    // فلا تصل العميل أصلًا — نفس سلوك تطبيق آخر سليم بنفس المفتاح.
+    const outcome = await fetchUpstreamWithRetry(
+      `${env.GEMO_BASE_URL.replace(/\/+$/, '')}/chat/completions`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.GEMO_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body,
       },
-      body,
-    });
+    );
+    upstreamResponse = outcome.response;
   } catch {
     return providerErrorResponse({
       kind: 'provider_error',
@@ -649,30 +653,10 @@ export default {
       );
     }
 
-    // ---- Edge burst guard, before any auth or D1 work (item 39) ----
-    if (path.startsWith('/v1/') && request.method !== 'GET') {
-      const burst = checkRateLimit(callerIdentity(request), resolveRateLimit(env.RATE_LIMIT_PER_MINUTE));
-      if (!burst.allowed) {
-        return finalizeResponse(
-          json(
-            {
-              error: {
-                message: 'Too many requests — slow down and retry shortly.',
-                type: 'rate_limited',
-                code: 429,
-              },
-            },
-            429,
-            { 'Retry-After': String(burst.retryAfterSeconds) },
-          ),
-          origin,
-          requestId,
-          startedAt,
-          path,
-          request.method,
-        );
-      }
-    }
+    // v2.9.1 (request-lifecycle) — حارس البurst القديم أُزيل من الجذر:
+    // كان يَعُدّ كل POST مرتين (هنا + داخل handleChatCompletions) في
+    // نافذة ذاكرة معزولة، أي حدًّا وهميًّا من عندنا فوق حد المزوّد
+    // الحقيقي — وأمر المستخدم صريح: «ماتعمل حدود».
 
     let response: Response;
     try {

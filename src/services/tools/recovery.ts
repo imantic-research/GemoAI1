@@ -37,8 +37,12 @@ export const isRecoverableRateLimit = (error: unknown): boolean => {
   if (/quota[_ ]?exceeded/i.test(error.message ?? '') && !/rate/i.test(error.message ?? '')) {
     return false
   }
+  // v2.9.1 (request-lifecycle) — 429 فقط هي rate limit. 5xx (serverBusy)
+  // كانت تُصنّف هنا بالخطأ فتظهر للنستخدم «Provider is busy / rate limit»
+  // لمشكلة لا علاقة لها بالمعدل؛ الآن تعرج للمسارات الصادقة الأخرى
+  // (إعادة اتصال الشبكة أو خطأ سيرفر صريح) — تصنيف كل حالة باسمها.
   const condition = classifyApiError(error)
-  return condition === 'rateLimited' || condition === 'serverBusy'
+  return condition === 'rateLimited'
 }
 
 export const computeBackoff = (attempt: number, retryAfterMs?: number): number => {

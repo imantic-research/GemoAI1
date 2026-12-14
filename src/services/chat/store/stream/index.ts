@@ -776,7 +776,16 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           !receivedContent &&
           isRecoverableRateLimit(error)
         ) {
-          if (!ctx.providerFallbackUsed && ctx.engineSettings.allowProviderFallback) {
+          /* v2.9.1 (request-lifecycle) — جهاز المزوّد الواحد: جلسة Gemo Cloud
+             لا تُبدّل مزوّدًا أبدًا (لا يوجد بديل؛ والمزوّدات القديمة المخزّنة
+             محليًا بقايا نصف ميتة تحرق وقت القناة في تحقيق قابلية واصلاع
+             «switching provider» أمام المستخدم من أول رسالة). الانتظار
+             الذكي على القناة نفسها هو التعافي الصحيح الوحيد. */
+          if (
+            !ctx.providerFallbackUsed &&
+            ctx.engineSettings.allowProviderFallback &&
+            ctx.requestContext.id !== GEMO_CLOUD_PROVIDER_ID
+          ) {
             // R4 — التبديل لم يعد قفزة في الظلام: كل مرشح بديل يجب أن يثبت
             // أولًا أن *هذا المتصفح* يستطيع إتمام طلب chat/completions نحوه
             // (تحقيق حقيقي مخزّن، سقف 3 مرشحين). المزودات غير القابلة

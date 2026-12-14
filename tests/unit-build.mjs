@@ -24,7 +24,7 @@ process.on('exit', () => {
 
 const sources = [
   'worker/src/cors.ts',
-  'worker/src/rateLimit.ts',
+  'worker/src/upstream.ts',
   'worker/src/observability.ts',
   'worker/src/errors.ts',
   'worker/src/providerTest.ts',

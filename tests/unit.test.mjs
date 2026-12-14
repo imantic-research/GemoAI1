@@ -14,7 +14,6 @@ globalThis.localStorage ??= {
 }
 
 const cors = await loadUnit('worker/src/cors')
-const rateLimit = await loadUnit('worker/src/rateLimit')
 const jsonRepair = await loadUnit('src/services/tools/jsonRepair')
 const tokenEstimate = await loadUnit('src/services/tools/tokenEstimate')
 const capabilityCache = await loadUnit('src/services/providers/capabilityCache')
@@ -52,40 +51,30 @@ test('cors: preflight is 204 for an allowed origin and 403 otherwise', () => {
   assert.equal(headers.Vary, 'Origin')
 })
 
-test('rateLimit: allows up to the limit, then blocks with Retry-After', () => {
-  rateLimit.resetRateLimits()
-  const now = 1_000_000
-  for (let i = 0; i < 3; i += 1) {
-    assert.equal(rateLimit.checkRateLimit('uid:a', 3, now + i).allowed, true)
-  }
-  const blocked = rateLimit.checkRateLimit('uid:a', 3, now + 3)
-  assert.equal(blocked.allowed, false)
-  assert.equal(blocked.remaining, 0)
-  assert.equal(blocked.retryAfterSeconds, 60)
-})
-
-test('rateLimit: identities are isolated and the window slides', () => {
-  rateLimit.resetRateLimits()
-  const now = 2_000_000
-  rateLimit.checkRateLimit('uid:a', 1, now)
-  assert.equal(rateLimit.checkRateLimit('uid:a', 1, now + 1).allowed, false)
-  assert.equal(rateLimit.checkRateLimit('uid:b', 1, now + 1).allowed, true)
-  // One full window later the first identity recovers.
-  assert.equal(rateLimit.checkRateLimit('uid:a', 1, now + 60_001).allowed, true)
-})
-
-test('rateLimit: resolveRateLimit clamps bad configuration', () => {
-  assert.equal(rateLimit.resolveRateLimit(undefined), 30)
-  assert.equal(rateLimit.resolveRateLimit('0'), 30)
-  assert.equal(rateLimit.resolveRateLimit('abc'), 30)
-  assert.equal(rateLimit.resolveRateLimit('12'), 12)
-  assert.equal(rateLimit.resolveRateLimit('99999'), 1000)
-})
-
-test('rateLimit: callerIdentity prefers the uid over the edge IP', () => {
-  const request = new Request(SELF, { headers: { 'cf-connecting-ip': '203.0.113.9' } })
-  assert.equal(rateLimit.callerIdentity(request), 'ip:203.0.113.9')
-  assert.equal(rateLimit.callerIdentity(request, 'abc'), 'uid:abc')
+test('upstream stripOutputCaps: كل حقول سقف المخرجات تُجرد — «بلا حدود»', async () => {
+  // v2.9.1 (request-lifecycle) — اختبار الانحدار للجذر: لا يصل المزوّد أي
+  // سقف مخرجات من عندنا. (الوحدة: worker/src/upstream — عدّاد الـrate limit
+  // القديم حُذف مع اختباراته.)
+  const upstream = await loadUnit('worker/src/upstream')
+  const stripped = upstream.stripOutputCaps({
+    model: 'gemo-2.7',
+    messages: [{ role: 'user', content: 'hi' }],
+    max_tokens: 32768,
+    max_completion_tokens: 4096,
+    max_output_tokens: 8192,
+    stream: true,
+    temperature: 0.7,
+  })
+  assert.equal(stripped.max_tokens, undefined)
+  assert.equal(stripped.max_completion_tokens, undefined)
+  assert.equal(stripped.max_output_tokens, undefined)
+  assert.equal(stripped.model, 'gemo-2.7')
+  assert.equal(stripped.temperature, 0.7)
+  assert.equal(stripped.stream, true)
+  // الجسم الأصلي لا يُمس
+  const original = { max_tokens: 1 }
+  upstream.stripOutputCaps(original)
+  assert.equal(original.max_tokens, 1)
 })
 
 test('jsonRepair: trailing commas and unescaped inner quotes are repaired', () => {

@@ -19,7 +19,6 @@ export interface PublicModel {
   display_name: string;
   upstream_id: string;
   context_window: number;
-  max_output_tokens: number;
   description: string;
 }
 
@@ -50,7 +49,10 @@ export const MODEL_RENAMES: Readonly<Record<string, string>> = {
   'gemo-image-pro': GEMO_UPSTREAM_MODEL,
 };
 
-/** كتالوج واحد صادق: Gemo-2.7 فقط (سياق 1M توكن — من بيانات المزوّد الحية). */
+/** كتالوج واحد صادق: Gemo-2.7 فقط — سياق 1M توكن (من بيانات المزوّد
+ * الحية في /models). لا حقل سقف مخرجات إطلاقاً: المزوّد نفسه لا يعلن
+ * واحداً، فإعلان رقم من عندنا كان حداً وهمياً يقصّ الردود الطويلة
+ * (أمر المستخدم: «ماكس توكن أنا عاد مش عامل max token — بلا حدود»). */
 export const GEMO_MODELS: readonly PublicModel[] = [
   {
     id: GEMO_MODEL_ID,
@@ -60,7 +62,6 @@ export const GEMO_MODELS: readonly PublicModel[] = [
     display_name: GEMO_MODEL_NAME,
     upstream_id: GEMO_UPSTREAM_MODEL,
     context_window: 1_048_576,
-    max_output_tokens: 32_768,
     description:
       'Gemo-2.7 — one fast live engine with a 1M-token context, built-in deep thinking and image understanding.',
   },
@@ -87,7 +88,6 @@ export const modelsResponse = (): unknown => ({
     description: model.description,
     context_window: model.context_window,
     context_length: model.context_window,
-    max_output_tokens: model.max_output_tokens,
     // مؤكد من بيانات المزوّد الحية: إدخال نص + صور (url/base64)، إخراج نص.
     input_modalities: ['text', 'image'],
     output_modalities: ['text'],
