@@ -589,9 +589,15 @@ test('v2 security: confirmation only for sensitive external actions (no general 
 })
 
 test('v2 security: secrets are scrubbed from model-facing text', () => {
-  const scrubbed = coreSecurity.scrubSecrets('token REMOVED_LEAKED_SECRET leaked')
+  // v2.9 — كانت العينة توكن GitHub حقيقيًا مطبوعًا في الاختبار (تسريب فعلي
+  // نُظف من التاريخ كاملاً). الآن عينات اصطناعية تطابق نمطي الحجب نفسيهما —
+  // تغطية نفس المسار بلا أي قيمة حقيقية قابلة للتسريب.
+  const scrubbed = coreSecurity.scrubSecrets(
+    'token Bearer abc123def456ghi789jkl012mno345pqr678stu leaked and sk-synthetic-sample-token-0123456789 too'
+  )
   assert.ok(scrubbed.includes('[REDACTED]'))
-  assert.ok(!scrubbed.includes('REMOVED_LEAKED_SECRET'))
+  assert.ok(!scrubbed.includes('abc123def456'))
+  assert.ok(!scrubbed.includes('sk-synthetic-sample-token'))
 })
 
 test('v2 result: unified envelope serializes success and failure', () => {
