@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.8.0 — v2.8 — welcome de-clutter, compact model menu, flat send button, photo/document/camera attach menu, CI trigger + Firebase key secret migration
+## 2.8.0 — v2.8 — welcome de-clutter, compact model menu, flat send button, photo/document/camera attach menu, Firebase key secret migration
 
 _2026-12-14 (بطلب المستخدم: «زيلها مانريد صوره في وسط … المافذه لي تفتح مره مره كبيره صغر فيها و حسن فيها … كلمه high مقطوعه او مدري … زيل منها الشادو المحيط بيها خليها نضيفه مع صندوق الإدخال … رح تصير photo and document and camera … الصوره تبع جهاز مش يعني يصور … بي دقه تصميم اعمله ووحسن فيه و صلح … تدقيق و إصلاح اي عطب قديم»)_
 
@@ -56,20 +56,19 @@ _2026-12-14 (بطلب المستخدم: «زيلها مانريد صوره في 
    reachable through the @ palette exactly as before.
 6. **Security: the Firebase API key left `wrangler.jsonc` (GitHub secret
    alert, «صلح مشكله بي دقه»).** The key that GitHub's secret scanning
-   flagged now lives as a Worker secret on Cloudflare (`wrangler secret put
-   FIREBASE_API_KEY`), set on both `gemo-chat` and `gemo-ai` before this
-   deploy — runtime behavior is unchanged, and the same migration was
-   pushed to the `GemoAi` and `Gemo-Chat` repos. Note: the key is also
-   hardcoded in `src/services/auth/firebase.ts`, where Firebase requires it
-   at bootstrap (a Firebase Web API key is public by design and ships in
-   every client bundle) — the durable fix is rotating + HTTP-referrer/API
-   restrictions in Google Cloud Console, then closing the alerts as
-   revoked/false-positive.
-7. **CI trigger repaired in the sibling repos.** `GemoAi` and `Gemo-Chat`
-   carried a corrupted trigger (`branches: ain]` — valid YAML matching a
-   literal branch named `ain]`), so CI silently never ran on pushes to
-   `main` there; `GemoAI1` was already correct. Both repos were fixed via
-   the API in the same security commit.
+   flagged now lives as a Worker secret on Cloudflare — converted
+   atomically (settings PATCH, var → `secret_text`) on both `gemo-chat`
+   and `gemo-ai` with zero downtime before this deploy, and the same
+   file-level removal was committed to the `GemoAi` and `Gemo-Chat` repos.
+   Note: the key is also hardcoded in `src/services/auth/firebase.ts`,
+   where Firebase requires it at bootstrap (a Firebase Web API key is
+   public by design and ships in every client bundle) — the durable fix is
+   rotating + HTTP-referrer/API restrictions in Google Cloud Console, then
+   closing the two open alerts (GemoAI1 #1, GemoAi #1) as revoked.
+   Audit note: an earlier draft of this entry claimed the sibling repos'
+   CI push trigger was corrupted (`branches: ain]`) — that was a display
+   artifact of a terminal pipe, not a real defect; all three repos carry
+   `branches: [main]` (verified byte-for-byte via the API).
 
 ## v2.7 — sora brand system from the user's files, PWA offline shell, red error cards, composer breathing room, flourish under the name, search cache
 
