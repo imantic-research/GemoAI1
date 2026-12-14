@@ -338,8 +338,18 @@ type StreamChoice = {
 type StreamUsage = {
   prompt_tokens?: number
   completion_tokens?: number
-  prompt_tokens_details?: { cached_tokens?: number | null }
+  total_tokens?: number
+  prompt_tokens_details?: {
+    cached_tokens?: number | null
+    cache_write_tokens?: number | null
+  }
   completion_tokens_details?: { reasoning_tokens?: number | null }
+  /** OpenAI-compatible dialects that report cache counters at the top level. */
+  cached_tokens?: number | null
+  cache_read_input_tokens?: number | null
+  cache_creation_input_tokens?: number | null
+  cache_write_tokens?: number | null
+  reasoning_tokens?: number | null
 }
 
 type StreamChunk = {
@@ -353,17 +363,46 @@ type StreamChunk = {
 const isErrorBody = (value: unknown): value is { error: { message: string } } =>
   typeof value === 'object' && value !== null && 'error' in value
 
+/**
+ * v3.2 — usage normalization (canonical shape, never double-counted):
+ *  - `cache_read_input_tokens` is the prompt side served from the cache.
+ *  - `cache_creation_input_tokens` is the prompt side written to the cache.
+ *  - `output_tokens` already contains the reasoning tokens; the reasoning
+ *    figure is kept as a subset for display only, never added on top.
+ * Every dialect Gemo talks to is read here: cached_tokens details (OpenAI),
+ * top-level cached/cache_read/cache_creation fields (OpenRouter/Anthropic).
+ */
 const toUsage = (usage: StreamUsage | null | undefined): MessageUsage | undefined => {
-  if (!usage || typeof usage.prompt_tokens !== 'number') {
+  if (!usage) {
     return undefined
   }
-  const cached = usage.prompt_tokens_details?.cached_tokens ?? 0
+  const hasPrompt = typeof usage.prompt_tokens === 'number'
+  const hasOutput = typeof usage.completion_tokens === 'number'
+  if (!hasPrompt && !hasOutput) {
+    return undefined
+  }
+  const cacheRead =
+    usage.prompt_tokens_details?.cached_tokens ??
+    usage.cached_tokens ??
+    usage.cache_read_input_tokens ??
+    0
+  const cacheWrite =
+    usage.prompt_tokens_details?.cache_write_tokens ??
+    usage.cache_creation_input_tokens ??
+    usage.cache_write_tokens ??
+    0
+  const promptTokens = usage.prompt_tokens ?? 0
+  const outputTokens = usage.completion_tokens ?? 0
+  const reasoning =
+    usage.completion_tokens_details?.reasoning_tokens ?? usage.reasoning_tokens ?? undefined
   return {
-    input_tokens: Math.max(0, usage.prompt_tokens - cached),
-    cache_creation_input_tokens: 0,
-    cache_read_input_tokens: cached,
-    output_tokens: usage.completion_tokens ?? 0,
-    reasoning_tokens: usage.completion_tokens_details?.reasoning_tokens ?? undefined,
+    input_tokens: Math.max(0, promptTokens - Math.min(cacheRead, promptTokens)),
+    cache_creation_input_tokens: Math.max(0, cacheWrite),
+    cache_read_input_tokens: Math.max(0, cacheRead),
+    output_tokens: outputTokens,
+    ...(typeof reasoning === 'number' && reasoning > 0
+      ? { reasoning_tokens: Math.min(reasoning, outputTokens) }
+      : {}),
   }
 }
 
@@ -403,6 +442,12 @@ export async function* streamOpenAIMessage(
     if (isAnthropicHost) {
       requestHeaders['x-api-key'] = context.apiKey
       requestHeaders['anthropic-version'] = '2023-06-01'
+    }
+    if (blockThinking) {
+      // Thinking OFF: ask the Gemo proxy to drop reasoning frames at the edge,
+      // so reasoning bytes never reach the browser and never delay the first
+      // visible character. Providers ignore this unknown header.
+      requestHeaders['x-gemo-reasoning'] = 'off'
     }
     const payload: Record<string, unknown> = { ...body, stream: true }
     if (!isAnthropicHost) {

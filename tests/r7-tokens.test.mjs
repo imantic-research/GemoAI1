@@ -245,7 +245,14 @@ test('R7: missing provider usage is recorded as an estimate and replaced by a re
   assert.equal(totals.outputTokens, 340)
   assert.equal(totals.reasoningTokens, 90)
   assert.equal(totals.cachedTokens, 200)
-  assert.equal(totals.totalTokens, 1180 + 340 + 90)
+  assert.equal(totals.cacheReadTokens, 200)
+  // v3.2 — التفكير جزء من output وليس بنداً إضافياً، والكاش جزء من الـprompt:
+  // total = input(1180) + cacheRead(200) + output(340). لا جمع مزدوج.
+  assert.equal(totals.totalTokens, 1180 + 200 + 340)
+  assert.ok(
+    totals.outputTokens >= totals.reasoningTokens,
+    'reasoning is reported as a subset of output'
+  )
 })
 
 test('R7: totals are separated per user and per model', () => {

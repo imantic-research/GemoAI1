@@ -23,8 +23,18 @@ export type StreamMetrics = {
   modelId: string
   /** Time To First Byte (اطلاق الطلب → أول بايت) */
   ttfbMs: number | null
-  /** Time To First Token (اطلاق الطلب → أول حدث محتوى) */
+  /** Time To First Token (اطلاق الطلب → أول حدث محتوى، يشمل التفكير) */
   ttftMs: number | null
+  /** TTFT حقيقي للنص المرئي: اطلاق الطلب → أول حرف يظهر للمستخدم */
+  ttftVisibleMs: number | null
+  /** اطلاق الطلب → أول رمز تفكير (null عندما يكون التفكير مغلقاً) */
+  ttftReasoningMs: number | null
+  /** زمن التوليد من أول رمز إلى النهاية (ms) */
+  generationMs: number | null
+  /** توكنات الخرج المبلّغ عنها (تشمل التفكير) */
+  outputTokens: number | null
+  /** Tokens/sec = outputTokens / generationMs */
+  tokensPerSecond: number | null
   /** متوسط الفجوة بين الرموز/الأجزاء (ms) */
   avgInterTokenMs: number | null
   /** أقصى فجوة (كشف التقطيع الدفعي المبالغ فيه) */
@@ -42,7 +52,7 @@ export type StreamMetrics = {
   /** عدد المحاولات (rate-limit/network/file-retry) */
   attempts: number
   /** الاستخدام النهائي إن وصل */
-  finalUsage?: { inputTokens: number; outputTokens: number }
+  finalUsage?: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; reasoningTokens?: number }
   /** الحالة النهائية */
   outcome: 'done' | 'error' | 'cancelled' | 'inflight'
   errorKind?: string
@@ -52,6 +62,8 @@ export class StreamingTracker {
   private startedAt: number | null = null
   private firstByteAt: number | null = null
   private firstTokenAt: number | null = null
+  private firstVisibleAt: number | null = null
+  private firstReasoningAt: number | null = null
   private lastEventAt: number | null = null
   private cancelRequestedAt: number | null = null
   private interGaps: number[] = []
@@ -83,6 +95,8 @@ export class StreamingTracker {
     }
     this.firstByteAt = null
     this.firstTokenAt = null
+    this.firstVisibleAt = null
+    this.firstReasoningAt = null
     this.lastEventAt = null
     this.interGaps.length = 0
     this.contentEvents = 0
@@ -106,6 +120,22 @@ export class StreamingTracker {
     this.lastEventAt = at
   }
 
+  /** أول حرف مرئي فعلي — هذا هو TTFT الذي يراه المستخدم. */
+  noteVisibleToken(at: number = Date.now()): void {
+    this.noteContentEvent(at)
+    if (this.firstVisibleAt === null) {
+      this.firstVisibleAt = at
+    }
+  }
+
+  /** أول رمز تفكير — يُقاس منفصلاً ولا يحجب ظهور النص. */
+  noteReasoningToken(at: number = Date.now()): void {
+    this.noteContentEvent(at)
+    if (this.firstReasoningAt === null) {
+      this.firstReasoningAt = at
+    }
+  }
+
   noteToolCallStart(at: number = Date.now()): void {
     this.toolStartAt = at
   }
@@ -126,11 +156,22 @@ export class StreamingTracker {
 
   finish(
     outcome: 'done' | 'error' | 'cancelled',
-    options?: { at?: number; finalUsage?: { inputTokens: number; outputTokens: number }; errorKind?: string }
+    options?: {
+      at?: number
+      finalUsage?: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; reasoningTokens?: number }
+      errorKind?: string
+    }
   ): StreamMetrics {
     const at = options?.at ?? Date.now()
     const avg = this.interGaps.length > 0 ? Math.round(this.interGaps.reduce((a, b) => a + b, 0) / this.interGaps.length) : null
     const max = this.interGaps.length > 0 ? Math.max(...this.interGaps) : null
+    const outputTokens = options?.finalUsage?.outputTokens ?? null
+    const generationMs =
+      this.firstTokenAt !== null && at > this.firstTokenAt ? at - this.firstTokenAt : null
+    const tokensPerSecond =
+      outputTokens !== null && outputTokens > 0 && generationMs !== null && generationMs > 0
+        ? Math.round((outputTokens / (generationMs / 1000)) * 10) / 10
+        : null
     return {
       requestId: this.meta.requestId,
       sessionId: this.meta.sessionId,
@@ -138,6 +179,17 @@ export class StreamingTracker {
       modelId: this.meta.modelId,
       ttfbMs: this.startedAt !== null && this.firstByteAt !== null ? this.firstByteAt - this.startedAt : null,
       ttftMs: this.startedAt !== null && this.firstTokenAt !== null ? this.firstTokenAt - this.startedAt : null,
+      ttftVisibleMs:
+        this.startedAt !== null && this.firstVisibleAt !== null
+          ? this.firstVisibleAt - this.startedAt
+          : null,
+      ttftReasoningMs:
+        this.startedAt !== null && this.firstReasoningAt !== null
+          ? this.firstReasoningAt - this.startedAt
+          : null,
+      generationMs,
+      outputTokens,
+      tokensPerSecond,
       avgInterTokenMs: avg,
       maxInterTokenMs: max,
       totalMs: this.startedAt !== null ? at - this.startedAt : null,
@@ -172,6 +224,11 @@ export type StreamHealthReport = {
   cancellationRate: number
   avgTtftMs: number | null
   p95TtftMs: number | null
+  /** متوسط TTFT للنص المرئي (بدون انتظار التفكير) */
+  avgVisibleTtftMs: number | null
+  p95VisibleTtftMs: number | null
+  /** متوسط سرعة توليد الخرج */
+  avgTokensPerSec: number | null
   avgTotalMs: number | null
   avgAttempts: number | null
 }
@@ -186,13 +243,26 @@ export const streamHealth = (): StreamHealthReport => {
       cancellationRate: 0,
       avgTtftMs: null,
       p95TtftMs: null,
+      avgVisibleTtftMs: null,
+      p95VisibleTtftMs: null,
+      avgTokensPerSec: null,
       avgTotalMs: null,
       avgAttempts: null,
     }
   }
   const errors = recentMetrics.filter((m) => m.outcome === 'error').length
   const cancels = recentMetrics.filter((m) => m.outcome === 'cancelled').length
-  const ttfts = recentMetrics.map((m) => m.ttftMs).filter((t): t is number => t !== null).sort((a, b) => a - b)
+  const percentiles = (values: number[]) =>
+    values
+      .slice()
+      .sort((a, b) => a - b)
+  const ttfts = percentiles(recentMetrics.map((m) => m.ttftMs).filter((t): t is number => t !== null))
+  const visible = percentiles(
+    recentMetrics.map((m) => m.ttftVisibleMs).filter((t): t is number => t !== null)
+  )
+  const speeds = recentMetrics
+    .map((m) => m.tokensPerSecond)
+    .filter((t): t is number => t !== null)
   const totals = recentMetrics.map((m) => m.totalMs).filter((t): t is number => t !== null)
   return {
     samples,
@@ -200,6 +270,14 @@ export const streamHealth = (): StreamHealthReport => {
     cancellationRate: cancels / samples,
     avgTtftMs: ttfts.length > 0 ? Math.round(ttfts.reduce((a, b) => a + b, 0) / ttfts.length) : null,
     p95TtftMs: ttfts.length > 0 ? ttfts[Math.min(ttfts.length - 1, Math.floor(0.95 * ttfts.length))] : null,
+    avgVisibleTtftMs:
+      visible.length > 0 ? Math.round(visible.reduce((a, b) => a + b, 0) / visible.length) : null,
+    p95VisibleTtftMs:
+      visible.length > 0 ? visible[Math.min(visible.length - 1, Math.floor(0.95 * visible.length))] : null,
+    avgTokensPerSec:
+      speeds.length > 0
+        ? Math.round((speeds.reduce((a, b) => a + b, 0) / speeds.length) * 10) / 10
+        : null,
     avgTotalMs: totals.length > 0 ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : null,
     avgAttempts: samples > 0 ? Math.round((recentMetrics.reduce((a, m) => a + m.attempts, 0) / samples) * 10) / 10 : null,
   }

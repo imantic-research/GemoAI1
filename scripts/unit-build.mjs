@@ -126,6 +126,7 @@ const build = async () => {
     'src/services/providers/reachability.ts',
     'src/services/providers/fallbackSelection.ts',
     'src/services/tools/streamingMetrics.ts',
+    'src/services/tokens/usageTracker.ts',
     'src/services/memory/evaluation.ts',
   ]
   execFileSync(
@@ -211,6 +212,7 @@ export const buildAndGet = async () => {
     capabilityCache: await load('services/providers/capabilityCache'),
     capabilities: await load('services/providers/capabilities'),
     streamingMetrics: await load('services/tools/streamingMetrics'),
+    usageTracker: await load('services/tokens/usageTracker'),
     memoryEvaluation: await load('services/memory/evaluation'),
     openaiRequest: await load('services/chat/openaiRequest'),
     historyDigest: await load('services/chat/historyDigest'),

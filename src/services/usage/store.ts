@@ -13,9 +13,14 @@ export type UsageRecord = {
   providerId: string
   providerName: string
   model: string
+  /** Prompt tokens billed fresh (cache reads/writes are counted separately). */
   promptTokens: number
+  /** Prompt tokens read from the provider cache. */
   cachedTokens: number
+  /** Prompt tokens written into the provider cache. */
+  cacheWriteTokens?: number
   completionTokens: number
+  /** Reasoning subset of completionTokens — never added to any total. */
   reasoningTokens: number | null
   totalTokens: number
   /** 'provider' = the provider reported it; 'estimated' = we counted it locally */
@@ -23,6 +28,7 @@ export type UsageRecord = {
   requestId?: string
   costUsd: number | null
   sessionId?: string
+  userId?: string
 }
 
 /** R7 — سجل الطلبات بمفتاح requestId: إعادة المحاولة لا تُحتسب مرتين. */
@@ -111,7 +117,8 @@ export const recordUsage = (
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
     reasoningTokens: usage.reasoning_tokens ?? null,
-    cachedTokens: usage.cache_read_input_tokens,
+    cacheReadTokens: usage.cache_read_input_tokens,
+    cacheWriteTokens: usage.cache_creation_input_tokens,
     source: 'provider',
   })
   if (!tracked.recorded) {
@@ -126,6 +133,7 @@ export const recordUsage = (
     model: modelId,
     promptTokens: usage.input_tokens,
     cachedTokens: usage.cache_read_input_tokens,
+    cacheWriteTokens: usage.cache_creation_input_tokens,
     completionTokens: usage.output_tokens,
     reasoningTokens: usage.reasoning_tokens ?? null,
     totalTokens: tracked.record.totalTokens,
@@ -177,8 +185,12 @@ export const recordFeedback = (kind: 'up' | 'down') => {
 export type UsageTotals = {
   requests: number
   promptTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
   completionTokens: number
+  /** Reasoning subset of completionTokens — shown, never added again. */
   reasoningTokens: number
+  totalTokens: number
   costUsd: number
   costKnown: boolean
 }
@@ -187,15 +199,22 @@ export const getUsageTotals = (records: UsageRecord[]): UsageTotals => {
   const totals: UsageTotals = {
     requests: records.length,
     promptTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
     completionTokens: 0,
     reasoningTokens: 0,
+    totalTokens: 0,
     costUsd: 0,
     costKnown: true,
   }
   for (const record of records) {
     totals.promptTokens += record.promptTokens
+    totals.cacheReadTokens += record.cachedTokens
+    totals.cacheWriteTokens += record.cacheWriteTokens ?? 0
     totals.completionTokens += record.completionTokens
     totals.reasoningTokens += record.reasoningTokens ?? 0
+    // totalTokens is input + cacheRead + cacheWrite + output (reasoning inside output).
+    totals.totalTokens += record.totalTokens
     if (record.costUsd === null) {
       totals.costKnown = false
     } else {
@@ -228,7 +247,7 @@ export const getUsageByModel = (records: UsageRecord[]): ModelUsage[] => {
         costKnown: true,
       } satisfies ModelUsage)
     current.requests += 1
-    current.tokens += record.promptTokens + record.completionTokens
+    current.tokens += record.totalTokens
     if (record.costUsd === null) {
       current.costKnown = false
     } else {
@@ -262,7 +281,7 @@ export const getUsageByDay = (records: UsageRecord[], days: number): DayUsage[] 
     const start = new Date(record.at).setHours(0, 0, 0, 0)
     const bucket = buckets.get(start)
     if (bucket) {
-      bucket.tokens += record.promptTokens + record.completionTokens
+      bucket.tokens += record.totalTokens
       bucket.requests += 1
     }
   }

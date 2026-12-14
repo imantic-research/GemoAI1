@@ -173,10 +173,37 @@ const effectiveErrorStatus = (status: number, body: string | null): number => {
   return status;
 };
 
+/**
+ * v3.2 — إسقاط إطارات التفكير عند الحافة حين يكون Thinking مغلقاً في التطبيق.
+ * الإطار يُسقَط فقط إذا لم يحمل أي نص مرئي أو استدعاء أداة؛ إطارات الاستخدام
+ * والإنهاء تمر كما هي. البايتات لا تصل المتصفح إطلاقاً، فلا تشغل نطاقاً ولا
+ * تؤخر أول حرف مرئي عند فك التشفير.
+ */
+const isReasoningOnlyFrame = (data: string): boolean => {
+  if (!data.includes('reasoning')) {
+    return false
+  }
+  try {
+    const frame = JSON.parse(data) as {
+      choices?: { delta?: { content?: string | null; tool_calls?: unknown[] } }[]
+    }
+    const delta = frame.choices?.[0]?.delta
+    if (!delta) {
+      return false
+    }
+    const hasVisibleText = typeof delta.content === 'string' && delta.content.length > 0
+    const hasToolCalls = Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0
+    return !hasVisibleText && !hasToolCalls
+  } catch {
+    return false
+  }
+}
+
 const proxyGemoStream = (
   upstream: Response,
   ctx: ExecutionContext,
   onComplete: (usage: { prompt: number; completion: number } | null) => Promise<void>,
+  options: { dropReasoning?: boolean } = {},
 ): Response => {
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
@@ -194,8 +221,13 @@ const proxyGemoStream = (
         await writer.write(encoder.encode('data: [DONE]\n\n'));
         return;
       }
+      if (options.dropReasoning === true && isReasoningOnlyFrame(data)) {
+        // Thinking OFF: لا يُكتب أي تفكير للعميل — النص المرئي فقط.
+        return;
+      }
       const found = extractUsageFromLine(data);
       if (found) usage = found;
+      // v3.2 — كل دفعة تُمرَّر فوراً كتابةً واحدة؛ لا تجميع ولا انتظار اكتمال.
       await writer.write(encoder.encode(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`));
     };
     try {
@@ -244,7 +276,9 @@ const proxyGemoStream = (
     status: upstream.status,
     headers: {
       'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache',
+      // no-transform + X-Accel-Buffering: no — لا وسيط يعيد تجميع البث.
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
     },
   });
 };
@@ -378,7 +412,9 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
       const effectiveStatus = effectiveErrorStatus(upstreamResponse.status, text);
       return providerErrorResponse(classifyUpstreamFailure(effectiveStatus, text));
     }
-    return proxyGemoStream(upstreamResponse, ctx, record);
+    const dropReasoning =
+      (request.headers.get('x-gemo-reasoning') ?? '').toLowerCase() === 'off';
+    return proxyGemoStream(upstreamResponse, ctx, record, { dropReasoning });
   }
 
   const text = await upstreamResponse.text();

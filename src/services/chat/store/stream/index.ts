@@ -183,6 +183,15 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               event.delta.type === 'text_delta' &&
               blockIndexes.get(event.index) === seamState.replyIndex
             ctx.reply = applyEvent(ctx.reply, event, Date.now(), blockIndexes)
+            // v3.2 — TTFT حقيقي منفصل: أول حرف مرئي لا ينتظر التفكير،
+            // وأول رمز تفكير يُقاس وحده (null إن كان التفكير مغلقاً).
+            if (event.type === 'content_block_delta') {
+              if (event.delta.type === 'text_delta') {
+                ctx.streamTracker.noteVisibleToken()
+              } else if (event.delta.type === 'thinking_delta') {
+                ctx.streamTracker.noteReasoningToken()
+              }
+            }
             if (seamTextStart) {
               seamClaimable = false
               const claimedIndex = blockIndexes.get(event.index)
@@ -1139,7 +1148,12 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       {
         finalUsage:
           ctx.reply.usage && ctx.reply.usage.input_tokens !== undefined
-            ? { inputTokens: ctx.reply.usage.input_tokens, outputTokens: ctx.reply.usage.output_tokens ?? 0 }
+            ? {
+                inputTokens: ctx.reply.usage.input_tokens,
+                outputTokens: ctx.reply.usage.output_tokens ?? 0,
+                cacheReadTokens: ctx.reply.usage.cache_read_input_tokens,
+                reasoningTokens: ctx.reply.usage.reasoning_tokens,
+              }
             : undefined,
         errorKind: ctx.reply.error?.kind,
       }
