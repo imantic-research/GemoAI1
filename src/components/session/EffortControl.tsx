@@ -117,6 +117,97 @@ export const EffortControl = ({
     selectLevel(null)
   }
 
+  /* ---------- السحب المستمر للمقبض + النقر على المسار ---------- */
+  const sliderRef = useRef<HTMLDivElement | null>(null)
+  const dragRef = useRef<{ pointerId: number; fraction: number } | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [dragFill, setDragFill] = useState<number | null>(null)
+  const shownFill = dragging && dragFill !== null ? dragFill : fill
+
+  const fractionFromClientX = (clientX: number): number => {
+    const slider = sliderRef.current
+    if (!slider) {
+      return 0
+    }
+    const rect = slider.getBoundingClientRect()
+    if (rect.width <= 0) {
+      return 0
+    }
+    const raw = (clientX - rect.left) / rect.width
+    const logical = getComputedStyle(slider).direction === 'rtl' ? 1 - raw : raw
+    return Math.max(0, Math.min(1, logical))
+  }
+
+  const indexFromFraction = (fraction: number): number =>
+    Math.max(0, Math.min(stops.length - 1, Math.round(fraction * (stops.length - 1))))
+
+  const startDrag = (event: React.PointerEvent<HTMLSpanElement>) => {
+    if (event.button !== 0) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const fraction = fractionFromClientX(event.clientX)
+    dragRef.current = { pointerId: event.pointerId, fraction }
+    setDragging(true)
+    setDragFill(fraction * 100)
+  }
+
+  const moveDrag = (event: React.PointerEvent<HTMLSpanElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return
+    }
+    const fraction = fractionFromClientX(event.clientX)
+    drag.fraction = fraction
+    setDragFill(fraction * 100)
+  }
+
+  const finishDrag = (event: React.PointerEvent<HTMLSpanElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return
+    }
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    const index = indexFromFraction(drag.fraction)
+    setDragging(false)
+    setDragFill(null)
+    if (index !== selectedIndex) {
+      selectLevel(stops[index])
+    }
+  }
+
+  const cancelDrag = (event: React.PointerEvent<HTMLSpanElement>) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return
+    }
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    setDragging(false)
+    setDragFill(null)
+  }
+
+  const onTrackClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (dragRef.current) {
+      return
+    }
+    const target = event.target as HTMLElement
+    if (target.closest('button') || target.closest('[data-effort-knob]')) {
+      return
+    }
+    const index = indexFromFraction(fractionFromClientX(event.clientX))
+    if (index !== selectedIndex) {
+      selectLevel(stops[index])
+    }
+  }
+
   const onMenuKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.stopPropagation()
@@ -200,12 +291,22 @@ export const EffortControl = ({
             </button>
           </div>
           <div
-            className={styles.slider}
-            style={{ '--fill': `${fill}%` } as CSSProperties}
+            ref={sliderRef}
+            className={clsx(styles.slider, dragging && styles.sliderDragging)}
+            style={{ '--fill': `${shownFill}%` } as CSSProperties}
+            onClick={onTrackClick}
           >
             <div className={styles.rail} aria-hidden>
               <span className={styles.railFill} />
-              <span className={styles.knob} />
+              <span
+                className={styles.knob}
+                data-effort-knob=""
+                onPointerDown={startDrag}
+                onPointerMove={moveDrag}
+                onPointerUp={finishDrag}
+                onPointerCancel={cancelDrag}
+                onLostPointerCapture={finishDrag}
+              />
             </div>
             <div className={styles.stops}>
               {stops.map((level, index) => {
