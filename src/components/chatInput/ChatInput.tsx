@@ -1,9 +1,6 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PlusIcon, X } from '../base/lucideMood.js'
-import {
-  IconStopFill16,
-} from '../base/icons.js'
 import { useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store/index.js'
@@ -62,7 +59,6 @@ import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
 import { useVoiceInput, type VoiceInputStatus } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
-import { Spectrum } from './Spectrum.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
 import { ModelPicker } from './ModelPicker.js'
 import { EffortControl } from '../session/EffortControl.js'
@@ -369,16 +365,27 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   )
   const dragging = useFileDrop(acceptFiles)
 
-  /* v3.3 — زر الصوت الأزرق (نمط ChatGPT): يبدأ التسجيل، وعند انتهاء الجلسة
-     بالإملاء أو التحويل يُرسل النص تلقائياً كرسالة صوتية. الميكروفون العادي
-     يبقى للإملاء إلى الحقل بلا إرسال. */
+  /* v3.4 — التسجيل المدمج (مرجع كلود): قرص الموجة الأسود = جلسة صوت مع
+     إرسال تلقائي، والمايك العادي = إملاء في الحقل فقط. زر الإيقاف داخل
+     شريط التسجيل ينهي الجلسة بلا إرسال، والسهم الأسود يرسل فوراً. */
   const voiceModeSendRef = useRef(false)
+  const voiceSendPendingRef = useRef(false)
   const voice = useVoiceInput((transcript) => {
     const textarea = textareaRef.current
     const current = getDraft(sessionId).text
     const start = textarea?.selectionStart ?? current.length
     const end = textarea?.selectionEnd ?? current.length
     setText(current.slice(0, start) + transcript + current.slice(end))
+    /* الإملاء الحي يسلّم النص النهائي بعد عودة الحالة idle أحياناً — إن
+       ضغط المستخدم السهم الأسود أثناء التسجيل نرسل الآن بعد تثبيت النص. */
+    if (voiceSendPendingRef.current) {
+      voiceSendPendingRef.current = false
+      voiceModeSendRef.current = false
+      const ready = prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)
+      if (ready && ready.text.trim().length > 0 && ensureApiKey()) {
+        sendMessage(sessionId)
+      }
+    }
     requestAnimationFrame(() => {
       textarea?.focus({ preventScroll: true })
       textarea?.setSelectionRange(start + transcript.length, start + transcript.length)
@@ -391,10 +398,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     if (!voiceModeSendRef.current || previous === 'idle' || voice.status !== 'idle') {
       return
     }
-    voiceModeSendRef.current = false
     const ready = prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)
-    if (ready && ready.text.trim().length > 0 && ensureApiKey()) {
-      sendMessage(sessionId)
+    if (ready && ready.text.trim().length > 0) {
+      voiceModeSendRef.current = false
+      voiceSendPendingRef.current = false
+      if (ensureApiKey()) {
+        sendMessage(sessionId)
+      }
     }
   }, [voice.status, sessionId])
 
@@ -411,6 +421,47 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   const recording = voice.status === 'recording'
   const voiceActive = voice.status !== 'idle'
+
+  /* v3.4 — بدء جلسة الصوت: autoSend=false للإملاء في الحقل فقط، وtrue
+     لقرص الموجة الأسود (يرسل النص تلقائياً عند نهاية الجلسة). */
+  const startVoice = (autoSend: boolean) => {
+    if (!voice.available) {
+      return
+    }
+    if (cloudChannelActive() && !ensureSignedIn()) {
+      showToast({ key: 'authNeedToSignIn', type: 'error' })
+      return
+    }
+    if (!useChatStore.getState().importingHistory && ensureApiKey()) {
+      voiceModeSendRef.current = autoSend
+      voiceSendPendingRef.current = false
+      void voice.toggle()
+    }
+  }
+
+  /* v3.4 — السهم الأسود أثناء التسجيل: يوقف التسجيل ويرسل النص فوراً. */
+  const sendWhileRecording = () => {
+    if (!recording) {
+      return
+    }
+    voiceModeSendRef.current = true
+    voiceSendPendingRef.current = true
+    void voice.toggle()
+  }
+
+  /* v3.4 — زر الإيقاف: ينهي التسجيل دون إرسال (النص يبقى في الحقل). */
+  const stopRecording = () => {
+    voiceModeSendRef.current = false
+    voiceSendPendingRef.current = false
+    void voice.toggle()
+  }
+
+  /* v3.4 — زر ×: إلغاء تام بلا أي نص. */
+  const cancelRecording = () => {
+    voiceModeSendRef.current = false
+    voiceSendPendingRef.current = false
+    voice.cancel()
+  }
 
   useEffect(() => {
     if (voiceActive) {
@@ -511,13 +562,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     <div className={styles.host} data-composer-focus={composerFocused ? '' : undefined}>
     <div
       ref={composerRef}
-      className={clsx(
-        styles.wrapper,
-        sessionId === null ? styles.home : styles.session,
-
-        (streaming || (!composerFocused && text.length === 0)) && styles.compact,
-        voiceActive && styles.recordingGlow
-      )}
+      className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           textareaRef.current?.focus({ preventScroll: true })
@@ -556,16 +601,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       ) : null}
       {}
-      {voiceActive ? (
-        <VoiceRecorder
-          status={voice.status}
-          seconds={voice.seconds}
-          interim={voice.interim}
-          getAnalyser={voice.getAnalyser}
-          onCancel={voice.cancel}
-          onConfirm={() => void voice.toggle()}
-        />
-      ) : null}
       {/* T2-#29 — توصية نموذج من القدرات المعلَنة (رؤية/سياق طويل):
           صف واحد خفيف فوق حقل الإدخال، يختفي بأزراره ولا يظهر إلا بسبب
           ملموس قابل للتحقق. */}
@@ -597,6 +632,31 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           </button>
         </div>
       ) : null}
+      {voiceActive ? (
+        <>
+          <div className={styles.voiceLine} role="status" aria-live="polite">
+            <span
+              className={clsx(
+                styles.voiceLineText,
+                !(voice.interim || text) && styles.voiceLinePlaceholder
+              )}
+            >
+              {recording
+                ? voice.interim || text || t('chatInputPlaceholderUnified')
+                : t('voiceRecorderTranscribing')}
+            </span>
+          </div>
+          <VoiceRecorder
+            status={voice.status}
+            seconds={voice.seconds}
+            getAnalyser={voice.getAnalyser}
+            onCancel={cancelRecording}
+            onStop={stopRecording}
+            onSend={sendWhileRecording}
+            sendDisabled={!recording}
+          />
+        </>
+      ) : null}
       {!voiceActive ? (
       <div className={styles.composerRow}>
       <div ref={togglesRef} className={styles.toggles}>
@@ -616,17 +676,14 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </Tooltip>
         {/* R11 — منتقي النموذج بجوار «+» مباشرة داخل الصندوق */}
         <ModelPicker positionAnchor={composerRef} />
+        <EffortControl positionAnchor={composerRef} />
       </div>
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
           data-chat-input
           dir="auto"
-          className={clsx(
-            styles.textarea,
-            composing && styles.textareaComposing,
-            recording && isMobile && styles.textareaHidden
-          )}
+          className={clsx(styles.textarea, composing && styles.textareaComposing)}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={(event) => {
             setComposing(false)
@@ -733,7 +790,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
         />
-        {recording && isMobile ? <Spectrum getAnalyser={voice.getAnalyser} /> : null}
         {}
         {/* R11 (أمر «صلح مشاكل كتابه»): dir=auto على الحقل والمرآة معاً —
             النص العربي يستقر يميناً أثناء الكتابة والإنجليزية يساراً، بلا
@@ -758,8 +814,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       </div>
       <div className={styles.right}>
-        {/* v2.6 — متحكم الجهد بجوار زر الإرسال، ولوحة عائمة فوق الصندوق */}
-        <EffortControl positionAnchor={composerRef} />
         {/* v2.8 — ثلاثة مداخل إرفاق: الصور، المستندات، الكاميرا */}
         <input
           ref={photoInputRef}
@@ -798,13 +852,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           <button
             key="stop"
             type="button"
-            className={clsx(styles.sendButton, styles.stopButton, styles.actionSwap)}
+            className={clsx(styles.stopButton, styles.actionSwap)}
             aria-label={t('chatInputStopButtonTooltip')}
             onClick={() => {
               stopReply(sessionId)
             }}
           >
-            <IconStopFill16 />
+            <StopSquareIcon />
           </button>
         ) : hasDraftContent ? (
           <button
@@ -819,45 +873,18 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           </button>
         ) : voiceEnabled ? (
           <span key="voice-pair" className={clsx(styles.actionSwap, styles.voicePair)}>
-            <span className={styles.micSlot}>
-              <VoiceButton
-                status={voice.status}
-                disabled={!voice.available}
-                seconds={voice.seconds}
-                onClick={() => {
-                  if (voice.status !== 'idle') {
-                    void voice.toggle()
-                    return
-                  }
-                  if (cloudChannelActive() && !ensureSignedIn()) {
-                    showToast({ key: 'authNeedToSignIn', type: 'error' })
-                    return
-                  }
-                  if (!useChatStore.getState().importingHistory && ensureApiKey()) {
-                    voiceModeSendRef.current = false
-                    void voice.toggle()
-                  }
-                }}
-              />
-            </span>
+            <VoiceButton
+              status={voice.status}
+              disabled={!voice.available}
+              seconds={voice.seconds}
+              onClick={() => startVoice(false)}
+            />
             <button
               type="button"
-              className={clsx(styles.voiceModeButton, !voice.available && styles.disabled)}
+              className={clsx(styles.voiceButton, !voice.available && styles.disabled)}
               aria-label={t('voiceInput')}
               aria-disabled={!voice.available}
-              onClick={() => {
-                if (!voice.available) {
-                  return
-                }
-                if (cloudChannelActive() && !ensureSignedIn()) {
-                  showToast({ key: 'authNeedToSignIn', type: 'error' })
-                  return
-                }
-                if (!useChatStore.getState().importingHistory && ensureApiKey()) {
-                  voiceModeSendRef.current = true
-                  void voice.toggle()
-                }
-              }}
+              onClick={() => startVoice(true)}
             >
               <VoiceWaveIcon />
             </button>
@@ -969,7 +996,7 @@ const ActiveToolChip = ({
 
 /** 发送箭头 —— 精确重绘（用户命令 «حرف تبع ارسال بي دقه صلحها»）：
  * 2.2 圆头描边 + 光学对中（0.5px 视觉下沉补偿），替换 lucide 默认箭头。 */
-/** v3.3 — أيقونة الصوت (نمط ChatGPT): أعمدة موجة بيضاء داخل القرص الأزرق. */
+/** v3.4 — أيقونة الصوت (نمط كلود): أعمدة موجة داخل القرص الأسود. */
 const VoiceWaveIcon = () => (
   <svg
     className={styles.voiceWaveIcon}
@@ -984,6 +1011,13 @@ const VoiceWaveIcon = () => (
     <rect x="11" y="3" width="2.6" height="18" rx="1.3" />
     <rect x="15.2" y="6.2" width="2.6" height="11.6" rx="1.3" />
     <rect x="19.4" y="9.5" width="2.6" height="5" rx="1.3" />
+  </svg>
+)
+
+/** v3.4 — مربع الإيقاف الداكن داخل الدائرة الرمادية (مرجع الصورة). */
+const StopSquareIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+    <rect x="2.5" y="2.5" width="11" height="11" rx="2.8" />
   </svg>
 )
 

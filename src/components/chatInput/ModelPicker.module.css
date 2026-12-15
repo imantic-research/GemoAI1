@@ -1,25 +1,25 @@
 /**
- * R11 — منتقي النموذج داخل صندوق الكتابة (بجوار +).
- * الرقاقة: نفس عائلة زر «+» (28px مكتبي / 36px جوال) — اسم النموذج +
- * شيفرون يدور عند الفتح. القائمة: نفس لغة لوحة «+» البصرية حرفياً
- * (320px / 16px 圆角 / ظل واحد / صعود 6px في 160ms) — عائلة واحدة موحّدة.
+ * v3.4 — منتقي النموذج داخل صندوق الكتابة (مرجع كلود):
+ * رقاقة حبّة رمادية هادئة بلا شيفرون — اسم النموذج فقط، بنفس مقاس
+ * ونفس لون أزرار الصندوق (--gemo-control-size / --gemo-control-bg).
+ * القائمة العائمة فوق الصندوق: زاوية 18px، وسام الاختيار حبّة زرقاء
+ * فاتحة باسم أزرق وعلامة صح زرقاء (نفس لوحة Effort في المرجع).
  */
 
 /* ---------- الرقاقة (الزر) ---------- */
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
   flex: none;
   max-width: 220px;
-  height: 28px;
-  padding: 0 8px 0 10px;
+  height: var(--gemo-control-size, 38px);
+  padding: 0 16px;
   border: none;
   border-radius: 999px;
-  background: none;
-  color: var(--dsw-alias-label-secondary);
+  background: var(--gemo-control-bg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent));
+  color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -29,8 +29,7 @@
     color 0.16s var(--ds-ease-out, ease-out);
 
   &:hover {
-    color: var(--dsw-alias-label-primary);
-    background: var(--dsw-alias-interactive-bg-hover);
+    background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
   }
 
   &:focus-visible {
@@ -43,8 +42,7 @@
 }
 
 .triggerOpen {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
+  background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
 }
 
 .triggerLabel {
@@ -53,29 +51,23 @@
   white-space: nowrap;
 }
 
-.chevron {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  opacity: 0.75;
-  transition: transform 0.18s var(--ds-ease-out, ease-out);
-}
-
-.chevronOpen {
-  transform: rotate(180deg);
-}
-
 @media not all and (min-width: 768px) {
   .trigger {
-    height: 36px;
     max-width: 46vw;
-    padding: 0 8px 0 12px;
+    padding: 0 14px;
     font-size: 14px;
   }
+}
 
-  .chevron {
-    width: 16px;
-    height: 16px;
+@media not all and (min-width: 381px) {
+  .trigger {
+    max-width: 40vw;
+    padding: 0 11px;
+    font-size: 13px;
+  }
+
+  .triggerLabel {
+    max-width: 92px;
   }
 }
 
@@ -83,18 +75,16 @@
 .menu {
   position: fixed;
   z-index: 80;
-  /* v2.8 (أمر «المافذه لي تفتح مره مره كبيره صغر فيها و حسن فيها») —
-     284px بدل 328px وصفوف أضيق: قائمة خفيفة فوق الصندوق، لا نافذة. */
-  width: 284px;
+  width: 288px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
-  padding: 6px;
+  padding: 8px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
+  border-radius: 18px;
   background: var(--dsw-alias-bg-elevated, #fff);
   box-shadow:
     0 1px 5px -1px rgba(20, 24, 34, 0.1),
-    0 10px 28px -8px rgba(20, 24, 34, 0.18);
+    0 14px 34px -10px rgba(20, 24, 34, 0.2);
   animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
   overflow: visible;
 }
@@ -134,25 +124,24 @@
 }
 
 .menuSection {
-  padding: 4px 9px 3px;
+  padding: 4px 10px 4px;
   color: var(--dsw-alias-label-caption);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   user-select: none;
 }
 
 .menuList {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .menuDivider {
   display: block;
   height: 1px;
-  margin: 4px 7px 4px;
+  margin: 6px 8px 6px;
   background: var(--dsw-alias-border-l2);
 }
 
@@ -160,12 +149,13 @@
 .option {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  padding: 5px 8px;
+  min-height: 36px;
+  padding: 7px 10px;
   border: none;
-  border-radius: 9px;
+  border-radius: 12px;
   background: none;
   font: inherit;
   text-align: start;
@@ -183,8 +173,26 @@
   }
 }
 
+/* الصف المختار: حبّة زرقاء فاتحة + اسم وعلامة صح بالأزرق (مرجع الصورة) */
 .optionSelected {
-  background: var(--dsw-alias-interactive-bg-hover);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+
+  &:hover:not([aria-disabled='true']) {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+  }
+}
+
+.optionSelected .optionName {
+  color: var(--dsw-alias-brand-text);
+}
+
+.optionSelected .optionCheck {
+  color: var(--dsw-alias-brand-text);
+}
+
+.optionSelected .optionTag {
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .optionText {
@@ -205,7 +213,7 @@
 .optionName {
   overflow: hidden;
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -214,21 +222,21 @@
 .optionDesc {
   overflow: hidden;
   color: var(--dsw-alias-label-caption);
-  font-size: 11.5px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .optionTag {
   flex: none;
-  padding: 1.5px 6px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
-  line-height: 11px;
+  line-height: 12px;
   white-space: nowrap;
 }
 
@@ -262,8 +270,8 @@
 .optionCheck {
   display: grid;
   place-items: center;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex: none;
   color: var(--dsw-alias-label-primary);
 }
@@ -273,9 +281,9 @@
 }
 
 .checkDraw {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
 }
 
 /* ---------- صف التفكير ---------- */
@@ -284,16 +292,16 @@
 }
 
 .optionCompact {
-  padding: 5px 8px 5px 6px;
+  padding: 7px 10px 7px 8px;
 }
 
 .optionGlyph {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   flex: none;
-  border-radius: 7px;
+  border-radius: 8px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
   transition:
@@ -302,8 +310,8 @@
 }
 
 .optionGlyph svg {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
 }
 
 .optionGlyphOn {
@@ -333,25 +341,4 @@
 
 :global(body[data-ds-dark-theme]) .optionStateOn {
   color: #a892ff;
-}
-
-/* v3.3 — الهواتف الضيقة (≤380px): رقاقة النموذج أنحف كي يبقى حقل الكتابة
-   ظاهراً بنصه الكامل داخل الصف الواحد الجديد (نمط ChatGPT). */
-@media not all and (min-width: 381px) {
-  .trigger {
-    padding: 0 4px 0 6px;
-    font-size: 12px;
-  }
-
-  .triggerLabel {
-    max-width: 58px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
-  }
-
-  .chevron {
-    width: 12px;
-    height: 12px;
-  }
 }

@@ -52,7 +52,7 @@ export const startBrowserDictation = (handlers: {
   let manualStop = false
   let restartTimer: ReturnType<typeof setTimeout> | null = null
   let networkRetries = 0
-  const finish = () => {
+  const finish = (emitFinal = true) => {
     if (ended) {
       return
     }
@@ -68,6 +68,9 @@ export const startBrowserDictation = (handlers: {
     } catch {
     }
     handlers.onEnd()
+    if (!emitFinal) {
+      return
+    }
     const text = `${finalText}${interimText}`.replace(/\s+/g, ' ').trim()
     if (text) {
       handlers.onFinal(text)
@@ -152,7 +155,7 @@ export const startBrowserDictation = (handlers: {
       } catch {
         // ignore
       }
-      finish()
+      finish(false)
     },
   }
 }

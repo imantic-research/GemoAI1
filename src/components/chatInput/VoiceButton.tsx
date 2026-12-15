@@ -5,18 +5,17 @@ import { Tooltip } from '../base/Tooltip.js'
 import type { VoiceInputStatus } from './useVoiceInput.js'
 import styles from './VoiceButton.module.css'
 
-/* v2.4 (أمر «استعمل نفس تصميم تبع كلاود 2026») — زر الميكروفون بلغة
- * صفحة Cloud: قرص هوية هادئ بغسلة العلامة عند التسجيل، والأيقونة هي
- * Heroicons الرسمية (outline في السكون، solid الممتلئة أثناء الاستماع). */
+/* v3.4 — زر المايك: دائرة رمادية هادئة بأيقونة Heroicons الرسمية (outline)
+ * بنفس مقاس صف الأدوات في مرجع كلود. أثناء التسجيل يستبدل كامل الشريط
+ * بمكوّن VoiceRecorder، فهذا الزر يعمل في وضع السكون/التفريغ فقط. */
 export const VoiceButton = ({
   status,
   disabled = false,
-  seconds,
   onClick,
 }: {
   status: VoiceInputStatus
   disabled?: boolean
-  seconds: number
+  seconds?: number
   onClick: () => void
 }) => {
   const t = useTranslate()
@@ -31,34 +30,27 @@ export const VoiceButton = ({
         : t('voiceInput')
 
   return (
-    <>
-      {recording ? <span className={styles.timer}>{t('voiceInputTimer', { seconds })}</span> : null}
-      <Tooltip content={label}>
-        <button
-          type="button"
-          className={clsx(
-            styles.button,
-            recording && styles.recording,
-            disabled && styles.disabled
-          )}
-          aria-label={label}
-          aria-pressed={recording}
-          aria-disabled={disabled}
-          onClick={() => {
-            if (!disabled) {
-              onClick()
-            }
-          }}
-        >
-          {recording ? (
-            <HeroIcon name="mic-fill" size={19} />
-          ) : status === 'transcribing' ? (
-            <span className={styles.loading} />
-          ) : (
-            <HeroIcon name="mic" size={19} />
-          )}
-        </button>
-      </Tooltip>
-    </>
+    <Tooltip content={label}>
+      <button
+        type="button"
+        className={clsx(styles.button, recording && styles.recording, disabled && styles.disabled)}
+        aria-label={label}
+        aria-pressed={recording}
+        aria-disabled={disabled}
+        onClick={() => {
+          if (!disabled) {
+            onClick()
+          }
+        }}
+      >
+        {recording ? (
+          <HeroIcon name="mic-fill" size={20} />
+        ) : status === 'transcribing' ? (
+          <span className={styles.loading} />
+        ) : (
+          <HeroIcon name="mic" size={20} />
+        )}
+      </button>
+    </Tooltip>
   )
 }

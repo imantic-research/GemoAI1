@@ -1,126 +1,51 @@
-.timer {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--dsw-alias-label-caption);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* v0.6.1 second pass：读秒前的录音点 —— 与按钮光晕同节奏（2.4s）呼吸，状态联动；
-   «نبض سلس مش سريع بل سلس مريح لي عين» —— 整体放慢呼吸节奏，柔和不刺眼 */
-.timer::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  border-radius: 50%;
-  background: var(--dsw-alias-brand-primary);
-  animation: timerDotPulse 2.4s ease-in-out infinite;
-}
-
-@keyframes timerDotPulse {
-  0%,
-  100% {
-    transform: scale(0.82);
-    opacity: 0.55;
-  }
-
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
-}
-
-/* 窄屏空间不足，读秒整体不展示 */
-@media not all and (min-width: 768px) {
-  .timer {
-    display: none;
-  }
-}
+/* v3.4 — زر المايك: دائرة رمادية بنفس عائلة أزرار الصندوق (مرجع كلود).
+ * يقرأ متغيّرات .host الموروثة: الحجم والألوان تتطابق مع + والإرسال. */
 
 .button {
-  position: relative;
-  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  /* R11 — 34px: نفس مقاس زر الإرسال في الفتحة اليمنى (تكامل المقاسات) */
-  width: 34px;
-  height: 34px;
+  flex: none;
+  width: var(--gemo-control-size, 38px);
+  height: var(--gemo-control-size, 38px);
   padding: 0;
   border: none;
   border-radius: 50%;
-  background-color: transparent;
+  background: var(--gemo-control-bg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent));
   color: var(--dsw-alias-label-primary);
   cursor: pointer;
   outline: none;
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+  box-shadow: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out);
 
-  &:active:not(.recording):not(.disabled) {
-    background-color: var(--dsw-alias-interactive-bg-hover);
+  &:hover:not(.disabled) {
+    background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
   }
 
-  @media (hover: hover) {
-    &:hover:not(.recording):not(.disabled) {
-      background-color: var(--dsw-alias-interactive-bg-hover);
-    }
+  &:active:not(.disabled) {
+    transform: scale(0.94);
   }
 
   &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
   }
+}
+
+.recording {
+  background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
 }
 
 .disabled {
-  color: var(--dsw-alias-label-caption);
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
-/* v2.4 (لغة Cloud 2026): زر التسجيل = قرص هوية بغسلة العلامة وأيقونة
-   Heroicons الممتلئة الرسمية — هادئ ودقيق، بلا هالة ولا موجات سونار. */
-.recording {
-  color: var(--dsw-alias-brand-text);
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  border: 1px solid var(--dsw-alias-brand-primary-opacity-18);
-}
-
-/* نبضة حضور هادئة واحدة كل 2.4s (النقطة نفسها في المؤقّت) */
-.recording::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 1px solid var(--dsw-alias-brand-primary-opacity-18);
-  animation: vb-presence 2.4s ease-in-out infinite;
-  pointer-events: none;
-}
-
-@keyframes vb-presence {
-  0%,
-  100% {
-    opacity: 0;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
-
-/* Motion System: إيقاف كامل */
-:global(body.motion-reduced) .recording::after,
-:global(body.motion-off) .recording::after,
-:global(body.motion-reduced) .timer::before,
-:global(body.motion-off) .timer::before {
-  animation: none;
-}
-
 .loading {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   box-sizing: border-box;
   border-radius: 50%;
   border: 1.5px solid var(--dsw-alias-border-l2);
@@ -134,18 +59,6 @@
   }
 }
 
-/* PromptBox v3 — لمس مريح على الجوال: الزر 36px (مقاس ChatGPT للجوال) */
-@media not all and (min-width: 768px) {
-  .button {
-    width: 36px;
-    height: 36px;
-  }
-}
-
-/* v3.3 — هواتف ضيقة (≤380px): نفس مقاس أزرار الصندوق 32px في الصف الواحد */
-@media not all and (min-width: 381px) {
-  .button {
-    width: 32px;
-    height: 32px;
-  }
+:global(body.motion-off) .loading {
+  animation: none;
 }

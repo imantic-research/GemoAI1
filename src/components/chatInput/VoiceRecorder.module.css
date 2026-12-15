@@ -1,244 +1,187 @@
-/* v2.6 · VoiceRecorder — إعادة تصميم من الجذور على هندسة المرجع نفسه:
- * بطاقة داكنة واحدة (في الوضع الفاتح والداكن) بزوايا كبيرة، النص يساراً،
- * وإلى يمينه موجة أعمدة رفيعة + زر إيقاف أبيض دائري بداخله مربع داكن.
- * كل شيء داخل البطاقة يتنفس مع --voice-level (RMS حقيقي)، والشريط السفلي
- * الرفيع يمتلئ مع الصوت. الأهداف اللمسية ≥ 38px، والحركة تُقتل مع motion-off. */
-
-.panel {
-  --voice-level: 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 100%;
-  overflow: hidden;
-  padding: 16px 14px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 24px;
-  /* المرجع: أسود هادئ بلا تدرج، ويبقى داكناً في الوضعين (زر الإيقاف أبيض) */
-  background: #191a1d;
-  color: rgba(255, 255, 255, 0.94);
-  box-shadow:
-    0 18px 40px -22px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  animation: voice-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes voice-panel-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
-/* ---------- النص (إملاء حي) ---------- */
-
-.textCol {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  flex: 1;
-  min-width: 0;
-  padding-bottom: 4px;
-}
-
-.transcript {
-  margin: 0;
-  min-height: 22px;
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 500;
-  letter-spacing: -0.005em;
-  color: rgba(255, 255, 255, 0.94);
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow-wrap: anywhere;
-  animation: voice-text-in 180ms var(--ds-ease-out, ease-out) both;
-}
-
-@keyframes voice-text-in {
-  from {
-    opacity: 0.4;
-    transform: translateY(2px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.transcriptPlaceholder {
-  color: rgba(255, 255, 255, 0.52);
-  font-weight: 450;
-}
-
-.timer {
-  font-size: 11.5px;
-  line-height: 15px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.5);
-}
-
-/* ---------- الموجة + زر الإيقاف ---------- */
-
-.controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.wave {
-  display: flex;
-  align-items: flex-end;
-  height: 42px;
-}
-
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 2.5px;
-}
+/* v3.4 — شريط التسجيل المدمج (مرجع كلود):
+ * نفس صف أدوات الصندوق — [×] [··· نقاط ···] [إيقاف] [إرسال].
+ * يقرأ متغيرات .host الموروثة (--gemo-control-size / --gemo-control-bg …)
+ * فتتطابق ألوانه ومقاساته مع بقية الأزرار في كل الثيمات. */
 
 .bar {
-  width: 2.5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  transition: height 60ms linear;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px 12px;
+  animation: voiceBarIn 0.2s var(--ds-ease-out, ease-out) both;
 }
 
-/* زر الإيقاف: دائرة بيضاء بمربع داكن في المنتصف — نفس المرجع */
-.stop {
-  display: grid;
-  place-items: center;
+@keyframes voiceBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- الموجة النقطية ---------- */
+.wave {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dot {
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: scale(0.55);
+  opacity: 0.6;
+  will-change: transform, opacity;
+}
+
+.transcribing .dot {
+  opacity: 0.3;
+}
+
+/* ---------- أزرار الدائرة الرمادية (× والإيقاف) ---------- */
+.circleButton,
+.stopButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--gemo-control-size, 38px);
+  height: var(--gemo-control-size, 38px);
   padding: 0;
   border: none;
-  border-radius: 999px;
-  background: #f4f2ec;
-  color: #141416;
+  border-radius: 50%;
+  background: var(--gemo-control-bg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent));
+  color: var(--dsw-alias-label-primary);
   cursor: pointer;
   outline: none;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset;
+  box-shadow: none;
   transition:
-    transform 0.15s var(--ds-ease-out, ease-out),
     background-color 0.16s var(--ds-ease-out, ease-out),
-    opacity 0.16s var(--ds-ease-out, ease-out);
+    transform 0.15s var(--ds-ease-out, ease-out),
+    opacity 0.15s var(--ds-ease-out, ease-out);
 }
 
-.stop:hover:not(:disabled) {
-  background: #ffffff;
+.circleButton svg {
+  width: 20px;
+  height: 20px;
 }
 
-.stop:active:not(:disabled) {
+.circleButton:hover,
+.stopButton:hover:not(:disabled) {
+  background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
+}
+
+.circleButton:active,
+.stopButton:active:not(:disabled) {
   transform: scale(0.94);
 }
 
-.stop:focus-visible {
-  box-shadow: 0 0 0 2px #191a1d, 0 0 0 4px rgba(255, 255, 255, 0.55);
+.circleButton:focus-visible,
+.stopButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
 }
 
-.stop:disabled {
+.stopButton:disabled {
   cursor: default;
-  opacity: 0.75;
+  opacity: 0.7;
 }
 
 .square {
   display: block;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  background: #141416;
+  width: 13px;
+  height: 13px;
+  border-radius: 3.5px;
+  background: currentColor;
 }
 
 .spin {
   display: block;
-  width: 14px;
-  height: 14px;
   box-sizing: border-box;
+  width: 15px;
+  height: 15px;
   border-radius: 999px;
-  border: 2px solid rgba(20, 20, 22, 0.22);
-  border-top-color: #141416;
-  animation: voice-spin 700ms linear infinite;
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  animation: voiceSpin 700ms linear infinite;
 }
 
-@keyframes voice-spin {
+@keyframes voiceSpin {
   to {
     rotate: 360deg;
   }
 }
 
-/* إلغاء: هدف لمس 38px، هادئ جداً حتى لا ينافس زر الإيقاف */
-.cancel {
-  display: grid;
-  place-items: center;
+/* ---------- الإرسال (نفس قرص الإرسال الأسود) ---------- */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   flex: none;
-  width: 38px;
-  height: 38px;
+  height: var(--gemo-control-size, 38px);
+}
+
+.sendButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--gemo-control-size, 38px);
+  height: var(--gemo-control-size, 38px);
   padding: 0;
   border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.46);
+  border-radius: 50%;
+  background: var(--gemo-control-primary, var(--dsw-alias-label-primary));
+  color: var(--gemo-control-on-primary, var(--dsw-alias-label-primary-inverted));
   cursor: pointer;
   outline: none;
+  box-shadow: none;
   transition:
-    background-color 0.15s var(--ds-ease-out, ease-out),
-    color 0.15s var(--ds-ease-out, ease-out);
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out),
+    opacity 0.15s var(--ds-ease-out, ease-out);
 }
 
-.cancel:hover {
-  background: rgba(255, 255, 255, 0.09);
-  color: rgba(255, 255, 255, 0.9);
+.sendButton:hover:not(:disabled) {
+  background: var(--gemo-control-primary-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 86%, transparent));
 }
 
-.cancel:focus-visible {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4);
+.sendButton:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
-/* ---------- شريط المستوى السفلي ---------- */
+.sendButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
 
-.meter {
-  position: relative;
+.sendButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sendIcon {
   display: block;
-  width: 100%;
-  height: 2px;
-  margin-top: 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
+  width: 20px;
+  height: 20px;
+  transform: translateY(0.5px);
 }
 
-.meterFill {
-  display: block;
-  height: 100%;
-  width: calc(4% + var(--voice-level) * 96%);
-  border-radius: inherit;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.5), #ffffff);
-  transition: width 90ms linear;
-}
-
-.srHint {
+.srOnly {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -247,58 +190,44 @@
   white-space: nowrap;
 }
 
-/* أثناء التفريغ: لا موجة ولا مستوى، فقط مؤشر دائري */
-.transcribing .wave {
-  opacity: 0.25;
+/* ---------- الهاتف ---------- */
+@media not all and (min-width: 768px) {
+  .bar {
+    gap: 8px;
+    padding: 8px 10px 10px;
+  }
+
+  .actions {
+    gap: 6px;
+  }
+
+  .wave {
+    gap: 3px;
+  }
 }
 
-.transcribing .meter {
-  display: none;
-}
-
-/* ---------- الهاتف: مساحة أكبر للنص وأهداف لمس ثابتة ---------- */
-
-@media (max-width: 560px) {
-  .panel {
-    padding: 14px 12px 10px;
-    border-radius: 22px;
+@media not all and (min-width: 381px) {
+  .bar {
+    gap: 6px;
+    padding: 6px 8px 8px;
   }
 
-  .transcript {
-    font-size: 14.5px;
-    line-height: 21px;
-    -webkit-line-clamp: 2;
+  .actions {
+    gap: 5px;
   }
 
-  .stop,
-  .cancel {
-    width: 40px;
-    height: 40px;
-  }
-
-  .bars {
+  .wave {
     gap: 2px;
   }
 
-  .bar {
-    width: 2px;
+  .dot {
+    width: 4px;
+    height: 4px;
   }
 }
 
 /* ---------- إيقاف الحركة ---------- */
-
-:global(body.motion-off) .panel,
-:global(body.motion-off) .transcript,
-:global(body.motion-off) .spin,
-:global(body.motion-reduced) .panel,
-:global(body.motion-reduced) .transcript,
-:global(body.motion-reduced) .spin {
-  animation: none;
-}
-
 :global(body.motion-off) .bar,
-:global(body.motion-off) .meterFill,
-:global(body.motion-reduced) .bar,
-:global(body.motion-reduced) .meterFill {
-  transition: none;
+:global(body.motion-off) .spin {
+  animation: none;
 }

@@ -1,20 +1,26 @@
 /* ============================================================
-   PromptBox v3 — ChatGPT-style composer (2026 redesign pass).
-   أمر المستخدم: «صندوق ادخال اعمل تصميم جديد دقيق متكامل مع نظامنا».
-   مرجع التصميم: نمط ChatGPT PromptBox (رخاوة خارجية 24px، صندوق واحد
-   هادئ، شريط أدوات سفلي بلا أي تداخل، زر إرسال بارز) مبنية فوق نفس
-   نظام التصميم (رموز dsw-alias) وبكل وظائف النظام كما هي.
+   Composer v4 — Claude-style two-line composer (2026 reference).
+   البنية: بطاقة واحدة بزاويتين واسعتين — الحقل في الأعلى (سطر
+   «Ask …» + نمو حتى 200px)، وتحته شريط الأدوات: [+] + رقاقة
+   النموذج (يسار) — المايك + قرص الموجة الأسود / الإرسال (يمين).
+   أثناء التسجيل يتحول الشريط إلى: [×] [··· موجة نقاط ···]
+   [إيقاف] [إرسال] — نفس الصورة المرجعية حرفياً.
+   كل الألوان من رموز الثيم (dsw-alias) فتعمل في الفاتح والداكن
+   والناعم وكل الخلفيات بلا استثناءات.
    ============================================================ */
 
-/* شبكة داخلية موحّدة: كل صف (مرفقات/رقائق/قوائم/شريط الأدوات) يستند
-   إلى نفس الحافة — 14px على سطح المكتب، 12px على الشاشات الضيقة —
-   فتتساوى الحواف اليسرى واليمنى للصندوق كله بلا استثناءات. */
 .host {
-  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
-  --gemo-composer-focus-ring: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 12%, transparent);
-  --gemo-composer-ambient: 0 4px 20px rgba(16, 20, 30, 0.05);
-  --gemo-composer-lift: 0 8px 30px rgba(16, 20, 30, 0.09);
-  --gemo-pad-x: 14px;
+  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent);
+  --gemo-composer-focus-ring: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  --gemo-composer-ambient: 0 1px 2px rgba(16, 20, 30, 0.04), 0 4px 14px rgba(16, 20, 30, 0.05);
+  --gemo-composer-lift: 0 2px 4px rgba(16, 20, 30, 0.05), 0 8px 22px rgba(16, 20, 30, 0.08);
+  --gemo-pad-x: 16px;
+  --gemo-control-size: 38px;
+  --gemo-control-bg: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  --gemo-control-bg-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+  --gemo-control-primary: var(--dsw-alias-label-primary);
+  --gemo-control-primary-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 86%, transparent);
+  --gemo-control-on-primary: var(--dsw-alias-label-primary-inverted);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -23,13 +29,13 @@
 
 @media not all and (min-width: 520px) {
   .host {
-    --gemo-pad-x: 12px;
+    --gemo-pad-x: 14px;
   }
 }
 
 .wrapper {
   --line-height: 24px;
-  --input-padding-top: 10px;
+  --input-padding-top: 14px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -37,9 +43,7 @@
   cursor: text;
   font-size: 16px;
   line-height: var(--line-height);
-  /* الصندوق الخارجي: زاوية ChatGPT الواسعة (24px) + خط رفيع + ظل جوّي
-     واحد هادئ — الوحيدة المقصودة في النظام المسطّح، تعطي الصندوق حضوره
-     دون أي إطار ثقيل. */
+  /* بطاقة واحدة: زاوية واسعة + خط رفيع + ظل جوّي خفيف — مرجع كلود */
   border-radius: 24px;
   border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-elevated);
@@ -55,8 +59,6 @@
     box-shadow: var(--gemo-composer-lift);
   }
 
-  /* التركيز: خط العلامة الهادئ + هالة نقطة brand خفيفة جداً (3px حلقة)
-     — دقيقة، بلا توهج مزعج، تحترم motion-reduced عبر قصرها على الألوان. */
   &:focus-within {
     border-color: var(--gemo-composer-focus-border);
     box-shadow:
@@ -66,7 +68,6 @@
 }
 
 /* ---------- وضعيات السياق (home/session) ---------- */
-
 .home,
 .session {
   box-shadow: var(--gemo-composer-ambient);
@@ -75,72 +76,6 @@
     box-shadow:
       0 0 0 3px var(--gemo-composer-focus-ring),
       var(--gemo-composer-ambient);
-  }
-}
-
-
-:global(body[data-ds-dark-theme]) 
-/* ---------- وضع التسجيل: تنفّس الهالة الزرقاء (كما هي بلا مساس) ---------- */
-.wrapper.recordingGlow {
-  position: relative;
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 42%, var(--dsw-alias-border-l2));
-}
-
-.wrapper.recordingGlow::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    78% 150% at 50% 112%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 38%, transparent) 0%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 20%, transparent) 44%,
-    transparent 80%
-  );
-  opacity: 0.6;
-  pointer-events: none;
-  animation: composerGlowBreath 2.8s ease-in-out infinite;
-}
-
-@keyframes composerGlowBreath {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-
-  50% {
-    opacity: 0.72;
-    transform: scale(1.02);
-  }
-}
-
-/* ---------- الوضع المضغوط (بث/فراغ غير مركّز): صندوق سطر واحد ---------- */
-/* لا قصّ بمقاس أقصى إطلاقاً (درس v9.5.1): كل ما في الصندوق يظهر دائماً. */
-.compact {
-  --line-height: 22px;
-  --input-padding-top: 10px;
-  max-height: none;
-}
-
-.compact .textarea,
-.compact .mirror {
-  min-height: calc(var(--line-height) + var(--input-padding-top));
-}
-
-.compact .composerRow {
-  padding-top: 4px;
-  padding-bottom: 4px;
-}
-
-.composerRow {
-  transition: padding 0.22s cubic-bezier(0.32, 0.72, 0.24, 1);
-}
-
-@media not all and (min-width: 768px) {
-  .compact {
-    max-height: none;
   }
 }
 
@@ -274,7 +209,7 @@
   background-color: var(--dsw-alias-state-error-primary);
 }
 
-/* عين معاينة الصورة داخل المصغّرة (v9.7.0 — كما هي) */
+/* عين معاينة الصورة داخل المصغّرة */
 .attachmentPreview {
   position: absolute;
   left: 6px;
@@ -304,10 +239,12 @@
   }
 }
 
-/* ---------- منطقة الكتابة ---------- */
+/* ---------- منطقة الكتابة (السطر العلوي) ---------- */
 .textareaWrapper {
   position: relative;
-  flex: 1 1 auto;
+  order: -1;
+  flex: 1 0 100%;
+  width: 100%;
   min-width: 0;
 }
 
@@ -332,13 +269,14 @@
 
 .textarea {
   position: relative;
+  z-index: 1;
   height: auto;
   max-height: 200px;
   resize: none;
   outline: none;
   overscroll-behavior: contain;
   background-color: transparent;
-  color: var(--dsw-alias-label-primary);
+  color: transparent;
   caret-color: var(--dsw-alias-brand-text);
   scrollbar-width: thin;
 
@@ -348,9 +286,8 @@
   }
 }
 
-/* التسجيل على الجوال: الطيف يأخذ السطر الأول، النص مخفيّ الارتفاع محفوظ */
-.textareaHidden {
-  visibility: hidden;
+.textareaComposing {
+  color: var(--dsw-alias-label-primary);
 }
 
 .mirror {
@@ -364,159 +301,134 @@
   overflow: hidden;
 }
 
-@media not all and (min-width: 768px) {
-  .wrapper {
-    flex-shrink: 0;
-    max-height: calc(var(--app-viewport-height, 100dvh) - 120px);
+.mirrorHighlight {
+  visibility: visible;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  z-index: 0;
+}
+
+.mirrorHidden {
+  visibility: hidden;
+}
+
+.mentionToken {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 5px;
+  padding: 0 3px;
+  margin: 0 1px 0 -1px;
+  font-weight: 580;
+}
+
+.linkToken {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 5px;
+  padding: 0;
+  margin: 0;
+  font-weight: 580;
+}
+
+.caretMarker {
+  display: inline;
+  width: 0;
+}
+
+/* ---------- سطر النص الحي أثناء التسجيل (نفس مقام الحقل) ---------- */
+.voiceLine {
+  display: flex;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(var(--line-height) + var(--input-padding-top));
+  padding: var(--input-padding-top) var(--gemo-pad-x) 0;
+  font-size: 16px;
+  line-height: var(--line-height);
+  color: var(--dsw-alias-label-primary);
+  cursor: default;
+  animation: voiceLineIn 0.18s var(--ds-ease-out, ease-out) both;
+}
+
+.voiceLineText {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+.voiceLinePlaceholder {
+  color: var(--dsw-alias-label-caption);
+}
+
+@keyframes voiceLineIn {
+  from {
+    opacity: 0.45;
+    transform: translateY(2px);
   }
 
-  .textareaWrapper {
-    min-height: 0;
-  }
-
-  .attachments,
-  .functionRow {
-    flex-shrink: 0;
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-/* ---------- صف الصندوق الواحد (نمط ChatGPT — v3.3) ----------
-   صف أفقي واحد: [+] والنموذج (يسار) — حقل الكتابة (وسط مرن) —
-   الجهد + الصوت/الإرسال (يمين). الصندوق نفسه حبة واحدة الحافة،
-   وينمو عمودياً مع النص الطويل بلا إعادة ترتيب. */
+/* ---------- صف الصندوق: الحقل سطراً كاملاً، وتحته شريط الأدوات ----------
+   flex-wrap يجعل textareaWrapper (order:-1، flex-basis 100%) في السطر
+   الأول وحده، ثم [+] والنموذج يساراً والمايك/الموجة/الإرسال يميناً. */
 .composerRow {
   display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  min-height: 34px;
-  padding: 6px 8px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 8px 12px 12px;
+  cursor: default;
 }
 
-/* عنقود يسار: زر + ثم منتقي النموذج */
 .toggles {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   align-items: center;
-  align-self: flex-end;
-  flex-wrap: nowrap;
-  gap: 2px;
-  height: 34px;
+  gap: 8px;
   min-width: 0;
+  height: var(--gemo-control-size);
 }
 
 .collapsedToggles .toggleLabel {
   display: none;
 }
 
-/* عنقود يمين: يلتصق بالنهاية بمسافة مرنة، لا هامش سالب يتقاطع مع
-   ما حوله (أصل أحد أخطاء التداخل القديمة). v2.8 — الفجوة 8px بدل 6px:
-   رقاقة الجهد لا تلتصق بزر الإرسال (أمر «كلمه high مقطوعه»). */
 .right {
   display: flex;
-  flex-shrink: 0;
+  flex: none;
   align-items: center;
-  align-self: flex-end;
-  gap: 4px;
-  height: 34px;
+  gap: 8px;
+  height: var(--gemo-control-size);
+  margin-inline-start: auto;
 }
 
-/* v3.3 — زوج الصوت عند الفراغ: ميكروفون الإملاء + القرص الأزرق للموجة
-   (نفس ترتيب صندوق ChatGPT في الصورة المرجعية). */
 .voicePair {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
 }
 
-.micSlot {
-  display: inline-flex;
-  align-items: center;
-}
-
-/* ≤340px: يبقى القرص الأزرق (نفس مسار الصوت مع الإرسال التلقائي) ويتسع
-   الحقل للنص الكامل — زرّا صوت لا يتسعان معاً في 320px. */
-@media not all and (min-width: 341px) {
-  .micSlot {
-    display: none;
-  }
-}
-
-.voiceModeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: #0285ff;
-  color: #ffffff;
-  cursor: pointer;
-  outline: none;
-  box-shadow: none;
-  transition:
-    background-color 0.16s var(--ds-ease-out, ease-out),
-    transform 0.15s var(--ds-ease-out, ease-out);
-
-  &:hover:not(.disabled) {
-    background: #1a94ff;
-  }
-
-  &:active:not(.disabled) {
-    transform: scale(0.96);
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-  }
-
-  &.disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-}
-
-.voiceWaveIcon {
-  display: block;
-}
-
-@media not all and (min-width: 768px) {
-  .composerRow {
-    padding: 5px 6px;
-  }
-
-  .toggles,
-  .right {
-    height: 36px;
-  }
-
-  .voiceModeButton {
-    width: 36px;
-    height: 36px;
-  }
-
-  .textarea {
-    padding-left: 2px;
-    padding-right: 2px;
-  }
-}
-
-/* ---------- زر «+» (28px سطح مكتب / 32px لمسة) ---------- */
+/* ---------- أزرار الدائرة الرمادية (+ والمايك والإيقاف) ---------- */
 .plusButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: var(--gemo-control-size);
+  height: var(--gemo-control-size);
   padding: 0;
   border: none;
   border-radius: 999px;
-  background: none;
-  color: var(--dsw-alias-label-secondary);
+  background: var(--gemo-control-bg);
+  color: var(--dsw-alias-label-primary);
   cursor: pointer;
   outline: none;
   transition:
@@ -525,8 +437,7 @@
     transform 0.15s var(--ds-ease-out, ease-out);
 
   &:hover:not(:disabled) {
-    color: var(--dsw-alias-label-primary);
-    background: var(--dsw-alias-interactive-bg-hover);
+    background: var(--gemo-control-bg-hover);
   }
 
   &:focus-visible {
@@ -543,17 +454,8 @@
   }
 }
 
-@media not all and (min-width: 768px) {
-  .plusButton {
-    /* لمس مريح على الجوال: 36px (مقاس ChatGPT للجوال) — الزر نفسه بلا مساحة سلبية */
-    width: 36px;
-    height: 36px;
-  }
-}
-
 .plusButtonOpen {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
+  background: var(--gemo-control-bg-hover);
 }
 
 .plusButtonOpen .plusIcon {
@@ -561,29 +463,69 @@
 }
 
 .plusIcon {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   transition: transform 0.16s var(--ds-ease-out, ease-out);
 }
 
-/* ---------- زر الإرسال: 34px، دائرة نظيفة مسطحة ----------
- * v2.8 (أمر «زيل منها الشادو المحيط بيها خليها نضيفه مع صندوق الإدخال") —
- * كل الظلال المحيطة والإبرازات الداخلية أُزيلت من الجذور في الثيمين: دائرة
- * صلبة نظيفة تندمج مع صندوق الإدخال، بلا أي glow أو ظل خارجي في أي حالة. */
+/* ---------- قرص الصوت الأسود (نمط الصورة): موجة بيضاء ---------- */
+.voiceButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--gemo-control-size);
+  height: var(--gemo-control-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--gemo-control-primary);
+  color: var(--gemo-control-on-primary);
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out),
+    opacity 0.15s var(--ds-ease-out, ease-out);
+
+  &:hover:not(.disabled) {
+    background: var(--gemo-control-primary-hover);
+  }
+
+  &:active:not(.disabled) {
+    transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+
+  &.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+}
+
+.voiceWaveIcon {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- زر الإرسال: دائرة صلبة (سوداء في الفاتح، فاتحة في الداكن) ---------- */
 .sendButton {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  /* R11 (أمر «ايقوناته مش متكامل و صغيره»): 34px — مقاس فتحة يمين موحّد
-     (send ↔ stop ↔ mic تبادل في نفس المكان)، والأيقونة 20px داخله. */
-  width: 34px;
-  height: 34px;
+  width: var(--gemo-control-size);
+  height: var(--gemo-control-size);
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: #f0eee6;
-  color: #1f1e1d;
+  background: var(--gemo-control-primary);
+  color: var(--gemo-control-on-primary);
   cursor: pointer;
   box-shadow: none;
   transition:
@@ -592,47 +534,60 @@
     transform 0.15s var(--ds-ease-out, ease-out);
 
   &:not(.disabled):hover {
-    background: #faf9f5;
-    transform: translateY(-1px);
+    background: var(--gemo-control-primary-hover);
+    box-shadow: none;
   }
 
   &:not(.disabled):active {
     transform: scale(0.96);
+    box-shadow: none;
   }
 
   &.disabled {
     color: var(--dsw-alias-label-caption);
-    background: var(--dsw-alias-bg-skeleton);
+    background: var(--gemo-control-bg);
     cursor: not-allowed;
   }
 }
 
-/* الفاتح: دائرة قرب سوداء + سهم أبيض — نفس النظافة المسطحة */
-:global(body:not([data-ds-dark-theme])) .sendButton {
-  background: #1a1915;
-  color: #faf9f5;
-  box-shadow: none;
-}
-
-:global(body:not([data-ds-dark-theme])) .sendButton:not(.disabled):hover {
-  background: #2e2c26;
-  box-shadow: none;
-}
-
-:global(body:not([data-ds-dark-theme])) .sendButton:not(.disabled):active {
-  transform: scale(0.96);
-  box-shadow: none;
-}
-
 .sendIcon {
   display: block;
+  width: 20px;
+  height: 20px;
   transform: translateY(0.5px);
 }
 
-/* زر الإيقاف: أيقونة 20px داخل 34px — نفس مقياس سهم الإرسال (تكامل بصري). */
+/* ---------- زر الإيقاف (أثناء البث): دائرة رمادية بمربع داكن — مرجع الصورة ---------- */
+.stopButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--gemo-control-size);
+  height: var(--gemo-control-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--gemo-control-bg);
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    background: var(--gemo-control-bg-hover);
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+}
+
 .stopButton svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
 }
 
 /* تبادل الحقبة اليمنى (mic ↔ send ↔ stop) — نفس حركة 160ms */
@@ -649,22 +604,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-/* v2.8 — زر الإيقاف يشغل نفس فتحة زر الإرسال (34px) فيستحق نفس
-   النظافة المسطحة: بلا حافة زجاجية ولا ظل خارجي، مثل السهم تماماً. */
-.stopButton {
-  box-shadow: none;
-
-  &:not(.disabled):hover {
-    background: var(--dsw-alias-button-primary-hover);
-    transform: translateY(-1px);
-    box-shadow: none;
-  }
-
-  &:not(.disabled):active {
-    transform: scale(0.96);
   }
 }
 
@@ -758,7 +697,7 @@
   }
 }
 
-/* رقاقة المهارة بمسح البرق (كما هي بلا مساس) */
+/* رقاقة المهارة بمسح البرق */
 .skillChip {
   position: relative;
   display: inline-flex;
@@ -835,63 +774,8 @@
 :global(body.motion-off) .queuedRow,
 :global(body.motion-off) .queuedDot,
 :global(body.motion-off) .actionSwap,
-:global(body.motion-off) .wrapper.recordingGlow::before {
+:global(body.motion-off) .voiceLine {
   animation: none;
-}
-
-:global(body.motion-reduced) .toolChip,
-:global(body.motion-reduced) .skillChip,
-:global(body.motion-reduced) .skillChipName,
-:global(body.motion-reduced) .queuedRow,
-:global(body.motion-reduced) .queuedDot,
-:global(body.motion-reduced) .actionSwap,
-:global(body.motion-reduced) .wrapper.recordingGlow::before {
-  animation: none;
-}
-
-/* ---------- طبقة المرآة الملونة (mentions/links) ---------- */
-.textarea {
-  color: transparent;
-}
-
-.textareaComposing {
-  color: var(--dsw-alias-label-primary);
-}
-
-.mirrorHighlight {
-  visibility: visible;
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary);
-  z-index: 0;
-}
-
-.textarea {
-  z-index: 1;
-}
-
-.mirrorHidden {
-  visibility: hidden;
-}
-
-.mentionToken {
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  border-radius: 5px;
-  padding: 0 3px;
-  margin: 0 1px 0 -1px;
-  font-weight: 580;
-}
-
-.linkToken {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-  border-radius: 5px;
-  padding: 0;
-  margin: 0;
-  font-weight: 580;
-}
-
-.caretMarker {
-  display: inline;
-  width: 0;
 }
 
 /* ---------- شريط الإرسال المؤجّل ---------- */
@@ -1036,33 +920,59 @@
   height: 13px;
 }
 
-/* v3.3 — لمسة الجوال على أزرار الصندوق (36px مثل مرجع ChatGPT) */
+/* ---------- الهاتف: مقاسات لمس مريحة ومسافات أضيق ---------- */
 @media not all and (min-width: 768px) {
-  .sendButton {
-    width: 36px;
-    height: 36px;
+  .wrapper {
+    flex-shrink: 0;
+    max-height: calc(var(--app-viewport-height, 100dvh) - 120px);
   }
-}
 
-/* v3.3 — الهواتف الضيقة (≤380px): مساحة أكبر للحقل كي يظهر النص الكامل */
-@media not all and (min-width: 381px) {
+  .attachments {
+    flex-shrink: 0;
+  }
+
+  .host {
+    --gemo-control-size: 36px;
+  }
+
   .composerRow {
-    padding: 4px 6px;
+    column-gap: 8px;
+    row-gap: 6px;
+    padding: 8px 10px 10px;
   }
 
   .toggles,
-  .right {
-    height: 32px;
+  .right,
+  .voicePair {
+    gap: 6px;
+  }
+}
+
+@media not all and (min-width: 381px) {
+  .host {
+    --gemo-control-size: 34px;
+    --gemo-pad-x: 12px;
   }
 
-  .plusButton,
-  .sendButton,
-  .voiceModeButton {
-    width: 32px;
-    height: 32px;
+  .composerRow {
+    column-gap: 6px;
+    row-gap: 5px;
+    padding: 6px 8px 8px;
   }
 
-  .textarea::placeholder {
-    font-size: 14px;
+  .toggles,
+  .right,
+  .voicePair {
+    gap: 5px;
+  }
+
+  .textarea,
+  .mirror,
+  .voiceLine {
+    font-size: 15px;
+  }
+
+  .voiceLine {
+    -webkit-line-clamp: 2;
   }
 }

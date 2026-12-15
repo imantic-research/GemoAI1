@@ -7,31 +7,44 @@
   overflow: hidden;
 }
 
-/* v1.44.0（用户四点视觉反馈根治）：
-   1) 垂直正中 —— 上下留白对称（旧版 64px 底 padding 把整组顶到上半屏）；
-   2) 五卡同排 —— 宽屏五枚能力卡等宽铺满一行（旧版 4+1 断行失衡），
-      直排 16px 图标（无图标盒）让完整标签放得下 —— Manus 参考同款药丸；
-   3) 三边同线 —— 标题 / 卡片行 / 发送框共用同一 max-width（780px），
-      左右边缘完全对齐；
-   4) 标题减负 —— 30px/700 → 26px/600，与整体轻量层级一致。 */
+/* v3.4 (أمر «صندوق تبع شات … يصير دائما الأسفل و بي دقه» + «شد ايقونه و
+   حطه في وسط و صغر فيه»):
+   - الصندوق يبقى ملتصقاً بأسفل الشاشة دائماً (كما في جلسة المحادثة)؛
+   - منطقة البطل (التميمة + التحية + البطاقات) تتوسط المساحة المتبقية
+     أعلاه فقط — فلا يقفز الصندوق من الوسط إلى الأسفل عند أول رسالة. */
 .welcome {
   position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   box-sizing: border-box;
   width: 100%;
   max-width: 800px;
+  height: 100%;
   margin: auto;
-  padding: 24px 32px;
+  padding: 24px 32px 18px;
 }
 
-/* ---------- v1.43.0 入场动画（用户命令 «حسن انميشين عن دخول كا انميشين event»） ----------
- * v2.8: مرحلة التميمة حُذفت مع التميمة — التحية → البطاقات → صندوق
- * الكتابة، fade + rise 16px، منحنى مرن (cubic-bezier(0.22, 1, 0.36, 1))،
- * stagger 70ms؛ المفتاح الوحيد body.motion-off يوقف كل الحركات (v0.7.8). */
+.hero {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  padding-top: 12px;
+}
+
+/* التميمة في الوسط فوق التحية — مقاسها الأصغر في GemoMascot.module.css */
+.heroMascot {
+  flex: none;
+  margin-bottom: 8px;
+}
+
+/* ---------- v1.43.0 入场动画（fade + rise 16px، stagger 70ms） ---------- */
 .enterTitle {
   animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
 }
@@ -56,10 +69,7 @@
   }
 }
 
-/* v2.8 (أمر «زيلها مانريد صوره في وسط») — تميمة وسط الشات أُزيلت من
- * الجذور: لا صورة فوق التحية في الشاشة الرئيسية ولا على الجوال. */
-
-/* ---------- كتلة التحية (v0.8.1): الاسم وحده — العلامة الصغيرة تحته أُزيلت ---------- */
+/* ---------- كتلة التحية ---------- */
 .titleBlock {
   display: flex;
   flex-direction: column;
@@ -77,10 +87,7 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* ---------- v2.6 — خط اليد تحت التحية (فكرة المرجع، بإعادة رسم نظيفة) ----------
- * خطّان رقيقان دافئان ينحنيان تحت الاسم، يُرسمان مرة واحدة بعد ظهور
- * العنوان (draw-in بـ stroke-dashoffset) ثم يبقيان خافتين. لا وميض، ولا
- * يغطيان النص (تحت خط الأساس مباشرة). */
+/* ---------- v2.6 — خط اليد تحت التحية ---------- */
 .flourish {
   display: block;
   width: 148px;
@@ -114,9 +121,7 @@
   stroke: #f0a17d;
 }
 
-/* v2.7 — الخط تحت الاسم بالضبط (أمر «مش متوسط، تحت الاسم بي دقه»):
-   span نسبي ينسد حول الاسم الأول، والخط المرسوم يتمدد بعرض الاسم نفسه
-   (preserveAspectRatio=none) ويجلس تحت خط الأساس مباشرة. */
+/* v2.7 — الخط تحت الاسم بالضبط */
 .nameUnder {
   position: relative;
   display: inline-block;
@@ -141,7 +146,7 @@
   }
 }
 
-/* ---------- 能力卡片（v1.44.0：宽屏五枚等宽一整行 —— 与发送框左右同线） ---------- */
+/* ---------- 能力卡片 ---------- */
 .cards {
   display: flex;
   flex-wrap: nowrap;
@@ -153,8 +158,6 @@
 
 .card {
   display: flex;
-  /* v2.4 — البطاقات بعرض محتواها الطبيعي: أطول تسمية («Research a topic»)
-     كانت تُقصّ بثلاث نقط في توزيع الأعمدة المتساوية. */
   flex: 0 1 auto;
   align-items: center;
   justify-content: center;
@@ -200,7 +203,6 @@
     0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
-/* v1.44.0：直排 lucide 图标（16px，无底盒）—— 完整标签放得下且更贴近参考 */
 .cardIcon {
   display: flex;
   align-items: center;
@@ -220,6 +222,7 @@
 }
 
 .composer {
+  flex: none;
   width: 100%;
 }
 
@@ -231,13 +234,10 @@
 }
 
 :global(body.motion-off) .flourishLine,
-:global(body.motion-off) .flourishTail,
-:global(body.motion-reduced) .flourishLine,
-:global(body.motion-reduced) .flourishTail {
+:global(body.motion-off) .flourishTail {
   animation: none;
   stroke-dashoffset: 0;
 }
-
 
 @media (max-width: 439px) {
   .title {
@@ -246,10 +246,7 @@
   }
 }
 
-/* v0.7.1 — تذييل روابط المساعدة/الشروط/الخصوصية حُذف مع مكوّنه
- * (أمر «زيلهم من تبع الشات»)؛ لا .footer / .footerLink / .footerDot بعدها. */
-
-/* 窄屏（<768px）：بطاقات的自然换行 + الماسكوت يبقى مرئياً (P1.12) + مسافات أضيق */
+/* 窄屏（<768px）：نفس قاعدة «الصندوق دائماً في الأسفل» */
 @media not all and (min-width: 768px) {
   .container {
     flex-direction: column;
@@ -257,19 +254,24 @@
 
   .welcome {
     flex: 1;
+    height: auto;
     min-height: 0;
-    justify-content: center;
     max-width: none;
     margin: 0;
-    /* المساحة الآمنة السفلية تُحسب على .composer (مرة واحدة) */
     padding: 0 16px;
+    justify-content: flex-end;
   }
 
-  /* P1.12 — أُلغي مع التميمة (v2.8): لا صورة في وسط الشات على الجوال */
+  .hero {
+    padding-top: 8px;
+  }
+
+  .heroMascot {
+    margin-bottom: 4px;
+  }
 
   .titleBlock {
     flex-shrink: 0;
-    /* P1.12 — تقليل الفراغ: بدل margin auto الذي يوسّع المسافة العلوية */
     margin: 0 0 12px;
   }
 
@@ -305,11 +307,6 @@
 
   .composer {
     flex-shrink: 0;
-  }
-
-  /* v0.7.1 — سطر التنويه (.caveat «AI-generated…») وروابط التذييل أُزيلا
-     من الشاشة؛ المساحة الآمنة تُحسب الآن على .composer نفسه (مرة واحدة). */
-  .composer {
     padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   }
 }

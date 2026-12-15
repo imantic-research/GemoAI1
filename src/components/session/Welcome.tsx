@@ -6,6 +6,7 @@ import { setDraftText } from '../../services/chat/drafts.js'
 import { Globe, Presentation, Telescope } from '../base/lucideMood.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { DottedBackground } from './DottedBackground.js'
+import { GemoMascot } from './GemoMascot.js'
 import { MobileHeader } from './MobileHeader.js'
 import { useAuth } from '../../services/auth/store.js'
 import { useSettings } from '../../services/settings.js'
@@ -123,6 +124,8 @@ export const Welcome = () => {
         {/* v2.6 — فكرة المرجع الذي أرسله المستخدم (الإطار الأحمر): خط يد مرسوم
             تحت التحية نفسها. هنا يُرسم مرة واحدة مع الدخول، دافئ وخافت، وليس
             زخرفة ثابتة تزاحم النص. */}
+        <div className={styles.hero}>
+        <GemoMascot className={styles.heroMascot} />
         <div className={clsx(styles.titleBlock, styles.enterTitle)}>
           <h1 className={styles.title}>
             {withName ? (
@@ -176,6 +179,7 @@ export const Welcome = () => {
               <span className={styles.cardName}>{t(nameKey)}</span>
             </button>
           ))}
+        </div>
         </div>
         <div className={clsx(styles.composer, styles.enterComposer)}>
           <ChatInput sessionId={null} />

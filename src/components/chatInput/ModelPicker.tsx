@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CheckIcon, ChevronDownIcon, BrainIcon } from '../base/lucideMood.js'
+import { CheckIcon, BrainIcon } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   useProviders,
@@ -161,7 +161,6 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
         }}
       >
         <span className={styles.triggerLabel}>{current?.name ?? active.name}</span>
-        <ChevronDownIcon className={clsx(styles.chevron, open && styles.chevronOpen)} aria-hidden />
       </button>
       {open
         ? createPortal(

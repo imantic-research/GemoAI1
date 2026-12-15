@@ -188,16 +188,13 @@ test('v0.7.2: أيقونات Beta mood + مقايس DeepSeek 2026 في الإر�
   assert.ok(hero.includes("from 'lucide-react'"), 'icons come from the official Lucide React package')
   assert.ok(hero.includes('width={px}') && hero.includes('height={box}'), 'requested px must drive the svg box')
 
-  // 2) R11 (أمر «ايقوناته مش متكامل و صغيره»): زر الإرسال 34px والأيقونة
-  //    20px داخله (نفس مقياس سهم/إيقاف/مايك) — عائلة واحدة متكاملة؛ + زر
-  //    28px، زوايا صندوق 16px.
-  //    v2.8 (أمر «زيل منها الشادو المحيط بيها خليها نضيفه مع صندوق الإدخال»):
-  //    عائلة Liquid Glass على زر الإرسال أُزيلت من الجذور — لا حافة علوية
-  //    لامعة ولا ظل داخلي سفلي ولا ظل خارجي في أي حالة أو ثيم: دائرة مسطحة
-  //    نظيفة تندمج مع صندوق الإدخال، والرد السليم للضغط يبقى scale(0.96).
+  // 2) v3.4 (مرجع كلود): كل أزرار الصندوق دائرة واحدة بمقاس موحّد
+  //    --gemo-control-size (38px مكتبي / 36px جوال / 34px ضيق)، والإرسال
+  //    قرص صلب بلا أي ظل، ومربع الإيقاف 16px داخل دائرة رمادية.
   const css = read('src/components/chatInput/ChatInput.module.css')
-  assert.ok(css.includes('width: 34px') && css.includes('height: 34px'), '34px unified send/stop/mic slot')
-  assert.ok(css.includes('.stopButton svg') && css.includes('width: 20px'), 'stop icon optically matches the send arrow')
+  assert.ok(css.includes('--gemo-control-size: 38px'), 'unified 38px control slot')
+  assert.ok(css.includes('width: var(--gemo-control-size)') && css.includes('height: var(--gemo-control-size)'), 'send/stop/plus share one control size')
+  assert.ok(css.includes('.stopButton svg') && css.includes('width: 16px'), 'stop square inside the light circle')
   assert.ok(!css.includes('inset 0 1px 0 rgba(255, 255, 255, 0.42)'), 'v2.8: liquid glass specular rim removed')
   assert.ok(!css.includes('inset 0 1px 0'), 'v2.8: no inset rim on the send button in any state')
   assert.ok(!css.includes('0 2px 8px rgba(20, 24, 34, 0.18)') && !css.includes('0 2px 6px rgba(20, 24, 34, 0.28)'), 'v2.8: no drop shadow around the send button')
@@ -206,7 +203,7 @@ test('v0.7.2: أيقونات Beta mood + مقايس DeepSeek 2026 في الإر�
   assert.ok(css.includes('scale(0.96)'), 'physical press feedback')
 
   const voice = read('src/components/chatInput/VoiceButton.module.css')
-  assert.ok(voice.includes('width: 34px'), 'mic slot matches the 34px send button')
+  assert.ok(voice.includes('var(--gemo-control-size'), 'mic slot matches the unified send button size')
 })
 
 test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood (أمر «Text Shimmer مش شغال، صلح من جذور»)', () => {

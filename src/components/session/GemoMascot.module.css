@@ -3,20 +3,23 @@
  * فقط، بلا أي معالجة — لا ظل، لا توهج، لا فلتر، لا حركة.
  *
  * R11 — التميمة بثيمين: نسخة فاتحة ونسخة داكنة لنفس الشخصية، تُبدَّل
- * بتبديل عرض CSS خالص (لا وميض تحميل لأن الصورتين محمّلتان معاً). */
+ * بتبديل عرض CSS خالص (لا وميض تحميل لأن الصورتين محمّلتان معاً).
+ *
+ * v3.4 (أمر «شد ايقونه و حطه في وسط و صغر فيه»): التميمة في وسط شاشة
+ * البداية فوق التحية بمقاس أصغر (56px / 48px على الهاتف). */
 
 .mascot {
   display: grid;
   place-items: center;
-  width: 112px;
-  height: 112px;
+  width: 64px;
+  height: 64px;
 }
 
 /* الصورة نفسها: مربعة المنشأ (1600×1600) فتُعرض بعرض المنطقة كاملًا. */
 .art {
   display: block;
-  width: 96px;
-  height: 96px;
+  width: 56px;
+  height: 56px;
   user-select: none;
 }
 
@@ -34,12 +37,12 @@
 
 @media not all and (min-width: 768px) {
   .mascot {
-    width: 88px;
-    height: 88px;
+    width: 56px;
+    height: 56px;
   }
 
   .art {
-    width: 76px;
-    height: 76px;
+    width: 48px;
+    height: 48px;
   }
 }
