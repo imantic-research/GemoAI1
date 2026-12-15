@@ -5,7 +5,7 @@
   box-sizing: border-box;
   width: 261px;
   height: 100%;
-  padding: 6px 12px 0;
+  padding: 8px 12px 0;
   border-right: 1px solid var(--dsw-alias-border-l1);
   background-color: var(--dsw-specific-sidebar-fill);
   transition:
@@ -13,15 +13,17 @@
     border-color 0.35s var(--ds-ease-in-out);
 }
 
+/* v3.5 — الرأس العلوي: صف واحد هادئ (wordmark يساراً + زرّان دائريان
+   يميناً) بارتفاع لمس مريح وهوامش متوازنة على المكتب والهاتف. */
 .top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   box-sizing: border-box;
-  height: 48px;
-  margin-bottom: 10px;
-  padding: 15px 0 10px 4px;
+  min-height: 54px;
+  margin-bottom: 8px;
+  padding: 10px 0 6px 4px;
   flex-shrink: 0;
 }
 
@@ -113,12 +115,12 @@
 .appName {
   min-width: 0;
   overflow: hidden;
-  /* 几何无衬线 wordmark：Geist 与 ChatGPT/DeepSeek 标志字体的干净气质一致 */
+  /* 几何无衬线 wordmark: Geist — حروف متناسقة ووزن ثابت على كل المقاسات */
   font-family: 'Geist', var(--dsw-font-family);
-  font-size: 20px;
-  line-height: 24px;
-  font-weight: 650;
-  letter-spacing: -0.022em;
+  font-size: 21px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dsw-alias-label-primary);
@@ -146,7 +148,7 @@
   align-items: center;
   gap: 9px;
   box-sizing: border-box;
-  height: 34px;
+  height: 36px;
   padding: 0 10px;
   /* v1.18.2：主导航项（Plugins / My Gemo）不参与收缩 —— 导航区改 flex:1 后
    * 保护顶部区渲染不变（高度、间距、图标原样）。 */
@@ -295,8 +297,8 @@
   flex-shrink: 0;
   box-sizing: border-box;
   width: 100%;
-  height: 38px;
-  margin-bottom: 6px;
+  height: 40px;
+  margin-bottom: 8px;
   padding: 0 10px;
   border-radius: 12px;
   border: none;
@@ -324,14 +326,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   margin-right: 10px;
   color: var(--dsw-alias-label-secondary);
 
   svg {
-    width: 16px;
-    height: 16px;
+    width: 17px;
+    height: 17px;
   }
 }
 
@@ -606,37 +608,102 @@
 }
 
 /* ---------- 旧版收起态悬浮胶囊（v1.22.5 已由图标轨整体取代 —— 规则删除） ---------- */
+/* v3.5 — الدرج المنزلق على الهاتف: حافة مستديرة وظل واضح وانزلاق ناعم
+   من اليسار + براحة أعلى/أسفل تراعي شريط النظام (safe-area). */
 .drawer {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
   z-index: 800;
+  overflow: hidden;
+  border-radius: 0 20px 20px 0;
+  box-shadow:
+    0 0 0 1px var(--dsw-alias-border-l1),
+    0 18px 48px -12px rgba(15, 18, 25, 0.28);
+  animation: mobile-sider-in 0.28s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+@keyframes mobile-sider-in {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
 }
 
 .drawerMask {
   position: absolute;
   inset: 0;
   z-index: 799;
+  background: rgba(15, 18, 25, 0.32);
+  backdrop-filter: blur(2px);
+  animation: mobile-sider-mask-in 0.22s ease both;
+}
+
+@keyframes mobile-sider-mask-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+:global(body.motion-off) .drawer,
+:global(body.motion-off) .drawerMask,
+:global(body.motion-reduced) .drawer,
+:global(body.motion-reduced) .drawerMask {
+  animation: none;
 }
 
 .mobile {
-  width: 300px;
+  width: min(320px, calc(100vw - 48px));
   max-width: calc(100vw - 48px);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 14px env(safe-area-inset-bottom, 0px);
+
+  .top {
+    padding-right: 2px;
+    padding-left: 2px;
+  }
+
+  .topActions {
+    gap: 4px;
+
+    button {
+      width: 38px;
+      height: 38px;
+    }
+  }
+
+  .newChat {
+    height: 44px;
+    margin-bottom: 6px;
+    font-size: 15px;
+  }
+
+  .navItem {
+    height: 42px;
+    font-size: 14.5px;
+  }
 
   .sectionHeader {
-    padding: 4px 10px 3px;
+    padding: 6px 10px 4px;
     font-size: 14px;
     line-height: 22px;
   }
 
   .bottom {
     height: auto;
-    padding: 12px 0;
+    padding: 10px 0 12px;
   }
 
   .settings {
-    padding: 9px 10px;
+    min-height: 44px;
+    padding: 8px 10px;
   }
 
   .settingsIcon {

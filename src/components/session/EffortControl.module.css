@@ -1,89 +1,18 @@
 /**
- * v3.4 — متحكم الجهد على هندسة مرجع كلود (الصورة الثانية):
- * رقاقة حبّة رمادية بنفس عائلة رقاقة النموذج (--gemo-control-size /
- * --gemo-control-bg)، ولوحة عائمة بزاوية 24px: عنوان كبير، صفوف نصّية
- * بلا أيقونات، الصف المختار حبّة زرقاء فاتحة باسم أزرق وعلامة صح زرقاء،
- * نص توضيحي، ثم فاصل وصف Thinking بمفتاح تبديل.
+ * v3.5 — لوحة الجهد على هندسة مرجع كلود (الصورة الثانية) بدقة:
+ * 340px، زاوية 24px، عنوان «Effort»، فاصل رقيق، صفوف نصّية 44px، الصف
+ * المختار حبّة زرقاء فاتحة باسم أزرق وعلامة صح زرقاء، نص توضيحي، فاصل،
+ * ثم صف Thinking بمفتاح تبديل (42×24). كل الألوان من رموز الثيم.
+ * تُفتح من صف «Effort ›» داخل نافذة النموذج فوق الصندوق.
  */
 
-/* ---------- الرقاقة (الزر) ---------- */
-.trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  height: var(--gemo-control-size, 38px);
-  padding: 0 14px 0 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--gemo-control-bg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent));
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  outline: none;
-  transition:
-    background-color 0.16s var(--ds-ease-out, ease-out),
-    color 0.16s var(--ds-ease-out, ease-out);
-
-  &:hover {
-    background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
-  }
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-  }
-
-  &:active {
-    transform: scale(0.97);
-  }
-}
-
-.triggerOpen,
-.triggerActive {
-  color: var(--dsw-alias-label-primary);
-}
-
-.triggerOpen {
-  background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
-}
-
-.triggerLabel {
-  flex: none;
-  white-space: nowrap;
-}
-
-@media not all and (min-width: 768px) {
-  .trigger {
-    padding: 0 12px 0 10px;
-    font-size: 13px;
-  }
-}
-
-@media not all and (min-width: 381px) {
-  .trigger {
-    gap: 4px;
-    padding: 0 9px 0 8px;
-    font-size: 12px;
-  }
-
-  .trigger svg {
-    width: 13px;
-    height: 13px;
-  }
-}
-
-/* ---------- اللوحة العائمة ---------- */
 .menu {
   position: fixed;
-  z-index: 80;
+  z-index: 81;
   width: 340px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 16px);
   box-sizing: border-box;
-  padding: 0 0 4px;
+  padding: 0 0 2px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 24px;
   background: var(--dsw-alias-bg-elevated, #fff);
@@ -91,7 +20,15 @@
     0 1px 4px -1px rgba(20, 24, 34, 0.08),
     0 16px 40px -12px rgba(20, 24, 34, 0.22);
   animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.menu::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes menu-pop-in {
@@ -128,18 +65,20 @@
   animation: none;
 }
 
+/* ---------- العنوان والفاصل ---------- */
 .menuHead {
   display: flex;
   align-items: center;
-  padding: 18px 20px 14px;
+  min-height: 24px;
+  padding: 18px 20px 12px;
 }
 
 .menuTitle {
   color: var(--dsw-alias-label-primary);
-  font-size: 18px;
+  font-size: 19px;
   line-height: 24px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
 }
 
 .menuDivider {
@@ -148,29 +87,31 @@
   background: var(--dsw-alias-border-l2);
 }
 
+/* ---------- قائمة الخيارات ---------- */
 .menuList {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 10px 10px 6px;
+  gap: 0;
+  padding: 8px 10px 6px;
 }
 
-/* ---------- صف الخيار: نص فقط (بلا أيقونات ولا أوصاف) ---------- */
 .option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   box-sizing: border-box;
-  min-height: 46px;
-  padding: 10px 14px;
+  min-height: 44px;
+  padding: 10px 12px;
   border: none;
-  border-radius: 16px;
+  border-radius: 14px;
   background: none;
+  color: var(--dsw-alias-label-primary);
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: background 0.14s var(--ds-ease-in-out, ease-in-out);
+  outline: none;
+  transition: background-color 0.14s var(--ds-ease-in-out, ease-in-out);
 
   &:hover,
   &.optionHighlight {
@@ -179,7 +120,6 @@
 
   &:focus-visible {
     box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-    outline: none;
   }
 }
 
@@ -195,20 +135,20 @@
   white-space: nowrap;
 }
 
-/* حبّة «Recommended» الرمادية — تظهر فقط للمستوى الذي يدعمه النموذج */
+/* حبّة «Recommended» الرمادية — تظهر على Medium */
 .optionTag {
   flex: none;
   padding: 2px 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
   color: var(--dsw-alias-label-secondary);
   font-size: 11.5px;
   font-weight: 500;
-  line-height: 15px;
+  line-height: 16px;
   white-space: nowrap;
 }
 
-/* الصف المختار: حبّة زرقاء فاتحة + اسم وعلامة صح بالأزرق (مرجع الصورة) */
+/* الصف المختار: حبّة زرقاء فاتحة + اسم وعلامة صح بالأزرق */
 .optionSelected {
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
 
@@ -220,6 +160,10 @@
 
 .optionSelected .optionName {
   color: var(--dsw-alias-brand-text);
+}
+
+.optionSelected .optionTag {
+  background: var(--dsw-alias-bg-elevated);
 }
 
 .optionSelected .optionCheck {
@@ -263,7 +207,8 @@
   gap: 12px;
   width: 100%;
   box-sizing: border-box;
-  padding: 14px 20px 14px;
+  min-height: 56px;
+  padding: 14px 20px 16px;
   border: none;
   background: none;
   font: inherit;
@@ -327,20 +272,43 @@
   transform: translateX(18px);
 }
 
+:global([dir='rtl']) .switchKnob {
+  left: auto;
+  right: 3px;
+}
+
+:global([dir='rtl']) .switchOn .switchKnob {
+  transform: translateX(-18px);
+}
+
 :global(body.motion-off) .switch,
-:global(body.motion-off) .switchKnob {
+:global(body.motion-off) .switchKnob,
+:global(body.motion-reduced) .switch,
+:global(body.motion-reduced) .switchKnob {
   transition: none;
 }
 
-/* ---------- الهاتف: لوحة بعرض الشاشة تقريباً ومساحات أضيق ---------- */
+/* ---------- الهاتف: هوامش 12px من الشاشة، مساحات أضيق، لمس 44px ---------- */
 @media not all and (min-width: 480px) {
+  /* الهاتف: هوامش 12px متساوية من الجهتين — لا انزياح مع ارتكاز الصندوق. */
   .menu {
-    width: calc(100vw - 24px);
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
     border-radius: 22px;
   }
 
   .menuHead {
-    padding: 16px 18px 12px;
+    padding: 16px 18px 10px;
+  }
+
+  .menuTitle {
+    font-size: 18px;
+  }
+
+  .menuList {
+    padding: 6px 8px 4px;
   }
 
   .menuNote {
@@ -348,6 +316,33 @@
   }
 
   .thinkingRow {
-    padding: 13px 18px;
+    padding: 13px 18px 15px;
+  }
+}
+
+@media not all and (min-width: 360px) {
+  .menu {
+    left: 8px !important;
+    right: 8px !important;
+    border-radius: 20px;
+  }
+
+  .menuHead {
+    padding: 14px 16px 8px;
+  }
+
+  .option {
+    min-height: 42px;
+    padding: 8px 10px;
+  }
+
+  .menuNote {
+    padding: 2px 16px 12px;
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  .thinkingRow {
+    padding: 12px 16px 14px;
   }
 }

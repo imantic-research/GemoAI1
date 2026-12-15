@@ -1,17 +1,22 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CheckIcon, BrainIcon } from '../base/lucideMood.js'
-import { useTranslate } from '../../i18n/index.js'
+import { CheckIcon, BrainIcon, ChevronRightIcon } from '../base/lucideMood.js'
+import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import {
   useProviders,
   setProviderDefaultModel,
   getActiveModelId,
   getActiveModelInfo,
+  useModelEfforts,
   GEMO_CLOUD_PROVIDER_ID,
   GEMO_MODEL_ID,
 } from '../../services/providers/store.js'
-import { supportsThinking } from '../../services/providers/capabilities.js'
+import {
+  EFFORT_LEVEL_KEYS,
+  getSupportedEfforts,
+  supportsThinking,
+} from '../../services/providers/capabilities.js'
 import { setThinking, useSettings } from '../../services/settings.js'
 import {
   anchoredFloatingStyle,
@@ -20,30 +25,26 @@ import {
   type Side,
   type Align,
 } from '../base/anchored.js'
+import { openEffortMenu } from './effortMenuState.js'
 import styles from './ModelPicker.module.css'
 
 type MenuRow =
   | { kind: 'model'; id: string; name: string; tag: string; desc: string; index: number }
+  | { kind: 'effort' }
   | { kind: 'thinking' }
 
 /**
- * R11 (أمر المستخدم: «تبع اختيار نموذج غير و يصير في تبع صندوق تبع كتابه حطه
- * بي دقه جنب + و حسنه فتحه و فتح و تصميمي») — منتقي النموذج انتقل من رأس
- * الصفحة إلى داخل صندوق الكتابة نفسه، بجوار زر «+» مباشرة: رقاقة هادئة تحمل
- * اسم النموذج الحالي، تفتح قائمة عائمة فوق الصندوق (لا تغطي حقل الكتابة)
- * بنفس لغة لوحة «+» البصرية — صعود ناعم.
- *
- * v2.8 (أمر «المافذه لي تفتح مره مره كبيره صغر فيها و حسن فيها») —
- * القائمة صارت أخف وأصغر: عرض 284px، صفوف 5px، سقف ارتفاع 380px مع تمرير
- * داخلي للقوائم الطويلة — نفس البنية، حجم أقل، تفاصيل أدق.
- *
- * صف التفكير (DeepThink) يبقى ذيل القائمة بأيقونة الدماغ الحقيقية وحالة
- * On/Off — نفس سلوك v2.6 لكن في المكان الجديد الموحّد (مكتبي + جوال).
+ * v3.5 — نافذة النموذج (مرجع كلود، الصورة الأولى):
+ * قائمة النماذج + صف «Effort ›» يفتح لوحة الجهد المنبثقة (Claude-style)
+ * عند تفعيل التفكير فقط + صف Thinking بمفتاح تبديل حقيقي (نفس مفتاح لوحة
+ * الجهد: مسار رمادي + مقبض أبيض، أزرق عند التشغيل) بدل حبة On/Off.
+ * لا رقاقة جهد مستقلة في صندوق الإرسال — كل شيء من هنا.
  */
 export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObject<HTMLDivElement | null> }) => {
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
   const activeId = useProviders((state) => state.activeId)
+  const effortMap = useModelEfforts((state) => state.map)
   const active = providers.find((item) => item.id === activeId)
   const thinking = useSettings((state) => state.thinking)
   const [open, setOpen] = useState(false)
@@ -70,27 +71,38 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   const currentId = getActiveModelId()
   const currentModelMeta = active ? (getActiveModelInfo(currentId) ?? undefined) : undefined
   const thinkingSupported = active ? supportsThinking(active, currentModelMeta) : false
-  const measureKey = `${thinking}:${open}:${thinkingSupported}:${active?.id ?? ''}:${currentId}`
+  const supportedEfforts =
+    active && currentModelMeta ? getSupportedEfforts(active.id, currentModelMeta) : []
+  const currentEffort = active && currentId ? effortMap[`${active.id}::${currentId}`] : undefined
+  const activeEffort =
+    currentEffort !== undefined && supportedEfforts.includes(currentEffort)
+      ? currentEffort
+      : undefined
+  /* الجهد تابع للتفكير: بلا تفكير مفعّل لا يظهر صف Effort. */
+  const effortAvailable = thinking && supportedEfforts.length > 0
+  const effortLabel = activeEffort
+    ? t(EFFORT_LEVEL_KEYS[activeEffort] as TranslationKey)
+    : t('modelEffortAuto')
+  const measureKey = `${thinking}:${open}:${thinkingSupported}:${supportedEfforts.length}:${effortLabel}:${active?.id ?? ''}:${currentId}`
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
     anchor: positionAnchor ?? anchorRef,
     side: 'top' as Side,
     align: 'start' as Align,
     offset: 10,
-    /* v2.8 — سقف أدنى (380px بدل 460px): قائمة طويلة تمرّر داخلياً بدل
-        أن تفتح نافذة ضخمة تملأ الشاشة (أمر «صغر فيها و حسن فيها»). */
-    maxHeight: 380,
+    maxHeight: 420,
     minSpace: 220,
     measureKey,
   })
   useDismiss(open, [anchorRef, floatingRef], () => setPendingClose())
   if (!active) return null
 
-  // v2.9 — معرّف واحد للسحابة مهما كان المخزّن القديم في localStorage.
+  // معرّف واحد للسحابة مهما كان المخزّن القديم في localStorage.
   const displayId = isCloud ? GEMO_MODEL_ID : currentId
   const current = models.find((model) => model.id === displayId)
 
   const rows: MenuRow[] = [
     ...models.map((model, index): MenuRow => ({ kind: 'model', ...model, index })),
+    ...(effortAvailable ? [{ kind: 'effort' as const }] : []),
     { kind: 'thinking' },
   ]
 
@@ -114,6 +126,11 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
     if (row.kind === 'model') {
       setProviderDefaultModel(active.id, row.id)
       closeMenu()
+    } else if (row.kind === 'effort') {
+      /* لوحة الجهد تحل مكان نافذة النموذج فوراً (بلا فترة اثنتين مفتوحتين). */
+      setOpen(false)
+      setClosing(false)
+      openEffortMenu()
     } else if (thinkingSupported) {
       setThinking(!thinking)
     }
@@ -172,6 +189,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
               style={anchoredFloatingStyle(position)}
               role="listbox"
               aria-label={t('modelSelectorLabel')}
+              dir="auto"
               tabIndex={-1}
               onKeyDown={onMenuKeyDown}
             >
@@ -212,8 +230,37 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                       </button>
                     )
                   }
+                  if (row.kind === 'effort') {
+                    return (
+                      <span key="effort-sep" className={styles.rowWrap}>
+                        <span className={styles.menuDivider} aria-hidden />
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          aria-haspopup="listbox"
+                          className={clsx(
+                            styles.option,
+                            styles.optionCompact,
+                            index === highlight && styles.optionHighlight
+                          )}
+                          onMouseEnter={() => setHighlight(index)}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => activateRow(row)}
+                        >
+                          <span className={styles.optionText}>
+                            <span className={styles.optionHead}>
+                              <span className={styles.optionName}>{t('effortMenuTitle')}</span>
+                            </span>
+                          </span>
+                          <span className={styles.effortValue}>{effortLabel}</span>
+                          <ChevronRightIcon className={styles.rowChevron} aria-hidden />
+                        </button>
+                      </span>
+                    )
+                  }
                   return (
-                    <span key="thinking-sep" className={styles.thinkingWrap}>
+                    <span key="thinking-sep" className={styles.rowWrap}>
                       <span className={styles.menuDivider} aria-hidden />
                       <button
                         type="button"
@@ -236,17 +283,21 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                           <span className={styles.optionHead}>
                             <span className={styles.optionName}>{t('modelThinkingItem')}</span>
                           </span>
-                          {!thinkingSupported ? (
-                            <span className={styles.optionDesc}>{t('modelThinkingUnsupported')}</span>
-                          ) : null}
+                          <span className={styles.optionDesc}>
+                            {!thinkingSupported
+                              ? t('modelThinkingUnsupported')
+                              : t('thinkingMenuHint')}
+                          </span>
                         </span>
                         <span
                           className={clsx(
-                            styles.optionState,
-                            thinking && thinkingSupported && styles.optionStateOn
+                            styles.switch,
+                            thinking && thinkingSupported && styles.switchOn,
+                            !thinkingSupported && styles.switchDisabled
                           )}
+                          aria-hidden
                         >
-                          {!thinkingSupported ? '' : thinking ? t('thinkingStateOn') : t('thinkingStateOff')}
+                          <span className={styles.switchKnob} />
                         </span>
                       </button>
                     </span>

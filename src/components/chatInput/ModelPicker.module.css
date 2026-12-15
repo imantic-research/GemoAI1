@@ -1,9 +1,9 @@
 /**
- * v3.4 — منتقي النموذج داخل صندوق الكتابة (مرجع كلود):
- * رقاقة حبّة رمادية هادئة بلا شيفرون — اسم النموذج فقط، بنفس مقاس
- * ونفس لون أزرار الصندوق (--gemo-control-size / --gemo-control-bg).
- * القائمة العائمة فوق الصندوق: زاوية 18px، وسام الاختيار حبّة زرقاء
- * فاتحة باسم أزرق وعلامة صح زرقاء (نفس لوحة Effort في المرجع).
+ * v3.5 — نافذة النموذج (مرجع كلود، الصورة الأولى):
+ * رقاقة اسم النموذج وحدها في الصندوق (--gemo-control-size / -bg)، والقائمة
+ * العائمة فوق الصندوق بزاوية 20px: قسم Models + صفوف مع علامة صح زرقاء
+ * للصف المختار + صف «Effort ›» لقيمة الجهد + صف Thinking بمفتاح تبديل
+ * حقيقي (نفس مفتاح لوحة الجهد).
  */
 
 /* ---------- الرقاقة (الزر) ---------- */
@@ -75,18 +75,26 @@
 .menu {
   position: fixed;
   z-index: 80;
-  width: 288px;
-  max-width: calc(100vw - 24px);
+  width: 300px;
+  max-width: calc(100vw - 16px);
   box-sizing: border-box;
   padding: 8px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 18px;
+  border-radius: 20px;
   background: var(--dsw-alias-bg-elevated, #fff);
   box-shadow:
     0 1px 5px -1px rgba(20, 24, 34, 0.1),
     0 14px 34px -10px rgba(20, 24, 34, 0.2);
   animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.menu::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes menu-pop-in {
@@ -220,12 +228,10 @@
 }
 
 .optionDesc {
-  overflow: hidden;
   color: var(--dsw-alias-label-caption);
-  font-size: 12px;
+  font-size: 11.5px;
   line-height: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .optionTag {
@@ -286,13 +292,33 @@
   stroke-width: 2.2;
 }
 
-/* ---------- صف التفكير ---------- */
-.thinkingWrap {
+/* ---------- صفا Effort و Thinking ---------- */
+.rowWrap {
   display: block;
 }
 
 .optionCompact {
   padding: 7px 10px 7px 8px;
+}
+
+.effortValue {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.rowChevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+:global([dir='rtl']) .rowChevron {
+  transform: scaleX(-1);
 }
 
 .optionGlyph {
@@ -323,22 +349,74 @@
   color: #a892ff;
 }
 
-.optionState {
+/* ---------- مفتاح التبديل: نفس مفتاح لوحة الجهد (42×24) ---------- */
+.switch {
+  position: relative;
+  display: block;
   flex: none;
-  padding: 2px 8px;
+  width: 42px;
+  height: 24px;
   border-radius: 999px;
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
+  transition: background-color 0.18s var(--ds-ease-out, ease-out);
 }
 
-.optionStateOn {
-  background: color-mix(in srgb, #7c5cff 14%, transparent);
-  color: #6a4ce0;
+.switchKnob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 0.18s var(--ds-ease-out, ease-out);
 }
 
-:global(body[data-ds-dark-theme]) .optionStateOn {
-  color: #a892ff;
+.switchOn {
+  background: var(--dsw-alias-brand-primary);
+}
+
+.switchOn .switchKnob {
+  transform: translateX(18px);
+}
+
+.switchDisabled {
+  opacity: 0.45;
+}
+
+:global([dir='rtl']) .switchKnob {
+  left: auto;
+  right: 3px;
+}
+
+:global([dir='rtl']) .switchOn .switchKnob {
+  transform: translateX(-18px);
+}
+
+:global(body.motion-off) .switch,
+:global(body.motion-off) .switchKnob,
+:global(body.motion-reduced) .switch,
+:global(body.motion-reduced) .switchKnob {
+  transition: none;
+}
+
+/* ---------- الهاتف: هوامش 12px متساوية وأهداف لمس مريحة ---------- */
+@media not all and (min-width: 480px) {
+  .menu {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    border-radius: 18px;
+    padding: 6px;
+  }
+
+  .option {
+    min-height: 42px;
+  }
+
+  .optionCompact {
+    padding: 8px 10px 8px 8px;
+  }
 }
