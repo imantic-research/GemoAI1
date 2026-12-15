@@ -1,9 +1,9 @@
 /**
- * v3.5 — نافذة النموذج (مرجع كلود، الصورة الأولى):
- * رقاقة اسم النموذج وحدها في الصندوق (--gemo-control-size / -bg)، والقائمة
- * العائمة فوق الصندوق بزاوية 20px: قسم Models + صفوف مع علامة صح زرقاء
- * للصف المختار + صف «Effort ›» لقيمة الجهد + صف Thinking بمفتاح تبديل
- * حقيقي (نفس مفتاح لوحة الجهد).
+ * v3.6 — نافذة النموذج المدمجة (مرجع كلود، الصورة الأولى):
+ * رقاقة اسم النموذج وحدها في الصندوق، والقائمة العائمة فوقه (268px، زاوية
+ * 16px): قسم Models + صفوف نماذج مضغوطة (30px) مع علامة صح زرقاء للصف
+ * المختار + صف «Effort ›» لقيمة الجهد + صف Thinking بمفتاح تبديل حقيقي
+ * (36×20). مقاسات عالمية مضغوطة بدل الأحجام الكبيرة السابقة.
  */
 
 /* ---------- الرقاقة (الزر) ---------- */
@@ -71,20 +71,20 @@
   }
 }
 
-/* ---------- القائمة العائمة ---------- */
+/* ---------- القائمة العائمة (مضغوطة) ---------- */
 .menu {
   position: fixed;
   z-index: 80;
-  width: 300px;
+  width: 268px;
   max-width: calc(100vw - 16px);
   box-sizing: border-box;
-  padding: 8px;
+  padding: 6px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 20px;
+  border-radius: 16px;
   background: var(--dsw-alias-bg-elevated, #fff);
   box-shadow:
-    0 1px 5px -1px rgba(20, 24, 34, 0.1),
-    0 14px 34px -10px rgba(20, 24, 34, 0.2);
+    0 1px 3px rgba(20, 24, 34, 0.08),
+    0 10px 28px -10px rgba(20, 24, 34, 0.24);
   animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
   overflow-x: hidden;
   overflow-y: auto;
@@ -100,12 +100,12 @@
 @keyframes menu-pop-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px) scale(0.98);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -122,7 +122,7 @@
 
   to {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(3px) scale(0.98);
   }
 }
 
@@ -132,9 +132,9 @@
 }
 
 .menuSection {
-  padding: 4px 10px 4px;
+  padding: 3px 8px;
   color: var(--dsw-alias-label-caption);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.01em;
   user-select: none;
@@ -143,27 +143,27 @@
 .menuList {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .menuDivider {
   display: block;
   height: 1px;
-  margin: 6px 8px 6px;
+  margin: 4px 6px;
   background: var(--dsw-alias-border-l2);
 }
 
-/* ---------- صف النموذج ---------- */
+/* ---------- صفوف النماذج ---------- */
 .option {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   box-sizing: border-box;
-  min-height: 36px;
-  padding: 7px 10px;
+  min-height: 30px;
+  padding: 5px 7px;
   border: none;
-  border-radius: 12px;
+  border-radius: 9px;
   background: none;
   font: inherit;
   text-align: start;
@@ -206,7 +206,7 @@
 .optionText {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 0;
   min-width: 0;
   flex: 1;
 }
@@ -214,33 +214,34 @@
 .optionHead {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 
 .optionName {
   overflow: hidden;
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .optionDesc {
   color: var(--dsw-alias-label-caption);
-  font-size: 11.5px;
-  line-height: 15px;
+  font-size: 10.5px;
+  line-height: 13.5px;
   overflow-wrap: anywhere;
 }
 
 .optionTag {
   flex: none;
-  padding: 2px 8px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   line-height: 12px;
   white-space: nowrap;
@@ -276,8 +277,8 @@
 .optionCheck {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex: none;
   color: var(--dsw-alias-label-primary);
 }
@@ -287,8 +288,8 @@
 }
 
 .checkDraw {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   stroke-width: 2.2;
 }
 
@@ -298,23 +299,24 @@
 }
 
 .optionCompact {
-  gap: 8px;
-  padding: 7px 8px;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 7px;
 }
 
 .effortValue {
   flex: none;
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
-  line-height: 18px;
+  line-height: 16px;
   white-space: nowrap;
 }
 
 .rowChevron {
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -325,10 +327,10 @@
 .optionGlyph {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   flex: none;
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-secondary);
   transition:
@@ -337,8 +339,8 @@
 }
 
 .optionGlyph svg {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
 }
 
 .optionGlyphOn {
@@ -350,13 +352,13 @@
   color: #a892ff;
 }
 
-/* ---------- مفتاح التبديل: نفس مفتاح لوحة الجهد (42×24) ---------- */
+/* ---------- مفتاح التبديل: 36×20 ---------- */
 .switch {
   position: relative;
   display: block;
   flex: none;
-  width: 42px;
-  height: 24px;
+  width: 36px;
+  height: 20px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
   transition: background-color 0.18s var(--ds-ease-out, ease-out);
@@ -366,8 +368,8 @@
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
@@ -379,7 +381,7 @@
 }
 
 .switchOn .switchKnob {
-  transform: translateX(18px);
+  transform: translateX(16px);
 }
 
 .switchDisabled {
@@ -392,7 +394,7 @@
 }
 
 :global([dir='rtl']) .switchOn .switchKnob {
-  transform: translateX(-18px);
+  transform: translateX(-16px);
 }
 
 :global(body.motion-off) .switch,
@@ -402,22 +404,25 @@
   transition: none;
 }
 
-/* ---------- الهاتف: هوامش 12px متساوية وأهداف لمس مريحة ---------- */
+/* ---------- الهاتف: نفس العرض المضغوط (268px) بلمس مريح، بلا تمديد الشاشة ---------- */
 @media not all and (min-width: 480px) {
   .menu {
-    left: 12px !important;
-    right: 12px !important;
-    width: auto !important;
-    max-width: none !important;
-    border-radius: 18px;
+    border-radius: 16px;
     padding: 6px;
   }
 
   .option {
-    min-height: 42px;
+    min-height: 34px;
   }
 
   .optionCompact {
-    padding: 8px 10px 8px 8px;
+    min-height: 36px;
+    padding: 7px 8px;
+  }
+}
+
+@media not all and (min-width: 360px) {
+  .menu {
+    width: 252px;
   }
 }

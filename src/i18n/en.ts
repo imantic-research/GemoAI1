@@ -679,6 +679,7 @@ export const en = {
   modelEffortLabel: 'Reasoning effort',
   effortMenuTitle: 'Effort',
   modelEffortAuto: 'Auto',
+  effortResetToAuto: 'Reset to Auto',
   effortDialogHint: 'How deeply the model thinks.',
   effortMenuNote:
     'Higher effort means more thorough responses, but takes longer and uses your limits faster.',

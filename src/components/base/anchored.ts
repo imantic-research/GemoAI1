@@ -49,11 +49,19 @@ export type AnchoredOptions = {
 const clampLeft = (left: number, width: number) =>
   Math.max(VIEWPORT_PADDING, Math.min(left, window.innerWidth - width - VIEWPORT_PADDING))
 
-const alignLeft = (anchor: DOMRect, width: number, align: Align, alignOffset: number) => {
+const alignLeft = (
+  anchor: DOMRect,
+  width: number,
+  align: Align,
+  alignOffset: number,
+  rtl = false
+) => {
   if (align === 'center') {
     return clampLeft(anchor.left + anchor.width / 2 - width / 2 + alignOffset, width)
   }
-  if (align === 'end') {
+  /* start/end منطقيان: في RTL يبدأ العنصر من يمين المرساة. */
+  const physical = rtl ? (align === 'end' ? 'start' : 'end') : align
+  if (physical === 'end') {
     return Math.max(VIEWPORT_PADDING, anchor.right - width + alignOffset)
   }
   return clampLeft(anchor.left + alignOffset, width)
@@ -145,6 +153,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
     if (matchAnchorWidth && box.width > 0) {
       floating.style.width = `${Math.round(box.width)}px`
     }
+    const rtl = getComputedStyle(anchor).direction === 'rtl'
     const spaceAbove = rect.top - offset - VIEWPORT_PADDING
     const spaceBelow = window.innerHeight - rect.bottom - offset - VIEWPORT_PADDING
 
@@ -184,7 +193,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
       const resolved = resolveSide(spaceAbove, spaceBelow, side, height)
       applyPosition({
         top: resolved === 'top' ? rect.top - offset - height : rect.bottom + offset,
-        left: alignLeft(box, width, align, alignOffset),
+        left: alignLeft(box, width, align, alignOffset, rtl),
       })
       return
     }
@@ -199,7 +208,7 @@ export const useAnchoredPosition = <T extends HTMLElement, F extends HTMLElement
         resolved === 'top'
           ? Math.max(VIEWPORT_PADDING, rect.top - offset - height)
           : rect.bottom + offset,
-      left: alignLeft(box, width, align, alignOffset),
+      left: alignLeft(box, width, align, alignOffset, rtl),
       maxHeight: height,
     })
   }, [

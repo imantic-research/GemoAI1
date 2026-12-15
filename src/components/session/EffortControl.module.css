@@ -1,45 +1,38 @@
 /**
- * v3.5 — لوحة الجهد على هندسة مرجع كلود (الصورة الثانية) بدقة:
- * 340px، زاوية 24px، عنوان «Effort»، فاصل رقيق، صفوف نصّية 44px، الصف
- * المختار حبّة زرقاء فاتحة باسم أزرق وعلامة صح زرقاء، نص توضيحي، فاصل،
- * ثم صف Thinking بمفتاح تبديل (42×24). كل الألوان من رموز الثيم.
- * تُفتح من صف «Effort ›» داخل نافذة النموذج فوق الصندوق.
+ * v3.6 — لوحة الجهد بنمط ChatGPT (مرجع الصورتين) بدقة:
+ * نافذة صغيرة 236px، زاوية 18px، العنوان في الوسط (القيمة الحالية) وتحته
+ * «Thinking»، وزر إعادة تعيين دائري في الزاوية، ثم منزلق أفقي صغير
+ * (مسار + تعبئة + مقبض + نقاط المحطات). كل الألوان من رموز الثيم (فاتح/داكن)
+ * والاتجاه منطقي (inset-inline) فينعكس صحيحاً في RTL.
  */
 
 .menu {
   position: fixed;
   z-index: 81;
-  width: 340px;
+  width: 236px;
   max-width: calc(100vw - 16px);
   box-sizing: border-box;
-  padding: 0 0 2px;
+  padding: 10px 12px 12px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 24px;
+  border-radius: 18px;
   background: var(--dsw-alias-bg-elevated, #fff);
   box-shadow:
-    0 1px 4px -1px rgba(20, 24, 34, 0.08),
-    0 16px 40px -12px rgba(20, 24, 34, 0.22);
+    0 1px 3px rgba(20, 24, 34, 0.08),
+    0 10px 28px -10px rgba(20, 24, 34, 0.24);
   animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+  overflow: hidden;
   outline: none;
-}
-
-.menu::-webkit-scrollbar {
-  display: none;
 }
 
 @keyframes menu-pop-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px) scale(0.98);
   }
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -56,7 +49,7 @@
 
   to {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(3px) scale(0.98);
   }
 }
 
@@ -65,284 +58,190 @@
   animation: none;
 }
 
-/* ---------- العنوان والفاصل ---------- */
-.menuHead {
-  display: flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 18px 20px 12px;
-}
-
-.menuTitle {
-  color: var(--dsw-alias-label-primary);
-  font-size: 19px;
-  line-height: 24px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-
-.menuDivider {
-  height: 1px;
-  margin: 0 16px;
-  background: var(--dsw-alias-border-l2);
-}
-
-/* ---------- قائمة الخيارات ---------- */
-.menuList {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  padding: 8px 10px 6px;
-}
-
-.option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: none;
-  border-radius: 14px;
-  background: none;
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  outline: none;
-  transition: background-color 0.14s var(--ds-ease-in-out, ease-in-out);
-
-  &:hover,
-  &.optionHighlight {
-    background: var(--dsw-alias-interactive-bg-hover);
-  }
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-  }
-}
-
-.optionName {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary);
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 20px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* حبّة «Recommended» الرمادية — تظهر على Medium */
-.optionTag {
-  flex: none;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 16px;
-  white-space: nowrap;
-}
-
-/* الصف المختار: حبّة زرقاء فاتحة + اسم وعلامة صح بالأزرق */
-.optionSelected {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
-
-  &:hover,
-  &.optionHighlight {
-    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
-  }
-}
-
-.optionSelected .optionName {
-  color: var(--dsw-alias-brand-text);
-}
-
-.optionSelected .optionTag {
-  background: var(--dsw-alias-bg-elevated);
-}
-
-.optionSelected .optionCheck {
-  color: var(--dsw-alias-brand-text);
-}
-
-.optionCheck {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  margin-inline-start: auto;
-  color: var(--dsw-alias-label-primary);
-}
-
-.optionCheckHidden {
-  visibility: hidden;
-}
-
-.checkDraw {
-  width: 18px;
-  height: 18px;
-  stroke-width: 2.2;
-}
-
-/* ---------- النص التوضيحي ---------- */
-.menuNote {
-  margin: 0;
-  padding: 2px 20px 16px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 19px;
-}
-
-/* ---------- صف Thinking + المفتاح ---------- */
-.thinkingRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 56px;
-  padding: 14px 20px 16px;
-  border: none;
-  background: none;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  outline: none;
-
-  &:focus-visible .switch {
-    box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
-  }
-}
-
-.thinkingText {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.thinkingTitle {
-  color: var(--dsw-alias-label-primary);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 500;
-}
-
-.thinkingHint {
-  color: var(--dsw-alias-label-caption);
-  font-size: 12.5px;
-  line-height: 17px;
-}
-
-.switch {
-  position: relative;
-  display: block;
-  flex: none;
-  width: 42px;
-  height: 24px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
-  transition: background-color 0.18s var(--ds-ease-out, ease-out);
-}
-
-.switchKnob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
-  transition: transform 0.18s var(--ds-ease-out, ease-out);
-}
-
-.switchOn {
-  background: var(--dsw-alias-brand-primary);
-}
-
-.switchOn .switchKnob {
-  transform: translateX(18px);
-}
-
-:global([dir='rtl']) .switchKnob {
-  left: auto;
-  right: 3px;
-}
-
-:global([dir='rtl']) .switchOn .switchKnob {
-  transform: translateX(-18px);
-}
-
-:global(body.motion-off) .switch,
-:global(body.motion-off) .switchKnob,
-:global(body.motion-reduced) .switch,
-:global(body.motion-reduced) .switchKnob {
+:global(body.motion-off) .railFill,
+:global(body.motion-off) .knob,
+:global(body.motion-reduced) .railFill,
+:global(body.motion-reduced) .knob {
   transition: none;
 }
 
-/* ---------- الهاتف: هوامش 12px من الشاشة، مساحات أضيق، لمس 44px ---------- */
-@media not all and (min-width: 480px) {
-  /* الهاتف: هوامش 12px متساوية من الجهتين — لا انزياح مع ارتكاز الصندوق. */
-  .menu {
-    left: 12px !important;
-    right: 12px !important;
-    width: auto !important;
-    max-width: none !important;
-    border-radius: 22px;
+/* ---------- الرأس: القيمة + Thinking + زر الإرجاع ---------- */
+.head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 0 28px;
+  text-align: center;
+}
+
+.value {
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+}
+
+.sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+.tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent);
+  color: var(--dsw-alias-brand-text);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.reset {
+  position: absolute;
+  top: -1px;
+  inset-inline-end: -8px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.14s var(--ds-ease-in-out, ease-in-out),
+    color 0.14s var(--ds-ease-in-out, ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
   }
 
-  .menuHead {
-    padding: 16px 18px 10px;
+  &:focus-visible {
+    background: var(--dsw-alias-interactive-bg-hover);
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
   }
 
-  .menuTitle {
-    font-size: 18px;
-  }
-
-  .menuList {
-    padding: 6px 8px 4px;
-  }
-
-  .menuNote {
-    padding: 2px 18px 14px;
-  }
-
-  .thinkingRow {
-    padding: 13px 18px 15px;
+  &:disabled {
+    opacity: 0.32;
+    cursor: default;
   }
 }
 
+.reset svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- المنزلق ---------- */
+.slider {
+  position: relative;
+  height: 24px;
+  margin: 12px 10px 0;
+  touch-action: none;
+  user-select: none;
+}
+
+.rail {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 11%, transparent);
+}
+
+.railFill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--fill, 0%);
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary);
+  transition: width 0.16s var(--ds-ease-out, ease-out);
+}
+
+.knob {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: var(--fill, 0%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.16),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+  transform: translate(-50%, -50%);
+  transition: inset-inline-start 0.16s var(--ds-ease-out, ease-out);
+}
+
+:global([dir='rtl']) .knob {
+  transform: translate(50%, -50%);
+}
+
+/* محطات المنزلق: أزرار شفافة فوق المسار، نقاطها الصغيرة مرئية */
+.stops {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stop {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+}
+
+.dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 32%, transparent);
+  transition: background-color 0.14s var(--ds-ease-in-out, ease-in-out);
+}
+
+.stopPassed .dot {
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.stopSelected .dot {
+  opacity: 0;
+}
+
+/* ---------- الهاتف: أصغر قليلاً عند الحاجة فقط، بلا تمديد بعرض الشاشة ---------- */
 @media not all and (min-width: 360px) {
   .menu {
-    left: 8px !important;
-    right: 8px !important;
-    border-radius: 20px;
+    width: 224px;
+    padding: 9px 10px 11px;
+    border-radius: 16px;
   }
 
-  .menuHead {
-    padding: 14px 16px 8px;
-  }
-
-  .option {
-    min-height: 42px;
-    padding: 8px 10px;
-  }
-
-  .menuNote {
-    padding: 2px 16px 12px;
-    font-size: 12.5px;
-    line-height: 18px;
-  }
-
-  .thinkingRow {
-    padding: 12px 16px 14px;
+  .slider {
+    margin: 11px 9px 0;
   }
 }

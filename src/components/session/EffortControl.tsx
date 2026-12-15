@@ -1,9 +1,9 @@
 import clsx from 'clsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { CheckIcon } from '../base/lucideMood.js'
+import { RefreshCw } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
-import { setThinking, useSettings } from '../../services/settings.js'
+import { useSettings } from '../../services/settings.js'
 import {
   getActiveModelId,
   getActiveModelInfo,
@@ -27,13 +27,12 @@ import { closeEffortMenu, useEffortMenu } from '../chatInput/effortMenuState.js'
 import styles from './EffortControl.module.css'
 
 /**
- * v3.5 — لوحة الجهد (مرجع كلود، الصورة الثانية):
- * لا رقاقة مستقلة في صندوق الإرسال. تُفتح اللوحة من صف «Effort ›» داخل نافذة
- * النموذج، وتُعرض فوق الصندوق بنفس مكان نافذة النموذج:
- * عنوان «Effort»، صفوف نصّية (Auto + المستويات التي يدعمها النموذج فعلاً)،
- * الصف المختار أزرق فاتح مع صح أزرق، «Recommended» على Medium، نص توضيحي،
- * فاصل، ثم صف Thinking بمفتاح تبديل حقيقي.
- *
+ * v3.6 — لوحة الجهد بنمط ChatGPT (مرجع الصورتين):
+ * نافذة صغيرة (236px) تُفتح من صف «Effort ›» فوق زر النموذج وعلى نفس جهته:
+ * العنوان = القيمة الحالية (Auto/Low/Medium/High) في الوسط، تحته «Thinking»،
+ * وزر إعادة التعيين (سهم دائري) لإرجاع الجهد إلى Auto، ثم منزلق أفقي صغير
+ * بنقاط على المستويات المدعومة فعلاً للنموذج (Auto + المستويات).
+ * لا صف Thinking هنا — مفتاحه الوحيد في نافذة النموذج (لا تكرار).
  * البوابة المنطقية باقية: بلا تفكير مفعّل لا جهد أصلاً.
  */
 
@@ -51,8 +50,14 @@ export const EffortControl = ({
   const effortMap = useModelEfforts((state) => state.map)
   const thinking = useSettings((state) => state.thinking)
   const open = useEffortMenu((state) => state.open)
+  const anchorNode = useEffortMenu((state) => state.anchor)
   const [closing, setClosing] = useState(false)
-  const [highlight, setHighlight] = useState(0)
+
+  /* نتمسك بالصندوق نفسه (نفس مرساة نافذة النموذج) كي تجلس اللوحة فوق
+     الصندوق تماماً وعلى نفس جهة نافذة النموذج، بلا تداخل مع الصندوق؛
+     وإن لم يتوفر نرجع إلى زر النموذج الذي فُتحت منه. */
+  const anchorRef = useRef<HTMLElement | null>(null)
+  anchorRef.current = positionAnchor?.current ?? anchorNode ?? null
 
   const active = providers.find((item) => item.id === activeId)
   const modelId = getActiveModelId()
@@ -65,23 +70,25 @@ export const EffortControl = ({
   /* البوابة المنطقية: بلا تفكير مفعّل لا متحكم جهد أصلاً. */
   const gated = !active || !modelId || supported.length === 0 || !thinking
 
-  const rows: ({ kind: 'auto' } | { kind: 'level'; level: EffortLevel; index: number })[] = [
-    { kind: 'auto' },
-    ...(gated
-      ? []
-      : supported.map((level, index) => ({ kind: 'level' as const, level, index }))),
-  ]
+  /* محطات المنزلق: Auto (بلا قيمة) + كل مستوى يدعمه النموذج فعلاً. */
+  const stops: (EffortLevel | null)[] = [null, ...supported]
+  const selectedIndex = activeLevel ? supported.indexOf(activeLevel) + 1 : 0
+  const fill = stops.length > 1 ? (selectedIndex / (stops.length - 1)) * 100 : 0
+  const currentLabel = activeLevel ? levelLabel(activeLevel, t) : t('modelEffortAuto')
 
-  const measureKey = `${activeLevel ?? 'auto'}:${open}:${supported.length}:${active?.id ?? ''}:${modelId ?? ''}`
-  const { floatingRef, position } = useAnchoredPosition<HTMLDivElement, HTMLDivElement>(open && !gated, {
-    anchor: positionAnchor,
-    side: 'top' as Side,
-    align: 'end' as Align,
-    offset: 10,
-    maxHeight: 460,
-    minSpace: 220,
-    measureKey,
-  })
+  const measureKey = `${currentLabel}:${open}:${supported.length}:${active?.id ?? ''}:${modelId ?? ''}`
+  const { floatingRef, position } = useAnchoredPosition<HTMLDivElement, HTMLDivElement>(
+    open && !gated,
+    {
+      anchor: anchorRef,
+      side: 'top' as Side,
+      align: 'start' as Align,
+      offset: 10,
+      maxHeight: 260,
+      minSpace: 140,
+      measureKey,
+    }
+  )
   useDismiss(open && !gated, [floatingRef], () => setPendingClose())
 
   const setPendingClose = () => {
@@ -99,38 +106,43 @@ export const EffortControl = ({
     setPendingClose()
   }
 
-  const selectRow = (row: (typeof rows)[number]) => {
-    if (row.kind === 'auto') {
-      setModelEffort(active!.id, modelId!, undefined)
-    } else {
-      setModelEffort(active!.id, modelId!, row.level)
+  const selectLevel = (level: EffortLevel | null) => {
+    if (!active || !modelId) {
+      return
     }
-    closeMenu()
+    setModelEffort(active.id, modelId, level ?? undefined)
+  }
+
+  const resetEffort = () => {
+    selectLevel(null)
   }
 
   const onMenuKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      const delta = event.key === 'ArrowDown' ? 1 : -1
-      setHighlight((value) => (value + delta + rows.length) % rows.length)
-    } else if (event.key === 'Enter' || event.key === 'Tab') {
-      event.preventDefault()
-      const row = rows[highlight]
-      if (row) {
-        selectRow(row)
-      }
-    } else if (event.key === 'Escape') {
+    if (event.key === 'Escape') {
       event.stopPropagation()
       closeMenu()
+      return
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+      return
+    }
+    event.preventDefault()
+    const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+    let delta = 0
+    if (event.key === 'ArrowLeft') {
+      delta = rtl ? 1 : -1
+    } else if (event.key === 'ArrowRight') {
+      delta = rtl ? -1 : 1
+    } else if (event.key === 'ArrowUp') {
+      delta = 1
+    } else {
+      delta = -1
+    }
+    const nextIndex = Math.max(0, Math.min(stops.length - 1, selectedIndex + delta))
+    if (nextIndex !== selectedIndex) {
+      selectLevel(stops[nextIndex])
     }
   }
-
-  useEffect(() => {
-    if (open && !gated) {
-      setHighlight(activeLevel ? supported.indexOf(activeLevel) + 1 : 0)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, gated])
 
   /* إن أُغلقت البوابة (التفكير أُطفئ من مكان آخر) واللوحة مفتوحة تُغلق فوراً. */
   useEffect(() => {
@@ -138,6 +150,17 @@ export const EffortControl = ({
       closeEffortMenu()
     }
   }, [gated, open])
+
+  /* تركيز اللوحة عند فتحها كي تعمل الأسهم فوراً (فتح من لوحة المفاتيح أو الماوس). */
+  useEffect(() => {
+    if (!open || gated) {
+      return
+    }
+    const frame = requestAnimationFrame(() => {
+      floatingRef.current?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open, gated, floatingRef])
 
   if (gated) {
     return null
@@ -153,70 +176,62 @@ export const EffortControl = ({
           style={anchoredFloatingStyle(position)}
           role="listbox"
           aria-label={t('modelEffortLabel')}
-          dir="auto"
           tabIndex={-1}
           onKeyDown={onMenuKeyDown}
         >
-          <div className={styles.menuHead}>
-            <span className={styles.menuTitle}>{t('effortMenuTitle')}</span>
+          <div className={styles.head}>
+            <span className={styles.value}>{currentLabel}</span>
+            <span className={styles.sub}>
+              {t('modelThinkingItem')}
+              {activeLevel === 'medium' ? (
+                <span className={styles.tag}>{t('interactiveRecommended')}</span>
+              ) : null}
+            </span>
+            <button
+              type="button"
+              className={styles.reset}
+              aria-label={t('effortResetToAuto')}
+              title={t('effortResetToAuto')}
+              disabled={activeLevel === undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={resetEffort}
+            >
+              <RefreshCw aria-hidden />
+            </button>
           </div>
-          <div className={styles.menuDivider} aria-hidden />
-          <div className={styles.menuList}>
-            {rows.map((row, index) => {
-              const selected =
-                row.kind === 'auto'
-                  ? activeLevel === undefined
-                  : activeLevel === row.level
-              return (
-                <button
-                  key={row.kind === 'auto' ? 'auto' : row.level}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  className={clsx(
-                    styles.option,
-                    selected && styles.optionSelected,
-                    index === highlight && !selected && styles.optionHighlight
-                  )}
-                  onMouseEnter={() => setHighlight(index)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => selectRow(row)}
-                >
-                  <span className={styles.optionName}>
-                    {row.kind === 'auto' ? t('modelEffortAuto') : levelLabel(row.level, t)}
-                  </span>
-                  {row.kind === 'level' && row.level === 'medium' ? (
-                    <span className={styles.optionTag}>{t('interactiveRecommended')}</span>
-                  ) : null}
-                  <span className={clsx(styles.optionCheck, !selected && styles.optionCheckHidden)}>
-                    <CheckIcon className={styles.checkDraw} aria-hidden />
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-          <p className={styles.menuNote}>{t('effortMenuNote')}</p>
-          <div className={styles.menuDivider} aria-hidden />
-          <button
-            type="button"
-            role="switch"
-            aria-checked={thinking}
-            className={styles.thinkingRow}
-            onClick={() => {
-              setThinking(!thinking)
-              if (thinking) {
-                setPendingClose()
-              }
-            }}
+          <div
+            className={styles.slider}
+            style={{ '--fill': `${fill}%` } as CSSProperties}
           >
-            <span className={styles.thinkingText}>
-              <span className={styles.thinkingTitle}>{t('modelThinkingItem')}</span>
-              <span className={styles.thinkingHint}>{t('thinkingMenuHint')}</span>
-            </span>
-            <span className={clsx(styles.switch, thinking && styles.switchOn)} aria-hidden>
-              <span className={styles.switchKnob} />
-            </span>
-          </button>
+            <div className={styles.rail} aria-hidden>
+              <span className={styles.railFill} />
+              <span className={styles.knob} />
+            </div>
+            <div className={styles.stops}>
+              {stops.map((level, index) => {
+                const label = level ? levelLabel(level, t) : t('modelEffortAuto')
+                return (
+                  <button
+                    key={level ?? 'auto'}
+                    type="button"
+                    role="option"
+                    aria-selected={selectedIndex === index}
+                    aria-label={label}
+                    title={label}
+                    className={clsx(
+                      styles.stop,
+                      selectedIndex === index && styles.stopSelected,
+                      index < selectedIndex && styles.stopPassed
+                    )}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => selectLevel(level)}
+                  >
+                    <span className={styles.dot} aria-hidden />
+                  </button>
+                )
+              })}
+            </div>
+          </div>
         </div>,
         document.body
       )

@@ -89,8 +89,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
     side: 'top' as Side,
     align: 'start' as Align,
     offset: 10,
-    maxHeight: 420,
-    minSpace: 220,
+    maxHeight: 460,
+    minSpace: 200,
     measureKey,
   })
   useDismiss(open, [anchorRef, floatingRef], () => setPendingClose())
@@ -98,6 +98,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
 
   // معرّف واحد للسحابة مهما كان المخزّن القديم في localStorage.
   const displayId = isCloud ? GEMO_MODEL_ID : currentId
+  const selectedModelIndex = Math.max(0, models.findIndex((model) => model.id === displayId))
   const current = models.find((model) => model.id === displayId)
 
   const rows: MenuRow[] = [
@@ -127,10 +128,11 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
       setProviderDefaultModel(active.id, row.id)
       closeMenu()
     } else if (row.kind === 'effort') {
-      /* لوحة الجهد تحل مكان نافذة النموذج فوراً (بلا فترة اثنتين مفتوحتين). */
+      /* لوحة الجهد تحل مكان نافذة النموذج فوراً (بلا فترة اثنتين مفتوحتين)،
+         وتُثبَّت فوق زر النموذج وعلى نفس جهته. */
       setOpen(false)
       setClosing(false)
-      openEffortMenu()
+      openEffortMenu(anchorRef.current)
     } else if (thinkingSupported) {
       setThinking(!thinking)
     }
@@ -155,8 +157,10 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
 
   useEffect(() => {
     if (open) {
-      setHighlight(0)
+      /* نبدأ التمييز من النموذج المختار حالياً بدل أول صف. */
+      setHighlight(Math.max(0, selectedModelIndex))
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   return (
@@ -189,7 +193,6 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
               style={anchoredFloatingStyle(position)}
               role="listbox"
               aria-label={t('modelSelectorLabel')}
-              dir="auto"
               tabIndex={-1}
               onKeyDown={onMenuKeyDown}
             >
