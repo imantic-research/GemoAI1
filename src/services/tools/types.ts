@@ -213,7 +213,6 @@ export type ResearchProgressPart = {
 export type ProcessStageId =
   | 'planning'
   | 'tool_selection'
-  | 'permission_check'
   | 'tool_execution'
   | 'delegation'
   | 'observation'
@@ -227,7 +226,6 @@ export type ProcessStageId =
 export const PROCESS_STAGES: readonly ProcessStageId[] = [
   'planning',
   'tool_selection',
-  'permission_check',
   'tool_execution',
   'delegation',
   'observation',
@@ -242,8 +240,7 @@ export const PROCESS_STAGES: readonly ProcessStageId[] = [
 export const STAGE_NUMBER: Record<ProcessStageId, number> = {
   planning: 5,
   tool_selection: 6,
-  permission_check: 7,
-  tool_execution: 8,
+  tool_execution: 7,
   delegation: 9,
   observation: 10,
   evaluation: 11,

@@ -329,12 +329,6 @@
   overflow-wrap: anywhere;
 }
 
-.approvalActions {
-  display: flex;
-  gap: 8px;
-  margin-top: 4px;
-}
-
 /* 删除按钮：桌面悬停显示，触屏始终可见（60% 透明度） */
 .remove {
   position: absolute;

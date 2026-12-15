@@ -48,7 +48,6 @@ import { toggleSearchPanel, useSearchPanel } from '../../search/searchPanelState
 import { SiteThumbnails } from '../../search/SiteLogo.js'
 import { copyText } from '../../../utils/clipboard.js'
 import { showToast } from '../../base/toastState.js'
-import { resolveApproval, useNotifications } from '../../../services/notifications/store.js'
 import {
   commandOfStep,
   deriveActivityHeader,
@@ -703,7 +702,9 @@ const PagesRow = ({ item, failedTip }: { item: ActivityItem; failedTip?: string 
     : step.type === 'open'
       ? t(count === 1 ? 'toolOpenOneIntro' : 'toolOpensIntro', { count: String(count) })
       : step.type === 'read_link'
-        ? t('readingLink')
+        ? item.status === 'active'
+          ? t('readingLink')
+          : t(count === 1 ? 'toolOpenOneIntro' : 'toolOpensIntro', { count: String(count) })
         : t('toolFindIntro')
   return (
     <li className={clsx(styles.row, failed && styles.rowFailed)} role="listitem">
@@ -839,53 +840,6 @@ const ResearchRow = ({
         </div>
       ) : null}
     </li>
-  )
-}
-
-/** موافقة الأذونات داخل الخط الزمني (سلوك محفوظ كما هو) */
-const InlineApproval = ({ sessionId }: { sessionId?: string }) => {
-  const t = useTranslate()
-  const pending = useNotifications((state) => {
-    if (!sessionId) {
-      return null
-    }
-    const items = state.items
-    for (let index = items.length - 1; index >= 0; index -= 1) {
-      const item = items[index]
-      if (item.type === 'approval' && item.approval && item.approvalContext?.sessionId === sessionId) {
-        return item
-      }
-    }
-    return null
-  })
-  if (!pending?.approval) {
-    return null
-  }
-  const detail = pending.approvalContext?.detail
-  return (
-    <div className={styles.inlineApproval} role="alert">
-      <LockIcon className={styles.inlineApprovalIcon} aria-hidden />
-      <div className={styles.inlineApprovalBody}>
-        <span className={styles.inlineApprovalTitle}>{t('actApproval')}</span>
-        {detail ? <span className={styles.inlineApprovalDetail}>{detail}</span> : null}
-      </div>
-      <div className={styles.inlineApprovalActions}>
-        <button
-          type="button"
-          className={clsx(styles.inlineApprovalButton, styles.inlineApprovalApprove)}
-          onClick={() => resolveApproval(pending.id, true)}
-        >
-          {t('notificationApprove')}
-        </button>
-        <button
-          type="button"
-          className={styles.inlineApprovalButton}
-          onClick={() => resolveApproval(pending.id, false)}
-        >
-          {t('notificationDeny')}
-        </button>
-      </div>
-    </div>
   )
 }
 
@@ -1076,7 +1030,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
 
   return (
     <div className={clsx(styles.timeline, variant === 'chat' && styles.chat)} aria-label={t('actTimelineAria')}>
-      <InlineApproval sessionId={sessionId} />
       <section className={styles.block}>
         <button
           type="button"

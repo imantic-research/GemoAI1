@@ -24,22 +24,11 @@ type ToolRuntimeState = {
 
 export const useToolRuntime = create<ToolRuntimeState>(() => ({ sessions: {} }))
 
-const LIVE_PHASES: ReadonlySet<ToolPhase> = new Set(['planning', 'working', 'streaming', 'waiting'])
-const TERMINAL_PHASES: ReadonlySet<ToolPhase> = new Set(['done', 'blocked'])
-
-const isLegalTransition = (from: ToolPhase | undefined, to: ToolPhase): boolean => {
-  if (from === undefined || from === 'idle') {
-    return true
-  }
-  if (LIVE_PHASES.has(from)) {
-    return true
-  }
-  if (TERMINAL_PHASES.has(from)) {
-    return to === 'done' || to === 'blocked'
-  }
-  return false
-}
-
+/**
+ * بداية نشاط جديد (جولة/جولة أدوات لاحقة) تعيد ضبط الطور دائماً — حتى لو
+ * كانت الجلسة انتهت سابقاً إلى done/blocked، لأن الطور حالة حية لا قفل دائم.
+ * التسوية النهائية وحدها تفرض قواعد الانتقال عبر settleToolPhase.
+ */
 export const setToolPhase = (
   sessionId: string,
   phase: ToolPhase,
@@ -47,9 +36,6 @@ export const setToolPhase = (
 ) => {
   useToolRuntime.setState((state) => {
     const current = state.sessions[sessionId]
-    if (current && !isLegalTransition(current.phase, phase)) {
-      return state
-    }
     return {
       sessions: {
         ...state.sessions,
@@ -87,9 +73,6 @@ export const settleToolPhase = (
 export const bumpToolSteps = (sessionId: string, tool: string) => {
   useToolRuntime.setState((state) => {
     const current = state.sessions[sessionId]
-    if (current && TERMINAL_PHASES.has(current.phase)) {
-      return state
-    }
     return {
       sessions: {
         ...state.sessions,

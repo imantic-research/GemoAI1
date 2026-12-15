@@ -4,8 +4,8 @@
  * الدورة الموحّدة (مستوحاة من وثائق MiniMax): كل استدعاء أداة يرتبط
  * بمعرّفه الفريد (tool_call_id)؛ نتائج الأدوات تعود للنموذج كرسائل
  * role:"tool" مرتبطة بمعرّف استدعائها؛ الاستدعاءات المستقلة (قراءة/بحث)
- * تُنفَّذ تزامنيًا، والأفعال الخارجية الحساسة تُنفَّذ تتابعيًا وبعد تأكيد
- * المستخدم. هذه الطبقة مسؤولة عن العرض (خطوات/مراحل/صور/ملفات) فقط،
+ * تُنفَّذ تزامنيًا، والأفعال الخارجية الحساسة تُنفَّذ تتابعيًا (وما يتطلب
+ * تأكيداً يُرفض بأمان لعدم وجود بوابة اعتماد). هذه الطبقة مسؤولة عن العرض (خطوات/مراحل/صور/ملفات) فقط،
  * أما الدورة المجرّدة فتعيش في tools/core/executor.
  *
  * v3 — فصل Tool Runtime عن Chat Runtime: لا Checkpoint ولا ميزانية وكيل؛
@@ -28,16 +28,13 @@ import {
 import { runToolCallCycle, partitionBatch, runParallel, type ToolCallRequest, type CycleOutcome } from '../../../tools/core/executor.js'
 import { trailContentFor } from '../../../tools/core/result.js'
 import { parseToolArguments } from '../../../tools/core/validation.js'
-import type { GemoToolDefinition, ToolContext } from '../../../tools/core/types.js'
+import type { ToolContext } from '../../../tools/core/types.js'
 import { setToolPhase, bumpToolSteps } from '../../../tools/toolRuntime.js'
 
 import { recordFileWrite } from '../../../tools/fileTracker.js'
 import { compactToolTrail } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
 import { getModelInfoIn } from '../../../providers/store.js'
-import { requestToolApproval } from '../../../notifications/store.js'
-import { toolActivity } from '../../activity.js'
-import { translate } from '../../../../i18n/index.js'
 import { collectProjectFiles } from '../engine.js'
 import {
   emitStage,
@@ -83,27 +80,6 @@ const toolContextFor = (ctx: TurnState): ToolContext => ({
     return { compacted: compacted.compacted, summary: compacted.summary }
   },
 })
-
-/** تأكيد المستخدم للإجراء الخارجي الحساس — نفس بطاقة الاعتماد في مركز الإشعارات */
-const confirmWithUser = (ctx: TurnState) => async (tool: GemoToolDefinition, input: Record<string, unknown>) => {
-  const permissionStageId = emitStage(ctx, 'permission_check', tool.name)
-  setToolPhase(ctx.sessionId, 'waiting', { tool: tool.name })
-  const approvalMapping = toolActivity(tool.name, { input, status: 'running' })
-  const approvalLabel = approvalMapping.label
-  const actionText =
-    approvalLabel.kind === 'key'
-      ? translate(approvalLabel.key, approvalLabel.params)
-      : approvalLabel.text
-  const approved = await requestToolApproval(
-    { key: 'notificationApprovalTitle' },
-    { key: 'notificationApprovalBodyGeneric', params: { action: actionText } },
-    60_000,
-    ctx.controller.signal,
-    { sessionId: ctx.sessionId, tool: tool.name, detail: actionText }
-  )
-  settleStage(ctx, permissionStageId, approved ? 'done' : 'failed', approved ? 'approved' : 'declined by user')
-  return approved
-}
 
 const noteRepeatGuard = (ctx: TurnState, call: ToolCall): boolean => {
   if (ctx.blockedRepeatCalls.has(call.id)) {
@@ -170,7 +146,6 @@ export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<v
     const outcome = await runToolCallCycle(request, toolContextFor(ctx), {
       availability: ctx.toolAvailability,
       callCounts: ctx.toolCallCounts,
-      confirmWithUser: confirmWithUser(ctx),
       signal: ctx.controller.signal,
     })
 
@@ -187,14 +162,6 @@ export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<v
         outcome.kind === 'rejected' ? 'input rejected' : 'declined by user'
       )
       pairResult(outcome.message)
-      if (outcome.kind === 'rejected') {
-        settleStage(
-          ctx,
-          emitStage(ctx, 'permission_check', `${call.name} · input rejected`),
-          'failed',
-          outcome.message.slice(0, 120)
-        )
-      }
       return
     }
 

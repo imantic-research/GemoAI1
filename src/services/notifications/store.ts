@@ -3,7 +3,7 @@ import { createId } from '../../utils/id.js'
 import { browserNotificationsEnabled, notifyTaskCompletion } from '../settings.js'
 import { translate, type TranslationKey } from '../../i18n/index.js'
 
-export type NotificationType = 'task' | 'provider' | 'approval' | 'test' | 'system'
+export type NotificationType = 'task' | 'provider' | 'test' | 'system'
 
 export type NotificationLevel = 'info' | 'success' | 'error'
 
@@ -16,8 +16,6 @@ export type AppNotification = {
   at: number
   read: boolean
   dedupe?: string
-  approval?: { resolve: (approved: boolean) => void }
-  approvalContext?: { sessionId?: string; tool?: string; detail?: string }
 }
 
 export type TranslationPayload = { key: string; params?: Record<string, string | number> }
@@ -31,15 +29,13 @@ const readStored = (): AppNotification[] => {
     if (!raw) {
       return []
     }
-    const value = JSON.parse(raw) as AppNotification[]
+    const value = JSON.parse(raw) as Array<AppNotification | { type: 'approval' }>
     if (!Array.isArray(value)) {
       return []
     }
-    return value.map((item) => ({
-      ...item,
-      approval: undefined,
-      read: true,
-    }))
+    return value
+      .filter((item): item is AppNotification => item.type !== 'approval')
+      .map((item) => ({ ...item, read: true }))
   } catch {
     return []
   }
@@ -144,59 +140,6 @@ export const notifyTestResult = (
 export const notifySystem = (title: TranslationPayload, body: TranslationPayload | null) =>
   push({ type: 'system', level: 'info', title, body })
 
-export const requestToolApproval = (
-  title: TranslationPayload,
-  body: TranslationPayload | null,
-  timeoutMs = 60_000,
-  signal?: AbortSignal,
-  context?: { sessionId?: string; tool?: string; detail?: string }
-): Promise<boolean> => {
-  if (signal?.aborted) {
-    return Promise.resolve(false)
-  }
-  let timer = 0
-  const promise = new Promise<boolean>((resolve) => {
-    let settled = false
-    const settle = (approved: boolean) => {
-      if (settled) {
-        return
-      }
-      settled = true
-      window.clearTimeout(timer)
-      signal?.removeEventListener('abort', onAbort)
-      resolve(approved)
-    }
-    const onAbort = () => settle(false)
-    signal?.addEventListener('abort', onAbort, { once: true })
-    timer = window.setTimeout(() => settle(false), timeoutMs)
-    const notification = push({
-      type: 'approval',
-      level: 'info',
-      title,
-      body,
-      approval: { resolve: settle },
-      ...(context ? { approvalContext: context } : {}),
-    })
-    void notification
-  })
-  return promise
-}
-
-export const pendingApprovals = (): AppNotification[] =>
-  getState().items.filter((entry) => entry.type === 'approval' && entry.approval)
-
-export const resolveApproval = (id: string, approved: boolean) => {
-  const item = getState().items.find((entry) => entry.id === id)
-  item?.approval?.resolve(approved)
-  setState((state) => {
-    const items = state.items.map((entry) =>
-      entry.id === id ? { ...entry, approval: undefined, read: true } : entry
-    )
-    writeStored(items)
-    return { items, unread: recount(items) }
-  })
-}
-
 export const markNotificationRead = (id: string) => {
   setState((state) => {
     const items = state.items.map((entry) => (entry.id === id ? { ...entry, read: true } : entry))
@@ -214,16 +157,11 @@ export const markAllNotificationsRead = () => {
 }
 
 export const clearNotifications = () => {
-  for (const item of getState().items) {
-    item.approval?.resolve(false)
-  }
   setState({ items: [], unread: 0 })
   writeStored([])
 }
 
 export const removeNotification = (id: string) => {
-  const item = getState().items.find((entry) => entry.id === id)
-  item?.approval?.resolve(false)
   setState((state) => {
     const items = state.items.filter((entry) => entry.id !== id)
     writeStored(items)

@@ -6,7 +6,6 @@ import {
   IconCheckOutline16,
   IconCloseFill14,
   IconServerOutline16,
-  IconSparkOutline16,
   IconToastError16,
 } from '../base/icons.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
@@ -16,7 +15,6 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   removeNotification,
-  resolveApproval,
   useNotifications,
   type AppNotification,
   type NotificationType,
@@ -33,8 +31,6 @@ const typeIcon = (type: NotificationType) => {
       return <IconCheckOutline16 />
     case 'provider':
       return <IconServerOutline16 />
-    case 'approval':
-      return <IconSparkOutline16 />
     case 'test':
       return <IconChartOutline16 />
     default:
@@ -48,8 +44,6 @@ const typeLabelKey = (type: NotificationType): TranslationKey => {
       return 'notificationTypeTask'
     case 'provider':
       return 'notificationTypeProvider'
-    case 'approval':
-      return 'notificationTypeApproval'
     case 'test':
       return 'notificationTypeTest'
     default:
@@ -328,30 +322,6 @@ const NotificationRow = ({
             title={clipped && !expanded ? bodyText : undefined}
           >
             {bodyText}
-          </div>
-        ) : null}
-        {notification.approval ? (
-          <div className={styles.approvalActions}>
-            <Button
-              variant="primary"
-              size="s"
-              onClick={(event) => {
-                event.stopPropagation()
-                resolveApproval(notification.id, true)
-              }}
-            >
-              {t('notificationApprove')}
-            </Button>
-            <Button
-              variant="outlined"
-              size="s"
-              onClick={(event) => {
-                event.stopPropagation()
-                resolveApproval(notification.id, false)
-              }}
-            >
-              {t('notificationDeny')}
-            </Button>
           </div>
         ) : null}
       </div>

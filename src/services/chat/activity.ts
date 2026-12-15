@@ -28,7 +28,6 @@ export type ActivityOperation =
   | 'narration'
   | 'verification'
   | 'recovery'
-  | 'approval'
   | 'integration'
   | 'knowledge.search'
   | 'memory.write'
@@ -337,8 +336,6 @@ const stageMapping = (
   switch (stage) {
     case 'planning':
       return { operation: 'plan', icon: 'plan', key: 'actPlanning' }
-    case 'permission_check':
-      return { operation: 'approval', icon: 'lock', key: 'actApproval' }
     case 'error_recovery':
       return { operation: 'recovery', icon: 'life-buoy', key: 'actRecovering' }
     case 'verification':
@@ -354,9 +351,6 @@ const eventFromStage = (block: StageBlock, streaming: boolean): ActivityEvent | 
     return null
   }
   const status = stageStatus(block.status, streaming)
-  if (mapped.operation === 'approval' && status === 'completed') {
-    return null
-  }
   return {
     eventId: block.id,
     eventType: 'engine_stage',
@@ -463,25 +457,6 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
         }
         return { key: mapped.key, description: event.resource }
       })()
-      const approvalLabel =
-        event.operation === 'approval' && event.status !== 'active' && event.status !== 'pending'
-          ? {
-              label: { kind: 'key' as const, key: 'actActionBlocked' as TranslationKey },
-              description: event.resource,
-            }
-          : event.operation === 'approval' && event.resource
-            ? {
-                label: {
-                  kind: 'key' as const,
-                  key: 'actApprovalTool' as TranslationKey,
-                  params: { tool: humanToolAction(event.resource.slice(0, 40)) },
-                },
-                description: undefined,
-              }
-            : {
-                label: { kind: 'key' as const, key: recoveryLabel.key },
-                description: recoveryLabel.description,
-              }
       return {
         id: event.eventId,
         operation: event.operation,
@@ -489,8 +464,8 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
         status: event.status,
         startedAt: event.timestamp,
         endedAt: event.endedAt,
-        label: approvalLabel.label,
-        description: approvalLabel.description,
+        label: { kind: 'key', key: recoveryLabel.key },
+        description: recoveryLabel.description,
         event,
       }
     }
@@ -520,8 +495,12 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
         }
       }
       const pages = step.type === 'open' ? step.pages : step.type === 'read_link' ? step.links : undefined
+      const patterns = step.type === 'find' ? step.patterns : undefined
       const allFailed =
-        pages !== undefined && pages.length > 0 && pages.every((page) => page.status === 'failed')
+        (pages !== undefined && pages.length > 0 && pages.every((page) => page.status === 'failed')) ||
+        (patterns !== undefined &&
+          patterns.length > 0 &&
+          patterns.every((pattern) => pattern.status === 'failed'))
       return {
         id: event.eventId,
         operation: 'web.read',
@@ -646,16 +625,25 @@ export const deriveActivityTimeline = (
         break
       case 'open':
       case 'find':
-      case 'read_link':
+      case 'read_link': {
+        const statuses =
+          step.type === 'open'
+            ? step.pages.map((page) => page.status)
+            : step.type === 'read_link'
+              ? step.links.map((page) => page.status)
+              : step.patterns.map((pattern) => pattern.status)
+        const anyWip = statuses.includes('wip')
+        const allFailed = statuses.length > 0 && statuses.every((status) => status === 'failed')
         push({
           eventId: step.key,
           eventType: 'server_tool',
           operation: 'web.read',
-          status: 'completed',
+          status: anyWip ? (streaming ? 'active' : 'failed') : allFailed ? 'failed' : 'completed',
           timestamp: events.length + 1,
           step,
         })
         break
+      }
       case 'thinking':
       case 'text':
         push({
@@ -801,7 +789,6 @@ export const deriveActivityTimeline = (
     .map((event) => itemFromEvent(event))
     .filter((item): item is ActivityItem => item !== null)
   const active =
-    activeCandidates.find((item) => item.operation === 'approval') ??
     activeCandidates.filter((item) => item.operation !== 'thinking' && item.operation !== 'narration').at(-1) ??
     activeCandidates.at(-1) ??
     null

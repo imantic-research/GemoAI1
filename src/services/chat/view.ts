@@ -427,9 +427,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       status,
     }
     if (input.action === 'read_link') {
-      if (status !== 'wip') {
-        return
-      }
       if (last?.type === 'read_link') {
         last.links.push(page)
       } else {

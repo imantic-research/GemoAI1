@@ -11,7 +11,7 @@ export type ToolLiveStatus = {
   title: string
   /** العملية الحية من العقد الموحّد (نفس ما يعرضه رأس الخط الزمني) */
   active: boolean
-  /** طور الأدوات الحقيقي (waiting = بانتظار موافقة المستخدم) */
+  /** طور الأدوات الحقيقي (waiting = انتظار المزوّد/إعادة الاتصال) */
   runtimePhase: 'planning' | 'working' | 'streaming' | 'waiting' | 'done' | 'blocked' | 'idle' | undefined
   since: number
 }
@@ -47,15 +47,16 @@ export const useToolLiveStatus = (
 
   const title = useMemo(() => {
     if (runtimePhase === 'waiting') {
-      return t('statusWaitingYou')
+      return t('statusWaitingProvider')
     }
     if (runtimePhase === 'planning' && !model.active) {
       return withEffort(t('statusPlanning'))
     }
     if (model.active) {
-      const label =
-        model.active.label.kind === 'text' ? model.active.label.text : t(model.active.label.key)
-      return withEffort(label)
+      const { label, params } = model.active
+      const text =
+        label.kind === 'text' ? label.text : t(label.key, label.params ?? params)
+      return withEffort(text)
     }
     return withEffort(t('actGeneratingResponse'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
