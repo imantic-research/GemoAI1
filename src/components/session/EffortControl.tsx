@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CheckIcon } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
-import { useSettings } from '../../services/settings.js'
+import { setThinking, useSettings } from '../../services/settings.js'
 import {
   getActiveModelId,
   getActiveModelInfo,
@@ -42,13 +42,6 @@ import styles from './EffortControl.module.css'
 
 const levelLabel = (level: EffortLevel, t: ReturnType<typeof useTranslate>): string =>
   t(EFFORT_LEVEL_KEYS[level] as TranslationKey)
-
-const levelDescKey: Record<EffortLevel, TranslationKey> = {
-  minimal: 'effortDescMinimal',
-  low: 'effortDescLow',
-  medium: 'effortDescMedium',
-  high: 'effortDescHigh',
-}
 
 /** v2.9 — عدّاد جهد بأربعة أعمدة دائمة: عدد الأعمدة المضيئة يعبّر عن
  *  المستوى نسبيًا (نصف = Low، كامل = High) — بلا أعمدة صغيرة يبدو أنها
@@ -212,9 +205,12 @@ export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefOb
               tabIndex={-1}
               onKeyDown={onMenuKeyDown}
             >
+              {/* v3.4 — لوحة الجهد على هندسة مرجع كلود (الصورة الثانية):
+                  عنوان كبير، صفوف نصّية بلا أيقونات ولا أوصاف، الصف المختار
+                  حبّة زرقاء فاتحة باسم أزرق وعلامة صح زرقاء، ثم نص توضيحي،
+                  ثم صف Thinking بمفتاح تبديل. */}
               <div className={styles.menuHead}>
-                <span className={styles.menuTitle}>{t('modelEffortLabel')}</span>
-                <span className={styles.menuHint}>{t('effortDialogHint')}</span>
+                <span className={styles.menuTitle}>{t('effortMenuTitle')}</span>
               </div>
               <div className={styles.menuDivider} aria-hidden />
               <div className={styles.menuList}>
@@ -238,23 +234,12 @@ export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefOb
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => selectRow(row)}
                     >
-                      {row.kind === 'auto' ? (
-                        <span className={styles.optionGlyph}>
-                          <span className={styles.autoGlyph} aria-hidden />
-                        </span>
-                      ) : (
-                        <span className={styles.optionGlyph}>
-                          <EffortBars lit={litBarsFor(row.index, supported.length)} />
-                        </span>
-                      )}
-                      <span className={styles.optionText}>
-                        <span className={styles.optionName}>
-                          {row.kind === 'auto' ? t('modelEffortAuto') : levelLabel(row.level, t)}
-                        </span>
-                        <span className={styles.optionDesc}>
-                          {row.kind === 'auto' ? t('effortDescAuto') : t(levelDescKey[row.level])}
-                        </span>
+                      <span className={styles.optionName}>
+                        {row.kind === 'auto' ? t('modelEffortAuto') : levelLabel(row.level, t)}
                       </span>
+                      {row.kind === 'level' && row.level === 'medium' ? (
+                        <span className={styles.optionTag}>{t('interactiveRecommended')}</span>
+                      ) : null}
                       <span className={clsx(styles.optionCheck, !selected && styles.optionCheckHidden)}>
                         <CheckIcon className={styles.checkDraw} aria-hidden />
                       </span>
@@ -262,9 +247,28 @@ export const EffortControl = ({ positionAnchor }: { positionAnchor?: React.RefOb
                   )
                 })}
               </div>
-              {/* v2.7 — التذييل أُزيل: نصه كان يكرر تلميح الرأس وحده الصف
-                  «Auto» ثلاث مرات (أمر «بي دقه … انظف»)؛ يبقى تلميح واحد
-                  نظيف في الرأس فقط. */}
+              <p className={styles.menuNote}>{t('effortMenuNote')}</p>
+              <div className={styles.menuDivider} aria-hidden />
+              <button
+                type="button"
+                role="switch"
+                aria-checked={thinking}
+                className={styles.thinkingRow}
+                onClick={() => {
+                  setThinking(!thinking)
+                  if (thinking) {
+                    setPendingClose()
+                  }
+                }}
+              >
+                <span className={styles.thinkingText}>
+                  <span className={styles.thinkingTitle}>{t('modelThinkingItem')}</span>
+                  <span className={styles.thinkingHint}>{t('thinkingMenuHint')}</span>
+                </span>
+                <span className={clsx(styles.switch, thinking && styles.switchOn)} aria-hidden>
+                  <span className={styles.switchKnob} />
+                </span>
+              </button>
             </div>,
             document.body,
           )

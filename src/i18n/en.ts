@@ -677,8 +677,12 @@ export const en = {
 
   // ---------- Model effort ----------
   modelEffortLabel: 'Reasoning effort',
+  effortMenuTitle: 'Effort',
   modelEffortAuto: 'Auto',
   effortDialogHint: 'How deeply the model thinks.',
+  effortMenuNote:
+    'Higher effort means more thorough responses, but takes longer and uses your limits faster.',
+  thinkingMenuHint: 'Can think for more complex tasks',
   effortDialogFooter: 'Auto lets the model choose the effort for each turn.',
   effortDescAuto: 'The model decides per turn.',
   effortDescMinimal: 'Fastest replies, least thinking.',

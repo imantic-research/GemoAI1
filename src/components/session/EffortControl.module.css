@@ -1,7 +1,9 @@
 /**
- * v3.4 — متحكم الجهد: رقاقة حبّة رمادية بنفس عائلة رقاقة النموذج
- * (--gemo-control-size / --gemo-control-bg)، واللوحة بنفس لغة المرجع:
- * زاوية 18px، الصف المختار حبّة زرقاء فاتحة باسم أزرق وعلامة صح زرقاء.
+ * v3.4 — متحكم الجهد على هندسة مرجع كلود (الصورة الثانية):
+ * رقاقة حبّة رمادية بنفس عائلة رقاقة النموذج (--gemo-control-size /
+ * --gemo-control-bg)، ولوحة عائمة بزاوية 24px: عنوان كبير، صفوف نصّية
+ * بلا أيقونات، الصف المختار حبّة زرقاء فاتحة باسم أزرق وعلامة صح زرقاء،
+ * نص توضيحي، ثم فاصل وصف Thinking بمفتاح تبديل.
  */
 
 /* ---------- الرقاقة (الزر) ---------- */
@@ -78,18 +80,18 @@
 .menu {
   position: fixed;
   z-index: 80;
-  width: 288px;
+  width: 340px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
-  padding: 8px;
+  padding: 0 0 4px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 18px;
+  border-radius: 24px;
   background: var(--dsw-alias-bg-elevated, #fff);
   box-shadow:
-    0 1px 5px -1px rgba(20, 24, 34, 0.1),
-    0 14px 34px -10px rgba(20, 24, 34, 0.2);
+    0 1px 4px -1px rgba(20, 24, 34, 0.08),
+    0 16px 40px -12px rgba(20, 24, 34, 0.22);
   animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
-  overflow: visible;
+  overflow: hidden;
 }
 
 @keyframes menu-pop-in {
@@ -128,26 +130,21 @@
 
 .menuHead {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px 10px 8px;
+  align-items: center;
+  padding: 18px 20px 14px;
 }
 
 .menuTitle {
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
+  font-size: 18px;
+  line-height: 24px;
   font-weight: 600;
-}
-
-.menuHint {
-  color: var(--dsw-alias-label-caption);
-  font-size: 12px;
-  line-height: 16px;
+  letter-spacing: -0.01em;
 }
 
 .menuDivider {
   height: 1px;
-  margin: 2px 8px 6px;
+  margin: 0 16px;
   background: var(--dsw-alias-border-l2);
 }
 
@@ -155,20 +152,20 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding-bottom: 2px;
+  padding: 10px 10px 6px;
 }
 
-/* ---------- صف الخيار ---------- */
+/* ---------- صف الخيار: نص فقط (بلا أيقونات ولا أوصاف) ---------- */
 .option {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  min-height: 38px;
-  padding: 7px 10px;
+  min-height: 46px;
+  padding: 10px 14px;
   border: none;
-  border-radius: 12px;
+  border-radius: 16px;
   background: none;
   font: inherit;
   text-align: start;
@@ -186,11 +183,37 @@
   }
 }
 
+.optionName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* حبّة «Recommended» الرمادية — تظهر فقط للمستوى الذي يدعمه النموذج */
+.optionTag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
 /* الصف المختار: حبّة زرقاء فاتحة + اسم وعلامة صح بالأزرق (مرجع الصورة) */
 .optionSelected {
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
 
-  &:hover {
+  &:hover,
+  &.optionHighlight {
     background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
   }
 }
@@ -203,46 +226,13 @@
   color: var(--dsw-alias-brand-text);
 }
 
-.optionGlyph {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  flex: none;
-  border-radius: 8px;
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
-}
-
-.optionText {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
-}
-
-.optionName {
-  color: var(--dsw-alias-label-primary);
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.optionDesc {
-  overflow: hidden;
-  color: var(--dsw-alias-label-caption);
-  font-size: 12px;
-  line-height: 15px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .optionCheck {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   flex: none;
+  margin-inline-start: auto;
   color: var(--dsw-alias-label-primary);
 }
 
@@ -251,16 +241,113 @@
 }
 
 .checkDraw {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   stroke-width: 2.2;
 }
 
-/* علامة «Auto»: دائرة صغيرة بحد — شيء يختار نفسه، لا عمود جهد. */
-.autoGlyph {
-  width: 8px;
-  height: 8px;
-  border: 1.6px solid currentColor;
-  border-radius: 50%;
+/* ---------- النص التوضيحي ---------- */
+.menuNote {
+  margin: 0;
+  padding: 2px 20px 16px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+/* ---------- صف Thinking + المفتاح ---------- */
+.thinkingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
   box-sizing: border-box;
+  padding: 14px 20px 14px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+
+  &:focus-visible .switch {
+    box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+}
+
+.thinkingText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.thinkingTitle {
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.thinkingHint {
+  color: var(--dsw-alias-label-caption);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+.switch {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
+  transition: background-color 0.18s var(--ds-ease-out, ease-out);
+}
+
+.switchKnob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 0.18s var(--ds-ease-out, ease-out);
+}
+
+.switchOn {
+  background: var(--dsw-alias-brand-primary);
+}
+
+.switchOn .switchKnob {
+  transform: translateX(18px);
+}
+
+:global(body.motion-off) .switch,
+:global(body.motion-off) .switchKnob {
+  transition: none;
+}
+
+/* ---------- الهاتف: لوحة بعرض الشاشة تقريباً ومساحات أضيق ---------- */
+@media not all and (min-width: 480px) {
+  .menu {
+    width: calc(100vw - 24px);
+    border-radius: 22px;
+  }
+
+  .menuHead {
+    padding: 16px 18px 12px;
+  }
+
+  .menuNote {
+    padding: 2px 18px 14px;
+  }
+
+  .thinkingRow {
+    padding: 13px 18px;
+  }
 }
