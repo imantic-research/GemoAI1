@@ -126,17 +126,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         ) => {
           const blockIndexes = new Map<number, number>()
           for await (const event of events) {
-            if (!ctx.requestThinking) {
-              if (event.type === 'content_block_start' && event.content_block.type === 'thinking') {
-                continue
-              }
-              if (
-                event.type === 'content_block_delta' &&
-                (event.delta.type === 'thinking_delta' || event.delta.type === 'signature_delta')
-              ) {
-                continue
-              }
-            }
+            // No hidden filter: any reasoning the provider streams is real
+            // output and stays in the reply. The request side owns turning
+            // Thinking off; the stream never disguises what came back.
             receivedContent ||= event.type === 'content_block_start'
             /* R11 — أول محتوى فعلي بعد الانتظار يسوّي صف «Provider is busy»
                 الواحد نجاحاً («استؤنف») — لحظة انتهاء الحلقة موثّقة من
@@ -249,7 +241,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           prefix: prepared.prefix,
           searchContext: prepared.prefix ? undefined : ctx.searchContext,
           effort: ctx.turnEffort,
-          disableReasoning: ctx.sendReasoningOff,
+          thinking: ctx.reasoning.budgetReserve,
           autonomyPrompt,
           memoryContext: ctx.memoryContext ?? undefined,
           skillsContext:
@@ -327,8 +319,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               provider: budgetProvider,
               modelId: budgetModelId,
               modelInfo: getModelInfoIn(budgetProvider, budgetModelId),
-              thinkingEnabled: !ctx.sendReasoningOff && ctx.turnEffort !== undefined,
-              effort: ctx.sendReasoningOff ? null : (ctx.turnEffort ?? null),
+              thinkingEnabled: ctx.reasoning.budgetReserve,
+              effort: ctx.turnEffort ?? null,
             }
           )
           if (ctx.maxTokensStripped) {
@@ -463,13 +455,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             ctx.reply = {
               ...ctx.reply,
               status: 'streaming',
+              stopReason: undefined,
               error: undefined,
-              blocks: ctx.reply.blocks.filter(
-                (block) =>
-                  block.type === 'tool_step' ||
-                  block.type === 'process_stage' ||
-                  block.type === 'research_progress'
-              ),
+              // Drop the retry scaffolding too: keeping `process_stage` blocks
+              // made the next empty attempt look non-empty and hid the error.
+              blocks: ctx.reply.blocks.filter((block) => block.type === 'tool_step'),
             }
             flush(ctx)
             const survived = await waitWithAbort(900, ctx.controller.signal)
@@ -913,10 +903,9 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           settleStage(ctx, emitStage(ctx, 'error_recovery', 'tools not supported → resending without tool declarations (work digest preserved)'), 'done')
           continue
         }
-        if (!receivedContent && !ctx.effortRetried && (ctx.turnEffort !== undefined || ctx.sendReasoningOff) && isEffortRejected(error)) {
+        if (!receivedContent && !ctx.effortRetried && ctx.turnEffort !== undefined && isEffortRejected(error)) {
           ctx.effortRetried = true
           ctx.turnEffort = undefined
-          ctx.sendReasoningOff = false
           // R1 — تصنيف الرفض بدقة بدل الوسم الخشن الذي كان يقتل مفتاح Thinking
           // ويتكرر في كل رسالة (المسار القديم لا يمنع إرسال 'none' لاحقاً):
           // • رفض قيمة محددة («unknown variant `none`, expected …») → المعاملة

@@ -310,9 +310,8 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   }
 
   reply.blocks.forEach((block, index) => {
-    if (block.type === 'thinking' && reply.thinking === false) {
-      return
-    }
+    // Thinking that the provider actually emitted is shown as emitted. If the
+    // model reasons while the switch is off, hiding it here only disguised it.
     if (block.type === 'text' && block.isTemplate) {
       return
     }

@@ -235,7 +235,8 @@ type RequestInjections = {
   sessionId?: string
   /** T2-#17 — إيقاف صريح لتوليد الخلاصة (جولات استئناف/إعادة توليد لا تُلخّص من جديد) */
   compactSummaryDisabled?: boolean
-  disableReasoning?: boolean
+  /** Thinking is on for this turn (from the one reasoning plan) — reserves reasoning budget. */
+  thinking?: boolean
   toolsReserveTokens?: number
   trailReserveTokens?: number
   contextWindowScale?: number
@@ -528,7 +529,12 @@ export const buildOpenAIRequest = async (
     injectedSystem.length > 0
       ? [messages[0]!, ...injectedSystem, ...messages.slice(1)]
       : messages
-  const effort = injections.effort
+  /* One reasoning plan owns whether thinking is on for this turn. Effort is
+     sent only when the plan produced a level; Auto (Thinking on, no level)
+     sends no field but still reserves reasoning budget, because a reasoning
+     model may spend output tokens on reasoning by default. */
+  const thinkingOn = injections.thinking === true
+  const effort = thinkingOn ? injections.effort : undefined
   /* R7 — لا سقف عالمي. الجذر القديم: Math.max(4096, min(…)) كان يرفع السقف
      فوق حد النموذج المعلن كلما كان الحد أقل من 4096 (نموذج بحد 2048 كان
      يستلم 4096 ⇒ رفض 400 ⇒ دورة «Recovering from an error» من أول رسالة).
@@ -541,12 +547,12 @@ export const buildOpenAIRequest = async (
       contextLength: modelInfo?.contextLength ?? null,
       maxOutputTokens: modelInfo?.maxOutputTokens ?? null,
     },
-    supportsReasoning: effort !== undefined,
+    supportsReasoning: thinkingOn,
   })
   const outputBudget = calculateOutputBudget({
     capabilities,
     inputTokens: estimateMessagesTokens(assembled) + (injections.toolsReserveTokens ?? 0),
-    thinkingEnabled: injections.disableReasoning !== true && effort !== undefined,
+    thinkingEnabled: thinkingOn,
   })
   // v2.5 — لا تُرسل «none» أبداً: غياب الحقل = بلا طلب تفكير، وهو الشكل
   // الوحيد الذي يقبله كل مزوّد.
@@ -556,7 +562,7 @@ export const buildOpenAIRequest = async (
     ...buildTokenParameters({
       capabilities,
       budget: outputBudget,
-      effort: injections.disableReasoning === true ? null : (effort ?? null),
+      effort: effort ?? null,
     }),
   } as OpenAIChatRequest
 }

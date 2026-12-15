@@ -324,8 +324,7 @@ test('v0.7.8: عقد حركة واحد — لا قفل نظام تشغيل يق�
   // 2) الدوال لا تقرأ media query إطلاقاً — المفتاح وحده.
   const appearance = read('src/app/appearance.ts')
   assert.ok(!appearance.includes('matchMedia'), 'isMotionOff reads the switch only')
-  const bars = read('src/components/messages/ReadingBars.tsx')
-  assert.ok(!bars.includes('matchMedia') && bars.includes("contains('motion-off')"), 'reading bars follow the switch')
+  assert.equal(existsSync(resolve(root, 'src/components/messages/ReadingBars.tsx')), false, 'dead ReadingBars component deleted from the roots')
 
   // 3) عقد motion-off واحد بلا الصنف الميت motion-reduced.
   const motion = read('src/app/motion.css')

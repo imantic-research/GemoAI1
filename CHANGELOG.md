@@ -9,6 +9,35 @@
 > بصدق كامل. **لا رفع لرقم النسخة** بأمر صريح: كل إصلاحات ما بعد 2.9.1
 > تعيش داخل 2.9.1 نفسها.
 
+## v3.4 — إصلاح Thinking من الجذور + معرفة الفريق + تنقية المعمارية (2026-12-15)
+
+- **جذر عطل «إطفاء Thinking»:** كان الرد الفارغ (نموذج يفكر بلا نص ظاهر) يُعاد إرساله مرة واحدة،
+  ومرحلة الاستشفاء `process_stage` نفسها كانت تُحسب «محتوى مرئي» في `hasRenderableContent`،
+  فيُعتبر المحاولة الثانية مكتملة ويُعرض «Completed» بلا إجابة ولا خطأ. الآن:
+  `hasRenderableContent` يعدّ النص/الصورة/بطاقة الأداة فقط، وتُنظّف مراحل إعادة المحاولة قبلها،
+  فيظهر خطأ الرد الفارغ الحقيقي بدل إخفائه.
+- **إزالة الإخفاء:** أُزيل الفلتر الصامت لأحداث التفكير في `consumeStream`، وإخفاء بلوكات
+  التفكير في `view.ts` عند `reply.thinking === false`، وفلتر الحافة الميت في `worker/src/chat.ts`
+  (`isReasoningOnlyFrame` / `dropReasoning` / ترويسة `X-Gemo-Reasoning` في CORS) — أي تفكير
+  يرسله المزود يُعرض كما وصل، والقرار على مستوى الطلب فقط.
+- **خطة تفكير واحدة `src/services/chat/reasoningPlan.ts`:** تحلّ محلّ الأعلام المتضاربة
+  (`requestThinking` / `sendReasoningOff` / `turnEffort`): تحدّد الجهد المرسل بعد القصّ على
+  قدرات النموذج، وتحجز ميزانية التفكير حتى في وضع Auto (نموذج استدلالي بلا حقل جهد).
+  وأُزيل قلب `sendReasoningOff` الخاطئ في مسار رفض `reasoning_effort`.
+- **معرفة الفريق:** `PROJECT_KNOWLEDGE` جديدة + تحديث `CORE_IDENTITY`: Gemo من Imantic Research؛
+  المؤسس وقائد المشروع M.r K (Mr.k) — مالك Imantic Research ومطوّر وباحث علوم أنظمة؛
+  وAmen وYessir مطوّران ومساهمان من أوائل المساهمين. تُحقن في البناء الكامل والنحيل،
+  مع منع اختراع أعضاء أو ألقاب أو تواريخ غير مذكورة.
+- **ترقية البرومبت/السياسة (v3.4):** وحدة `REASONING_DISCIPLINE` تبدأ بتسمية السؤال الحقيقي
+  والحقيقة التي تغيّر الإجابة؛ `WRITING_QUALITY` تفرض الاستنتاج أولاً؛ ضُغطت وحدات
+  `INTERACTIVE_CARDS` / `SAFETY_POLICY` / `SLIDE_DECK` / `OUTPUT_FORMAT` لتبقى `modules.ts`
+  تحت سقف 22000 حرف وميزانية الاختبار الضيقة 2000 توكن.
+- **إزالة بقايا قديمة:** حُذفت ملفات ميتة `src/services/chat/clarify.ts` و`reflect.ts`
+  و`src/components/messages/ReadingBars.tsx` وCSS، ومفاتيح i18n القديمة `DeepThink`
+  (`thinkingSwitch` / `thinkingOnTooltip` / `thinkingOffTooltip` / `deactivatedThinkTooltip`…).
+- **اختبارات:** `tests/thinking-root.test.mjs` جديد (6 عقود) + تحديث حرس round10؛
+  type/lint/unit/engine/integration/e2e/build واختبار متصفح حي.
+
 ## v3.3 — ذاكرة الجلسات السابقة + جودة الكتابة + إزالة كروت الترحيب (2026-12-15)
 
 _بطلب المالك: النموذج كان يجهل الجولة السابقة فعند سؤاله «شنو آخر شي تكلمنا فيه»

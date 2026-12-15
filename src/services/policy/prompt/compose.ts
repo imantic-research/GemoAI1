@@ -25,6 +25,7 @@ import {
   MODEL_CAPABILITIES,
   OPERATING_RULES,
   OUTPUT_FORMAT,
+  PROJECT_KNOWLEDGE,
   REASONING_DISCIPLINE,
   RESPONSE_POLICY,
   RESPONSE_SHAPE_EN,
@@ -203,6 +204,7 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
      مقدمو الخدمة كاش البادئة (prompt prefix caching) على الجزء الثابت
      — تحضير أسرع (TTFT أقل) وكلفة مدخلات أقل، مع بقاء نفس المحتوى. */
   add('CORE_IDENTITY', CORE_IDENTITY, 0, true)
+  add('PROJECT_KNOWLEDGE', PROJECT_KNOWLEDGE, 2)
   add('OPERATING_RULES', OPERATING_RULES, 0, true)
   add('REASONING_DISCIPLINE', REASONING_DISCIPLINE, 1)
   add('EFFORT_CALIBRATION', EFFORT_CALIBRATION, 1)
@@ -241,6 +243,7 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
     // Reasoning/effort/self-correction rules are honesty-critical, so they stay.
     const keep = new Set([
       'CORE_IDENTITY',
+      'PROJECT_KNOWLEDGE',
       'OPERATING_RULES',
       'REASONING_DISCIPLINE',
       'EFFORT_CALIBRATION',

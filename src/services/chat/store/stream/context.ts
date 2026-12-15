@@ -5,7 +5,8 @@ import type { OpenAIChatMessage } from '../../../api/openai.js'
 import { getActiveModelEffort, getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID } from '../../../providers/store.js'
 import { ensureFreshToken } from '../../../auth/store.js'
 import type { Provider as ProviderRecord } from '../../../providers/types.js'
-import { getSupportedEfforts, type EffortLevel } from '../../../providers/capabilities.js'
+import type { EffortLevel } from '../../../providers/capabilities.js'
+import { planReasoning } from '../../reasoningPlan.js'
 import { deriveSnapshotFromMessage, resolveSnapshotProvider, resolveRequestEffort } from '../../requestSnapshot.js'
 import { toolNames as registryToolNames } from '../../../tools/core/registry.js'
 import type { ToolAvailability } from '../../../tools/core/types.js'
@@ -68,6 +69,13 @@ const createState = (
 
   const requestContext = getProviderContext(snapshotProviderRecord)
 
+  const reasoning = planReasoning({
+    requested: requestThinking,
+    providerId: snapshotProviderRecord.id,
+    model: getModelInfoIn(snapshotProviderRecord, requestModel) ?? { id: requestModel },
+    effort: resolveRequestEffort(initial, requestSnapshot, getActiveModelEffort()),
+  })
+
   const streamTracker = new StreamingTracker({
     requestId: `req_${createId()}`,
     sessionId,
@@ -127,7 +135,7 @@ const createState = (
     request,
     controller,
     sessionRecord,
-    requestThinking,
+    reasoning,
     requestSnapshot,
     snapshotProviderRecord,
     requestModel,
@@ -168,7 +176,6 @@ reply: initial,
     effortRetried: false,
     maxTokensRetried: false,
     maxTokensStripped: false,
-    sendReasoningOff: !requestThinking,
     toolSteps: 0,
     filesDelivered: 0,
     fileWriteAttempts: 0,
@@ -215,7 +222,7 @@ reply: initial,
     contextWindowScale: 1,
     overflowShrinks: 0,
   }
-  ctx.turnEffort = ctx.requestThinking ? clampEffortToModel(ctx, resolveRequestEffort(ctx.initial, ctx.requestSnapshot, getActiveModelEffort())) : undefined
+  ctx.turnEffort = ctx.reasoning.effort
   ctx.requestEffort = ctx.turnEffort
   ctx.TOOL_MAX_STEPS = computeStepBudget(ctx)
   return ctx
@@ -311,15 +318,6 @@ export const startStageHeartbeat = (ctx: TurnState, id: string, label: string): 
     flush(ctx)
   }, 2000)
   return () => globalThis.clearInterval(timer)
-}
-
-export const clampEffortToModel = (ctx: TurnState, effort: EffortLevel | undefined): EffortLevel | undefined => {
-  if (effort === undefined) {
-    return undefined
-  }
-  const modelInfo = getModelInfoIn(ctx.snapshotProviderRecord, ctx.requestModel)
-  const supported = getSupportedEfforts(ctx.snapshotProviderRecord.id, modelInfo ?? { id: ctx.requestModel })
-  return supported.includes(effort) ? effort : undefined
 }
 
 export const computeStepBudget = (ctx: TurnState): number =>

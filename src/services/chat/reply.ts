@@ -188,9 +188,11 @@ export const hasRenderableContent = (reply: AssistantMessage): boolean =>
       case 'image':
         return true
       case 'tool_step':
-      case 'process_stage':
-      case 'research_progress':
         return true
+      // Process stages, research progress and thinking are not an answer.
+      // Counting them here made an empty turn look complete: the retry notice
+      // (`process_stage`) kept the second empty attempt "renderable", so the
+      // reply settled as done and the real empty-response error was hidden.
       default:
         return false
     }

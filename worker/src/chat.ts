@@ -63,34 +63,15 @@ const effectiveErrorStatus = (status: number, body: string | null): number => {
 };
 
 /**
- * Drop reasoning-only frames at the edge when Thinking is off in the app.
- * Frames that carry visible text, tool calls, usage or finish stay untouched.
+ * Pass every upstream frame to the client unchanged. Filtering reasoning here
+ * used to hide what the model actually produced when Thinking was off; the
+ * single reasoning plan on the client owns that decision, and the edge never
+ * disguises the stream.
  */
-const isReasoningOnlyFrame = (data: string): boolean => {
-  if (!data.includes('reasoning')) {
-    return false;
-  }
-  try {
-    const frame = JSON.parse(data) as {
-      choices?: { delta?: { content?: string | null; tool_calls?: unknown[] } }[];
-    };
-    const delta = frame.choices?.[0]?.delta;
-    if (!delta) {
-      return false;
-    }
-    const hasVisibleText = typeof delta.content === 'string' && delta.content.length > 0;
-    const hasToolCalls = Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0;
-    return !hasVisibleText && !hasToolCalls;
-  } catch {
-    return false;
-  }
-};
-
 const proxyGemoStream = (
   upstream: Response,
   ctx: ExecutionContext,
   onComplete: (usage: { prompt: number; completion: number } | null) => Promise<void>,
-  options: { dropReasoning?: boolean } = {},
 ): Response => {
   const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
   const writer = writable.getWriter();
@@ -102,9 +83,6 @@ const proxyGemoStream = (
     const writeEvent = async (data: string): Promise<void> => {
       if (data === '[DONE]') {
         await writer.write(encoder.encode('data: [DONE]\n\n'));
-        return;
-      }
-      if (options.dropReasoning === true && isReasoningOnlyFrame(data)) {
         return;
       }
       const found = extractUsageFromLine(data);
@@ -269,8 +247,7 @@ export const handleChatCompletions = async (
       const effectiveStatus = effectiveErrorStatus(upstreamResponse.status, text);
       return providerErrorResponse(classifyUpstreamFailure(effectiveStatus, text));
     }
-    const dropReasoning = (request.headers.get('x-gemo-reasoning') ?? '').toLowerCase() === 'off';
-    return proxyGemoStream(upstreamResponse, ctx, record, { dropReasoning });
+    return proxyGemoStream(upstreamResponse, ctx, record);
   }
 
   const text = await upstreamResponse.text();
