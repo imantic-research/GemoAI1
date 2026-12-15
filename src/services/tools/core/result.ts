@@ -49,7 +49,7 @@ export const capToolOutput = (tool: string, content: string): string => {
   ].join('\n')
 }
 
-export type ToolStatusValue = 'success' | 'failed' | 'declined'
+export type ToolStatusValue = 'success' | 'failed'
 
 export type UnifiedToolResult = {
   status: ToolStatusValue

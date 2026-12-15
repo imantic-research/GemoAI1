@@ -4,8 +4,7 @@
  * الدورة الموحّدة (مستوحاة من وثائق MiniMax): كل استدعاء أداة يرتبط
  * بمعرّفه الفريد (tool_call_id)؛ نتائج الأدوات تعود للنموذج كرسائل
  * role:"tool" مرتبطة بمعرّف استدعائها؛ الاستدعاءات المستقلة (قراءة/بحث)
- * تُنفَّذ تزامنيًا، والأفعال الخارجية الحساسة تُنفَّذ تتابعيًا (وما يتطلب
- * تأكيداً يُرفض بأمان لعدم وجود بوابة اعتماد). هذه الطبقة مسؤولة عن العرض (خطوات/مراحل/صور/ملفات) فقط،
+ * تُنفَّذ تزامنيًا، والأفعال الخارجية تُنفَّذ تتابعيًا. هذه الطبقة مسؤولة عن العرض (خطوات/مراحل/صور/ملفات) فقط،
  * أما الدورة المجرّدة فتعيش في tools/core/executor.
  *
  * v3 — فصل Tool Runtime عن Chat Runtime: لا Checkpoint ولا ميزانية وكيل؛
@@ -149,18 +148,12 @@ export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<v
       signal: ctx.controller.signal,
     })
 
-    if (outcome.kind === 'rejected' || outcome.kind === 'declined') {
+    if (outcome.kind === 'rejected') {
       stopStageHeartbeat()
-      // بطاقة الخطوة تُسوَّى بحالتها الصحيحة حتى في رفض الإدخال/الاعتماد.
-      settleStep(outcome.kind === 'rejected' ? 'failed' : 'aborted', {
+      settleStep('failed', {
         summary: outcome.message.slice(0, 160),
       })
-      settleStage(
-        ctx,
-        execStageId,
-        'failed',
-        outcome.kind === 'rejected' ? 'input rejected' : 'declined by user'
-      )
+      settleStage(ctx, execStageId, 'failed', 'input rejected')
       pairResult(outcome.message)
       return
     }

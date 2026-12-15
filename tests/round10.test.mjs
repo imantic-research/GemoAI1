@@ -40,7 +40,7 @@ test('الصوت: لغة إدخال صوتي صريحة + قراءة تتبع ل
   assert.ok(read('src/i18n/en.ts').includes("settingsVoiceInputLang:"), 'i18n key required')
 })
 
-test('الموافقات: نظام الموافقات العام أُزيل — تأكيد فقط للأفعال الخارجية الحساسة', () => {
+test('الموافقات: نظام الموافقات أُزيل — كل أداة تُنفّذ مباشرة', () => {
   const input = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(!input.includes('ApprovalSelector'), 'composer must not render the approval hand')
   assert.ok(!existsSync(resolve(root, 'src/components/chatInput/ApprovalSelector.tsx')), 'old selector files must be deleted')
@@ -50,7 +50,9 @@ test('الموافقات: نظام الموافقات العام أُزيل — 
     'the general agent approval modes are gone from settings (v2 rebuild)'
   )
   const security = read('src/services/tools/core/security.ts')
-  assert.ok(security.includes('requiresUserConfirmation'), 'sensitive external actions keep user confirmation')
+  assert.ok(!security.includes('requiresUserConfirmation'), 'no confirmation gate remains')
+  assert.ok(!security.includes('external-sensitive'), 'security carries no sensitive-risk branch')
+  assert.ok(!security.includes('external-write'), 'security carries no write-risk branch')
 })
 
 test('منتقي النماذج: داخل صندوق الكتابة بجوار + (R11)', () => {

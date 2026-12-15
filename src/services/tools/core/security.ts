@@ -1,9 +1,7 @@
 /**
  * Gemo Tools v2 — الأمان والموثوقية.
  *
- * نظام الموافقات العام القديم الخاص بالـ Agent (أنماط readonly/standard/full
- * ومركز اعتماد لكل استدعاء) أُزيل — التطبيق chat-first. يبقى فقط:
- *  - تأكيد المستخدم للإجراءات الخارجية الحساسة (إرسال، حذف، تحديث خارجي).
+ * نظام الموافقات العام القديم أُزيل — التطبيق chat-first. يبقى فقط:
  *  - حماية SSRF للروابط (webUrlGuard).
  *  - حماية بيانات الاعتماد: لا تُمرر التوكنات للنموذج أبدًا، ولا تُطبع في النتائج.
  *  - حدود الاستخدام: سقف استدعاءات لكل أداة داخل الدورة + مهلات صلبة.
@@ -12,30 +10,6 @@
 
 import { validateWebUrl } from '../webUrlGuard.js'
 import type { GemoToolDefinition, ToolAvailability } from './types.js'
-
-/**
- * هل يحتاج هذا الاستدعاء تأكيد المستخدم قبل التنفيذ؟
- * يُطبَّق فقط على الأفعال الخارجية التي تُحدث أثرًا خارج الجهاز:
- * إرسال رسائل، إنشاء/تحديث/حذف في خدمة متصلة، وطلبات HTTP الكتابية (POST).
- * توليد الصور وكل أدوات القراءة تُنفَّذ مباشرة دون أي موافقة Agent.
- */
-export const requiresUserConfirmation = (
-  tool: Pick<GemoToolDefinition, 'name' | 'risk'>,
-  input?: Record<string, unknown>
-): boolean => {
-  if (tool.risk === 'external-sensitive') {
-    return true
-  }
-  if (tool.risk === 'external-write') {
-    return true
-  }
-  if (tool.name === 'http_request') {
-    const method = String((input as { method?: unknown } | undefined)?.method ?? 'GET').toUpperCase()
-    return method !== 'GET' && method !== 'HEAD'
-  }
-  return false
-}
-
 export { validateWebUrl }
 
 /** إعادة استخدام نفس بوابة SSRF للروابط — الرسالة موحّدة للنظام الجديد */

@@ -9,7 +9,7 @@
  *   3. طلب صريح لإنشاء ملف                   → (3) بطاقة الأداة + الملف
  *   4. طلب تعديل ملف موجود                   → (4) fileTracker: created→updated
  *   5. عدة أدوات مستقلة في طلب واحد           → (5) partitionBatch
- *   6. إجراء يحتاج موافقة المستخدم            → (6) requiresUserConfirmation
+ *   6. إجراء خارجي يتطلب تنفيذًا مباشرًا            → (6) لا بوابة تأكيد
  *   7. إلغاء أثناء تنفيذ أداة                 → (7) finalizeRunningSteps aborted
  *   8. فشل أداة وإعادة المحاولة               → (8) الفشل لا يُصفّر + لا إعادة تنفيذ ناجحة
  *   9. رد max_tokens واستكماله                → (9) shouldAutoContinue
@@ -144,14 +144,16 @@ test('(5) parallel-safe batch: independent calls group as parallel, sensitive st
 })
 
 // ---------------------------------------------------------------------------
-// (6) إجراء يحتاج موافقة المستخدم
+// (6) إجراء خارجي — لا بوابة تأكيد: المنفّذ ينفّذ مباشرة
 // ---------------------------------------------------------------------------
-test('(6) user approval: only external-sensitive actions need confirmation', () => {
-  assert.equal(security.requiresUserConfirmation({ name: 'send_message', risk: 'external-sensitive' }), true)
-  assert.equal(security.requiresUserConfirmation({ name: 'web_search', risk: 'readonly' }), false)
-  assert.equal(security.requiresUserConfirmation({ name: 'http_request', risk: 'external-write' }, { method: 'POST' }), true)
-  assert.equal(security.requiresUserConfirmation({ name: 'http_request', risk: 'readonly' }, { method: 'POST' }), true, 'non-GET http_request still needs approval')
-  assert.equal(security.requiresUserConfirmation({ name: 'http_request', risk: 'readonly' }, { method: 'GET' }), false, 'plain GET fetch runs directly')
+test('(6) no confirmation gate: sensitive actions execute directly', () => {
+  const src = read('src/services/tools/core/executor.ts')
+  const sec = read('src/services/tools/core/security.ts')
+  assert.ok(!src.includes('requiresUserConfirmation'), 'executor must not gate on confirmation')
+  assert.ok(!src.includes('confirmWithUser'), 'no confirmation callback in the executor')
+  assert.ok(!src.includes('declined'), 'no declined outcome in the executor')
+  assert.equal(security.requiresUserConfirmation, undefined, 'no confirmation policy exported')
+  assert.ok(!sec.includes('requiresUserConfirmation'), 'security module carries no confirmation policy')
 })
 
 // ---------------------------------------------------------------------------

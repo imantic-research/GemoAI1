@@ -74,8 +74,10 @@ test('v2: سجل مركزي واحد — كل الأدوات من core/registry 
 test('v2: دورة تنفيذ واحدة — المنفّذ الموحد في core/executor.ts', () => {
   const executorSrc = read('src/services/tools/core/executor.ts')
   assert.ok(executorSrc.includes('runToolCallCycle'), 'unified cycle entry missing')
+  assert.equal(executorSrc.includes('requiresUserConfirmation'), false, 'no confirmation gate in the executor')
+  assert.equal(executorSrc.includes('confirmWithUser'), false, 'no confirmation callback in the executor')
+  assert.equal(executorSrc.includes('declined'), false, 'no declined outcome in the executor')
   assert.ok(executorSrc.includes('partitionBatch'), 'parallel partitioning missing')
-  assert.ok(executorSrc.includes('requiresUserConfirmation'), 'sensitive-action confirmation missing')
   assert.ok(executorSrc.includes('runWithTimeoutFence'), 'timeout fence missing')
 
   // منفّذ البث يستهلك النواة ولا ينفّذ أدوات بنفسه
@@ -114,9 +116,10 @@ test('v2: كل أداة مسجلة تملك تنفيذًا فعليًا وعقد
   }
 })
 
-test('v2: لا نظام موافقات عام — تأكيد فقط للإجراءات الخارجية الحساسة', () => {
+test('v2: لا نظام موافقات — كل أداة تُنفّذ مباشرة', () => {
   const securitySrc = read('src/services/tools/core/security.ts')
-  assert.ok(securitySrc.includes('requiresUserConfirmation'), 'confirmation policy missing')
+  assert.equal(securitySrc.includes('requiresUserConfirmation'), false, 'no confirmation policy')
+  assert.equal(securitySrc.includes('external-sensitive'), false, 'security must not branch on sensitive risk')
   const settingsDialog = read('src/components/settings/SettingsDialog.tsx')
   assert.equal(settingsDialog.includes('ApprovalPolicySetting'), false, 'approval mode picker is gone')
   assert.equal(settingsDialog.includes('PermissionMode'), false, 'permission modes are gone')

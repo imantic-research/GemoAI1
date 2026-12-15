@@ -7,7 +7,6 @@
  *   → التحقق من المخطط
  *   → تحديد الأداة المسجلة (والتوفّر)
  *   → حدود الاستخدام لكل أداة
- *   → تأكيد المستخدم عند الإجراء الخارجي الحساس فقط
  *   → تنفيذ فعلي داخل سياج مهلة + إلغاء حقيقي عبر AbortSignal
  *   → توحيد النتيجة وإعادتها للنموذج (role:"tool" + tool_call_id)
  */
@@ -17,7 +16,7 @@ import { toolMetrics } from '../toolMetrics.js'
 import { waitWithAbort } from '../recovery.js'
 import { getTool } from './registry.js'
 import { parseToolArguments, validateAgainstSchema } from './validation.js'
-import { requiresUserConfirmation, isToolAvailable, toolCallBudget } from './security.js'
+import { isToolAvailable, toolCallBudget } from './security.js'
 import type { ToolExecuteResult, ToolContext, ToolAvailability, GemoToolDefinition } from './types.js'
 
 export type ToolCallRequest = {
@@ -37,17 +36,11 @@ export type CycleOutcome =
       durationMs: number
     }
   | { kind: 'rejected'; message: string }
-  | { kind: 'declined'; message: string }
 
 export type ExecutorOptions = {
   availability: ToolAvailability
   /** عدّاد الاستخدام داخل الدورة الحالية — يُحدَّث هنا (حدود الاستخدام) */
   callCounts?: Map<string, number>
-  /** بوابة التأكيد: تعيد true عند موافقة المستخدم — null يعني لا يوجد */
-  confirmWithUser?: (
-    tool: GemoToolDefinition,
-    input: Record<string, unknown>
-  ) => Promise<boolean>
   signal: AbortSignal
 }
 
@@ -99,25 +92,6 @@ export const runToolCallCycle = async (
     )
   }
 
-  if (requiresUserConfirmation(tool, input)) {
-    if (!options.confirmWithUser) {
-      return rejected(
-        `Tool "${tool.name}" needs user confirmation, which is unavailable in this context. Do not claim it ran.`
-      )
-    }
-    const approved = await options.confirmWithUser(tool, input)
-    if (options.signal.aborted) {
-      return rejected('Cancelled: the run was stopped while waiting for user confirmation.')
-    }
-    if (!approved) {
-      return {
-        kind: 'declined',
-        message:
-          'The user declined this action. Continue without it; do not retry it and do not claim it happened.',
-      }
-    }
-  }
-
   const startedAt = Date.now()
   const fenceMs = tool.timeoutMs * 1.5
   const executeOnce = (signal: AbortSignal): Promise<ToolExecuteResult> =>
@@ -154,7 +128,7 @@ export const runToolCallCycle = async (
 /**
  * تقسيم دفعة الاستدعاءات لتنفيذ متوازٍ — النمط الموثق في MiniMax
  * (استدعاءات متعددة في نفس الرد تُنفَّذ معًا): كل استدعاء مستقل قراءة/توليد
- * يُنفَّذ تزامنيًا؛ الأفعال الخارجية الحساسة (وتأكيدها) تبقى تتابعية وبالترتيب.
+ * يُنفَّذ تزامنيًا؛ الأفعال الخارجية تبقى تتابعية وبالترتيب.
  */
 export const partitionBatch = (
   calls: readonly ToolCallRequest[],
@@ -169,8 +143,7 @@ export const partitionBatch = (
       sequential.push(call)
       continue
     }
-    const needsConfirm = requiresUserConfirmation(tool, parseToolArguments(call.arguments))
-    if (tool.parallelSafe && !needsConfirm && isToolAvailable(tool, availability)) {
+    if (tool.parallelSafe && isToolAvailable(tool, availability)) {
       parallel.push(call)
     } else {
       sequential.push(call)
