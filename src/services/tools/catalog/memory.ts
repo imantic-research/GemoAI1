@@ -3,6 +3,7 @@
  */
 
 import { addMemory, retrieveRelevantMemories, type MemoryCategory } from '../../memory/store.js'
+import { retrieveSessionRecaps } from '../../memory/sessionMemory.js'
 
 const MEMORY_CATEGORIES: readonly string[] = ['preference', 'project', 'decision', 'workflow', 'instruction', 'summary']
 import { extractEntities } from '../../memory/knowledge.js'
@@ -118,16 +119,33 @@ const memorySearchTool: GemoToolDefinition = {
     })
     reranked.sort((a, b) => b.boost - a.boost)
     const finalEntries = reranked.map((r) => r.entry)
-    if (finalEntries.length === 0) {
+    const pastRecaps = retrieveSessionRecaps(query, {
+      excludeSessionId: context.workspaceSessionId,
+      limit: 2,
+    })
+    if (finalEntries.length === 0 && pastRecaps.length === 0) {
       return { ok: true, summary: 'No memories match', output: `No relevant notes match "${query.slice(0, 40)}".` }
+    }
+    const lines: string[] = []
+    if (finalEntries.length > 0) {
+      lines.push(
+        `Relevant notes for "${query.slice(0, 40)}" (${finalEntries.length}) - internal reference, apply silently, never quote or attribute:`,
+        ...finalEntries.map((entry, index) => `[${index + 1}] (${entry.category}) ${entry.content}`)
+      )
+    }
+    if (pastRecaps.length > 0) {
+      lines.push(
+        `Past conversation records matching "${query.slice(0, 40)}" (${pastRecaps.length}) - use them to answer questions about earlier sessions directly and naturally:`,
+        ...pastRecaps.map((recap, index) => {
+          const questions = recap.questions.map((question) => `   - User: ${question}`).join('\n')
+          return `[S${index + 1}] "${recap.title}"\n${questions}${recap.lastAnswer ? `\n   - Gemo: ${recap.lastAnswer}` : ''}`
+        })
+      )
     }
     return {
       ok: true,
-      summary: `${finalEntries.length} memories`,
-      output: [
-        `Relevant notes for "${query.slice(0, 40)}" (${finalEntries.length}) - internal reference, apply silently, never quote or attribute:`,
-        ...finalEntries.map((entry, index) => `[${index + 1}] (${entry.category}) ${entry.content}`),
-      ].join('\n'),
+      summary: `${finalEntries.length} memories · ${pastRecaps.length} past conversations`,
+      output: lines.join('\n'),
     }
   },
   risk: 'readonly',

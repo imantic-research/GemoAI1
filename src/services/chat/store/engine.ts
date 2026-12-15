@@ -25,6 +25,7 @@ import { digestEarlierRounds } from '../historyDigest.js'
 import { getContextRounds } from '../reply.js'
 import { autoCompactContext, ensureAutoCompactSummary } from '../autoCompact.js'
 import { useEngineSettings } from '../../tools/engineSettings.js'
+import { recordSessionRecap } from '../../memory/sessionMemory.js'
 import { extractDeliveryFiles } from '../fileDelivery.js'
 import type { AssistantMessage, FileAttachment, Message, UserMessage } from '../types.js'
 import { getSession, persist, updateSession } from './core.js'
@@ -207,6 +208,12 @@ export const generateOpenAITitle = async (
   if (title) {
     updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
     persist(sessionId)
+    if (useEngineSettings.getState().memoryEnabled) {
+      const titled = getSession(sessionId)
+      if (titled) {
+        recordSessionRecap(titled)
+      }
+    }
   }
 }
 

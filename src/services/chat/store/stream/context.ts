@@ -14,6 +14,7 @@ import type { ProcessStageId, ProcessStagePart } from '../../../tools/types.js'
 import { useEngineSettings } from '../../../tools/engineSettings.js'
 import { annotateStalledStages, deriveStepBudget, evaluateWatchdogTick, WATCHDOG_TICK_MS } from '../streamPhases.js'
 import { addMemoryDetailed, toMemoryPrompt, type MemoryCategory } from '../../../memory/store.js'
+import { buildSessionMemoryPrompt } from '../../../memory/sessionMemory.js'
 import { estimateTokens } from '../../../tools/contextCompact.js'
 import { shouldEmitStage } from '../../stageGate.js'
 import type { AssistantMessage } from '../../types.js'
@@ -76,9 +77,21 @@ const createState = (
 
   const engineSettings = useEngineSettings.getState()
 
+  /* v3.3 — سياق الذاكرة الموحد: حقائق المستخدم (البنك) + سجلات الجلسات السابقة.
+     كان السياق يقتصر على الحقائق وحدها، فكان النموذج يجهل ما دار في الجولة
+     السابقة. الآن يُحقن سجل الجلسات السابقة مع تعليمات الإجابة المباشرة منه. */
+  const memoryQuery = `${request.question.content}\n${request.question.files.map((file) => file.name).join('\n')}`
   const memoryContext =
     engineSettings.memoryEnabled && !request.prefix
-      ? toMemoryPrompt(`${request.question.content}\n${request.question.files.map((file) => file.name).join('\n')}`)
+      ? [
+          toMemoryPrompt(memoryQuery),
+          buildSessionMemoryPrompt(memoryQuery, {
+            currentSessionId: sessionId,
+            freshSession: request.history.length === 0,
+          }),
+        ]
+          .filter((part): part is string => Boolean(part))
+          .join('\n\n') || null
       : null
 
   const executedTools: string[] = []

@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useTranslate } from '../../i18n/index.js'
 import { useMemoryBank } from '../../services/memory/store.js'
 import { useMemoryActivity, type MemoryActivityEntry } from '../../services/memory/extract.js'
+import { sessionRecapCount } from '../../services/memory/sessionMemory.js'
 import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
 import { Switch } from '../base/Switch.js'
 import { TextShimmer } from '../ui/TextShimmer.js'
@@ -123,6 +124,9 @@ export const MemoryStudio = () => {
       <div className={styles.statsBar}>
         <span className={styles.statPill}>
           {t('memoryStatsLine', { pinned: stats.pinned, active: stats.active })}
+        </span>
+        <span className={styles.statPill}>
+          {t('memorySessionsCount', { count: sessionRecapCount() })}
         </span>
       </div>
 

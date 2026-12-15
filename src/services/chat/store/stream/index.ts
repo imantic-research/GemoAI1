@@ -25,8 +25,8 @@ import { getSkillsPrompt } from '../../../tools/skills.js'
 import { settleToolPhase, setToolPhase } from '../../../tools/toolRuntime.js'
 import type { ToolRunReason } from '../../../tools/types.js'
 import { AUTO_CONTINUE_DELAY_MS, shouldAutoContinue } from '../streamPhases.js'
-import { extractFromAssistantReply, extractFromUserMessage } from '../../../memory/store.js'
 import { extractAndStoreMemories } from '../../../memory/extract.js'
+import { recordSessionRecap } from '../../../memory/sessionMemory.js'
 import { computeBackoff, isRecoverableNetworkError, isRecoverableRateLimit, readRateLimitInfo, waitForOnline, waitWithAbort } from '../../../tools/recovery.js'
 import { selectFallback } from '../../../providers/fallbackSelection.js'
 import {
@@ -63,7 +63,6 @@ import {
   resetTrail,
   settleStage,
   updateStageDetail,
-  rememberTraced,
 } from './context.js'
 import { resolveLiveRoundRequest } from './continueRound.js'
 import { runResearchPhase } from './research.js'
@@ -1098,18 +1097,25 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       finalReason
     )
   }
+  /* v3.3 — ذاكرة الجلسة الجديدة: كل رد مكتمل يُحدّث سجل جلسته (العنوان وآخر
+     الأسئلة وخلاصة الرد) لتُسترجع في الجلسات القادمة. أُزيل الاستخراج النمطي
+     القديم (جمل/عناوين) — البنك يُغذّى فقط بمستخرج النموذج في extract.ts. */
+  if (
+    ctx.engineSettings.memoryEnabled &&
+    (ctx.reply.status === 'done' || ctx.reply.status === 'stopped') &&
+    !ctx.controller.signal.aborted
+  ) {
+    const settled = getSession(ctx.sessionId)
+    if (settled) {
+      recordSessionRecap(settled)
+    }
+  }
   if (ctx.engineSettings.memoryEnabled && ctx.reply.status === 'done' && !ctx.request.prefix) {
     const userText = ctx.request.question.content
     const assistantText = ctx.reply.blocks
       .filter((block) => block.type === 'text' && !block.isTemplate && !block.isDelivery)
       .map((block) => (block.type === 'text' ? block.text : ''))
       .join('\n')
-    for (const candidate of extractFromUserMessage(userText)) {
-      rememberTraced(candidate.content, candidate.category, { source: 'auto', baseScore: 0.6 })
-    }
-    for (const candidate of extractFromAssistantReply(assistantText)) {
-      rememberTraced(candidate.content, candidate.category, { source: 'auto', baseScore: 0.5 })
-    }
     const extractionContext = getProviderContext()
     const extractionModel = ctx.requestModel
     extractionTurnCounter += 1

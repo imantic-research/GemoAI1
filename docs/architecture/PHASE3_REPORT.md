@@ -111,3 +111,8 @@ covered by the live smoke test above and by the Phase 2 browser tests with a moc
 | `scripts/live-smoke.mjs` | 5/5 pass |
 | `wrangler deploy --dry-run` | exit 0 |
 | `wrangler deploy` | deployed |
+
+|  |  |
+| --- | --- |
+|  |  |
+|  |  |

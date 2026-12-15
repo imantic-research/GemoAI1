@@ -2,8 +2,6 @@ import clsx from 'clsx'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useIsMobile } from '../../app/viewport.js'
 import { useTranslate } from '../../i18n/index.js'
-import { setDraftText } from '../../services/chat/drafts.js'
-import { Globe, Presentation, Telescope } from '../base/lucideMood.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { DottedBackground } from './DottedBackground.js'
 import { GemoMascot } from './GemoMascot.js'
@@ -12,32 +10,6 @@ import { useAuth } from '../../services/auth/store.js'
 import { useSettings } from '../../services/settings.js'
 import type { TranslationKey } from '../../i18n/index.js'
 import styles from './Welcome.module.css'
-
-const WELCOME_CARDS = [
-  {
-    id: 'website',
-    Icon: Globe,
-    tone: '#3b82f6',
-    nameKey: 'welcomeCardWebsite' as const,
-    draft: 'Build me a modern, responsive landing page website with clean design.',
-  },
-  {
-    id: 'slides',
-    Icon: Presentation,
-    tone: '#ef4444',
-    nameKey: 'welcomeCardSlides' as const,
-    draft: 'Create a slide deck introducing my project.',
-  },
-  {
-    id: 'research',
-    Icon: Telescope,
-    tone: '#22c55e',
-    nameKey: 'welcomeCardResearch' as const,
-    draft: 'Research this topic deeply and give me a sourced summary: ',
-  },
-  // v2.9 — بطاقتا «Make an image» و«Make a video» أُزيلتا من الجذور مع ميزة
-  // توليد الصور (لا مزوّد صور بعد الآن) — التركيز على الشات البحثي والبناء.
-] as const
 
 /** P1.13 — تحية حسب حالة الحساب والوقت: داخل الحساب → «صباح الخير يا فلان»،
  *  داخل بلا اسم → «مساء الخير!»، خارج الحساب → «مرحباً بك في Gemo AI» */
@@ -160,25 +132,6 @@ export const Welcome = () => {
             )}
           </h1>
           {heading.trim() && !withName ? <Flourish /> : null}
-        </div>
-        <div className={clsx(styles.cards, styles.enterCards)} role="list">
-          {WELCOME_CARDS.map(({ id, Icon, tone, nameKey, draft }) => (
-            <button
-              key={id}
-              type="button"
-              role="listitem"
-              className={styles.card}
-              onClick={() => {
-                setDraftText(null, draft)
-                document.querySelector<HTMLTextAreaElement>('[data-chat-input]')?.focus()
-              }}
-            >
-              <span className={styles.cardIcon} style={{ color: tone }}>
-                <Icon aria-hidden />
-              </span>
-              <span className={styles.cardName}>{t(nameKey)}</span>
-            </button>
-          ))}
         </div>
         </div>
         <div className={clsx(styles.composer, styles.enterComposer)}>

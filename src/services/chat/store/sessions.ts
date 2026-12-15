@@ -9,6 +9,7 @@ import { clearToolSession } from '../../tools/toolRuntime.js'
 import { discardQueuedSend } from './sendQueue.js'
 import { clearSessionTrackedFiles } from '../../tools/fileTracker.js'
 import { recordFeedback } from '../../usage/store.js'
+import { clearSessionRecaps, deleteSessionRecap } from '../../memory/sessionMemory.js'
 import type { SessionSummary } from '../types.js'
 import type { Session } from '../types.js'
 import {
@@ -137,6 +138,7 @@ export const replaceHistory = async (write: () => Promise<void>): Promise<number
     unsavedSessions.clear()
     pendingFiles.clear()
     clearAllDrafts()
+    clearSessionRecaps()
     set({
       ready: true,
       initError: false,
@@ -248,6 +250,7 @@ const removeSessionData = async (id: string): Promise<boolean> => {
       forgetInteractiveCardsForMessages(sessionRecord.messages.map((message) => message.id))
     }
     clearToolSession(id)
+    deleteSessionRecap(id)
     // (v2) لا حالة اكتشاف لكل جلسة بعد الآن
     clearSessionTrackedFiles(id)
     set((state) => ({

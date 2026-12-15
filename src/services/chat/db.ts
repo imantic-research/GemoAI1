@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import { toSessionSummary, type Session, type SessionSummary } from './types.js'
 import type { IdbLike } from '../memory/adapters/storageAdapter.js'
 
-const DB_VERSION = 12
+const DB_VERSION = 13
 
 export type StoredFile = {
   id: string
@@ -22,6 +22,7 @@ interface ChatDB extends DBSchema {
   sessionsStaging: { key: string; value: Session }
   filesStaging: { key: string; value: StoredFile }
   memoryEntries: { key: string; value: string }
+  sessionMemory: { key: string; value: string }
 }
 
 let dbPromise: Promise<IDBPDatabase<ChatDB>> | null = null
@@ -61,6 +62,9 @@ const getDB = () =>
       if (!db.objectStoreNames.contains('memoryEntries')) {
         db.createObjectStore('memoryEntries')
       }
+      if (!db.objectStoreNames.contains('sessionMemory')) {
+        db.createObjectStore('sessionMemory')
+      }
     },
   }).catch((error: unknown) => {
     dbPromise = null
@@ -79,6 +83,30 @@ export const getMemoryIdb = async (): Promise<IdbLike> => {
     get: (store, key) => db.get(store as 'memoryEntries', key),
     put: (store, value, key) => db.put(store as 'memoryEntries', value as string, key),
   }
+}
+
+/** ذاكرة الجلسات السابقة — مخزن sessionMemory (المفتاح = معرّف الجلسة، القيمة JSON للسجل). */
+export const loadSessionMemoryRows = async (): Promise<string[]> =>
+  (await getDB()).getAll('sessionMemory')
+
+export const saveSessionMemoryRows = async (
+  recaps: readonly { sessionId: string }[]
+): Promise<void> => {
+  const tx = (await getDB()).transaction('sessionMemory', 'readwrite')
+  await Promise.all([
+    ...recaps.map((recap) =>
+      tx.store.put(JSON.stringify(recap), recap.sessionId)
+    ),
+    tx.done,
+  ])
+}
+
+export const deleteSessionMemoryRow = async (sessionId: string): Promise<void> => {
+  await (await getDB()).delete('sessionMemory', sessionId)
+}
+
+export const clearSessionMemoryRows = async (): Promise<void> => {
+  await (await getDB()).clear('sessionMemory')
 }
 
 export const saveSession = async (session: Session, files: StoredFile[] = []): Promise<void> => {

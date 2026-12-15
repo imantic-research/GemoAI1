@@ -14,6 +14,7 @@
 import { estimateTextTokens } from '../../tools/tokenEstimate.js'
 import {
   CONTEXT_POLICY,
+  CONTINUITY_MEMORY,
   CORE_IDENTITY,
   DOMAIN_CALIBRATION,
   EFFORT_CALIBRATION,
@@ -32,10 +33,11 @@ import {
   SLIDE_DECK,
   TOOL_POLICY,
   VERIFY_BEFORE_SEND,
+  WRITING_QUALITY,
   type ResponseShape,
 } from './modules.js'
 
-export const DEFAULT_PROMPT_BUDGET_TOKENS = 4800
+export const DEFAULT_PROMPT_BUDGET_TOKENS = 5600
 // R7 — قياس فعلي: الوحدات الإلزامية وحدها = 1970 توكن، فالحد الأدنى 2000.
 const MIN_PROMPT_BUDGET_TOKENS = 2000
 const MAX_PROMPT_BUDGET_TOKENS = 16000
@@ -214,7 +216,9 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
   add('MODEL_CAPABILITIES', MODEL_CAPABILITIES, 3)
   add('KNOWLEDGE_BOUNDARY', KNOWLEDGE_BOUNDARY, 3)
   add('CONTEXT_POLICY', CONTEXT_POLICY, 4)
+  add('CONTINUITY_MEMORY', CONTINUITY_MEMORY, 2)
   add('SAFETY_POLICY', SAFETY_POLICY, 0, true)
+  add('WRITING_QUALITY', WRITING_QUALITY, 2)
   add('OUTPUT_FORMAT', OUTPUT_FORMAT, 3)
   add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6)
   add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
@@ -247,6 +251,7 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
       'RUNTIME_TOOL_BELT',
       'SAFETY_POLICY',
       'VERIFY_BEFORE_SEND',
+      'CONTINUITY_MEMORY',
       'RESPONSE_SHAPE',
       'CUSTOM_INSTRUCTIONS',
       'SKILLS',

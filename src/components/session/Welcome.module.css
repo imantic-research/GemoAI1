@@ -49,10 +49,6 @@
   animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
 }
 
-.enterCards {
-  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
-}
-
 .enterComposer {
   animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.21s both;
 }
@@ -146,81 +142,6 @@
   }
 }
 
-/* ---------- 能力卡片 ---------- */
-.cards {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  margin-bottom: 24px;
-}
-
-.card {
-  display: flex;
-  flex: 0 1 auto;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  box-sizing: border-box;
-  min-width: 0;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-elevated);
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  white-space: nowrap;
-  cursor: pointer;
-  outline: none;
-  transition:
-    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    color var(--ds-transition-duration) var(--ds-ease-in-out),
-    transform 0.18s cubic-bezier(0.32, 0.72, 0.24, 1),
-    box-shadow 0.18s var(--ds-ease-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.card:hover {
-  border-color: var(--dsw-alias-border-l3);
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-}
-
-.card:active {
-  transform: translateY(0) scale(0.98);
-}
-
-.card:focus-visible {
-  box-shadow:
-    inset 0 0 0 2px var(--dsw-alias-brand-primary),
-    0 6px 18px rgba(0, 0, 0, 0.08);
-}
-
-.cardIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.cardIcon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.cardName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .composer {
   flex: none;
   width: 100%;
@@ -228,7 +149,6 @@
 
 /* ---------- Motion Studio 关闭 / 减弱动效：全部停帧 ---------- */
 :global(body.motion-off) .enterTitle,
-:global(body.motion-off) .enterCards,
 :global(body.motion-off) .enterComposer {
   animation: none;
 }
@@ -288,21 +208,6 @@
   .flourishUnder {
     bottom: -4px;
     height: 11px;
-  }
-
-  .cards {
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-
-  .card {
-    flex: 0 1 auto;
-    height: 36px;
-    padding: 0 11px;
-    font-size: 12px;
   }
 
   .composer {

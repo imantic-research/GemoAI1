@@ -62,6 +62,7 @@ const sources = [
   'src/services/tokens/contextWindow.ts',
   'src/services/tokens/requestGuard.ts',
   'src/services/policy/politeness.ts',
+  'src/services/memory/sessionMemory.ts',
   'src/services/providers/capabilityCache.ts',
   'src/services/providers/fallbackSelection.ts',
   'src/env.d.ts',

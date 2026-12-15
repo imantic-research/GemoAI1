@@ -9,10 +9,11 @@ import { create } from 'zustand'
  *
  *   /                       المحادثة الرئيسية (جلسة جديدة/الترحيب)
  *   /chat/:id               محادثة محددة (تُحمّل إن وُجدت، و404 إن لم توجد)
- *   /skills                 مركز المهارات
+ *   /skills  /plugins       مركز المهارات (اسمان لنفس الصفحة)
  *   /skills/:id             تفاصيل مهارة (Bank: /skills/bank:<id>)
  *   /settings               الإعدادات العامة
  *   /settings/:section      قسم إعدادات (providers/appearance/account/usage/…)
+ *   /memory  /usage  /account  مسارات مباشرة لأقسام الإعدادات
  *   /help  /terms  /privacy صفحات المساعدة والشروط والخصوصية
  *   /projects/:id           مشروع محدد (جلسة المشروع — نفس تحميل /chat/:id)
  *   أي مسار آخر              صفحة 404
@@ -93,10 +94,18 @@ const SETTINGS_PATH_SECTIONS: Record<string, string> = {
 const PAGE_FOR_PATH: Record<string, AppPage> = {
   '': 'chat',
   skills: 'plugins',
+  plugins: 'plugins',
   settings: 'settings',
   help: 'help',
   terms: 'terms',
   privacy: 'privacy',
+}
+
+/** مسارات مختصرة مباشرة لأقسام الإعدادات (/memory، /usage، /account). */
+const SETTINGS_DIRECT_ROUTES: Record<string, string> = {
+  memory: 'memory',
+  usage: 'usage',
+  account: 'profile',
 }
 
 export const parsePath = (rawPath: string): AppRoute => {
@@ -139,6 +148,16 @@ export const parsePath = (rawPath: string): AppRoute => {
         settingsSection: SETTINGS_PATH_SECTIONS[second],
         notFoundPath: null,
       }
+    }
+  }
+
+  if (parts.length === 1 && SETTINGS_DIRECT_ROUTES[head]) {
+    return {
+      page: 'settings',
+      sessionId: null,
+      skillId: null,
+      settingsSection: SETTINGS_DIRECT_ROUTES[head]!,
+      notFoundPath: null,
     }
   }
 

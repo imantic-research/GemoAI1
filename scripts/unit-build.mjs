@@ -40,6 +40,7 @@ const build = async () => {
     'src/env.d.ts',
     'src/services/memory/store.ts',
     'src/services/memory/extract.ts',
+    'src/services/memory/sessionMemory.ts',
     'src/services/preview/webPreview.ts',
     'src/services/preview/bridgeSource.ts',
     'src/services/preview/previewMime.ts',
@@ -148,6 +149,7 @@ export const buildAndGet = async () => {
   return {
     memoryStore: await load('services/memory/store'),
     memoryExtract: await load('services/memory/extract'),
+    sessionMemory: await load('services/memory/sessionMemory'),
     tokenEstimate: await load('services/tools/tokenEstimate'),
     contextCompact: await load('services/tools/contextCompact'),
     toolFence: await load('services/chat/store/toolFence'),
