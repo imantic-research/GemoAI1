@@ -84,12 +84,14 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
     ? t(EFFORT_LEVEL_KEYS[activeEffort] as TranslationKey)
     : t('modelEffortAuto')
   const measureKey = `${thinking}:${open}:${thinkingSupported}:${supportedEfforts.length}:${effortLabel}:${active?.id ?? ''}:${currentId}`
+  /* سقف ارتفاع القائمة: 75% من ارتفاع الشاشة مع تمرير داخلي. */
+  const menuMaxHeight = typeof window === 'undefined' ? 460 : Math.round(window.innerHeight * 0.75)
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
     anchor: positionAnchor ?? anchorRef,
     side: 'top' as Side,
     align: 'start' as Align,
     offset: 10,
-    maxHeight: 460,
+    maxHeight: menuMaxHeight,
     minSpace: 200,
     measureKey,
   })

@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { RefreshCw } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
@@ -32,12 +32,22 @@ import styles from './EffortControl.module.css'
  * العنوان = القيمة الحالية (Auto/Low/Medium/High) في الوسط، تحته «Thinking»،
  * وزر إعادة التعيين (سهم دائري) لإرجاع الجهد إلى Auto، ثم منزلق أفقي صغير
  * بنقاط على المستويات المدعومة فعلاً للنموذج (Auto + المستويات).
+ * مواضع النقاط تُحسب من العرض الفعلي للمسار ناقص نصف قطر المقبض من الطرفين
+ * (0% و100% داخل المسار بلا بروز)، وتُعاد عند تغيّر الحجم.
+ * لون التعبئة يتغيّر حسب المستوى (Low أخضر، Medium أزرق، High أحمر) بانتقال سلس.
  * لا صف Thinking هنا — مفتاحه الوحيد في نافذة النموذج (لا تكرار).
  * البوابة المنطقية باقية: بلا تفكير مفعّل لا جهد أصلاً.
  */
 
 const levelLabel = (level: EffortLevel, t: ReturnType<typeof useTranslate>): string =>
   t(EFFORT_LEVEL_KEYS[level] as TranslationKey)
+
+const LEVEL_COLORS: Record<EffortLevel, string> = {
+  minimal: '#14b8a6',
+  low: '#22c55e',
+  medium: 'var(--dsw-alias-brand-primary)',
+  high: '#ef4444',
+}
 
 export const EffortControl = ({
   positionAnchor,
@@ -73,7 +83,7 @@ export const EffortControl = ({
   /* محطات المنزلق: Auto (بلا قيمة) + كل مستوى يدعمه النموذج فعلاً. */
   const stops: (EffortLevel | null)[] = [null, ...supported]
   const selectedIndex = activeLevel ? supported.indexOf(activeLevel) + 1 : 0
-  const fill = stops.length > 1 ? (selectedIndex / (stops.length - 1)) * 100 : 0
+  const fillFraction = stops.length > 1 ? selectedIndex / (stops.length - 1) : 0
   const currentLabel = activeLevel ? levelLabel(activeLevel, t) : t('modelEffortAuto')
 
   const measureKey = `${currentLabel}:${open}:${supported.length}:${active?.id ?? ''}:${modelId ?? ''}`
@@ -119,11 +129,52 @@ export const EffortControl = ({
 
   /* ---------- السحب المستمر للمقبض + النقر على المسار ---------- */
   const sliderRef = useRef<HTMLDivElement | null>(null)
+  const knobRef = useRef<HTMLSpanElement | null>(null)
   const dragRef = useRef<{ pointerId: number; fraction: number } | null>(null)
   const detachDragRef = useRef<(() => void) | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [dragFill, setDragFill] = useState<number | null>(null)
-  const shownFill = dragging && dragFill !== null ? dragFill : fill
+  const [dragFraction, setDragFraction] = useState<number | null>(null)
+  const [track, setTrack] = useState({ width: 0, knob: 26 })
+  const [pulsing, setPulsing] = useState(false)
+  const prevSelectedRef = useRef(selectedIndex)
+
+  const shownFraction = dragging && dragFraction !== null ? dragFraction : fillFraction
+
+  /* مواضع النقاط والمقبض: من العرض الفعلي للمسار (ناقص المقبض من الطرفين). */
+  const innerWidth = Math.max(0, track.width - track.knob)
+  const xForFraction = (fraction: number) => {
+    const clamped = Math.max(0, Math.min(1, fraction))
+    return track.width > 0 ? track.knob / 2 + clamped * innerWidth : clamped * track.width
+  }
+  const posForFraction = (fraction: number) =>
+    track.width > 0 ? `${xForFraction(fraction)}px` : `${Math.max(0, Math.min(1, fraction)) * 100}%`
+
+  useLayoutEffect(() => {
+    if (!open || gated) {
+      return
+    }
+    const slider = sliderRef.current
+    if (!slider) {
+      return
+    }
+    const measure = () => {
+      const width = slider.getBoundingClientRect().width
+      const knob = knobRef.current?.offsetWidth ?? 26
+      setTrack((prev) => (prev.width === width && prev.knob === knob ? prev : { width, knob }))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(slider)
+    return () => observer.disconnect()
+  }, [open, gated, supported.length])
+
+  useEffect(() => {
+    const prev = prevSelectedRef.current
+    prevSelectedRef.current = selectedIndex
+    if (selectedIndex > prev) {
+      setPulsing(true)
+    }
+  }, [selectedIndex])
 
   const fractionFromClientX = (clientX: number): number => {
     const slider = sliderRef.current
@@ -131,10 +182,12 @@ export const EffortControl = ({
       return 0
     }
     const rect = slider.getBoundingClientRect()
-    if (rect.width <= 0) {
+    const knobSize = knobRef.current?.offsetWidth ?? 26
+    const inner = rect.width - knobSize
+    if (inner <= 0) {
       return 0
     }
-    const raw = (clientX - rect.left) / rect.width
+    const raw = (clientX - rect.left - knobSize / 2) / inner
     const logical = getComputedStyle(slider).direction === 'rtl' ? 1 - raw : raw
     return Math.max(0, Math.min(1, logical))
   }
@@ -153,7 +206,7 @@ export const EffortControl = ({
     const fraction = fractionFromClientX(event.clientX)
     dragRef.current = { pointerId, fraction }
     setDragging(true)
-    setDragFill(fraction * 100)
+    setDragFraction(fraction)
 
     const onMove = (moveEvent: PointerEvent) => {
       const drag = dragRef.current
@@ -162,7 +215,7 @@ export const EffortControl = ({
       }
       const next = fractionFromClientX(moveEvent.clientX)
       drag.fraction = next
-      setDragFill(next * 100)
+      setDragFraction(next)
     }
 
     const finish = (commit: boolean) => {
@@ -173,7 +226,7 @@ export const EffortControl = ({
       detach()
       dragRef.current = null
       setDragging(false)
-      setDragFill(null)
+      setDragFraction(null)
       if (commit) {
         const index = indexFromFraction(drag.fraction)
         if (index !== selectedIndex) {
@@ -264,6 +317,11 @@ export const EffortControl = ({
     return null
   }
 
+  const previewIndex = dragging && dragFraction !== null ? indexFromFraction(dragFraction) : selectedIndex
+  const previewLevel = stops[previewIndex] ?? null
+  const fillColor = previewLevel ? LEVEL_COLORS[previewLevel] : 'var(--dsw-alias-label-tertiary)'
+  const isHigh = previewLevel === 'high'
+
   return open
     ? createPortal(
         <div
@@ -299,21 +357,35 @@ export const EffortControl = ({
           </div>
           <div
             ref={sliderRef}
-            className={clsx(styles.slider, dragging && styles.sliderDragging)}
-            style={{ '--fill': `${shownFill}%` } as CSSProperties}
+            className={clsx(
+              styles.slider,
+              dragging && styles.sliderDragging,
+              isHigh && styles.sliderHigh,
+              pulsing && styles.sliderPulse
+            )}
+            style={
+              {
+                '--fill': `${shownFraction * 100}%`,
+                '--fill-color': fillColor,
+              } as CSSProperties
+            }
             onClick={onTrackClick}
           >
             <div className={styles.rail} aria-hidden>
               <span className={styles.railFill} />
               <span
+                ref={knobRef}
                 className={styles.knob}
                 data-effort-knob=""
+                style={{ insetInlineStart: posForFraction(shownFraction) }}
                 onPointerDown={startDrag}
+                onAnimationEnd={() => setPulsing(false)}
               />
             </div>
             <div className={styles.stops}>
               {stops.map((level, index) => {
                 const label = level ? levelLabel(level, t) : t('modelEffortAuto')
+                const fraction = stops.length > 1 ? index / (stops.length - 1) : 0
                 return (
                   <button
                     key={level ?? 'auto'}
@@ -327,6 +399,7 @@ export const EffortControl = ({
                       selectedIndex === index && styles.stopSelected,
                       index < selectedIndex && styles.stopPassed
                     )}
+                    style={{ insetInlineStart: posForFraction(fraction) }}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => selectLevel(level)}
                   >

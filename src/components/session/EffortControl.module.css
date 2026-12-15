@@ -4,6 +4,8 @@
  * «Thinking»، وزر إعادة تعيين دائري في الزاوية، ثم منزلق أفقي صغير
  * (مسار + تعبئة + مقبض + نقاط المحطات). كل الألوان من رموز الثيم (فاتح/داكن)
  * والاتجاه منطقي (inset-inline) فينعكس صحيحاً في RTL.
+ * مواضع النقاط والمقبض تُمرَّر كقيم px محسوبة من عرض المسار الفعلي، والتعبئة
+ * تأخذ لون المستوى (Low أخضر، Medium أزرق، High أحمر) بانتقال سلس.
  */
 
 .menu {
@@ -63,6 +65,13 @@
 :global(body.motion-reduced) .railFill,
 :global(body.motion-reduced) .knob {
   transition: none;
+}
+
+:global(body.motion-off) .railFill,
+:global(body.motion-off) .knob,
+:global(body.motion-reduced) .railFill,
+:global(body.motion-reduced) .knob {
+  animation: none;
 }
 
 /* ---------- الرأس: القيمة + Thinking + زر الإرجاع ---------- */
@@ -166,16 +175,16 @@
   inset-inline-start: 0;
   width: var(--fill, 0%);
   border-radius: 999px;
-  background: var(--dsw-alias-brand-primary);
+  background-color: var(--fill-color, var(--dsw-alias-brand-primary));
   transition:
-    width 0.2s ease-out,
-    background 0.2s ease-out;
+    width 0.25s ease,
+    background-color 0.3s ease;
 }
 
 .knob {
   position: absolute;
   top: 50%;
-  inset-inline-start: var(--fill, 0%);
+  inset-inline-start: 0;
   z-index: 2;
   width: 26px;
   height: 26px;
@@ -186,12 +195,15 @@
     0 1px 2px rgba(0, 0, 0, 0.16),
     0 2px 6px rgba(0, 0, 0, 0.12);
   cursor: grab;
-  transform: translate(-50%, -50%);
-  transition: inset-inline-start 0.2s ease-out;
+  transform: translate(-50%, -50%) scale(var(--knob-scale, 1));
+  transition:
+    inset-inline-start 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.25s ease;
 }
 
 :global([dir='rtl']) .knob {
-  transform: translate(50%, -50%);
+  transform: translate(50%, -50%) scale(var(--knob-scale, 1));
 }
 
 /* أثناء السحب: بلا انتقال كي يتبع المقبض المؤشر فوراً، ثم يعود الانتقال عند الإفلات. */
@@ -204,18 +216,72 @@
   cursor: grabbing;
 }
 
+/* المستوى العالي: توهّج خفيف وتكبير بسيط للمقبض. */
+.sliderHigh .knob {
+  --knob-scale: 1.06;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--fill-color) 22%, transparent),
+    0 0 14px color-mix(in srgb, var(--fill-color) 55%, transparent),
+    0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+/* نبضة عند رفع المستوى + وميض قصير على التعبئة. */
+@keyframes effort-knob-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--fill-color) 55%, transparent),
+      0 0 0 color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+
+  60% {
+    box-shadow:
+      0 0 0 9px color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 0 18px color-mix(in srgb, var(--fill-color) 65%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+
+  100% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 0 0 color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 1px 2px rgba(0, 0, 0, 0.16);
+  }
+}
+
+@keyframes effort-fill-flash {
+  0% {
+    filter: brightness(1);
+  }
+
+  35% {
+    filter: brightness(1.28) saturate(1.15);
+  }
+
+  100% {
+    filter: brightness(1);
+  }
+}
+
+.sliderPulse .knob {
+  animation: effort-knob-pulse 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sliderPulse .railFill {
+  animation: effort-fill-flash 0.5s ease-out;
+}
+
 /* محطات المنزلق: أزرار شفافة فوق المسار، نقاطها الصغيرة مرئية */
 .stops {
   position: absolute;
-  inset-block: 0;
-  inset-inline: -11px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  inset: 0;
   pointer-events: none;
 }
 
 .stop {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 0;
   display: grid;
   place-items: center;
   width: 22px;
@@ -227,10 +293,15 @@
   cursor: pointer;
   outline: none;
   pointer-events: auto;
+  transform: translate(-50%, -50%);
 
   &:focus-visible {
     box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
   }
+}
+
+:global([dir='rtl']) .stop {
+  transform: translate(50%, -50%);
 }
 
 .dot {
