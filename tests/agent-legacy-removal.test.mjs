@@ -379,8 +379,9 @@ test('(12b) budget independence: tool step limit is decoupled from the request r
   assert.ok(contextSource.includes('const REQUEST_RETRY_BUDGET = 24'), 'fixed request retry budget exists')
   assert.ok(!contextSource.includes('AGENT_ATTEMPT_BUDGET'), 'retry budget is no longer derived from tool steps')
   const streamSource = read('src/services/chat/store/stream/index.ts')
-  assert.ok(streamSource.includes('ctx.TOOL_MAX_STEPS'), 'tool rounds capped by the tool step budget')
   assert.ok(streamSource.includes('ctx.REQUEST_RETRY_BUDGET'), 'model retries capped by the independent retry budget')
+  const bridge = read('src/services/chat/engineStream.ts')
+  assert.ok(bridge.includes('maxToolRounds: Math.max(1, ctx.TOOL_MAX_STEPS)'), 'engine tool rounds capped by the same tool step budget')
   // أداة تُنفَّذ = عداد خطوات أدوات فقط؛ إعادة محاولة النموذج = عداد إعادات مستقل
   assert.ok(read('src/services/chat/store/stream/tools.ts').includes('ctx.toolSteps += 1'), 'tool execution bumps the tool step counter')
   assert.ok(!read('src/services/chat/store/stream/tools.ts').includes('saveLoopCheckpoint'), 'tool execution no longer writes agent loop checkpoints')
@@ -404,8 +405,9 @@ test('(12c) tool runtime separation: legacy files deleted, no agent naming in co
   }
 })
 
-test('(12d) wire contract preserved: provider stream event name untouched', () => {
+test('(12d) the legacy agent_tool_calls reply event is removed; ToolCall stays', () => {
   const apiTypes = read('src/services/api/types.ts')
-  assert.ok(apiTypes.includes("'agent_tool_calls'"), 'provider SSE event literal stays (wire protocol, not agent mode)')
+  assert.ok(!apiTypes.includes('agent_tool_calls'), 'legacy tool-call event removed from reply event model')
   assert.ok(apiTypes.includes('export type ToolCall = {'), 'TS type renamed to ToolCall')
+  assert.ok(read('src/engine/protocol.ts').includes('tool_call.completed'), 'engine protocol owns tool call events')
 })

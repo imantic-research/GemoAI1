@@ -1,9 +1,14 @@
 #!/usr/bin/env node
+/**
+ * End-to-end pipeline on the engine path:
+ * HTTP provider -> OpenAI adapter -> runChat -> tool executor -> reply reducer -> view.
+ * No network beyond the local test server. No credentials.
+ */
 import http from 'node:http'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { loadEngine, loadMapper } from './engine-build.mjs'
 
-// Browser globals the services expect at module scope.
 globalThis.localStorage ??= {
   store: new Map(),
   getItem(key) {
@@ -18,9 +23,14 @@ globalThis.localStorage ??= {
 }
 globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 
-const { openai: oa, reply: rp, coreExecutor: tl, view: vw, webPreview: wp } = await (
+const engine = await loadEngine()
+const mapperModule = await loadMapper()
+const { reply: rp, coreExecutor: tl, view: vw, webPreview: wp } = await (
   await import('../scripts/unit-build.mjs')
 ).buildAndGet()
+
+const { runChat, ToolRegistry, validateStream, createOpenAICompatibleAdapter } = engine
+const { createEngineEventMapper } = mapperModule
 
 const chunk = (delta, extra = {}) => ({
   id: 'chatcmpl-e2e',
@@ -101,18 +111,6 @@ const startProvider = async () => {
   }
 }
 
-const collect = async (generator) => {
-  const events = []
-  for await (const event of generator) events.push(event)
-  return events
-}
-
-const textOf = (events) =>
-  events
-    .filter((e) => e.type === 'content_block_delta' && e.delta.type === 'text_delta')
-    .map((e) => e.delta.text)
-    .join('')
-
 const fold = (events) => {
   let reply = {
     id: 'm-e2e',
@@ -138,92 +136,91 @@ test('chat → streaming → tool execution → final answer', async () => {
     kind: 'openai',
     apiKey: 'test-key-not-a-secret',
   }
-  try {
-    // ---------- round 1: the model answers with a tool call ----------
-    const round1 = await collect(
-      oa.streamOpenAIMessage(
-        context,
-        {
-          model: 'mock-e2e',
-          messages: [
-            { role: 'system', content: 'You are a helpful agent.' },
-            { role: 'user', content: 'Remember this note' },
-          ],
-        },
-        controller.signal,
-        { connectTimeoutMs: 5000 }
+  const adapter = createOpenAICompatibleAdapter({
+    id: context.id,
+    baseUrl: context.baseUrl,
+    apiKey: context.apiKey,
+    connectTimeoutMs: 5000,
+  })
+  const registry = new ToolRegistry().register({
+    id: 'gemo:memory_save',
+    name: 'memory_save',
+    description: 'Save a memory note.',
+    inputSchema: {
+      type: 'object',
+      properties: { content: { type: 'string' }, category: { type: 'string' } },
+      required: ['content'],
+    },
+    permissions: [],
+    timeoutMs: 5000,
+    parallelSafe: false,
+    execute: async (input) => {
+      const outcome = await tl.runToolCallCycle(
+        { id: 'call_1', name: 'memory_save', arguments: JSON.stringify(input) },
+        { provider: context, signal: controller.signal },
+        { availability: { imageReady: false }, signal: controller.signal },
       )
-    )
-
-    assert.equal(provider.seen.authHeaders[0], 'Bearer test-key-not-a-secret')
-    assert.equal(textOf(round1), 'Let me write that file.')
-
-    const callEvent = round1.find((e) => e.type === 'agent_tool_calls')
-    assert.ok(callEvent, 'the stream must surface the assembled tool call')
-    // The adapter normalises the wire format into { id, name, arguments }.
-    const call = callEvent.calls[0]
-    assert.equal(call.name, 'memory_save')
-    assert.equal(call.id, 'call_1')
-    const args = JSON.parse(call.arguments)
-    assert.equal(args.content, 'e2e pipeline note: hello from the chat pipeline')
-
-    const usage = round1.find((e) => e.type === 'message_delta')?.usage
-    assert.equal(usage?.output_tokens, 7)
-
-    // ---------- the real executor runs the tool (v2 unified cycle) ----------
-    const outcome = await tl.runToolCallCycle(
-      { id: call.id, name: call.name, arguments: call.arguments },
-      { provider: context, signal: controller.signal },
-      {
-        availability: { imageReady: false },
-        signal: controller.signal,
+      if (outcome.kind !== 'executed' || !outcome.result.ok) {
+        return `ERROR: ${outcome.kind === 'executed' ? outcome.result.output : outcome.kind}`
       }
-    )
-    assert.equal(outcome.kind, 'executed', 'the v2 cycle must execute the call')
-    assert.equal(outcome.tool.name, 'memory_save')
-    const result = outcome.result
-    assert.equal(result.ok, true, `memory_save failed: ${result.output}`)
-
-    // ---------- round 2: the tool result goes back to the provider ----------
-    const round2 = await collect(
-      oa.streamOpenAIMessage(
-        context,
+      return outcome.result.output
+    },
+  })
+  const mapper = createEngineEventMapper({ model: 'mock-e2e' })
+  const mapped = []
+  const protocol = []
+  try {
+    for await (const event of runChat({
+      requestId: 'e2e-turn-1',
+      adapter,
+      model: 'mock-e2e',
+      messages: [
+        { role: 'system', content: 'You are a helpful agent.' },
+        { role: 'user', content: 'Remember this note' },
+      ],
+      tools: [
         {
-          model: 'mock-e2e',
-          messages: [
-            { role: 'system', content: 'You are a helpful agent.' },
-            { role: 'user', content: 'Remember this note' },
-            {
-              role: 'assistant',
-              content: 'Let me write that file.',
-              tool_calls: [
-                {
-                  id: call.id,
-                  type: 'function',
-                  function: { name: call.name, arguments: call.arguments },
-                },
-              ],
-            },
-            { role: 'tool', tool_call_id: call.id, content: result.output },
-          ],
+          name: 'memory_save',
+          description: 'Save a memory note.',
+          parameters: {
+            type: 'object',
+            properties: { content: { type: 'string' }, category: { type: 'string' } },
+            required: ['content'],
+          },
         },
-        controller.signal,
-        { connectTimeoutMs: 5000 }
-      )
-    )
-
-    assert.equal(provider.seen.toolMessages, 1, 'the provider must receive the tool result message')
-    const final = fold(round2)
-    assert.equal(final.status, 'done')
-    assert.match(rp.getReplyText(final), /Created the note\./)
-    assert.equal(rp.hasRenderableContent(final), true)
-
-    // The same message renders as one text block in the view layer.
-    const view = vw.buildReplyView(final, false)
-    assert.ok(JSON.stringify(view).includes('the note'), 'the view must expose the final text')
+      ],
+      registry,
+      granted: new Set(),
+      signal: controller.signal,
+    })) {
+      protocol.push(event)
+      mapped.push(...mapper.map(event))
+    }
   } finally {
     await provider.close()
   }
+
+  assert.deepEqual(validateStream(protocol), { ok: true }, 'the protocol stream is valid')
+  assert.equal(provider.seen.authHeaders[0], 'Bearer test-key-not-a-secret')
+  assert.equal(provider.seen.requests.length, 2, 'one tool round and one final round')
+  assert.equal(provider.seen.toolMessages, 1, 'the provider must receive the tool result message')
+  assert.equal(provider.seen.requests[0].stream, true, 'the adapter streams')
+
+  const toolEvent = protocol.find((event) => event.type === 'tool_call.completed')
+  assert.ok(toolEvent, 'the stream must surface the assembled tool call')
+  assert.equal(toolEvent.name, 'memory_save')
+  assert.equal(toolEvent.callId, 'call_1')
+  const executed = protocol.find((event) => event.type === 'tool.execution.completed')
+  assert.ok(executed, 'the real executor ran the tool')
+
+  const final = fold(mapped)
+  assert.equal(final.status, 'done')
+  assert.match(rp.getReplyText(final), /Let me write that file\./)
+  assert.match(rp.getReplyText(final), /Created the note\./)
+  assert.equal(rp.hasRenderableContent(final), true)
+
+  const view = vw.buildReplyView(final, false)
+  assert.ok(JSON.stringify(view).includes('the note'), 'the view must expose the final text')
 })
 
 test('preview: a delivered project assembles into a runnable document', () => {
@@ -242,7 +239,6 @@ test('preview: a delivered project assembles into a runnable document', () => {
   assert.ok(assembled, 'the preview engine must assemble a real project')
   assert.equal(assembled.entry, 'index.html')
   assert.deepEqual(assembled.missing, [], 'no local reference should be reported missing')
-  // The module and the stylesheet are inlined/rewritten into the document itself.
   assert.match(assembled.doc, /preview ran/)
   assert.match(assembled.doc, /color: red/)
 })
@@ -250,31 +246,32 @@ test('preview: a delivered project assembles into a runnable document', () => {
 test('a mid-stream abort keeps what already arrived (Stop button behaviour)', async () => {
   const provider = await startProvider()
   const controller = new AbortController()
-  const context = {
+  const adapter = createOpenAICompatibleAdapter({
     id: 'e2e-provider',
-    name: 'E2E provider',
     baseUrl: provider.baseUrl,
-    kind: 'openai',
     apiKey: 'test-key-not-a-secret',
-  }
+    connectTimeoutMs: 5000,
+  })
+  const received = []
   try {
-    const received = []
-    const generator = oa.streamOpenAIMessage(
-      context,
-      { model: 'mock-e2e', messages: [{ role: 'user', content: 'hi' }] },
-      controller.signal,
-      { connectTimeoutMs: 5000 }
-    )
-    for await (const event of generator) {
+    for await (const event of adapter.stream({
+      model: 'mock-e2e',
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: controller.signal,
+    })) {
       received.push(event)
-      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+      if (event.type === 'text.delta') {
         controller.abort()
       }
     }
-    // Whatever arrived before the abort stays usable; the stream must terminate.
-    assert.ok(received.length > 0)
-    assert.ok(textOf(received).length > 0)
+  } catch {
+    // cancellation is expected to surface as an error once the signal is aborted
   } finally {
     await provider.close()
   }
+  const text = received
+    .filter((event) => event.type === 'text.delta')
+    .map((event) => event.text)
+    .join('')
+  assert.ok(text.length > 0, 'the text that arrived before Stop is kept')
 })

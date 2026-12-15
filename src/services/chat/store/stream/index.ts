@@ -1,8 +1,8 @@
 let extractionTurnCounter = 0
 
 import { ApiError } from '../../../api/client.js'
-import type { ToolCall } from '../../../api/types.js'
-import { completeText, streamOpenAIMessage } from '../../../api/openai.js'
+import { completeText } from '../../../api/openai.js'
+import { engineStream } from '../../engineStream.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
 import { detectFalseClaims } from '../../../policy/responsePolicy.js'
@@ -42,7 +42,6 @@ import { ensureAutoCompactSummary } from '../../autoCompact.js'
 import { predictNextOmittedRounds } from '../../autoCompactPrefetch.js'
 import { getVisibleMessages } from '../../branches.js'
 import { continuationSeamDisplay, createContinuationSeam, type ContinuationSeam } from '../../continuationSeam.js'
-import { bumpEngineCounter } from '../../../tools/toolDiagnostics.js'
 import { extractDeliveryFiles } from '../../fileDelivery.js'
 import { notifySystem } from '../../../notifications/store.js'
 import { recordUsage } from '../../../usage/store.js'
@@ -52,7 +51,7 @@ import { replyStyleDirective } from '../../replyStyle.js'
 import { dequeueQueuedSend } from '../sendQueue.js'
 import { createLatestReminder } from '../../latestReminder.js'
 import type { AssistantMessage } from '../../types.js'
-import { clearStreamPulse, deletingSessions, get, getSession, persist, replyWaiters, set, streamFlushes, titleRequests, toolCallHash, updateReply, updateSession } from '../core.js'
+import { clearStreamPulse, deletingSessions, get, getSession, persist, replyWaiters, set, streamFlushes, titleRequests, updateReply, updateSession } from '../core.js'
 import { applyModelOutputBudget, buildOpenAIRequest, generateOpenAITitle, isEffortRejected, isMaxTokensRejected, mapErrorToReason, notifyReplyError, notifyReplySettled, prepareFiles, reuploadInvalidatedFiles, runtimeCapabilityNote, waitForRetry, FILE_RETRY_WINDOW_MS, type Request } from '../engine.js'
 import { stripTokenParameters } from '../../../tokens/requestParams.js'
 import { learnOutputLimit, parseStatedOutputLimit } from '../../../tokens/registry.js'
@@ -68,7 +67,7 @@ import {
 } from './context.js'
 import { resolveLiveRoundRequest } from './continueRound.js'
 import { runResearchPhase } from './research.js'
-import { runToolBatches } from './tools.js'
+
 
 export const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const ctx = await createTurnContext(sessionId, initial, request)
@@ -124,8 +123,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         persist(ctx.sessionId)
         ctx.model = ctx.requestModel
         const consumeStream = async (
-          events: AsyncGenerator<import('../../../api/types.js').MessageStreamEvent>,
-          onToolCalls?: (calls: ToolCall[]) => void
+          events: AsyncGenerator<import('../../../api/types.js').MessageStreamEvent>
         ) => {
           const blockIndexes = new Map<number, number>()
           for await (const event of events) {
@@ -140,7 +138,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 continue
               }
             }
-            receivedContent ||= event.type === 'content_block_start' || event.type === 'agent_tool_calls'
+            receivedContent ||= event.type === 'content_block_start'
             /* R11 — أول محتوى فعلي بعد الانتظار يسوّي صف «Provider is busy»
                 الواحد نجاحاً («استؤنف») — لحظة انتهاء الحلقة موثّقة من
                 المصدر نفسه. */
@@ -148,15 +146,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               settleStage(ctx, ctx.rateLimitStageId, 'done', 'resumed after waiting out the rate limit')
               ctx.rateLimitStageId = ''
             }
-            roundHadContent ||= event.type === 'content_block_start' || event.type === 'agent_tool_calls'
+            roundHadContent ||= event.type === 'content_block_start'
             if (event.type === 'content_block_delta' || event.type === 'content_block_start') {
               ctx.streamTracker.noteContentEvent()
             } else {
               ctx.streamTracker.noteFirstByte()
-            }
-            if (event.type === 'agent_tool_calls') {
-              onToolCalls?.(event.calls)
-              continue
             }
             if (
               event.type === 'message_delta' &&
@@ -378,19 +372,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               }
             }
           }
-          ctx.toolCalls = [] as ToolCall[]
           setToolPhase(ctx.sessionId, 'streaming')
-          await consumeStream(
-            streamOpenAIMessage(
-              ctx.providerContext,
-              openAIRequest,
-              ctx.controller.signal,
-              { thinking: ctx.requestThinking ? 'keep' : 'block' }
-            ),
-            (calls) => {
-              ctx.toolCalls = calls
-            }
-          )
+          // The new engine owns the model rounds and the tool rounds. It
+          // emits `gemo.stream/1`; engineStream maps those events to the
+          // reply model this store already renders.
+          await consumeStream(engineStream(ctx, openAIRequest, { model: finalModel }))
           // R1 — تعلّم إيجابي: الجولة اكتملت بلا خطأ والمعاملة نجحت فعلاً →
           // وثّقها (واصلح أي وسم خشن قديم يقول العكس) كي لا تُجرَّب رفضاً
           // من جديد في الرسائل التالية، ولكي يبقى مفتاح Thinking متاحاً.
@@ -409,7 +395,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           // (النظام الجديد) لا بروتوكول نصي احتياطي: النموذج يستخدم استدعاءات
           // الأدوات الأصلية (tool_calls) الموثقة لدى MiniMax. تُنظّف الأسطر
           // المفرغة من نقاط التنسيق فقط.
-          if (ctx.toolCalls.length === 0 && !ctx.controller.signal.aborted) {
+          if (!ctx.controller.signal.aborted) {
             ctx.reply = {
               ...ctx.reply,
               blocks: ctx.reply.blocks
@@ -443,102 +429,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             break
           }
 
-          if (ctx.toolCalls.length > 0 && ctx.toolSteps >= ctx.TOOL_MAX_STEPS && !ctx.controller.signal.aborted) {
-            if (ctx.finalizationRounds >= 1) {
-              pushTrail(ctx, 
-                ...ctx.toolCalls.map((call) => ({
-                  role: 'tool' as const,
-                  tool_call_id: call.id,
-                  content: 'Not executed: this run is finalizing. No further tool calls.',
-                }))
-              )
-              ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
-              return
-            }
-            ctx.finalizationRounds += 1
-            settleStage(ctx, 
-              emitStage(ctx, 'error_recovery', `step budget exhausted (${ctx.TOOL_MAX_STEPS} steps) — finalizing without tools`),
-              'done',
-              'final answer round'
-            )
-            pushTrail(ctx, 
-              {
-                role: 'assistant',
-                content: null,
-                tool_calls: ctx.toolCalls.map((call) => ({
-                  id: call.id,
-                  type: 'function' as const,
-                  function: { name: call.name, arguments: call.arguments || '{}' },
-                })),
-              },
-              ...ctx.toolCalls.map((call) => ({
-                role: 'tool' as const,
-                tool_call_id: call.id,
-                content:
-                  'Not executed: the step budget for this task run is exhausted. Do not retry it now.',
-              })),
-              {
-                role: 'user',
-                content:
-                  'STEP BUDGET EXHAUSTED: no further tool calls can be executed in this run. Using the results already collected above, deliver your best complete final answer now, in the user\'s language: what was accomplished, what was delivered, and what remains unfinished. Do not promise further tool work in this run.',
-              }
-            )
-            ctx.toolsOffered = false
-            continue
+          if (ctx.toolsEnabled && !ctx.controller.signal.aborted) {
+            settleStage(ctx, emitStage(ctx, 'final_response'), 'done')
           }
-          if (ctx.toolCalls.length === 0 || ctx.toolSteps >= ctx.TOOL_MAX_STEPS || ctx.controller.signal.aborted) {
-            if (!ctx.controller.signal.aborted && ctx.toolsEnabled) {
-              settleStage(ctx, emitStage(ctx, 'final_response'), 'done')
-            }
-            break
-          }
-          const selectionId = emitStage(ctx, 'tool_selection', ctx.toolCalls.map((call) => call.name).join(', '))
-          settleStage(ctx, selectionId, 'done', `${ctx.toolCalls.length} tool call(s)`)
-          pushTrail(ctx, {
-            role: 'assistant',
-            content: null,
-            tool_calls: ctx.toolCalls.map((call) => ({
-              id: call.id,
-              type: 'function' as const,
-              function: { name: call.name, arguments: call.arguments || '{}' },
-            })),
-          })
-          let loopGuardInjected = false
-          ctx.blockedRepeatCalls = new Set<string>()
-          for (const call of ctx.toolCalls) {
-            const repeatKey = toolCallHash(call.name, call.arguments)
-            const repeats = (ctx.repeatedCallCounts.get(repeatKey) ?? 0) + 1
-            ctx.repeatedCallCounts.set(repeatKey, repeats)
-            if (repeats >= 4) {
-              ctx.blockedRepeatCalls.add(call.id)
-              bumpEngineCounter('repeat_blocked')
-              pushTrail(ctx, {
-                role: 'tool',
-                tool_call_id: call.id,
-                content:
-                  'This exact tool call was already executed multiple times with identical arguments and the result is in the conversation. Do NOT call it again. Use the existing results and move on to the next step or produce the final answer.',
-              })
-            }
-            if (repeats === 3 && !loopGuardInjected) {
-              loopGuardInjected = true
-              ctx.loopGuardTool = call.name
-              ctx.loopGuardRepeats = repeats
-              settleStage(ctx, 
-                emitStage(ctx, 
-                  'error_recovery',
-                  'loop detected: corrective instruction injected (identical tool call repeated 3×)'
-                ),
-                'done',
-                'corrective instruction injected'
-              )
-              pushTrail(ctx, {
-                role: 'user',
-                content:
-                  'Progress note: you are repeating the same tool call with identical arguments. Review the results you already have above, then continue with a DIFFERENT next step or deliver the final answer.',
-              })
-            }
-          }
-          await runToolBatches(ctx)
+          break
         }
         if (ctx.toolsEnabled && ctx.toolSteps > 0 && !ctx.controller.signal.aborted) {
           settleStage(ctx, 

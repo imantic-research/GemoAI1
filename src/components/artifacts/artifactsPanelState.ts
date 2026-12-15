@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { streamOpenAIMessage } from '../../services/api/openai.js'
+import { createOpenAICompatibleAdapter } from '../../engine/provider/openai.js'
 import { getActiveModelId, getProviderContext } from '../../services/providers/store.js'
 
 export type ArtifactKind = 'html' | 'svg' | 'markdown' | 'code'
@@ -224,32 +224,37 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
   const controller = new AbortController()
   editStreamAbort = controller
   try {
-    const events = streamOpenAIMessage(
-      context,
-      {
-        model,
-        messages: [
-          {
-            role: 'system',
-            content:
-              'You edit files inside a canvas. Apply the user instruction to the file and return the COMPLETE updated file only — no explanations, no markdown fences.',
-          },
-          {
-            role: 'user',
-            content: `File (${artifact.kind || artifact.language}):\n\n${original}\n\nInstruction: ${instruction.trim()}`,
-          },
-        ],
-        temperature: 0.3,
-      },
-      controller.signal
-    )
+    const isAnthropicHost = /api\.anthropic\.com/i.test(context.baseUrl)
+    const adapter = createOpenAICompatibleAdapter({
+      id: context.id,
+      baseUrl: context.baseUrl,
+      apiKey: context.apiKey,
+      ...(isAnthropicHost
+        ? { headers: { 'x-api-key': context.apiKey, 'anthropic-version': '2023-06-01' } }
+        : {}),
+    })
     let acc = ''
-    for await (const event of events) {
+    for await (const event of adapter.stream({
+      model,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You edit files inside a canvas. Apply the user instruction to the file and return the COMPLETE updated file only — no explanations, no markdown fences.',
+        },
+        {
+          role: 'user',
+          content: `File (${artifact.kind || artifact.language}):\n\n${original}\n\nInstruction: ${instruction.trim()}`,
+        },
+      ],
+      temperature: 0.3,
+      signal: controller.signal,
+    })) {
       if (useArtifactsPanel.getState().artifact?.entry !== entry) {
         return false
       }
-      if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
-        acc += event.delta.text
+      if (event.type === 'text.delta') {
+        acc += event.text
         editArtifactCode(acc)
         settleLiveArtifact(entry)
       }

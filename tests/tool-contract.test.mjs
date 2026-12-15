@@ -84,7 +84,10 @@ test('v2: دورة تنفيذ واحدة — المنفّذ الموحد في co
   const streamTools = read('src/services/chat/store/stream/tools.ts')
   assert.ok(streamTools.includes('runToolCallCycle'), 'stream must use the unified cycle')
   assert.equal(streamTools.includes("from '../../../tools/toolExecution.js'"), false, 'old executor import is gone')
-  assert.ok(streamTools.includes('runParallel(parallel, 4'), 'parallel batch execution missing')
+  assert.equal(streamTools.includes('runToolBatches'), false, 'batch orchestration moved to the engine')
+  const engineExecutor = read('src/engine/tools/executor.ts')
+  assert.ok(engineExecutor.includes('executeToolCalls'), 'engine tool executor missing')
+  assert.ok(engineExecutor.includes('parallelSafe'), 'engine parallel-safety gate missing')
 })
 
 test('v2: أفعال الخدمات الموحدة أُزيلت بالكامل من السجل (طبقة الاتصالات المحذوفة)', () => {

@@ -9,6 +9,17 @@
 > بصدق كامل. **لا رفع لرقم النسخة** بأمر صريح: كل إصلاحات ما بعد 2.9.1
 > تعيش داخل 2.9.1 نفسها.
 
+## Phase 3 — إعادة بناء الـWorker وتنظيف الجذور (2026-12-15)
+
+- الـWorker انقسم إلى وحدات: `chat.ts` (وسيط المحادثة والبث)، `frames.ts` (ترجمة اسم النموذج)، `http.ts`، `env.ts`، والمُوجّه في `index.ts`.
+- SSE واحد مشترك بين SPA والـWorker: `src/engine/sse.ts` (حُذف `worker/src/sseReframe.ts`).
+- مقدّر التوكنات واحد مشترك: `src/engine/context/tokenEstimate.ts` (يستخدمه الـWorker وSPA؛ حُذفت نسخة `quota.ts` و`measure-tokens.mjs`).
+- حُذف المسار القديم من الجذور: `streamOpenAIMessage` و`api/sse.ts` و`thinkFilter.ts` و`streamTermination.ts` و`toolCallAggregator.ts` و`agent_tool_calls` الميت في `stream/index.ts`، ومعه اختباراته القديمة.
+- لوحة المخرجات انتقلت إلى محوّل المحرك `createOpenAICompatibleAdapter`.
+- `scripts/live-smoke.mjs`: اختبار حي على `deepseek-v4.1-flash-1017` — 5/5 (نماذج، بث، جولة أداة، إلغاء، رفض مفتاح خاطئ).
+- الـWorker المنشور: https://gemo-chat.imanticresearch.workers.dev (نسخة `ee4565c3`).
+- التفاصيل: `docs/architecture/PHASE3_REPORT.md`.
+
 ## النسخة الحالية: 2.9.1 — صورة النظام الكاملة
 
 - **التطبيق:** SPA واحد (React + Vite/rspack) يخاطب Worker واحد:
@@ -24,7 +35,7 @@
   (`usage_windows` في D1) عرض صادق فقط: عدّاد يمشي وينزل ويتجدد 00:00 UTC.
 - **الهوية:** Firebase Auth عبر سرّين في الـWorker، والمفتاح العام يُجلب
   وقت التشغيل من `GET /v1/firebase-config` — لا مفتاح في الحزمة ولا في git.
-- **البث:** إطار SSE واحد لكل حدث (`sseReframe.ts`)، `[DONE]` صادقة فقط،
+- **البث:** إطار SSE واحد لكل حدث (`src/engine/sse.ts` المشترك)، `[DONE]` صادقة فقط،
   أخطاء البوابة بحالة 200 تُصنَّف خطأً حقيقيًا، 429 العابرة من قناة المزوّد
   تُعاد محاولتها داخل الـWorker بصمت قبل أن يراها المستخدم.
 

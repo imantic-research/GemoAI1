@@ -19,12 +19,8 @@
 
 import type { ToolCall } from '../../../api/types.js'
 import { createToolStep } from '../../../tools/core/stepFactory.js'
-import {
-  finalizeRunningSteps,
-  hasRunningSteps,
-  settleToolStepBlock,
-} from '../../../tools/core/stepLifecycle.js'
-import { runToolCallCycle, partitionBatch, runParallel, type ToolCallRequest, type CycleOutcome } from '../../../tools/core/executor.js'
+import { settleToolStepBlock } from '../../../tools/core/stepLifecycle.js'
+import { runToolCallCycle, type ToolCallRequest, type CycleOutcome } from '../../../tools/core/executor.js'
 import { trailContentFor } from '../../../tools/core/result.js'
 import { parseToolArguments } from '../../../tools/core/validation.js'
 import type { ToolContext } from '../../../tools/core/types.js'
@@ -328,53 +324,7 @@ export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<v
   }
 }
 
-/**
- * تنفيذ دفعة الاستدعاءات: القسم المستقل (parallel-safe) يُنفَّذ تزامنيًا
- * بسقف 4 مسارات — نفس نمط استدعاءات MiniMax المتعددة في الرد الواحد —
- * ثم تُنفَّذ الاستدعاءات الحساسة/المتسلسلة تتابعيًا بترتيب صدورها.
- * ترتيب الإعلان هو ترتيب إنشاء البطاقات؛ اكتمال التنفيذ المتوازي لا يغيّره.
- */
-export const runToolBatches = async (ctx: TurnState): Promise<void> => {
-  const remainingBudget = ctx.TOOL_MAX_STEPS - ctx.toolSteps
-  const batch = ctx.toolCalls.slice(0, Math.max(1, remainingBudget))
-  const droppedCalls = ctx.toolCalls.slice(batch.length)
-  for (const call of droppedCalls) {
-    if (ctx.blockedRepeatCalls.has(call.id)) {
-      continue
-    }
-    pushTrail(ctx, {
-      role: 'tool',
-      tool_call_id: call.id,
-      content:
-        'Not executed: the step budget for this task run is exhausted. Do not retry in this run; if essential, describe it in your final answer.',
-    })
-  }
-  ctx.streamTracker.noteToolCallStart()
-  setToolPhase(ctx.sessionId, 'working')
-  try {
-    const { parallel, sequential } = partitionBatch(
-      batch.map((call) => ({ id: call.id, name: call.name, arguments: call.arguments })),
-      ctx.toolAvailability
-    )
-    await runParallel(parallel, 4, (request) => executeToolCall(ctx, request as ToolCall))
-    for (const request of sequential) {
-      await executeToolCall(ctx, request as ToolCall)
-    }
-  } finally {
-    // ضمانة التسوية: لا تبقى أي أداة "running" بعد نهاية الدفعة (أي مسار).
-    if (hasRunningSteps(ctx.reply.blocks)) {
-      ctx.reply = {
-        ...ctx.reply,
-        blocks: finalizeRunningSteps(
-          ctx.reply.blocks,
-          ctx.controller.signal.aborted ? 'aborted' : 'failed'
-        ),
-      }
-      flush(ctx)
-    }
-    setToolPhase(ctx.sessionId, 'working')
-    ctx.streamTracker.noteToolCallEnd()
-  }
-}
-
+// Batch orchestration now lives in the engine (src/engine/chatEngine.ts +
+// tools/executor.ts). This module keeps one responsibility: execute one tool
+// call and project its lifecycle into the UI blocks.
 export type { CycleOutcome }

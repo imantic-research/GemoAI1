@@ -1,17 +1,13 @@
 #!/usr/bin/env node
 /**
- * v3.2 — اختبارات الاستهلاك والبث (من الجذور).
+ * Usage accounting, metrics and the engine adapter streaming contract.
  *
- * يغطي:
- * 1) محاسبة الرموز: cacheRead + cacheWrite + output + input، والتفكير جزء من
- *    output فلا يُجمع مرتين. الطلب المكرر برقم واحد لا يُحتسب مرتين.
- * 2) البث الحقيقي: كل دفعة تُخرج حدثاً فوراً (تفكير ونص في كتل منفصلة).
- * 3) Thinking OFF: لا كتلة تفكير إطلاقاً، والنص يصل كما هو.
- * 4) تطبيع usage من المزوّد (cached_tokens + reasoning_tokens).
- * 5) القياس: TTFT للنص المرئي منفصل عن TTFT للتفكير + Tokens/sec.
+ * The old legacy stream implementation is gone. Streaming behaviour is tested
+ * against the engine provider adapter (`src/engine/provider/openai.ts`).
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { loadEngine } from './engine-build.mjs'
 
 globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 globalThis.localStorage ??= {
@@ -30,12 +26,13 @@ globalThis.localStorage ??= {
   },
 }
 
-const { usageTracker, streamingMetrics, openai } = await (
+const { createOpenAICompatibleAdapter } = await loadEngine()
+const { usageTracker, streamingMetrics } = await (
   await import('../scripts/unit-build.mjs')
 ).buildAndGet()
 
 /* ------------------------------------------------------------------------- */
-/* 1) محاسبة الرموز                                                         */
+/* 1) Token accounting                                                       */
 /* ------------------------------------------------------------------------- */
 
 const base = {
@@ -105,7 +102,7 @@ test('accounting: totals separate users', () => {
 })
 
 /* ------------------------------------------------------------------------- */
-/* 2–4) البث الحقيقي عبر streamOpenAIMessage (fetch مزيّف)                  */
+/* 2) Engine adapter stream contract (fake fetch)                            */
 /* ------------------------------------------------------------------------- */
 
 const sseFrame = (payload) => `data: ${JSON.stringify(payload)}\n\n`
@@ -123,13 +120,10 @@ const mockFetch = (frames, onRequest) => {
           controller.close()
         },
       }),
-      { status: 200, headers: { 'Content-Type': 'text/event-stream' } }
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
     )
   }
 }
-
-const context = { id: 'p', baseUrl: 'https://provider.example/v1', apiKey: 'k' }
-const body = { model: 'm', messages: [{ role: 'user', content: 'hi' }] }
 
 const collect = async (generator) => {
   const events = []
@@ -157,60 +151,66 @@ const REASONING_AND_TEXT = [
   'data: [DONE]\n\n',
 ]
 
+const makeAdapter = () =>
+  createOpenAICompatibleAdapter({
+    id: 'p',
+    baseUrl: 'https://provider.example/v1',
+    apiKey: 'k',
+  })
+
 test('stream: request is sent with stream:true and each delta becomes one event', async () => {
   let sent = null
   mockFetch(REASONING_AND_TEXT, (init) => {
     sent = JSON.parse(init.body)
   })
   const events = await collect(
-    openai.streamOpenAIMessage(context, body, new AbortController().signal, { thinking: 'keep' })
+    makeAdapter().stream({
+      model: 'm',
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: new AbortController().signal,
+    }),
   )
   assert.equal(sent.stream, true, 'provider must receive an explicit stream:true')
-  const textDeltas = events
-    .filter((e) => e.type === 'content_block_delta' && e.delta.type === 'text_delta')
-    .map((e) => e.delta.text)
+  const textDeltas = events.filter((e) => e.type === 'text.delta').map((e) => e.text)
   assert.deepEqual(textDeltas, ['Hi', ' there'], 'each provider delta is forwarded on its own')
-  const thinkingDeltas = events
-    .filter((e) => e.type === 'content_block_delta' && e.delta.type === 'thinking_delta')
-    .map((e) => e.delta.thinking)
-  assert.deepEqual(thinkingDeltas, ['thinking…'], 'reasoning is its own stream, not mixed with text')
-  const starts = events.filter((e) => e.type === 'content_block_start').map((e) => e.content_block.type)
-  assert.deepEqual(starts, ['thinking', 'text'], 'reasoning block and text block are separate')
+  const reasoningDeltas = events.filter((e) => e.type === 'reasoning.delta').map((e) => e.text)
+  assert.deepEqual(reasoningDeltas, ['thinking…'], 'reasoning is its own stream, not mixed with text')
+  const finish = events.at(-1)
+  assert.deepEqual(finish, { type: 'finish', reason: 'stop' })
 })
 
-test('stream: thinking OFF drops reasoning but still streams visible text', async () => {
-  let reasoningHeader = null
-  mockFetch(REASONING_AND_TEXT, (init) => {
-    reasoningHeader = init.headers['x-gemo-reasoning']
-  })
-  const events = await collect(
-    openai.streamOpenAIMessage(context, body, new AbortController().signal, { thinking: 'block' })
-  )
-  assert.equal(reasoningHeader, 'off', 'proxy is asked to drop reasoning frames at the edge')
-  const kinds = events.filter((e) => e.type === 'content_block_start').map((e) => e.content_block.type)
-  assert.deepEqual(kinds, ['text'], 'no thinking block at all')
-  const text = events
-    .filter((e) => e.type === 'content_block_delta' && e.delta.type === 'text_delta')
-    .map((e) => e.delta.text)
-    .join('')
-  assert.equal(text, 'Hi there')
-})
-
-test('stream: provider usage maps cacheRead/output/reasoning without double counting', async () => {
+test('stream: provider usage maps input/output/cached/reasoning without double counting', async () => {
   mockFetch(REASONING_AND_TEXT)
   const events = await collect(
-    openai.streamOpenAIMessage(context, body, new AbortController().signal, { thinking: 'keep' })
+    makeAdapter().stream({
+      model: 'm',
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: new AbortController().signal,
+    }),
   )
-  const usage = events.find((e) => e.type === 'message_delta').usage
-  assert.equal(usage.input_tokens, 40, 'fresh prompt tokens exclude the cache read')
-  assert.equal(usage.cache_read_input_tokens, 60)
-  assert.equal(usage.cache_creation_input_tokens, 0)
-  assert.equal(usage.output_tokens, 20)
-  assert.equal(usage.reasoning_tokens, 8)
+  const usage = events.find((e) => e.type === 'usage')?.usage
+  assert.equal(usage.inputTokens, 100)
+  assert.equal(usage.cachedInputTokens, 60)
+  assert.equal(usage.outputTokens, 20)
+  assert.equal(usage.reasoningTokens, 8)
+})
+
+test('stream: an error frame surfaces a provider_unavailable EngineError', async () => {
+  mockFetch([sseFrame({ error: { message: 'channel overloaded' } }), 'data: [DONE]\n\n'])
+  await assert.rejects(
+    collect(
+      makeAdapter().stream({
+        model: 'm',
+        messages: [{ role: 'user', content: 'hi' }],
+        signal: new AbortController().signal,
+      }),
+    ),
+    (error) => error.code === 'provider_unavailable' && /channel overloaded/.test(error.message),
+  )
 })
 
 /* ------------------------------------------------------------------------- */
-/* 5) القياس: TTFT مرئي / TTFT تفكير / Tokens/sec                            */
+/* 3) Metrics: visible TTFT / reasoning TTFT / tokens per second             */
 /* ------------------------------------------------------------------------- */
 
 test('metrics: visible TTFT is measured separately from reasoning TTFT', () => {

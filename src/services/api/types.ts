@@ -193,7 +193,6 @@ export type MessageStreamEvent =
     }
   | { type: 'message_stop' }
   | { type: 'ping' }
-  | { type: 'agent_tool_calls'; calls: ToolCall[] }
 
 export type FilePurpose = 'rich_layout_recognition' | 'user_data'
 

@@ -4,6 +4,9 @@
 // المتوازي).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { loadEngine } from './engine-build.mjs'
+
+const { createOpenAICompatibleAdapter } = await loadEngine()
 
 globalThis.localStorage ??= {
   store: new Map(),
@@ -26,7 +29,6 @@ const {
   coreExecutor,
   coreRegistry,
   coreSecurity,
-  toolCallAggregator,
 } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
 
 const availability = { imageReady: false }
@@ -105,31 +107,41 @@ test('pairing: every tool result is linked to its own tool_call_id', async () =>
   ])
 })
 
-test('pairing: MiniMax multi-invoke stream aggregates into independent calls', () => {
-  // نمط توثيق MiniMax: عدة استدعاءات داخل نفس الرد (index واحد لكل استدعاء)
-  const state = toolCallAggregator.createAggregationState()
-  toolCallAggregator.applyToolCallDelta(state, {
-    index: 0,
-    id: 'call_function_a1',
-    type: 'function',
-    function: { name: 'web_search', arguments: '{"query":"first"}' },
-  })
-  toolCallAggregator.applyToolCallDelta(state, {
-    index: 1,
-    id: 'call_function_a2',
-    type: 'function',
-    function: { name: 'web_search', arguments: '{"query":"second"}' },
-  })
-  const calls = toolCallAggregator.finalizeToolCalls(state)
-  assert.equal(calls.length, 2)
-  assert.deepEqual(
-    calls.map((call) => call.name),
-    ['web_search', 'web_search']
-  )
-  assert.deepEqual(
-    calls.map((call) => JSON.parse(call.arguments).query),
-    ['first', 'second']
-  )
+test('pairing: multi-invoke stream aggregates into independent calls', async () => {
+  const frames = [
+    { choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_function_a1', type: 'function', function: { name: 'web_search', arguments: '{\"query\":\"first\"}' } }] } }] },
+    { choices: [{ delta: { tool_calls: [{ index: 1, id: 'call_function_a2', type: 'function', function: { name: 'web_search', arguments: '{\"query\":\"second\"}' } }] } }] },
+    { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+  ]
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          const enc = new TextEncoder()
+          for (const f of frames) controller.enqueue(enc.encode('data: ' + JSON.stringify(f) + '\n\n'))
+          controller.enqueue(enc.encode('data: [DONE]\n\n'))
+          controller.close()
+        },
+      }),
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+    )
+  try {
+    const adapter = createOpenAICompatibleAdapter({ id: 'p', baseUrl: 'https://provider.example/v1', apiKey: 'k' })
+    const events = []
+    for await (const event of adapter.stream({
+      model: 'm',
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: new AbortController().signal,
+    })) {
+      events.push(event)
+    }
+    const deltas = events.filter((event) => event.type === 'tool_call.delta')
+    assert.deepEqual([...new Set(deltas.map((event) => event.index))], [0, 1], 'two independent call indexes')
+    assert.deepEqual(events.at(-1), { type: 'finish', reason: 'tool_calls' })
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })
 
 // ---------------------------------------------------------------------------

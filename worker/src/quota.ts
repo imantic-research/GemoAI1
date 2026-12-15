@@ -15,6 +15,8 @@
  *     لا تحظر شيئاً — عدد صادق فقط.
  */
 
+import { estimateMessagesTokens } from '../../src/engine/context/tokenEstimate';
+
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** النافذة اليومية: 5 ساعات استعمال في اليوم (عرض فقط، لا فرض). */
@@ -198,24 +200,9 @@ export const recordWindowSeconds = async (
     .run();
 };
 
-// تقدير توكنات حتمي رخيص (~4 حروف/توكن، أكثف للـCJK) — لا يُستخدم الآن إلا
-// كتقدير بديل عند تسجيل الإحصاء إن غاب usage العلوي.
-export const estimatePromptTokens = (messages: unknown): number => {
-  let chars = 0;
-  const walk = (value: unknown, depth = 0): void => {
-    if (depth > 12 || value === null || value === undefined) return;
-    if (typeof value === 'string') {
-      chars += value.length;
-      return;
-    }
-    if (Array.isArray(value)) {
-      for (const item of value) walk(item, depth + 1);
-      return;
-    }
-    if (typeof value === 'object') {
-      for (const item of Object.values(value as Record<string, unknown>)) walk(item, depth + 1);
-    }
-  };
-  walk(messages);
-  return Math.ceil(chars / 4);
-};
+// Single shared estimator (src/engine/context/tokenEstimate.ts) — used only as a
+// fallback for accounting when the upstream omits usage. Never a limit.
+export const estimatePromptTokens = (messages: unknown): number =>
+  estimateMessagesTokens(
+    (Array.isArray(messages) ? messages : []) as { content?: unknown; tool_calls?: { function: { arguments: string } }[] | null }[],
+  );

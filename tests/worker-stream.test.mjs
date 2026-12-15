@@ -1,61 +1,48 @@
 #!/usr/bin/env node
 /**
- * v2.9.1 — اختبارات انحدار جذر البث (worker).
+ * Worker stream regression tests.
  *
- * تقرير المستخدم: نص متكرر متداخل («هلا فيهلا فيك! كيفك! كيف أق أقدر
- * أساعدك اليومدر أساعدك اليوم؟؟»)، كتل كود مشوهة، وانقطاع «connection
- * interrupted mid-stream». الجذران المُختبران هنا:
- *
- *  1. الكتابة المزدوجة: proxyGemoStream كان يكتب كل إطار مرتين (خام +
- *    معاد صياغته). تُختبر الوحدة الصرفة worker/src/sseReframe.ts تحت
- *    تجزيئات شنكات عدائية (حدود منتصف الإطار، CRLF مشطور، أسطر \r
- *    متفردة، أسطر data متعددة لحدث واحد) — كل حدث يخرج مرة واحدة
- *    فقط، والنص المُجمَّع من الحدود يساوي الأصل حرفياً.
- *  2. [DONE] المصنَّع: كان يُكتب في finally دائماً حتى بعد انقطاع
- *    المزوّد — فيسوّى الرد المبتور «مكتمل» عند العميل. تُثبت الاختبارات
- *    القرائية أن مصدر الـWorker لم يعد يصنعه ولا يكتب بايتات خام.
+ * SSE parsing is shared with the SPA (`src/engine/sse.ts`); the Worker keeps
+ * only `worker/src/frames.ts` (model-name translation) and the proxy in
+ * `worker/src/chat.ts`. `worker/src/sseReframe.ts` was deleted in v3.0.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { loadEngine } from './engine-build.mjs'
 import { loadUnit } from './unit-build.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-const { SSEReframer, translateModelFrame } = await loadUnit('worker/src/sseReframe')
+const { SseDecoder } = await loadEngine()
+const { translateModelFrame } = await loadUnit('worker/src/frames')
 
-/** تغذية سلسلة نصية عبر شنكات بحجم ثابت — محاكاة reader.read() الحقيقي. */
-const feed = (reframer, text, chunkSize) => {
-  const out = []
+/** Feed a string through fixed-size chunks — simulates reader.read(). */
+const feed = (decoder, text, chunkSize) => {
+  const frames = []
   for (let i = 0; i < text.length; i += chunkSize) {
-    out.push(...reframer.push(text.slice(i, i + chunkSize)))
+    frames.push(...decoder.push(text.slice(i, i + chunkSize)))
   }
-  return out
+  return frames.map((frame) => frame.data)
 }
 
 const frame = (payload) => `data: ${payload}\n\n`
 
-test('P0/1: كل إطار يخرج مرة واحدة — لا تكرار مهما قسّمت الشنكات', () => {
+test('P0/1: every frame is delivered once — no duplication at any chunk size', () => {
   const deltas = ['هلا فيك! كيفك!', ' كيف أقدر أساعدك اليوم؟؟']
   const stream = deltas.map((d) => frame(JSON.stringify({ choices: [{ delta: { content: d } }] }))).join('')
   for (const chunkSize of [1, 2, 3, 5, 7, 13, 40, 1000]) {
-    const reframer = new SSEReframer()
-    const events = feed(reframer, stream, chunkSize)
+    const events = feed(new SseDecoder(), stream, chunkSize)
     const contents = events.map((data) => JSON.parse(data).choices[0].delta.content)
-    assert.deepEqual(
-      contents,
-      deltas,
-      `chunkSize=${chunkSize}: كل دلتا مرة واحدة بالترتيب — لا تكرار متداخل`
-    )
+    assert.deepEqual(contents, deltas, `chunkSize=${chunkSize}: each delta exactly once, in order`)
   }
 })
 
-test('P0/1: الحدود المشطورة داخل JSON تُرمَّم بلا فقد ولا ازدواج', () => {
-  const reframer = new SSEReframer()
+test('P0/1: JSON split across chunks is rebuilt without loss or duplication', () => {
   const stream = [
     frame('{"choices":[{"delta":{"content":"أنا Gemo"}}]}'),
     frame('{"choices":[{"delta":{"content":"، مساعد ذكي"}}]}'),
@@ -63,7 +50,7 @@ test('P0/1: الحدود المشطورة داخل JSON تُرمَّم بلا ف
     frame('{"choices":[{"delta":{"content":" ومساحة عمل"}}]}'),
     'data: [DONE]\n\n',
   ].join('')
-  const events = feed(reframer, stream, 3)
+  const events = feed(new SseDecoder(), stream, 3)
   const text = events
     .map((data) => (data === '[DONE]' ? '' : JSON.parse(data).choices[0].delta.content))
     .join('')
@@ -71,126 +58,106 @@ test('P0/1: الحدود المشطورة داخل JSON تُرمَّم بلا ف
   assert.equal(events.at(-1), '[DONE]')
 })
 
-test('مواصفة SSE: أسطر data: متعددة لحدث واحد تُجمع بـ\\n', () => {
-  const reframer = new SSEReframer()
-  const events = reframer.push('data: {"a":\ndata: 1}\n\n')
-  assert.deepEqual(events, ['{"a":\n1}'])
+test('SSE spec: multi-line data joins with \\n', () => {
+  const events = new SseDecoder().push('data: {"a":\ndata: 1}\n\n')
+  assert.deepEqual(events.map((f) => f.data), ['{"a":\n1}'])
 })
 
-test('مواصفة SSE: فاصلات \\r\\n و \\r المتفردة عبر حدود شنكات', () => {
+test('SSE spec: CRLF and lone CR across chunk boundaries', () => {
   const body = 'data: a\r\n\r\ndata: b\r\rdata: [DONE]\r\r'
   for (const chunkSize of [1, 2, 4, 9]) {
-    const reframer = new SSEReframer()
-    const events = feed(reframer, body, chunkSize)
+    const events = feed(new SseDecoder(), body, chunkSize)
     assert.deepEqual(events, ['a', 'b', '[DONE]'], `chunkSize=${chunkSize}`)
   }
 })
 
-test('CRLF مشطور بين شنكتين: لا حدث وهمي ولا فقد', () => {
-  const reframer = new SSEReframer()
-  const first = reframer.push('data: hello\r')
-  assert.deepEqual(first, [], 'السطر لم يكتمل بعد — لا إرسال مبكر')
-  const second = reframer.push('\n\r\ndata: [DONE]\r\n\r\n')
-  assert.deepEqual(second, ['hello', '[DONE]'])
+test('split CRLF across two chunks: no phantom event and no loss', () => {
+  const decoder = new SseDecoder()
+  assert.deepEqual(decoder.push('data: hello\r').map((f) => f.data), [], 'line is not complete yet')
+  assert.deepEqual(decoder.push('\n\r\ndata: [DONE]\r\n\r\n').map((f) => f.data), ['hello', '[DONE]'])
 })
 
-test('EOF نظيف: الحدث المكتمل الأسطر بلا فاصل يُرسل مرة أخيرة (مواصفة SSE)', () => {
-  const reframer = new SSEReframer()
-  assert.deepEqual(reframer.push(frame('x')), ['x'], 'إطار كامل بفاصله = إرسال فوري')
-  // سطر data كامل لكن فاصل الحدث لم يصل بعد EOF:
-  const r2 = new SSEReframer()
-  assert.deepEqual(r2.push('data: y'), [], 'لا إرسال قبل فاصل الحدث')
-  assert.deepEqual(r2.end(), ['y'], 'EOF يُرسل الحدث المعلق مرة أخيرة')
-  assert.deepEqual(r2.end(), [], 'الوحدة فارغة بعد النهاية')
+test('clean EOF dispatches the pending event one final time (SSE spec)', () => {
+  const decoder = new SseDecoder()
+  assert.deepEqual(decoder.push(frame('x')).map((f) => f.data), ['x'])
+  const second = new SseDecoder()
+  assert.deepEqual(second.push('data: y'), [], 'no dispatch before the event separator')
+  assert.deepEqual(second.end().map((f) => f.data), ['y'], 'EOF dispatches the pending event')
+  assert.deepEqual(second.end(), [], 'decoder is empty after the end')
 })
 
-test('EOF مبتور: نصف السطر يُهمَل — لم يكن حدثاً يوماً؛ المكتمل يُسلَّم', () => {
-  const reframer = new SSEReframer()
-  reframer.push('data: A\n') // سطر مكتمل — فاصل الحدث لم يصل بعد
-  reframer.push('data: {"truncat') // نصف إطار انقطع في منتصفه
-  assert.deepEqual(reframer.endAbrupt(), ['A'], 'المكتمل يُسلَّم والمبتور يُهمَل')
+test('abrupt EOF drops the half line — it was never an event', () => {
+  const decoder = new SseDecoder()
+  decoder.push('data: A\n')
+  decoder.push('data: {"truncat')
+  assert.deepEqual(decoder.endAbrupt().map((f) => f.data), ['A'])
 })
 
-test('تعليقات keep-alive من المزوّد لا تُمرر — الـWorker يملك نبضاته', () => {
-  const reframer = new SSEReframer()
-  const events = reframer.push(': ping\n\n: another\n\ndata: k\n\n')
-  assert.deepEqual(events, ['k'])
+test('provider keep-alive comments are not forwarded', () => {
+  const events = new SseDecoder().push(': ping\n\n: another\n\ndata: k\n\n')
+  assert.deepEqual(events.map((f) => f.data), ['k'])
 })
 
-test('سقف النقل لا يعلّق الذاكرة عند بث بلا فواصل', () => {
-  const reframer = new SSEReframer()
-  const huge = 'data: ' + 'x'.repeat(9 * 1024 * 1024)
-  const events = reframer.push(huge) // بلا أي فاصل — كله نصف سطر واحد
-  assert.deepEqual(events, [], 'لا أحداث قبل اكتمال سطر')
-  // اكتمل بفاصل: يخرج حدث واحد على الأكثر (الرأس المقصوص قد يُسقطه — مقصود)
-  // ولا استثناء ولا تعليق — الذاكرة محدودة دائماً.
-  const after = reframer.push('\n\n')
-  assert.ok(Array.isArray(after) && after.length <= 1, 'الصمام يعمل — لا فريز ولا نمو')
+test('carry limit keeps memory bounded on a stream without line breaks', () => {
+  const decoder = new SseDecoder()
+  const events = decoder.push('data: ' + 'x'.repeat(9 * 1024 * 1024))
+  assert.deepEqual(events, [], 'no event before a line completes')
+  const after = decoder.push('\n\n')
+  assert.ok(Array.isArray(after) && after.length <= 1, 'the safety valve works — no hang, no growth')
 })
 
 // ---------------------------------------------------------------------------
-// قراءة المصدر: العلتان الجذريتان في worker/src/index.ts أُزيلتا فعلاً
+// Source checks: roots removed and shared decoder used
 // ---------------------------------------------------------------------------
 
-const workerIndex = () => read('worker/src/index.ts')
+const workerChat = () => read('worker/src/chat.ts')
 const proxyRegion = () => {
-  const src = workerIndex()
+  const src = workerChat()
   const start = src.indexOf('const proxyGemoStream')
-  const end = src.indexOf("Usage scan for a non-streaming completion body", start)
-  assert.ok(start > 0 && end > start, 'proxyGemoStream موجودة في المصدر')
+  const end = src.indexOf('Usage scan for a non-streaming completion body', start)
+  assert.ok(start > 0 && end > start, 'proxyGemoStream exists in worker/src/chat.ts')
   return src.slice(start, end)
 }
 
-test('الجذر P0/1 أُزيل: لا كتابة خام للبايتات داخل proxyGemoStream', () => {
-  const proxy = proxyRegion()
-  assert.ok(
-    !proxy.includes('await writer.write(value)'),
-    'يجب ألا توجد كتابة خام (writer.write(value)) — كانت تكتب كل إطار مرتين'
-  )
-  assert.ok(
-    proxy.includes('reframer.push('),
-    'كل بايتات المزوّد تمر عبر معيد التأطير (إطار واحد لكل حدث)'
-  )
+test('old edge SSE reframer is deleted; the Worker uses the shared engine decoder', () => {
+  assert.equal(existsSync(resolve(root, 'worker/src/sseReframe.ts')), false, 'worker/src/sseReframe.ts is deleted')
+  const src = workerChat()
+  assert.ok(src.includes("from '../../src/engine/sse'"), 'the Worker imports src/engine/sse.ts')
+  assert.ok(src.includes('new SseDecoder()'), 'the shared decoder is used')
+  assert.ok(proxyRegion().includes('decoder.push('), 'all upstream bytes pass through the shared decoder')
 })
 
-test('الجذر P0/2 أُزيل: [DONE] لا تُصنَّع في finally — تُمرر فقط من المزوّد', () => {
+test('P0/1 root removed: no raw byte write inside proxyGemoStream', () => {
+  const proxy = proxyRegion()
+  assert.ok(!proxy.includes('await writer.write(value)'), 'no raw writer.write(value)')
+  assert.ok(!proxy.includes('TextDecoder'), 'decoding is owned by the shared SSE decoder')
+})
+
+test('P0/2 root removed: [DONE] is never invented in finally', () => {
   const proxy = proxyRegion()
   const finallyStart = proxy.indexOf('} finally {')
-  assert.ok(finallyStart > 0, 'الكتلة فيها finally')
+  assert.ok(finallyStart > 0, 'the block has a finally')
   const finallyBlock = proxy.slice(finallyStart)
-  assert.ok(
-    !finallyBlock.includes('[DONE]'),
-    'finally لا يصنع data: [DONE] بعد انقطاع المزوّد — سياسة S6 عند العميل تحكم بصدق'
-  )
-  assert.ok(
-    proxy.includes("data === '[DONE]'"),
-    "[DONE] الحقيقية من المزوّد تُمرر كما هي حرفياً"
-  )
+  assert.ok(!finallyBlock.includes('[DONE]'), 'finally never fabricates data: [DONE]')
+  assert.ok(proxy.includes("data === '[DONE]'"), 'a real [DONE] from the provider is passed through')
 })
 
-test('بوابة نوع المحتوى: 200 بلا text/event-stream يُصنَّف خطأً صادقاً', () => {
-  const src = workerIndex()
-  assert.ok(
-    src.includes("contentType.includes('text/event-stream')"),
-    'البث يُمرَّر فقط إذا كان المحتوى فعلاً text/event-stream'
-  )
+test('content-type gate: a 200 without text/event-stream is classified as an honest error', () => {
+  const src = workerChat()
+  assert.ok(src.includes("contentType.includes('text/event-stream')"), 'streaming only passes for real SSE')
   assert.ok(
     src.includes('effectiveErrorStatus(upstreamResponse.status, text)'),
-    'جسم JSON بحالة 200 يُصنَّف بحالته الدلالية (مثل rate_limit_exceeded → 429)'
+    'a 200 JSON body is classified by its semantic status',
   )
 })
 
-test('الإطار المُعاد يحمل اسم العلامة الموحدة Gemo-2.7', () => {
-  const src = workerIndex()
-  assert.ok(
-    src.includes('translateModelFrame(data, GEMO_MODEL_ID)'),
-    'الترجمة تبقى: اسم النموذج المعروض للعميل دائماً gemo-2.7 عبر الدالة الصرفة'
-  )
+test('forwarded frame carries the unified model name Gemo-2.7', () => {
+  assert.ok(workerChat().includes('translateModelFrame(data, GEMO_MODEL_ID)'))
 })
 
-test('ترجمة الإطار: دلتا بلا model تُمرَّر حرفياً بلا تحليل ولا إعادة بناء', () => {
+test('translateModelFrame: a delta without model passes through untouched', () => {
   const delta = '{"choices":[{"delta":{"content":"هلا"}}]}'
-  assert.equal(translateModelFrame(delta, 'Gemo-2.7'), delta, 'لا تغيير في بايتات دلتا بلا model')
+  assert.equal(translateModelFrame(delta, 'Gemo-2.7'), delta)
   assert.equal(translateModelFrame('[DONE]', 'Gemo-2.7'), '[DONE]')
   assert.equal(translateModelFrame('not json at all', 'Gemo-2.7'), 'not json at all')
   const named = JSON.stringify({ model: 'deepseek-v4.1-flash-1017', choices: [{ delta: { content: 'x' } }] })
@@ -198,11 +165,7 @@ test('ترجمة الإطار: دلتا بلا model تُمرَّر حرفياً
     model: 'Gemo-2.7',
     choices: [{ delta: { content: 'x' } }],
   })
-  assert.equal(
-    translateModelFrame(named, 'Gemo-2.7').includes('deepseek'),
-    false,
-    'معرّف المزوّد العلوي لا يظهر للعميل'
-  )
+  assert.equal(translateModelFrame(named, 'Gemo-2.7').includes('deepseek'), false)
   const already = '{"model":"Gemo-2.7","choices":[]}'
-  assert.equal(translateModelFrame(already, 'Gemo-2.7'), already, 'الاسم الصحيح لا يُعاد بناؤه')
+  assert.equal(translateModelFrame(already, 'Gemo-2.7'), already)
 })
