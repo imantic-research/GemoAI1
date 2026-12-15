@@ -29,7 +29,7 @@
 
 .wrapper {
   --line-height: 24px;
-  --input-padding-top: 13px;
+  --input-padding-top: 10px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -129,12 +129,12 @@
   min-height: calc(var(--line-height) + var(--input-padding-top));
 }
 
-.compact .functionRow {
-  padding: 5px calc(var(--gemo-pad-x) - 6px) 8px;
-  min-height: 30px;
+.compact .composerRow {
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
-.functionRow {
+.composerRow {
   transition: padding 0.22s cubic-bezier(0.32, 0.72, 0.24, 1);
 }
 
@@ -307,8 +307,8 @@
 /* ---------- منطقة الكتابة ---------- */
 .textareaWrapper {
   position: relative;
-  width: 100%;
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .textarea,
@@ -320,7 +320,7 @@
      (≈ 8 أسطر) ثم يمرّر داخلياً — بلا قصّ أثناء الكتابة. */
   min-height: calc(var(--line-height) + var(--input-padding-top));
   margin: 0;
-  padding: var(--input-padding-top) var(--gemo-pad-x) 0;
+  padding: var(--input-padding-top) 4px 0;
   border: none;
   font: inherit;
   line-height: inherit;
@@ -380,29 +380,28 @@
   }
 }
 
-/* ---------- شريط الأدوات السفلي: القلب الجديد ----------
-   صف واحد دائم: [+] (يسار) — فاصل مرن — جهد + إرسال (يمين).
-   لا تفاف flex على الإطلاق: العناقيد اليسرى واليمنى لا تتزاحم أبداً،
-   وكل زر بقعة لمس 30px+ على الجوال و28px+ على سطح المكتب. */
-.functionRow {
+/* ---------- صف الصندوق الواحد (نمط ChatGPT — v3.3) ----------
+   صف أفقي واحد: [+] والنموذج (يسار) — حقل الكتابة (وسط مرن) —
+   الجهد + الصوت/الإرسال (يمين). الصندوق نفسه حبة واحدة الحافة،
+   وينمو عمودياً مع النص الطويل بلا إعادة ترتيب. */
+.composerRow {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  /* min-height هنا للمحتوى (content-box): 34px + 16px حشوات = 50px
-     ارتفاعاً كلياً — مقاس ChatGPT نفسه لشريط أدوات الصندوق. */
+  align-items: flex-end;
+  gap: 4px;
   min-height: 34px;
-  margin-top: 4px;
-  padding: 6px calc(var(--gemo-pad-x) - 6px) 10px;
+  padding: 6px 8px;
   flex-wrap: nowrap;
 }
 
-/* عنقود يسار: زر + فقط (الأدوات عبر Popover) */
+/* عنقود يسار: زر + ثم منتقي النموذج */
 .toggles {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  align-self: flex-end;
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: 2px;
+  height: 34px;
   min-width: 0;
 }
 
@@ -417,8 +416,92 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  align-self: flex-end;
+  gap: 4px;
+  height: 34px;
+}
+
+/* v3.3 — زوج الصوت عند الفراغ: ميكروفون الإملاء + القرص الأزرق للموجة
+   (نفس ترتيب صندوق ChatGPT في الصورة المرجعية). */
+.voicePair {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.micSlot {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ≤340px: يبقى القرص الأزرق (نفس مسار الصوت مع الإرسال التلقائي) ويتسع
+   الحقل للنص الكامل — زرّا صوت لا يتسعان معاً في 320px. */
+@media not all and (min-width: 341px) {
+  .micSlot {
+    display: none;
+  }
+}
+
+.voiceModeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #0285ff;
+  color: #ffffff;
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out);
+
+  &:hover:not(.disabled) {
+    background: #1a94ff;
+  }
+
+  &:active:not(.disabled) {
+    transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+
+  &.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.voiceWaveIcon {
+  display: block;
+}
+
+@media not all and (min-width: 768px) {
+  .composerRow {
+    padding: 5px 6px;
+  }
+
+  .toggles,
+  .right {
+    height: 36px;
+  }
+
+  .voiceModeButton {
+    width: 36px;
+    height: 36px;
+  }
+
+  .textarea {
+    padding-left: 2px;
+    padding-right: 2px;
+  }
 }
 
 /* ---------- زر «+» (28px سطح مكتب / 32px لمسة) ---------- */
@@ -951,4 +1034,35 @@
 .recommendDismissIcon {
   width: 13px;
   height: 13px;
+}
+
+/* v3.3 — لمسة الجوال على أزرار الصندوق (36px مثل مرجع ChatGPT) */
+@media not all and (min-width: 768px) {
+  .sendButton {
+    width: 36px;
+    height: 36px;
+  }
+}
+
+/* v3.3 — الهواتف الضيقة (≤380px): مساحة أكبر للحقل كي يظهر النص الكامل */
+@media not all and (min-width: 381px) {
+  .composerRow {
+    padding: 4px 6px;
+  }
+
+  .toggles,
+  .right {
+    height: 32px;
+  }
+
+  .plusButton,
+  .sendButton,
+  .voiceModeButton {
+    width: 32px;
+    height: 32px;
+  }
+
+  .textarea::placeholder {
+    font-size: 14px;
+  }
 }

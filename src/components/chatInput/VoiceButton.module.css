@@ -141,3 +141,11 @@
     height: 36px;
   }
 }
+
+/* v3.3 — هواتف ضيقة (≤380px): نفس مقاس أزرار الصندوق 32px في الصف الواحد */
+@media not all and (min-width: 381px) {
+  .button {
+    width: 32px;
+    height: 32px;
+  }
+}

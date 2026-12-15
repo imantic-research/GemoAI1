@@ -31,7 +31,7 @@ export const corsHeaders = (origin: string | null): Record<string, string> =>
     ? {
         'Access-Control-Allow-Origin': origin,
         'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Request-Id',
+        'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-Request-Id, X-Gemo-Reasoning',
         'Access-Control-Max-Age': '86400',
         Vary: 'Origin',
       }

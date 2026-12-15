@@ -334,3 +334,24 @@
 :global(body[data-ds-dark-theme]) .optionStateOn {
   color: #a892ff;
 }
+
+/* v3.3 — الهواتف الضيقة (≤380px): رقاقة النموذج أنحف كي يبقى حقل الكتابة
+   ظاهراً بنصه الكامل داخل الصف الواحد الجديد (نمط ChatGPT). */
+@media not all and (min-width: 381px) {
+  .trigger {
+    padding: 0 4px 0 6px;
+    font-size: 12px;
+  }
+
+  .triggerLabel {
+    max-width: 58px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .chevron {
+    width: 12px;
+    height: 12px;
+  }
+}

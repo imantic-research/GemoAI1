@@ -60,7 +60,7 @@ import { DragMask, useFileDrop } from './DragMask.js'
 import { showToast } from '../base/toastState.js'
 import { ACCEPT, useUploads } from '../../services/attachments.js'
 import { DraftAttachments } from './DraftAttachments.js'
-import { useVoiceInput } from './useVoiceInput.js'
+import { useVoiceInput, type VoiceInputStatus } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { Spectrum } from './Spectrum.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
@@ -369,6 +369,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   )
   const dragging = useFileDrop(acceptFiles)
 
+  /* v3.3 — زر الصوت الأزرق (نمط ChatGPT): يبدأ التسجيل، وعند انتهاء الجلسة
+     بالإملاء أو التحويل يُرسل النص تلقائياً كرسالة صوتية. الميكروفون العادي
+     يبقى للإملاء إلى الحقل بلا إرسال. */
+  const voiceModeSendRef = useRef(false)
   const voice = useVoiceInput((transcript) => {
     const textarea = textareaRef.current
     const current = getDraft(sessionId).text
@@ -380,6 +384,19 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       textarea?.setSelectionRange(start + transcript.length, start + transcript.length)
     })
   })
+  const previousVoiceStatus = useRef<VoiceInputStatus>('idle')
+  useEffect(() => {
+    const previous = previousVoiceStatus.current
+    previousVoiceStatus.current = voice.status
+    if (!voiceModeSendRef.current || previous === 'idle' || voice.status !== 'idle') {
+      return
+    }
+    voiceModeSendRef.current = false
+    const ready = prepareDraftMessage(getDraft(sessionId), useUploads.getState().tasks)
+    if (ready && ready.text.trim().length > 0 && ensureApiKey()) {
+      sendMessage(sessionId)
+    }
+  }, [voice.status, sessionId])
 
   const cancelVoice = voice.cancel
   useEffect(
@@ -581,7 +598,25 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         </div>
       ) : null}
       {!voiceActive ? (
-      <>
+      <div className={styles.composerRow}>
+      <div ref={togglesRef} className={styles.toggles}>
+        <Tooltip content={t('plusToolsLabel')}>
+          <button
+            ref={plusButtonRef}
+            type="button"
+            className={clsx(styles.plusButton, plusOpen && styles.plusButtonOpen)}
+            aria-label={t('plusToolsLabel')}
+            aria-haspopup="listbox"
+            aria-expanded={plusOpen}
+            disabled={importingHistory}
+            onClick={() => setPlusOpen((value) => !value)}
+          >
+            <PlusIcon className={styles.plusIcon} aria-hidden />
+          </button>
+        </Tooltip>
+        {/* R11 — منتقي النموذج بجوار «+» مباشرة داخل الصندوق */}
+        <ModelPicker positionAnchor={composerRef} />
+      </div>
       <div className={styles.textareaWrapper}>
         <textarea
           ref={textareaRef}
@@ -600,7 +635,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           onFocus={() => setComposerFocused(true)}
           onBlur={() => setComposerFocused(false)}
           placeholder={t('chatInputPlaceholderUnified')}
-          rows={2}
+          rows={1}
           autoFocus={!isMobile}
           disabled={importingHistory}
           value={text}
@@ -722,7 +757,124 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             : [...renderChipSegments(text, 'm'), '\n']}
         </div>
       </div>
-      </>
+      <div className={styles.right}>
+        {/* v2.6 — متحكم الجهد بجوار زر الإرسال، ولوحة عائمة فوق الصندوق */}
+        <EffortControl positionAnchor={composerRef} />
+        {/* v2.8 — ثلاثة مداخل إرفاق: الصور، المستندات، الكاميرا */}
+        <input
+          ref={photoInputRef}
+          type="file"
+          multiple
+          hidden
+          accept="image/*"
+          onChange={(event) => {
+            acceptFiles(Array.from(event.target.files ?? []))
+            event.target.value = ''
+          }}
+        />
+        <input
+          ref={docInputRef}
+          type="file"
+          multiple
+          hidden
+          accept={`${ACCEPT},.zip`}
+          onChange={(event) => {
+            acceptFiles(Array.from(event.target.files ?? []))
+            event.target.value = ''
+          }}
+        />
+        <input
+          ref={cameraInputRef}
+          type="file"
+          hidden
+          accept="image/*"
+          capture="environment"
+          onChange={(event) => {
+            acceptFiles(Array.from(event.target.files ?? []))
+            event.target.value = ''
+          }}
+        />
+        {streamingStop ? (
+          <button
+            key="stop"
+            type="button"
+            className={clsx(styles.sendButton, styles.stopButton, styles.actionSwap)}
+            aria-label={t('chatInputStopButtonTooltip')}
+            onClick={() => {
+              stopReply(sessionId)
+            }}
+          >
+            <IconStopFill16 />
+          </button>
+        ) : hasDraftContent ? (
+          <button
+            key="send"
+            type="button"
+            className={clsx(styles.sendButton, styles.actionSwap, !canSend && styles.disabled)}
+            aria-label={t('send')}
+            aria-disabled={!canSend}
+            onClick={send}
+          >
+            <SendArrowIcon />
+          </button>
+        ) : voiceEnabled ? (
+          <span key="voice-pair" className={clsx(styles.actionSwap, styles.voicePair)}>
+            <span className={styles.micSlot}>
+              <VoiceButton
+                status={voice.status}
+                disabled={!voice.available}
+                seconds={voice.seconds}
+                onClick={() => {
+                  if (voice.status !== 'idle') {
+                    void voice.toggle()
+                    return
+                  }
+                  if (cloudChannelActive() && !ensureSignedIn()) {
+                    showToast({ key: 'authNeedToSignIn', type: 'error' })
+                    return
+                  }
+                  if (!useChatStore.getState().importingHistory && ensureApiKey()) {
+                    voiceModeSendRef.current = false
+                    void voice.toggle()
+                  }
+                }}
+              />
+            </span>
+            <button
+              type="button"
+              className={clsx(styles.voiceModeButton, !voice.available && styles.disabled)}
+              aria-label={t('voiceInput')}
+              aria-disabled={!voice.available}
+              onClick={() => {
+                if (!voice.available) {
+                  return
+                }
+                if (cloudChannelActive() && !ensureSignedIn()) {
+                  showToast({ key: 'authNeedToSignIn', type: 'error' })
+                  return
+                }
+                if (!useChatStore.getState().importingHistory && ensureApiKey()) {
+                  voiceModeSendRef.current = true
+                  void voice.toggle()
+                }
+              }}
+            >
+              <VoiceWaveIcon />
+            </button>
+          </span>
+        ) : (
+          <button
+            key="send-empty"
+            type="button"
+            className={clsx(styles.sendButton, styles.actionSwap, styles.disabled)}
+            aria-label={t('send')}
+            aria-disabled="true"
+          >
+            <SendArrowIcon />
+          </button>
+        )}
+      </div>
+      </div>
       ) : null}
       {}
       {palettePhase !== 'closed' && lastPalettePos.current ? (
@@ -778,139 +930,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           onClose={() => setPlusOpen(false)}
         />
       ) : null}
-      {}
-      {!voiceActive ? (
-      <div className={styles.functionRow}>
-        {}
-        <div ref={togglesRef} className={styles.toggles}>
-          {}
-          <Tooltip content={t('plusToolsLabel')}>
-            <button
-              ref={plusButtonRef}
-              type="button"
-              className={clsx(styles.plusButton, plusOpen && styles.plusButtonOpen)}
-              aria-label={t('plusToolsLabel')}
-              aria-haspopup="listbox"
-              aria-expanded={plusOpen}
-              disabled={importingHistory}
-              onClick={() => setPlusOpen((value) => !value)}
-            >
-              <PlusIcon className={styles.plusIcon} aria-hidden />
-            </button>
-          </Tooltip>
-          {/* R11 (أمر «حطه بي دقه جنب +») — منتقي النموذج داخل الصندوق بجوار
-              زر «+» مباشرة: مكان واحد موحّد (مكتبي + جوال)، والقائمة تفتح
-              فوق الصندوق نفسه (مرساة الغلاف — نفس قاعدة لوحة «+» فلا تغطي
-              حقل الكتابة أبداً). */}
-          <ModelPicker positionAnchor={composerRef} />
-          {}
-        </div>
-        <div className={styles.right}>
-          {/* v2.6 — متحكم الجهد انتقل هنا من قائمة النموذج: أيقونة صغيرة
-              ملتصقة بزر الإرسال (أمر «حطها جنب زر ارسال») وتفتح لوحة عائمة
-              فوق الصندوق (R11: مرساة الغلاف — نفس القاعدة، لا تداخل).
-              يظهر فقط لنموذج يعلن دعم مستويات الجهد **والتفكير مفعّل**. */}
-          <EffortControl positionAnchor={composerRef} />
-          {/* v2.8 — ثلاثة مداخل إرفاق: الصور (معرض الجهاز أولاً — accept=image/*
-              بلا capture يفتح منتقي الصور بسرعة)، المستندات (كل الأنواع
-              المدعومة + zip — سلوك الرفع القديم كاملاً)، والكاميرا
-              (capture=environment يفتح العدسة مباشرة، صورة واحدة تُرفق).
-              مسار القبول/الرفع واحد (acceptFiles) فلا تكرار منطقي. */}
-          <input
-            ref={photoInputRef}
-            type="file"
-            multiple
-            hidden
-            accept="image/*"
-            onChange={(event) => {
-              acceptFiles(Array.from(event.target.files ?? []))
-              event.target.value = ''
-            }}
-          />
-          <input
-            ref={docInputRef}
-            type="file"
-            multiple
-            hidden
-            accept={`${ACCEPT},.zip`}
-            onChange={(event) => {
-              acceptFiles(Array.from(event.target.files ?? []))
-              event.target.value = ''
-            }}
-          />
-          <input
-            ref={cameraInputRef}
-            type="file"
-            hidden
-            accept="image/*"
-            capture="environment"
-            onChange={(event) => {
-              acceptFiles(Array.from(event.target.files ?? []))
-              event.target.value = ''
-            }}
-          />
-          {/* v0.6.1 second pass — Claude 同款右槽单一化：
-              流式中无草稿 → 停止；有内容 → 发送；空框 → 麦克风（若语音可用）。
-              同槽换装（key 触发 160ms 淡入上浮），永不并排拥挤。 */}
-          {streamingStop ? (
-            <button
-              key="stop"
-              type="button"
-              className={clsx(styles.sendButton, styles.stopButton, styles.actionSwap)}
-              aria-label={t('chatInputStopButtonTooltip')}
-              onClick={() => {
-                
-                stopReply(sessionId)
-              }}
-            >
-              <IconStopFill16 />
-            </button>
-          ) : hasDraftContent ? (
-            <button
-              key="send"
-              type="button"
-              className={clsx(styles.sendButton, styles.actionSwap, !canSend && styles.disabled)}
-              aria-label={t('send')}
-              aria-disabled={!canSend}
-              onClick={send}
-            >
-              <SendArrowIcon />
-            </button>
-          ) : voiceEnabled ? (
-            <span key="mic" className={styles.actionSwap}>
-              <VoiceButton
-                status={voice.status}
-                disabled={!voice.available}
-                seconds={voice.seconds}
-                onClick={() => {
-                  if (voice.status !== 'idle') {
-                    void voice.toggle()
-                    return
-                  }
-                  if (cloudChannelActive() && !ensureSignedIn()) {
-                    showToast({ key: 'authNeedToSignIn', type: 'error' })
-                    return
-                  }
-                  if (!useChatStore.getState().importingHistory && ensureApiKey()) {
-                    void voice.toggle()
-                  }
-                }}
-              />
-            </span>
-          ) : (
-            <button
-              key="send-empty"
-              type="button"
-              className={clsx(styles.sendButton, styles.actionSwap, styles.disabled)}
-              aria-label={t('send')}
-              aria-disabled="true"
-            >
-              <SendArrowIcon />
-            </button>
-          )}
-        </div>
-      </div>
-      ) : null}
       {dragging ? <DragMask /> : null}
     </div>
     </div>
@@ -950,6 +969,24 @@ const ActiveToolChip = ({
 
 /** 发送箭头 —— 精确重绘（用户命令 «حرف تبع ارسال بي دقه صلحها»）：
  * 2.2 圆头描边 + 光学对中（0.5px 视觉下沉补偿），替换 lucide 默认箭头。 */
+/** v3.3 — أيقونة الصوت (نمط ChatGPT): أعمدة موجة بيضاء داخل القرص الأزرق. */
+const VoiceWaveIcon = () => (
+  <svg
+    className={styles.voiceWaveIcon}
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden
+  >
+    <rect x="2.6" y="9.5" width="2.6" height="5" rx="1.3" />
+    <rect x="6.8" y="6.2" width="2.6" height="11.6" rx="1.3" />
+    <rect x="11" y="3" width="2.6" height="18" rx="1.3" />
+    <rect x="15.2" y="6.2" width="2.6" height="11.6" rx="1.3" />
+    <rect x="19.4" y="9.5" width="2.6" height="5" rx="1.3" />
+  </svg>
+)
+
 const SendArrowIcon = () => (
   <svg
     className={styles.sendIcon}

@@ -381,6 +381,8 @@ const handleChatCompletions = async (request: Request, env: Env, ctx: ExecutionC
         headers: {
           Authorization: `Bearer ${env.GEMO_API_KEY}`,
           'Content-Type': 'application/json',
+          // v3.3 — البث يُطلب صراحةً من البوابة كي لا تجمّع الأحداث.
+          ...(payload.stream === true ? { Accept: 'text/event-stream' } : {}),
         },
         body,
       },
@@ -637,7 +639,15 @@ const finalizeResponse = (
   for (const [key, value] of Object.entries(apiSecurityHeaders())) headers.set(key, value);
   for (const [key, value] of Object.entries(corsHeaders(origin))) headers.set(key, value);
   headers.set(REQUEST_ID_HEADER, requestId);
-  if (path.startsWith('/v1/')) headers.set('Cache-Control', 'no-store');
+  if (path.startsWith('/v1/')) {
+    // v3.3 — لا تمسح no-transform التي وضعها مسار البث (كانت تُستبدل بـno-store
+    // وحدها)؛ البث يبقى بلا أي تحويل أو تجميع من أي وسيط.
+    const streamNoTransform = (response.headers.get('Cache-Control') ?? '').includes('no-transform');
+    headers.set('Cache-Control', streamNoTransform ? 'no-store, no-transform' : 'no-store');
+    if ((response.headers.get('Content-Type') ?? '').includes('text/event-stream')) {
+      headers.set('X-Accel-Buffering', 'no');
+    }
+  }
   logRequest({
     requestId,
     route: path,
