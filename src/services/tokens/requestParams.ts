@@ -1,13 +1,15 @@
 /**
  * Request parameter builder — R7.
  *
- * Turns a capability report + an output budget into the exact fields the
- * provider's API accepts, and nothing else:
- *  - the right output-cap field name (`max_completion_tokens` for OpenAI
- *    reasoning families, `max_tokens` for OpenAI-compatible chat, native
- *    `max_output_tokens` where the dialect needs it),
- *  - a reasoning field only for models that actually support it,
+ * Turns a capability report + an output budget into the exact output-cap
+ * field the provider's API accepts, and nothing else:
+ *  - `max_completion_tokens` for OpenAI reasoning families,
+ *  - `max_tokens` for OpenAI-compatible chat and Anthropic Messages,
+ *  - `max_output_tokens` for native Gemini dialects,
  *  - no token field at all when no limit is known.
+ *
+ * Reasoning fields are owned by the Reasoning Controller's provider adapters
+ * (src/services/reasoning), never by this module.
  */
 
 import type { ModelCapabilities, TokenParamName } from './registry.js'
@@ -20,24 +22,17 @@ export const TOKEN_PARAM_NAMES: readonly TokenParamName[] = [
 ]
 
 export type BuildTokenParametersOptions = {
-  capabilities: Pick<ModelCapabilities, 'supportsReasoning' | 'supportedParameters'>
+  capabilities: Pick<ModelCapabilities, 'supportedParameters'>
   budget: Pick<OutputBudget, 'maxOutputTokens'>
-  /** the effort the user or the engine asked for; null/undefined = no thinking request */
-  effort?: string | null
 }
 
 export const buildTokenParameters = (
   options: BuildTokenParametersOptions
-): Record<string, number | string> => {
-  const params: Record<string, number | string> = {}
+): Record<string, number> => {
+  const params: Record<string, number> = {}
   const cap = options.budget.maxOutputTokens
   if (typeof cap === 'number' && Number.isFinite(cap) && cap > 0) {
     params[options.capabilities.supportedParameters.maxOutput] = Math.floor(cap)
-  }
-  const effort = options.effort
-  const reasoningField = options.capabilities.supportedParameters.reasoning
-  if (effort && reasoningField && options.capabilities.supportsReasoning) {
-    params[reasoningField] = effort
   }
   return params
 }
@@ -50,6 +45,9 @@ export const stripTokenParameters = <T extends object>(body: T): T => {
   }
   delete next.reasoning_effort
   delete next.reasoning
+  delete next.thinking
+  delete next.enable_thinking
+  delete next.output_config
   return next as T
 }
 

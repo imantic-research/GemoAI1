@@ -1,6 +1,6 @@
 import type { ChatModel } from '../api/types.js'
 import { useProviders, getActiveModelEffort, getActiveModelId, getActiveProvider, getModelInfoIn } from '../providers/store.js'
-import { getSupportedEfforts, type EffortLevel } from '../providers/capabilities.js'
+import { getSupportedEfforts, type EffortLevel } from '../reasoning/capabilities.js'
 
 export const REQUEST_SNAPSHOT_SCHEMA_VERSION = 1
 

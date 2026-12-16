@@ -18,8 +18,10 @@ export type { SseFrame } from './sse.js'
 
 export { EngineError, errorFromStatus, isRetryableCode, normalizeError } from './errors.js'
 
-export { createOpenAICompatibleAdapter, mapFinishReason } from './provider/openai.js'
+export { createOpenAICompatibleAdapter, mapFinishReason, reasoningTextFromDelta } from './provider/openai.js'
 export type { OpenAIAdapterOptions } from './provider/openai.js'
+export { createAnthropicAdapter } from './provider/anthropic.js'
+export type { AnthropicAdapterOptions } from './provider/anthropic.js'
 export type {
   ChatMessage,
   ChatRole,

@@ -53,6 +53,7 @@ export type StreamEvent =
   | (Base & { type: 'message.started'; messageId: string })
   | (Base & { type: 'text.delta'; messageId: string; text: string })
   | (Base & { type: 'reasoning.delta'; messageId: string; text: string })
+  | (Base & { type: 'reasoning.signature'; messageId: string; signature: string })
   | (Base & { type: 'tool_call.started'; callId: string; name: string })
   | (Base & { type: 'tool_call.arguments.delta'; callId: string; delta: string })
   | (Base & { type: 'tool_call.completed'; callId: string; name: string; arguments: string })
@@ -102,6 +103,7 @@ const REQUIRED_FIELDS: Record<StreamEventType, readonly string[]> = {
   'message.started': ['messageId'],
   'text.delta': ['messageId', 'text'],
   'reasoning.delta': ['messageId', 'text'],
+  'reasoning.signature': ['messageId', 'signature'],
   'tool_call.started': ['callId', 'name'],
   'tool_call.arguments.delta': ['callId', 'delta'],
   'tool_call.completed': ['callId', 'name', 'arguments'],

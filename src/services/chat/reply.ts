@@ -151,9 +151,8 @@ export const settleReply = (
     // v2.1 (S2) — التسوية النهائية تنهي حالة الاستمرار الداخلية أيضًا.
     continuing: undefined,
     blocks: reply.blocks.flatMap((block): ReplyBlock[] => {
-      if (reply.stopReason === 'refusal' && (block.type === 'thinking' || block.type === 'text')) {
-        return []
-      }
+      // Provider-emitted reasoning and text are never dropped on settle. The
+      // display layer shows what the provider actually sent; it never invents.
       if (block.type === 'text') {
         return [{ ...block, text: screenReplyText(block.text).text }]
       }

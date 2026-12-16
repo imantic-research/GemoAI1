@@ -9,6 +9,37 @@
 > بصدق كامل. **لا رفع لرقم النسخة** بأمر صريح: كل إصلاحات ما بعد 2.9.1
 > تعيش داخل 2.9.1 نفسها.
 
+## v3.5 — إعادة بناء نظام التفكير الموحّد + إزالة الإخفاء (2026-12-16)
+
+- **معمارية واحدة:** `src/services/reasoning/` (types, capabilities, adapters, planner,
+  index) هي المرجع الوحيد؛ حُذف `services/providers/capabilities.ts` و
+  `services/chat/reasoningPlan.ts`. `planReasoning` يعيد خطة واحدة: `supported`,
+  `requested`, `active`, `forced`, `mode`, `effort`, `budgetReserve`, `budgetTokens`,
+  `offStrategy`, `wire`, `constraint`.
+- **قدرات ديناميكية:** جدول لكل عائلة (GPT-5/5.1/5.2+, o-series, Claude 3.7/4.0–4.5/4.6/4.7+،
+  DeepSeek V4.1 Flash 1017، GLM 5.3، Kimi K3.1 Pro، Qwen 3.8 27B، Atria-Dawn) مع
+  تجاوزات صريحة وتعلّم من رفض المزوّد. النماذج المجهولة لا تحصل على Efforts.
+- **تعطيل حقيقي:** `reasoning_effort:"none"` لـGPT-5.1+؛ `thinking:{type:"disabled"}`
+  لـAnthropic/DeepSeek/GLM/Kimi؛ `enable_thinking:false` لـQwen. النماذج التي لا
+  تدعم الإطفاء تُظهر قيداً صريحاً ولا تدّعي الإطفاء.
+- **محوّل Anthropic أصلي:** `src/engine/provider/anthropic.ts` (`/v1/messages`، SSE،
+  `thinking`/`signature`/`tool_use`/`tool_result`، تفكير تكيفي و`output_config.effort`)
+  وحدث `reasoning.signature` يحفظ التوقيع عبر جولات الأدوات.
+- **حقول التفكير:** `reasoning_content|reasoning|reasoning_text|thinking` في OpenAI
+  بلا تكرار، وحقول حدود الإخراج تُختار حسب النمط.
+- **ميزانية التوكنات منفصلة:** `buildTokenParameters` لا يحمل حقول التفكير؛
+  `planReasoning` وحده يقرّر التفكير والحجز.
+- **إزالة الإخفاء:** لا طي للصفوف المكتملة، لا وضع Speech يحذف التفكير/الأنشطة،
+  لا إخفاء لصفوف recovery المكتملة، لا إغلاق تلقائي لـReasoning عند انتهاء البث،
+  لا حذف للتفكير/النص عند refusal في `reply.ts`/`toLocal.ts`/`AssistantMessage.tsx`.
+- **واجهة:** `Extra High`/`Max` مفاتيح i18n، `EFFORT_LEVEL_KEYS/ICONS` من الوحدة الجديدة،
+  ملاحظة «لا يمكن إطفاء التفكير» في ModelPicker، تحديث `EffortControl`.
+- **اختبارات:** `tests/reasoning-system.test.mjs` (17 اختباراً: قدرات، طلبات، بث
+  OpenAI/Anthropic، توقيع عبر الأدوات، Timeline، حرس الإخفاء) + تحديث
+  `thinking-root` و`r7-tokens` و`update-r4-roots` و`scripts/unit-build.mjs`.
+- **توثيق:** `docs/architecture/REASONING_SYSTEM.md` (تدقيق، معمارية، جدول مزودين،
+  مراجع OpenCode، قيود).
+
 ## v3.4 — إصلاح Thinking من الجذور + معرفة الفريق + تنقية المعمارية (2026-12-15)
 
 - **جذر عطل «إطفاء Thinking»:** كان الرد الفارغ (نموذج يفكر بلا نص ظاهر) يُعاد إرساله مرة واحدة،

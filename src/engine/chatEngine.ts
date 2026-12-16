@@ -32,6 +32,8 @@ export type ChatEngineOptions = {
   maxRepeatedToolCalls?: number
   temperature?: number
   maxOutputTokens?: number
+  /** Exact output-cap field name for this provider/model. */
+  maxOutputField?: string
   /** Provider-specific body fields forwarded to the adapter. */
   extraBody?: Record<string, unknown>
   now?: () => number
@@ -89,6 +91,8 @@ export async function* runChat(options: ChatEngineOptions): AsyncGenerator<Strea
 
     const calls = new Map<number, PendingCall>()
     let text = ''
+    let reasoningText = ''
+    let reasoningSignature = ''
     let finish: 'stop' | 'tool_calls' | 'length' | 'content_filter' | 'interrupted' | null = null
 
     try {
@@ -98,6 +102,7 @@ export async function* runChat(options: ChatEngineOptions): AsyncGenerator<Strea
         tools: options.tools,
         temperature: options.temperature,
         maxOutputTokens: options.maxOutputTokens,
+        maxOutputField: options.maxOutputField,
         extraBody: options.extraBody,
         signal: options.signal,
       })) {
@@ -111,7 +116,12 @@ export async function* runChat(options: ChatEngineOptions): AsyncGenerator<Strea
             yield emit({ type: 'text.delta', messageId, text: event.text })
             break
           case 'reasoning.delta':
+            reasoningText += event.text
             yield emit({ type: 'reasoning.delta', messageId, text: event.text })
+            break
+          case 'reasoning.signature':
+            reasoningSignature += event.signature
+            yield emit({ type: 'reasoning.signature', messageId, signature: event.signature })
             break
           case 'tool_call.delta': {
             const existing = calls.get(event.index)
@@ -183,6 +193,13 @@ export async function* runChat(options: ChatEngineOptions): AsyncGenerator<Strea
         role: 'assistant',
         content: text || null,
         toolCalls: ordered.map((call) => ({ id: call.callId, name: call.name, arguments: call.arguments })),
+        ...(reasoningText || reasoningSignature
+          ? {
+              reasoning: [
+                { text: reasoningText, ...(reasoningSignature ? { signature: reasoningSignature } : {}) },
+              ],
+            }
+          : {}),
       })
 
       const toolCalls: ToolCall[] = ordered.map((call) => ({

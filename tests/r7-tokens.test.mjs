@@ -158,16 +158,18 @@ test('R7: the output cap field follows the provider dialect', () => {
     budget: { maxOutputTokens: 900 },
     effort: 'medium',
   })
-  assert.equal(built.max_completion_tokens, 900)
-  assert.equal(built.reasoning_effort, 'medium')
+  // Reasoning fields live in the Reasoning Controller (planReasoning); token
+  // parameters only carry the dialect-correct output cap field.
+  assert.deepEqual(built, { max_completion_tokens: 900 })
   assert.ok(!('max_tokens' in built), 'the wrong dialect field must never be sent')
+  assert.ok(!('reasoning_effort' in built), 'reasoning fields are not built by token parameters')
 
   const plain = params.buildTokenParameters({
     capabilities: caps({ supportsReasoning: false }),
     budget: { maxOutputTokens: 700 },
     effort: 'high',
   })
-  assert.equal(plain.max_tokens, 700)
+  assert.deepEqual(plain, { max_tokens: 700 })
   assert.ok(!('reasoning_effort' in plain), 'no reasoning field for a non-reasoning model')
 })
 

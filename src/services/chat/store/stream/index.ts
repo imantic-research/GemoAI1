@@ -16,7 +16,14 @@ import { getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID, useProvider
 import { refreshToken } from '../../../auth/store.js'
 import { isChatCapableModel } from '../../../providers/modelModality.js'
 import { getModelCapabilities } from '../../../providers/capabilityRegistry.js'
-import { markEffortParamSupported, markEffortUnsupported, markEffortValueSupported, markEffortValueUnsupported, isEffortUnsupported, isEffortValueSupported } from '../../../providers/capabilities.js'
+import {
+  markEffortParamSupported,
+  markEffortUnsupported,
+  markEffortValueSupported,
+  markEffortValueUnsupported,
+  markReasoningParamUnsupported,
+} from '../../../reasoning/capabilities.js'
+import { planReasoning } from '../../../reasoning/planner.js'
 import { buildToolDeclarations } from '../../../tools/core/registry.js'
 import { buildToolUseDirective } from '../../../tools/core/prompt.js'
 import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
@@ -237,11 +244,21 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   0.22
               )
             : 0
+        const activeProviderRecord = ctx.fallbackProviderRecord ?? ctx.snapshotProviderRecord
+        const activeModelId = ctx.fallbackModel ?? ctx.requestModel
+        const activeReasoning = planReasoning({
+          requested: ctx.reasoning.requested,
+          effort: ctx.turnEffort,
+          providerId: ctx.providerContext.id,
+          providerKind: ctx.providerContext.kind,
+          baseUrl: ctx.providerContext.baseUrl,
+          model: getModelInfoIn(activeProviderRecord, activeModelId) ?? { id: activeModelId },
+        })
+        ctx.activeReasoning = activeReasoning
         const baseRequest = await buildOpenAIRequest(ctx.model, prepared.history, prepared.question, {
           prefix: prepared.prefix,
           searchContext: prepared.prefix ? undefined : ctx.searchContext,
-          effort: ctx.turnEffort,
-          thinking: ctx.reasoning.budgetReserve,
+          reasoning: activeReasoning,
           autonomyPrompt,
           memoryContext: ctx.memoryContext ?? undefined,
           skillsContext:
@@ -319,63 +336,33 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               provider: budgetProvider,
               modelId: budgetModelId,
               modelInfo: getModelInfoIn(budgetProvider, budgetModelId),
-              thinkingEnabled: ctx.reasoning.budgetReserve,
-              effort: ctx.turnEffort ?? null,
+              thinkingEnabled: activeReasoning.budgetReserve,
+              effort: activeReasoning.effort ?? null,
             }
           )
           if (ctx.maxTokensStripped) {
             openAIRequest = stripTokenParameters(openAIRequest)
           }
-          // R1 — بوابات القدرة المتعلَّمة على المعاملة الفعلية (مزوّد+نموذج
-          // ما بعد الـfallback): لا تُرسل reasoning_effort لنموذج عُلِم أن
-          // المعاملة كلها مرفوضة لديه (Taiyi/gpt-4o-style)، ولا القيمة
-          // 'none' لنموذج عُلِم أنها مرفوضة تحديداً (intern-s2/Sage-S2.1-Flash:
-          // «unknown variant `none`»).
-          // v2.4 — «none» لم تعد تُرسل توقعاً أبداً: القيمة ليست ضمن أي طقم
-          // رسمي (low/medium/high/minimal)، فمزودات كثيرة ترفضها بـ400/422 —
-          // وكان هذا هو جذر «Recovering from an error» من أول رسالة (Thinking
-          // مغلق افتراضياً → كل جلسة جديدة ترسل 'none' توقعياً). الآن لا تُرسل
-          // إلا بدليل إيجابي متعلَّم (نجحت فعلاً مع هذا المزوّد+النموذج سابقاً)
-          // — وإلا تُحذف بهدوء قبل أول طلب، فلا دورة استشفاء ظاهرة إطلاقاً.
+          // Reasoning wire fields come from the one Reasoning Controller plan
+          // (learned rejections already applied inside the planner). Nothing
+          // is stripped ad hoc here.
           const finalModel = (openAIRequest as { model?: string }).model ?? ctx.requestModel
-          ctx.sentReasoningEffort = undefined
-          if ('reasoning_effort' in openAIRequest) {
-            const effortValue = (openAIRequest as { reasoning_effort?: string }).reasoning_effort
-            if (typeof effortValue === 'string') {
-              const providerId = ctx.providerContext.id
-              if (isEffortUnsupported(providerId, finalModel)) {
-                delete (openAIRequest as { reasoning_effort?: string }).reasoning_effort
-                ctx.sentReasoningEffort = 'stripped:param'
-              } else if (isEffortValueSupported(providerId, finalModel, effortValue) === false) {
-                // R1 — القيمة بعينها (none/high/…) عُلم رفضها لهذا النموذج
-                delete (openAIRequest as { reasoning_effort?: string }).reasoning_effort
-                ctx.sentReasoningEffort = 'stripped:value'
-              } else if (
-                effortValue === 'none' &&
-                isEffortValueSupported(providerId, finalModel, 'none') !== true
-              ) {
-                // v2.4 — 'none' بلا دليل إيجابي = توقع مرفوض: احذفها قبل
-                // الإرسال؛ نجاح الجولة بلا قيمة يوثّق المسار الآمن.
-                delete (openAIRequest as { reasoning_effort?: string }).reasoning_effort
-                ctx.sentReasoningEffort = 'stripped:precaution'
-              } else {
-                ctx.sentReasoningEffort = effortValue
-              }
-            }
-          }
+          ctx.sentReasoningEffort =
+            typeof activeReasoning.wire.reasoning_effort === 'string'
+              ? activeReasoning.wire.reasoning_effort
+              : undefined
           setToolPhase(ctx.sessionId, 'streaming')
           // The new engine owns the model rounds and the tool rounds. It
           // emits `gemo.stream/1`; engineStream maps those events to the
           // reply model this store already renders.
-          await consumeStream(engineStream(ctx, openAIRequest, { model: finalModel }))
+          await consumeStream(
+            engineStream(ctx, openAIRequest, { model: finalModel, reasoning: activeReasoning })
+          )
           // R1 — تعلّم إيجابي: الجولة اكتملت بلا خطأ والمعاملة نجحت فعلاً →
           // وثّقها (واصلح أي وسم خشن قديم يقول العكس) كي لا تُجرَّب رفضاً
           // من جديد في الرسائل التالية، ولكي يبقى مفتاح Thinking متاحاً.
           if (
             ctx.sentReasoningEffort !== undefined &&
-            ctx.sentReasoningEffort !== 'stripped:param' &&
-            ctx.sentReasoningEffort !== 'stripped:value' &&
-            ctx.sentReasoningEffort !== 'stripped:precaution' &&
             !ctx.controller.signal.aborted
           ) {
             markEffortParamSupported(ctx.providerContext.id, finalModel)
@@ -457,9 +444,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               status: 'streaming',
               stopReason: undefined,
               error: undefined,
-              // Drop the retry scaffolding too: keeping `process_stage` blocks
-              // made the next empty attempt look non-empty and hid the error.
-              blocks: ctx.reply.blocks.filter((block) => block.type === 'tool_step'),
+              // Drop the retry scaffolding (process stages) so an empty turn
+              // cannot look complete, but keep real reasoning and tool work.
+              blocks: ctx.reply.blocks.filter(
+                (block) => block.type === 'tool_step' || block.type === 'thinking'
+              ),
             }
             flush(ctx)
             const survived = await waitWithAbort(900, ctx.controller.signal)
@@ -903,7 +892,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           settleStage(ctx, emitStage(ctx, 'error_recovery', 'tools not supported → resending without tool declarations (work digest preserved)'), 'done')
           continue
         }
-        if (!receivedContent && !ctx.effortRetried && ctx.turnEffort !== undefined && isEffortRejected(error)) {
+        const reasoningWireKeys = Object.keys(ctx.activeReasoning.wire)
+        if (
+          !receivedContent &&
+          !ctx.effortRetried &&
+          (ctx.turnEffort !== undefined || reasoningWireKeys.length > 0) &&
+          isEffortRejected(error)
+        ) {
           ctx.effortRetried = true
           ctx.turnEffort = undefined
           // R1 — تصنيف الرفض بدقة بدل الوسم الخشن الذي كان يقتل مفتاح Thinking
@@ -922,6 +917,12 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             markEffortParamSupported(rejectedProviderId, rejectedModel)
           } else if (rejectedValue) {
             markEffortValueUnsupported(rejectedProviderId, rejectedModel, rejectedValue)
+          } else if (reasoningWireKeys.includes('thinking')) {
+            // Provider rejected the positional disable field (e.g. DeepSeek
+            // gateways that do not accept thinking:{type:"disabled"}).
+            markReasoningParamUnsupported(rejectedProviderId, rejectedModel, 'thinking')
+          } else if (reasoningWireKeys.includes('enable_thinking')) {
+            markReasoningParamUnsupported(rejectedProviderId, rejectedModel, 'enable_thinking')
           } else {
             markEffortUnsupported(rejectedProviderId, rejectedModel)
           }

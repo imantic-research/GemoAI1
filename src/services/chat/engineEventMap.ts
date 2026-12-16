@@ -110,6 +110,15 @@ export const createEngineEventMapper = (options: { model: string }): EngineEvent
           })
           break
         }
+        case 'reasoning.signature': {
+          const index = open?.kind === 'thinking' ? open.index : openBlock('thinking', out)
+          out.push({
+            type: 'content_block_delta',
+            index,
+            delta: { type: 'signature_delta', signature: event.signature },
+          })
+          break
+        }
         case 'tool_call.started':
           // The tool card is created by the tool runtime, not by a text block.
           closeBlock(out)

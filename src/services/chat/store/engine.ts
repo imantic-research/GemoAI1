@@ -6,7 +6,8 @@ import { extractFileIds, getFileErrorCode } from '../../api/errors.js'
 
 import { cancelUpload } from '../../attachments.js'
 import { getActiveModelInfo, getProviderContext } from '../../providers/store.js'
-import { type EffortLevel } from '../../providers/capabilities.js'
+import type { EffortLevel, ReasoningPlan } from '../../reasoning/types.js'
+import { planReasoning } from '../../reasoning/planner.js'
 import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
 import { getSkillPrompt, getSkillPromptCompact } from '../../integrations/store.js'
@@ -237,6 +238,8 @@ type RequestInjections = {
   compactSummaryDisabled?: boolean
   /** Thinking is on for this turn (from the one reasoning plan) — reserves reasoning budget. */
   thinking?: boolean
+  /** The single Reasoning Controller plan for this turn. */
+  reasoning?: ReasoningPlan
   toolsReserveTokens?: number
   trailReserveTokens?: number
   contextWindowScale?: number
@@ -529,12 +532,24 @@ export const buildOpenAIRequest = async (
     injectedSystem.length > 0
       ? [messages[0]!, ...injectedSystem, ...messages.slice(1)]
       : messages
-  /* One reasoning plan owns whether thinking is on for this turn. Effort is
-     sent only when the plan produced a level; Auto (Thinking on, no level)
-     sends no field but still reserves reasoning budget, because a reasoning
-     model may spend output tokens on reasoning by default. */
-  const thinkingOn = injections.thinking === true
-  const effort = thinkingOn ? injections.effort : undefined
+  /* One reasoning plan owns whether thinking is on for this turn. The wire
+     fields are produced by the provider adapter from this plan (engineStream),
+     never by ad-hoc boolean flags here. */
+  const plan =
+    injections.reasoning ??
+    planReasoning({
+      requested: injections.thinking === true,
+      effort: injections.effort,
+      providerId: providerContextForVision.id,
+      providerKind: providerContextForVision.kind,
+      baseUrl: providerContextForVision.baseUrl,
+      model: {
+        id: model,
+        contextLength: modelInfo?.contextLength ?? null,
+        maxOutputTokens: modelInfo?.maxOutputTokens ?? null,
+      },
+    })
+  const thinkingOn = plan.budgetReserve
   /* R7 — لا سقف عالمي. الجذر القديم: Math.max(4096, min(…)) كان يرفع السقف
      فوق حد النموذج المعلن كلما كان الحد أقل من 4096 (نموذج بحد 2048 كان
      يستلم 4096 ⇒ رفض 400 ⇒ دورة «Recovering from an error» من أول رسالة).
@@ -547,7 +562,7 @@ export const buildOpenAIRequest = async (
       contextLength: modelInfo?.contextLength ?? null,
       maxOutputTokens: modelInfo?.maxOutputTokens ?? null,
     },
-    supportsReasoning: thinkingOn,
+    supportsReasoning: plan.supported,
   })
   const outputBudget = calculateOutputBudget({
     capabilities,
@@ -562,7 +577,6 @@ export const buildOpenAIRequest = async (
     ...buildTokenParameters({
       capabilities,
       budget: outputBudget,
-      effort: effort ?? null,
     }),
   } as OpenAIChatRequest
 }
@@ -593,7 +607,7 @@ export const applyModelOutputBudget = (
       contextLength: args.modelInfo?.contextLength ?? null,
       maxOutputTokens: args.modelInfo?.maxOutputTokens ?? null,
     },
-    supportsReasoning: Boolean(args.effort),
+    supportsReasoning: args.thinkingEnabled,
   })
   const tools = Array.isArray(request.tools) ? request.tools : []
   const budget = calculateOutputBudget({
@@ -606,7 +620,7 @@ export const applyModelOutputBudget = (
   const base = stripTokenParameters({ ...request, model: args.modelId })
   return {
     ...base,
-    ...buildTokenParameters({ capabilities, budget, effort: args.effort ?? null }),
+    ...buildTokenParameters({ capabilities, budget }),
   } as OpenAIChatRequest
 }
 
@@ -618,7 +632,7 @@ export const isEffortRejected = (error: unknown): boolean => {
     return false
   }
   const decision = classifyCompatibilityError({ status: error.status, message: error.message, param: 'reasoning_effort' })
-  const regexHit = /reasoning[_ ]?effort|unknown\s+(?:argument|parameter|field|variant)|unexpected\s+argument|unsupported\s+(?:parameter|value|chat\s+parameter)/i.test(
+  const regexHit = /reasoning[_ ]?effort|enable_thinking|output_config|(?:^|[^a-z])thinking(?:[^a-z]|$)|unknown\s+(?:argument|parameter|field|variant)|unexpected\s+argument|unsupported\s+(?:parameter|value|chat\s+parameter)/i.test(
     error.message
   )
   return regexHit || (decision.isCompatibilityError && (decision.param === 'reasoning_effort' || decision.param === null))

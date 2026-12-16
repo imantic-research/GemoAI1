@@ -95,7 +95,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
   const refused = message.stopReason === 'refusal'
-  const answer = refused ? null : view.answer
+  const answer = view.answer
   const responseText = [answer?.text, notice?.presentation === 'response' ? notice.text : null]
     .filter(Boolean)
     .join('\n\n')
@@ -126,15 +126,13 @@ export const AssistantMessage = memo(function AssistantMessage({
           <span>{t('replyInterruptedAwaitingResume')}</span>
         </div>
       ) : null}
-      {refused ? null : (
-        <ReplyArea
-          message={message}
-          view={view}
-          streaming={streaming}
-          hasResponse={!!responseText}
-          sessionId={sessionId}
-        />
-      )}
+      <ReplyArea
+        message={message}
+        view={view}
+        streaming={streaming}
+        hasResponse={!!responseText}
+        sessionId={sessionId}
+      />
       {answer ? (
         <>
           {}

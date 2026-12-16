@@ -36,7 +36,6 @@ import {
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'
 import type { ResearchProgressPart } from '../../../services/tools/types.js'
-import { useEngineSettings } from '../../../services/tools/engineSettings.js'
 
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
@@ -843,43 +842,7 @@ const ResearchRow = ({
   )
 }
 
-/** وسطة الطي: «Show N earlier steps» */
-const FoldRow = ({ count, onShow }: { count: number; onShow: () => void }) => {
-  const t = useTranslate()
-  return (
-    <li className={styles.foldItem} role="listitem">
-      <button type="button" className={styles.foldRow} onClick={onShow}>
-        {t('showEarlierSteps', { count: String(count) })}
-      </button>
-    </li>
-  )
-}
-
-/** عدّادات وضع «كلام فقط»: من الخطوات الحقيقية فقط — لا سطر بلا عدّاد */
-const speechCountersOf = (steps: Step[]) => {
-  const counters = { searched: 0, read: 0, toolSteps: 0, deliverables: 0 }
-  for (const step of steps) {
-    if (step.type === 'search') {
-      counters.searched += step.results.length
-    } else if (step.type === 'read_link') {
-      counters.read += step.links.length
-    } else if (step.type === 'open') {
-      counters.read += step.pages.length
-    } else if (step.type === 'tool') {
-      counters.toolSteps += 1
-    } else if (step.type === 'execution') {
-      counters.toolSteps += step.items.reduce((sum, item) => sum + item.tools.length, 0)
-    } else if (step.type === 'image' && step.block.image.url) {
-      counters.deliverables += 1
-    }
-  }
-  return counters
-}
-
 /* ---------------- المكوّن الرئيسي — رأس واحد + سكة واحدة + صفوف موحّدة ---------------- */
-
-/** صفوف النشاط الظاهرة بعد الانتهاء قبل الطي (الأحدث تبقى، الأقدم تحت الوسطة) */
-const DONE_VISIBLE_ROWS = 8
 
 export const ActivityTimeline = memo(function ActivityTimeline({
   steps,
@@ -906,8 +869,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   renderPassThrough: (step: Step) => ReactNode
 }) {
   const t = useTranslate()
-  const speechMode = useEngineSettings((state) => state.traceDisplay) === 'speech'
-  const [showAll, setShowAll] = useState(false)
   const [open, setOpen] = useState(true)
   const now = useNowTick(streaming)
   const model: TimelineModel = useMemo(
@@ -927,35 +888,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
 
   const passThroughSteps = steps.filter(isPassThrough)
 
-  if (speechMode) {
-    const counters = speechCountersOf(steps)
-    const lines: string[] = []
-    if (counters.searched > 0) lines.push(t('traceSpeechSearched', { count: String(counters.searched) }))
-    if (counters.read > 0) lines.push(t('traceSpeechReadLinks', { count: String(counters.read) }))
-    if (counters.toolSteps > 0) lines.push(t('traceSpeechToolSteps', { count: String(counters.toolSteps) }))
-    if (counters.deliverables > 0) lines.push(t('traceSpeechFiles', { count: String(counters.deliverables) }))
-    return (
-      <div className={styles.speech}>
-        {streaming && liveTitle ? (
-          <div className={styles.header}>
-            <span className={styles.headerIcon}>
-              <SquaresLoader />
-            </span>
-            <TextShimmer className={styles.shine} text={liveTitle} active />
-          </div>
-        ) : null}
-        {lines.map((line) => (
-          <div key={line} className={styles.speechLine}>
-            {line}
-          </div>
-        ))}
-        {passThroughSteps.map((step) => (
-          <div key={step.key}>{renderPassThrough(step)}</div>
-        ))}
-      </div>
-    )
-  }
-
   const headerTime = header.durationMs > 0 ? formatDurationMs(header.durationMs) : undefined
   const headerLabel = (() => {
     switch (header.phase) {
@@ -973,9 +905,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   })()
 
   const rows = model.items.map((item) => {
-    if (item.operation === 'recovery' && item.status !== 'active') {
-      return null
-    }
+    // Recovery rows stay visible in every state (active, done, failed).
     const step = item.event?.step
     switch (item.operation) {
       case 'thinking':
@@ -1020,13 +950,8 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     }
   }).filter((row) => row !== null)
 
-  const foldedCount = rows.length - DONE_VISIBLE_ROWS
-  const visible =
-    streaming || foldedCount <= 0 || showAll
-      ? rows
-      : [rows[0], <FoldRow key="fold" count={foldedCount} onShow={() => setShowAll(true)} />, ...rows.slice(foldedCount + 1)].filter(
-          (row) => row !== null
-        )
+  // Every activity row stays visible after completion; nothing is folded away.
+  const visible = rows
 
   return (
     <div className={clsx(styles.timeline, variant === 'chat' && styles.chat)} aria-label={t('actTimelineAria')}>

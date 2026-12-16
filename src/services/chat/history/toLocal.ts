@@ -218,11 +218,7 @@ const toAssistant = (message: ChatMessage): AssistantMessage => {
     prefix: false,
     status: replyStatus[message.status],
     ...(refused ? { stopReason: 'refusal' as const } : {}),
-    blocks: refused
-      ? blocks.filter(
-          (block) => block.type !== 'thinking' && (block.type !== 'text' || block.isTemplate)
-        )
-      : blocks,
+    blocks,
   }
 }
 

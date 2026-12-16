@@ -15,8 +15,8 @@ import type {
  * OpenAI-compatible chat-completions adapter.
  *
  * All provider-specific protocol details live here: request shape, SSE frame
- * shape, tool-call delta assembly, usage fields, finish reasons. The engine
- * above it sees only ProviderEvent values.
+ * shape, reasoning field aliases, tool-call delta assembly, usage fields,
+ * finish reasons. The engine above it sees only ProviderEvent values.
  */
 
 export type OpenAIAdapterOptions = {
@@ -41,7 +41,7 @@ const DEFAULT_CAPABILITIES: ProviderCapabilities = {
   parallelToolCalls: true,
   vision: false,
   structuredOutput: false,
-  reasoning: false,
+  reasoning: true,
   usageReporting: true,
 }
 
@@ -54,8 +54,8 @@ type WireToolCall = {
 
 type WireDelta = {
   content?: string | null
-  reasoning_content?: string | null
   tool_calls?: WireToolCall[]
+  [key: string]: unknown
 }
 
 type WireChunk = {
@@ -69,6 +69,26 @@ type WireChunk = {
     completion_tokens_details?: { reasoning_tokens?: number | null }
   } | null
   error?: { message?: string }
+}
+
+const REASONING_FIELDS = ['reasoning_content', 'reasoning_text', 'reasoning', 'thinking'] as const
+
+/** Extract reasoning text from one OpenAI-compatible delta, without duplicates. */
+export const reasoningTextFromDelta = (delta: Record<string, unknown>): string => {
+  for (const field of REASONING_FIELDS) {
+    const value = delta[field]
+    if (typeof value === 'string' && value.length > 0) {
+      return value
+    }
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>
+      const text = record.content ?? record.text
+      if (typeof text === 'string' && text.length > 0) {
+        return text
+      }
+    }
+  }
+  return ''
 }
 
 const toWireMessage = (message: ChatMessage): Record<string, unknown> => {
@@ -134,8 +154,11 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
     if (request.signal.aborted) connectController.abort(request.signal.reason)
     else request.signal.addEventListener('abort', onAbort, { once: true })
     const connectTimer = setTimeout(
-      () => connectController.abort(new EngineError('timeout', 'The provider did not answer in time.', { retryable: true })),
-      connectTimeoutMs,
+      () =>
+        connectController.abort(
+          new EngineError('timeout', 'The provider did not answer in time.', { retryable: true })
+        ),
+      connectTimeoutMs
     )
 
     let response: Response
@@ -151,7 +174,9 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
         body.tool_choice = 'auto'
       }
       if (typeof request.temperature === 'number') body.temperature = request.temperature
-      if (typeof request.maxOutputTokens === 'number') body.max_tokens = request.maxOutputTokens
+      if (typeof request.maxOutputTokens === 'number') {
+        body[request.maxOutputField ?? 'max_tokens'] = request.maxOutputTokens
+      }
       if (request.extraBody) Object.assign(body, request.extraBody)
       response = await doFetch(`${options.baseUrl.replace(/\/+$/, '')}/chat/completions`, {
         method: 'POST',
@@ -252,11 +277,16 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
       const choice = chunk.choices?.[0]
       if (choice) sawEvent = true
       const delta = choice?.delta
-      if (delta?.reasoning_content) {
-        yield { type: 'reasoning.delta', text: delta.reasoning_content }
-      }
-      if (delta?.content) {
-        yield { type: 'text.delta', text: delta.content }
+      if (delta) {
+        // Every documented reasoning field alias (reasoning_content, reasoning,
+        // reasoning_text, thinking) is normalized here. Nothing is dropped.
+        const reasoning = reasoningTextFromDelta(delta as Record<string, unknown>)
+        if (reasoning) {
+          yield { type: 'reasoning.delta', text: reasoning }
+        }
+        if (typeof delta.content === 'string' && delta.content) {
+          yield { type: 'text.delta', text: delta.content }
+        }
       }
       for (const call of delta?.tool_calls ?? []) {
         const index = typeof call.index === 'number' ? call.index : calls.size

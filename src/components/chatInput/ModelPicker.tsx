@@ -14,9 +14,10 @@ import {
 } from '../../services/providers/store.js'
 import {
   EFFORT_LEVEL_KEYS,
+  canDisableThinking,
   getSupportedEfforts,
   supportsThinking,
-} from '../../services/providers/capabilities.js'
+} from '../../services/reasoning/capabilities.js'
 import { setThinking, useSettings } from '../../services/settings.js'
 import {
   anchoredFloatingStyle,
@@ -71,6 +72,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   const currentId = getActiveModelId()
   const currentModelMeta = active ? (getActiveModelInfo(currentId) ?? undefined) : undefined
   const thinkingSupported = active ? supportsThinking(active, currentModelMeta) : false
+  const thinkingCanDisable = active && currentModelMeta ? canDisableThinking(active.id, currentModelMeta) : true
   const supportedEfforts =
     active && currentModelMeta ? getSupportedEfforts(active.id, currentModelMeta) : []
   const currentEffort = active && currentId ? effortMap[`${active.id}::${currentId}`] : undefined
@@ -291,7 +293,9 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                           <span className={styles.optionDesc}>
                             {!thinkingSupported
                               ? t('modelThinkingUnsupported')
-                              : t('thinkingMenuHint')}
+                              : !thinkingCanDisable
+                                ? t('thinkingAlwaysOnNote')
+                                : t('thinkingMenuHint')}
                           </span>
                         </span>
                         <span

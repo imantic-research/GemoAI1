@@ -5,7 +5,7 @@ import { listModels, providerProxyCall, verifyOpenAIKey, type ProviderProxyResul
 import { ApiError } from '../api/client.js'
 import type { DiscoveredModel, Provider, ProviderContext, ProviderKind } from './types.js'
 import { invalidateModel, invalidateProvider } from './capabilityCache.js'
-import { getValidEffort } from './capabilities.js'
+import { getValidEffort, type EffortLevel } from '../reasoning/capabilities.js'
 import { isChatCapableModel } from './modelModality.js'
 import {
   ingestCatalogForProvider,
@@ -512,7 +512,7 @@ export const togglePinnedModel = (providerId: string, modelId: string) => {
 export const isModelPinned = (providerId: string, modelId: string): boolean =>
   (usePinnedModels.getState().map[providerId] ?? []).includes(modelId)
 
-export type ModelEffort = 'low' | 'medium' | 'high' | 'minimal'
+export type ModelEffort = EffortLevel
 
 type ModelEffortState = {
   map: Record<string, ModelEffort>
@@ -534,7 +534,14 @@ const readEfforts = (): Record<string, ModelEffort> => {
     }
     const map: Record<string, ModelEffort> = {}
     for (const [key, effort] of Object.entries(value)) {
-      if (effort === 'low' || effort === 'medium' || effort === 'high' || effort === 'minimal') {
+      if (
+        effort === 'minimal' ||
+        effort === 'low' ||
+        effort === 'medium' ||
+        effort === 'high' ||
+        effort === 'xhigh' ||
+        effort === 'max'
+      ) {
         map[key] = effort
       }
     }

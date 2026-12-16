@@ -2,13 +2,16 @@ import { ApiError } from '../api/client.js'
 import type { OpenAIChatMessage, OpenAIChatRequest, OpenAIToolSpec } from '../api/openai.js'
 import type { MessageStreamEvent } from '../api/types.js'
 import {
+  createAnthropicAdapter,
   createOpenAICompatibleAdapter,
   runChat,
   ToolRegistry,
   type ChatMessage,
+  type ProviderAdapter,
   type ToolDefinition,
   type ToolSpec,
 } from '../../engine/index.js'
+import type { ReasoningPlan } from '../reasoning/types.js'
 import { buildToolDeclarations, getTool } from '../tools/core/registry.js'
 import { executeToolCall } from './store/stream/tools.js'
 import type { TurnState } from './store/stream/context.js'
@@ -122,13 +125,22 @@ const extraBodyOf = (request: OpenAIChatRequest): Record<string, unknown> => {
   return body
 }
 
-const anthropicHeaders = (baseUrl: string, apiKey: string): Record<string, string> | undefined =>
-  /api\.anthropic\.com/i.test(baseUrl)
-    ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
-    : undefined
+const OUTPUT_CAP_FIELDS = ['max_tokens', 'max_completion_tokens', 'max_output_tokens'] as const
+
+const outputCapOf = (request: OpenAIChatRequest): { value: number; field: string } | undefined => {
+  for (const field of OUTPUT_CAP_FIELDS) {
+    const value = request[field]
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      return { value, field }
+    }
+  }
+  return undefined
+}
 
 export type EngineStreamOptions = {
   model: string
+  /** The Reasoning Controller plan for this exact provider+model. */
+  reasoning?: ReasoningPlan
 }
 
 export async function* engineStream(
@@ -137,23 +149,35 @@ export async function* engineStream(
   options: EngineStreamOptions,
 ): AsyncGenerator<MessageStreamEvent> {
   const mapper = createEngineEventMapper({ model: options.model })
-  const adapter = createOpenAICompatibleAdapter({
-    id: ctx.providerContext.id,
-    baseUrl: ctx.providerContext.baseUrl,
-    apiKey: ctx.providerContext.apiKey,
-    headers: anthropicHeaders(ctx.providerContext.baseUrl, ctx.providerContext.apiKey),
-    capabilities: {
-      streaming: true,
-      toolCalling: ctx.toolsEnabled,
-      parallelToolCalls: false,
-      reasoning: true,
-      usageReporting: true,
-    },
-  })
+  const plan = options.reasoning
+  const useAnthropic =
+    plan?.protocol === 'anthropic-messages' ||
+    (!plan && /api\.anthropic\.com/i.test(ctx.providerContext.baseUrl))
+  const capabilities = {
+    streaming: true,
+    toolCalling: ctx.toolsEnabled,
+    parallelToolCalls: false,
+    reasoning: plan?.supported ?? true,
+    usageReporting: true,
+  }
+  const adapter: ProviderAdapter = useAnthropic
+    ? createAnthropicAdapter({
+        id: ctx.providerContext.id,
+        baseUrl: ctx.providerContext.baseUrl,
+        apiKey: ctx.providerContext.apiKey,
+        capabilities,
+      })
+    : createOpenAICompatibleAdapter({
+        id: ctx.providerContext.id,
+        baseUrl: ctx.providerContext.baseUrl,
+        apiKey: ctx.providerContext.apiKey,
+        capabilities,
+      })
   const tools = ctx.toolsEnabled && request.tools ? request.tools.map(toEngineTool) : undefined
   const registry = ctx.toolsEnabled ? buildRegistry(ctx) : undefined
-  const maxOutputTokens =
-    request.max_tokens ?? request.max_completion_tokens ?? request.max_output_tokens
+  const cap = outputCapOf(request)
+  const wire = plan?.wire ?? {}
+  const maxOutputTokens = cap?.value
 
   try {
     for await (const event of runChat({
@@ -168,7 +192,8 @@ export async function* engineStream(
       maxToolRounds: Math.max(1, ctx.TOOL_MAX_STEPS),
       temperature: request.temperature,
       ...(typeof maxOutputTokens === 'number' ? { maxOutputTokens } : {}),
-      extraBody: extraBodyOf(request),
+      ...(cap ? { maxOutputField: cap.field } : {}),
+      extraBody: { ...extraBodyOf(request), ...wire },
     })) {
       for (const mapped of mapper.map(event)) {
         yield mapped

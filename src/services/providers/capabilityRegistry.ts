@@ -1,10 +1,10 @@
 import {
-  exactEffortOverride,
   getSupportedEfforts,
   isEffortUnsupported,
+  resolveModelReasoningCapabilities,
   supportsThinking,
   type EffortLevel,
-} from './capabilities.js'
+} from '../reasoning/capabilities.js'
 import { getActiveProvider, getModelInfoIn, useProviders } from './store.js'
 import { classifyModelModality, isChatCapableModel } from './modelModality.js'
 import { cachedVisionVerdict } from './visionProbe.js'
@@ -48,6 +48,7 @@ export type CapabilitySource =
 export type ModelDiagnostics = { sources: Partial<Record<keyof ModelCapabilityReport, CapabilitySource>> }
 
 const FAMILY_RULES: { re: RegExp; family: string; reasoning: CapabilityStatus }[] = [
+  { re: /^claude/i, family: 'claude', reasoning: 'supported' },
   { re: /^(glm-?5|glm-[4-9](\.[5-9])?)/i, family: 'glm', reasoning: 'supported' },
   { re: /^kimi/i, family: 'kimi', reasoning: 'supported' },
   { re: /^deepseek/i, family: 'deepseek', reasoning: 'supported' },
@@ -77,13 +78,15 @@ export const getModelCapabilities = (
   const family = familyOf(modelId)
   const inputs = model.inputModalities ?? []
   const outputs = model.outputModalities ?? []
-  const declared = exactEffortOverride(modelId)
+  const staticCaps = resolveModelReasoningCapabilities({ id: modelId, outputModalities: model.outputModalities })
   const reasoning: CapabilityStatus =
-    declared !== undefined || isEffortUnsupported(provider?.id ?? '', modelId)
-      ? efforts.length > 0
-        ? 'supported' // مصفوفة/قاعدة عائلية مثبتة أو رد خادم مؤكد
-        : 'unsupported' // تصريح صريح برفض كل الجهود (server-receipt / جدول)
-      : 'unknown' // لا دليل بأي اتجاه — الجهود الافتراضية الثلاثة ليست دليلًا
+    staticCaps.supportsThinking || isEffortUnsupported(provider?.id ?? '', modelId)
+      ? staticCaps.supportsThinking && efforts.length > 0
+        ? 'supported'
+        : staticCaps.supportsThinking
+          ? 'supported'
+          : 'unsupported'
+      : 'unknown'
   const note = (key: keyof ModelCapabilityReport, source: CapabilitySource) => {
     if (diagnostics?.sources) {
       diagnostics.sources[key] = source
@@ -151,9 +154,9 @@ export const visionEvidenceOf = (
 
 /** هل نمط تعطيل التفكير لهذا المزوّد معروف (Dialect خاص لا يُفترض للجميع) */
 export const thinkingDisableDialect = (provider: { kind: string } | undefined): string =>
-  provider?.kind === 'openai'
-    ? 'omit reasoning_effort (OpenAI-compatible: sending nothing = no thinking request)'
-    : 'conservative: omit all reasoning parameters'
+  provider?.kind === 'anthropic'
+    ? 'send thinking: { type: "disabled" } (Anthropic Messages)'
+    : 'native provider disable field (none/disabled/enable_thinking:false) or omit when unsupported'
 
 /** الأدوات: مجرّبة حقيقة في المصفوفة لعمليات موديلات محددة، وإلا unknown (لا نفترض) */
 const TOOL_TESTED: Record<string, boolean> = {

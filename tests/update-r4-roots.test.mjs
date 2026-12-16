@@ -78,12 +78,13 @@ test('v2.4: لا وكيل صامت يتحكم بالشات — الأدوات ب
   assert.ok(!engineSettings.includes('adaptiveChatTools'), 'the adaptive-tools setting is deleted from the roots')
 })
 
-test('v2.4: ‹none› لا تُرسل توقعاً — دليل إيجابي فقط', () => {
+test('v2.4: كل حقول التفكير تمر عبر المتحكم الموحّد — لا تخمين قبل الإرسال', () => {
   const stream = read('src/services/chat/store/stream/index.ts')
-  assert.ok(stream.includes("'stripped:precaution'"), "speculative 'none' is stripped before the first send")
-  assert.ok(stream.includes("isEffortValueSupported(providerId, finalModel, 'none') !== true"), "'none' requires positive learned evidence")
-  // التعلم الإيجابي لا يوثّق المعاملة إن لم تُرسل فعلاً.
-  assert.ok(stream.includes("ctx.sentReasoningEffort !== 'stripped:precaution'"), 'positive learning ignores precaution-stripped rounds')
+  assert.ok(stream.includes('planReasoning('), 'one Reasoning Controller builds the wire fields')
+  assert.ok(stream.includes('markReasoningParamUnsupported('), 'server rejection is learned per provider+model')
+  assert.ok(!stream.includes("'stripped:precaution'"), "speculative 'none' is no longer guessed or stripped")
+  const planner = read('src/services/reasoning/planner.ts')
+  assert.ok(planner.includes('canDisable'), 'Off is decided from model capabilities, not guesses')
 })
 
 /* ---------- ④ نظام الصوت بلغة Cloud + المعاينة ---------- */

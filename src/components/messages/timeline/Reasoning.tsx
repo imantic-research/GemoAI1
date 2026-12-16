@@ -61,15 +61,12 @@ function Reasoning({ children, className, open, onOpenChange, isStreaming }: Rea
     onOpenChange?.(newOpen)
   }
 
+  // Open automatically while reasoning streams and KEEP it open after the
+  // turn completes. Auto-collapsing on completion hid real reasoning content.
   useEffect(() => {
     if (isStreaming && !wasAutoOpened) {
       if (!isControlled) setInternalOpen(true)
       setWasAutoOpened(true)
-    }
-
-    if (!isStreaming && wasAutoOpened) {
-      if (!isControlled) setInternalOpen(false)
-      setWasAutoOpened(false)
     }
   }, [isStreaming, wasAutoOpened, isControlled])
 

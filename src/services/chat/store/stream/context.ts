@@ -5,8 +5,8 @@ import type { OpenAIChatMessage } from '../../../api/openai.js'
 import { getActiveModelEffort, getModelInfoIn, getProviderContext, GEMO_CLOUD_PROVIDER_ID } from '../../../providers/store.js'
 import { ensureFreshToken } from '../../../auth/store.js'
 import type { Provider as ProviderRecord } from '../../../providers/types.js'
-import type { EffortLevel } from '../../../providers/capabilities.js'
-import { planReasoning } from '../../reasoningPlan.js'
+import type { EffortLevel } from '../../../reasoning/types.js'
+import { planReasoning } from '../../../reasoning/planner.js'
 import { deriveSnapshotFromMessage, resolveSnapshotProvider, resolveRequestEffort } from '../../requestSnapshot.js'
 import { toolNames as registryToolNames } from '../../../tools/core/registry.js'
 import type { ToolAvailability } from '../../../tools/core/types.js'
@@ -72,6 +72,8 @@ const createState = (
   const reasoning = planReasoning({
     requested: requestThinking,
     providerId: snapshotProviderRecord.id,
+    providerKind: snapshotProviderRecord.kind,
+    baseUrl: snapshotProviderRecord.baseUrl,
     model: getModelInfoIn(snapshotProviderRecord, requestModel) ?? { id: requestModel },
     effort: resolveRequestEffort(initial, requestSnapshot, getActiveModelEffort()),
   })
@@ -136,6 +138,7 @@ const createState = (
     controller,
     sessionRecord,
     reasoning,
+    activeReasoning: reasoning,
     requestSnapshot,
     snapshotProviderRecord,
     requestModel,

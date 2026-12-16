@@ -15,7 +15,7 @@ import {
   EFFORT_LEVEL_KEYS,
   getSupportedEfforts,
   type EffortLevel,
-} from '../../services/providers/capabilities.js'
+} from '../../services/reasoning/capabilities.js'
 import {
   anchoredFloatingStyle,
   useAnchoredPosition,
@@ -47,6 +47,8 @@ const LEVEL_COLORS: Record<EffortLevel, string> = {
   low: '#22c55e',
   medium: 'var(--dsw-alias-brand-primary)',
   high: '#ef4444',
+  xhigh: '#f97316',
+  max: '#b91c1c',
 }
 
 export const EffortControl = ({

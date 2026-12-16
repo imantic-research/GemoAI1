@@ -214,6 +214,7 @@ export const en = {
   actResearched: 'Research finished',
   actStatusCancelled: 'Cancelled',
   actStatusFailed: 'Failed',
+  actCompleted: 'Completed',
   actCompletedSummary: 'Completed · {actions} actions · {files} files · {time}',
   actCompletedSummaryNoFiles: 'Completed · {actions} actions · {time}',
   actCompletedCount: '{count} completed',
@@ -677,6 +678,9 @@ export const en = {
   modelEffortLow: 'Low',
   modelEffortMedium: 'Medium',
   modelEffortHigh: 'High',
+  modelEffortXHigh: 'Extra High',
+  modelEffortMax: 'Max',
+  thinkingAlwaysOnNote: 'This model cannot turn thinking off - lower Effort to shorten it',
   thinkingReasonToolWork: 'Deciding which tools to use and in what order',
   thinkingReasonChat: 'Working through your question',
   notificationEffortDisabled:

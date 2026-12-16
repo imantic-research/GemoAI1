@@ -25,6 +25,8 @@ export type ChatMessage = {
   content: string | ContentPart[] | null
   toolCalls?: { id: string; name: string; arguments: string }[]
   toolCallId?: string
+  /** Reasoning blocks from an earlier assistant round (with provider signature when the provider requires it). */
+  reasoning?: { text: string; signature?: string }[]
 }
 
 export type ToolSpec = {
@@ -39,7 +41,9 @@ export type ProviderRequest = {
   tools?: ToolSpec[]
   temperature?: number
   maxOutputTokens?: number
-  /** Provider-specific body fields (for example reasoning_effort). */
+  /** Exact output-cap field name for this provider/model. */
+  maxOutputField?: string
+  /** Provider-specific body fields (for example reasoning_effort, thinking). */
   extraBody?: Record<string, unknown>
   signal: AbortSignal
 }
@@ -55,6 +59,7 @@ export type FinishReason =
 export type ProviderEvent =
   | { type: 'text.delta'; text: string }
   | { type: 'reasoning.delta'; text: string }
+  | { type: 'reasoning.signature'; signature: string }
   | { type: 'tool_call.delta'; index: number; id?: string; name?: string; argumentsDelta?: string }
   | { type: 'usage'; usage: Usage }
   | { type: 'finish'; reason: FinishReason }

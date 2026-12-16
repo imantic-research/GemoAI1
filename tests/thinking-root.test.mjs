@@ -40,7 +40,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
 const { buildAndGet } = await import('../scripts/unit-build.mjs')
-const { reply, view, reasoningPlan, prompt, promptModules } = await buildAndGet()
+const { reply, view, reasoning, prompt, promptModules } = await buildAndGet()
 
 const user = { id: 'u1', role: 'user', content: 'hi', files: [], createdAt: 0 }
 const baseReply = (over = {}) => ({
@@ -108,7 +108,7 @@ test('thinking-off root: empty answers after the retry surface the real error', 
 
 test('reasoning plan: one source for effort and budget reserve', () => {
   const model = { id: 'gemo-2.7', outputModalities: ['text'] }
-  const off = reasoningPlan.planReasoning({
+  const off = reasoning.planReasoning({
     requested: false,
     providerId: 'gemo-cloud',
     model,
@@ -117,7 +117,7 @@ test('reasoning plan: one source for effort and budget reserve', () => {
   assert.equal(off.effort, undefined, 'Thinking off never sends an effort')
   assert.equal(off.budgetReserve, false, 'Thinking off reserves no reasoning budget')
 
-  const on = reasoningPlan.planReasoning({
+  const on = reasoning.planReasoning({
     requested: true,
     providerId: 'gemo-cloud',
     model,
@@ -126,11 +126,11 @@ test('reasoning plan: one source for effort and budget reserve', () => {
   assert.equal(on.effort, 'high')
   assert.equal(on.budgetReserve, true)
 
-  const auto = reasoningPlan.planReasoning({ requested: true, providerId: 'gemo-cloud', model })
+  const auto = reasoning.planReasoning({ requested: true, providerId: 'gemo-cloud', model })
   assert.equal(auto.effort, undefined, 'Auto sends no effort field')
   assert.equal(auto.budgetReserve, true, 'Auto on a reasoning model still reserves reasoning tokens')
 
-  const clamped = reasoningPlan.planReasoning({
+  const clamped = reasoning.planReasoning({
     requested: true,
     providerId: 'gemo-cloud',
     model,
@@ -139,7 +139,7 @@ test('reasoning plan: one source for effort and budget reserve', () => {
   assert.equal(clamped.effort, undefined, 'an effort the model does not accept is never sent')
   assert.equal(clamped.budgetReserve, true)
 
-  const unsupported = reasoningPlan.planReasoning({
+  const unsupported = reasoning.planReasoning({
     requested: true,
     providerId: 'p',
     model: { id: 'claude-3-opus', outputModalities: ['text'] },

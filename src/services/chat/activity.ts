@@ -317,14 +317,14 @@ const eventFromToolStep = (step: ToolStepPart, streaming: boolean): ActivityEven
     eventType: 'tool_lifecycle',
     operation: isDiscovery ? 'discovery' : mapped.operation,
     resource: step.label || undefined,
-    status: isDiscovery && status === 'completed' ? 'skipped' : status,
+    // Every tool call keeps its real lifecycle: active, completed, failed.
+    status,
     timestamp: step.startedAt,
     endedAt: step.endedAt,
     durationMs: step.endedAt ? Math.max(0, step.endedAt - step.startedAt) : undefined,
     result: step.result,
     error: status === 'failed' ? step.result?.summary || step.result?.detail?.slice(0, 200) : undefined,
     step: { type: 'tool', key: step.id, block: step },
-    internal: isDiscovery,
   }
 }
 
@@ -340,6 +340,10 @@ const stageMapping = (
       return { operation: 'recovery', icon: 'life-buoy', key: 'actRecovering' }
     case 'verification':
       return { operation: 'verification', icon: 'shield', key: 'actVerifying' }
+    case 'completion':
+      return { operation: 'verification', icon: 'shield', key: 'actCompleted' }
+    case 'delegation':
+      return { operation: 'plan', icon: 'plan', key: 'actPlanning' }
     default:
       return null
   }
@@ -686,9 +690,8 @@ export const deriveActivityTimeline = (
     }
   }
 
-  const presentable = events.filter(
-    (event) => !event.internal || event.status === 'failed'
-  )
+  // No silent hiding: every event the engine produced stays in the timeline.
+  const presentable = events
 
   const collapsed: ActivityEvent[] = []
   /** أحداث استوعبها الانهيار/الدمج — تُستثنى من عدّاد الملخص مرة واحدة */

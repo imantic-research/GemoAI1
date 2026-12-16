@@ -12,8 +12,8 @@ export type StepBudgetSettings = {
 export type StepBudgetInput = {
   settings: StepBudgetSettings
   question: Pick<UserMessage, 'content' | 'files'>
-  /** نفس EffortLevel في providers/capabilities (نسخة خفيفة بلا استيراد ثقيل) */
-  effort: 'minimal' | 'low' | 'medium' | 'high' | undefined
+  /** نفس EffortLevel في reasoning/types (نسخة خفيفة بلا استيراد ثقيل) */
+  effort: 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined
 }
 
 export const deriveStepBudget = ({ settings, question, effort }: StepBudgetInput): number => {
@@ -25,8 +25,9 @@ export const deriveStepBudget = ({ settings, question, effort }: StepBudgetInput
   if (text.length > 500) budget += 12
   if (text.length > 1500) budget += 16
   if (question.files.length > 0) budget += 12
-  if (effort === 'high') budget += 24
-  if (effort === 'low') budget -= 12
+  if (effort === 'high' || effort === 'xhigh') budget += 24
+  if (effort === 'max') budget += 32
+  if (effort === 'low' || effort === 'minimal') budget -= 12
   return Math.max(16, Math.min(128, budget))
 }
 

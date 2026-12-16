@@ -57,12 +57,19 @@ type PublishedLimit = {
  */
 const PUBLISHED_RULES: { re: RegExp; limit: PublishedLimit }[] = [
   { re: /^gpt-5/, limit: { contextWindow: 400_000, maxOutputTokens: 128_000, reasoning: true, tokenizer: 'o200k' } },
+  { re: /^gpt-6/, limit: { contextWindow: 400_000, maxOutputTokens: 128_000, reasoning: true, tokenizer: 'o200k' } },
   { re: /^gpt-4\.1/, limit: { contextWindow: 1_047_576, maxOutputTokens: 32_768, tokenizer: 'o200k' } },
   { re: /^gpt-4o-mini/, limit: { contextWindow: 128_000, maxOutputTokens: 16_384, tokenizer: 'o200k' } },
   { re: /^gpt-4o/, limit: { contextWindow: 128_000, maxOutputTokens: 16_384, tokenizer: 'o200k' } },
   { re: /^o[34](-|$)/, limit: { contextWindow: 200_000, maxOutputTokens: 100_000, reasoning: true, tokenizer: 'o200k' } },
   { re: /^claude-(3-7-sonnet|sonnet-4)/, limit: { contextWindow: 200_000, maxOutputTokens: 64_000, reasoning: true } },
+  { re: /^claude-(haiku-4|opus-4-[56]|opus-4-[7-9])/, limit: { contextWindow: 200_000, maxOutputTokens: 64_000, reasoning: true } },
   { re: /^claude-opus-4/, limit: { contextWindow: 200_000, maxOutputTokens: 32_000, reasoning: true } },
+  { re: /^claude-(sonnet|opus|haiku|fable|mythos)-?5/, limit: { contextWindow: 200_000, maxOutputTokens: 64_000, reasoning: true } },
+  { re: /^deepseek-v4/, limit: { contextWindow: 1_000_000, maxOutputTokens: 32_768, reasoning: true } },
+  { re: /^glm-5\.[3-9]/, limit: { contextWindow: 200_000, maxOutputTokens: 32_768, reasoning: true } },
+  { re: /^kimi-k3/, limit: { contextWindow: 256_000, maxOutputTokens: 32_768, reasoning: true } },
+  { re: /^qwen3\.8/, limit: { contextWindow: 262_144, maxOutputTokens: 32_768, reasoning: true } },
   { re: /^claude-3-5-(sonnet|haiku)/, limit: { contextWindow: 200_000, maxOutputTokens: 8_192 } },
   { re: /^claude-3-haiku/, limit: { contextWindow: 200_000, maxOutputTokens: 4_096 } },
   { re: /^gemini-2\.5-(pro|flash)/, limit: { contextWindow: 1_048_576, maxOutputTokens: 65_536, reasoning: true } },
@@ -72,7 +79,7 @@ const PUBLISHED_RULES: { re: RegExp; limit: PublishedLimit }[] = [
 ]
 
 /** OpenAI reasoning families require `max_completion_tokens`, not `max_tokens`. */
-const REASONING_MAX_PARAM_RE = /^(o[134](-|$)|o1-preview|o1-mini|gpt-5|gpt-6)/i
+const REASONING_MAX_PARAM_RE = /^(o[134](-|$)|o1-preview|o1-mini|gpt-5|gpt-6|gpt-oss)/i
 const NATIVE_MAX_OUTPUT_RE = /^(gemini|gemma-3)/i
 
 const normalizeModelId = (modelId: string): string => {
@@ -235,6 +242,10 @@ const tokenizerFor = (modelId: string, published: PublishedLimit | null): Tokeni
 
 export const maxOutputParamFor = (modelId: string, providerKind = 'openai'): TokenParamName => {
   const id = normalizeModelId(modelId)
+  if (id.startsWith('claude') || id.startsWith('deepseek') || id.startsWith('glm') || id.startsWith('kimi') || id.startsWith('qwen') || id.startsWith('atria')) {
+    // Anthropic Messages and compatible chat gateways use max_tokens.
+    return 'max_tokens'
+  }
   if (providerKind === 'openai' && REASONING_MAX_PARAM_RE.test(id)) {
     return 'max_completion_tokens'
   }
