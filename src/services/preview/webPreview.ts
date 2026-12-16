@@ -341,7 +341,7 @@ export const analyzeScreenshot = async (
             content: [
               {
                 type: 'text',
-                text: 'This is a screenshot of a web page an AI agent just built, rendered in a sandboxed browser (external images and web fonts may be missing from the snapshot — ignore those). Describe FACTUALLY in at most 6 short lines: (1) is the page blank or broken? (2) what content/sections are actually visible? (3) any obvious layout problems (overlap, overflow, unreadable contrast)? Be specific and terse. No praise, no suggestions unless something is broken.',
+                text: 'This is a screenshot of a web page the AI assistant just built in this chat, rendered in a sandboxed browser (external images and web fonts may be missing from the snapshot — ignore those). Describe FACTUALLY in at most 6 short lines: (1) is the page blank or broken? (2) what content/sections are actually visible? (3) any obvious layout problems (overlap, overflow, unreadable contrast)? Be specific and terse. No praise, no suggestions unless something is broken.',
               },
               { type: 'image_url', image_url: { url: dataUrl } },
             ],

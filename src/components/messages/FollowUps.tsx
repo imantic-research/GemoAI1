@@ -27,11 +27,10 @@ const GLYPH_TEST = 'M3.4 3.4h9.2v9.2H3.4zM5.6 8l1.8 1.8 3-3.4'
 
 type FollowUpGlyph = string
 
-const KIND_TINT: Record<'code' | 'search' | 'general' | 'reflect', string> = {
+const KIND_TINT: Record<'code' | 'search' | 'general', string> = {
   code: '#6558D9',
   search: '#2789D5',
   general: '#5b6472',
-  reflect: '#0d9488',
 }
 
 const CODE_POOL: { key: TranslationKey; glyph: FollowUpGlyph; langs?: string[] }[] = [
