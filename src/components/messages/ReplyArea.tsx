@@ -1,4 +1,4 @@
-import { useTranslate } from '../../i18n/index.js'
+import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -17,6 +17,7 @@ import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
 import { useToolLiveStatus } from './timeline/toolLiveStatus.js'
 import { getActiveModelEffort } from '../../services/providers/store.js'
+import { EFFORT_LEVEL_KEYS } from '../../services/reasoning/capabilities.js'
 import styles from './ReplyArea.module.css'
 
 export const ReplyArea = memo(function ReplyArea({
@@ -50,21 +51,17 @@ export const ReplyArea = memo(function ReplyArea({
   }
   const hasThinking = message.thinking === true
   const thinkingReason = (() => {
-    const effort = hasThinking ? getActiveModelEffort() : undefined
+    // Use this message's own effort snapshot; never the model's current
+    // selection, which would relabel every older reply when the user changes it.
+    const effort = hasThinking
+      ? (message.requestSnapshot?.effort ?? (streaming ? getActiveModelEffort() : undefined))
+      : undefined
     const toolsWork = view.steps.some((step) => step.type !== 'thinking')
     const base = toolsWork ? t('thinkingReasonToolWork') : t('thinkingReasonChat')
     if (!effort) {
       return base
     }
-    const effortKey =
-      effort === 'minimal'
-        ? 'modelEffortMinimal'
-        : effort === 'low'
-          ? 'modelEffortLow'
-          : effort === 'medium'
-            ? 'modelEffortMedium'
-            : 'modelEffortHigh'
-    return `${base} · ${t(effortKey)}`
+    return `${base} · ${t(EFFORT_LEVEL_KEYS[effort] as TranslationKey)}`
   })()
   return (
     <InteractiveProvider sessionId={sessionId} messageId={message.id}>

@@ -167,6 +167,13 @@ export async function* runChat(options: ChatEngineOptions): AsyncGenerator<Strea
       return
     }
 
+    // Cancelling a fetch can end the reader cleanly without throwing. Check
+    // the signal before deciding it was a protocol failure.
+    if (options.signal.aborted) {
+      yield emit({ type: 'stream.cancelled', reason: 'client_cancelled' })
+      return
+    }
+
     if (finish === null) {
       yield emit({
         type: 'stream.failed',

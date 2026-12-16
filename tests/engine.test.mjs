@@ -530,6 +530,39 @@ test('engine: identical tool calls beyond the limit are refused with tool_duplic
   )
 })
 
+test('engine: abort that ends the stream cleanly still ends as cancelled', async () => {
+  const controller = new AbortController()
+  const adapter = {
+    id: 'scripted',
+    capabilities: () => ({
+      streaming: true,
+      toolCalling: true,
+      parallelToolCalls: true,
+      vision: false,
+      structuredOutput: false,
+      reasoning: false,
+      usageReporting: true,
+    }),
+    stream: async function* () {
+      yield { type: 'text.delta', text: 'partial' }
+      controller.abort()
+      // A cancelled reader resolves done without throwing and without finish.
+    },
+  }
+  const events = await collect(
+    runChat({
+      requestId: 'req-cancel-clean',
+      adapter,
+      model: 'm',
+      messages: [{ role: 'user', content: 'go' }],
+      signal: controller.signal,
+    }),
+  )
+  assert.equal(events.some((event) => event.type === 'stream.completed'), false)
+  assert.equal(events.some((event) => event.type === 'stream.failed'), false)
+  assert.equal(events.filter((event) => event.type === 'stream.cancelled').length, 1)
+})
+
 test('engine: cancellation ends with stream.cancelled and no completion', async () => {
   const controller = new AbortController()
   const adapter = {

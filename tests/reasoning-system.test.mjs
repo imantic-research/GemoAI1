@@ -586,3 +586,13 @@ test('root hiding branches are removed from the timeline, reasoning and history 
   const archive = read('src/services/chat/history/toArchive.ts')
   assert.ok(archive.includes("type: 'THINK'"), 'thinking is archived')
 })
+
+test('reply area: reasoning effort label uses the message snapshot and covers xhigh/max', () => {
+  const replyArea = read('src/components/messages/ReplyArea.tsx')
+  assert.ok(
+    replyArea.includes('message.requestSnapshot?.effort'),
+    'the effort label must read the per-message snapshot, not the live model selection'
+  )
+  assert.ok(replyArea.includes('EFFORT_LEVEL_KEYS[effort]'), 'all effort levels incl. xhigh/max use one map')
+  assert.equal(replyArea.includes("effort === 'medium'"), false, 'no local effort label branch')
+})

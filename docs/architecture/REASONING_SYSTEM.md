@@ -104,15 +104,48 @@ Notes:
 
 ## 4. OpenCode references studied
 
-- `https://raw.githubusercontent.com/anomalyco/opencode/dev/packages/core/src/variant.ts`
-  — per-model variant/effort resolution and provider-scoped overrides.
-- `https://raw.githubusercontent.com/anomalyco/opencode/dev/packages/ai/src/protocols/anthropic-messages.ts`
-  — Anthropic Messages request/stream transform: thinking blocks, signatures,
-  tool_use/tool_result merging, adaptive thinking and `output_config.effort`.
+Fetched raw sources (2026-12-16, `anomalyco/opencode` @ `dev`):
 
-Adapted concepts: provider-scoped capability overrides, dialect-driven wire
-transforms, explicit signature replay, one normalized event stream independent
-of provider wire format.
+- `packages/core/src/variant.ts` — per-model variant/effort resolution and
+  provider-scoped protocol transforms (`openaiChat`, `deepseekChat`, `zaiChat`,
+  `moonshotChat`, `alibabaChat`, `anthropicMessages`, `openrouter`, …).
+- `packages/ai/src/protocols/anthropic-messages.ts` — Anthropic Messages
+  request/stream state machine: thinking/redacted_thinking blocks, signatures,
+  tool_use/tool_result merging, adaptive thinking, `output_config.effort`,
+  `supportsEffortUpdates`.
+- `packages/ai/src/protocols/openai-chat.ts` — OpenAI Chat lowering and SSE
+  parser: reasoning field aliases, `reasoning_details`/`reasoning_opaque`,
+  reasoning replay field selection, usage `reasoning_tokens`.
+
+### What Gemo actually integrated
+
+- One capability resolver with per-model overrides and learned server receipts
+  (concept from `variant.ts` `supports`/`resolve`, implemented in our own table).
+- Dialect-driven wire transforms and exact off switches (`thinking:{type:"disabled"}`,
+  `reasoning_effort:"none"`, `enable_thinking:false`) in `adapters.ts`.
+- Native Anthropic Messages adapter with thinking blocks, signatures and
+  signed replay across tool rounds (`src/engine/provider/anthropic.ts`).
+- OpenAI SSE aliases (`reasoning_content`, `reasoning`, `reasoning_text`,
+  `thinking`, `reasoning.text`) normalized once in `provider/openai.ts`.
+- One normalized engine event stream (`reasoning.delta`, `reasoning.signature`)
+  independent of provider format.
+
+### What is NOT integrated (verified gaps against the fetched sources)
+
+- `reasoning_details` / `reasoning_opaque` parsing and replay (OpenRouter, Kimi
+  structured details), and `redacted_thinking` block round-trip.
+- Replaying plain reasoning on completed history turns for providers that require
+  it (our history replays signed thinking only for the Anthropic prefix/continuation;
+  OpenAI-compatible history omits `reasoning_content`).
+- OpenCode's multi-provider protocol matrix (Bedrock, Google Gemini, NVIDIA
+  templates, Workers AI, Baseten, OpenRouter, …) and OpenAI Responses API
+  (`reasoning.encrypted_content`, `reasoningSummary`).
+- Provider-specific effort defaults from OpenCode's current `variant.ts` differ
+  from Gemo's static table in two places: OpenCode `zaiChat` uses
+  `low/high/max` for GLM 5.3 (Gemo override: minimal/low/medium/high), and
+  OpenCode `deepseekChat` defaults to `low/high/max` while Gemo's DeepSeek V4.1
+  entry is live-probed as `low/high/xhigh/max`. These stay unchanged until a
+  real API probe for GLM 5.3 confirms its accepted values.
 
 ## 5. Tests and evidence
 
@@ -162,6 +195,33 @@ the live script retries 429 with a pause and reports it instead of hiding it.
   provider families (OpenAI, Anthropic, GLM, Kimi, Qwen, Atria) are covered by
   the simulated adapter/request tests. `scripts/live-smoke.mjs` accepts
   `GEMO_BASE_URL`/`GEMO_MODEL`/`GEMO_API_KEY` to probe them when keys exist.
+  In the post-implementation pass (2026-12-16) no provider credentials were
+  present in the environment (`GEMO_API_KEY` unset; `.env.local` holds only
+  Cloudflare/GitHub tokens), so real API verification for OpenAI, Claude,
+  DeepSeek, GLM, Kimi, Qwen and Atria could not be re-run or extended.
+
+### Browser UI verification — 2026-12-16 (local mock provider, not a live API)
+
+Real browser (cloud Chromium) against the dev server and a deterministic
+OpenAI-compatible SSE mock that streams `reasoning_content` before text (and
+records each request body):
+
+- Thinking On/Off with `gpt-5.1` / `deepseek-v4.1-flash-1017` / `glm-5.3`:
+  On streams visible reasoning + final answer; Off sends `thinking:{type:"disabled"}`
+  or `reasoning_effort:"none"`, hides the Effort row, and produces no reasoning
+  row. Wire bodies logged: `reasoning_effort` high/max/medium and `thinking:disabled`.
+- Effort slider reflects per-model options: GPT-5.1 `Auto/Low/Medium/High`,
+  DeepSeek V4.1 `Auto/Low/High/Extra High/Max`, GLM 5.3 `Auto/Minimal/Low/Medium/High`.
+- Model change updates the picker, effort list and labels; provider switch via
+  command palette (`p1 → p2`) updates the model to `glm-5.3` and its efforts.
+- Kimi K3.1 Pro shows Thinking on and disabled with the always-on note.
+- Reasoning appears in the Timeline while streaming, stays expanded after the
+  final answer, and remains visible after a full page reload. Completed
+  reasoning rows are not removed; Abort shows `Cancelled` with partial reasoning
+  kept; Error shows `Failed` + retry rows while old rows stay.
+- Fixed from this pass: per-message effort labels (`requestSnapshot.effort` +
+  unified `EFFORT_LEVEL_KEYS`) and clean-stream abort → `stream.cancelled`.
+- Mock responses are not evidence for real provider compatibility.
 
 ## 6. Remaining limits
 

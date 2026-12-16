@@ -52,9 +52,13 @@
   لا حذف للتفكير/النص عند refusal في `reply.ts`/`toLocal.ts`/`AssistantMessage.tsx`.
 - **واجهة:** `Extra High`/`Max` مفاتيح i18n، `EFFORT_LEVEL_KEYS/ICONS` من الوحدة الجديدة،
   ملاحظة «لا يمكن إطفاء التفكير» في ModelPicker، تحديث `EffortControl`.
-- **اختبارات:** `tests/reasoning-system.test.mjs` (17 اختباراً: قدرات، طلبات، بث
-  OpenAI/Anthropic، توقيع عبر الأدوات، Timeline، حرس الإخفاء) + تحديث
-  `thinking-root` و`r7-tokens` و`update-r4-roots` و`scripts/unit-build.mjs`.
+- **إصلاحان من التحقق البصري (2026-12-16):** وسم الجهد في `ReplyArea` يقرأ
+  `requestSnapshot.effort` الخاص بالرسالة (لا جهد النموذج الحالي) ويستخدم
+  `EFFORT_LEVEL_KEYS` فيدعم Extra High وMax؛ ومحرك المحادثة يعيد
+  `stream.cancelled` إذا أنهى الإلغاء قراءة البث بسلام بدل خطأ بروتوكول.
+- **اختبارات:** `tests/reasoning-system.test.mjs` (20 اختباراً: قدرات، طلبات، بث
+  OpenAI/Anthropic، توقيع عبر الأدوات، Timeline، حرس الإخفاء، وسم الجهد) + تحديث
+  `thinking-root` و`r7-tokens` و`update-r4-roots` و`engine.test` و`scripts/unit-build.mjs`.
 - **توثيق:** `docs/architecture/REASONING_SYSTEM.md` (تدقيق، معمارية، جدول مزودين،
   مراجع OpenCode، قيود).
 
