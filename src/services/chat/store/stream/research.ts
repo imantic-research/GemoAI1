@@ -10,8 +10,10 @@ import { flush, type TurnState } from './context.js'
 
 export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'continue'> => {
     if (!ctx.request.prefix) {
-      const researchOn = ctx.initial.search === true
-      const wantSearch = researchOn
+      const wantSearch = ctx.initial.search === true
+      // @deepresearch / the Deep Research chip → full pipeline.
+      // @web / @research → quick single web search.
+      const deepRequested = ctx.initial.searchMode === 'deep'
       // (النظام الجديد) القراءة/البحث تُنفّذ مباشرة — لا مركز موافقات للأبحاث
       const deepResearchEnabled = isToolEnabled('deep_research')
       const webSearchEnabled = isToolEnabled('web_search')
@@ -24,6 +26,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
         ].join('\n')
       } else if (
         wantSearch &&
+        deepRequested &&
         webSearchEnabled &&
         !deepResearchEnabled &&
         !ctx.controller.signal.aborted
@@ -34,7 +37,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
         ].join('\n')
       }
       if (wantSearch && webSearchEnabled && !ctx.controller.signal.aborted) {
-        if (deepResearchEnabled) {
+        if (deepRequested && deepResearchEnabled) {
           setToolPhase(ctx.sessionId, 'planning')
           const researchId = `research_${createId()}`
           ctx.reply = {

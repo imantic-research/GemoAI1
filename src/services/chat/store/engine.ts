@@ -89,7 +89,6 @@ export type Request = {
   question: UserMessage
   prefix?: AssistantMessage
   tools?: boolean
-  threeD?: boolean
   /** v0.7.4 — مهارة مثبّتة من لوحة «/» أو «Try skill»: توجيه أولوية لهذه الجولة + شريحة في الرسالة. */
   skill?: { id: string; name: string }
   autoContinueDepth?: number
@@ -229,7 +228,6 @@ type RequestInjections = {
   skillsContext?: string
   skillDirective?: string
   searchNotice?: string
-  threeDContext?: string
   /** T2-#16 — توجيه نمط الرد الشخصي (concise/detailed/code)؛ null = متوازن بلا حقن */
   styleDirective?: string | null
   /** T2-#17 — هوية الجلسة لمفتاح خزن خلاصة auto-compact */
@@ -373,7 +371,6 @@ export const buildOpenAIRequest = async (
         injections.projectRules ||
         injections.semanticContext ||
         injections.skillsContext ||
-        injections.threeDContext ||
         (injections.toolsReserveTokens ?? 0) > 0
     ),
   })
@@ -390,7 +387,6 @@ export const buildOpenAIRequest = async (
       injections.skillsContext,
       injections.skillDirective,
       injections.searchNotice,
-      injections.threeDContext,
       injections.capabilityNote,
     ].reduce((sum, part) => sum + (part ? estimateTextTokens(part) : 0), 0) +
     (injections.toolsReserveTokens ?? 0) +
@@ -521,7 +517,6 @@ export const buildOpenAIRequest = async (
     injections.skillDirective,
     injections.searchContext,
     injections.autonomyPrompt,
-    injections.threeDContext,
     visionHonestyNotice,
     injections.searchNotice,
     ...(injections.capabilityNote ? [injections.capabilityNote] : []),

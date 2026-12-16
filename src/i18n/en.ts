@@ -186,6 +186,11 @@ export const en = {
   actCalledApi: 'Integration call finished',
   actPlanning: 'Planning',
   actRecovering: 'Recovering from an error',
+  toolApprovalTitle: 'Approve tool action?',
+  toolApprovalBody: 'The model wants to run {tool}: {action}',
+  toolApprovalHint: 'This action can send data or change something outside the chat. It runs once if you allow it.',
+  toolApprovalAllow: 'Allow once',
+  toolApprovalDeny: 'Deny',
   /* v2.2.0-update (R2) — تسميات استشفاء صادقة: المحرك يعرف سبب الانتظار
      (حدّ معدل المزوّد / انقطاع الشبكة) فالتسمية العامة «Recovering from an
      error» كانت تُوحي بعطبٍ في النموذج رغم أنه سليم — وهذا ما أبلغ عنه

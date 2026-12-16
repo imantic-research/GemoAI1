@@ -1,6 +1,6 @@
 import type { OpenAIChatMessage, OpenAIContentPart } from '../api/openai.js'
 import type { FileAttachment, AssistantMessage, Message, UserMessage } from './types.js'
-import { getContextRounds, getReplyText } from './reply.js'
+import { formatToolTraceForContext, getContextRounds, getReplyText } from './reply.js'
 import { estimateTextTokens } from '../tools/tokenEstimate.js'
 import { planRoundSelection, truncateReplyToTokens } from './contextPlan.js'
 import { normalizeOutgoingText } from './textNormalize.js'
@@ -304,7 +304,7 @@ export const toOpenAIMessages = (
   const prefixText = prefix?.prefix ? getReplyText(prefix).trim() : ''
   const kept: OpenAIChatMessage[] = []
   let remaining = plan.budgetTokens - (prefixText ? estimateTokens(prefixText) : 0)
-  for (const { user, replyText } of plan.rounds) {
+  for (const { user, reply, replyText } of plan.rounds) {
     const userMessage = toUserMessage(user, images, safeTexts)
     if (!userMessage) {
       continue
@@ -317,15 +317,20 @@ export const toOpenAIMessages = (
     // v2.9.1 (R3-context) — عند حجز بادئة استئناف تقلّ المساحة، وكانت الجولة
     // التي لا تتسع تُسقَط كاملةً — فتبقى جولات أقدم وتضيع الجولة الأحدث (وهي
     // الأهم)، وينشأ فجوة في التاريخ. الآن يُقصّ ذيل الرد بقدر المساحة.
+    const traceText = formatToolTraceForContext(reply.toolTrace)
     let replyOut = replyText
-    if (userTokens + estimateTokens(replyText) > remaining) {
-      replyOut = truncateReplyToTokens(replyText, remaining - userTokens)
-      if (replyText.trim() && !replyOut) {
+    if (userTokens + estimateTokens(replyText) + estimateTokens(traceText) > remaining) {
+      replyOut = truncateReplyToTokens(replyText, remaining - userTokens - estimateTokens(traceText))
+      if (replyText.trim() && !replyOut && !traceText) {
         continue
       }
     }
-    remaining -= userTokens + estimateTokens(replyOut)
-    kept.push(userMessage, { role: 'assistant', content: replyOut })
+    const assistantOut = [replyOut, traceText].filter(Boolean).join('\n\n')
+    if (!assistantOut.trim()) {
+      continue
+    }
+    remaining -= userTokens + estimateTokens(assistantOut)
+    kept.push(userMessage, { role: 'assistant', content: assistantOut })
   }
   messages.push(...kept)
   const current = toUserMessage(question, images, safeTexts)

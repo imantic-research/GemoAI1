@@ -6,36 +6,20 @@ import type { Step } from './view.js'
 export type ActivityStatus = 'pending' | 'active' | 'completed' | 'failed' | 'cancelled' | 'skipped'
 
 export type ActivityOperation =
-  | 'file.create'
-  | 'file.write'
-  | 'file.edit'
-  | 'file.delete'
-  | 'file.move'
-  | 'file.copy'
-  | 'file.read'
-  | 'file.scan'
   | 'file.download'
-  | 'terminal.script'
-  | 'terminal.test'
   | 'web.search'
   | 'web.read'
-  | 'browser.preview'
   | 'image.generate'
-  | 'image.edit'
   | 'research'
   | 'plan'
   | 'thinking'
-  | 'narration'
   | 'verification'
   | 'recovery'
-  | 'integration'
-  | 'knowledge.search'
   | 'memory.write'
   | 'memory.search'
   | 'context.compact'
   | 'skill.write'
   | 'skill.list'
-  | 'discovery'
   | 'other'
 
 export type ActivityEventType =
@@ -43,7 +27,6 @@ export type ActivityEventType =
   | 'engine_stage'
   | 'server_tool'
   | 'model_thinking'
-  | 'model_narration'
   | 'research_progress'
   | 'image_progress'
 
@@ -101,24 +84,6 @@ export type ActivityIcon =
   | 'sparkles'
   | 'puzzle'
 
-/** أدوات الاكتشاف الداخلي: تنسيق أنابيب الوكيل — لا قيمة مستخدم مواجهة */
-export const DISCOVERY_TOOLS: ReadonlySet<string> = new Set([
-  'tool_search',
-  'tool_list_available',
-  'tool_describe',
-])
-
-/** مراحل الأنابيب الميكانيكية: لا تُعرض للمستخدم في النمطين (Part 2) —
- *  تشمل tool_execution لتحصين بيانات التاريخ القديمة أيضاً */
-export const HIDDEN_STAGES: ReadonlySet<ProcessStageId> = new Set<ProcessStageId>([
-  'tool_selection',
-  'observation',
-  'evaluation',
-  'judgment',
-  'final_response',
-  'tool_execution',
-])
-
 export type ActivityLabel =
   | { kind: 'key'; key: TranslationKey; params?: Record<string, string> }
   | { kind: 'text'; text: string }
@@ -174,60 +139,16 @@ export const toolActivity = (tool: string, step: Pick<ToolStepPart, 'input' | 's
       params: resource ? { file: resource } : undefined,
     },
   })
+  // Only tools registered in tools/core/registry.ts have presentation entries.
   switch (tool) {
-    case 'write_file':
-      return fileOp('file.create', fileIcon(path), { run: 'actCreatingFile', done: 'actCreatedFile' }, path)
-    case 'edit_file':
-    case 'apply_patch':
-      return fileOp('file.edit', fileIcon(path), { run: 'actEditingFile', done: 'actEditedFile' }, path)
-    case 'delete_file':
-      return fileOp('file.delete', 'file-question', { run: 'actDeletingFile', done: 'actDeletedFile' }, path)
-    case 'move_file':
-      return fileOp('file.move', 'folder', { run: 'actMovingFile', done: 'actMovedFile' }, path)
-    case 'copy_file':
-      return fileOp('file.copy', 'folder', { run: 'actCopyingFile', done: 'actCopiedFile' }, path)
-    case 'create_directory':
-      return fileOp('file.create', 'folder-plus', { run: 'actCreatingFolder', done: 'actCreatedFolder' }, path)
-    case 'read_project_file':
-      return fileOp('file.read', fileIcon(path), { run: 'actReadingFile', done: 'actReadFile' }, path)
-    case 'file_metadata':
-      return fileOp('file.read', 'file-question', { run: 'actReadingFile', done: 'actReadFile' }, path)
-    case 'list_project_files':
-      return { operation: 'file.scan', icon: 'folder', label: { kind: 'key', key: settledDone ? 'actScannedFiles' : 'actScanningFiles' } }
-    case 'search_files':
-      return { operation: 'file.scan', icon: 'search', label: { kind: 'key', key: settledDone ? 'actSearchedFiles' : 'actSearchingFiles' } }
-    case 'zip_inspect':
-      return { operation: 'file.read', icon: 'folder', label: { kind: 'key', key: settledDone ? 'actInspectedArchive' : 'actInspectingArchive' } }
-    case 'python_run':
-    case 'run_js':
-      return { operation: 'terminal.script', icon: 'terminal', label: { kind: 'key', key: settledDone ? 'actRanScript' : 'actRunningScript' } }
-    case 'run_tests':
-      return { operation: 'terminal.test', icon: 'flask', label: { kind: 'key', key: settledDone ? 'actRanTests' : 'actRunningTests' } }
-    case 'code_analysis':
-      return { operation: 'knowledge.search', icon: 'brain', label: { kind: 'key', key: settledDone ? 'actAnalyzedCode' : 'actAnalyzingCode' } }
     case 'web_search':
       return { operation: 'web.search', icon: 'search', label: { kind: 'key', key: settledDone ? 'actSearchedWeb' : 'actSearchingWeb' } }
-    case 'semantic_search':
-      return { operation: 'knowledge.search', icon: 'brain', label: { kind: 'key', key: settledDone ? 'actSearchedKnowledge' : 'actSearchingKnowledge' } }
-    case 'read_link':
-      return { operation: 'web.read', icon: 'book', label: { kind: 'key', key: settledDone ? 'actReadPage' : 'actReadingPage' } }
+    case 'web_open':
+      return { operation: 'web.read', icon: 'globe', label: { kind: 'key', key: settledDone ? 'actReadPage' : 'actReadingPage' } }
     case 'web_download':
       return fileOp('file.download', 'download', { run: 'actDownloadingFile', done: 'actDownloadedFile' }, path || asText(input.url, 60))
-    case 'image_generate':
-      return { operation: 'image.generate', icon: 'image', label: { kind: 'key', key: settledDone ? 'actCreatedImage' : 'actCreatingImage' } }
-    case 'image_edit':
-    case 'image_variation':
-    case 'image_upscale':
-      return { operation: 'image.edit', icon: 'image', label: { kind: 'key', key: settledDone ? 'actEditedImage' : 'actEditingImage' } }
-    case 'image_analyze':
-      return { operation: 'image.edit', icon: 'image', label: { kind: 'key', key: settledDone ? 'actAnalyzedImage' : 'actAnalyzingImage' } }
-    case 'image_export':
-    case 'gif_export':
-      return { operation: 'image.edit', icon: 'image', label: { kind: 'key', key: settledDone ? 'actExportedImage' : 'actExportingImage' } }
-    case 'gif_generate':
-      return { operation: 'image.generate', icon: 'image', label: { kind: 'key', key: settledDone ? 'actCreatedAnimation' : 'actCreatingAnimation' } }
-    case 'preview_run':
-      return { operation: 'browser.preview', icon: 'monitor', label: { kind: 'key', key: settledDone ? 'actOpenedPreview' : 'actOpeningPreview' } }
+    case 'http_request':
+      return { operation: 'web.read', icon: 'globe', label: { kind: 'key', key: settledDone ? 'actCalledApi' : 'actCallingApi' } }
     case 'memory_save':
       return { operation: 'memory.write', icon: 'database', label: { kind: 'key', key: settledDone ? 'actSavedMemory' : 'actSavingMemory' } }
     case 'memory_search':
@@ -238,10 +159,6 @@ export const toolActivity = (tool: string, step: Pick<ToolStepPart, 'input' | 's
       return { operation: 'skill.write', icon: 'wand', label: { kind: 'key', key: settledDone ? 'actSavedSkill' : 'actSavingSkill' } }
     case 'skill_list':
       return { operation: 'skill.list', icon: 'wand', label: { kind: 'key', key: settledDone ? 'actListedSkills' : 'actListingSkills' } }
-    case 'api_request':
-      return { operation: 'integration', icon: 'puzzle', label: { kind: 'key', key: settledDone ? 'actCalledApi' : 'actCallingApi' } }
-    case 'gif_generate_assemble':
-      return { operation: 'image.generate', icon: 'image', label: { kind: 'key', key: settledDone ? 'actCreatedAnimation' : 'actCreatingAnimation' } }
     default:
       return {
         operation: 'other',
@@ -253,7 +170,8 @@ export const toolActivity = (tool: string, step: Pick<ToolStepPart, 'input' | 's
 
 /** صياغة مدة بالمللي ثانية مباشرة: «42s» / «3m 12s» — لرأس الجدول الحي */
 export const formatDurationMs = (durationMs: number): string => {
-  const seconds = Math.max(0, Math.round(durationMs / 1000))
+  // Minimum 1s: sub-second reasoning reads "Thought for 1s", never "0s".
+  const seconds = Math.max(1, Math.round(durationMs / 1000))
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
 }
 
@@ -309,13 +227,12 @@ const stageStatus = (status: 'active' | 'done' | 'failed', streaming: boolean): 
 
 const eventFromToolStep = (step: ToolStepPart, streaming: boolean): ActivityEvent => {
   const status = stepStatus(step.status, streaming)
-  const isDiscovery = DISCOVERY_TOOLS.has(step.tool)
   const mapped = toolActivity(step.tool, step)
   return {
     eventId: step.id,
     toolCallId: step.id,
     eventType: 'tool_lifecycle',
-    operation: isDiscovery ? 'discovery' : mapped.operation,
+    operation: mapped.operation,
     resource: step.label || undefined,
     // Every tool call keeps its real lifecycle: active, completed, failed.
     status,
@@ -406,13 +323,7 @@ export type ActivityTimeline = {
   empty: boolean
 }
 
-const FILE_GROUP_OPERATIONS: ReadonlySet<ActivityOperation> = new Set([
-  'file.create',
-  'file.write',
-  'file.edit',
-  'file.delete',
-  'file.move',
-  'file.copy',
+const FILE_GROUP_OPERATIONS: ReadonlySet<ActivityOperation> = new Set<ActivityOperation>([
   'file.download',
 ])
 
@@ -563,15 +474,6 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
         label: { kind: 'key', key: 'messageThinking' },
         event,
       }
-    case 'model_narration':
-      return {
-        id: event.eventId,
-        operation: 'narration',
-        icon: 'sparkles',
-        status: 'completed',
-        label: { kind: 'key', key: 'actNarration' },
-        event,
-      }
     default:
       return null
   }
@@ -649,11 +551,10 @@ export const deriveActivityTimeline = (
         break
       }
       case 'thinking':
-      case 'text':
         push({
           eventId: step.key,
-          eventType: step.type === 'thinking' ? 'model_thinking' : 'model_narration',
-          operation: step.type === 'thinking' ? 'thinking' : 'narration',
+          eventType: 'model_thinking',
+          operation: 'thinking',
           status: 'completed',
           timestamp: 0,
           step,
@@ -716,6 +617,25 @@ export const deriveActivityTimeline = (
       }
       continue
     }
+    // One row for one recovery episode: retry attempts collapse into the first
+    // attempt's row (start time and id stay stable while the detail updates).
+    if (
+      event.eventType === 'engine_stage' &&
+      event.stage === 'error_recovery' &&
+      last?.eventType === 'engine_stage' &&
+      last.stage === 'error_recovery'
+    ) {
+      absorbed.add(event.eventId)
+      collapsed[collapsed.length - 1] = {
+        ...last,
+        status: event.status,
+        endedAt: event.endedAt ?? last.endedAt,
+        durationMs: Math.max(0, (event.endedAt ?? last.endedAt ?? 0) - last.timestamp),
+        resource: event.resource ?? last.resource,
+        error: event.error ?? last.error,
+      }
+      continue
+    }
     collapsed.push(event)
   }
 
@@ -724,17 +644,16 @@ export const deriveActivityTimeline = (
   let verifyBridge: ActivityItem[] = []
   const flushFileRun = () => {
     if (fileRun.length >= GROUP_MIN) {
-      const created = fileRun.filter((item) => item.operation === 'file.create').length
       items.push({
         id: `group-${fileRun[0].id}-${fileRun.length}`,
-        operation: 'file.edit',
-        icon: created === fileRun.length ? 'folder-plus' : 'file-code',
+        operation: 'file.download',
+        icon: 'download',
         status: 'completed',
         startedAt: fileRun[0].startedAt,
         endedAt: fileRun.at(-1)?.endedAt,
         label: {
           kind: 'key',
-          key: created === fileRun.length ? 'actGroupCreated' : created > 0 ? 'actGroupUpdated' : 'actGroupEdited',
+          key: 'actGroupEdited',
           params: { count: String(fileRun.length) },
         },
         children: fileRun,
@@ -792,7 +711,7 @@ export const deriveActivityTimeline = (
     .map((event) => itemFromEvent(event))
     .filter((item): item is ActivityItem => item !== null)
   const active =
-    activeCandidates.filter((item) => item.operation !== 'thinking' && item.operation !== 'narration').at(-1) ??
+    activeCandidates.filter((item) => item.operation !== 'thinking').at(-1) ??
     activeCandidates.at(-1) ??
     null
 
@@ -800,7 +719,6 @@ export const deriveActivityTimeline = (
     (event) =>
       !absorbed.has(event.eventId) &&
       event.eventType !== 'model_thinking' &&
-      event.eventType !== 'model_narration' &&
       !event.internal
   )
   const completedExternal = external.filter((event) => event.status === 'completed')

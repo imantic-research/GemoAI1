@@ -222,16 +222,14 @@ export const mentionColorOf = (token: string): string => {
   if (tool) {
     return tool.color
   }
-  const legacy: Record<string, string> = {
-    '@plan': '#22c55e',
+  // Real text tokens handled by services/chat/mentions.ts — one colour each.
+  const textTokens: Record<string, string> = {
     '@tools': '#f59e0b',
-    '@agent': '#3964fe',
-    '@research': '#2789D5',
+    '@tool': '#f59e0b',
     '@web': '#2789D5',
-    '@img': '#6558D9',
-    '@plugin': '#24965C',
+    '@research': '#2789D5',
   }
-  return legacy[token.toLowerCase()] ?? '#3964fe'
+  return textTokens[token.toLowerCase()] ?? '#3964fe'
 }
 
 export const ToolsPalette = ({

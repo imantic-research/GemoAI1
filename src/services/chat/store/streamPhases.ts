@@ -133,7 +133,6 @@ export type AutoContinueInput = {
   stopReason?: string
   prefix: boolean
   aborted: boolean
-  threeD: boolean
   hasRenderable: boolean
   /** عمق الاستمرار الحالي (عدد الجولات المنفذة) */
   depth: number
@@ -151,7 +150,6 @@ export const shouldAutoContinue = (input: AutoContinueInput): boolean =>
   input.stopReason === 'max_tokens' &&
   input.prefix &&
   !input.aborted &&
-  !input.threeD &&
   input.hasRenderable &&
   input.depth < MAX_AUTO_CONTINUE_ROUNDS &&
   input.canContinue

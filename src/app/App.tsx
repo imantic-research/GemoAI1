@@ -30,6 +30,7 @@ import { HelpPage, PrivacyPage, TermsPage } from '../components/legal/LegalPages
 import { NotFoundPage } from '../components/session/NotFoundPage.js'
 import { NotificationCenter } from '../components/notifications/NotificationCenter.js'
 import { FilePreviewModal } from '../components/files/FilePreview.js'
+import { ToolApprovalDialog } from '../components/tools/ToolApprovalDialog.js'
 import { CommandPalette } from '../components/palette/CommandPalette.js'
 import { Toast } from '../components/base/Toast.js'
 import { showToast } from '../components/base/toastState.js'
@@ -245,6 +246,7 @@ export const App = () => {
       {}
       {}
       <FilePreviewModal />
+      <ToolApprovalDialog />
       <NotificationCenter />
       <CommandPalette />
       {}

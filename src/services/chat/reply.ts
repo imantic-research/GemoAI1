@@ -12,6 +12,7 @@ import type {
   Message,
   ReplyBlock,
   ReplyStatus,
+  ToolTraceEntry,
   UserMessage,
 } from './types.js'
 import { estimateTextTokens } from '../tools/tokenEstimate.js'
@@ -135,6 +136,62 @@ export const applyEvent = (
 const isTerminalStatus = (status: ReplyStatus): boolean =>
   status === 'done' || status === 'stopped' || status === 'error'
 
+const TRACE_MAX_ENTRIES = 8
+const TRACE_SUMMARY_MAX = 160
+const SECRET_PATTERNS: readonly RegExp[] = [
+  /\bsk-[A-Za-z0-9_-]{8,}/g,
+  /\bBearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi,
+  /\b(?:api[_-]?key|access[_-]?token|token|secret|password|authorization)=([^&\s]+)/gi,
+]
+
+/** Remove credential-looking values from a trace summary before persisting/replaying it. */
+export const redactTraceSummary = (text: string): string =>
+  SECRET_PATTERNS.reduce((value, pattern) => value.replace(pattern, (match) =>
+    match.includes('=') ? `${match.slice(0, match.indexOf('=') + 1)}[redacted]` : '[redacted]'
+  ), text).slice(0, TRACE_SUMMARY_MAX)
+
+/** Compact, persisted record of the tool work done in this reply. */
+export const toolTraceOf = (reply: AssistantMessage): ToolTraceEntry[] | undefined => {
+  const trace: ToolTraceEntry[] = []
+  for (const block of reply.blocks) {
+    if (block.type !== 'tool_step') {
+      continue
+    }
+    const status: ToolTraceEntry['status'] =
+      block.status === 'done'
+        ? 'done'
+        : block.status === 'user_cancelled' ||
+            block.status === 'aborted' ||
+            block.status === 'interrupted'
+          ? 'cancelled'
+          : 'failed'
+    trace.push({
+      tool: block.tool,
+      status,
+      summary: redactTraceSummary(block.result?.summary ?? ''),
+      startedAt: block.startedAt,
+      ...(block.endedAt !== undefined
+        ? { durationMs: Math.max(0, block.endedAt - block.startedAt) }
+        : {}),
+    })
+    if (trace.length >= TRACE_MAX_ENTRIES) {
+      break
+    }
+  }
+  return trace.length > 0 ? trace : undefined
+}
+
+/** One text line per tool step — replayed in later turns as model context. */
+export const formatToolTraceForContext = (trace?: ToolTraceEntry[]): string => {
+  if (!trace || trace.length === 0) {
+    return ''
+  }
+  return [
+    '[Tool activity in this turn]',
+    ...trace.map((entry) => `- ${entry.tool}: ${entry.status}${entry.summary ? ` — ${entry.summary}` : ''}`),
+  ].join('\n')
+}
+
 export const settleReply = (
   reply: AssistantMessage,
   status: Extract<ReplyStatus, 'done' | 'stopped' | 'error'>,
@@ -144,10 +201,12 @@ export const settleReply = (
   if (isTerminalStatus(reply.status)) {
     return reply
   }
+  const toolTrace = toolTraceOf(reply)
   return {
     ...reply,
     status,
     error,
+    ...(toolTrace ? { toolTrace } : {}),
     // v2.1 (S2) — التسوية النهائية تنهي حالة الاستمرار الداخلية أيضًا.
     continuing: undefined,
     blocks: reply.blocks.flatMap((block): ReplyBlock[] => {
@@ -224,7 +283,7 @@ const isUsableReply = (message: Message): message is AssistantMessage =>
   (message.status === 'done' || message.status === 'stopped') &&
   message.stopReason !== 'refusal' &&
   !message.blocks.some((block) => block.type === 'text' && block.isTemplate) &&
-  getReplyText(message) !== ''
+  (getReplyText(message) !== '' || (message.toolTrace?.length ?? 0) > 0)
 
 const toUserParam = ({ content, files }: UserMessage): MessageParam => {
   const blocks = toFileBlocks(files)
@@ -237,10 +296,11 @@ const toUserParam = ({ content, files }: UserMessage): MessageParam => {
 }
 
 const toAssistantParam = (
-  { blocks }: AssistantMessage,
+  message: AssistantMessage,
   prefix = false,
   thinking = false
 ): Extract<MessageParam, { role: 'assistant' }> => {
+  const { blocks } = message
   const content: AssistantBlockParam[] = []
   const unsignedReadLinks = new Set(
     blocks.flatMap((block) =>
@@ -287,6 +347,14 @@ const toAssistantParam = (
       !unsignedReadLinks.has(block.tool_use_id)
     ) {
       content.push(block)
+    }
+  }
+  // Persisted tool trace of earlier turns travels with the assistant turn so
+  // follow-up questions can refer to the work already done.
+  if (!prefix) {
+    const traceText = formatToolTraceForContext(message.toolTrace)
+    if (traceText) {
+      content.push({ type: 'text', text: `${text ? '\n\n' : ''}${traceText}` })
     }
   }
   return {

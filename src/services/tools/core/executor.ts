@@ -42,7 +42,15 @@ export type ExecutorOptions = {
   /** عدّاد الاستخدام داخل الدورة الحالية — يُحدَّث هنا (حدود الاستخدام) */
   callCounts?: Map<string, number>
   signal: AbortSignal
+  /** Caller (the engine) already parsed and schema-validated the arguments. */
+  prevalidated?: boolean
 }
+
+/** Single timeout policy: every tool runs inside its catalog timeout × 1.5. */
+export const TOOL_FENCE_FACTOR = 1.5
+
+export const fenceMsFor = (tool: Pick<GemoToolDefinition, 'timeoutMs'>): number =>
+  Math.round(tool.timeoutMs * TOOL_FENCE_FACTOR)
 
 const rejected = (message: string): { kind: 'rejected'; message: string } => ({
   kind: 'rejected',
@@ -76,11 +84,13 @@ export const runToolCallCycle = async (
   }
 
   const input = parseToolArguments(call.arguments)
-  const issues = validateAgainstSchema(input, tool.parameters)
-  if (issues.length > 0) {
-    return rejected(
-      `Input rejected by schema validation: ${issues.join('; ')}. Fix the arguments and call again.`
-    )
+  if (!options.prevalidated) {
+    const issues = validateAgainstSchema(input, tool.parameters)
+    if (issues.length > 0) {
+      return rejected(
+        `Input rejected by schema validation: ${issues.join('; ')}. Fix the arguments and call again.`
+      )
+    }
   }
 
   const counts = options.callCounts ?? new Map<string, number>()
@@ -93,7 +103,7 @@ export const runToolCallCycle = async (
   }
 
   const startedAt = Date.now()
-  const fenceMs = tool.timeoutMs * 1.5
+  const fenceMs = fenceMsFor(tool)
   const executeOnce = (signal: AbortSignal): Promise<ToolExecuteResult> =>
     tool.execute(input, { ...context, signal })
 

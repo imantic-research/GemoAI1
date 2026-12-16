@@ -77,7 +77,18 @@ export type ReplyStatus = 'pending' | 'streaming' | 'done' | 'stopped' | 'error'
 export type ReplyIntent = {
   plan?: boolean
   tools?: boolean
-  threeD?: boolean
+}
+
+/** Search mode chosen for this turn: quick single search vs full deep research. */
+export type SearchMode = import('./mentions.js').SearchMode
+
+/** Compact persisted record of the tool work done in one assistant turn. */
+export type ToolTraceEntry = {
+  tool: string
+  status: 'done' | 'failed' | 'cancelled'
+  summary: string
+  startedAt: number
+  durationMs?: number
 }
 
 export type AssistantMessage = MessageBranch & {
@@ -87,7 +98,10 @@ export type AssistantMessage = MessageBranch & {
   model: ChatModel | null
   thinking?: boolean
   search?: boolean
+  searchMode?: SearchMode
   intent?: ReplyIntent
+  /** Compact tool work of this turn, kept for history and later model context. */
+  toolTrace?: ToolTraceEntry[]
   requestSnapshot?: import('./requestSnapshot.js').RequestSnapshot
   latestReminder?: string
   prefix: boolean

@@ -102,6 +102,8 @@ test('capabilities: requested deployment families + unknown models get no automa
   const glm = capabilities.resolveReasoningCapabilities({ model: model('glm-5.3') })
   assert.equal(glm.dialect, 'zai')
   assert.equal(glm.offStrategy, 'thinking-disabled')
+  assert.equal(glm.source, 'registry', 'glm-5.3 follows the family rule only')
+  assert.deepEqual([...glm.efforts], ['low', 'high', 'max'])
 
   const kimi = capabilities.resolveReasoningCapabilities({ model: model('kimi-k3.1-pro') })
   assert.equal(kimi.canDisable, false)
@@ -239,8 +241,14 @@ test('controller: DeepSeek, GLM, Kimi, Qwen wire fields and forced constraints',
 
   const glmOff = reasoning.planReasoning({ requested: false, providerId: 'p', model: model('glm-5.3') })
   assert.deepEqual(glmOff.wire, { thinking: { type: 'disabled' } })
-  const glmOn = reasoning.planReasoning({ requested: true, effort: 'medium', providerId: 'p', model: model('glm-5.3') })
-  assert.deepEqual(glmOn.wire, { reasoning_effort: 'medium' })
+  const glmOn = reasoning.planReasoning({ requested: true, effort: 'high', providerId: 'p', model: model('glm-5.3') })
+  assert.deepEqual(glmOn.wire, { reasoning_effort: 'high' })
+  const glmLow = reasoning.planReasoning({ requested: true, effort: 'low', providerId: 'p', model: model('glm-5.3') })
+  assert.deepEqual(glmLow.wire, { reasoning_effort: 'low' })
+  const glmMax = reasoning.planReasoning({ requested: true, effort: 'max', providerId: 'p', model: model('glm-5.3') })
+  assert.deepEqual(glmMax.wire, { reasoning_effort: 'max' })
+  const glmUnsupported = reasoning.planReasoning({ requested: true, effort: 'medium', providerId: 'p', model: model('glm-5.3') })
+  assert.deepEqual(glmUnsupported.wire, {}, 'effort outside the rule list is never sent')
 
   const kimiOff = reasoning.planReasoning({ requested: false, providerId: 'p', model: model('kimi-k3.1-pro') })
   assert.equal(kimiOff.forced, true)
@@ -534,7 +542,7 @@ test('view: thinking stays visible even when reply.thinking is false', () => {
   assert.equal(built.answer.text, 'answer')
 })
 
-test('timeline: completed reasoning, recovery stages and discovery tools stay in the model', () => {
+test('timeline: completed reasoning, recovery stages and memory tools stay in the model', () => {
   const steps = [
     thinkingStep('think-1', 'done thinking', true),
     {
@@ -551,8 +559,8 @@ test('timeline: completed reasoning, recovery stages and discovery tools stay in
       type: 'tool',
       key: 'tool-1',
       block: {
-        type: 'tool_step', id: 'tool-1', tool: 'tool_search', label: 'tool_search', status: 'done',
-        input: {}, startedAt: 10, endedAt: 20,
+        type: 'tool_step', id: 'tool-1', tool: 'memory_search', label: 'old note', status: 'done',
+        input: { query: 'old note' }, startedAt: 10, endedAt: 20,
       },
     },
   ]
@@ -563,8 +571,8 @@ test('timeline: completed reasoning, recovery stages and discovery tools stay in
     'completed recovery stays'
   )
   assert.ok(
-    model.items.some((item) => item.operation === 'discovery' && item.status === 'completed'),
-    'completed discovery tool stays'
+    model.items.some((item) => item.operation === 'memory.search' && item.status === 'completed'),
+    'completed registered tool stays'
   )
   assert.equal(model.empty, false)
 })

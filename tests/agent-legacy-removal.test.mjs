@@ -68,9 +68,9 @@ test('(1) simple text turn: plain chat exposes no tool pipeline stages', () => {
   assert.equal(stageGate.shouldEmitStage('completion', { toolsRound: false }), false, 'completion stage hidden in plain chat')
   // مراحل العملية الداخلية لا تُعرض للمستخدم في النمطين
   assert.equal(stageGate.shouldEmitStage('tool_selection', { toolsRound: false }), false)
-  // tool_execution تُنشأ كتلة (تغذي النبض والمراقب) لكنها محجوبة عن العرض دومًا (HIDDEN_STAGES)
-  assert.equal(activity.HIDDEN_STAGES.has('tool_execution'), true, 'tool_execution never displayed to the user')
-  assert.equal(activity.HIDDEN_STAGES.has('tool_selection'), true)
+  // Dead legacy constants are gone; internal stages are gated at emission only.
+  assert.equal(activity.HIDDEN_STAGES, undefined, 'dead HIDDEN_STAGES constant removed')
+  assert.equal(activity.DISCOVERY_TOOLS, undefined, 'dead DISCOVERY_TOOLS constant removed')
   // جولة نصية بسيطة لا تستهلك سقف خطوات الأدوات إطلاقًا — السقف يشتق فقط عند أدوات
   const budget = sp.deriveStepBudget({
     settings: { dynamicStepBudget: true },
@@ -197,7 +197,6 @@ test('(9) max_tokens continuation: length continues within budget, cancellation 
       stopReason: 'max_tokens',
       prefix: true,
       aborted: false,
-      threeD: false,
       hasRenderable: true,
       depth: 0,
       canContinue: true,
@@ -211,7 +210,6 @@ test('(9) max_tokens continuation: length continues within budget, cancellation 
       stopReason: 'max_tokens',
       prefix: true,
       aborted: false,
-      threeD: false,
       hasRenderable: true,
       depth: sp.MAX_AUTO_CONTINUE_ROUNDS,
       canContinue: true,
@@ -225,7 +223,6 @@ test('(9) max_tokens continuation: length continues within budget, cancellation 
       stopReason: 'max_tokens',
       prefix: true,
       aborted: true,
-      threeD: false,
       hasRenderable: true,
       depth: 0,
       canContinue: true,

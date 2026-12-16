@@ -56,15 +56,12 @@ export type ThinkingStep = { type: 'thinking'; key: string; blocks: ThinkingPart
 
 export type ImageStep = { type: 'image'; key: string; block: ImagePart }
 
-export type PreambleStep = { type: 'text'; key: string; markdown: string }
-
 export type Step =
   | SearchStep
   | OpenStep
   | FindStep
   | ReadLinkStep
   | ThinkingStep
-  | PreambleStep
   | ImageStep
   | ToolViewStep
   | ResearchViewStep
@@ -286,6 +283,24 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     return true
   }
 
+  // Tool sources share the same registry as deep-research sources, so citations
+  // from model tools (web_search/web_open) and the research pipeline look the same.
+  for (const block of reply.blocks) {
+    if (block.type !== 'tool_step' || !block.result?.sources) {
+      continue
+    }
+    for (const source of block.result.sources) {
+      const added = registry.add(source.url, source.title, null, {
+        snippet: source.snippet,
+        site_name: source.siteName,
+        site_icon: null,
+      })
+      if (!searchResults.includes(added)) {
+        searchResults.push(added)
+      }
+    }
+  }
+
   for (const block of reply.blocks) {
     if (block.type !== 'server_tool_use') {
       continue
@@ -323,7 +338,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       block.type === 'research_progress' ||
       block.type === 'process_stage'
     ) {
-      mergedThinking = null
       if (block.type === 'process_stage') {
         pushExecutionStage(block)
         return
@@ -343,15 +357,14 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       steps.push({ type: 'image', key: `image-${index}`, block })
       return
     }
-    if (block.type !== 'thinking') {
-      mergedThinking = null
-    }
     if (block.type === 'text') {
       // C1 — النص لا يُنقل إلى الـ Timeline أبدًا: مكانه مساحة الإجابة.
       answerText.push({ index, text: block.text, citations: block.citations })
       return
     }
     if (block.type === 'thinking') {
+      // One Thinking row per reply: reasoning that surrounds tool rounds stays
+      // in the same row instead of repeating as a second "Thought for …" row.
       if (mergedThinking) {
         mergedThinking.blocks.push(block)
       } else if (block.thinking) {

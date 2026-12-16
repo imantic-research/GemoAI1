@@ -7,6 +7,7 @@ import { useSettings } from '../../settings.js'
 import { playSound } from '../../sounds.js'
 import { canContinueReply } from '../reply.js'
 import { deriveSnapshotFromMessage } from '../requestSnapshot.js'
+import { inheritTurnIntent, parseTurnMentions, searchModeOfReply, type SearchMode } from '../mentions.js'
 import { toSessionSummary, type AssistantMessage, type Session, type UserMessage } from '../types.js'
 import {
   createReply,
@@ -161,17 +162,13 @@ export const sendMessage = (targetSessionId: string | null) => {
   }
   const { text, files } = prepared
   const draftState = getDraft(targetSessionId)
-  const toolToken = draftState.tool === 'deepresearch' ? '@deepresearch ' : ''
-  const activeText = `${toolToken}${text}`
-  const searchRequested = /@(?:deepresearch|research|web)\b/i.test(activeText)
-  const toolsRequested = /@tools?\b/i.test(activeText)
-  const messageText = activeText
-    .replace(/@(?:deepresearch|research|web|tools?|3d|plugin)\b\s*/gi, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim() || text
-  const sentTools: import('../mentionTypes.js').ComposerToolId[] = searchRequested
-    ? ['deepresearch']
-    : []
+  const parsed = parseTurnMentions(text, draftState.tool)
+  const messageText = parsed.messageText
+  const searchMode: SearchMode | null = parsed.searchMode
+  const toolsRequested = parsed.toolsRequested
+  // Deep Research chip only for the deep mode; @web/@research stay quick search.
+  const sentTools: import('../mentionTypes.js').ComposerToolId[] =
+    searchMode === 'deep' ? ['deepresearch'] : []
   const now = Date.now()
   let sessionId = targetSessionId
   if (
@@ -236,7 +233,8 @@ export const sendMessage = (targetSessionId: string | null) => {
   }
   const intent: AssistantMessage['intent'] = toolsRequested ? { tools: true } : undefined
   const reply: AssistantMessage = {
-    ...(searchRequested ? { ...createReply(), search: true } : createReply()),
+    ...createReply(),
+    ...(searchMode ? { search: true, searchMode } : {}),
     ...(intent ? { intent } : {}),
   }
   updateSession(sessionId, (session) => ({
@@ -286,6 +284,7 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
   const previous = path[index]
   const intent = previous.role === 'assistant' ? previous.intent : undefined
   const previousAssistant = previous.role === 'assistant' ? previous : null
+  const previousSearchMode = searchModeOfReply(previousAssistant)
   const retryTarget = previousAssistant?.requestSnapshot
     ? { snapshot: previousAssistant.requestSnapshot, legacy: false }
     : deriveSnapshotFromMessage({
@@ -303,6 +302,7 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     prefix: true,
     status: 'pending',
     blocks: [],
+    ...(previousSearchMode ? { search: true, searchMode: previousSearchMode } : {}),
     ...(intent ? { intent } : {}),
   }
   updateSession(sessionId, (s) => ({
@@ -314,7 +314,6 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     history,
     question,
     tools: intent?.tools === true,
-    threeD: intent?.threeD === true,
   })
 }
 
@@ -333,20 +332,38 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
   if (previous?.role !== 'user' || (!text && previous.files.length === 0)) {
     return false
   }
+  const nextMessage = path[index + 1]
+  const previousReply = nextMessage?.role === 'assistant' ? nextMessage : undefined
+  const parsed = parseTurnMentions(text)
+  const flags = inheritTurnIntent({
+    parsed,
+    previousTools: (previous.tools?.length ?? 0) > 0 || previousReply?.intent?.tools === true,
+    previousSearchMode: searchModeOfReply(previousReply),
+  })
   const question: UserMessage = {
     id: createId(),
     role: 'user',
-    content: text,
+    content: parsed.messageText,
     files: previous.files,
     createdAt: Date.now(),
+    ...(previous.tools ? { tools: previous.tools } : {}),
+    ...(previous.skill ? { skill: previous.skill } : {}),
   }
-  const reply = createReply()
+  const reply: AssistantMessage = {
+    ...createReply(),
+    ...(flags.searchMode ? { search: true, searchMode: flags.searchMode } : {}),
+    ...(flags.tools ? { intent: { tools: true } } : {}),
+  }
   updateSession(sessionId, (s) => ({
     ...appendBranch(s, path[index - 1]?.id ?? null, [question, reply]),
     updatedAt: Date.now(),
   }))
   persist(sessionId)
-  void streamReply(sessionId, reply, { history: path.slice(0, index), question })
+  void streamReply(sessionId, reply, {
+    history: path.slice(0, index),
+    question,
+    tools: flags.tools,
+  })
   return true
 }
 export const continueReply = (sessionId: string, messageId: string) => {
@@ -418,8 +435,7 @@ export const retryUpload = (sessionId: string, messageId: string) => {
   void streamReply(sessionId, reply, {
     history: path.slice(0, index - 1),
     question,
-    tools: previous.intent?.tools === true,
-    threeD: previous.intent?.threeD === true,
+    tools: previous.intent?.tools === true || (question.tools?.length ?? 0) > 0,
   })
 }
 

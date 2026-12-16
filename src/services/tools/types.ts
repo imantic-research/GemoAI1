@@ -185,6 +185,8 @@ export type ToolStepPart = {
     summary: string
     detail?: string
     file?: { name: string; language: string; content: string; truncated: boolean }
+    /** مصادر البحث كما أعادتها الأداة — تُغذّي شرائح المصادر في العرض */
+    sources?: import('./core/types.js').ToolSource[]
   }
   subSteps?: { tool: string; label: string; status: 'running' | 'done' | 'failed' }[]
 }

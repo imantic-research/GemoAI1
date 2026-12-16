@@ -7,6 +7,7 @@ import type { DiscoveredModel, Provider, ProviderContext, ProviderKind } from '.
 import { invalidateModel, invalidateProvider } from './capabilityCache.js'
 import { getValidEffort, type EffortLevel } from '../reasoning/capabilities.js'
 import { isChatCapableModel } from './modelModality.js'
+import { initKeyVault, isVaultReady, setVaultKey, vaultKeyOf } from './keyVault.js'
 import {
   ingestCatalogForProvider,
   invalidateProviderCapabilities,
@@ -141,7 +142,20 @@ const readProviders = (): Provider[] | null => {
 
 const writeProviders = (providers: Provider[]) => {
   try {
-    localStorage.setItem(PROVIDERS_KEY, JSON.stringify(providers))
+    // Once the device vault is unlocked, API keys live only in memory + the
+    // encrypted IndexedDB vault. localStorage receives the sanitized providers.
+    const vaulted = isVaultReady()
+    const persisted = vaulted
+      ? providers.map((provider) => (provider.builtIn ? provider : { ...provider, apiKey: null }))
+      : providers
+    localStorage.setItem(PROVIDERS_KEY, JSON.stringify(persisted))
+    if (vaulted) {
+      for (const provider of providers) {
+        if (!provider.builtIn) {
+          void setVaultKey(provider.id, provider.apiKey ?? null)
+        }
+      }
+    }
   } catch {
   }
 }
@@ -203,6 +217,36 @@ for (const provider of initialProviders) {
 }
 
 const persist = () => writeProviders(getState().providers)
+
+/**
+ * Unlock the device vault at boot: decrypt stored provider keys into memory,
+ * migrate legacy plaintext keys out of localStorage, then rewrite the
+ * sanitized provider list. Safe to call when the vault is unavailable.
+ */
+export const hydrateProviderSecrets = async (): Promise<void> => {
+  const { ready } = await initKeyVault()
+  if (!ready) {
+    return
+  }
+  const current = getState().providers
+  for (const provider of current) {
+    if (provider.builtIn) {
+      continue
+    }
+    if (provider.apiKey) {
+      await setVaultKey(provider.id, provider.apiKey)
+    }
+  }
+  const providers = current.map((provider) => {
+    if (provider.builtIn) {
+      return provider
+    }
+    const key = provider.apiKey || vaultKeyOf(provider.id) || null
+    return { ...provider, apiKey: key }
+  })
+  setState({ providers })
+  persist()
+}
 
 const updateProvider = (id: string, update: (provider: Provider) => Provider) => {
   setState((state) => ({
@@ -317,6 +361,7 @@ export const removeProvider = (id: string) => {
   }
   setState((state) => ({ providers: state.providers.filter((item) => item.id !== id) }))
   persist()
+  void setVaultKey(id, null)
   invalidateProviderCapabilities(id)
   invalidateProvider(id)
   if (getState().activeId === id) {

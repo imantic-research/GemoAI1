@@ -17,11 +17,11 @@ import styles from './Reasoning.module.css'
  * prompt-kit Reasoning (latest) — from-the-roots redesign of the thinking UI.
  * https://www.prompt-kit.com/docs/reasoning
  *
- * Reasoning = مزوّد سياق (مفتوح/مغلق) + سلوك البثّ التلقائي من prompt-kit:
- * أثناء البثّ يُفتح تلقائياً (isStreaming)، وعند انتهائه يُطوى تلقائياً —
- * مستخدِم يظل حراً في الفتح/الإغلاق اليدوي. ReasoningTrigger = زر نصي
- * مع chevron يدور 180°، وReasoningContent = طيّ maxHeight متحرّك عبر
- * ResizeObserver (نفس المنطق حرفياً) مع دعم Markdown الخاص بالتطبيق.
+ * Reasoning = context provider (open/closed) with prompt-kit's streaming
+ * behavior: it opens automatically while reasoning streams and STAYS open
+ * after the turn completes (auto-collapse is removed; the user toggles it).
+ * ReasoningTrigger = text button with a 180° chevron, ReasoningContent =
+ * animated maxHeight driven by ResizeObserver, with the app Markdown.
  */
 
 type ReasoningContextType = {

@@ -84,7 +84,7 @@ Modified (core):
 | Claude 4.7+ | Anthropic `/v1/messages` | `anthropic` | `thinking:{type:"disabled"}` | low, medium, high, xhigh, max | yes | |
 | Claude ≤ 3.5 | — | — | — | none | — | thinking unsupported |
 | deepseek-v4.1-flash-1017, gemo-2.7 | OpenAI chat | `deepseek` | `thinking:{type:"disabled"}` (also `reasoning_effort:"none"`) | low, high, xhigh, max | yes | live-verified 2026-12-16: `medium`/`minimal` get 400; `enable_thinking:false` is ignored; unknown effort falls back to Auto, never disables |
-| glm-5.3 | OpenAI chat | `zai` | `thinking:{type:"disabled"}` | low, medium, high | yes | |
+| glm-5.3 | OpenAI chat | `zai` | `thinking:{type:"disabled"}` | low, high, max | yes | family rule only (no override); wire fields `reasoning_content/reasoning/reasoning_text` |
 | kimi-k3.1-pro | OpenAI chat | `moonshot` | not supported (`canDisable:false`) | low, medium, high | yes | always thinks; constraint |
 | qwen3.8-27b | OpenAI chat | `alibaba` | `enable_thinking:false` | low, medium, high | yes | |
 | atria-dawn | OpenAI-compatible | `openai-compatible` | omitted (compatible off) | minimal, low, medium, high | yes | no wire field for Auto |
@@ -141,11 +141,12 @@ Fetched raw sources (2026-12-16, `anomalyco/opencode` @ `dev`):
   templates, Workers AI, Baseten, OpenRouter, …) and OpenAI Responses API
   (`reasoning.encrypted_content`, `reasoningSummary`).
 - Provider-specific effort defaults from OpenCode's current `variant.ts` differ
-  from Gemo's static table in two places: OpenCode `zaiChat` uses
-  `low/high/max` for GLM 5.3 (Gemo override: minimal/low/medium/high), and
-  OpenCode `deepseekChat` defaults to `low/high/max` while Gemo's DeepSeek V4.1
-  entry is live-probed as `low/high/xhigh/max`. These stay unchanged until a
-  real API probe for GLM 5.3 confirms its accepted values.
+  from Gemo's static table in one place: OpenCode `deepseekChat` defaults to
+  `low/high/max` while Gemo's DeepSeek V4.1 entry is live-probed as
+  `low/high/xhigh/max`. GLM 5.3 now follows the `glm` family rule only
+  (`low/high/max`, `zai` dialect, `thinking:{type:"disabled"}` off) — the old
+  per-model override that contradicted it was removed. GLM 5.3 values stay
+  as documented until a real API probe confirms them.
 
 ## 5. Tests and evidence
 

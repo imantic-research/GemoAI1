@@ -5,8 +5,8 @@ import { setupTheme } from './app/theme.js'
 import { setupAppearance } from './app/appearance.js'
 import { ensureKatex } from './services/markdown/katex.js'
 
-import { bindAuth, useAuth } from './services/auth/store.js'
-import { useProviders } from './services/providers/store.js'
+import { bindAuth } from './services/auth/store.js'
+import { hydrateProviderSecrets } from './services/providers/store.js'
 import { initFirebaseConfig } from './services/auth/firebase.js'
 import { initRouter } from './services/nav.js'
 import { purgeAgentLegacyStorage } from './services/tools/legacyCleanup.js'
@@ -30,6 +30,9 @@ const boot = async (): Promise<void> => {
   // المحرك القديم بعد ترحيله إلى gemocode:chat-runtime.
   purgeAgentLegacyStorage()
   await initFirebaseConfig()
+  // Unlock the device vault and migrate any legacy plaintext provider keys
+  // before the first render reads a provider.
+  await hydrateProviderSecrets()
   ensureKatex()
   setupTheme()
   setupAppearance()
@@ -80,13 +83,8 @@ if (typeof window !== 'undefined') {
     ...getToolEngineDiagnostics(),
     tools: listTools().map((tool) => ({ name: tool.name, category: tool.category, risk: tool.risk })),
   })
-  // v3.0 — مرجع حالة التصميم للتفتيش البصري: يتيح لمصفّحة بلا رصيف خلفي
-  // (Firebase/Worker غير متاحين) تجربة الحالات الحقيقية (مستخدم داخل، مزود
-  // مضاف…) بنفس المتاجر الحية — نفس نمط __gemoToolDiagnostics أعلاه.
-  ;(window as Window & { __gemoDesignState?: unknown }).__gemoDesignState = {
-    useAuth,
-    useProviders,
-  }
+  // Provider secrets stay out of window globals: an injected script must not be
+  // able to read them from a debug handle.
 }
 
   if (typeof location !== 'undefined' && location.hash.includes('design-harness')) {

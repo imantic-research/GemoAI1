@@ -119,10 +119,14 @@ test('v2: كل أداة مسجلة تملك تنفيذًا فعليًا وعقد
   }
 })
 
-test('v2: لا نظام موافقات — كل أداة تُنفّذ مباشرة', () => {
-  const securitySrc = read('src/services/tools/core/security.ts')
-  assert.equal(securitySrc.includes('requiresUserConfirmation'), false, 'no confirmation policy')
-  assert.equal(securitySrc.includes('external-sensitive'), false, 'security must not branch on sensitive risk')
+test('v2.9.2: approval gate exists only for side-effecting tools (one gate in services/tools/approval.ts)', () => {
+  const approvalSrc = read('src/services/tools/approval.ts')
+  assert.ok(approvalSrc.includes('requestToolApproval'), 'approval gate entry missing')
+  assert.ok(approvalSrc.includes('approvalActionFor'), 'approval policy predicate missing')
+  const streamTools = read('src/services/chat/store/stream/tools.ts')
+  assert.ok(streamTools.includes('requestToolApproval('), 'stream runtime must wait for approval before executing')
+  assert.ok(streamTools.includes('approvalActionFor('), 'stream runtime must use the shared predicate')
+  // No global permission picker: the old settings controls stay gone.
   const settingsDialog = read('src/components/settings/SettingsDialog.tsx')
   assert.equal(settingsDialog.includes('ApprovalPolicySetting'), false, 'approval mode picker is gone')
   assert.equal(settingsDialog.includes('PermissionMode'), false, 'permission modes are gone')

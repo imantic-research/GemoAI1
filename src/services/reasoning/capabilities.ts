@@ -97,11 +97,6 @@ const MODEL_OVERRIDES: Record<string, CapabilityOverride> = {
   }),
   'atria-dawn': openAiCompat('atria-dawn', MINIMAL_LOW_MEDIUM_HIGH),
   'atria-dawn-preview': openAiCompat('atria-dawn', MINIMAL_LOW_MEDIUM_HIGH),
-  'glm-5.3': openAiCompat('glm', MINIMAL_LOW_MEDIUM_HIGH, {
-    dialect: 'zai',
-    offStrategy: 'thinking-disabled',
-    fields: ['reasoning_content', 'reasoning', 'reasoning_text'],
-  }),
   'kimi-k3.1-pro': openAiCompat('kimi', MINIMAL_LOW_MEDIUM_HIGH, {
     dialect: 'moonshot',
     canDisable: false,

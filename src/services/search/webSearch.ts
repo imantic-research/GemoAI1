@@ -614,8 +614,12 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
     return running
   }
   const task = (async () => {
-    const runAll = async (searchQuery: string) => {
-      const [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] = await Promise.all([
+    // Search backend: 11 independent public engines run in parallel; a slow
+    // engine never holds the answer past the merge deadline — everything that
+    // settled within ENGINE_MERGE_DEADLINE_MS is merged right away.
+    const ENGINE_MERGE_DEADLINE_MS = 4500
+    const runAll = async (searchQuery: string): Promise<WebHit[][]> => {
+      const engines: Array<Promise<WebHit[]>> = [
         searchWikipedia(searchQuery, signal),
         searchDuckDuckGo(searchQuery, signal),
         searchDuckDuckGoLite(searchQuery, signal),
@@ -627,8 +631,28 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
         searchOpenLibrary(searchQuery, signal),
         searchCrossref(searchQuery, signal),
         searchOpenAlex(searchQuery, signal),
-      ])
-      return [wiki, ddg, ddgLite, hn, so, reddit, gh, wd, ol, cr, oa] as WebHit[][]
+      ]
+      const pools: WebHit[][] = engines.map(() => [])
+      await new Promise<void>((resolve) => {
+        let remaining = engines.length
+        const timer = setTimeout(resolve, ENGINE_MERGE_DEADLINE_MS)
+        const finish = () => {
+          remaining -= 1
+          if (remaining <= 0) {
+            clearTimeout(timer)
+            resolve()
+          }
+        }
+        engines.forEach((engine, index) => {
+          void engine
+            .then((hits) => {
+              pools[index] = hits
+            })
+            .catch(() => {})
+            .finally(finish)
+        })
+      })
+      return pools
     }
     let pools = await runAll(trimmed)
     let merged = mergePools(pools, trimmed)

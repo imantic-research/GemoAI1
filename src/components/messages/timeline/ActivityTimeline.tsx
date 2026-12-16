@@ -41,7 +41,6 @@ import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
-import { Markdown } from '../../markdown/Markdown.js'
 import { usePacedText } from '../../markdown/usePacedText.js'
 import { toggleSearchPanel, useSearchPanel } from '../../search/searchPanelState.js'
 import { SiteThumbnails } from '../../search/SiteLogo.js'
@@ -531,7 +530,8 @@ const ThinkingRow = ({
   return (
     <li className={styles.row} role="listitem">
       {/* v0.7.3 — Reasoning (prompt-kit) من الجذور: زر نصي بأسلوب prompt-kit
-          مع chevron يدور 180°، يُفتح تلقائياً أثناء بثّ التفكير ويُطوى تلقائياً
+          مع chevron يدور 180°، يُفتح تلقائياً أثناء بثّ التفكير ويبقى مفتوحاً
+          بعد اكتمال الرد (بلا طيّ تلقائي — المستخدم يطوي/يفتح يدوياً)
           عند اكتماله، والمحتوى طيّ maxHeight متحرّك عبر ResizeObserver. */}
       <Reasoning isStreaming={active}>
         <ReasoningTrigger>
@@ -548,36 +548,6 @@ const ThinkingRow = ({
           {paced.display}
         </ReasoningContent>
       </Reasoning>
-    </li>
-  )
-}
-
-/** سطر الشرح (نص النموذج بين الأدوات): بثّ سلس بلا علامات */
-const NarrationRow = ({
-  step,
-  streaming,
-  messageId,
-}: {
-  step: Extract<Step, { type: 'text' }>
-  streaming: boolean
-  messageId: string
-}) => {
-  const paced = usePacedText(step.markdown, streaming)
-  return (
-    <li className={styles.row} role="listitem">
-      <div className={styles.rowMain}>
-        <OpIcon icon="sparkles" className={clsx(styles.opIcon, streaming && styles.opIconActive)} />
-      </div>
-      {/* الجولة 16 — غلاف بمحاذاة عمود العنوان: مسافة رأسية منتظمة، عرض دنيا 0
-          حتى لا يوسّع أي جدول/كود الصف، والقصّ يبقى مستحيلاً مع الالتفاف */}
-      <div className={styles.narrationBody}>
-        <Markdown
-          content={paced.display}
-          loading={streaming || paced.catching}
-          cacheKey={`${messageId}-${step.key}`}
-          disableLink
-        />
-      </div>
     </li>
   )
 }
@@ -918,10 +888,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
             messageId={messageId}
             carryPhase={item.id === model.items.filter((entry) => entry.operation === 'thinking').at(-1)?.id && streaming && !model.active}
           />
-        ) : null
-      case 'narration':
-        return step?.type === 'text' ? (
-          <NarrationRow key={item.id} step={step} streaming={streaming} messageId={messageId} />
         ) : null
       case 'web.search':
         return step?.type === 'search' ? (

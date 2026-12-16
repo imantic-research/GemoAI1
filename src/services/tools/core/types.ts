@@ -30,6 +30,14 @@ export type GemoToolRisk =
   | 'external-write' // كتابة خارجية (إرسال/إنشاء/تحديث)
   | 'external-sensitive' // حذف خارجي غير قابل للاسترجاع
 
+/** مصدر ويب موحّد (نفس شكل مصادر البحث العميق في view.ts) */
+export type ToolSource = {
+  url: string
+  title: string
+  snippet: string
+  siteName: string
+}
+
 /** عقد نتيجة موحّد لكل الأدوات — يعود للنموذج داخل رسالة role:"tool" */
 export type ToolExecuteResult = {
   ok: boolean
@@ -38,6 +46,8 @@ export type ToolExecuteResult = {
   reason?: ToolRunReason
   fileBlock?: { name: string; language: string; content: string }
   imageBlocks?: { url: string; prompt?: string }[]
+  /** مصادر مرتبة تُعرض كشرائح Citations موحّدة مع البحث العميق */
+  sources?: ToolSource[]
 }
 
 /** سياق التنفيذ الموحد الذي يمر لكل أداة */

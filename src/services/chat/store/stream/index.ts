@@ -7,7 +7,6 @@ import { isContextOverflowError, isRetryableApiError } from '../../../api/errors
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
 import { detectFalseClaims } from '../../../policy/responsePolicy.js'
 import { finishLiveProjectBuild } from '../../../preview/webProjectState.js'
-import { buildThreeDPrompt } from '../../threeD.js'
 import { describeUploadError } from '../../../attachments.js'
 import { showToast } from '../../../../components/base/toastState.js'
 import { useSettings } from '../../../settings.js'
@@ -274,7 +273,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               ].join('\n')
             : undefined,
           searchNotice: ctx.searchNotice,
-          threeDContext: ctx.request.threeD === true ? buildThreeDPrompt() : undefined,
           /* T2-#16 — نمط الرد الشخصي من إعداد واحد موحد */
           styleDirective: replyStyleDirective(useSettings.getState().replyStyle, prepared.question.content),
           /* T2-#17 — مفتاح خزن خلاصة auto-compact */
@@ -486,7 +484,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             stopReason: ctx.reply.stopReason,
             prefix: ctx.reply.prefix,
             aborted: false,
-            threeD: ctx.request.threeD === true,
             hasRenderable: hasRenderableContent(ctx.reply),
             depth: ctx.request.autoContinueDepth ?? 0,
             canContinue: canContinueReply({ ...ctx.reply, status: 'done' }),

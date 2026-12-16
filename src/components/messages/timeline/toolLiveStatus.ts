@@ -31,8 +31,13 @@ export const useToolLiveStatus = (
   steps: Step[]
 ): ToolLiveStatus => {
   const t = useTranslate()
-  const runtimePhase = useToolRuntime((state) => state.sessions[sessionId]?.phase)
-  const runtimeSince = useToolRuntime((state) => state.sessions[sessionId]?.since)
+  const rawRuntimePhase = useToolRuntime((state) => state.sessions[sessionId]?.phase)
+  const rawRuntimeSince = useToolRuntime((state) => state.sessions[sessionId]?.since)
+  // The timeline model is the single source of live state. The tool runtime
+  // phase is consulted only while this reply is actually streaming; after
+  // settle or reload it can never leave a stale status behind.
+  const runtimePhase = streaming ? rawRuntimePhase : undefined
+  const runtimeSince = streaming ? rawRuntimeSince : undefined
   const thinkingSetting = useSettings((state) => state.thinking)
   const providers = useProviders((state) => state.providers)
   const activeId = useProviders((state) => state.activeId)

@@ -25,6 +25,8 @@ import { trailContentFor } from '../../../tools/core/result.js'
 import { parseToolArguments } from '../../../tools/core/validation.js'
 import type { ToolContext } from '../../../tools/core/types.js'
 import { setToolPhase, bumpToolSteps } from '../../../tools/toolRuntime.js'
+import { getTool } from '../../../tools/core/registry.js'
+import { approvalActionFor, requestToolApproval } from '../../../tools/approval.js'
 
 import { recordFileWrite } from '../../../tools/fileTracker.js'
 import { compactToolTrail } from '../../../tools/contextCompact.js'
@@ -83,7 +85,11 @@ const noteRepeatGuard = (ctx: TurnState, call: ToolCall): boolean => {
   return false
 }
 
-export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<void> => {
+export const executeToolCall = async (
+  ctx: TurnState,
+  call: ToolCall,
+  options?: { prevalidated?: boolean }
+): Promise<void> => {
   let paired = false
   const pairResult = (content: string) => {
     if (paired) {
@@ -137,11 +143,45 @@ export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<v
       ctx.learnedThisTask = true
     }
 
+    // Approval gate: read-only tools run directly; external writes (and an
+    // http_request POST) wait for the user's explicit "Allow once".
+    const gemoTool = getTool(call.name)
+    const approval = gemoTool ? approvalActionFor(gemoTool, earlyInput) : null
+    if (approval) {
+      setToolPhase(ctx.sessionId, 'waiting', { tool: call.name })
+      const approved = await requestToolApproval(
+        {
+          sessionId: ctx.sessionId,
+          tool: call.name,
+          action: approval.action,
+          risk: approval.risk,
+        },
+        ctx.controller.signal
+      )
+      if (!approved) {
+        stopStageHeartbeat()
+        if (ctx.controller.signal.aborted) {
+          settleStep('aborted', { summary: 'Cancelled before approval' })
+          settleStage(ctx, execStageId, 'failed', 'cancelled before approval')
+          pairResult('Cancelled: the run was stopped before this tool could execute.')
+        } else {
+          settleStep('failed', { summary: 'Denied by user' })
+          settleStage(ctx, execStageId, 'failed', 'denied by user')
+          pairResult(
+            'Denied by the user: this action was not approved and did not run. Do not retry it; continue without it or ask the user.'
+          )
+        }
+        return
+      }
+      setToolPhase(ctx.sessionId, 'working', { tool: call.name })
+    }
+
     const request: ToolCallRequest = { id: call.id, name: call.name, arguments: call.arguments }
     const outcome = await runToolCallCycle(request, toolContextFor(ctx), {
       availability: ctx.toolAvailability,
       callCounts: ctx.toolCallCounts,
       signal: ctx.controller.signal,
+      ...(options?.prevalidated ? { prevalidated: true } : {}),
     })
 
     if (outcome.kind === 'rejected') {
@@ -168,7 +208,8 @@ export const executeToolCall = async (ctx: TurnState, call: ToolCall): Promise<v
             : 'failed',
       {
         summary: result.summary,
-        detail: result.output.slice(0, tool.name === 'image_edit' ? 2400 : 500),
+        detail: result.output.slice(0, 500),
+        ...(result.sources && result.sources.length > 0 ? { sources: result.sources } : {}),
         ...(result.ok && result.fileBlock
           ? {
               file: {
