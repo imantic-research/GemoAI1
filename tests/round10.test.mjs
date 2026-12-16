@@ -81,7 +81,8 @@ test('الجهد: يظهر فقط عند تفعيل التفكير + لوحة ع
   const control = read('src/components/session/EffortControl.tsx')
   // البوابة المنطقية — إصلاح «التعارض العملاق»: لا متحكم جهد والتفكير مغلق.
   assert.ok(control.includes('useSettings((state) => state.thinking)'), 'the control reads the thinking switch')
-  assert.ok(control.includes('!thinking'), 'the gate hides the control while thinking is off')
+  assert.ok(control.includes('effectiveThinking'), 'the gate uses the effective thinking state')
+  assert.ok(control.includes('!effectiveThinking'), 'the gate hides the control while thinking is off (except always-on models)')
   assert.ok(control.includes('role="listbox"'), 'accessible options list')
   assert.ok(control.includes('setModelEffort'), 'writes the real effort setting')
   // المنزلق القديم (مسار/سحب/شبكات) أُزيل من الجذور.

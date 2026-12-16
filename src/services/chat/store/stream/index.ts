@@ -619,7 +619,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                   .map((item) => {
                     const dm = item.defaultModel ?? item.models.find((m) => isChatCapableModel(m))?.id ?? null
                     const model = item.models.find((m) => m.id === dm)
-                    const caps = model ? getModelCapabilities(item as unknown as { id: string; kind: string }, model) : undefined
+                    const caps = model ? getModelCapabilities(item as unknown as { id: string; kind: string; baseUrl?: string }, model) : undefined
                     // R4 — صحة حقيقية من ذاكرة القابلية: مزود علمنا أن
                     // المتصفح لا يصله الآن = cooldown، لا «healthy» مزيفة.
                     const cooldown = reachabilityCooldown(item.baseUrl)
@@ -912,11 +912,22 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           const rejectedMessage = error instanceof ApiError ? error.message : ''
           const variantMatch = /unknown\s+variant\s+[`'"]?([a-z]+)[`'"]?/i.exec(rejectedMessage)
           const rejectedValue = variantMatch?.[1]?.toLowerCase() ?? undefined
+          const valueListRejection =
+            ctx.sentReasoningEffort !== undefined &&
+            /must\s+be|expected\s+(?:one\s+of|values)|supported\s+values|allowed\s+values|invalid\s+value/i.test(
+              rejectedMessage
+            )
           if (rejectedValue && (ctx.sentReasoningEffort === undefined || ctx.sentReasoningEffort === rejectedValue)) {
             markEffortValueUnsupported(rejectedProviderId, rejectedModel, rejectedValue)
             markEffortParamSupported(rejectedProviderId, rejectedModel)
           } else if (rejectedValue) {
             markEffortValueUnsupported(rejectedProviderId, rejectedModel, rejectedValue)
+          } else if (valueListRejection && ctx.sentReasoningEffort) {
+            // The provider listed the accepted values and rejected only the
+            // sent one (e.g. DeepSeek V4.1: low/high/xhigh/max/integer): learn
+            // the rejected value without killing the whole effort parameter.
+            markEffortValueUnsupported(rejectedProviderId, rejectedModel, ctx.sentReasoningEffort)
+            markEffortParamSupported(rejectedProviderId, rejectedModel)
           } else if (reasoningWireKeys.includes('thinking')) {
             // Provider rejected the positional disable field (e.g. DeepSeek
             // gateways that do not accept thinking:{type:"disabled"}).

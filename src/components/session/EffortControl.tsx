@@ -13,7 +13,9 @@ import {
 } from '../../services/providers/store.js'
 import {
   EFFORT_LEVEL_KEYS,
+  canDisableThinking,
   getSupportedEfforts,
+  supportsThinking,
   type EffortLevel,
 } from '../../services/reasoning/capabilities.js'
 import {
@@ -74,13 +76,23 @@ export const EffortControl = ({
   const active = providers.find((item) => item.id === activeId)
   const modelId = getActiveModelId()
   const modelMeta = modelId ? getActiveModelInfo(modelId) : undefined
-  const supported = active && modelMeta ? getSupportedEfforts(active.id, modelMeta) : []
+  const capabilityContext = active
+    ? { providerKind: active.kind, baseUrl: active.baseUrl }
+    : undefined
+  const supported =
+    active && modelMeta ? getSupportedEfforts(active.id, modelMeta, capabilityContext) : []
+  const modelThinks = active ? supportsThinking(active, modelMeta) : false
+  const modelCanDisable =
+    active && modelMeta
+      ? canDisableThinking(active.id, modelMeta, capabilityContext)
+      : true
+  const effectiveThinking = modelThinks && (thinking || !modelCanDisable)
   const current = active && modelId ? effortMap[`${active.id}::${modelId}`] : undefined
   const activeLevel =
     current !== undefined && supported.includes(current) ? current : undefined
 
-  /* البوابة المنطقية: بلا تفكير مفعّل لا متحكم جهد أصلاً. */
-  const gated = !active || !modelId || supported.length === 0 || !thinking
+  /* البوابة المنطقية: بلا تفكير فعّال لا متحكم جهد أصلاً. */
+  const gated = !active || !modelId || supported.length === 0 || !effectiveThinking
 
   /* محطات المنزلق: Auto (بلا قيمة) + كل مستوى يدعمه النموذج فعلاً. */
   const stops: (EffortLevel | null)[] = [null, ...supported]
@@ -322,7 +334,7 @@ export const EffortControl = ({
   const previewIndex = dragging && dragFraction !== null ? indexFromFraction(dragFraction) : selectedIndex
   const previewLevel = stops[previewIndex] ?? null
   const fillColor = previewLevel ? LEVEL_COLORS[previewLevel] : 'var(--dsw-alias-label-tertiary)'
-  const isHigh = previewLevel === 'high'
+  const isHigh = previewLevel === 'high' || previewLevel === 'xhigh' || previewLevel === 'max'
 
   return open
     ? createPortal(
@@ -341,9 +353,6 @@ export const EffortControl = ({
             <span className={styles.value}>{currentLabel}</span>
             <span className={styles.sub}>
               {t('modelThinkingItem')}
-              {activeLevel === 'medium' ? (
-                <span className={styles.tag}>{t('interactiveRecommended')}</span>
-              ) : null}
             </span>
             <button
               type="button"

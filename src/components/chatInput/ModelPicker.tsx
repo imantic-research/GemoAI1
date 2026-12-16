@@ -71,21 +71,32 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
     : []
   const currentId = getActiveModelId()
   const currentModelMeta = active ? (getActiveModelInfo(currentId) ?? undefined) : undefined
+  const capabilityContext = active
+    ? { providerKind: active.kind, baseUrl: active.baseUrl }
+    : undefined
   const thinkingSupported = active ? supportsThinking(active, currentModelMeta) : false
-  const thinkingCanDisable = active && currentModelMeta ? canDisableThinking(active.id, currentModelMeta) : true
+  const thinkingCanDisable =
+    active && currentModelMeta
+      ? canDisableThinking(active.id, currentModelMeta, capabilityContext)
+      : true
+  /* Effective state: a model with no off switch keeps reasoning on even when
+     the user switch is off. The UI never claims thinking is off in that case. */
+  const effectiveThinking = thinkingSupported && (thinking || !thinkingCanDisable)
   const supportedEfforts =
-    active && currentModelMeta ? getSupportedEfforts(active.id, currentModelMeta) : []
+    active && currentModelMeta
+      ? getSupportedEfforts(active.id, currentModelMeta, capabilityContext)
+      : []
   const currentEffort = active && currentId ? effortMap[`${active.id}::${currentId}`] : undefined
   const activeEffort =
     currentEffort !== undefined && supportedEfforts.includes(currentEffort)
       ? currentEffort
       : undefined
   /* الجهد تابع للتفكير: بلا تفكير مفعّل لا يظهر صف Effort. */
-  const effortAvailable = thinking && supportedEfforts.length > 0
+  const effortAvailable = effectiveThinking && supportedEfforts.length > 0
   const effortLabel = activeEffort
     ? t(EFFORT_LEVEL_KEYS[activeEffort] as TranslationKey)
     : t('modelEffortAuto')
-  const measureKey = `${thinking}:${open}:${thinkingSupported}:${supportedEfforts.length}:${effortLabel}:${active?.id ?? ''}:${currentId}`
+  const measureKey = `${effectiveThinking}:${open}:${thinkingSupported}:${supportedEfforts.length}:${effortLabel}:${active?.id ?? ''}:${currentId}`
   /* سقف ارتفاع القائمة: 75% من ارتفاع الشاشة مع تمرير داخلي. */
   const menuMaxHeight = typeof window === 'undefined' ? 460 : Math.round(window.innerHeight * 0.75)
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
@@ -137,7 +148,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
       setOpen(false)
       setClosing(false)
       openEffortMenu(anchorRef.current)
-    } else if (thinkingSupported) {
+    } else if (thinkingSupported && thinkingCanDisable) {
       setThinking(!thinking)
     }
   }
@@ -272,8 +283,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                       <button
                         type="button"
                         role="option"
-                        aria-selected={thinking}
-                        aria-disabled={!thinkingSupported}
+                        aria-selected={effectiveThinking}
+                        aria-disabled={!thinkingSupported || !thinkingCanDisable}
                         className={clsx(
                           styles.option,
                           styles.optionCompact,
@@ -283,7 +294,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => activateRow(row)}
                       >
-                        <span className={clsx(styles.optionGlyph, thinking && thinkingSupported && styles.optionGlyphOn)}>
+                        <span className={clsx(styles.optionGlyph, effectiveThinking && styles.optionGlyphOn)}>
                           <BrainIcon aria-hidden />
                         </span>
                         <span className={styles.optionText}>
@@ -301,8 +312,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                         <span
                           className={clsx(
                             styles.switch,
-                            thinking && thinkingSupported && styles.switchOn,
-                            !thinkingSupported && styles.switchDisabled
+                            effectiveThinking && styles.switchOn,
+                            (!thinkingSupported || !thinkingCanDisable) && styles.switchDisabled
                           )}
                           aria-hidden
                         >

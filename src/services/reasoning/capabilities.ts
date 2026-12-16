@@ -21,15 +21,6 @@ export const EFFORT_LEVEL_KEYS: Record<EffortLevel, string> = {
   max: 'modelEffortMax',
 }
 
-export const EFFORT_LEVEL_ICONS: Record<EffortLevel, string> = {
-  minimal: 'feather',
-  low: 'feather',
-  medium: 'wind',
-  high: 'flame',
-  xhigh: 'flame',
-  max: 'flame',
-}
-
 /**
  * Model Capability Resolver.
  *
@@ -45,6 +36,9 @@ export const EFFORT_LEVEL_ICONS: Record<EffortLevel, string> = {
 const MINIMAL_LOW_MEDIUM_HIGH: EffortLevel[] = ['minimal', 'low', 'medium', 'high']
 const LOW_MEDIUM_HIGH: EffortLevel[] = ['low', 'medium', 'high']
 const LOW_HIGH: EffortLevel[] = ['low', 'high']
+// Live-verified on discovery-api (2026-12-16): low, high, xhigh, max, and none
+// are accepted; medium/minimal are rejected with 400.
+const DEEPSEEK_V41: EffortLevel[] = ['low', 'high', 'xhigh', 'max']
 const GPT51: EffortLevel[] = ['low', 'medium', 'high']
 const GPT52: EffortLevel[] = ['low', 'medium', 'high', 'xhigh']
 const CLAUDE_ADAPTIVE_46: EffortLevel[] = ['low', 'medium', 'high', 'max']
@@ -91,12 +85,12 @@ const openAiCompat = (
 })
 
 const MODEL_OVERRIDES: Record<string, CapabilityOverride> = {
-  'gemo-2.7': openAiCompat('deepseek', LOW_HIGH, {
+  'gemo-2.7': openAiCompat('deepseek', DEEPSEEK_V41, {
     dialect: 'deepseek',
     offStrategy: 'thinking-disabled',
     fields: ['reasoning_content', 'reasoning', 'reasoning_text'],
   }),
-  'deepseek-v4.1-flash-1017': openAiCompat('deepseek', LOW_HIGH, {
+  'deepseek-v4.1-flash-1017': openAiCompat('deepseek', DEEPSEEK_V41, {
     dialect: 'deepseek',
     offStrategy: 'thinking-disabled',
     fields: ['reasoning_content', 'reasoning', 'reasoning_text'],
@@ -442,7 +436,7 @@ const ruleCapabilities = (id: string): ModelReasoningCapabilities | null => {
       supportsThinking: true,
       canDisable: true,
       offStrategy: 'thinking-disabled',
-      efforts: /deepseek-(chat|v[2-3])/i.test(id) ? LOW_HIGH : ['low', 'high', 'max'],
+      efforts: /deepseek-(chat|v[2-3])/i.test(id) ? LOW_HIGH : DEEPSEEK_V41,
       supportsAuto: true,
       supportsBudget: false,
       adaptiveThinking: false,
@@ -644,6 +638,9 @@ export const resolveModelReasoningCapabilities = (
         ...resolved,
         protocol: 'openai-chat',
         dialect: 'openai-compatible',
+        // Anthropic-only fields (thinking:{type:disabled}, thinking blocks) are
+        // not valid in a generic chat gateway: never send them there.
+        offStrategy: 'omit',
         fields: resolved.supportsThinking ? FIELDS_OPENAI : [],
         supportsStructuredBlocks: false,
       }
@@ -732,36 +729,64 @@ export const resolveReasoningCapabilities = (
 /* Compatibility helpers (used by UI — one answer for every screen)            */
 /* -------------------------------------------------------------------------- */
 
+type ProviderContextHint = { providerKind?: string; baseUrl?: string }
+
+type CapabilityModelInput = {
+  id: string
+  outputModalities?: string[]
+  contextLength?: number | null
+  maxOutputTokens?: number | null
+}
+
 export const getSupportedEfforts = (
   providerId: string,
-  model: { id: string; outputModalities?: string[]; contextLength?: number | null; maxOutputTokens?: number | null }
+  model: CapabilityModelInput,
+  context?: ProviderContextHint
 ): EffortLevel[] => [
-  ...resolveReasoningCapabilities({ providerId, model }).efforts,
+  ...resolveReasoningCapabilities({
+    providerId,
+    providerKind: context?.providerKind,
+    baseUrl: context?.baseUrl,
+    model,
+  }).efforts,
 ]
 
 export const supportsThinking = (
-  provider: { id: string; kind?: string } | undefined,
-  model: { id: string; outputModalities?: string[] } | undefined
+  provider: { id: string; kind?: string; baseUrl?: string } | undefined,
+  model: CapabilityModelInput | null | undefined
 ): boolean => {
   if (!provider || !model) {
     return false
   }
-  return getSupportedEfforts(provider.id, model).length > 0
+  return resolveReasoningCapabilities({
+    providerId: provider.id,
+    providerKind: provider.kind,
+    baseUrl: provider.baseUrl,
+    model,
+  }).supportsThinking
 }
 
 export const canDisableThinking = (
   providerId: string,
-  model: { id: string; outputModalities?: string[] }
-): boolean => resolveReasoningCapabilities({ providerId, model }).canDisable
+  model: CapabilityModelInput,
+  context?: ProviderContextHint
+): boolean =>
+  resolveReasoningCapabilities({
+    providerId,
+    providerKind: context?.providerKind,
+    baseUrl: context?.baseUrl,
+    model,
+  }).canDisable
 
 export const getValidEffort = (
   providerId: string,
-  model: { id: string; outputModalities?: string[] },
-  effort: EffortLevel | undefined
+  model: CapabilityModelInput,
+  effort: EffortLevel | undefined,
+  context?: ProviderContextHint
 ): EffortLevel | undefined => {
   if (effort === undefined) {
     return undefined
   }
-  const supported = getSupportedEfforts(providerId, model)
+  const supported = getSupportedEfforts(providerId, model, context)
   return supported.includes(effort) ? effort : undefined
 }

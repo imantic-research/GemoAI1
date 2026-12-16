@@ -744,52 +744,6 @@
   opacity: 0.8;
 }
 
-/* ---------- وسطة الطي + موافقة الأذونات ---------- */
-
-.foldItem {
-  padding-inline-start: 34px;
-}
-
-.foldRow {
-  border: none;
-  background: none;
-  padding: 4px 8px;
-  margin-inline-start: -8px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--dsw-alias-brand-text);
-  cursor: pointer;
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
-
-  &:hover {
-    background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--dsw-alias-brand-text);
-    outline-offset: 1px;
-  }
-}
-
-/* ---------- وضع «كلام فقط» (traceDisplay = speech) ---------- */
-
-.speech {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.speechLine {
-  font-size: 14px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.shine {
-  font-size: 15px;
-}
-
 /* ---------- الاستجابة: هاتف/لوحي بلا كسر للبنية ---------- */
 
 @media (max-width: 600px) {

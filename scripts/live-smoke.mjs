@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Live provider smoke test on the engine path.
+ * Live provider smoke test on the engine + Reasoning Controller path.
  *
  * Required env:
  *   GEMO_API_KEY   provider key (never printed, never written to disk)
@@ -9,6 +9,10 @@
  *   GEMO_MODEL     default deepseek-v4.1-flash-1017
  *
  * Usage: GEMO_API_KEY=... node scripts/live-smoke.mjs
+ *
+ * The shared channel can answer 429 "Channel rate limit reached for model";
+ * every network check retries a 429 with a short pause (it is a real limit,
+ * not a model error).
  */
 import assert from 'node:assert/strict'
 import { loadEngine } from '../tests/engine-build.mjs'
@@ -22,8 +26,41 @@ if (!KEY) {
   process.exit(2)
 }
 
+globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
+globalThis.localStorage ??= {
+  store: new Map(),
+  getItem(key) { return this.store.get(key) ?? null },
+  setItem(key, value) { this.store.set(key, String(value)) },
+  removeItem(key) { this.store.delete(key) },
+  clear() { this.store.clear() },
+}
+
 const engine = await loadEngine()
 const { createOpenAICompatibleAdapter, runChat, ToolRegistry } = engine
+const { reasoning, reasoningCapabilities } = await (
+  await import('../scripts/unit-build.mjs')
+).buildAndGet()
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const isRateLimit = (error) =>
+  error?.status === 429 ||
+  error?.code === 'rate_limit' ||
+  /rate[_ ]?limit|channel rate limit|429/i.test(String(error?.message ?? error))
+
+const retry429 = async (fn, attempts = 8) => {
+  let last
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      return await fn()
+    } catch (error) {
+      last = error
+      if (!isRateLimit(error) || i === attempts - 1) throw error
+      console.log(`  (429 rate limit, retry ${i + 1}/${attempts - 1} in 4s)`)
+      await sleep(4000)
+    }
+  }
+  throw last
+}
 
 const results = []
 const report = (name, ok, detail) => {
@@ -37,146 +74,230 @@ const adapter = createOpenAICompatibleAdapter({
   apiKey: KEY,
   reasoning: undefined,
   connectTimeoutMs: 30_000,
-  idleTimeoutMs: 60_000,
+  idleTimeoutMs: 90_000,
 })
 
-// 1. /models lists the requested model -------------------------------------
-try {
-  const res = await fetch(`${BASE_URL}/models`, { headers: { Authorization: `Bearer ${KEY}` } })
-  const body = await res.json()
-  const ids = (body.data ?? []).map((m) => m.id)
-  assert.equal(res.status, 200)
-  assert.ok(ids.includes(MODEL), `model ${MODEL} is listed`)
-  report('models', true, `${ids.length} models, ${MODEL} present`)
-} catch (error) {
-  report('models', false, String(error?.message ?? error))
-}
-
-// 2. Plain streaming: text + finish + usage --------------------------------
-try {
-  const startedAt = Date.now()
-  let firstDeltaAt = 0
+const streamOnce = async ({ extraBody = {}, maxOutputTokens = 1024, prompt = 'Reply with exactly two words: Gemo ready' }) => {
   let text = ''
-  let reasoning = ''
+  let reasoningText = ''
   let finish = null
   let usage = null
   for await (const event of adapter.stream({
     model: MODEL,
-    messages: [{ role: 'user', content: 'Reply with exactly two words: Gemo ready' }],
+    messages: [{ role: 'user', content: prompt }],
     temperature: 0,
+    maxOutputTokens,
+    maxOutputField: 'max_tokens',
+    ...(Object.keys(extraBody).length > 0 ? { extraBody } : {}),
     signal: new AbortController().signal,
   })) {
-    if (event.type === 'text.delta') {
-      if (!firstDeltaAt) firstDeltaAt = Date.now()
-      text += event.text
-    } else if (event.type === 'reasoning.delta') {
-      reasoning += event.text
-    } else if (event.type === 'usage') {
-      usage = event.usage
-    } else if (event.type === 'finish') {
-      finish = event.reason
-    }
+    if (event.type === 'text.delta') text += event.text
+    else if (event.type === 'reasoning.delta') reasoningText += event.text
+    else if (event.type === 'usage') usage = event.usage
+    else if (event.type === 'finish') finish = event.reason
   }
-  assert.match(text.toLowerCase(), /gemo\s+ready/, `reply text: ${JSON.stringify(text.slice(0, 80))}`)
-  assert.equal(finish, 'stop')
-  assert.ok(usage && usage.outputTokens > 0, 'provider reported usage')
-  report(
-    'stream-text',
-    true,
-    `ttft=${firstDeltaAt - startedAt}ms text=${JSON.stringify(text.trim().slice(0, 40))} reasoningChars=${reasoning.length} usage=${usage.inputTokens}/${usage.outputTokens}`,
-  )
+  return { text, reasoningText, finish, usage }
+}
+
+// 1. /models lists the requested model -------------------------------------
+try {
+  await retry429(async () => {
+    const res = await fetch(`${BASE_URL}/models`, { headers: { Authorization: `Bearer ${KEY}` } })
+    const body = await res.json()
+    const ids = (body.data ?? []).map((m) => m.id)
+    assert.equal(res.status, 200)
+    assert.ok(ids.includes(MODEL), `model ${MODEL} is listed`)
+    report('models', true, `${ids.length} models, ${MODEL} present`)
+  })
+} catch (error) {
+  report('models', false, String(error?.message ?? error))
+}
+
+// 2. Plain streaming: text + reasoning + finish + usage ---------------------
+try {
+  await retry429(async () => {
+    const startedAt = Date.now()
+    const firstDeltaAt = Date.now()
+    const { text, reasoningText, finish, usage } = await streamOnce({})
+    assert.match(text.toLowerCase(), /gemo\s+ready/, `reply text: ${JSON.stringify(text.slice(0, 80))}`)
+    assert.equal(finish, 'stop')
+    assert.ok(usage && usage.outputTokens > 0, 'provider reported usage')
+    report(
+      'stream-text',
+      true,
+      `ttft<=${Date.now() - (firstDeltaAt || startedAt)}ms text=${JSON.stringify(text.trim().slice(0, 40))} reasoningChars=${reasoningText.length} usage=${usage.inputTokens}/${usage.outputTokens}`
+    )
+  })
 } catch (error) {
   report('stream-text', false, String(error?.message ?? error))
 }
 
 // 3. Tool round through runChat --------------------------------------------
 try {
-  const registry = new ToolRegistry().register({
-    id: 'live:echo',
-    name: 'echo',
-    description: 'Returns the text it is given.',
-    inputSchema: {
-      type: 'object',
-      properties: { q: { type: 'string' } },
-      required: ['q'],
-    },
-    permissions: [],
-    timeoutMs: 2_000,
-    parallelSafe: true,
-    execute: async (input) => `ECHO:${input.q}`,
+  await retry429(async () => {
+    const registry = new ToolRegistry().register({
+      id: 'live:echo',
+      name: 'echo',
+      description: 'Returns the text it is given.',
+      inputSchema: {
+        type: 'object',
+        properties: { q: { type: 'string' } },
+        required: ['q'],
+      },
+      permissions: [],
+      timeoutMs: 2_000,
+      parallelSafe: true,
+      execute: async (input) => `ECHO:${input.q}`,
+    })
+    const events = []
+    for await (const event of runChat({
+      requestId: 'live-tool-turn',
+      adapter,
+      model: MODEL,
+      messages: [
+        {
+          role: 'user',
+          content: 'You must call the tool "echo" with {"q":"hello"} first. After you receive the tool result, reply with the exact tool output only.',
+        },
+      ],
+      tools: [
+        {
+          name: 'echo',
+          description: 'Returns the text it is given.',
+          parameters: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+        },
+      ],
+      registry,
+      granted: new Set(),
+      signal: new AbortController().signal,
+      maxToolRounds: 3,
+    })) {
+      events.push(event)
+    }
+    const completed = events.filter((e) => e.type === 'tool_call.completed')
+    const executed = events.filter((e) => e.type === 'tool.execution.completed')
+    const failed = events.filter((e) => e.type === 'tool.execution.failed')
+    const done = events.some((e) => e.type === 'stream.completed')
+    if (completed.length === 0) {
+      report('tool-round', false, 'model did not request a tool call')
+    } else {
+      assert.ok(executed.length > 0 && failed.length === 0, 'tool executed without failure')
+      assert.equal(executed[0].output, 'ECHO:hello')
+      assert.ok(done, 'turn completed')
+      const rounds = events.find((e) => e.type === 'stream.completed')?.rounds
+      report('tool-round', true, `calls=${completed.length} executed=${executed.length} rounds=${rounds}`)
+    }
   })
-  const events = []
-  for await (const event of runChat({
-    requestId: 'live-tool-turn',
-    adapter,
-    model: MODEL,
-    messages: [
-      {
-        role: 'user',
-        content: 'You must call the tool "echo" with {"q":"hello"} first. After you receive the tool result, reply with the exact tool output only.',
-      },
-    ],
-    tools: [
-      {
-        name: 'echo',
-        description: 'Returns the text it is given.',
-        parameters: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
-      },
-    ],
-    registry,
-    granted: new Set(),
-    signal: new AbortController().signal,
-    maxToolRounds: 3,
-  })) {
-    events.push(event)
-  }
-  const completed = events.filter((e) => e.type === 'tool_call.completed')
-  const executed = events.filter((e) => e.type === 'tool.execution.completed')
-  const failed = events.filter((e) => e.type === 'tool.execution.failed')
-  const done = events.some((e) => e.type === 'stream.completed')
-  if (completed.length === 0) {
-    report('tool-round', false, 'model did not request a tool call')
-  } else {
-    assert.ok(executed.length > 0 && failed.length === 0, 'tool executed without failure')
-    assert.equal(executed[0].output, 'ECHO:hello')
-    assert.ok(done, 'turn completed')
-    const finalText = events.find((e) => e.type === 'stream.completed')?.rounds
-    report('tool-round', true, `calls=${completed.length} executed=${executed.length} rounds=${finalText}`)
-  }
 } catch (error) {
   report('tool-round', false, String(error?.message ?? error))
 }
 
-// 4. Cancellation keeps partial text and stops -----------------------------
+// 4. Reasoning Controller live matrix --------------------------------------
 try {
-  const controller = new AbortController()
-  let partial = ''
-  let stopped = false
-  try {
-    for await (const event of adapter.stream({
-      model: MODEL,
-      messages: [{ role: 'user', content: 'Write a long paragraph about the sea, at least 200 words.' }],
-      signal: controller.signal,
-    })) {
-      if (event.type === 'text.delta') {
-        partial += event.text
-        if (partial.length >= 10) {
-          controller.abort()
-          stopped = true
+  const modelInfo = { id: MODEL, maxOutputTokens: 32768 }
+  const providerId = 'live-provider'
+  const modelCaps = reasoningCapabilities.resolveReasoningCapabilities({
+    providerId,
+    providerKind: 'openai',
+    baseUrl: BASE_URL,
+    model: modelInfo,
+  })
+  assert.deepEqual([...modelCaps.efforts], ['low', 'high', 'xhigh', 'max'])
+
+  const medium = reasoning.planReasoning({
+    requested: true,
+    effort: 'medium',
+    providerId,
+    providerKind: 'openai',
+    baseUrl: BASE_URL,
+    model: modelInfo,
+  })
+  assert.deepEqual(medium.wire, {}, 'unsupported medium is not sent')
+
+  for (const level of ['low', 'high', 'xhigh', 'max']) {
+    await retry429(async () => {
+      const plan = reasoning.planReasoning({
+        requested: true,
+        effort: level,
+        providerId,
+        providerKind: 'openai',
+        baseUrl: BASE_URL,
+        model: modelInfo,
+      })
+      assert.deepEqual(plan.wire, { reasoning_effort: level })
+      const { text, reasoningText, finish, usage } = await streamOnce({
+        extraBody: plan.wire,
+        prompt: 'What is 37 * 48? Answer only the number.',
+        maxOutputTokens: 2048,
+      })
+      assert.equal(finish, 'stop')
+      assert.match(text, /1776/, `reply text was ${JSON.stringify(text.slice(0, 60))}`)
+      report(
+        `reasoning.${level}`,
+        true,
+        `wire=${JSON.stringify(plan.wire)} reasoningChars=${reasoningText.length} reasoningTokens=${usage?.reasoningTokens ?? 'n/a'}`
+      )
+    })
+  }
+
+  await retry429(async () => {
+    const plan = reasoning.planReasoning({
+      requested: false,
+      providerId,
+      providerKind: 'openai',
+      baseUrl: BASE_URL,
+      model: modelInfo,
+    })
+    assert.equal(plan.active, false)
+    assert.deepEqual(plan.wire, { thinking: { type: 'disabled' } })
+    const { text, reasoningText, finish, usage } = await streamOnce({
+      extraBody: plan.wire,
+      prompt: 'What is 37 * 48? Answer only the number.',
+      maxOutputTokens: 1024,
+    })
+    assert.equal(finish, 'stop')
+    assert.match(text, /1776/)
+    assert.equal(reasoningText.length, 0, 'Off produced no reasoning text')
+    assert.equal(usage?.reasoningTokens ?? 0, 0, 'Off produced zero reasoning tokens')
+    report('reasoning.off', true, `wire=${JSON.stringify(plan.wire)} reasoningTokens=0`)
+  })
+} catch (error) {
+  report('reasoning', false, String(error?.message ?? error))
+}
+
+// 5. Cancellation keeps partial text and stops -----------------------------
+try {
+  await retry429(async () => {
+    const controller = new AbortController()
+    let partial = ''
+    let stopped = false
+    try {
+      for await (const event of adapter.stream({
+        model: MODEL,
+        messages: [{ role: 'user', content: 'Write a long paragraph about the sea, at least 200 words.' }],
+        stream: true,
+        signal: controller.signal,
+      })) {
+        if (event.type === 'text.delta') {
+          partial += event.text
+          if (partial.length >= 10) {
+            controller.abort()
+            stopped = true
+          }
         }
       }
+    } catch {
+      // the adapter surfaces the abort as an error
     }
-  } catch {
-    // the adapter surfaces the abort as an error
-  }
-  assert.equal(stopped, true, 'abort happened after first text')
-  assert.ok(partial.length >= 10, 'partial text kept')
-  report('cancellation', true, `kept ${partial.length} chars after abort`)
+    assert.equal(stopped, true, 'abort happened after first text')
+    assert.ok(partial.length >= 10, 'partial text kept')
+    report('cancellation', true, `kept ${partial.length} chars after abort`)
+  })
 } catch (error) {
   report('cancellation', false, String(error?.message ?? error))
 }
 
-// 5. Auth error is honest --------------------------------------------------
+// 6. Auth error is honest --------------------------------------------------
 try {
   const bad = createOpenAICompatibleAdapter({
     id: 'bad',

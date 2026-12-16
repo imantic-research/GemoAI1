@@ -29,7 +29,6 @@ export type EngineSettingsState = {
   skillPromptBudget: number
   memoryEnabled: boolean
   skillEvolution: boolean
-  traceDisplay: 'speech' | 'full'
 }
 
 const KEY = 'gemocode:chat-runtime'
@@ -51,7 +50,6 @@ const DEFAULTS: EngineSettingsState = {
   loopDeadlineMinutes: 30,
   memoryEnabled: true,
   skillEvolution: true,
-  traceDisplay: 'full',
 }
 
 /** قراءة المفتاح الحالي، مع ترحيل المفتاح القديم مرة واحدة إن وُجد */
@@ -99,7 +97,6 @@ const read = (): EngineSettingsState => {
     dynamicStepBudget: bool('dynamicStepBudget', DEFAULTS.dynamicStepBudget),
     memoryEnabled: bool('memoryEnabled', DEFAULTS.memoryEnabled),
     skillEvolution: bool('skillEvolution', DEFAULTS.skillEvolution),
-    traceDisplay: saved.traceDisplay === 'speech' ? 'speech' : 'full',
     toolOutputBudget:
       Number(saved.toolOutputBudget) === 0
         ? 0

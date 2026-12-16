@@ -11,6 +11,24 @@
 
 ## v3.5 — إعادة بناء نظام التفكير الموحّد + إزالة الإخفاء (2026-12-16)
 
+- **تحقق حي (2026-12-16، discovery-api، deepseek-v4.1-flash-1017):** 10/10 في
+  `scripts/live-smoke.mjs`: النماذج (10، والنموذج نشط بسياق 1,048,576)، بث النص
+  والتفكير، جولة أداة كاملة، الإلغاء، رفض المفتاح الخاطئ. تأكيد حي للـwire:
+  `low/high/xhigh/max` مقبولة (`reasoning_effort`)، `medium/minimal` مرفوضة 400،
+  `thinking:{type:"disabled"}` و`reasoning_effort:"none"` يطفئان التفكير فعلاً (0
+  توكنات تفكير)، `enable_thinking:false` يُتجاهل، ودمج `thinking disabled` مع
+  `reasoning_effort` يعيد التفكير (تعارض لا يُرسل). القناة المشتركة تعيد 429
+  أحياناً والسكربت يعيد المحاولة ويبلّغ بصدق.
+- **قدرات DeepSeek V4.1 مصححة:** الجهود المدعومة أصبحت `low/high/xhigh/max`
+  (بدل low/high) لـ`deepseek-v4.1-flash-1017` و`gemo-2.7`، وتعلم رفض القيمة
+  من رسالة «must be …» يعلّم القيمة المرفوضة فقط دون تسميم المعامل كله.
+- **تنظيف التعارضات القديمة:** `capabilityRegistry` صار يقرأ من نفس المتحكم
+  (حُذف `dialectFor`/`ProviderDialect`/مصفوفة العائلة المكررة)؛ `EffortControl`
+  و`ModelPicker` يعرضان الحالة الفعلية للنماذج التي لا تقبل الإطفاء ويعطّلان
+  المفتاح لها؛ `toolLiveStatus` يستخدم مفاتيح الجهود الجديدة (xhigh/max) ويقرأ
+  القدرات الفعلية؛ `requestSnapshot` يحسب الدعم من القدرات لا من طول قائمة الجهود؛
+  حُذف إعداد `Trace display` القديم ومفاتيحه وأنماطه الميتة نهائياً؛ التفكير
+  مفعّل افتراضياً للإعدادات الجديدة مع احترام "false" المحفوظة.
 - **معمارية واحدة:** `src/services/reasoning/` (types, capabilities, adapters, planner,
   index) هي المرجع الوحيد؛ حُذف `services/providers/capabilities.ts` و
   `services/chat/reasoningPlan.ts`. `planReasoning` يعيد خطة واحدة: `supported`,

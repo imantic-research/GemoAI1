@@ -1,6 +1,6 @@
 import type { ChatModel } from '../api/types.js'
 import { useProviders, getActiveModelEffort, getActiveModelId, getActiveProvider, getModelInfoIn } from '../providers/store.js'
-import { getSupportedEfforts, type EffortLevel } from '../reasoning/capabilities.js'
+import { resolveReasoningCapabilities, type EffortLevel } from '../reasoning/capabilities.js'
 
 export const REQUEST_SNAPSHOT_SCHEMA_VERSION = 1
 
@@ -36,8 +36,14 @@ export const captureRequestSnapshot = (options?: {
   const modelId = getActiveModelId()
   const modelInfo = getModelInfoIn(provider, modelId)
   const thinking = options?.thinking === true
+  const context = { providerKind: provider.kind, baseUrl: provider.baseUrl }
+  const capabilities = resolveReasoningCapabilities({
+    providerId: provider.id,
+    ...context,
+    model: modelInfo ?? { id: modelId },
+  })
   const effort = thinking
-    ? resolveSnapshotEffort(provider.id, modelId, options?.effort ?? getActiveModelEffort())
+    ? resolveSnapshotEffort(provider.id, modelId, options?.effort ?? getActiveModelEffort(), context)
     : undefined
   return {
     schemaVersion: REQUEST_SNAPSHOT_SCHEMA_VERSION,
@@ -49,7 +55,7 @@ export const captureRequestSnapshot = (options?: {
     capabilitySnapshot: {
       contextLength: modelInfo?.contextLength ?? null,
       maxOutputTokens: modelInfo?.maxOutputTokens ?? null,
-      reasoningSupported: thinking && getSupportedEfforts(provider.id, modelInfo ?? { id: modelId }).length > 0,
+      reasoningSupported: thinking && capabilities.supportsThinking,
       toolCalling: 'unknown',
     },
     createdAt: Date.now(),
@@ -60,12 +66,18 @@ export const captureRequestSnapshot = (options?: {
 export const resolveSnapshotEffort = (
   providerId: string,
   modelId: string,
-  effort: EffortLevel | undefined
+  effort: EffortLevel | undefined,
+  context?: { providerKind?: string; baseUrl?: string }
 ): EffortLevel | undefined => {
   if (effort === undefined) {
     return undefined
   }
-  const supported = getSupportedEfforts(providerId, { id: modelId })
+  const supported = resolveReasoningCapabilities({
+    providerId,
+    providerKind: context?.providerKind,
+    baseUrl: context?.baseUrl,
+    model: { id: modelId },
+  }).efforts
   return supported.includes(effort) ? effort : undefined
 }
 
@@ -85,6 +97,12 @@ export const deriveSnapshotFromMessage = (message: {
   const activeProvider = getActiveProvider()
   const owner = findProviderOwningModel(legacyModelId)
   const provider = owner ?? activeProvider
+  const legacyContext = { providerKind: provider.kind, baseUrl: provider.baseUrl }
+  const legacyCaps = resolveReasoningCapabilities({
+    providerId: provider.id,
+    ...legacyContext,
+    model: getModelInfoIn(provider, legacyModelId) ?? { id: legacyModelId },
+  })
   const snapshot: RequestSnapshot = {
     schemaVersion: REQUEST_SNAPSHOT_SCHEMA_VERSION,
     providerId: provider.id,
@@ -92,7 +110,12 @@ export const deriveSnapshotFromMessage = (message: {
     thinking: legacyThinking,
     ...(legacyThinking
       ? (() => {
-          const effort = resolveSnapshotEffort(provider.id, legacyModelId, getActiveModelEffort())
+          const effort = resolveSnapshotEffort(
+            provider.id,
+            legacyModelId,
+            getActiveModelEffort(),
+            legacyContext
+          )
           return effort ? { effort } : {}
         })()
       : {}),
@@ -100,8 +123,7 @@ export const deriveSnapshotFromMessage = (message: {
     capabilitySnapshot: {
       contextLength: getModelInfoIn(provider, legacyModelId)?.contextLength ?? null,
       maxOutputTokens: getModelInfoIn(provider, legacyModelId)?.maxOutputTokens ?? null,
-      reasoningSupported:
-        legacyThinking && getSupportedEfforts(provider.id, { id: legacyModelId }).length > 0,
+      reasoningSupported: legacyThinking && legacyCaps.supportsThinking,
       toolCalling: 'unknown',
     },
     createdAt: message.createdAt,

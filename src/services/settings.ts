@@ -220,7 +220,9 @@ export const useSettings = create<Settings>(() => ({
   location: initialLocation(),
   themePreference: initialThemePreference(),
   voiceInputLang: initialVoiceInputLang(),
-  thinking: read(KEYS.thinking) === 'true',
+  // Thinking is on by default for reasoning models; an explicit stored "false"
+  // still turns it off where the model has a native off switch.
+  thinking: read(KEYS.thinking) !== 'false',
   botCharacter: (
     ['clover', 'pill', 'cloud', 'star'] as const
   ).includes(read(KEYS.botCharacter) as 'clover')

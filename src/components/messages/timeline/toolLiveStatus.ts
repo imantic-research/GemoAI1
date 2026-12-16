@@ -1,7 +1,16 @@
 import { useMemo } from 'react'
-import { useTranslate } from '../../../i18n/index.js'
+import { useTranslate, type TranslationKey } from '../../../i18n/index.js'
 import { useSettings } from '../../../services/settings.js'
-import { getActiveModelEffort } from '../../../services/providers/store.js'
+import {
+  getActiveModelEffort,
+  getActiveModelId,
+  getActiveModelInfo,
+  useProviders,
+} from '../../../services/providers/store.js'
+import {
+  EFFORT_LEVEL_KEYS,
+  resolveReasoningCapabilities,
+} from '../../../services/reasoning/capabilities.js'
 import { useToolRuntime } from '../../../services/tools/toolRuntime.js'
 import { deriveActivityTimeline } from '../../../services/chat/activity.js'
 import type { Step } from '../../../services/chat/view.js'
@@ -24,19 +33,26 @@ export const useToolLiveStatus = (
   const t = useTranslate()
   const runtimePhase = useToolRuntime((state) => state.sessions[sessionId]?.phase)
   const runtimeSince = useToolRuntime((state) => state.sessions[sessionId]?.since)
-  const thinkingOn = useSettings((state) => state.thinking)
-  const effort = thinkingOn ? getActiveModelEffort() : undefined
-  const effortLabel = effort
-    ? t(
-        effort === 'minimal'
-          ? 'modelEffortMinimal'
-          : effort === 'low'
-            ? 'modelEffortLow'
-            : effort === 'medium'
-              ? 'modelEffortMedium'
-              : 'modelEffortHigh'
-      )
-    : undefined
+  const thinkingSetting = useSettings((state) => state.thinking)
+  const providers = useProviders((state) => state.providers)
+  const activeId = useProviders((state) => state.activeId)
+  const provider = providers.find((item) => item.id === activeId)
+  const activeModelId = getActiveModelId()
+  const modelInfo = activeModelId ? getActiveModelInfo(activeModelId) : null
+  const caps = provider
+    ? resolveReasoningCapabilities({
+        providerId: provider.id,
+        providerKind: provider.kind,
+        baseUrl: provider.baseUrl,
+        model: modelInfo ?? { id: activeModelId ?? provider.id },
+      })
+    : null
+  const thinkingActive = caps?.supportsThinking
+    ? thinkingSetting || !caps.canDisable
+    : false
+  const rawEffort = thinkingActive ? getActiveModelEffort() : undefined
+  const effort = rawEffort && caps?.efforts.includes(rawEffort) ? rawEffort : undefined
+  const effortLabel = effort ? t(EFFORT_LEVEL_KEYS[effort] as TranslationKey) : undefined
 
   const withEffort = (title: string): string => (effortLabel ? `${title} · ${effortLabel}` : title)
 

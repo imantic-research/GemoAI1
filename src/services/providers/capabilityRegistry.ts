@@ -1,10 +1,9 @@
 import {
-  getSupportedEfforts,
-  isEffortUnsupported,
-  resolveModelReasoningCapabilities,
+  resolveReasoningCapabilities,
   supportsThinking,
   type EffortLevel,
 } from '../reasoning/capabilities.js'
+import type { ModelReasoningCapabilities } from '../reasoning/types.js'
 import { getActiveProvider, getModelInfoIn, useProviders } from './store.js'
 import { classifyModelModality, isChatCapableModel } from './modelModality.js'
 import { cachedVisionVerdict } from './visionProbe.js'
@@ -17,11 +16,11 @@ export type CapabilityStatus = 'supported' | 'unsupported' | 'unknown'
 export type ModelCapabilityReport = {
   providerId: string
   modelId: string
-  /** اسم عائلة الموديل إن مُطابق (للتشخيص فقط — ليس دليلًا كافيًا وحده) */
+  /** اسم عائلة الموديل إن طابق (للتشخيص فقط — ليس دليلًا كافيًا وحده) */
   familyMatch?: string
   reasoning: CapabilityStatus
   reasoningEfforts: EffortLevel[]
-  /** Dialect تعطيل التفكير الخاصة بالمزوّد (انظر dialects) */
+  /** وصف حقل تعطيل التفكير الفعلي لهذا الموديل */
   thinkingDisable: string
   toolCalling: CapabilityStatus
   parallelToolCalls: CapabilityStatus
@@ -47,52 +46,68 @@ export type CapabilitySource =
 
 export type ModelDiagnostics = { sources: Partial<Record<keyof ModelCapabilityReport, CapabilitySource>> }
 
-const FAMILY_RULES: { re: RegExp; family: string; reasoning: CapabilityStatus }[] = [
-  { re: /^claude/i, family: 'claude', reasoning: 'supported' },
-  { re: /^(glm-?5|glm-[4-9](\.[5-9])?)/i, family: 'glm', reasoning: 'supported' },
-  { re: /^kimi/i, family: 'kimi', reasoning: 'supported' },
-  { re: /^deepseek/i, family: 'deepseek', reasoning: 'supported' },
-  { re: /^(o[134](-|$)|gpt-5|gpt-6)/i, family: 'openai-reasoning', reasoning: 'supported' },
-  { re: /^qwen3/i, family: 'qwen3', reasoning: 'supported' },
-  { re: /^(llama|mistral|mixtral)/i, family: 'non-reasoning', reasoning: 'unsupported' },
-  { re: /^(deepseek-chat|glm-4(-air|-flash)?)/i, family: 'non-reasoning', reasoning: 'unsupported' },
-]
+type ProviderLike = { id: string; kind: string; baseUrl?: string }
+type ModelLike = {
+  id: string
+  outputModalities?: string[]
+  inputModalities?: string[]
+  contextLength?: number | null
+  maxOutputTokens?: number | null
+  streaming?: boolean
+}
 
-const familyOf = (modelId: string): { family: string; reasoning: CapabilityStatus } | null => {
-  for (const rule of FAMILY_RULES) {
-    if (rule.re.test(modelId)) {
-      return { family: rule.family, reasoning: rule.reasoning }
-    }
+const reasoningCapsOf = (provider: ProviderLike | undefined, model: ModelLike) =>
+  resolveReasoningCapabilities({
+    providerId: provider?.id,
+    providerKind: provider?.kind,
+    baseUrl: provider?.baseUrl,
+    model,
+  })
+
+const describeThinkingDisable = (caps: ModelReasoningCapabilities): string => {
+  if (!caps.supportsThinking) {
+    return 'not applicable (model has no reasoning mode)'
   }
-  return null
+  if (!caps.canDisable) {
+    return 'no off switch (model always reasons; constraint shown in UI)'
+  }
+  switch (caps.offStrategy) {
+    case 'none-effort':
+      return 'reasoning_effort: "none"'
+    case 'thinking-disabled':
+      return 'thinking: { type: "disabled" }'
+    case 'enable-thinking-false':
+      return 'enable_thinking: false'
+    case 'omit':
+      return 'omit reasoning fields (provider default is non-thinking)'
+    default:
+      return 'unknown'
+  }
 }
 
 /** تقرير قدرات موحّد لموديل داخل مزوّد محدد (مثلث الحقيقة مع مصدر كل قدرة) */
 export const getModelCapabilities = (
-  provider: { id: string; kind: string } | undefined,
-  model: { id: string; outputModalities?: string[]; inputModalities?: string[]; contextLength?: number | null; maxOutputTokens?: number | null; streaming?: boolean },
+  provider: ProviderLike | undefined,
+  model: ModelLike,
   diagnostics?: ModelDiagnostics
 ): ModelCapabilityReport => {
   const modelId = model.id
-  const efforts = getSupportedEfforts(provider?.id ?? '', { id: modelId, outputModalities: model.outputModalities })
-  const family = familyOf(modelId)
+  // One resolver owns reasoning facts: the report mirrors the controller.
+  const caps = reasoningCapsOf(provider, model)
+  const efforts = [...caps.efforts]
   const inputs = model.inputModalities ?? []
   const outputs = model.outputModalities ?? []
-  const staticCaps = resolveModelReasoningCapabilities({ id: modelId, outputModalities: model.outputModalities })
-  const reasoning: CapabilityStatus =
-    staticCaps.supportsThinking || isEffortUnsupported(provider?.id ?? '', modelId)
-      ? staticCaps.supportsThinking && efforts.length > 0
-        ? 'supported'
-        : staticCaps.supportsThinking
-          ? 'supported'
-          : 'unsupported'
-      : 'unknown'
+  const reasoning: CapabilityStatus = caps.supportsThinking
+    ? 'supported'
+    : caps.source === 'unknown'
+      ? 'unknown'
+      : 'unsupported'
   const note = (key: keyof ModelCapabilityReport, source: CapabilitySource) => {
     if (diagnostics?.sources) {
       diagnostics.sources[key] = source
     }
   }
-  note('reasoning', efforts.length > 0 ? 'effort-matrix' : 'family-inference')
+  note('reasoning', caps.source === 'unknown' ? 'none' : 'effort-matrix')
   const metadataVision = inputs.includes('image')
   const familyProfile = classifyModelModality(model)
   const familyVision = familyProfile.inputs.includes('vision-input')
@@ -117,10 +132,10 @@ export const getModelCapabilities = (
   return {
     providerId: provider?.id ?? '',
     modelId,
-    familyMatch: family?.family,
+    familyMatch: caps.family !== 'unknown' ? caps.family : undefined,
     reasoning,
     reasoningEfforts: efforts,
-    thinkingDisable: thinkingDisableDialect(provider),
+    thinkingDisable: describeThinkingDisable(caps),
     toolCalling: modelSupportsTools(modelId) === true ? 'supported' : modelSupportsTools(modelId) === false ? 'unsupported' : 'unknown',
     parallelToolCalls: 'unknown',
     vision,
@@ -140,7 +155,7 @@ export const getModelCapabilities = (
 }
 
 export const visionEvidenceOf = (
-  provider: { id: string; kind: string } | undefined,
+  provider: { id: string; kind: string; baseUrl?: string } | undefined,
   model: { id: string; inputModalities?: string[]; outputModalities?: string[] }
 ): { active: boolean; source: CapabilitySource; status: CapabilityStatus } => {
   const diagnostics: ModelDiagnostics = { sources: {} }
@@ -152,11 +167,11 @@ export const visionEvidenceOf = (
   }
 }
 
-/** هل نمط تعطيل التفكير لهذا المزوّد معروف (Dialect خاص لا يُفترض للجميع) */
-export const thinkingDisableDialect = (provider: { kind: string } | undefined): string =>
-  provider?.kind === 'anthropic'
-    ? 'send thinking: { type: "disabled" } (Anthropic Messages)'
-    : 'native provider disable field (none/disabled/enable_thinking:false) or omit when unsupported'
+/** وصف حقل التعطيل من نفس المتحكم — لا مصفوفة مزوّدين ثانية هنا. */
+export const thinkingDisableDialect = (
+  provider: ProviderLike | undefined,
+  model: ModelLike = { id: '' }
+): string => describeThinkingDisable(reasoningCapsOf(provider, model))
 
 /** الأدوات: مجرّبة حقيقة في المصفوفة لعمليات موديلات محددة، وإلا unknown (لا نفترض) */
 const TOOL_TESTED: Record<string, boolean> = {
@@ -176,39 +191,6 @@ const modelSupportsTools = (modelId: string): boolean | null => {
     return known
   }
   return null // unknown — لا دليل
-}
-
-export type ProviderDialect = {
-  /** كيف يُفعّل التفكير */
-  thinkingOn: (effort?: EffortLevel) => Record<string, unknown>
-  /** كيف يُعطّل (لا معاملات تفعيل إطلاقًا) */
-  thinkingOff: () => Record<string, unknown>
-  /** تمرير Tool Calls */
-  toolsParam: (tools: unknown[]) => Record<string, unknown>
-  /** طلب JSON (Structured Output) — only if actually supported */
-  jsonParam?: (json: boolean) => Record<string, unknown>
-  /** قراءة Usage من الاستجابة/الاستثناءات */
-  usageFromStream: 'stream_options.include_usage'
-}
-
-export const dialectFor = (kind: string): ProviderDialect => {
-  switch (kind) {
-    case 'openai':
-      return {
-        thinkingOn: (effort) => (effort ? { reasoning_effort: effort } : {}),
-        thinkingOff: () => ({}), // لا معاملات — حذف كامل
-        toolsParam: (tools) => (tools.length > 0 ? { tools, tool_choice: 'auto' } : {}),
-        jsonParam: (json) => (json ? { response_format: { type: 'json_object' } } : {}),
-        usageFromStream: 'stream_options.include_usage',
-      }
-    default:
-      return {
-        thinkingOn: () => ({}),
-        thinkingOff: () => ({}),
-        toolsParam: () => ({}),
-        usageFromStream: 'stream_options.include_usage',
-      }
-  }
 }
 
 export type DiscoveryOutcome = {
@@ -343,8 +325,8 @@ export const getActiveModelCapabilities = (): ModelCapabilityReport | null => {
   return getModelCapabilities(provider, info ?? { id: modelId })
 }
 
-/** SupportsThinking الموحّد (لكل الموديلات) — مع provider/mInfo الحقيقيين */
+/** SupportsThinking الموحّد (لكل الموديلات) — من نفس وحدة التفكير */
 export const modelSupportsThinking = (
-  provider: { id: string; kind: string } | undefined,
+  provider: { id: string; kind: string; baseUrl?: string } | undefined,
   model: { id: string; outputModalities?: string[] } | undefined
 ): boolean => supportsThinking(provider, model)

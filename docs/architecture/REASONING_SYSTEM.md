@@ -83,7 +83,7 @@ Modified (core):
 | Claude 4.6 | Anthropic `/v1/messages` | `anthropic` | `thinking:{type:"disabled"}` | low, medium, high, max | yes (`adaptive` + `display:"summarized"`) | |
 | Claude 4.7+ | Anthropic `/v1/messages` | `anthropic` | `thinking:{type:"disabled"}` | low, medium, high, xhigh, max | yes | |
 | Claude ≤ 3.5 | — | — | — | none | — | thinking unsupported |
-| deepseek-v4.1-flash-1017, gemo-2.7 | OpenAI chat | `deepseek` | `thinking:{type:"disabled"}` | low, high | yes | unknown effort falls back to Auto, never disables |
+| deepseek-v4.1-flash-1017, gemo-2.7 | OpenAI chat | `deepseek` | `thinking:{type:"disabled"}` (also `reasoning_effort:"none"`) | low, high, xhigh, max | yes | live-verified 2026-12-16: `medium`/`minimal` get 400; `enable_thinking:false` is ignored; unknown effort falls back to Auto, never disables |
 | glm-5.3 | OpenAI chat | `zai` | `thinking:{type:"disabled"}` | low, medium, high | yes | |
 | kimi-k3.1-pro | OpenAI chat | `moonshot` | not supported (`canDisable:false`) | low, medium, high | yes | always thinks; constraint |
 | qwen3.8-27b | OpenAI chat | `alibaba` | `enable_thinking:false` | low, medium, high | yes | |
@@ -93,8 +93,10 @@ Modified (core):
 Notes:
 
 - Claude served through a non-Anthropic explicit endpoint (OpenAI-compatible
-  gateway) is planned as `openai-chat` / `openai-compatible`; Claude on
-  `api.anthropic.com` or `providerKind: 'anthropic'` uses the native adapter.
+  gateway) is planned as `openai-chat` / `openai-compatible`, with `reasoning_effort`
+  for levels and field omission for Off (no Anthropic-only fields are sent to a
+  generic gateway); Claude on `api.anthropic.com` or `providerKind: 'anthropic'`
+  uses the native adapter.
 - When a server rejects a reasoning field, `stream/index.ts` learns it via
   `markReasoningParamUnsupported` and retries without it (keeps thinking on).
 - Learned capability receipts persist under the existing `localStorage` keys
@@ -114,7 +116,39 @@ of provider wire format.
 
 ## 5. Tests and evidence
 
-- Simulated (no live API key in this environment):
+### Live verification — deepseek-v4.1-flash-1017 (2026-12-16)
+
+Endpoint: `https://discovery-api.intern-ai.org.cn/v1`, model
+`deepseek-v4.1-flash-1017` (key supplied by the owner, never stored in the repo).
+`GET /models` returned 10 models; the requested model is active with context
+1,048,576 and text+image input. `node scripts/live-smoke.mjs`: **10/10 passed**.
+
+| Probe (real HTTP) | Result |
+| --- | --- |
+| `reasoning_effort: low` via controller | 200, reasoning streamed, 26 reasoning tokens |
+| `reasoning_effort: high` via controller | 200, reasoning streamed, 26 reasoning tokens |
+| `reasoning_effort: xhigh` via controller | 200, reasoning streamed, 26 reasoning tokens |
+| `reasoning_effort: max` via controller | 200, reasoning streamed, 30 reasoning tokens |
+| `reasoning_effort: medium` (raw) | 400 `upstream_request_rejected`: must be low, high, xhigh, max, or integer in chat_template_kwargs |
+| `reasoning_effort: minimal` (raw) | 400 same message |
+| `reasoning_effort: none` (raw) | 200, zero reasoning tokens |
+| `thinking: {type:"disabled"}` via controller Off | 200, zero reasoning text, zero reasoning tokens |
+| `enable_thinking: false` (raw) | 200 but reasoning still produced → ignored, not used |
+| `thinking disabled` + `reasoning_effort: high` | 200 but reasoning returned → conflicting pair, never sent |
+| SSE stream (plain / effort high) | `delta.reasoning_content` before `delta.content`, finish `stop`, usage reported |
+| Tool round (runChat) | 1 call, 1 executed, 2 rounds, completed |
+| Cancellation | 13 partial chars kept after abort |
+| Invalid key | rejected with code `auth` |
+
+The shared channel returned occasional 429 `Channel rate limit reached for model`;
+the live script retries 429 with a pause and reports it instead of hiding it.
+
+### Automated (simulated, no network)
+
+  - `tests/reasoning-system.test.mjs` — 19 tests: capabilities, controller plans,
+    adapter streams, live-matrix wire expectations, capability report parity,
+    timeline/view hiding guards.
+- Other suites:
   - `tests/reasoning-system.test.mjs` — capability matrix, controller plans and
     exact wire bodies for OpenAI/Anthropic/DeepSeek/GLM/Kimi/Qwen/Atria/unknown,
     OpenAI stream aliases, Anthropic native request + SSE parse (thinking,
@@ -124,8 +158,10 @@ of provider wire format.
   - `tests/engine.test.mjs`, `tests/engine-integration.test.mjs` — engine loop,
     tool calls, cancellation, errors.
   - Full `npm run test:unit`, `npm run type`, `npm run lint`, `npm run build`.
-- Live provider integration: not run (no `GEMO_API_KEY` / provider keys in
-  this environment). `scripts/live-smoke.mjs` remains the path when keys exist.
+- Live provider verification ran for `deepseek-v4.1-flash-1017` only; other
+  provider families (OpenAI, Anthropic, GLM, Kimi, Qwen, Atria) are covered by
+  the simulated adapter/request tests. `scripts/live-smoke.mjs` accepts
+  `GEMO_BASE_URL`/`GEMO_MODEL`/`GEMO_API_KEY` to probe them when keys exist.
 
 ## 6. Remaining limits
 
@@ -136,5 +172,5 @@ of provider wire format.
   the exact provider minimum/maximum clipping is enforced in the planner.
 - A reasoning-only model cannot be forced off by the API; the UI states the
   constraint and keeps the lowest implicit behavior instead of claiming Off.
-- `Trace display` settings no longer suppress timeline content; the setting
-  remains in settings storage for backward compatibility only.
+- The old `Trace display` setting was removed completely (store, keys, CSS); it
+  no longer suppressed timeline content.

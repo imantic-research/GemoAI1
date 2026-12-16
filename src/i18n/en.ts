@@ -1372,14 +1372,6 @@ export const en = {
   memoryConflictReplaced: 'Replaced an older memory with the updated value.',
   memoryLayerHint: 'Four layers: working = this session (24h), episodic = session summaries, semantic = durable facts, procedural = collaboration preferences and methods.',
 
-  traceDisplayTitle: 'Trace display',
-  traceDisplayHint: '"Speech only" shows a short natural-language summary (built from real steps, never invented); "Full work" shows every step, tool call and log.',
-  traceDisplaySpeech: 'Speech only',
-  traceDisplayFull: 'Full work',
-  traceSpeechAnalyzed: 'Analyzed the request and context',
-  showEarlierSteps: 'Show {count} earlier steps',
-  thinkingShowMore: 'Show more',
-  thinkingShowLess: 'Show less',
   /* الجولة 15 — رأس الخط الزمني الموحّد + تبويبات Command/Output */
   actHeaderWorking: 'Working for {time}',
   actHeaderWorked: 'Worked for {time}',
@@ -1393,14 +1385,6 @@ export const en = {
   timelineOutputStderr: 'Error:',
   timelineOutputRunning: 'running',
   timelineOutputExited: 'exited',
-  traceSpeechSearched: 'Searched {count} source(s)',
-  traceSpeechReadLinks: 'Read {count} page(s)',
-  traceSpeechToolSteps: 'Ran {count} tool step(s)',
-  traceSpeechFiles: 'Delivered {count} file(s)',
-  traceSpeechVerified: 'Verified the result',
-  traceSpeechFixed: 'Self-check found and fixed {count} issue(s)',
-  traceSpeechDoneNote: 'Details are visible in "Full work" mode.',
-
   toolZipInspect: 'Inspecting archive',
   toolZipInspectDescription: 'Read-only inventory of an unpacked archive in the workspace: entries, total size, top-level structure, file-type histogram, largest files, project manifests, and flagged executables.',
 

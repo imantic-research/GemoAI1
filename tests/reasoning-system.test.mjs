@@ -26,7 +26,7 @@ globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-const { capabilities, reasoning, reasoningAdapters, activity, view } = await (
+const { capabilities, reasoning, reasoningAdapters, activity, view, capabilityRegistry } = await (
   await import('../scripts/unit-build.mjs')
 ).buildAndGet()
 const { loadEngine, loadMapper } = await import('./engine-build.mjs')
@@ -88,12 +88,16 @@ test('capabilities: requested deployment families + unknown models get no automa
   const atria = capabilities.resolveReasoningCapabilities({ model: model('atria-dawn') })
   assert.deepEqual([...atria.efforts], ['minimal', 'low', 'medium', 'high'])
 
+  // Live-verified on discovery-api (2026-12-16): low/high/xhigh/max accepted,
+  // medium and minimal rejected with 400.
   const ds = capabilities.resolveReasoningCapabilities({ model: model('deepseek-v4.1-flash-1017') })
   assert.equal(ds.dialect, 'deepseek')
-  assert.deepEqual([...ds.efforts], ['low', 'high'])
+  assert.deepEqual([...ds.efforts], ['low', 'high', 'xhigh', 'max'])
+  assert.equal(ds.canDisable, true)
+  assert.equal(ds.offStrategy, 'thinking-disabled')
 
   const gemo = capabilities.resolveReasoningCapabilities({ model: model('gemo-2.7') })
-  assert.deepEqual([...gemo.efforts], ['low', 'high'], 'Gemo-2.7 runs deepseek-v4.1-flash-1017')
+  assert.deepEqual([...gemo.efforts], ['low', 'high', 'xhigh', 'max'], 'Gemo-2.7 runs deepseek-v4.1-flash-1017')
 
   const glm = capabilities.resolveReasoningCapabilities({ model: model('glm-5.3') })
   assert.equal(glm.dialect, 'zai')
@@ -110,6 +114,43 @@ test('capabilities: requested deployment families + unknown models get no automa
   const unknown = capabilities.resolveReasoningCapabilities({ model: model('acme-nebulon-7b') })
   assert.equal(unknown.supportsThinking, false)
   assert.deepEqual([...unknown.efforts], [], 'unknown model must not get reasoning effort')
+})
+
+test('capability report mirrors the single resolver instead of a second matrix', () => {
+  const provider = { id: 'official-intern-ai', kind: 'openai', baseUrl: 'https://discovery-api.intern-ai.org.cn/v1' }
+  const report = capabilityRegistry.getModelCapabilities(provider, { id: 'deepseek-v4.1-flash-1017' })
+  assert.equal(report.reasoning, 'supported')
+  assert.deepEqual(report.reasoningEfforts, ['low', 'high', 'xhigh', 'max'])
+  assert.equal(report.thinkingDisable, 'thinking: { type: "disabled" }')
+  assert.equal(capabilityRegistry.modelSupportsThinking(provider, { id: 'deepseek-v4.1-flash-1017' }), true)
+
+  const unknown = capabilityRegistry.getModelCapabilities(provider, { id: 'acme-nebulon-7b' })
+  assert.equal(unknown.reasoning, 'unknown', 'unknown models are not granted reasoning')
+  assert.deepEqual(unknown.reasoningEfforts, [])
+
+  const alwaysOn = capabilityRegistry.getModelCapabilities(provider, { id: 'kimi-k3.1-pro' })
+  assert.match(alwaysOn.thinkingDisable, /no off switch/)
+
+  const viaGateway = capabilityRegistry.getModelCapabilities(
+    { id: 'openrouter', kind: 'openai', baseUrl: 'https://openrouter.ai/api/v1' },
+    { id: 'claude-opus-4-6' }
+  )
+  assert.equal(viaGateway.reasoning, 'supported')
+  assert.equal(viaGateway.thinkingDisable, 'omit reasoning fields (provider default is non-thinking)')
+})
+
+test('capabilities: supportsThinking is independent from having an effort list', () => {
+  const claude37 = capabilities.resolveReasoningCapabilities({ model: model('claude-3-7-sonnet') })
+  assert.equal(claude37.supportsThinking, true)
+  assert.equal(claude37.efforts.length, 0, 'manual-budget Claude exposes switch, not effort stops')
+  const provider = { id: 'p', kind: 'openai', baseUrl: 'https://api.example.test/v1' }
+  assert.equal(capabilities.supportsThinking(provider, model('claude-3-7-sonnet')), true)
+  assert.equal(capabilities.supportsThinking(provider, model('unknown-model-xyz')), false)
+  assert.equal(
+    capabilities.canDisableThinking('p', model('kimi-k3.1-pro')),
+    false,
+    'always-on model reports no off switch'
+  )
 })
 
 test('capabilities: learned server receipts refine per provider+model', () => {
@@ -188,6 +229,13 @@ test('controller: DeepSeek, GLM, Kimi, Qwen wire fields and forced constraints',
   assert.deepEqual(dsOff.wire, { thinking: { type: 'disabled' } })
   const dsOn = reasoning.planReasoning({ requested: true, effort: 'high', providerId: 'p', model: model('deepseek-v4.1-flash-1017') })
   assert.deepEqual(dsOn.wire, { reasoning_effort: 'high' })
+  for (const level of ['xhigh', 'max']) {
+    const plan = reasoning.planReasoning({ requested: true, effort: level, providerId: 'p', model: model('deepseek-v4.1-flash-1017') })
+    assert.deepEqual(plan.wire, { reasoning_effort: level }, `${level} is sent as-is`)
+  }
+  const dsMedium = reasoning.planReasoning({ requested: true, effort: 'medium', providerId: 'p', model: model('deepseek-v4.1-flash-1017') })
+  assert.deepEqual(dsMedium.wire, {}, 'unsupported effort is never sent; falls back to Auto')
+  assert.equal(dsMedium.active, true, 'unknown effort never disables reasoning')
 
   const glmOff = reasoning.planReasoning({ requested: false, providerId: 'p', model: model('glm-5.3') })
   assert.deepEqual(glmOff.wire, { thinking: { type: 'disabled' } })
