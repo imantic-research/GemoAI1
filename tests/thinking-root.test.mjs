@@ -166,6 +166,41 @@ test('team knowledge: Gemo knows M.r K, Amen and Yessir and says so in full and 
   assert.ok(lean.report.included.includes('PROJECT_KNOWLEDGE'), 'PROJECT_KNOWLEDGE survives the lean build')
 })
 
+test('thinking-off root: hidden helper calls send the off wire too', () => {
+  const engineSrc = read('src/services/chat/store/engine.ts')
+  assert.ok(engineSrc.includes('offReasoningWire(context, model)'), 'title helper honors Off')
+  assert.ok(
+    engineSrc.includes('offReasoningWire(providerContextForVision, model)'),
+    'auto-compact summary honors Off'
+  )
+  const streamSrc = read('src/services/chat/store/stream/index.ts')
+  assert.ok(
+    streamSrc.includes('offReasoningWire(ctx.providerContext, ctx.requestModel)'),
+    'background compact prefetch honors Off'
+  )
+  assert.ok(
+    read('src/services/memory/extract.ts').includes('offReasoningWire(context, model)'),
+    'memory extraction honors Off'
+  )
+  assert.ok(
+    read('src/services/tools/research.ts').includes('offReasoningWire(context, model)'),
+    'research helper turns honor Off'
+  )
+  const openai = read('src/services/api/openai.ts')
+  assert.ok(openai.includes('...reasoningFields'), 'completeText spreads the reasoning wire')
+})
+
+test('thinking-off root: a rejected reasoning field never silently turns thinking on', () => {
+  const stream = read('src/services/chat/store/stream/index.ts')
+  assert.ok(stream.includes('isEffortRejected(error, {'), 'retry is scoped to the fields sent')
+  assert.ok(stream.includes('effort: ctx.sentReasoningEffort'), 'the sent effort is passed')
+  const caps = read('src/services/reasoning/capabilities.ts')
+  assert.equal(caps.includes("offStrategy = 'omit'"), false, 'no silent omission fallback')
+  assert.ok(caps.includes("offStrategy = 'none-effort'"), 'DeepSeek falls back to the second off switch')
+  const adapters = read('src/services/reasoning/adapters.ts')
+  assert.equal(adapters.includes("wire: { thinking: { type: 'disabled' } }"), false, 'off wire follows capabilities')
+})
+
 test('legacy cleanup: dead chat helpers and ReadingBars are gone from the roots', () => {
   for (const dead of [
     'src/services/chat/clarify.ts',

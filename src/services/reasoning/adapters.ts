@@ -120,7 +120,7 @@ const anthropicFields = (
         active: false,
         forced: false,
         mode: 'off',
-        wire: { thinking: { type: 'disabled' } },
+        wire: disabledFields(capabilities),
       }
     }
     return {
@@ -165,7 +165,7 @@ const deepseekFields = (
 ): AdapterDecision => {
   if (!choice.requested) {
     if (capabilities.canDisable) {
-      return { active: false, forced: false, mode: 'off', wire: { thinking: { type: 'disabled' } } }
+      return { active: false, forced: false, mode: 'off', wire: disabledFields(capabilities) }
     }
     return { active: true, forced: true, mode: 'off', wire: {} }
   }
@@ -188,7 +188,7 @@ const zaiFields = (
 ): AdapterDecision => {
   if (!choice.requested) {
     if (capabilities.canDisable) {
-      return { active: false, forced: false, mode: 'off', wire: { thinking: { type: 'disabled' } } }
+      return { active: false, forced: false, mode: 'off', wire: disabledFields(capabilities) }
     }
     return { active: true, forced: true, mode: 'off', wire: {} }
   }
@@ -212,7 +212,7 @@ const moonshotFields = (
 ): AdapterDecision => {
   if (!choice.requested) {
     if (capabilities.canDisable) {
-      return { active: false, forced: false, mode: 'off', wire: { thinking: { type: 'disabled' } } }
+      return { active: false, forced: false, mode: 'off', wire: disabledFields(capabilities) }
     }
     return {
       active: true,
@@ -234,7 +234,7 @@ const alibabaFields = (
 ): AdapterDecision => {
   if (!choice.requested) {
     if (capabilities.canDisable) {
-      return { active: false, forced: false, mode: 'off', wire: { enable_thinking: false } }
+      return { active: false, forced: false, mode: 'off', wire: disabledFields(capabilities) }
     }
     return { active: true, forced: true, mode: 'off', wire: {} }
   }

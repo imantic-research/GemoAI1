@@ -326,12 +326,15 @@ export const analyzeScreenshot = async (
   signal?.addEventListener('abort', onAbort, { once: true })
   try {
     const { completeText } = await import('../api/openai.js')
+    const { offReasoningWire } = await import('../reasoning/planner.js')
+    const reasoning = offReasoningWire(context, model)
     const raw = await completeText(
       context,
       {
         model,
         max_tokens: 3000,
         temperature: 0.1,
+        ...(Object.keys(reasoning).length > 0 ? { reasoning } : {}),
         messages: [
           {
             role: 'user',

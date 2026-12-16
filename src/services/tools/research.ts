@@ -1,4 +1,5 @@
 import { completeText } from '../api/openai.js'
+import { offReasoningWire } from '../reasoning/planner.js'
 import { searchWeb, type WebHit } from '../search/webSearch.js'
 import { readPage } from './catalog/web.js'
 type PageContent = { url: string; title: string; text: string }
@@ -123,6 +124,8 @@ const parseVerification = (raw: string): NonNullable<ResearchProgressPart['verif
 
 export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOutput> => {
   const { question, context, model, signal, onProgress, onSearchStep } = input
+  // Helper turns never reason silently: honor a real off switch when present.
+  const helperReasoning = offReasoningWire(context, model)
 
   const today = new Date().toISOString().slice(0, 10)
   const instruction = `Today is ${today}. Break the research question below into up to ${MAX_QUERIES} complementary search queries covering different aspects (definition, data, comparison, recent developments). For time-sensitive topics include the current year or words like "latest" so the results are fresh. For scientific, medical or technical questions include ONE query phrased for academic papers (e.g. adding "study", "review" or "journal"). Write the queries in the same language as the research question. Output ONLY a JSON array of strings.`
@@ -138,6 +141,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
         ],
         max_tokens: PLANNER_MAX_TOKENS,
         temperature: 0.2,
+        ...(Object.keys(helperReasoning).length > 0 ? { reasoning: helperReasoning } : {}),
       },
       signal
     )
@@ -347,6 +351,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
           ],
           max_tokens: VERIFIER_MAX_TOKENS,
           temperature: 0,
+          ...(Object.keys(helperReasoning).length > 0 ? { reasoning: helperReasoning } : {}),
         },
         signal
       )

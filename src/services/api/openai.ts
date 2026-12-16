@@ -29,6 +29,8 @@ export type OpenAIChatRequest = {
   max_output_tokens?: number
   temperature?: number
   reasoning_effort?: 'none' | 'minimal' | 'low' | 'medium' | 'high'
+  /** Reasoning wire fields for auxiliary calls (title, memory, compact, research helpers). */
+  reasoning?: Record<string, unknown>
   tools?: OpenAIToolSpec[]
   tool_choice?: 'auto'
 }
@@ -291,13 +293,16 @@ export const completeText = async (
   completionRequest: OpenAIChatRequest,
   signal?: AbortSignal
 ): Promise<string> => {
+  const { reasoning: reasoningFields, ...rest } = completionRequest
   const response = await request(`${context.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${context.apiKey}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ ...completionRequest, stream: false }),
+    body: JSON.stringify(
+      reasoningFields ? { ...rest, ...reasoningFields, stream: false } : { ...rest, stream: false }
+    ),
     signal,
   })
   const body = (await response.json()) as { choices?: CompletionChoice[] }

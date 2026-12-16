@@ -7,7 +7,8 @@ import { extractFileIds, getFileErrorCode } from '../../api/errors.js'
 import { cancelUpload } from '../../attachments.js'
 import { getActiveModelInfo, getProviderContext } from '../../providers/store.js'
 import type { EffortLevel, ReasoningPlan } from '../../reasoning/types.js'
-import { planReasoning } from '../../reasoning/planner.js'
+import { offReasoningWire, planReasoning } from '../../reasoning/planner.js'
+import { isReasoningRejection } from '../../reasoning/rejection.js'
 import { visionEvidenceOf } from '../../providers/capabilityRegistry.js'
 import { probeModelVision } from '../../providers/visionProbe.js'
 import { getSkillPrompt, getSkillPromptCompact } from '../../integrations/store.js'
@@ -176,6 +177,7 @@ export const generateOpenAITitle = async (
     'You title conversations. The text below is the OPENING MESSAGE of a conversation. Give the conversation a short title (3-6 words; for Chinese, at most 12 characters). Write the title in the same language as the opening message. Do NOT answer or continue the message, do NOT introduce yourself, and never mention any model, company or identity - output ONLY the title text, no quotes.'
   let title = fallback
   try {
+    const reasoning = offReasoningWire(context, model)
     // v2.9.1 (request-lifecycle) — توليد العنوان طلب خلفي غير مرئي؛ يُمنح
     // صبرًا خاصًا (إعادات 4s/8s على 429/5xx العابرة) بدل أن يضيع بصمت
     // عند ذروة ازدحام القناة مباشرة بعد اكتمال الرد الرئيسي.
@@ -193,6 +195,7 @@ export const generateOpenAITitle = async (
         // R7 — مهمة العنوان تحتاج ~40 توكن؛ 3000 كان إهداراً غير مبرر.
         max_tokens: 256,
         temperature: 0.7,
+        ...(Object.keys(reasoning).length > 0 ? { reasoning } : {}),
       },
       new AbortController().signal
     )
@@ -429,6 +432,7 @@ export const buildOpenAIRequest = async (
   const omittedRounds = [...capOmittedRounds, ...budgetOmittedRounds]
   // R5-TTFT — طلب الخلاصة يُطلَق الآن (خلفية) قبل انتظار فحص الرؤية: أثقل
   // عمليتين على المسار الحرج (شبكة الفحص + توليد الخلاصة) تعملان معاً.
+  const compactReasoning = offReasoningWire(providerContextForVision, model)
   const summaryTicket =
     omittedRounds.length > 0 &&
     useEngineSettings.getState().autoCompact &&
@@ -436,7 +440,15 @@ export const buildOpenAIRequest = async (
       ? ensureAutoCompactSummary(
           injections.sessionId ?? '',
           omittedRounds,
-          (context, request, signal) => completeText(context, request, signal),
+          (context, request, signal) =>
+            completeText(
+              context,
+              {
+                ...request,
+                ...(Object.keys(compactReasoning).length > 0 ? { reasoning: compactReasoning } : {}),
+              },
+              signal
+            ),
           providerContextForVision,
           model,
           undefined,
@@ -619,12 +631,22 @@ export const applyModelOutputBudget = (
   } as OpenAIChatRequest
 }
 
-export const isEffortRejected = (error: unknown): boolean => {
+export const isEffortRejected = (
+  error: unknown,
+  sent?: { wire?: Record<string, unknown>; effort?: string }
+): boolean => {
   // v2.2.0-update (R1) — 422 أيضاً: intern-s2 على discovery-api يرفض القيمة
   // غير المدعومة بحالة 422 بنفس نص الرسالة تماماً («unknown variant `none`…»)،
   // والقصر على 400 كان يمرّر الخطأ خاماً إلى المستخدم بلا أي استشفاء.
   if (!(error instanceof ApiError) || (error.status !== 400 && error.status !== 422)) {
     return false
+  }
+  // When the caller tells us which reasoning fields were actually sent, only
+  // a rejection that names one of them (or a value/generic parameter error on
+  // a request that carried reasoning fields) counts. An unrelated 400 must
+  // never strip the off switch and silently turn thinking back on.
+  if (sent) {
+    return isReasoningRejection(error.message, sent)
   }
   const decision = classifyCompatibilityError({ status: error.status, message: error.message, param: 'reasoning_effort' })
   const regexHit = /reasoning[_ ]?effort|enable_thinking|output_config|(?:^|[^a-z])thinking(?:[^a-z]|$)|unknown\s+(?:argument|parameter|field|variant)|unexpected\s+argument|unsupported\s+(?:parameter|value|chat\s+parameter)/i.test(

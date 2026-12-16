@@ -20,9 +20,10 @@ import {
   markEffortUnsupported,
   markEffortValueSupported,
   markEffortValueUnsupported,
+  markReasoningParamSupported,
   markReasoningParamUnsupported,
 } from '../../../reasoning/capabilities.js'
-import { planReasoning } from '../../../reasoning/planner.js'
+import { offReasoningWire, planReasoning } from '../../../reasoning/planner.js'
 import { buildToolDeclarations } from '../../../tools/core/registry.js'
 import { buildToolUseDirective } from '../../../tools/core/prompt.js'
 import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
@@ -366,6 +367,15 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             markEffortParamSupported(ctx.providerContext.id, finalModel)
             if (ctx.sentReasoningEffort === 'none') {
               markEffortValueSupported(ctx.providerContext.id, finalModel, 'none')
+            }
+          }
+          // A successful request heals any earlier false "param unsupported"
+          // receipt for the exact disable fields that were sent.
+          if (!ctx.controller.signal.aborted) {
+            for (const key of Object.keys(activeReasoning.wire)) {
+              if (key === 'thinking' || key === 'enable_thinking') {
+                markReasoningParamSupported(ctx.providerContext.id, finalModel, key)
+              }
             }
           }
           // (النظام الجديد) لا بروتوكول نصي احتياطي: النموذج يستخدم استدعاءات
@@ -894,7 +904,10 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           !receivedContent &&
           !ctx.effortRetried &&
           (ctx.turnEffort !== undefined || reasoningWireKeys.length > 0) &&
-          isEffortRejected(error)
+          isEffortRejected(error, {
+            wire: ctx.activeReasoning.wire,
+            effort: ctx.sentReasoningEffort,
+          })
         ) {
           ctx.effortRetried = true
           ctx.turnEffort = undefined
@@ -914,23 +927,25 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             /must\s+be|expected\s+(?:one\s+of|values)|supported\s+values|allowed\s+values|invalid\s+value/i.test(
               rejectedMessage
             )
-          if (rejectedValue && (ctx.sentReasoningEffort === undefined || ctx.sentReasoningEffort === rejectedValue)) {
+          if (ctx.sentReasoningEffort === undefined) {
+            // Off / Auto: learn only the disable field that was actually sent.
+            if (reasoningWireKeys.includes('thinking')) {
+              markReasoningParamUnsupported(rejectedProviderId, rejectedModel, 'thinking')
+            } else if (reasoningWireKeys.includes('enable_thinking')) {
+              markReasoningParamUnsupported(rejectedProviderId, rejectedModel, 'enable_thinking')
+            } else if (reasoningWireKeys.includes('reasoning_effort')) {
+              markEffortValueUnsupported(rejectedProviderId, rejectedModel, 'none')
+            } else {
+              markEffortUnsupported(rejectedProviderId, rejectedModel)
+            }
+          } else if (rejectedValue && rejectedValue !== ctx.sentReasoningEffort) {
             markEffortValueUnsupported(rejectedProviderId, rejectedModel, rejectedValue)
-            markEffortParamSupported(rejectedProviderId, rejectedModel)
-          } else if (rejectedValue) {
-            markEffortValueUnsupported(rejectedProviderId, rejectedModel, rejectedValue)
-          } else if (valueListRejection && ctx.sentReasoningEffort) {
-            // The provider listed the accepted values and rejected only the
-            // sent one (e.g. DeepSeek V4.1: low/high/xhigh/max/integer): learn
-            // the rejected value without killing the whole effort parameter.
+          } else if (rejectedValue || valueListRejection) {
+            // The provider rejected the sent effort value (e.g. DeepSeek V4.1:
+            // low/high/xhigh/max/integer): learn the value without killing the
+            // whole effort parameter.
             markEffortValueUnsupported(rejectedProviderId, rejectedModel, ctx.sentReasoningEffort)
             markEffortParamSupported(rejectedProviderId, rejectedModel)
-          } else if (reasoningWireKeys.includes('thinking')) {
-            // Provider rejected the positional disable field (e.g. DeepSeek
-            // gateways that do not accept thinking:{type:"disabled"}).
-            markReasoningParamUnsupported(rejectedProviderId, rejectedModel, 'thinking')
-          } else if (reasoningWireKeys.includes('enable_thinking')) {
-            markReasoningParamUnsupported(rejectedProviderId, rejectedModel, 'enable_thinking')
           } else {
             markEffortUnsupported(rejectedProviderId, rejectedModel)
           }
@@ -1252,10 +1267,19 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         systemPromptTokens: 3200,
       })
       if (predictedOmitted.length > 0) {
+        const compactReasoning = offReasoningWire(ctx.providerContext, ctx.requestModel)
         void ensureAutoCompactSummary(
           ctx.sessionId,
           predictedOmitted,
-          (context, request, signal) => completeText(context, request, signal),
+          (context, request, signal) =>
+            completeText(
+              context,
+              {
+                ...request,
+                ...(Object.keys(compactReasoning).length > 0 ? { reasoning: compactReasoning } : {}),
+              },
+              signal
+            ),
           ctx.providerContext,
           ctx.requestModel,
           undefined,

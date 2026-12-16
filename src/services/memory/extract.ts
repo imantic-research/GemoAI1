@@ -1,4 +1,5 @@
 import { completeTextPatient } from '../api/patientComplete.js'
+import { offReasoningWire } from '../reasoning/planner.js'
 import type { ProviderContext } from '../providers/types.js'
 import { addMemory, isSensitiveContent, type MemoryCategory } from './store.js'
 
@@ -146,6 +147,7 @@ export const extractAndStoreMemories = async (
     return 0
   }
   const activityId = startActivity(userText.trim().slice(0, 160))
+  const reasoning = offReasoningWire(context, model)
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 45_000)
   try {
@@ -165,6 +167,7 @@ export const extractAndStoreMemories = async (
         ],
         max_tokens: 3000,
         temperature: 0,
+        ...(Object.keys(reasoning).length > 0 ? { reasoning } : {}),
       },
       controller.signal
     )

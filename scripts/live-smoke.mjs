@@ -77,7 +77,12 @@ const adapter = createOpenAICompatibleAdapter({
   idleTimeoutMs: 90_000,
 })
 
-const streamOnce = async ({ extraBody = {}, maxOutputTokens = 1024, prompt = 'Reply with exactly two words: Gemo ready' }) => {
+const streamOnce = async ({
+  extraBody = {},
+  maxOutputTokens = 1024,
+  prompt = 'Reply with exactly two words: Gemo ready',
+  tools,
+}) => {
   let text = ''
   let reasoningText = ''
   let finish = null
@@ -88,6 +93,7 @@ const streamOnce = async ({ extraBody = {}, maxOutputTokens = 1024, prompt = 'Re
     temperature: 0,
     maxOutputTokens,
     maxOutputField: 'max_tokens',
+    ...(tools ? { tools } : {}),
     ...(Object.keys(extraBody).length > 0 ? { extraBody } : {}),
     signal: new AbortController().signal,
   })) {
@@ -260,6 +266,35 @@ try {
     assert.equal(reasoningText.length, 0, 'Off produced no reasoning text')
     assert.equal(usage?.reasoningTokens ?? 0, 0, 'Off produced zero reasoning tokens')
     report('reasoning.off', true, `wire=${JSON.stringify(plan.wire)} reasoningTokens=0`)
+  })
+
+  // Off with tool declarations present (the real chat path can carry tools).
+  await retry429(async () => {
+    const plan = reasoning.planReasoning({
+      requested: false,
+      providerId,
+      providerKind: 'openai',
+      baseUrl: BASE_URL,
+      model: modelInfo,
+    })
+    assert.deepEqual(plan.wire, { thinking: { type: 'disabled' } })
+    const { text, reasoningText, finish, usage } = await streamOnce({
+      extraBody: plan.wire,
+      prompt: 'Do not call any tool. Reply with exactly: OFF-TOOLS-OK',
+      maxOutputTokens: 1024,
+      tools: [
+        {
+          name: 'echo',
+          description: 'Returns the text it is given.',
+          parameters: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
+        },
+      ],
+    })
+    assert.equal(finish, 'stop')
+    assert.match(text, /OFF-TOOLS-OK/)
+    assert.equal(reasoningText.length, 0, 'Off with tools produced no reasoning text')
+    assert.equal(usage?.reasoningTokens ?? 0, 0, 'Off with tools produced zero reasoning tokens')
+    report('reasoning.off.tools', true, `wire=${JSON.stringify(plan.wire)} reasoningTokens=0`)
   })
 } catch (error) {
   report('reasoning', false, String(error?.message ?? error))

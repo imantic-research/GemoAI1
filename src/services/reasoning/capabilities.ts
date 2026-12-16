@@ -583,13 +583,27 @@ export const isEffortUnsupported = (providerId: string, modelId: string): boolea
   return useModelCapabilities.getState().effortUnsupported[capabilityId(providerId, modelId)] === true
 }
 
-/** Learned rejection of a provider-specific reasoning param (`thinking`, `enable_thinking`). */
+/** Learned rejection of a provider-specific reasoning param (`thinking`, `enable_thinking`).
+ * v2 key: receipts written by older broad rejection matching are ignored, so a
+ * poisoned receipt can never keep thinking ON after the user switched it off. */
+const reasoningParamCapabilityKey = (param: string) => `reasoning_param:v2:${param}`
+
 export const markReasoningParamUnsupported = (
   providerId: string,
   modelId: string,
   param: string
 ) => {
-  setCapability(paramCacheKey(providerId, modelId, `reasoning_param:${param}`), 'unsupported', {
+  setCapability(paramCacheKey(providerId, modelId, reasoningParamCapabilityKey(param)), 'unsupported', {
+    ttlMs: EFFORT_VALUE_TTL_MS,
+  })
+}
+
+export const markReasoningParamSupported = (
+  providerId: string,
+  modelId: string,
+  param: string
+) => {
+  setCapability(paramCacheKey(providerId, modelId, reasoningParamCapabilityKey(param)), 'supported', {
     ttlMs: EFFORT_VALUE_TTL_MS,
   })
 }
@@ -599,7 +613,8 @@ export const isReasoningParamUnsupported = (
   modelId: string,
   param: string
 ): boolean =>
-  getCapability(paramCacheKey(providerId, modelId, `reasoning_param:${param}`)) === 'unsupported'
+  getCapability(paramCacheKey(providerId, modelId, reasoningParamCapabilityKey(param))) ===
+  'unsupported'
 
 /** Raw table resolution, before provider/learned adjustments. */
 export const resolveModelReasoningCapabilities = (
@@ -681,29 +696,49 @@ export const resolveReasoningCapabilities = (
     )
   }
 
-  // Learned rejection of a POSITIONAL disable param: fall back to omission.
+  // Learned rejection of a disable field: use the dialect's other real off
+  // switch when one exists (DeepSeek: thinking disabled <-> reasoning_effort
+  // "none"), otherwise report an honest "no off switch" instead of omitting
+  // the field and letting the provider reason silently.
   let offStrategy: OffStrategy = base.offStrategy
   let canDisable = base.canDisable
-  if (
-    providerId &&
-    offStrategy === 'thinking-disabled' &&
-    isReasoningParamUnsupported(providerId, context.model.id, 'thinking')
-  ) {
-    offStrategy = 'omit'
+  let alwaysThinks = base.alwaysThinks
+  let constraint = base.constraint
+  const markNoOffSwitch = () => {
+    canDisable = false
+    offStrategy = 'unsupported'
+    alwaysThinks = true
+    constraint =
+      'The provider rejected the off switch for this model; thinking stays on. Lower the effort to shorten reasoning.'
   }
-  if (
-    providerId &&
-    offStrategy === 'enable-thinking-false' &&
-    isReasoningParamUnsupported(providerId, context.model.id, 'enable_thinking')
-  ) {
-    offStrategy = 'omit'
-  }
-  if (
-    providerId &&
-    offStrategy === 'none-effort' &&
-    isEffortValueSupported(providerId, context.model.id, 'none') === false
-  ) {
-    offStrategy = 'omit'
+  if (providerId && base.canDisable) {
+    const rejectedThinking = isReasoningParamUnsupported(
+      providerId,
+      context.model.id,
+      'thinking'
+    )
+    const rejectedEnable = isReasoningParamUnsupported(
+      providerId,
+      context.model.id,
+      'enable_thinking'
+    )
+    const rejectedNone =
+      isEffortValueSupported(providerId, context.model.id, 'none') === false
+    if (offStrategy === 'thinking-disabled' && rejectedThinking) {
+      if (base.dialect === 'deepseek' && !rejectedNone) {
+        offStrategy = 'none-effort'
+      } else {
+        markNoOffSwitch()
+      }
+    } else if (offStrategy === 'none-effort' && rejectedNone) {
+      if (base.dialect === 'deepseek' && !rejectedThinking) {
+        offStrategy = 'thinking-disabled'
+      } else {
+        markNoOffSwitch()
+      }
+    } else if (offStrategy === 'enable-thinking-false' && rejectedEnable) {
+      markNoOffSwitch()
+    }
   }
 
   if (!base.canDisable) {
@@ -716,6 +751,8 @@ export const resolveReasoningCapabilities = (
     efforts,
     offStrategy,
     canDisable,
+    alwaysThinks,
+    constraint,
     supportsAuto: base.supportsAuto && (efforts.length > 0 || base.supportsThinking),
   }
 }

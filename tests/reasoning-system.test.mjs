@@ -26,9 +26,15 @@ globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-const { capabilities, reasoning, reasoningAdapters, activity, view, capabilityRegistry } = await (
-  await import('../scripts/unit-build.mjs')
-).buildAndGet()
+const {
+  capabilities,
+  reasoning,
+  reasoningAdapters,
+  reasoningRejection,
+  activity,
+  view,
+  capabilityRegistry,
+} = await (await import('../scripts/unit-build.mjs')).buildAndGet()
 const { loadEngine, loadMapper } = await import('./engine-build.mjs')
 const engine = await loadEngine()
 const { createEngineEventMapper } = await loadMapper()
@@ -266,6 +272,82 @@ test('controller: DeepSeek, GLM, Kimi, Qwen wire fields and forced constraints',
   assert.equal(atria.active, true)
   assert.equal(atria.mode, 'auto')
   assert.deepEqual(atria.wire, {}, 'Auto on compatible providers sends no field')
+})
+
+test('controller: rejected off field falls back honestly and never turns thinking on silently', () => {
+  const p = 'prov-off-fallback'
+  const m = 'deepseek-v4.1-flash-1017'
+  const first = reasoning.planReasoning({ requested: false, providerId: p, model: model(m) })
+  assert.equal(first.active, false)
+  assert.deepEqual(first.wire, { thinking: { type: 'disabled' } })
+
+  // Primary off field rejected: DeepSeek has a second real off switch.
+  capabilities.markReasoningParamUnsupported(p, m, 'thinking')
+  const ds = capabilities.resolveReasoningCapabilities({ providerId: p, model: model(m) })
+  assert.equal(ds.offStrategy, 'none-effort')
+  assert.equal(ds.canDisable, true, 'the second off switch keeps Off real')
+  const second = reasoning.planReasoning({ requested: false, providerId: p, model: model(m) })
+  assert.equal(second.active, false)
+  assert.deepEqual(second.wire, { reasoning_effort: 'none' })
+
+  // Both off fields rejected: report no off switch; never omit silently.
+  capabilities.markEffortValueUnsupported(p, m, 'none')
+  const ds2 = capabilities.resolveReasoningCapabilities({ providerId: p, model: model(m) })
+  assert.equal(ds2.canDisable, false)
+  assert.equal(ds2.alwaysThinks, true)
+  assert.equal(ds2.offStrategy, 'unsupported')
+  assert.ok(ds2.constraint)
+  const third = reasoning.planReasoning({ requested: false, providerId: p, model: model(m) })
+  assert.equal(third.active, true)
+  assert.equal(third.forced, true)
+  assert.ok(third.constraint, 'the honest limitation is surfaced')
+
+  // A later successful off request heals the earlier rejection receipt.
+  capabilities.markReasoningParamSupported(p, m, 'thinking')
+  const healed = capabilities.resolveReasoningCapabilities({ providerId: p, model: model(m) })
+  assert.equal(healed.offStrategy, 'thinking-disabled')
+  assert.equal(healed.canDisable, true)
+})
+
+test('controller: non-DeepSeek dialect with rejected off field reports always-on, not omit', () => {
+  const p = 'prov-off-glm'
+  const m = 'glm-5.3'
+  capabilities.markReasoningParamUnsupported(p, m, 'thinking')
+  const caps = capabilities.resolveReasoningCapabilities({ providerId: p, model: model(m) })
+  assert.equal(caps.canDisable, false)
+  assert.equal(caps.alwaysThinks, true)
+  assert.equal(caps.offStrategy, 'unsupported')
+  const plan = reasoning.planReasoning({ requested: false, providerId: p, model: model(m) })
+  assert.equal(plan.active, true)
+  assert.equal(plan.forced, true)
+  assert.ok(plan.constraint)
+})
+
+test('rejection: only a field actually sent can trigger a reasoning retry', () => {
+  const { isReasoningRejection } = reasoningRejection
+  const offWire = { thinking: { type: 'disabled' } }
+  assert.equal(isReasoningRejection('messages[0].role is invalid', { wire: offWire }), false)
+  assert.equal(isReasoningRejection('Unsupported parameter: temperature', { wire: offWire }), false)
+  assert.equal(isReasoningRejection('context length exceeded', { wire: offWire }), false)
+  assert.equal(isReasoningRejection('thinking is not supported', { wire: {} }), false)
+  assert.equal(isReasoningRejection('thinking is not supported for this model', { wire: offWire }), true)
+  assert.equal(isReasoningRejection('Unsupported chat parameter: thinking', { wire: offWire }), true)
+  assert.equal(
+    isReasoningRejection('unknown variant `medium`, expected one of low/high/xhigh/max', {
+      wire: { reasoning_effort: 'high' },
+      effort: 'high',
+    }),
+    true
+  )
+  assert.equal(isReasoningRejection('reasoning_effort is invalid', { wire: offWire }), false)
+})
+
+test('controller: offReasoningWire gives helper calls the same real off switch', () => {
+  assert.deepEqual(
+    reasoning.offReasoningWire({ id: 'p' }, 'deepseek-v4.1-flash-1017'),
+    { thinking: { type: 'disabled' } }
+  )
+  assert.deepEqual(reasoning.offReasoningWire({ id: 'p' }, 'acme-nebulon-7b'), {})
 })
 
 test('controller: unsupported models never emit reasoning fields or reserve budget', () => {

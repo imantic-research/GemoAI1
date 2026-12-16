@@ -80,4 +80,22 @@ export const planReasoning = (input: PlanReasoningInput): ReasoningPlan => {
   }
 }
 
+/**
+ * Wire fields for hidden auxiliary calls (title, memory extraction, compact
+ * summary, research helper steps). They never reason: when the model has a
+ * real off switch we send it, so Turning Thinking Off also turns off the
+ * reasoning that used to happen silently beside the visible answer.
+ */
+export const offReasoningWire = (
+  provider: { id?: string; kind?: string; baseUrl?: string },
+  modelId: string
+): Record<string, unknown> =>
+  planReasoning({
+    requested: false,
+    providerId: provider.id,
+    providerKind: provider.kind,
+    baseUrl: provider.baseUrl,
+    model: { id: modelId },
+  }).wire
+
 export type { EffortLevel }
