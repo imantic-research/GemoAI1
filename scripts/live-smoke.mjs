@@ -83,6 +83,10 @@ const streamOnce = async ({
   prompt = 'Reply with exactly two words: Gemo ready',
   tools,
 }) => {
+  const startedAt = performance.now()
+  let firstContentMs = null
+  let firstVisibleMs = null
+  let firstReasoningMs = null
   let text = ''
   let reasoningText = ''
   let finish = null
@@ -97,12 +101,28 @@ const streamOnce = async ({
     ...(Object.keys(extraBody).length > 0 ? { extraBody } : {}),
     signal: new AbortController().signal,
   })) {
-    if (event.type === 'text.delta') text += event.text
-    else if (event.type === 'reasoning.delta') reasoningText += event.text
-    else if (event.type === 'usage') usage = event.usage
+    const at = performance.now() - startedAt
+    if (event.type === 'text.delta') {
+      firstContentMs ??= at
+      firstVisibleMs ??= at
+      text += event.text
+    } else if (event.type === 'reasoning.delta') {
+      firstContentMs ??= at
+      firstReasoningMs ??= at
+      reasoningText += event.text
+    } else if (event.type === 'usage') usage = event.usage
     else if (event.type === 'finish') finish = event.reason
   }
-  return { text, reasoningText, finish, usage }
+  return {
+    text,
+    reasoningText,
+    finish,
+    usage,
+    firstContentMs: firstContentMs === null ? null : Math.round(firstContentMs),
+    firstVisibleMs: firstVisibleMs === null ? null : Math.round(firstVisibleMs),
+    firstReasoningMs: firstReasoningMs === null ? null : Math.round(firstReasoningMs),
+    totalMs: Math.round(performance.now() - startedAt),
+  }
 }
 
 // 1. /models lists the requested model -------------------------------------
@@ -122,16 +142,14 @@ try {
 // 2. Plain streaming: text + reasoning + finish + usage ---------------------
 try {
   await retry429(async () => {
-    const startedAt = Date.now()
-    const firstDeltaAt = Date.now()
-    const { text, reasoningText, finish, usage } = await streamOnce({})
+    const { text, reasoningText, finish, usage, firstContentMs, firstVisibleMs } = await streamOnce({})
     assert.match(text.toLowerCase(), /gemo\s+ready/, `reply text: ${JSON.stringify(text.slice(0, 80))}`)
     assert.equal(finish, 'stop')
     assert.ok(usage && usage.outputTokens > 0, 'provider reported usage')
     report(
       'stream-text',
       true,
-      `ttft<=${Date.now() - (firstDeltaAt || startedAt)}ms text=${JSON.stringify(text.trim().slice(0, 40))} reasoningChars=${reasoningText.length} usage=${usage.inputTokens}/${usage.outputTokens}`
+      `ttftVisible=${firstVisibleMs ?? '-'}ms ttftFirst=${firstContentMs ?? '-'}ms text=${JSON.stringify(text.trim().slice(0, 40))} reasoningChars=${reasoningText.length} usage=${usage.inputTokens}/${usage.outputTokens}`
     )
   })
 } catch (error) {

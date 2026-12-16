@@ -1,4 +1,5 @@
 import type { DiscoveredModel, ProviderContext } from './types.js'
+import { offReasoningWire } from '../reasoning/planner.js'
 
 const PROBE_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAA5ElEQVR42u2ZSQ7EIAwEQ4v/f5m5z6Jh8QKifE3S3QWOROLSWntOLj2HFwAAAAAAAAAAkFnVRbWUn5esj141KPfnPUYkNS7610eWMWpCdFMMZaa30FF++jU1bZF+QVO7pJ9V1kbpp/S1V/' +
@@ -95,6 +96,8 @@ const inFlight = new Map<string, Promise<VisionProbeVerdict>>()
 
 const runVisionProbe = async (provider: ProviderContext, modelId: string): Promise<VisionProbeVerdict> => {
   const base = provider.baseUrl.replace(/\/+$/, '')
+  // Hidden probe: never reason silently. Honor the model's real off switch.
+  const reasoning = offReasoningWire(provider, modelId)
   try {
     const response = await fetch(`${base}/chat/completions`, {
       method: 'POST',
@@ -115,6 +118,7 @@ const runVisionProbe = async (provider: ProviderContext, modelId: string): Promi
         ],
         max_tokens: 24,
         stream: false,
+        ...reasoning,
       }),
     })
     const bodyText = await response.text().catch(() => '')

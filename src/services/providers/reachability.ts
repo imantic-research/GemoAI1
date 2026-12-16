@@ -19,6 +19,8 @@
  * ستحجب مزودًا صار متاحًا.
  */
 
+import { offReasoningWire } from '../reasoning/planner.js'
+
 export type ReachabilityVerdict = {
   reachable: boolean
   checkedAt: number
@@ -93,7 +95,14 @@ export const evaluateProbeOutcome = (
  */
 export const probeProviderReachability = async (
   baseUrl: string,
-  options: { apiKey?: string | null; model?: string | null; signal?: AbortSignal; now?: number } = {}
+  options: {
+    apiKey?: string | null
+    model?: string | null
+    providerId?: string
+    providerKind?: string
+    signal?: AbortSignal
+    now?: number
+  } = {}
 ): Promise<ReachabilityVerdict> => {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), REACHABILITY_PROBE_TIMEOUT_MS)
@@ -116,6 +125,13 @@ export const probeProviderReachability = async (
         messages: [{ role: 'user', content: 'ping' }],
         max_tokens: 1,
         stream: false,
+        // Hidden reachability probe: never reason silently.
+        ...(options.model
+          ? offReasoningWire(
+              { id: options.providerId, kind: options.providerKind, baseUrl },
+              options.model
+            )
+          : {}),
       }),
       signal: controller.signal,
     })
@@ -147,7 +163,13 @@ export const probeProviderReachability = async (
 /** ذاكرة أولًا؛ إن لم توجد نتيجة حديثة نتحقق فعليًا. */
 export const ensureProviderReachability = (
   baseUrl: string,
-  options: { apiKey?: string | null; model?: string | null; signal?: AbortSignal } = {}
+  options: {
+    apiKey?: string | null
+    model?: string | null
+    providerId?: string
+    providerKind?: string
+    signal?: AbortSignal
+  } = {}
 ): Promise<ReachabilityVerdict> => {
   const cached = reachabilityVerdict(baseUrl)
   if (cached) {

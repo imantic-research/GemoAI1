@@ -1,6 +1,6 @@
 import { ApiError } from '../../api/client.js'
 import { classifyCompatibilityError } from '../../api/compatibility.js'
-import { completeText, type OpenAIChatRequest } from '../../api/openai.js'
+import type { OpenAIChatRequest } from '../../api/openai.js'
 import { completeTextPatient } from '../../api/patientComplete.js'
 import { extractFileIds, getFileErrorCode } from '../../api/errors.js'
 
@@ -441,13 +441,13 @@ export const buildOpenAIRequest = async (
           injections.sessionId ?? '',
           omittedRounds,
           (context, request, signal) =>
-            completeText(
+            completeTextPatient(
               context,
               {
                 ...request,
                 ...(Object.keys(compactReasoning).length > 0 ? { reasoning: compactReasoning } : {}),
               },
-              signal
+              signal ?? new AbortController().signal
             ),
           providerContextForVision,
           model,

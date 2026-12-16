@@ -11,7 +11,7 @@ const VALID_CATEGORIES = new Set<MemoryCategory>([
   'instruction',
 ])
 
-const EXTRACTION_PROMPT = [
+export const EXTRACTION_PROMPT = [
   'You are the memory-curation component of Gemo, developed by Imantic Research.',
   'Review the supplied conversation excerpt and identify zero to three durable facts that would materially improve future assistance to this user.',
   'RETENTION CRITERIA - a candidate memory must be:',

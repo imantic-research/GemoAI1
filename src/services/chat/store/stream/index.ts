@@ -1,7 +1,7 @@
 let extractionTurnCounter = 0
 
 import { ApiError } from '../../../api/client.js'
-import { completeText } from '../../../api/openai.js'
+import { completeTextPatient } from '../../../api/patientComplete.js'
 import { engineStream } from '../../engineStream.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
@@ -679,6 +679,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
               const verdict = await ensureProviderReachability(candidate.baseUrl, {
                 apiKey: candidate.apiKey,
                 model: candidate.defaultModel,
+                providerId: candidate.id,
+                providerKind: providerRecord.kind,
                 signal: ctx.controller.signal,
               })
               if (!verdict.reachable) {
@@ -1272,13 +1274,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           ctx.sessionId,
           predictedOmitted,
           (context, request, signal) =>
-            completeText(
+            completeTextPatient(
               context,
               {
                 ...request,
                 ...(Object.keys(compactReasoning).length > 0 ? { reasoning: compactReasoning } : {}),
               },
-              signal
+              signal ?? new AbortController().signal
             ),
           ctx.providerContext,
           ctx.requestModel,

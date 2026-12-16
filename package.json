@@ -24,6 +24,7 @@
     "bench:markdown": "node scripts/bench-markdown.mjs",
     "test:live": "node scripts/coarena-smoke.mjs",
     "test:live:provider": "node scripts/live-smoke.mjs",
+    "test:ttft:thinking": "node scripts/ttft-thinking.mjs",
     "bump": "node scripts/bump.mjs",
     "test:e2e": "node --test tests/e2e.pipeline.mjs",
     "db:migrate": "wrangler d1 execute gemo-db --file=./migrations/0001_init.sql --local",

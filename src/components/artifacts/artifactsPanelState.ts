@@ -1,6 +1,13 @@
 import { create } from 'zustand'
 import { createOpenAICompatibleAdapter } from '../../engine/provider/openai.js'
-import { getActiveModelId, getProviderContext } from '../../services/providers/store.js'
+import {
+  getActiveModelEffort,
+  getActiveModelId,
+  getActiveModelInfo,
+  getProviderContext,
+} from '../../services/providers/store.js'
+import { planReasoning } from '../../services/reasoning/planner.js'
+import { useSettings } from '../../services/settings.js'
 
 export type ArtifactKind = 'html' | 'svg' | 'markdown' | 'code'
 
@@ -233,6 +240,14 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
         ? { headers: { 'x-api-key': context.apiKey, 'anthropic-version': '2023-06-01' } }
         : {}),
     })
+    const plan = planReasoning({
+      requested: useSettings.getState().thinking === true,
+      effort: getActiveModelEffort(),
+      providerId: context.id,
+      providerKind: context.kind,
+      baseUrl: context.baseUrl,
+      model: getActiveModelInfo(model) ?? { id: model },
+    })
     let acc = ''
     for await (const event of adapter.stream({
       model,
@@ -248,6 +263,7 @@ export const requestArtifactEdit = async (instruction: string): Promise<boolean>
         },
       ],
       temperature: 0.3,
+      ...(Object.keys(plan.wire).length > 0 ? { extraBody: plan.wire } : {}),
       signal: controller.signal,
     })) {
       if (useArtifactsPanel.getState().artifact?.entry !== entry) {

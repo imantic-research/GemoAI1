@@ -40,7 +40,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
 const { buildAndGet } = await import('../scripts/unit-build.mjs')
-const { reply, view, reasoning, prompt, promptModules } = await buildAndGet()
+const { reply, view, reasoning, prompt, promptModules, visionProbe, reachability } = await buildAndGet()
 
 const user = { id: 'u1', role: 'user', content: 'hi', files: [], createdAt: 0 }
 const baseReply = (over = {}) => ({
@@ -188,6 +188,80 @@ test('thinking-off root: hidden helper calls send the off wire too', () => {
   )
   const openai = read('src/services/api/openai.ts')
   assert.ok(openai.includes('...reasoningFields'), 'completeText spreads the reasoning wire')
+})
+
+test('thinking-off root: hidden provider probes and artifact edits send the off wire', async () => {
+  const visionSrc = read('src/services/providers/visionProbe.ts')
+  assert.ok(visionSrc.includes('offReasoningWire(provider, modelId)'), 'vision probe honors Off')
+  assert.ok(visionSrc.includes('...reasoning'), 'vision probe merges the off wire into its body')
+  const reachSrc = read('src/services/providers/reachability.ts')
+  assert.ok(reachSrc.includes('offReasoningWire('), 'reachability probe honors Off')
+  const artifacts = read('src/components/artifacts/artifactsPanelState.ts')
+  assert.ok(artifacts.includes('planReasoning('), 'artifact edit uses the one reasoning plan')
+  assert.ok(artifacts.includes('extraBody: plan.wire'), 'artifact edit sends the plan wire')
+
+  // Real bodies built by the probes: stub fetch and inspect what would be sent.
+  const calls = []
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (_url, init) => {
+    calls.push(JSON.parse(String(init?.body ?? '{}')))
+    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
+  }
+  try {
+    const visionVerdict = await visionProbe.probeModelVision(
+      { id: 'probe-p', kind: 'openai', baseUrl: 'https://probe.example/v1', apiKey: 'k' },
+      'deepseek-v4.1-flash-1017'
+    )
+    assert.equal(visionVerdict, 'supported')
+    const reachVerdict = await reachability.probeProviderReachability('https://probe.example/v1', {
+      model: 'deepseek-v4.1-flash-1017',
+      providerId: 'probe-p',
+      providerKind: 'openai',
+    })
+    assert.equal(reachVerdict.reachable, true)
+    assert.equal(calls.length, 2)
+    for (const body of calls) {
+      assert.deepEqual(body.thinking, { type: 'disabled' }, 'hidden probe body carries thinking disabled')
+      assert.equal(body.reasoning_effort, undefined, 'hidden probe body carries no effort')
+    }
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test('thinking-off root: background retries keep the off wire', () => {
+  const stream = read('src/services/chat/store/stream/index.ts')
+  const engine = read('src/services/chat/store/engine.ts')
+  const patient = read('src/services/api/patientComplete.ts')
+  assert.ok(patient.includes('completeText(context, request, signal)'), 'patient retry reuses the same request body')
+  assert.ok(
+    stream.includes('completeTextPatient(') && engine.includes('completeTextPatient('),
+    'compact summaries retry through patientComplete like title and memory'
+  )
+  // Main retry: the reasoning plan is rebuilt with the same requested/effort,
+  // and engineStream merges plan.wire into extraBody on every attempt.
+  assert.ok(stream.includes('const activeReasoning = planReasoning({'), 'main plan is rebuilt per attempt')
+  assert.ok(stream.includes('requested: ctx.reasoning.requested'), 'main retry keeps the user choice')
+  const engineStreamSrc = read('src/services/chat/engineStream.ts')
+  assert.ok(engineStreamSrc.includes('extraBody: { ...extraBodyOf(request), ...wire }'), 'engine stream sends plan.wire')
+})
+
+test('thinking-off speed: background helpers are fire-and-forget, never awaited on the main path', () => {
+  const stream = read('src/services/chat/store/stream/index.ts')
+  assert.ok(stream.includes('void generateOpenAITitle('), 'title helper is fire-and-forget')
+  assert.ok(stream.includes('void extractAndStoreMemories('), 'memory helper is fire-and-forget')
+  assert.ok(stream.includes('void ensureAutoCompactSummary('), 'compact prefetch is fire-and-forget')
+  assert.equal(/await\s+generateOpenAITitle\(/.test(stream), false, 'title must never block')
+  assert.equal(/await\s+extractAndStoreMemories\(/.test(stream), false, 'memory must never block')
+  assert.equal(/await\s+ensureAutoCompactSummary\(/.test(stream), false, 'compact prefetch must never block')
+  const streamCall = stream.indexOf('engineStream(ctx, openAIRequest')
+  assert.ok(streamCall >= 0, 'main stream call exists')
+  assert.ok(stream.indexOf('void generateOpenAITitle(') > streamCall, 'title fires after the main stream')
+  assert.ok(stream.indexOf('void extractAndStoreMemories(') > streamCall, 'memory fires after the main stream')
+  assert.ok(stream.indexOf('void ensureAutoCompactSummary(') > streamCall, 'compact prefetch fires after the main stream')
+  const engine = read('src/services/chat/store/engine.ts')
+  assert.ok(engine.includes('{ maxWaitMs: 0 }'), 'request-path summary ticket does not wait')
+  assert.ok(stream.includes('{ maxWaitMs: 0 }'), 'prefetch ticket does not wait')
 })
 
 test('thinking-off root: a rejected reasoning field never silently turns thinking on', () => {
