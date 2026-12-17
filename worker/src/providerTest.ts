@@ -1,4 +1,10 @@
+import {
+  providerAuthHeaders,
+  providerEndpoint,
+  resolveProviderProtocol,
+} from '../../src/services/providers/core/protocol';
 import { sanitizeUpstreamDetail } from './errors';
+import { PROVIDER_TEST_TIMEOUT_MS } from './limits';
 
 export interface ProviderTestPayload {
   base_url?: string;
@@ -16,11 +22,6 @@ export interface ProviderTestResult {
   /** Parsed model list (mode 'models' on success). */
   models?: unknown[];
 }
-
-const UPSTREAM_TIMEOUT_MS = 20_000;
-
-/** Which auth style the upstream host expects. */
-const isAnthropicHost = (url: URL): boolean => /(^|\.)anthropic\.com$/i.test(url.hostname);
 
 /** SSRF guard: https-only public hosts. Returns null when the URL must be refused. */
 export const parseProviderBaseUrl = (raw: string): URL | null => {
@@ -42,11 +43,6 @@ export const parseProviderBaseUrl = (raw: string): URL | null => {
   return url;
 };
 
-const upstreamHeaders = (url: URL, apiKey: string): Record<string, string> =>
-  isAnthropicHost(url)
-    ? { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' }
-    : { Authorization: `Bearer ${apiKey}` };
-
 const failure = (mode: 'verify' | 'models', status: number, message: string): ProviderTestResult => ({
   ok: false,
   mode,
@@ -54,20 +50,24 @@ const failure = (mode: 'verify' | 'models', status: number, message: string): Pr
   message,
 });
 
-/** GET {base}/models with the correct auth style; returns the raw Response. */
-const fetchModels = async (base: URL, apiKey: string): Promise<Response> =>
-  fetch(`${base.toString()}/models`, {
+/** GET {base}/models using the shared Provider Core protocol + auth headers. */
+const fetchModels = async (base: URL, apiKey: string): Promise<Response> => {
+  const protocol = resolveProviderProtocol({ baseUrl: base.toString() });
+  return fetch(providerEndpoint(base.toString(), protocol, 'models'), {
     method: 'GET',
-    headers: upstreamHeaders(base, apiKey),
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    headers: providerAuthHeaders(protocol, apiKey),
+    // AbortSignal.timeout stays armed while the response body is read too.
+    signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS),
   });
+};
 
 /** Auth-only probe for hosts without /models: any non-401/403 status means the key passed. */
 const probeChatAuth = async (base: URL, apiKey: string): Promise<Response> => {
-  const anthropic = isAnthropicHost(base);
-  return fetch(`${base.toString()}${anthropic ? '/messages' : '/chat/completions'}`, {
+  const protocol = resolveProviderProtocol({ baseUrl: base.toString() });
+  const anthropic = protocol === 'anthropic-messages';
+  return fetch(providerEndpoint(base.toString(), protocol, 'chat'), {
     method: 'POST',
-    headers: { ...upstreamHeaders(base, apiKey), 'Content-Type': 'application/json' },
+    headers: { ...providerAuthHeaders(protocol, apiKey), 'Content-Type': 'application/json' },
     body: JSON.stringify({
       // Anthropic Messages requires a real max_tokens; OpenAI-compatible takes the probe model id.
       model: anthropic ? 'claude-3-5-haiku-latest' : '__verify_probe__',
@@ -75,7 +75,7 @@ const probeChatAuth = async (base: URL, apiKey: string): Promise<Response> => {
       max_tokens: 1,
       stream: false,
     }),
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS),
   });
 };
 
@@ -109,7 +109,8 @@ export const handleProviderTest = async (request: Request): Promise<Response> =>
 
   const respond = (result: ProviderTestResult): Response =>
     new Response(JSON.stringify(result), {
-      status: result.ok ? 200 : 200, // the PROXY call succeeded; the upstream verdict rides in the body
+      // The PROXY call succeeded; the upstream verdict rides in the body.
+      status: 200,
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     });
 

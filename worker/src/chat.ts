@@ -4,14 +4,20 @@
  * dispatches.
  */
 import { AuthError } from './auth';
+import { timeoutSignal } from './abort';
 import { classifyUpstreamFailure, providerErrorResponse } from './errors';
 import { errorPayload, json, requireAuth } from './http';
 import type { Env } from './env';
 import { GEMO_MODEL_ID, resolveUpstreamModel } from './models';
 import { translateModelFrame } from './frames';
 import { SseDecoder } from '../../src/engine/sse';
-import { fetchUpstreamWithRetry, stripOutputCaps } from './upstream';
+import {
+  fetchUpstreamWithRetry,
+  readRetryAfterSeconds,
+  stripOutputCaps,
+} from './upstream';
 import { estimatePromptTokens, recordUsage, recordWindowSeconds } from './quota';
+import { UPSTREAM_CONNECT_TIMEOUT_MS, UPSTREAM_IDLE_TIMEOUT_MS } from './limits';
 
 const extractUsageFromLine = (line: string): { prompt: number; completion: number } | null => {
   const marker = '"usage"';
@@ -62,49 +68,164 @@ const effectiveErrorStatus = (status: number, body: string | null): number => {
   return status;
 };
 
+export type GemoStreamOptions = {
+  /** Client disconnect signal; cancels the upstream reader. */
+  signal?: AbortSignal;
+  /** Maximum silence between upstream chunks before the stream ends. */
+  idleTimeoutMs?: number;
+};
+
 /**
  * Pass every upstream frame to the client unchanged. Filtering reasoning here
  * used to hide what the model actually produced when Thinking was off; the
  * single reasoning plan on the client owns that decision, and the edge never
  * disguises the stream.
+ *
+ * Lifecycle guarantees:
+ *  - client disconnect (signal) or a failed writer cancels the upstream body;
+ *  - an idle upstream ends the stream honestly (no invented [DONE]);
+ *  - the reader lock, timers and writer are released exactly once;
+ *  - usage accounting runs exactly once, in the scanner's finally.
  */
-const proxyGemoStream = (
+export const proxyGemoStream = (
   upstream: Response,
   ctx: ExecutionContext,
   onComplete: (usage: { prompt: number; completion: number } | null) => Promise<void>,
+  options: GemoStreamOptions = {},
 ): Response => {
-  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
-  const writer = writable.getWriter();
+  const signal = options.signal;
+  const idleTimeoutMs = options.idleTimeoutMs ?? UPSTREAM_IDLE_TIMEOUT_MS;
+  let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+  let clientCancelled = false;
+  let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
+  // A function read keeps TypeScript from narrowing the controller to null
+  // after the ReadableStream constructor callback assigns it.
+  const currentController = (): ReadableStreamDefaultController<Uint8Array> | null =>
+    streamController;
+
+  const cancelUpstream = (reason?: unknown): void => {
+    if (!upstreamReader) return;
+    void upstreamReader.cancel(reason).catch(() => undefined);
+  };
+  const onClientAbort = (): void => {
+    cancelUpstream(signal?.reason);
+  };
+  const readable = new ReadableStream<Uint8Array>({
+    start(controller) {
+      streamController = controller;
+    },
+    cancel(reason) {
+      clientCancelled = true;
+      cancelUpstream(reason);
+    },
+  });
+  if (signal) {
+    if (signal.aborted) onClientAbort();
+    else signal.addEventListener('abort', onClientAbort, { once: true });
+  }
+
   const scanner = (async (): Promise<void> => {
     const encoder = new TextEncoder();
     const decoder = new SseDecoder();
     let usage: { prompt: number; completion: number } | null = null;
     let pingTimer: ReturnType<typeof setInterval> | null = null;
+    let reachedEof = false;
+    let sawDone = false;
+
+    const writeChunk = (bytes: Uint8Array): void => {
+      if (clientCancelled || signal?.aborted) {
+        throw new Error('stream cancelled');
+      }
+      currentController()?.enqueue(bytes);
+    };
     const writeEvent = async (data: string): Promise<void> => {
       if (data === '[DONE]') {
-        await writer.write(encoder.encode('data: [DONE]\n\n'));
+        sawDone = true;
+        writeChunk(encoder.encode('data: [DONE]\n\n'));
         return;
       }
       const found = extractUsageFromLine(data);
       if (found) usage = found;
-      await writer.write(encoder.encode(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`));
+      writeChunk(encoder.encode(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`));
     };
+
+    const waitForRead = (
+      reader: ReadableStreamDefaultReader<Uint8Array>,
+    ): Promise<ReadableStreamReadResult<Uint8Array> | null> =>
+      new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+          resolve(null);
+          return;
+        }
+        let settled = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const cleanup = (): void => {
+          if (timer) clearTimeout(timer);
+          timer = null;
+          signal?.removeEventListener('abort', onAbort);
+        };
+        const finish = (callback: () => void): void => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          callback();
+        };
+        const onAbort = (): void =>
+          finish(() => {
+            cancelUpstream(signal?.reason);
+            resolve(null);
+          });
+        timer = setTimeout(() => {
+          finish(() => {
+            cancelUpstream(new Error('upstream idle timeout'));
+            resolve(null);
+          });
+        }, idleTimeoutMs);
+        signal?.addEventListener('abort', onAbort, { once: true });
+        reader.read().then(
+          (result) => finish(() => resolve(result)),
+          (error) => finish(() => reject(error)),
+        );
+      });
+
     try {
-      const reader = upstream.body!.getReader();
+      if (!upstream.body) {
+        throw new Error('The upstream response has no body.');
+      }
+      const reader = upstream.body.getReader();
+      upstreamReader = reader;
       pingTimer = setInterval(() => {
-        writer.write(encoder.encode(': ping\n\n')).catch(() => undefined);
+        if (signal?.aborted || clientCancelled) return;
+        try {
+          writeChunk(encoder.encode(': ping\n\n'));
+        } catch {
+          /* the client is gone — the scanner cleanup closes upstream */
+        }
       }, 12_000);
       for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        for (const frame of decoder.push(value)) {
+        const read = await waitForRead(reader);
+        if (read === null) break;
+        if (read.done) {
+          reachedEof = true;
+          break;
+        }
+        for (const frame of decoder.push(read.value)) {
           await writeEvent(frame.data);
         }
+        if (sawDone) break;
       }
-      // Clean EOF: dispatch the pending event once, per the SSE spec.
-      // [DONE] is never invented here; the client's S6 policy decides.
-      for (const frame of decoder.end()) {
-        await writeEvent(frame.data);
+      // Clean EOF (or the provider's own [DONE]): dispatch the pending event
+      // once, per the SSE spec. [DONE] is never invented here; the client's S6
+      // policy decides.
+      if (reachedEof || sawDone) {
+        for (const frame of decoder.end()) {
+          await writeEvent(frame.data);
+        }
+      } else if (!signal?.aborted) {
+        // Idle timeout: deliver the completed lines and drop the half line.
+        for (const frame of decoder.endAbrupt()) {
+          await writeEvent(frame.data).catch(() => undefined);
+        }
       }
     } catch {
       // Upstream broke mid-stream: deliver the completed lines, drop the half
@@ -115,11 +236,26 @@ const proxyGemoStream = (
     } finally {
       if (pingTimer) {
         clearInterval(pingTimer);
+        pingTimer = null;
+      }
+      signal?.removeEventListener('abort', onClientAbort);
+      // An early exit (client aborted, writer failed, timeout, provider end
+      // marker) must close the upstream body instead of leaving it open.
+      if (!reachedEof) {
+        cancelUpstream(signal?.reason);
+      }
+      if (upstreamReader) {
+        try {
+          upstreamReader.releaseLock();
+        } catch {
+          /* Lock is already released when the stream was cancelled. */
+        }
+        upstreamReader = null;
       }
       try {
-        await writer.close();
+        currentController()?.close();
       } catch {
-        /* client aborted — nothing to write */
+        /* client aborted or stream already closed — nothing to write */
       }
       await onComplete(usage).catch(() => undefined);
     }
@@ -210,6 +346,7 @@ export const handleChatCompletions = async (
   // Output caps are stripped: the provider's own limits are the only limits.
   const body = JSON.stringify({ ...stripOutputCaps(payload), model: upstreamModel });
 
+  const connect = timeoutSignal(request.signal, UPSTREAM_CONNECT_TIMEOUT_MS);
   let upstreamResponse: Response;
   try {
     const outcome = await fetchUpstreamWithRetry(
@@ -222,10 +359,23 @@ export const handleChatCompletions = async (
           ...(payload.stream === true ? { Accept: 'text/event-stream' } : {}),
         },
         body,
+        signal: connect.signal,
       },
     );
     upstreamResponse = outcome.response;
   } catch {
+    if (request.signal.aborted) {
+      return errorPayload('Request cancelled', 'cancelled', 499);
+    }
+    if (connect.timedOut()) {
+      return providerErrorResponse({
+        kind: 'provider_error',
+        message:
+          'The model provider did not answer in time (no response headers from the upstream). This is a provider-connectivity problem, not your Gemo session.',
+        status: 502,
+        upstreamStatus: 0,
+      });
+    }
     return providerErrorResponse({
       kind: 'provider_error',
       message:
@@ -233,11 +383,17 @@ export const handleChatCompletions = async (
       status: 502,
       upstreamStatus: 0,
     });
+  } finally {
+    connect.cleanup();
   }
 
   if (!upstreamResponse.ok) {
     const text = await upstreamResponse.text().catch(() => null);
-    return providerErrorResponse(classifyUpstreamFailure(upstreamResponse.status, text));
+    return providerErrorResponse(
+      classifyUpstreamFailure(upstreamResponse.status, text, {
+        retryAfterSeconds: readRetryAfterSeconds(upstreamResponse),
+      }),
+    );
   }
 
   if (payload.stream === true) {
@@ -245,21 +401,42 @@ export const handleChatCompletions = async (
     if (!contentType.includes('text/event-stream')) {
       const text = await upstreamResponse.text().catch(() => null);
       const effectiveStatus = effectiveErrorStatus(upstreamResponse.status, text);
-      return providerErrorResponse(classifyUpstreamFailure(effectiveStatus, text));
+      return providerErrorResponse(
+        classifyUpstreamFailure(effectiveStatus, text, {
+          retryAfterSeconds: readRetryAfterSeconds(upstreamResponse),
+        }),
+      );
     }
-    return proxyGemoStream(upstreamResponse, ctx, record);
+    return proxyGemoStream(upstreamResponse, ctx, record, { signal: request.signal });
   }
 
-  const text = await upstreamResponse.text();
+  const read = timeoutSignal(request.signal, UPSTREAM_IDLE_TIMEOUT_MS);
+  let text: string;
+  try {
+    text = await upstreamResponse.text();
+  } catch {
+    if (request.signal.aborted) return errorPayload('Request cancelled', 'cancelled', 499);
+    return providerErrorResponse({
+      kind: 'provider_error',
+      message:
+        'The model provider stopped answering before the response completed. This is a provider-connectivity problem, not your Gemo session.',
+      status: 502,
+      upstreamStatus: 0,
+    });
+  } finally {
+    read.cleanup();
+  }
   const usage = extractUsageFromBody(text);
   await record(usage);
-  let translated = text;
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>;
     parsed.model = GEMO_MODEL_ID;
-    translated = JSON.stringify(parsed);
+    return json(parsed, upstreamResponse.status);
   } catch {
     /* keep the upstream body untouched when it is not JSON */
+    return new Response(text, {
+      status: upstreamResponse.status,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
   }
-  return json(JSON.parse(translated), upstreamResponse.status);
 };

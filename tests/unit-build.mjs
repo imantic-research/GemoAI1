@@ -23,12 +23,27 @@ process.on('exit', () => {
 })
 
 const sources = [
+  'worker/src/worker-env.d.ts',
+  'worker/src/limits.ts',
+  'worker/src/abort.ts',
+  'worker/src/env.ts',
+  'worker/src/auth.ts',
+  'worker/src/http.ts',
   'worker/src/cors.ts',
   'worker/src/upstream.ts',
   'worker/src/observability.ts',
   'worker/src/errors.ts',
   'worker/src/providerTest.ts',
   'worker/src/frames.ts',
+  'worker/src/models.ts',
+  'worker/src/quota.ts',
+  'worker/src/flags.ts',
+  'worker/src/browserRun.ts',
+  'worker/src/chat.ts',
+  'worker/src/index.ts',
+  'worker/src/routes/account.ts',
+  'worker/src/routes/adminFlags.ts',
+  'worker/src/routes/browser.ts',
   'src/services/tools/jsonRepair.ts',
   'src/services/tools/contextCompact.ts',
   'src/services/tools/tokenEstimate.ts',
@@ -110,7 +125,7 @@ export const buildUnits = () => {
     const full = join(outDir, file)
     const text = readFileSync(full, 'utf8')
     const patched = text.replace(
-      /(from\s+')(\.\/[^']*)(')/g,
+      /(from\s+')(\.\.?\/[^']*)(')/g,
       (whole, pre, spec, post) => (spec.endsWith('.js') ? whole : `${pre}${spec}.js${post}`)
     )
     if (patched !== text) writeFileSync(full, patched)

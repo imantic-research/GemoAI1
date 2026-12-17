@@ -16,14 +16,14 @@
  */
 
 import { estimateMessagesTokens } from '../../src/engine/context/tokenEstimate';
+import { MAX_RECORDABLE_REQUEST_SECONDS } from './limits';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** النافذة اليومية: 5 ساعات استعمال في اليوم (عرض فقط، لا فرض). */
 export const DAILY_WINDOW_SECONDS = 5 * 60 * 60;
 
-/** سقف تسجيل مزمن لكل طلب واحد (10 دقائق) حتى لا يتضخم العدد بفشل معلق. */
-export const MAX_RECORDABLE_REQUEST_SECONDS = 900;
+export { MAX_RECORDABLE_REQUEST_SECONDS };
 
 export const utcDayFor = (timestamp = Date.now()): string =>
   new Date(timestamp).toISOString().slice(0, 10);
@@ -37,9 +37,9 @@ export const secondsUntilUtcMidnight = (timestamp = Date.now()): number => {
   return Math.max(1, Math.ceil((midnight - timestamp) / 1000));
 };
 
-let schemaReady = false;
+const schemaReady = new WeakSet<object>();
 const ensureQuotaSchema = async (db: D1Database): Promise<void> => {
-  if (schemaReady) return;
+  if (schemaReady.has(db)) return;
   await db.batch([
     db.prepare(
       `CREATE TABLE IF NOT EXISTS users (
@@ -72,7 +72,7 @@ const ensureQuotaSchema = async (db: D1Database): Promise<void> => {
        )`,
     ),
   ]);
-  schemaReady = true;
+  schemaReady.add(db);
 };
 
 /** لقطة التوكنات — إحصاء معلوماتي فقط (لا يوجد أي فرض حد في أي مكان). */

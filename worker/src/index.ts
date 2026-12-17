@@ -5,14 +5,19 @@
  * https://discovery-api.intern-ai.org.cn/v1 (GEMO_API_KEY secret only).
  *
  * Responsibilities are split by module:
- *  - chat.ts        /v1/chat/completions proxy + SSE reframing
+ *  - index.ts       entry, routing, CORS, security headers, SPA fallback
+ *  - chat.ts        /v1/chat/completions proxy + SSE reframing + cancellation
+ *  - routes/*       account (me/quota/flags), browser-run, admin flags
  *  - frames.ts      wire frame model-name translation
  *  - http.ts        JSON/error/auth helpers
+ *  - auth.ts        Firebase ID-token verification + bounded cache
  *  - quota.ts       usage accounting + 5-hour daily window (display only)
  *  - flags.ts       feature flags
  *  - browserRun.ts  Browser Run proxy
- *  - providerTest.ts provider reachability probe
- *  - upstream.ts    429 retry + output-cap stripping
+ *  - providerTest.ts provider reachability probe (shared Provider Core protocol)
+ *  - upstream.ts    429 retry + output-cap stripping + Retry-After parsing
+ *  - limits.ts      classified timeouts and bounds
+ *  - abort.ts       timeout + parent-signal linking with cleanup
  *  - sse parsing is shared with the SPA: src/engine/sse.ts
  *
  * No internal rate limiter (product decision, see audit F7), no legacy
@@ -20,26 +25,10 @@
  */
 
 import { AuthError } from './auth';
-import {
-  BROWSER_RUN_COST_TOKENS,
-  browserRunConfigured,
-  parseBrowserRunRequest,
-  runBrowserAction,
-} from './browserRun';
 import { handleChatCompletions } from './chat';
 import { corsHeaders, parseAllowedOrigins, preflightResponse, resolveCorsOrigin } from './cors';
 import type { Env } from './env';
 import { errorPayload, json, requireAuth } from './http';
-import {
-  deleteFlag,
-  evaluateAllFlags,
-  listFlagRows,
-  upsertFlag,
-  ensureFlagsTable,
-  type FlagEvaluation,
-  type FlagEvaluationContext,
-  type FlagUpsert,
-} from './flags';
 import { modelsResponse } from './models';
 import {
   WORKER_NAME,
@@ -49,77 +38,11 @@ import {
   requestIdFor,
 } from './observability';
 import { handleProviderTest } from './providerTest';
-import {
-  getQuota,
-  getWindow,
-  recordUsage,
-  secondsUntilUtcMidnight,
-  touchUser,
-  utcDayFor,
-} from './quota';
+import { handleAdminFlags } from './routes/adminFlags';
+import { handleFlags, handleMe, handleQuota } from './routes/account';
+import { handleBrowserRunRoute } from './routes/browser';
 
 export type { Env } from './env';
-
-const adminTokenMatches = (provided: string | null, expected: string | undefined): boolean => {
-  if (!expected || !provided) return false;
-  if (provided.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < expected.length; i += 1) {
-    diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
-  }
-  return diff === 0;
-};
-
-/** Flag evaluation degrades to an empty list on store failure — never blocks. */
-const evaluateAllFlagsSafe = async (
-  env: Env,
-  ctx: FlagEvaluationContext,
-): Promise<FlagEvaluation[]> => {
-  try {
-    return await evaluateAllFlags(env.DB, ctx);
-  } catch {
-    return [];
-  }
-};
-
-const handleBrowserRun = async (request: Request, env: Env): Promise<Response> => {
-  const user = await requireAuth(request, env);
-
-  const options = { accountId: env.CF_ACCOUNT_ID, apiToken: env.BROWSER_RUN_API_TOKEN };
-  if (!browserRunConfigured(options)) {
-    return errorPayload(
-      'Browser Run is not configured on the Worker yet: set the CF_ACCOUNT_ID variable and the BROWSER_RUN_API_TOKEN secret (a Cloudflare API token with "Browser Run - Edit" permission), then retry.',
-      'browser_run_unconfigured',
-      501,
-    );
-  }
-
-  let parsed: { action: 'screenshot' | 'markdown' | 'content'; url: string };
-  try {
-    parsed = await parseBrowserRunRequest(request);
-  } catch (error) {
-    return errorPayload(
-      error instanceof Error ? error.message : 'Invalid Browser Run request',
-      'bad_request',
-      400,
-    );
-  }
-
-  try {
-    const result = await runBrowserAction(options, parsed.action, parsed.url);
-    await recordUsage(env.DB, user.uid, BROWSER_RUN_COST_TOKENS, 0).catch(() => undefined);
-    return json({
-      action: parsed.action,
-      url: parsed.url,
-      data: result.data,
-      binary: result.binary,
-      content_type: result.contentType,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Browser Run failed';
-    return errorPayload(message, 'browser_run_error', 502);
-  }
-};
 
 /** Routes that read or write D1 (`users`, `usage_daily`, `usage_windows`, `feature_flags`). */
 const DB_BACKED_PATHS = new Set([
@@ -169,44 +92,19 @@ const handleRequest = async (
     }
 
     if (path === '/v1/me' && request.method === 'POST') {
-      const user = await requireAuth(request, env);
-      await touchUser(env.DB, user.uid, user.email, user.displayName);
-      const quota = await getQuota(env.DB, user.uid);
-      const window = await getWindow(env.DB, user.uid);
-      return json({
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName,
-        quota,
-        window,
-        resetsInSeconds: secondsUntilUtcMidnight(),
-      });
+      return await handleMe(request, env);
     }
 
     if (path === '/v1/quota' && request.method === 'GET') {
-      const user = await requireAuth(request, env);
-      const quota = await getQuota(env.DB, user.uid);
-      const window = await getWindow(env.DB, user.uid);
-      return json({
-        quota,
-        window,
-        resetsInSeconds: secondsUntilUtcMidnight(),
-        day: utcDayFor(),
-      });
+      return await handleQuota(request, env);
     }
 
     if (path === '/v1/flags' && request.method === 'GET') {
-      const user = await requireAuth(request, env);
-      const evaluations = await evaluateAllFlagsSafe(env, {
-        uid: user.uid,
-        email: user.email,
-        country: request.cf?.country ?? null,
-      });
-      return json({ flags: evaluations });
+      return await handleFlags(request, env);
     }
 
     if (path === '/v1/browser-run' && request.method === 'POST') {
-      return await handleBrowserRun(request, env);
+      return await handleBrowserRunRoute(request, env);
     }
 
     if (path === '/v1/provider-test' && request.method === 'POST') {
@@ -220,28 +118,7 @@ const handleRequest = async (
     }
 
     if (path === '/v1/admin/flags') {
-      if (!adminTokenMatches(url.searchParams.get('token') ?? request.headers.get('x-admin-token'), env.ADMIN_TOKEN)) {
-        return errorPayload('admin token required', 'forbidden', 403);
-      }
-      await ensureFlagsTable(env.DB);
-      if (request.method === 'GET') {
-        return json({ flags: await listFlagRows(env.DB) });
-      }
-      if (request.method === 'POST') {
-        const body = (await request.json().catch(() => null)) as FlagUpsert | null;
-        if (!body?.id || typeof body.id !== 'string') {
-          return errorPayload('flag id is required', 'bad_request', 400);
-        }
-        const row = await upsertFlag(env.DB, body);
-        return json({ flag: row });
-      }
-      if (request.method === 'DELETE') {
-        const id = url.searchParams.get('id');
-        if (!id) return errorPayload('id query param is required', 'bad_request', 400);
-        const removed = await deleteFlag(env.DB, id);
-        return json({ removed });
-      }
-      return errorPayload('method not allowed', 'bad_request', 405);
+      return await handleAdminFlags(request, env, url);
     }
 
     if (path.startsWith('/v1/')) {

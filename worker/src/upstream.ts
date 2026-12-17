@@ -61,7 +61,7 @@ export const retryDelayMs = (attempt: number, retryAfterSeconds?: number | null)
 /** هل يستحق هذا الرد العلوي إعادة محاولة؟ 429 فقط — القناة العابرة الموثقة. */
 export const isRetryableUpstreamStatus = (status: number): boolean => status === 429
 
-const readRetryAfterSeconds = (response: Response): number | null => {
+export const readRetryAfterSeconds = (response: Response): number | null => {
   const raw = response.headers.get('retry-after')
   if (!raw) {
     return null
@@ -90,17 +90,38 @@ export type UpstreamOutcome = {
  * (اختبارات نقية بلا شبكة). الفشل الشبكي يُرمى كما هو — يعالجه المُستدعي
  * (502 الصادقة)؛ القرار هنا محصور في 429 العابرة.
  */
+/** Default sleep that rejects immediately when the request signal aborts. */
+const abortableSleep = (ms: number, signal?: AbortSignal | null): Promise<void> =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new Error('aborted'))
+      return
+    }
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const onAbort = () => {
+      if (timer) clearTimeout(timer)
+      reject(signal?.reason ?? new Error('aborted'))
+    }
+    timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
+
 export const fetchUpstreamWithRetry = async (
   url: string,
   init: RequestInit,
   options: { fetcher?: UpstreamFetch; sleep?: (ms: number) => Promise<void> } = {}
 ): Promise<UpstreamOutcome> => {
   const doFetch = options.fetcher ?? fetch
-  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const signal = init.signal ?? undefined
+  const sleep = options.sleep ?? ((ms: number) => abortableSleep(ms, signal))
   let waitedMs = 0
   let attempts = 0
   let last: Response | null = null
   for (let attempt = 1; attempt <= UPSTREAM_MAX_ATTEMPTS; attempt += 1) {
+    if (signal?.aborted) throw signal.reason ?? new Error('aborted')
     attempts = attempt
     const response = await doFetch(url, init)
     if (!isRetryableUpstreamStatus(response.status)) {
@@ -119,6 +140,7 @@ export const fetchUpstreamWithRetry = async (
     const delay = retryDelayMs(attempt, readRetryAfterSeconds(response))
     waitedMs += delay
     await sleep(delay)
+    if (signal?.aborted) throw signal.reason ?? new Error('aborted')
   }
   // وصلنا هنا بعد نفاد المحاولات: الرد الأخير (429) يُعاد كما هو ليصنّفه
   // classifyUpstreamFailure بالرسالة الصادقة الموجودة.

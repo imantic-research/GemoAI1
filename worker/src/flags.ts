@@ -160,7 +160,7 @@ export interface FlagUpsert {
   target_user_type?: string | null;
 }
 
-const jsonOrNull = (list: string[] | null | undefined): string | null =>
+const jsonOrNull = (list: string[] | null | undefined): string | null | undefined =>
   Array.isArray(list) ? JSON.stringify(list) : list === undefined ? undefined : null;
 
 /** Upsert one flag; only provided fields change (partial update semantics). */
@@ -235,11 +235,11 @@ export const listFlagRows = async (db: D1Database): Promise<FlagRow[]> => {
   return results ?? [];
 };
 
-let tableReady = false;
+const tableReady = new WeakSet<object>();
 
-/** Idempotent, cheap table bootstrap (one information_schema read per isolate). */
+/** Idempotent, cheap table bootstrap (one CREATE TABLE per isolate + binding). */
 export const ensureFlagsTable = async (db: D1Database): Promise<void> => {
-  if (tableReady) return;
+  if (tableReady.has(db)) return;
   await db
     .prepare(
       `CREATE TABLE IF NOT EXISTS feature_flags (
@@ -256,5 +256,5 @@ export const ensureFlagsTable = async (db: D1Database): Promise<void> => {
        )`,
     )
     .run();
-  tableReady = true;
+  tableReady.add(db);
 };

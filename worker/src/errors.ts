@@ -45,6 +45,7 @@ export interface ProviderFailure {
 export const classifyUpstreamFailure = (
   upstreamStatus: number,
   upstreamBody: string | null,
+  options: { retryAfterSeconds?: number | null } = {},
 ): ProviderFailure => {
   let kind: ProviderErrorKind;
   let clientStatus: number;
@@ -70,18 +71,25 @@ export const classifyUpstreamFailure = (
       clientStatus = 429;
       break;
     default:
-      kind = upstreamStatus >= 500 ? 'provider_error' : 'provider_error';
+      kind = 'provider_error';
       clientStatus = 502;
       break;
   }
 
   const detail = sanitizeUpstreamDetail(upstreamBody);
   const base = kindMessage(kind);
+  const retryAfterSeconds =
+    typeof options.retryAfterSeconds === 'number' &&
+    Number.isFinite(options.retryAfterSeconds) &&
+    options.retryAfterSeconds > 0
+      ? options.retryAfterSeconds
+      : undefined;
   return {
     kind,
     message: detail ? `${base} Provider said: ${detail}` : base,
     status: clientStatus,
     upstreamStatus,
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
   };
 };
 
