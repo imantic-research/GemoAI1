@@ -1,7 +1,8 @@
 # Provider System Rebuild — Phase 0 Audit & Milestone 1
 
-Status: Milestone 1 implemented (contracts, registry, capability engine, protocol/auth,
-probes, storage migration, conflict fixes). Remaining phases listed at the end.
+Status: Milestone 2 implemented (contracts, registry, capability engine, protocol/auth,
+probes, storage migration, store split, unified diagnostics, ProviderCenter wiring,
+catalog/modality cleanup, live verification). Deploy is not done (no Cloudflare credentials).
 
 ## 1. Current dependency map (before rebuild)
 
@@ -54,7 +55,7 @@ the one accepted direction and was **not** modified.
 | A1 | Probes hard-coded `Authorization: Bearer` even for Anthropic hosts | `visionProbe.ts`, `reachability.ts`, `api/openai.ts` | Protocol-aware auth + endpoints (`core/protocol.ts`, `core/probe.ts`) |
 | A2 | Worker `probeChatAuth` posted OpenAI shape to Anthropic hosts | `worker/src/providerTest.ts` | Anthropic branch uses `/messages` + x-api-key |
 | S1 | Mixed storage namespaces (`chat-demo:*`, `gemo:*`, `gemo.*`) | multiple | New key module `storageKeys.ts` (`gemo:provider:*`) + legacy read migration |
-| C1 | `capabilityRegistry.runProviderDiagnostics` reads Zustand directly | `capabilityRegistry.ts` | Remaining (Phase 7) |
+| C1 | `capabilityRegistry.runProviderDiagnostics` reads Zustand directly | `capabilityRegistry.ts` | Fixed: takes `ProviderDiagnosticInput` record; no Zustand import |
 
 ## 3. New core modules (Milestone 1)
 
@@ -72,25 +73,33 @@ the one accepted direction and was **not** modified.
 Rebuilt now: protocol/auth, model capability contract, built-in registry, probe requests,
 Gemo snapshot, storage keys, tool-calling facts.
 
-Remaining rebuild work (not done in Milestone 1):
+Milestone 2 rebuild work (completed):
 
-1. **Diagnostics (Phase 7)** — one `runProviderDiagnostics`/connection test path that
-   takes a provider record (no Zustand read), merges verify + models + capability report,
-   and is used by `ProviderCenter` and tests.
-2. **Store decoupling / fallback unification (Phases 2, 3)** — split the monolithic
-   `store.ts` (persistence, active selection, pinned models, efforts, fallback bridge)
-   into provider registry vs preference slices; make `capabilityRegistry` and
-   `reachability` independent of store singletons.
-3. **Operation/capability registries** — `operationRegistry.ts`, `modelModality.ts`,
-   `capabilityRegistry` still carry BYO modality/operation data. Fold what is live into
-   the capability engine and delete unused branches.
-4. **Catalog cleanup (Phase 9)** — remove or isolate placeholder entries with
-   `{resource}` templates; keep live catalog entries only.
-5. **UI wiring (Phase 8)** — `ProviderCenter` should show the canonical capability axes
-   from `core/modelCapabilities` and the unified diagnostics verdict.
-6. **Live verification (Phase 10)** — real provider calls (Gemo Cloud, one OpenAI-compatible,
-   one Anthropic) are still required. Typecheck/unit tests are not proof of real traffic.
-7. **Deploy verification (Phase 11)** — not run here.
+1. **Store decoupling (Phases 2, 3)** — `store.ts` is now the Zustand UI slice only
+   (providers list + active id). Pure record helpers live in `providerRecord.ts`
+   (`builtinProviders`, `normalizeBaseUrl`, `normalizeDiscoveredModel`,
+   `providerContextFor`). Pinned models and per-model efforts live in
+   `providerPreferences.ts` (UI preferences). `store.ts` re-exports them so callers
+   do not change.
+2. **Unified diagnostics (Phase 7)** — `runProviderDiagnostics` takes a plain
+   `ProviderDiagnosticInput` (context + models + defaultModel), never reads Zustand,
+   and attaches the canonical ten-axis `capabilities` contract to its report.
+   Default model registration and capability contract are explicit checks.
+3. **Capability UI wiring (Phase 8)** — `ProviderCenter` renders the ten-axis
+   `CapabilityGrid` for the cloud model and the selected API model, plus a `Check`
+   action that runs the unified diagnostics and shows every check result.
+4. **Operation/capability cleanup (Phase 9)** — removed dead operation-validation and
+   speech-helper branches from `modelModality.ts` (no `OperationId` import left).
+5. **Catalog cleanup (Phase 9)** — removed the five `{resource}` / `{project}` template
+   entries and the `placeholder` flag from `catalog.ts`; the browser lists live
+   endpoints only.
+6. **Live verification (Phase 10)** — ran real provider traffic with the available
+   `GEMO_API_KEY` through `npm run test:live:provider` (streaming, tools, reasoning
+   matrix, cancellation, honest auth error) and `scripts/live-provider-core.mjs`
+   (unified diagnostics + ten-axis contract on the live model). Anthropic and other
+   OpenAI-compatible providers need their own keys; those were not tested live.
+7. **Deploy verification (Phase 11)** — not run: no Cloudflare deploy credentials in
+   this environment.
 
 ## 5. Verification recorded for Milestone 1
 
@@ -101,5 +110,13 @@ Remaining rebuild work (not done in Milestone 1):
 - `npm run test:integration` — 7/7
 - `npm run build` — success
 - `tests/provider-core.test.mjs` — 6/6 (protocol, capability axes, probes, storage)
+
+Milestone 2 verification:
+- `npm run type` / `npm run lint` (0 warnings) / `npm run audit:icons` — pass
+- `npm run test:unit` — 364/364 (new `tests/provider-diagnostics.test.mjs`)
+- `npm run test:engine` — 22/22, `npm run test:integration` — 7/7
+- `npm run build` — success
+- `npm run test:live:provider` — real traffic, see live run log
+- `node scripts/live-provider-core.mjs` — real diagnostics + capability contract, see log
 
 No Thinking Engine file was modified. No tools/streaming files were modified.

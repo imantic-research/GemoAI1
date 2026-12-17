@@ -5,7 +5,6 @@ import { listModels, providerProxyCall, verifyOpenAIKey, type ProviderProxyResul
 import { ApiError } from '../api/client.js'
 import type { DiscoveredModel, Provider, ProviderContext, ProviderKind } from './types.js'
 import { invalidateModel, invalidateProvider } from './capabilityCache.js'
-import { getValidEffort, type EffortLevel } from '../reasoning/capabilities.js'
 import { isChatCapableModel } from './modelModality.js'
 import { initKeyVault, isVaultReady, setVaultKey, vaultKeyOf } from './keyVault.js'
 import {
@@ -15,51 +14,43 @@ import {
   operationRegistrySnapshot,
 } from './operationRegistry.js'
 import {
-  GEMO_CLOUD_BASE_URL,
   GEMO_CLOUD_PROVIDER_ID,
   GEMO_MODEL_ID,
   LEGACY_PROVIDER_IDS,
-  gemoCloudDiscoveredModel,
 } from './core/registry.js'
-import { providerKindFor, resolveProviderProtocol } from './core/protocol.js'
+import { providerKindFor } from './core/protocol.js'
+import { resolveSavedModelEffort, type ModelEffort } from './providerPreferences.js'
 import { LEGACY_PROVIDER_KEYS, PROVIDER_KEYS, readStorageWithLegacy } from './storageKeys.js'
+import {
+  builtinProviders,
+  gemoCloudSnapshot,
+  normalizeBaseUrl,
+  normalizeDiscoveredModel,
+  providerContextFor,
+} from './providerRecord.js'
 
 export { GEMO_CLOUD_BASE_URL, GEMO_CLOUD_PROVIDER_ID, GEMO_MODEL_ID } from './core/registry.js'
+export { normalizeBaseUrl } from './providerRecord.js'
+export {
+  getModelEffort,
+  isModelPinned,
+  setModelEffort,
+  togglePinnedModel,
+  useModelEfforts,
+  usePinnedModels,
+  type ModelEffort,
+} from './providerPreferences.js'
 
 /**
- * v2.9 — نموذج مدمج واحد فقط: Gemo-2.7 على deepseek-v4.1-flash-1017.
- * تعريف النموذج وقدراته يعيش في core/registry.ts (مصدر حقيقة واحد).
+ * v2.9 — Zustand slice = UI state (provider list + active id) only.
+ *
+ * Provider records come from `providerRecord.ts`; protocol/capability/
+ * diagnostics logic lives in `core/*` and `capabilityRegistry.ts` and never
+ * reads this store. Preferences (pinned models, efforts) live in
+ * `providerPreferences.ts`.
  */
-const gemoCloudSnapshot = (): DiscoveredModel[] => [gemoCloudDiscoveredModel() as DiscoveredModel]
 
-const builtinProviders = (): Provider[] => [
-  {
-    id: GEMO_CLOUD_PROVIDER_ID,
-    // P0.1 — اسم محايد بلا أي علامة مزوّد خارجي (كان "Claude Gemo IA")
-    name: 'Gemo Cloud',
-    baseUrl: GEMO_CLOUD_BASE_URL,
-    kind: 'openai',
-    builtIn: true,
-    apiKey: '',
-    createdAt: 0,
-    models: gemoCloudSnapshot(),
-    modelsFetchedAt: null,
-    defaultModel: GEMO_MODEL_ID,
-  },
-]
-
-
-const normalizeModel = (model: DiscoveredModel): DiscoveredModel => ({
-  ...model,
-  inputModalities: Array.isArray(model.inputModalities) ? model.inputModalities : ['text'],
-  outputModalities: Array.isArray(model.outputModalities) ? model.outputModalities : ['text'],
-  ready: model.ready ?? true,
-  streaming: model.streaming ?? true,
-  pricing: model.pricing ?? { prompt: null, cachedPrompt: null, completion: null },
-  contextLength: model.contextLength ?? null,
-  maxOutputTokens: model.maxOutputTokens ?? null,
-  rateLimitPerMinute: model.rateLimitPerMinute ?? null,
-})
+const normalizeModel = normalizeDiscoveredModel
 
 const readProviders = (): Provider[] | null => {
   try {
@@ -254,32 +245,7 @@ export const cloudChannelActive = (): boolean =>
 
 export const getProviderContext = (provider?: Provider): ProviderContext => {
   const target = provider ?? getActiveProvider()
-  if (target.id === GEMO_CLOUD_PROVIDER_ID) {
-    return {
-      id: target.id,
-      name: target.name,
-      baseUrl: GEMO_CLOUD_BASE_URL,
-      kind: 'openai',
-      apiKey: currentToken(),
-    }
-  }
-  const apiKey = target.apiKey ?? ''
-  const kind = resolveProviderProtocol(target) === 'anthropic-messages' ? 'anthropic' : 'openai'
-  return {
-    id: target.id,
-    name: target.name,
-    baseUrl: normalizeBaseUrl(target.baseUrl),
-    kind,
-    apiKey,
-  }
-}
-
-export const normalizeBaseUrl = (url: string) => {
-  const trimmed = url.trim().replace(/\/+$/, '')
-  if (!trimmed) {
-    return ''
-  }
-  return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  return providerContextFor(target, currentToken())
 }
 
 export const addProvider = (input: {
@@ -471,144 +437,9 @@ export const getActiveModelInfo = (modelId: string): DiscoveredModel | null =>
 export const getModelInfoIn = (provider: Provider | null | undefined, modelId: string): DiscoveredModel | null =>
   provider ? provider.models.find((model) => model.id === modelId) ?? null : null
 
-type PinnedModelsState = {
-  map: Record<string, string[]>
-}
-
-const readPinned = (): Record<string, string[]> => {
-  try {
-    const raw = readStorageWithLegacy(PROVIDER_KEYS.pinnedModels, LEGACY_PROVIDER_KEYS.pinnedModels)
-    if (!raw) {
-      return {}
-    }
-    const value = JSON.parse(raw) as Record<string, unknown>
-    if (typeof value !== 'object' || value === null) {
-      return {}
-    }
-    const map: Record<string, string[]> = {}
-    for (const [providerId, ids] of Object.entries(value)) {
-      if (Array.isArray(ids)) {
-        const valid = ids.filter((item): item is string => typeof item === 'string')
-        if (valid.length > 0) {
-          map[providerId] = valid
-        }
-      }
-    }
-    return map
-  } catch {
-    return {}
-  }
-}
-
-const writePinned = (map: Record<string, string[]>) => {
-  try {
-    localStorage.setItem(PROVIDER_KEYS.pinnedModels, JSON.stringify(map))
-  } catch {
-  }
-}
-
-export const usePinnedModels = create<PinnedModelsState>(() => ({ map: readPinned() }))
-
-export const togglePinnedModel = (providerId: string, modelId: string) => {
-  usePinnedModels.setState((state) => {
-    const current = state.map[providerId] ?? []
-    const next = current.includes(modelId)
-      ? current.filter((item) => item !== modelId)
-      : [...current, modelId]
-    const map = { ...state.map }
-    let nextMap: Record<string, string[]>
-    if (next.length > 0) {
-      map[providerId] = next
-      nextMap = map
-    } else {
-      const { [providerId]: _removed, ...rest } = map
-      void _removed
-      nextMap = rest
-    }
-    writePinned(nextMap)
-    return { map: nextMap }
-  })
-}
-
-export const isModelPinned = (providerId: string, modelId: string): boolean =>
-  (usePinnedModels.getState().map[providerId] ?? []).includes(modelId)
-
-export type ModelEffort = EffortLevel
-
-type ModelEffortState = {
-  map: Record<string, ModelEffort>
-}
-
-const effortId = (providerId: string, modelId: string) => `${providerId}::${modelId}`
-
-const readEfforts = (): Record<string, ModelEffort> => {
-  try {
-    const raw = readStorageWithLegacy(PROVIDER_KEYS.modelEfforts, LEGACY_PROVIDER_KEYS.modelEfforts)
-    if (!raw) {
-      return {}
-    }
-    const value = JSON.parse(raw) as Record<string, unknown>
-    if (typeof value !== 'object' || value === null) {
-      return {}
-    }
-    const map: Record<string, ModelEffort> = {}
-    for (const [key, effort] of Object.entries(value)) {
-      if (
-        effort === 'minimal' ||
-        effort === 'low' ||
-        effort === 'medium' ||
-        effort === 'high' ||
-        effort === 'xhigh' ||
-        effort === 'max'
-      ) {
-        map[key] = effort
-      }
-    }
-    return map
-  } catch {
-    return {}
-  }
-}
-
-const writeEfforts = (map: Record<string, ModelEffort>) => {
-  try {
-    localStorage.setItem(PROVIDER_KEYS.modelEfforts, JSON.stringify(map))
-  } catch {
-  }
-}
-
-export const useModelEfforts = create<ModelEffortState>(() => ({ map: readEfforts() }))
-
-export const setModelEffort = (
-  providerId: string,
-  modelId: string,
-  effort: ModelEffort | undefined
-) => {
-  useModelEfforts.setState((state) => {
-    const map = { ...state.map }
-    const key = effortId(providerId, modelId)
-    if (effort === undefined) {
-      const { [key]: _removed, ...rest } = map
-      void _removed
-      writeEfforts(rest)
-      return { map: rest }
-    }
-    map[key] = effort
-    writeEfforts(map)
-    return { map }
-  })
-}
-
-export const getModelEffort = (providerId: string, modelId: string): ModelEffort | undefined =>
-  useModelEfforts.getState().map[effortId(providerId, modelId)]
-
 export const getActiveModelEffort = (): ModelEffort | undefined => {
   const provider = getActiveProvider()
   const modelId = getActiveModelId()
-  const saved = getModelEffort(provider.id, modelId)
-  if (saved === undefined) {
-    return undefined
-  }
   const model = provider.models.find((item) => item.id === modelId)
-  return getValidEffort(provider.id, model ?? { id: modelId, outputModalities: [] }, saved)
+  return resolveSavedModelEffort(provider.id, model, modelId)
 }

@@ -12,6 +12,7 @@ import { useTranslate } from '../../i18n/index.js'
 import {
   GEMO_CLOUD_PROVIDER_ID,
   addProvider,
+  getProviderContext,
   normalizeBaseUrl,
   refreshProviderModels,
   removeProvider,
@@ -21,6 +22,12 @@ import {
   updateProviderInput,
   useProviders,
 } from '../../services/providers/store.js'
+import {
+  getModelCapabilities,
+  runProviderDiagnostics,
+  type ModelCapabilityReport,
+  type ProviderDiagnosticsReport,
+} from '../../services/providers/capabilityRegistry.js'
 import { useAuth } from '../../services/auth/store.js'
 import { isChatCapableModel } from '../../services/providers/modelModality.js'
 import { PROVIDER_CATALOG, catalogModel, type ProviderCatalogEntry } from '../../services/providers/catalog.js'
@@ -136,6 +143,42 @@ const HelpMark = ({ text }: { text: string }) => (
     </button>
   </Tooltip>
 )
+
+/* المحاور العشرة الرسمية للقدرات — من محرك القدرات نفسه (بلا افتراضات). */
+const CapabilityGrid = ({ report }: { report: ModelCapabilityReport }) => {
+  const t = useTranslate()
+  const caps = report.capabilities
+  const label = (state: string): string =>
+    state === 'supported'
+      ? t('pcCapabilitySupported')
+      : state === 'unsupported'
+        ? t('pcCapabilityUnsupported')
+        : t('pcCapabilityUnknown')
+  const numberLabel = (value: number | null): string =>
+    value === null ? t('pcCapabilityUnknown') : formatContext(value)
+  const rows: Array<{ label: string; value: string; state: string }> = [
+    { label: t('pcAxisContext'), value: numberLabel(caps.contextWindow), state: caps.contextWindow === null ? 'unknown' : 'supported' },
+    { label: t('pcAxisMaxOutput'), value: numberLabel(caps.maxOutputTokens), state: caps.maxOutputTokens === null ? 'unknown' : 'supported' },
+    { label: t('pcAxisVision'), value: label(caps.vision), state: caps.vision },
+    { label: t('pcAxisTools'), value: label(caps.toolCalling), state: caps.toolCalling },
+    { label: t('pcAxisReasoning'), value: label(caps.reasoning), state: caps.reasoning },
+    { label: t('pcAxisStreaming'), value: label(caps.streaming), state: caps.streaming },
+    { label: t('pcAxisStructured'), value: label(caps.structuredOutput), state: caps.structuredOutput },
+    { label: t('pcAxisImage'), value: label(caps.imageGeneration), state: caps.imageGeneration },
+    { label: t('pcAxisAudio'), value: label(caps.audio), state: caps.audio },
+    { label: t('pcAxisEmbeddings'), value: label(caps.embeddings), state: caps.embeddings },
+  ]
+  return (
+    <div className={styles.capabilities}>
+      {rows.map((row) => (
+        <span key={row.label} className={clsx(styles.capability, styles[`capability-${row.state}`])}>
+          <span className={styles.capabilityLabel}>{row.label}</span>
+          <span className={styles.capabilityValue}>{row.value}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
 
 export const ProviderCenter = () => {
   const t = useTranslate()
@@ -312,6 +355,9 @@ const CloudPanel = () => {
   )
   const active = useProviders((state) => state.activeId) === GEMO_CLOUD_PROVIDER_ID
   const model = cloud?.models[0] ?? null
+  const capabilityReport = model
+    ? getModelCapabilities({ id: GEMO_CLOUD_PROVIDER_ID, kind: 'openai', baseUrl: '/v1' }, model)
+    : null
 
   return (
     <div className={styles.panel}>
@@ -373,6 +419,7 @@ const CloudPanel = () => {
             ) : null}
           </div>
         ) : null}
+        {capabilityReport ? <CapabilityGrid report={capabilityReport} /> : null}
       </section>
     </div>
   )
@@ -415,6 +462,8 @@ const ProviderFormPanel = ({
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [diagnostics, setDiagnostics] = useState<ProviderDiagnosticsReport | null>(null)
 
   const entry = entryId === CUSTOM_ID || entryId === MORE_ID ? null : catalogEntryById(entryId)
   const browsing = entryId === MORE_ID
@@ -456,6 +505,11 @@ const ProviderFormPanel = ({
   })()
 
   const chosenModel = customModel.trim() || modelId
+  const capabilityModel = saved?.models.find((item) => item.id === chosenModel)
+  const capabilityReport =
+    saved && capabilityModel
+      ? getModelCapabilities({ id: saved.id, kind: saved.kind, baseUrl: saved.baseUrl }, capabilityModel)
+      : null
 
   const entryChanged =
     editing &&
@@ -549,6 +603,23 @@ const ProviderFormPanel = ({
       }
     } finally {
       setRefreshing(false)
+    }
+  }
+
+  const checkProvider = async () => {
+    if (!saved || checking) {
+      return
+    }
+    setChecking(true)
+    try {
+      const report = await runProviderDiagnostics({
+        ...getProviderContext(saved),
+        models: saved.models,
+        defaultModel: chosenModel || saved.defaultModel,
+      })
+      setDiagnostics(report)
+    } finally {
+      setChecking(false)
     }
   }
 
@@ -732,6 +803,44 @@ const ProviderFormPanel = ({
             </details>
           </>
         )}
+        {editing ? (
+          <div className={styles.diagnostics}>
+            <div className={styles.sectionHead}>
+              <span className={styles.sectionLabel}>{t('pcCapabilitiesLabel')}</span>
+              <Button variant="text" size="s" disabled={checking} onClick={() => void checkProvider()}>
+                {t(checking ? 'pcDiagnosticsChecking' : 'pcCheckProvider')}
+              </Button>
+            </div>
+            {capabilityReport ? <CapabilityGrid report={capabilityReport} /> : null}
+            {diagnostics ? (
+              <div className={styles.diagnosticChecks}>
+                <span className={clsx(styles.diagnosticOverall, styles[`diagnostic-${diagnostics.overall}`])}>
+                  {t(
+                    diagnostics.overall === 'ok'
+                      ? 'pcDiagnosticsOk'
+                      : diagnostics.overall === 'degraded'
+                        ? 'pcDiagnosticsDegraded'
+                        : 'pcDiagnosticsError'
+                  )}
+                </span>
+                {diagnostics.checks.map((check) => (
+                  <span key={check.name} className={styles.diagnosticRow}>
+                    <span
+                      className={clsx(
+                        styles.diagnosticDot,
+                        check.ok ? styles.diagnosticDotOk : styles.diagnosticDotFail
+                      )}
+                      aria-hidden
+                    />
+                    <span>
+                      {check.name}: {check.detail}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {error ? <div className={settingsStyles.error}>{error}</div> : null}
       </div>
       <div className={styles.footer}>
@@ -791,11 +900,7 @@ const CatalogBrowser = ({ onPick }: { onPick: (entry: ProviderCatalogEntry) => v
     return (
       entry.name.toLowerCase().includes(search) || entry.baseUrl.toLowerCase().includes(search)
     )
-  }).sort(
-    (a, b) =>
-      Number(Boolean(a.placeholder)) - Number(Boolean(b.placeholder)) ||
-      a.name.localeCompare(b.name)
-  )
+  }).sort((a, b) => a.name.localeCompare(b.name))
 
   const categories: Array<{ id: typeof category; label: string }> = [
     { id: 'all', label: t('pcCatalogAll') },
@@ -841,7 +946,7 @@ const CatalogBrowser = ({ onPick }: { onPick: (entry: ProviderCatalogEntry) => v
               role="option"
               aria-selected={false}
               className={styles.catalogItem}
-              title={entry.placeholder ? t('pcCatalogPlaceholder') : entry.baseUrl}
+              title={entry.baseUrl}
               onClick={() => onPick(entry)}
             >
               <span className={styles.catalogItemName}>{entry.name}</span>

@@ -889,3 +889,99 @@
     min-height: 44px;
   }
 }
+
+/* ---------- محرك القدرات والتشخيص الموحّد (Phase 7/8) ---------- */
+
+.capabilities {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.capability {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.capabilityLabel {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.capabilityValue {
+  font-weight: 500;
+}
+
+.capability-supported .capabilityValue {
+  color: #10b981;
+}
+
+.capability-unsupported .capabilityValue {
+  color: #f59e0b;
+}
+
+.capability-unknown .capabilityValue {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.diagnostics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.diagnosticChecks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.diagnosticOverall {
+  font-weight: 600;
+}
+
+.diagnostic-ok {
+  color: #10b981;
+}
+
+.diagnostic-degraded {
+  color: #f59e0b;
+}
+
+.diagnostic-error {
+  color: #ef4444;
+}
+
+.diagnosticRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.diagnosticDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 2px;
+}
+
+.diagnosticDotOk {
+  background: #10b981;
+}
+
+.diagnosticDotFail {
+  background: #ef4444;
+}

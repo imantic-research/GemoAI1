@@ -11,7 +11,6 @@ export type ProviderCatalogEntry = {
   siteUrl?: string
   keyUrl?: string
   models: { id: string; name: string; outputModalities?: string[]; inputModalities?: string[] }[]
-  placeholder?: boolean
 }
 
 export const catalogModel = (model: { id: string; name: string; outputModalities?: string[]; inputModalities?: string[] }): DiscoveredModel => ({
@@ -789,67 +788,6 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [],
   },
 
-  {
-    id: 'azure-openai',
-    name: 'Azure OpenAI',
-    baseUrl: 'https://{resource}.openai.azure.com/openai/v1',
-    category: 'cloud',
-    region: 'Global',
-    siteUrl: 'https://azure.microsoft.com/products/ai-services/openai-service',
-    keyUrl: 'https://portal.azure.com',
-    models: [],
-    placeholder: true,
-  },
-  {
-    id: 'azure-foundry',
-    name: 'Azure AI Foundry',
-    baseUrl: 'https://{resource}.services.ai.azure.com/v1',
-    category: 'cloud',
-    region: 'Global',
-    siteUrl: 'https://azure.microsoft.com/products/ai-foundry',
-    keyUrl: 'https://portal.azure.com',
-    models: [],
-    placeholder: true,
-  },
-  {
-    id: 'vertex-openai',
-    name: 'Google Vertex AI',
-    baseUrl: 'https://aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/endpoints/openapi',
-    category: 'cloud',
-    region: 'Global',
-    siteUrl: 'https://cloud.google.com/vertex-ai',
-    keyUrl: 'https://console.cloud.google.com/apis/credentials',
-    models: [],
-    placeholder: true,
-  },
-  {
-    id: 'cloudflare-ai',
-    name: 'Cloudflare Workers AI',
-    baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
-    category: 'cloud',
-    region: 'Global',
-    siteUrl: 'https://developers.cloudflare.com/workers-ai',
-    keyUrl: 'https://dash.cloudflare.com/profile/api-tokens',
-    models: [
-      m('@cf/mistralai/mistral-small-3.1-24b-instruct', 'Mistral Small 3.1 24B Instruct'),
-      m('@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'Llama 3.3 70B Instruct FP8 Fast'),
-      m('@cf/qwen/qwen2.5-coder-32b-instruct', 'Qwen 2.5 Coder 32B Instruct'),
-      m('@cf/google/gemma-3-12b-it', 'Gemma 3 12B IT'),
-      m('@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', 'DeepSeek R1 Distill Qwen 32B'),
-    ],
-    placeholder: true,
-  },
-  {
-    id: 'runpod',
-    name: 'RunPod Serverless',
-    baseUrl: 'https://api.runpod.ai/v2/{endpoint_id}/openai/v1',
-    category: 'cloud',
-    region: 'Global',
-    siteUrl: 'https://www.runpod.io',
-    keyUrl: 'https://www.runpod.io/console/user/settings',
-    models: [],
-    placeholder: true,
-  },
   {
     id: 'scaleway',
     name: 'Scaleway',

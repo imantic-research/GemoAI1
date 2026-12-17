@@ -4,7 +4,7 @@ import {
   type EffortLevel,
 } from '../reasoning/capabilities.js'
 import type { ModelReasoningCapabilities } from '../reasoning/types.js'
-import { getActiveProvider, getModelInfoIn, useProviders } from './store.js'
+import { getActiveProvider, getModelInfoIn } from './store.js'
 import { classifyModelModality, isChatCapableModel } from './modelModality.js'
 import { cachedVisionVerdict } from './visionProbe.js'
 import type { DiscoveredModel, ProviderContext } from './types.js'
@@ -249,19 +249,37 @@ export type DiagnosticCheck = {
   detail: string
 }
 
+/**
+ * What diagnostics need to know about a provider. It is a plain record with
+ * no store dependency: callers pass the provider context plus its model list.
+ */
+export type ProviderDiagnosticInput = ProviderContext & {
+  models?: ModelLike[]
+  defaultModel?: string | null
+}
+
 export type ProviderDiagnosticsReport = {
   providerId: string
   providerName: string
   checks: DiagnosticCheck[]
   overall: 'ok' | 'degraded' | 'error'
+  /** Canonical ten-axis capabilities of the checked model, when one exists. */
+  capabilities?: ModelCapabilities | null
   at: number
 }
 
-/** تشخيص مزوّد: اتصال / اكتشاف / جاهزية الموديل الافتراضي — بما تسمح به البيئة */
+/** تشخيص مزوّد: اتصال / اكتشاف / جاهزية الموديل / عقد القدرات — بلا Zustand */
 export const runProviderDiagnostics = async (
-  context: ProviderContext,
+  input: ProviderDiagnosticInput,
   options?: { signal?: AbortSignal }
 ): Promise<ProviderDiagnosticsReport> => {
+  const context: ProviderContext = {
+    id: input.id,
+    name: input.name,
+    baseUrl: input.baseUrl,
+    kind: input.kind,
+    apiKey: input.apiKey,
+  }
   const checks: DiagnosticCheck[] = []
   const discovery = await discoverModels(context, options?.signal)
   if (discovery.ok) {
@@ -289,14 +307,40 @@ export const runProviderDiagnostics = async (
       detail: reasonLabels[discovery.reason ?? 'network'] ?? 'unknown failure',
     })
   }
-  const provider = useProviders.getState().providers.find((p) => p.id === context.id)
-  const defaultModel = provider?.defaultModel ?? null
-  if (provider && defaultModel) {
-    const has = provider.models.some((m) => m.id === defaultModel)
+  // Prefer the live discovered list when the caller has no saved models yet.
+  const models =
+    input.models && input.models.length > 0
+      ? input.models
+      : discovery.ok
+        ? discovery.models
+        : undefined
+  const defaultModel = input.defaultModel ?? null
+  if (models && defaultModel) {
+    const has = models.some((m) => m.id === defaultModel)
     checks.push({
       name: 'default model registered',
       ok: has,
       detail: has ? defaultModel : `${defaultModel} not in registry`,
+    })
+  }
+  let capabilities: ModelCapabilities | null = null
+  const modelInfo =
+    models?.find((m) => m.id === defaultModel) ?? models?.find((m) => isChatCapableModel(m))
+  if (modelInfo) {
+    const report = getModelCapabilities(
+      { id: input.id, kind: input.kind, baseUrl: input.baseUrl },
+      modelInfo
+    )
+    capabilities = report.capabilities
+    const caps = report.capabilities
+    checks.push({
+      name: 'capability contract',
+      ok: true,
+      detail:
+        `model ${modelInfo.id}: context=${caps.contextWindow ?? 'unknown'} ` +
+        `maxOutput=${caps.maxOutputTokens ?? 'unknown'} vision=${caps.vision} tools=${caps.toolCalling} ` +
+        `reasoning=${caps.reasoning} streaming=${caps.streaming} json=${caps.structuredOutput} ` +
+        `image=${caps.imageGeneration} audio=${caps.audio} embeddings=${caps.embeddings}`,
     })
   }
   const failed = checks.filter((c) => !c.ok).length
@@ -305,6 +349,7 @@ export const runProviderDiagnostics = async (
     providerName: context.name,
     checks,
     overall: failed === 0 ? 'ok' : failed === checks.length ? 'error' : 'degraded',
+    ...(capabilities !== null ? { capabilities } : {}),
     at: Date.now(),
   }
 }
