@@ -7,6 +7,8 @@
  *   2) package-lock.json       (version + packages[""].version)
  *   3) CHANGELOG.md            (قسم جديد أعلى الملف، إن لم يكن موجوداً)
  *   3b) README.md + DesignHarness.tsx (سطر الإصدار الظاهر — لا إصدار قديم عالق)
+ *   3c) wrangler.jsonc (GEMO_VERSION الافتراضي — يبقى متزامناً كي لا يكذب
+ *       /version لو نُشر أحدهم بـ wrangler deploy مباشرة دون deploy-prod)
  *   4) وسم git                 (v<version>، بلا دفع)
  *
  * الاستخدام:
@@ -76,6 +78,7 @@ const replaceInFile = (rel, pattern, replacement) => {
 }
 replaceInFile('README.md', /\*\*Current version: \d+\.\d+\.\d+\*\*/g, `**Current version: ${version}**`)
 replaceInFile('src/app/DesignHarness.tsx', /Design Harness — v\d+\.\d+\.\d+/g, `Design Harness — v${version}`)
+replaceInFile('wrangler.jsonc', /"GEMO_VERSION": "\d+\.\d+\.\d+"/g, `"GEMO_VERSION": "${version}"`)
 
 // 4) وسم git — لا دفع، ولا فشل إن كان الوسم موجوداً
 if (makeTag) {
