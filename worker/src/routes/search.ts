@@ -332,8 +332,9 @@ const searchWikipediaServer = async (query: string, lang: string, parent: AbortS
 };
 
 /** GET /v1/web-search?q=…&lang=ar|en — real general-web results, CORS-free from the Worker.
- * سلسلة بدائل حقيقية: DuckDuckGo HTML ← Lite ← Mojeek ← Wikipedia — أول
- * محرك يُجيب بنتائج يفوز، وتقرير التشغيل يقول من أجاب فعلياً. */
+ * سلسلة بدائل حقيقية: DuckDuckGo HTML ← Lite ← Mojeek ← Wikipedia — كلها
+ * تنطلق معاً (أسوأ حالة = مهلة منبع واحد 9 ثوانٍ لا مجموعها) وأول محرك
+ * بترتيب الأولوية يعيد نتائج يفوز، وتقرير التشغيل يقول من أجاب فعلياً. */
 export const handleWebSearchRoute = async (request: Request): Promise<Response> => {
   const url = new URL(request.url);
   const query = (url.searchParams.get('q') ?? '').trim().slice(0, MAX_QUERY_CHARS);
@@ -347,24 +348,24 @@ export const handleWebSearchRoute = async (request: Request): Promise<Response> 
     { name: 'mojeek', run: () => searchMojeek(query, lang, request.signal) },
     { name: 'wikipedia', run: () => searchWikipediaServer(query, lang, request.signal) },
   ];
+  // جميع المنابع تبدأ فوراً؛ الحسم بترتيب الأولوية فوق النتائج المستقرة.
+  const settled = upstreams.map((upstream) =>
+    upstream
+      .run()
+      .then((hits) => ({ name: upstream.name, hits }))
+      .catch(() => ({ name: upstream.name, hits: null as SearchHit[] | null })),
+  );
   const trace: string[] = [];
-  for (const upstream of upstreams) {
-    if (request.signal.aborted) {
-      break;
-    }
-    let hits: SearchHit[] | null = null;
-    try {
-      hits = await upstream.run();
-    } catch {
-      hits = null;
-    }
-    trace.push(`${upstream.name}:${hits && hits.length > 0 ? 'ok' : 'empty'}`);
-    if (hits && hits.length > 0) {
+  for (const pending of settled) {
+    const outcome = await pending;
+    const ok = outcome.hits !== null && outcome.hits.length > 0;
+    trace.push(`${outcome.name}:${ok ? 'ok' : 'empty'}`);
+    if (ok) {
       return json({
         query,
-        engine: upstream.name,
-        count: hits.length,
-        hits: hits.slice(0, MAX_HITS),
+        engine: outcome.name,
+        count: outcome.hits!.length,
+        hits: outcome.hits!.slice(0, MAX_HITS),
       });
     }
   }
