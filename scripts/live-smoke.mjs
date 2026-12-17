@@ -129,9 +129,20 @@ const streamOnce = async ({
 try {
   await retry429(async () => {
     const res = await fetch(`${BASE_URL}/models`, { headers: { Authorization: `Bearer ${KEY}` } })
-    const body = await res.json()
+    const text = await res.text()
+    if (res.status !== 200) {
+      const error = new Error(`upstream HTTP ${res.status}: ${text.slice(0, 120)}`)
+      error.status = res.status
+      throw error
+    }
+    let body
+    try {
+      body = JSON.parse(text)
+    } catch {
+      // Some upstream edges answer 200 with a plain-text rate-limit notice.
+      throw new Error(`non-JSON models response: ${text.slice(0, 120)}`)
+    }
     const ids = (body.data ?? []).map((m) => m.id)
-    assert.equal(res.status, 200)
     assert.ok(ids.includes(MODEL), `model ${MODEL} is listed`)
     report('models', true, `${ids.length} models, ${MODEL} present`)
   })
@@ -324,10 +335,15 @@ try {
     const controller = new AbortController()
     let partial = ''
     let stopped = false
+    // Hard deadline: the check must never wait forever for text.
+    const deadline = setTimeout(() => controller.abort(), 20_000)
     try {
       for await (const event of adapter.stream({
         model: MODEL,
         messages: [{ role: 'user', content: 'Write a long paragraph about the sea, at least 200 words.' }],
+        maxOutputTokens: 256,
+        // Reasoning off: the check measures cancellation, not the reasoning phase.
+        extraBody: { thinking: { type: 'disabled' } },
         stream: true,
         signal: controller.signal,
       })) {
@@ -336,11 +352,14 @@ try {
           if (partial.length >= 10) {
             controller.abort()
             stopped = true
+            break
           }
         }
       }
     } catch {
       // the adapter surfaces the abort as an error
+    } finally {
+      clearTimeout(deadline)
     }
     assert.equal(stopped, true, 'abort happened after first text')
     assert.ok(partial.length >= 10, 'partial text kept')
@@ -360,11 +379,11 @@ try {
   })
   let code = null
   try {
-    for await (const _ of bad.stream({
-      model: MODEL,
-      messages: [{ role: 'user', content: 'hi' }],
-      signal: new AbortController().signal,
-    })) {
+          for await (const _ of bad.stream({
+        model: MODEL,
+        messages: [{ role: 'user', content: 'hi' }],
+        signal: AbortSignal.timeout(20_000),
+      })) {
       // no events expected
     }
   } catch (error) {

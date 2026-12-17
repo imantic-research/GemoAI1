@@ -23,6 +23,7 @@ const {
   validateAgainstSchema,
   prepareContext,
   createOpenAICompatibleAdapter,
+  createAnthropicAdapter,
   runChat,
   textOf,
   isCompleted,
@@ -627,4 +628,125 @@ test('engine: a provider failure ends with stream.failed, never a completion', a
   assert.equal(events.at(-1).type, 'stream.failed')
   assert.equal(isCompleted(events), false)
   assert.equal(textOf(events), 'half')
+})
+
+// ---------------------------------------------------------------------------
+// Provider cancellation: no infinite wait, body closed, lock released
+// ---------------------------------------------------------------------------
+
+/** A streaming response that sends some frames and then stays open forever. */
+const hangingSseResponse = (frames) => {
+  const encoder = new TextEncoder()
+  let cancelled = false
+  const stream = new ReadableStream({
+    start(controller) {
+      for (const frame of frames) controller.enqueue(encoder.encode(frame))
+      // Never closes — only cancellation can end it.
+    },
+    cancel() {
+      cancelled = true
+    },
+  })
+  return {
+    response: new Response(stream, {
+      status: 200,
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
+    stream,
+    wasCancelled: () => cancelled,
+  }
+}
+
+const within = (promise, ms, label) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(label)), ms)),
+  ])
+
+test('provider cancellation: abort mid-stream ends promptly and cancels the body', async () => {
+  const { response, stream, wasCancelled } = hangingSseResponse([
+    'data: {"choices":[{"delta":{"content":"hello world"}}]}\n\n',
+  ])
+  const adapter = createOpenAICompatibleAdapter({
+    baseUrl: 'https://provider.example/v1',
+    apiKey: 'k',
+    fetchImpl: async () => response,
+  })
+  const controller = new AbortController()
+  const events = []
+  const run = (async () => {
+    for await (const event of adapter.stream({
+      model: 'm',
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: controller.signal,
+    })) {
+      events.push(event)
+      if (event.type === 'text.delta') controller.abort()
+    }
+  })()
+  await within(run, 1000, 'stream did not stop after abort')
+  assert.equal(wasCancelled(), true, 'response body was cancelled')
+  assert.equal(stream.locked, false, 'reader lock was released')
+  assert.ok(events.some((event) => event.type === 'text.delta'), 'partial text was kept')
+})
+
+test('provider cancellation: consumer break closes the body and releases the lock', async () => {
+  const { response, stream, wasCancelled } = hangingSseResponse([
+    'data: {"choices":[{"delta":{"content":"hello world"}}]}\n\n',
+  ])
+  const adapter = createOpenAICompatibleAdapter({
+    baseUrl: 'https://provider.example/v1',
+    apiKey: 'k',
+    fetchImpl: async () => response,
+  })
+  let received = ''
+  await within(
+    (async () => {
+      for await (const event of adapter.stream({
+        model: 'm',
+        messages: [{ role: 'user', content: 'hi' }],
+        signal: signal(),
+      })) {
+        if (event.type === 'text.delta') {
+          received += event.text
+          break
+        }
+      }
+    })(),
+    1000,
+    'consumer break did not close the stream',
+  )
+  assert.equal(received, 'hello world')
+  assert.equal(wasCancelled(), true, 'response body was cancelled on early exit')
+  assert.equal(stream.locked, false, 'reader lock was released on early exit')
+})
+
+test('provider cancellation: Anthropic adapter stops on abort and closes the body', async () => {
+  const { response, stream, wasCancelled } = hangingSseResponse([
+    'data: {"type":"message_start","message":{"usage":{"input_tokens":1}}}\n\n',
+    'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hello world"}}\n\n',
+  ])
+  const adapter = createAnthropicAdapter({
+    baseUrl: 'https://api.anthropic.com/v1',
+    apiKey: 'k',
+    fetchImpl: async () => response,
+  })
+  const controller = new AbortController()
+  let partial = ''
+  const run = (async () => {
+    for await (const event of adapter.stream({
+      model: 'claude-test',
+      messages: [{ role: 'user', content: 'hi' }],
+      signal: controller.signal,
+    })) {
+      if (event.type === 'text.delta') {
+        partial += event.text
+        controller.abort()
+      }
+    }
+  })()
+  await within(run, 1000, 'Anthropic stream did not stop after abort')
+  assert.equal(wasCancelled(), true, 'Anthropic response body was cancelled')
+  assert.equal(stream.locked, false, 'Anthropic reader lock was released')
+  assert.equal(partial, 'hello world')
 })

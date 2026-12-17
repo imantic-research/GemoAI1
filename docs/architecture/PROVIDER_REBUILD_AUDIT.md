@@ -119,4 +119,32 @@ Milestone 2 verification:
 - `npm run test:live:provider` — real traffic, see live run log
 - `node scripts/live-provider-core.mjs` — real diagnostics + capability contract, see log
 
+## Milestone 3 — cancellation fix and final verification
+
+- **Cancellation cause:** the OpenAI-compatible and Anthropic adapters removed the
+  fetch abort listener after response headers and attached the body-reader abort
+  listener without checking an already-aborted signal. On early consumer exit
+  (`break`) the reader lock was released without cancelling the response body,
+  so the connection stayed open. The live cancellation check also waited for a
+  `text.delta` without a deadline and did not leave the loop after `abort()`.
+- **Fix:** both adapters now cancel the body if the signal is already aborted,
+  cancel it in `finally` when the stream did not finish normally, and always
+  release the reader lock safely. `scripts/live-smoke.mjs` adds a 20s deadline,
+  aborts on the first partial text, breaks out of the loop, and disables
+  reasoning for the cancellation probe so it measures cancellation only.
+- **Tests:** three new engine tests use a never-ending stream to prove abort and
+  consumer break end promptly, cancel the underlying body, and release the lock.
+- **Final verification:** `npm run ci` pass (unit 364/364, engine 25/25,
+  integration 7/7, build ok). `node scripts/live-smoke.mjs` 11/11 real traffic
+  (models, streaming, tools, reasoning matrix, cancellation, honest 401).
+  `node scripts/live-provider-core.mjs` 6/6 (unified diagnostics + ten axes).
+- **UI check:** ProviderCenter opened in the browser; add/edit/delete provider,
+  active model change, ten-axis capability grid, and Check diagnostics were
+  exercised. Only environment console errors appeared (preview manifest 403,
+  dev HMR WebSocket, local worker proxy 504, expected 401 for a fake key).
+- **Not live-tested:** Anthropic or a second OpenAI-compatible provider (no
+  keys in the environment), and the built-in Gemo Cloud worker (no session /
+  Wrangler credentials). Anthropic protocol and cancellation are covered by
+  the mock-server engine tests.
+
 No Thinking Engine file was modified. No tools/streaming files were modified.

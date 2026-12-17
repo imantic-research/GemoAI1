@@ -333,6 +333,7 @@ export const createAnthropicAdapter = (options: AnthropicAdapterOptions): Provid
     const toolBlocks = new Map<number, { id: string; name: string }>()
     let finish: FinishReason | null = null
     let sawEvent = false
+    let finished = false
     let usage: Usage = { inputTokens: 0, outputTokens: 0 }
     let idleTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -344,9 +345,11 @@ export const createAnthropicAdapter = (options: AnthropicAdapterOptions): Provid
         }, idleTimeoutMs)
       })
     const onReaderAbort = () => {
-      reader.cancel(request.signal.reason).catch(() => undefined)
+      void reader.cancel(request.signal.reason).catch(() => undefined)
     }
     request.signal.addEventListener('abort', onReaderAbort, { once: true })
+    // The abort may have happened between fetch() and this listener.
+    if (request.signal.aborted) onReaderAbort()
 
     const handleFrame = function* (data: string): Generator<ProviderEvent> {
       if (!data || data === '[DONE]') {
@@ -448,12 +451,22 @@ export const createAnthropicAdapter = (options: AnthropicAdapterOptions): Provid
           yield* handleFrame(frame.data)
         }
       }
+      finished = true
     } catch (error) {
       throw normalizeError(error, request.signal)
     } finally {
       if (idleTimer) clearTimeout(idleTimer)
       request.signal.removeEventListener('abort', onReaderAbort)
-      reader.releaseLock()
+      // Early exit (consumer break), cancellation or an error must close the
+      // response body instead of leaving the connection open.
+      if (!finished) {
+        await reader.cancel(request.signal.reason).catch(() => undefined)
+      }
+      try {
+        reader.releaseLock()
+      } catch {
+        // Lock is already released when the stream was cancelled.
+      }
     }
 
     if (!sawEvent) {

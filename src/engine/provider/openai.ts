@@ -215,6 +215,7 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
     let finish: FinishReason | null = null
     let sawDone = false
     let sawEvent = false
+    let finished = false
     let idleTimer: ReturnType<typeof setTimeout> | null = null
 
     const armIdle = (): Promise<never> =>
@@ -226,9 +227,11 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
       })
 
     const onReaderAbort = () => {
-      reader.cancel(request.signal.reason).catch(() => undefined)
+      void reader.cancel(request.signal.reason).catch(() => undefined)
     }
     request.signal.addEventListener('abort', onReaderAbort, { once: true })
+    // The abort may have happened between fetch() and this listener.
+    if (request.signal.aborted) onReaderAbort()
 
     try {
       for (;;) {
@@ -256,12 +259,22 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
         }
         if (sawDone) break
       }
+      finished = true
     } catch (error) {
       throw normalizeError(error, request.signal)
     } finally {
       if (idleTimer) clearTimeout(idleTimer)
       request.signal.removeEventListener('abort', onReaderAbort)
-      reader.releaseLock()
+      // Early exit (consumer break), cancellation or an error must close the
+      // response body instead of leaving the connection open.
+      if (!finished) {
+        await reader.cancel(request.signal.reason).catch(() => undefined)
+      }
+      try {
+        reader.releaseLock()
+      } catch {
+        // Lock is already released when the stream was cancelled.
+      }
     }
 
     function* handleFrame(data: string): Generator<ProviderEvent> {
