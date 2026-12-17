@@ -1,46 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Camera, FileText, ImagePlus, Telescope, type LucideIcon } from '../base/lucideMood.js'
-import { useTranslate, type TranslationKey } from '../../i18n/index.js'
+import { Camera, FileText, ImagePlus, type LucideIcon } from '../base/lucideMood.js'
+import { useTranslate } from '../../i18n/index.js'
 import { anchoredFloatingStyle, useAnchoredPosition, useDismiss } from '../base/anchored.js'
-import type { ComposerToolId } from '../../services/chat/mentionTypes.js'
 import styles from './Mentions.module.css'
 
-export type { ComposerToolId }
-
-export type ComposerTool = {
-  id: ComposerToolId
-  token: string
-  nameKey: TranslationKey
-  descKey: TranslationKey
-  color: string
-  iconBg: string
-  sendToken: string | null
-  Icon: LucideIcon
-}
-
-export const COMPOSER_TOOLS: Record<ComposerToolId, ComposerTool> = {
-  deepresearch: {
-    id: 'deepresearch',
-    token: 'deepresearch',
-    nameKey: 'toolNameDeepResearch',
-    descKey: 'toolDescDeepResearch',
-    color: '#2789D5',
-    iconBg: '#E2F2FF',
-    sendToken: '@deepresearch',
-    Icon: Telescope,
-  },
-}
-
-export const COMPOSER_TOOL_LIST: ComposerTool[] = [
-  COMPOSER_TOOLS.deepresearch,
-]
-
-export const ToolGlyph = ({ id, size = 20 }: { id: ComposerToolId; size?: number }) => {
-  const Icon = COMPOSER_TOOLS[id].Icon
-  return <Icon size={size} strokeWidth={1.6} aria-hidden />
-}
+/**
+ * Mentions.tsx — v2.14 (root cleanup, user order: «لما اعمل تبع @ وتفتح
+ * deepResearch … حذف نضام و تصميم قديم»).
+ *
+ * The @-mention tools palette is RETIRED FROM THE ROOTS. Deep Research is not
+ * a composer pick any more: the one switch is Settings → General → Web search
+ * (Claude-style), plus explicit natural-language requests («ابحث» / «search» /
+ * «deep research») which mentions.ts parses as text. What survives in this
+ * file is exactly one thing: the «+» attachment menu (photo / document /
+ * camera) that is unrelated to the palette being removed.
+ */
 
 /** نوع مرفق قائمة «+» — v2.8 (أمر «رح تصير photo and document and camera»). */
 export type AttachKind = 'photo' | 'document' | 'camera'
@@ -186,114 +162,4 @@ export const PlusToolsPopover = ({
     </div>,
     document.body
   )
-}
-
-export type MentionState = {
-  query: string
-  start: number
-  end: number
-} | null
-
-export const readMentionState = (text: string, caret: number): MentionState => {
-  if (caret === 0) {
-    return null
-  }
-  const before = text.slice(0, caret)
-  const match = /@([a-zA-Z]*)$/.exec(before)
-  if (!match) {
-    return null
-  }
-  return { query: match[1].toLowerCase(), start: caret - match[1].length - 1, end: caret }
-}
-
-export const filterTools = (query: string): ComposerTool[] => {
-  if (!query) {
-    return COMPOSER_TOOL_LIST
-  }
-  const starts = COMPOSER_TOOL_LIST.filter((tool) => tool.token.startsWith(query))
-  const includes = COMPOSER_TOOL_LIST.filter(
-    (tool) => !tool.token.startsWith(query) && tool.token.includes(query)
-  )
-  return [...starts, ...includes]
-}
-
-export const mentionColorOf = (token: string): string => {
-  const tool = COMPOSER_TOOL_LIST.find((item) => `@${item.token}` === token.toLowerCase())
-  if (tool) {
-    return tool.color
-  }
-  // Real text tokens handled by services/chat/mentions.ts — one colour each.
-  const textTokens: Record<string, string> = {
-    '@tools': '#f59e0b',
-    '@tool': '#f59e0b',
-    '@web': '#2789D5',
-    '@research': '#2789D5',
-  }
-  return textTokens[token.toLowerCase()] ?? '#3964fe'
-}
-
-export const ToolsPalette = ({
-  tools,
-  activeIndex,
-  position,
-  closing = false,
-  onHover,
-  onSelect,
-  onClose,
-}: {
-  tools: ComposerTool[]
-  activeIndex: number
-  position: { bottom: number; left: number; width?: number } | null
-  closing?: boolean
-  onHover: (index: number) => void
-  onSelect: (tool: ComposerTool) => void
-  onClose: () => void
-}) => {
-  const t = useTranslate()
-  const paletteRef = useRef<HTMLDivElement>(null)
-  useDismiss(true, [paletteRef], onClose, { captureEscape: false })
-  if (position === null || tools.length === 0) {
-    return null
-  }
-  return createPortal(
-    <div
-      ref={paletteRef}
-      className={clsx(styles.palette, closing && styles.paletteClosing)}
-      style={{ left: position.left, bottom: position.bottom, width: position.width }}
-      role="listbox"
-      aria-label="@"
-    >
-      {tools.map((tool, index) => (
-        <button
-          key={tool.id}
-          type="button"
-          role="option"
-          aria-selected={index === activeIndex}
-          className={clsx(styles.toolRow, index === activeIndex && styles.toolRowActive)}
-          style={{ animationDelay: `${40 + index * 28}ms` }}
-          onMouseEnter={() => onHover(index)}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => onSelect(tool)}
-        >
-          <span className={clsx(styles.toolIcon, styles[`ti_${tool.id}`])} style={{ color: tool.color }}>
-            <ToolGlyph id={tool.id} />
-          </span>
-          <span className={styles.toolText}>
-            <span className={styles.toolName}>{t(tool.nameKey)}</span>
-            <span className={styles.toolDesc}>{t(tool.descKey)}</span>
-          </span>
-        </button>
-      ))}
-    </div>,
-    document.body
-  )
-}
-
-export const useMentionIndex = (toolCount: number): [number, (index: number) => void] => {
-  const [index, setIndex] = useState(0)
-  useEffect(() => {
-    setIndex(0)
-  }, [toolCount])
-  const clamp = (next: number) => setIndex(Math.max(0, Math.min(toolCount - 1, next)))
-  return [Math.min(index, Math.max(0, toolCount - 1)), clamp]
 }

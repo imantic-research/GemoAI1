@@ -7,7 +7,6 @@ import {
 } from '../../services/chat/branches.js'
 import { selectMessageVersion } from '../../services/chat/store/index.js'
 import type { Session } from '../../services/chat/types.js'
-import { closeSearchPanel } from '../search/searchPanelState.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { ScrollToBottomContext } from './scrollContext.js'
 import { UserMessage } from './UserMessage.js'
@@ -139,8 +138,6 @@ export const MessageList = ({
     scrollToBottom()
   }, [session.id, lastMessageId, scrollToBottom])
 
-  useEffect(closeSearchPanel, [session.id, lastMessageId])
-
   const selectVersion = useCallback(
     (messageId: string, anchorTop: number) => {
       if (streaming) {
@@ -148,7 +145,6 @@ export const MessageList = ({
       }
       restoreScrollRef.current = { messageId, top: anchorTop }
       stickyRef.current = false
-      closeSearchPanel()
       selectMessageVersion(session.id, messageId)
     },
     [session.id, streaming]

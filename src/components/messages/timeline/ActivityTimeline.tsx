@@ -5,6 +5,7 @@ import {
   BrainIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  CircleCheckIcon,
   CircleXIcon,
   CopyIcon,
   DatabaseIcon,
@@ -42,8 +43,8 @@ import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
 import { usePacedText } from '../../markdown/usePacedText.js'
-import { toggleSearchPanel, useSearchPanel } from '../../search/searchPanelState.js'
-import { SiteThumbnails } from '../../search/SiteLogo.js'
+import { CitationStack, type CitationItem } from '../../search/Citations.js'
+import { focusCitation } from '../../search/citationsState.js'
 import { copyText } from '../../../utils/clipboard.js'
 import { showToast } from '../../base/toastState.js'
 import {
@@ -565,32 +566,46 @@ const useQueryTicker = (active: boolean) => {
   return tick
 }
 
-/** صف البحث: استعلام حي ← «Found N sources» + النقرة تفتح لوحة النتائج */
+/**
+ * صف البحث السريع — v2.14 (تصميم beUI 2026 «Citations»):
+ * استعلام حي أثناء العمل («Searching… <query>» دوّار)، وعند الاكتمال
+ * «Found N sources» + رصة فافيكونات المصادر (CitationStack) — والنقرة
+ * تفتح مجموعة Citations الخاصة بنفس الرسالة أسفل الرد (لا لوحة جانبية
+ * بعد اليوم: المصادر صارت ملك الرد نفسه).
+ */
 const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string }) => {
   const t = useTranslate()
   const step = item.event?.step
   if (!step || step.type !== 'search') {
     return null
   }
-  const entry = useSearchPanel((state) => state.entry)
   const wip = step.status === 'wip'
   const tick = useQueryTicker(wip && step.queries.length > 1)
   const count = step.results.length
   const clickable = !wip && count > 0
-  const panelEntry = `${messageId}-search-${step.key}`
   const failed = step.status === 'failed'
   const label = labelOf(item, t)
+  const stackItems: CitationItem[] = step.results.map((source) => ({
+    id: source.url,
+    index: source.index,
+    title: source.title,
+    domain: source.siteName,
+    url: source.url,
+  }))
+  const openMessageCitations = () => {
+    focusCitation(messageId, null)
+  }
   return (
     <li className={clsx(styles.row, wip && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
-        className={clsx(styles.rowMain, clickable && styles.rowClickable, entry === panelEntry && styles.rowActive)}
-        onClick={clickable ? () => toggleSearchPanel(panelEntry, step.results) : undefined}
+        className={clsx(styles.rowMain, clickable && styles.rowClickable)}
+        onClick={clickable ? openMessageCitations : undefined}
         onKeyDown={
           clickable
             ? (event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
-                  toggleSearchPanel(panelEntry, step.results)
+                  openMessageCitations()
                 }
               }
             : undefined
@@ -614,7 +629,7 @@ const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string 
             interpolate(label, { count: String(count) })
           )}
         </span>
-        {clickable ? <SiteThumbnails sources={step.results} /> : null}
+        {clickable ? <CitationStack citations={stackItems} /> : null}
         {clickable ? (
           <ChevronRightIcon className={styles.chev} aria-hidden />
         ) : null}
@@ -716,14 +731,45 @@ const PagesRow = ({ item, failedTip }: { item: ActivityItem; failedTip?: string 
   )
 }
 
+/**
+ * صف البحث العميق — v2.14: سكة أطوار 2026 من الجذور (نمط Claude Deep Research):
+ * رأس واحد «Deep Research» بحالة حية + رصة فافيكونات المصادر (النقرة تفتح
+ * مجموعة Citations تبع نفس الرسالة)، وتحته سكة الأطوار الخمسة:
+ * Planning → Searching (باستعلام دوّار حي) → Reading → Cross-verifying →
+ * Writing — كل طور أيقونته وحالته (منجز ✓ / نشط ◆ دوّار / قادم خافت)،
+ * وبطاقات النتائج (sources / corroborated / conflicts / gaps) تحته.
+ */
+const RESEARCH_PHASES = ['planning', 'searching', 'reading', 'analyzing', 'writing'] as const
+
+const phaseStateOf = (phase: string, blockPhase: string): 'done' | 'active' | 'pending' => {
+  if (blockPhase === 'done') {
+    return 'done'
+  }
+  if (blockPhase === 'failed') {
+    // A failed run settles everything it actually finished before the drop.
+    const current = RESEARCH_PHASES.indexOf(phase as (typeof RESEARCH_PHASES)[number])
+    const reached = RESEARCH_PHASES.indexOf(blockPhase as (typeof RESEARCH_PHASES)[number])
+    return reached === -1 || current < reached ? 'pending' : 'done'
+  }
+  const current = RESEARCH_PHASES.indexOf(phase as (typeof RESEARCH_PHASES)[number])
+  const reached = RESEARCH_PHASES.indexOf(blockPhase as (typeof RESEARCH_PHASES)[number])
+  if (current < reached) {
+    return 'done'
+  }
+  if (current === reached) {
+    return 'active'
+  }
+  return 'pending'
+}
+
 const ResearchRow = ({
   item,
   streaming,
-  sessionId,
+  messageId,
 }: {
   item: ActivityItem
   streaming: boolean
-  sessionId?: string
+  messageId: string
 }) => {
   const t = useTranslate()
   const step = item.event?.step
@@ -733,77 +779,131 @@ const ResearchRow = ({
   const block: ResearchProgressPart = step.block
   const active = streaming && block.phase !== 'done' && block.phase !== 'failed'
   const failed = block.phase === 'failed'
-  const phaseLabel = (() => {
-    switch (block.phase) {
-      case 'planning':
-        return t('researchPhasePlanning')
-      case 'searching':
-        return t('researchPhaseSearching')
-      case 'reading':
-        return t('researchPhaseReading')
-      case 'analyzing':
-        return t('researchPhaseVerifying')
-      case 'writing':
-        return t('researchPhaseWriting')
-      default:
-        return failed ? t('researchStatusFailed') : t('researchPhaseDone')
-    }
-  })()
-  const title = `${t('researchCardTitle')} — ${phaseLabel}`
-  const researchSources = (block.sourceMap ?? []).map((source, index) => ({
-    url: source.url,
-    title: source.title,
-    siteName: source.site,
-    publishedAt: null,
-    snippet: null,
-    siteIcon: null,
+  const tick = useQueryTicker(active && block.phase === 'searching' && block.queries.length > 0)
+  const sourceItems: CitationItem[] = (block.sourceMap ?? []).map((source, index) => ({
+    id: source.url,
     index: index + 1,
+    title: source.title,
+    domain: source.site,
+    url: source.url,
   }))
-  const openSourcesPanel = () => {
-    if (sessionId && researchSources.length > 0) {
-      toggleSearchPanel(`research:${block.id}`, researchSources)
+  const openMessageCitations = () => {
+    if (sourceItems.length > 0) {
+      focusCitation(messageId, null)
     }
   }
+  const phaseMeta: Record<string, string | undefined> = {
+    planning: block.queries.length > 0 ? t('researchQueriesCount', { count: String(block.queries.length) }) : undefined,
+    searching:
+      active && block.queries.length > 0
+        ? block.queries[tick % block.queries.length]
+        : block.searched > 0
+          ? t('researchQueriesProgress', {
+              done: String(block.searched),
+              total: String(block.queries.length),
+              sources: String(block.sources),
+            })
+          : undefined,
+    reading: block.read > 0 ? t('researchReadCount', { count: String(block.read) }) : undefined,
+    analyzing:
+      block.verification && (block.verification.corroborated.length > 0 || block.verification.conflicts.length > 0)
+        ? t('researchVerificationSummary', {
+            corroborated: String(block.verification.corroborated.length),
+            conflicts: String(block.verification.conflicts.length),
+          })
+        : undefined,
+    writing: undefined,
+  }
+  const headerMeta = active
+    ? `${block.searched}/${block.queries.length}`
+    : `${block.sources}`
   return (
     <li className={clsx(styles.row, active && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
-        className={clsx(styles.rowMain, styles.rowClickable)}
-        onClick={openSourcesPanel}
-        role="button"
-        tabIndex={0}
-        aria-label={t('searchResult')}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            openSourcesPanel()
-          }
-        }}
+        className={clsx(styles.rowMain, sourceItems.length > 0 && styles.rowClickable)}
+        onClick={sourceItems.length > 0 ? openMessageCitations : undefined}
+        onKeyDown={
+          sourceItems.length > 0
+            ? (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  openMessageCitations()
+                }
+              }
+            : undefined
+        }
+        role={sourceItems.length > 0 ? 'button' : undefined}
+        tabIndex={sourceItems.length > 0 ? 0 : undefined}
+        aria-label={t('researchCardTitle')}
       >
         <OpIcon icon="book" className={clsx(styles.opIcon, active && styles.opIconActive, failed && styles.opIconFailed)} />
-        <span className={styles.rowTitleText}>{title}</span>
-        <span className={styles.rowMeta}>
-          {active ? `${block.searched}/${block.queries.length}` : `${block.sources}`}
-        </span>
-        <ChevronRightIcon className={styles.chev} aria-hidden />
+        <span className={styles.rowTitleText}>{t('researchCardTitle')}</span>
+        {failed ? <span className={styles.rowMetaFailed}>{t('researchStatusFailed')}</span> : null}
+        {!failed ? <span className={styles.rowMeta}>{headerMeta}</span> : null}
+        {sourceItems.length > 0 ? <CitationStack citations={sourceItems} /> : null}
+        {sourceItems.length > 0 ? (
+          <ChevronRightIcon className={styles.chev} aria-hidden />
+        ) : null}
       </div>
-      {block.verification || (block.sourceMap?.length ?? 0) > 0 ? (
+      {/* سكة الأطوار الخمسة — تقدم حي دقيق بدل عنوان طور واحد يتغير */}
+      <div className={styles.researchRail} aria-hidden={!active && !failed}>
+        {RESEARCH_PHASES.map((phase) => {
+          const state = phaseStateOf(phase, block.phase)
+          return (
+            <span
+              key={phase}
+              className={clsx(
+                styles.researchPhase,
+                state === 'active' && styles.researchPhaseActive,
+                state === 'done' && styles.researchPhaseDone,
+                failed && state === 'pending' && styles.researchPhaseMuted
+              )}
+            >
+              <span className={styles.researchPhaseIcon}>
+                {state === 'done' ? (
+                  <CircleCheckIcon />
+                ) : state === 'active' ? (
+                  <SquaresLoader />
+                ) : (
+                  <span className={styles.researchPhaseDot} />
+                )}
+              </span>
+              <span className={styles.researchPhaseLabel}>
+                {t(
+                  phase === 'planning'
+                    ? 'researchPhasePlanning'
+                    : phase === 'searching'
+                      ? 'researchPhaseSearching'
+                      : phase === 'reading'
+                        ? 'researchPhaseReading'
+                        : phase === 'analyzing'
+                          ? 'researchPhaseVerifying'
+                          : 'researchPhaseWriting'
+                )}
+              </span>
+              {phaseMeta[phase] ? <span className={styles.researchPhaseMeta}>{phaseMeta[phase]}</span> : null}
+            </span>
+          )
+        })}
+      </div>
+      {(block.verification || (block.sourceMap?.length ?? 0) > 0) && !failed ? (
         <div className={styles.researchChips}>
           <span className={styles.researchChip}>
-            {t('researchSourcesChip', { count: block.sourceMap?.length ?? block.sources })}
+            {t('researchSourcesChip', { count: String(block.sourceMap?.length ?? block.sources) })}
           </span>
           {(block.verification?.corroborated.length ?? 0) > 0 ? (
             <span className={clsx(styles.researchChip, styles.researchChipOk)}>
-              {t('researchVerifiedChip', { count: block.verification?.corroborated.length ?? 0 })}
+              {t('researchVerifiedChip', { count: String(block.verification?.corroborated.length ?? 0) })}
             </span>
           ) : null}
           {(block.verification?.conflicts.length ?? 0) > 0 ? (
             <span className={clsx(styles.researchChip, styles.researchChipWarn)}>
-              {t('researchConflictsChip', { count: block.verification?.conflicts.length ?? 0 })}
+              {t('researchConflictsChip', { count: String(block.verification?.conflicts.length ?? 0) })}
             </span>
           ) : null}
           {(block.verification?.gaps.length ?? 0) > 0 ? (
             <span className={styles.researchChip}>
-              {t('researchGapsChip', { count: block.verification?.gaps.length ?? 0 })}
+              {t('researchGapsChip', { count: String(block.verification?.gaps.length ?? 0) })}
             </span>
           ) : null}
         </div>
@@ -821,7 +921,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   liveTitle,
   thinkingReason,
   messageId,
-  sessionId,
   outcome,
   renderPassThrough,
 }: {
@@ -833,7 +932,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   liveTitle?: string
   thinkingReason?: string
   messageId: string
-  sessionId?: string
   /** نتيجة الرسالة الفعلية (خطأ/إيقاف مستخدم) — تصحو رأس «Failed/Cancelled» */
   outcome?: 'failed' | 'cancelled'
   renderPassThrough: (step: Step) => ReactNode
@@ -902,7 +1000,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           <ToolRow key={item.id} item={item} now={now} />
         )
       case 'research':
-        return <ResearchRow key={item.id} item={item} streaming={streaming} sessionId={sessionId} />
+        return <ResearchRow key={item.id} item={item} streaming={streaming} messageId={messageId} />
       case 'image.generate':
         return step?.type === 'image' ? null : (
           <ToolRow key={item.id} item={item} now={now} />

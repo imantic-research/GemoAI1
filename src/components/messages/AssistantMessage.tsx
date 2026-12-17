@@ -25,8 +25,7 @@ import { SquaresLoader } from '../ui/squares-loader.js'
 import { Markdown } from '../markdown/Markdown.js'
 import { convertProseQuestionsToCard } from '../../services/chat/clarifyCards.js'
 import type { TranslationKey } from '../../i18n/index.js'
-import { SiteThumbnails } from '../search/SiteLogo.js'
-import { toggleSearchPanel, useSearchPanel } from '../search/searchPanelState.js'
+import { Citations, toCitationItems } from '../search/Citations.js'
 import { CopyButton } from './CopyButton.js'
 import { FollowUps, type FollowUpKind } from './FollowUps.js'
 import { ReplyArea } from './ReplyArea.js'
@@ -92,7 +91,6 @@ export const AssistantMessage = memo(function AssistantMessage({
 }) {
   const t = useTranslate()
   const view = useReplyView(message, streaming)
-  const panelEntry = useSearchPanel((state) => state.entry)
   const notice = streaming ? null : describeReply(message)
   const refused = message.stopReason === 'refusal'
   const answer = view.answer
@@ -103,7 +101,10 @@ export const AssistantMessage = memo(function AssistantMessage({
     ? [notice.text, notice.detail].filter(Boolean).join('\n\n')
     : undefined
   const copyText = responseText || noticeCopy
-  const summaryEntry = `${message.id}-summary`
+  /* v2.14 — the inline markers inside the answer link into this same
+     collection: one entry id per message keeps marker clicks, timeline
+     rows and the disclosure in one ownership scope. */
+  const citationsEntry = message.id
   const followUpKind: FollowUpKind =
     answer && answer.markdown.includes('```')
       ? 'code'
@@ -268,27 +269,14 @@ export const AssistantMessage = memo(function AssistantMessage({
           </div>
         </div>
       ) : null}
-      {!streaming && !refused && view.searchResults.length > 0 ? (
-        <div
-          className={clsx(styles.summary, panelEntry === summaryEntry && styles.summaryActive)}
-          onClick={() => toggleSearchPanel(summaryEntry, view.searchResults)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              toggleSearchPanel(summaryEntry, view.searchResults)
-            }
-          }}
-          role="button"
-          tabIndex={0}
-        >
-          <SiteThumbnails sources={view.searchResults} />
-          <span>
-            {t(
-              view.searchResults.length === 1 ? 'messageSearchSummary' : 'messageSearchSummaries',
-              { count: view.searchResults.length }
-            )}
-          </span>
-        </div>
+      {/* v2.14 (beUI 2026 «Citations»): the old side-panel sources design is
+          retired from the roots. Sources now render as an inline, collapsible
+          collection owned by THIS response — stacked favicons + count, opening
+          into numbered rows (favicon + title + domain). It streams in
+          progressively during research, and inline [citation:N] markers below
+          light their row through the same entry. */}
+      {!refused && view.sources.length > 0 ? (
+        <Citations entry={citationsEntry} citations={toCitationItems(view.sources)} />
       ) : null}
       {streaming ? null : (
         <div className={styles.bottom}>

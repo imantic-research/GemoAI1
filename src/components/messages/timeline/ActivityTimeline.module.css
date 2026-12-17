@@ -640,6 +640,108 @@
   padding: 2px 0 6px;
 }
 
+/* v2.14 — سكة أطوار البحث العميق 2026 (نمط Claude Deep Research):
+   خمس خطوات على خط واحد: Planning → Searching → Reading → Cross-verifying
+   → Writing. الطور المنجز بيتها ✓ أخضر هادئ، النشط بمؤشر دوّار حي مع
+   التعليق الحي (الاستعلام/العددات)، والقادم نقطة خافتة. كل شيء بحجم
+   صغير دقيق لا يزاحم الرد. */
+
+.researchRail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 2px 0 4px 26px;
+}
+
+.researchPhase {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--dsw-alias-label-caption);
+  transition: color 0.16s var(--ds-ease-in-out, ease-in-out);
+}
+
+.researchPhaseIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  font-size: 0;
+}
+
+.researchPhaseIcon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.researchPhaseDone {
+  color: var(--dsw-alias-state-success-primary, #16894e);
+}
+
+.researchPhaseDone .researchPhaseIcon svg {
+  width: 11px;
+  height: 11px;
+}
+
+.researchPhaseActive {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.researchPhaseMuted {
+  opacity: 0.62;
+}
+
+.researchPhaseDot {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--dsw-alias-label-dimmed, rgba(0, 0, 0, 0.2));
+}
+
+.researchPhaseLabel {
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.researchPhaseMeta {
+  max-width: 150px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+:global(body.motion-off) .researchPhase {
+  transition: none;
+}
+
+/* دقة الهاتف: السكة صف واحد مضغوط، والفواصل أضيق */
+@media (max-width: 720px) {
+  .researchRail {
+    gap: 3px 8px;
+    padding: 1px 0 3px 20px;
+  }
+
+  .researchPhaseLabel {
+    font-size: 11px;
+  }
+
+  .researchPhaseMeta {
+    max-width: 96px;
+    font-size: 10.5px;
+  }
+}
+
 .researchChip {
   padding: 3px 10px;
   border-radius: 999px;

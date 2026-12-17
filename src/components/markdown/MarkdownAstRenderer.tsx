@@ -8,7 +8,7 @@ import type {
   Root,
   Table as TableNode,
 } from 'mdast'
-import { CitationLink } from '../search/CitationLink.js'
+import { Citation } from '../search/Citations.js'
 import { CodeBlock } from './CodeBlock.js'
 import { ImageAsLink, Link } from './Link.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
@@ -173,7 +173,16 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
     case 'text':
       return <TextContent>{node.value}</TextContent>
     case 'citation':
-      return <CitationLink source={node.source} />
+      /* v2.14 (beUI 2026 «Citations»): compact numbered marker. The idPrefix
+         arrives from Markdown via CitationsIdContext — the marker opens the
+         Citations disclosure of the same response and lights its row. */
+      return (
+        <Citation
+          citationId={node.source.url}
+          index={node.source.index}
+          idPrefix={undefined}
+        />
+      )
     default:
       return null
   }

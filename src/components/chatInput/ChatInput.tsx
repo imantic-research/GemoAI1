@@ -6,17 +6,7 @@ import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store/index.js'
 import { discardQueuedSend, useQueuedSends } from '../../services/chat/store/sendQueue.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
-import {
-  ToolsPalette,
-  PlusToolsPopover,
-  ToolGlyph,
-  filterTools,
-  readMentionState,
-  useMentionIndex,
-  COMPOSER_TOOLS,
-  type ComposerTool,
-  type ComposerToolId,
-} from './Mentions.js'
+import { PlusToolsPopover } from './Mentions.js'
 import {
   readSlashState,
   filterSkills,
@@ -33,7 +23,6 @@ import {
   removeDraftAttachment,
   retryDraftAttachment,
   setDraftText,
-  setDraftTool,
   setDraftSkill,
   useDrafts,
 } from '../../services/chat/drafts.js'
@@ -202,20 +191,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     null
   )
   const [composing, setComposing] = useState(false)
-  const [mentionDismissed, setMentionDismissed] = useState<string | null>(null)
-  const mentionState = readMentionState(text, caret)
-  const mentionTools = useMemo(
-    () => (mentionState ? filterTools(mentionState.query) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mentionState?.query, mentionState?.start, text]
-  )
-  const paletteVisible =
-    mentionState !== null &&
-    mentionTools.length > 0 &&
-    mentionDismissed !== `${mentionState.start}:${mentionState.query}` &&
-    !importingHistory
-  const [mentionIndex, setMentionIndex] = useMentionIndex(mentionTools.length)
 
+  /* v2.14 — لوحة أوسمة «@» أُزيلت من الجذور (أمر المستخدم): Deep Research
+     صار مفتاح Settings → General → Web search + طلبات نصية صريحة، لا مدخل
+     في الصندوق. المتبقي هنا هو لوحة «/» للمهارات المفعّلة فقط. */
   /* ---------- v0.7.4 — لوحة «/» للمهارات المفعّلة ---------- */
   const [slashDismissed, setSlashDismissed] = useState<string | null>(null)
   const slashState = readSlashState(text, caret)
@@ -230,18 +209,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     slashDismissed !== `${slashState.start}:${slashState.query}` &&
     !importingHistory
   const [slashIndex, setSlashIndex] = useSlashIndex(slashSkills.length)
-  const anyPaletteVisible = paletteVisible || slashVisible
+  const anyPaletteVisible = slashVisible
 
   const [palettePhase, setPalettePhase] = useState<'closed' | 'open' | 'closing'>('closed')
   const lastPalettePos = useRef<{ bottom: number; left: number; width?: number } | null>(null)
-  const lastPaletteTools = useRef<ComposerTool[]>([])
   const lastSlashSkills = useRef<Skill[]>([])
-  if (paletteVisible) {
-    lastPaletteTools.current = mentionTools
-    if (palettePos) {
-      lastPalettePos.current = palettePos
-    }
-  }
   if (slashVisible) {
     lastSlashSkills.current = slashSkills
     if (palettePos) {
@@ -274,25 +246,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     const bottom = Math.max(8, window.innerHeight - (box ? box.top : marker.getBoundingClientRect().top) + 8)
     setPalettePos({ bottom, left, width })
   }, [anyPaletteVisible, text, caret])
-
-  const selectTool = (tool: ComposerTool) => {
-    const fragment = mentionState
-    if (fragment) {
-      const next = text.slice(0, fragment.start) + text.slice(fragment.end)
-      setMentionDismissed(null)
-      setText(next)
-      const caretNext = fragment.start
-      requestAnimationFrame(() => {
-        const textarea = textareaRef.current
-        if (textarea) {
-          textarea.focus({ preventScroll: true })
-          textarea.setSelectionRange(caretNext, caretNext)
-          setCaret(caretNext)
-        }
-      })
-    }
-    setDraftTool(sessionId, tool.id)
-  }
 
   /* v0.7.4 — اختيار مهارة من لوحة «/»: يُزال نص «/…» وتُثبّت شريحة المهارة
      (نفس مسار «Try skill» فتظهر في صندوق الإرسال وتُرسل مع الرسالة). */
@@ -590,14 +543,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       {/* v0.6.1 second pass（«مثل Set up my Knowledge تبع كلود بي دقه، شغاله موحده مش وهمي»）:
           工具 / 技能 chip 从底部工具行迁入发送框内部 —— 位于附件行之下、输入行之上的
           独立一行（Claude 2026 同款布局），浅灰描边外壳 + 同一几何 + 同一动效。 */}
-      {!voiceActive && (draft.tool || draft.skill) ? (
+      {!voiceActive && draft.skill ? (
         <div className={styles.chipRow}>
-          {draft.tool ? (
-            <ActiveToolChip tool={draft.tool} onRemove={() => setDraftTool(sessionId, null)} />
-          ) : null}
-          {draft.skill ? (
-            <ActiveSkillChip name={draft.skill.name} onRemove={() => setDraftSkill(sessionId, null)} />
-          ) : null}
+          <ActiveSkillChip name={draft.skill.name} onRemove={() => setDraftSkill(sessionId, null)} />
         </div>
       ) : null}
       {}
@@ -713,36 +661,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
           onKeyDown={(event) => {
-            if (paletteVisible) {
-              if (event.key === 'ArrowDown') {
-                event.preventDefault()
-                setMentionIndex(mentionIndex + 1)
-                return
-              }
-              if (event.key === 'ArrowUp') {
-                event.preventDefault()
-                setMentionIndex(mentionIndex - 1)
-                return
-              }
-              if (
-                (event.key === 'Enter' || event.key === 'Tab') &&
-                !event.nativeEvent.isComposing &&
-                event.keyCode !== 229
-              ) {
-                event.preventDefault()
-                selectTool(mentionTools[Math.min(mentionIndex, mentionTools.length - 1)])
-                return
-              }
-              if (event.key === 'Escape') {
-                event.preventDefault()
-                event.stopPropagation()
-                if (mentionState) {
-                  setMentionDismissed(`${mentionState.start}:${mentionState.query}`)
-                }
-                return
-              }
-            }
-            /* v0.7.4 — لوحة «/» للمهارات: نفس اختصارات لوحة الأدوات مع التفاف دائري */
+            /* v2.14 — لوحة «/» للمهارات: نفس الاختصارات مع التفاف دائري
+               (لوحة أوسمة @ أُزيلت من الجذور مع كل مفاتيحها). */
             if (slashVisible) {
               if (event.key === 'ArrowDown') {
                 event.preventDefault()
@@ -801,7 +721,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           className={clsx(styles.mirror, styles.mirrorHighlight, composing && styles.mirrorHidden)}
           aria-hidden
         >
-          {anyPaletteVisible && (mentionState || slashState)
+          {anyPaletteVisible && slashState
             ? [
                 ...renderChipSegments(text.slice(0, caret), 'a'),
                 <span key="marker" ref={caretMarkerRef} className={styles.caretMarker}>
@@ -904,28 +824,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       </div>
       ) : null}
       {}
-      {palettePhase !== 'closed' && lastPalettePos.current ? (
-        <ToolsPalette
-          tools={mentionTools.length > 0 ? mentionTools : lastPaletteTools.current}
-          activeIndex={Math.min(mentionIndex, Math.max(mentionTools.length - 1, 0))}
-          position={palettePos ?? lastPalettePos.current}
-          closing={palettePhase === 'closing' && !slashVisible}
-          onHover={setMentionIndex}
-          onSelect={selectTool}
-          onClose={() => {
-            if (mentionState) {
-              setMentionDismissed(`${mentionState.start}:${mentionState.query}`)
-            }
-          }}
-        />
-      ) : null}
       {/* v0.7.4 — لوحة «/»: مهارات مفعّلة فقط، فلترة حية، تحديد بالأسهم/Enter */}
       {palettePhase !== 'closed' && lastPalettePos.current ? (
         <SkillSlashPalette
           skills={slashSkills.length > 0 ? slashSkills : lastSlashSkills.current}
           activeIndex={Math.min(slashIndex, Math.max(slashSkills.length - 1, 0))}
           position={palettePos ?? lastPalettePos.current}
-          closing={palettePhase === 'closing' && !paletteVisible}
+          closing={palettePhase === 'closing'}
           onHover={setSlashIndex}
           onSelect={selectSkill}
           onClose={() => {
@@ -960,37 +865,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       {dragging ? <DragMask /> : null}
     </div>
     </div>
-  )
-}
-
-const ActiveToolChip = ({
-  tool,
-  onRemove,
-}: {
-  tool: ComposerToolId
-  onRemove: () => void
-}) => {
-  const t = useTranslate()
-  const def = COMPOSER_TOOLS[tool]
-  // v0.6.1 second pass（«حتى تبع بلان نفس نمط تصميم لي في صوره»）:
-  // 工具 / Plan chip 与技能 chip 统一为同一外壳 —— 浅灰描边 + 极淡灰底；
-  // 仅保留图标处的工具色作为身份点缀（Claude 2026 chip 语言）。
-  return (
-    <span className={styles.toolChip}>
-      <span className={styles.toolChipIcon} style={{ color: def.color }}>
-        <ToolGlyph id={tool} size={13} />
-      </span>
-      <span className={styles.toolChipName}>{t(def.nameKey)}</span>
-      <button
-        type="button"
-        className={styles.toolChipRemove}
-        aria-label={`${t(def.nameKey)} — ${t('toolChipRemove')}`}
-        title={t('toolChipRemove')}
-        onClick={onRemove}
-      >
-        <X size={11} strokeWidth={2} aria-hidden />
-      </button>
-    </span>
   )
 }
 

@@ -52,9 +52,10 @@ test('mentions: one parser for tools, quick search and deep research', () => {
   assert.equal(deep.searchMode, 'deep')
   assert.equal(deep.messageText, 'quantum computing')
 
-  const chip = mentions.parseTurnMentions('compare browsers', 'deepresearch')
-  assert.equal(chip.searchMode, 'deep', 'Deep Research composer chip sets deep mode')
-  assert.equal(chip.messageText, 'compare browsers')
+  // v2.14 — the composer chip parameter is retired with the @-palette itself:
+  // an explicit natural-language deep request is the deep path now.
+  const deepPhrase = mentions.parseTurnMentions('do a deep research on browser engines')
+  assert.equal(deepPhrase.searchMode, 'deep', 'explicit deep-research phrase sets deep mode')
 
   const tools = mentions.parseTurnMentions('@tools use tool')
   assert.equal(tools.toolsRequested, true)
@@ -115,7 +116,9 @@ test('intent: explicit edit tokens win, otherwise the previous turn intent is ke
 
 test('intent: send/regenerate/edit/retry all carry the flags and mode', () => {
   const send = read('src/services/chat/store/send.ts')
-  assert.ok(send.includes('parseTurnMentions(text, draftState.tool)'), 'send uses the shared parser')
+  // v2.14 — the composer chip parameter is retired with the @-palette; the
+  // parser is text-only now (draftState still feeds the skill chip).
+  assert.ok(send.includes('parseTurnMentions(text)'), 'send uses the shared text parser')
   assert.ok(send.includes('searchModeOfReply(previousAssistant)'), 'regenerate reads the previous search mode')
   assert.ok(send.includes('searchModeOfReply(previousReply)'), 'edit reads the previous reply search mode')
   assert.ok(send.includes('inheritTurnIntent('), 'edit inherits tools/search when no token is present')

@@ -1,6 +1,5 @@
 import { Globe, Mail } from '../components/base/lucideMood.js'
 import type { ReactNode } from 'react'
-import { mentionColorOf } from '../components/chatInput/Mentions.js'
 import { faviconUrlFor, siteNameFromUrl } from './siteName.js'
 
 export type TextChipKind = 'text' | 'mention' | 'url' | 'email'
@@ -54,6 +53,21 @@ export const CHIP_COLORS = {
   url: '#2789D5',
   email: '#0891b2',
 } as const
+
+/** v2.14 — لون وسم @ النصي أثناء الكتابة (انتقل هنا مع إزالة لوحة الأوسمة
+ *  من الجذور): نفس ألوان النواة للنص المعروف — @deepresearch أزرق البحث
+ *  العميق و@web/@research أزرق الويب و@tools كهرماني، وغيرها لون النص
+ *  الأساسي المعتمد. */
+const mentionColorOf = (token: string): string => {
+  const textTokens: Record<string, string> = {
+    '@deepresearch': '#2789D5',
+    '@tools': '#f59e0b',
+    '@tool': '#f59e0b',
+    '@web': '#2789D5',
+    '@research': '#2789D5',
+  }
+  return textTokens[token.toLowerCase()] ?? '#3964fe'
+}
 
 export const chipColorOf = (segment: TextChipSegment): string => {
   if (segment.kind === 'mention') {

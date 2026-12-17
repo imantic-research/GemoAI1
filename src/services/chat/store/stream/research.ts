@@ -2,8 +2,6 @@ import { createId } from '../../../../utils/id.js'
 import { buildSearchContext, extractSearchQuery, searchWeb } from '../../../search/webSearch.js'
 import { isToolEnabled } from '../../../integrations/store.js'
 import { runDeepResearch } from '../../../tools/research.js'
-import { openSearchPanel, updateSearchPanelSources } from '../../../../components/search/searchPanelState.js'
-import type { Source as PanelSource } from '../../../chat/view.js'
 import { setToolPhase } from '../../../tools/toolRuntime.js'
 import type { ResearchProgressPart } from '../../../tools/types.js'
 import { flush, type TurnState } from './context.js'
@@ -12,11 +10,16 @@ import { flush, type TurnState } from './context.js'
  * v2.13 — مسار البحث البحثي الموحد (نظام مثل Claude).
  *
  * مشغّلات الجولة الثلاثة تلتقي هنا في مكان واحد:
- *  1. أوسمة @: `@web`/`@research` → بحث سريع، `@deepresearch` → بحث عميق.
+ *  1. أوسمة @ النصية: `@web`/`@research` → بحث سريع، `@deepresearch` → بحث عميق
+ *     (لوحة الأوسمة المرئية أُزيلت في v2.14 — يبقى تحليل النص فقط).
  *  2. طلب صريح بنص الرسالة: «ابحث عن…» / «search for…» → بحث سريع،
  *     «بحث عميق…» / «deep research…» → بحث عميق (mentions.ts هو من يكتشف).
  *  3. مفتاح Settings → General → Web search: يمنح النموذج أدوات الويب
  *     تلقائياً في كل جولة (يعالجه stream/context.ts — لا حاجة لبحث مسبق هنا).
+ *
+ * v2.14 — لا لوحة نتائج جانبية بعد اليوم: كل استعلام يُسجَّل كواقعة
+ * server_tool_use + web_search_tool_result داخل الرد نفسه، فتظهر المصادر
+ * في سكة البحث الحية ومنظومة Citations (beUI 2026) أسفل الرد تلقائياً.
  *
  * بوابة واحدة فقط تمنع البحث: مفتاح إيقاف web_search القديم المخزن في
  * integrations (kill-switch غير مرئي في الواجهة) — وعندها يظهر إشعار صادق.
@@ -59,32 +62,6 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
             ],
           }
           flush(ctx)
-          const researchPanelEntry = `research:${researchId}`
-          const researchPanelSources: PanelSource[] = []
-          const pushPanelSources = (
-            hits: { title: string; url: string; snippet: string; siteName: string }[]
-          ) => {
-            let dirty = false
-            for (const hit of hits) {
-              if (researchPanelSources.some((source) => source.url === hit.url)) {
-                continue
-              }
-              researchPanelSources.push({
-                url: hit.url,
-                title: hit.title,
-                siteName: hit.siteName,
-                publishedAt: null,
-                snippet: hit.snippet,
-                siteIcon: null,
-                index: researchPanelSources.length + 1,
-              })
-              dirty = true
-            }
-            if (dirty) {
-              updateSearchPanelSources(researchPanelEntry, [...researchPanelSources])
-            }
-          }
-          openSearchPanel(researchPanelEntry, [])
           const patchResearch = (patch: Partial<ResearchProgressPart>) => {
             const patched: { block: ResearchProgressPart | null } = { block: null }
             ctx.reply = {
@@ -103,7 +80,6 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
             query: string,
             hits: { title: string; url: string; snippet: string; siteName: string }[]
           ) => {
-            pushPanelSources(hits)
             const searchId = `srvtoolu_s_local_${createId()}`
             ctx.reply = {
               ...ctx.reply,

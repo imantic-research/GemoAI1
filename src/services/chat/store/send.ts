@@ -162,11 +162,14 @@ export const sendMessage = (targetSessionId: string | null) => {
   }
   const { text, files } = prepared
   const draftState = getDraft(targetSessionId)
-  const parsed = parseTurnMentions(text, draftState.tool)
+  // v2.14 — لوحة أوسمة الصندوق أُزيلت من الجذور؛ التحليل نصي فقط.
+  const parsed = parseTurnMentions(text)
   const messageText = parsed.messageText
   const searchMode: SearchMode | null = parsed.searchMode
   const toolsRequested = parsed.toolsRequested
-  // Deep Research chip only for the deep mode; @web/@research stay quick search.
+  /* علامة «Deep Research» على فقاعة المستخدم (نمط كلود): تُثبَّت على
+     الرسالة عندما تكون نية الجولة بحثاً عميقاً — الطلب الصريح أو وسم
+     @deepresearch النصي — فتبقى شاهداً صادقاً في تاريخ المحادثة. */
   const sentTools: import('../mentionTypes.js').ComposerToolId[] =
     searchMode === 'deep' ? ['deepresearch'] : []
   const now = Date.now()

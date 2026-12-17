@@ -5,7 +5,7 @@ import { useIsMobile } from '../../app/viewport.js'
 import { IconEditOutline16 } from '../base/icons.js'
 import { editMessage, retryUpload } from '../../services/chat/store/index.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
-import { COMPOSER_TOOLS, ToolGlyph } from '../chatInput/Mentions.js'
+import { sentToolDef, SentToolMark } from './sentToolMarks.js'
 import { FlaskConicalIcon } from '../base/lucideMood.js'
 import { parseTextChips, RichChip } from '../../utils/textChips.js'
 import { Button } from '../base/Button.js'
@@ -122,15 +122,15 @@ export const UserMessage = memo(function UserMessage({
             <div className={styles.bubble} dir="auto">
               {}
               {message.tools && message.tools.length > 0 ? (
-                <span className={styles.toolChipsRow} aria-label={t('toolChipRemove')}>
+                <span className={styles.toolChipsRow}>
                   {message.tools.map((tool) => {
-                    const def = COMPOSER_TOOLS[tool]
-                    return (
+                    const def = sentToolDef(tool)
+                    return def ? (
                       <span key={tool} className={styles.sentToolChip}>
-                        <ToolGlyph id={tool} size={12} />
+                        <SentToolMark tool={tool} />
                         {t(def.nameKey)}
                       </span>
-                    )
+                    ) : null
                   })}
                 </span>
               ) : null}

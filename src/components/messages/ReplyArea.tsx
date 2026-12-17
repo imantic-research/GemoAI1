@@ -74,7 +74,6 @@ export const ReplyArea = memo(function ReplyArea({
           liveTitle={liveStatus.title}
           thinkingReason={hasThinking ? thinkingReason : undefined}
           messageId={message.id}
-          sessionId={sessionId}
           outcome={message.error ? 'failed' : message.status === 'stopped' ? 'cancelled' : undefined}
           renderPassThrough={(step: Step) => (
             <StepItem

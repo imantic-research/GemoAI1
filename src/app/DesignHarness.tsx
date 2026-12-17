@@ -1,9 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CodeBlock } from '../components/markdown/CodeBlock.js'
 import { TextShimmer } from '../components/ui/TextShimmer.js'
-import { TextGenerateEffect } from '../components/ui/text-generate-effect.js'
 import { SkillSlashPalette } from '../components/chatInput/SkillSlash.js'
+import { Markdown } from '../components/markdown/Markdown.js'
+import { Citations, toCitationItems, type CitationItem } from '../components/search/Citations.js'
+import { ActivityTimeline } from '../components/messages/timeline/ActivityTimeline.js'
+import { buildReplyView, type Source } from '../services/chat/view.js'
+import { closeCitations, focusCitation } from '../components/search/citationsState.js'
 import { useSkillBank } from '../services/tools/skills.js'
 import { useIntegrations } from '../services/integrations/store.js'
 import '../app/theme.css'
@@ -96,7 +100,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.12.1</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.14.0</h1>
 
       <Section title="1 · TextShimmer (OpenCode text-shimmer: 45ms char stagger · 1.2s sweep · 220ms settle)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
@@ -104,11 +108,6 @@ const Harness = () => {
         </div>
       </Section>
 
-      <Section title="2 · TextGenerateEffect (OpenCode paced reveal — no blur, no per-word spans)">
-        <TextGenerateEffect as="h1" className="max-w-2xl" style={{ fontSize: 21, fontWeight: 620 }}>
-          The best way to predict the future is to build it, one component at a time.
-        </TextGenerateEffect>
-      </Section>
 
       <Section title="3 · Code Block — html file · Code|Preview tabs + copy + fullscreen">
         <CodeBlock code={demoHtml} infostring="tsx input_box.html" loading={false} />
@@ -137,7 +136,130 @@ const Harness = () => {
         />
       </Section>
 
+      <Section title="7 · v2.14 Citations (beUI 2026) — markers + collapsible Sources + favicons">
+        <CitationsHarness />
+      </Section>
+
+      <Section title="8 · v2.14 Research timeline — five-phase rail + live ticker (deep research row)">
+        <ResearchHarness />
+      </Section>
+
       <div style={{ height: 80 }} />
+    </div>
+  )
+}
+
+/* ---------- v2.14 visual harness ---------------------------------------------- */
+
+const demoSources: Source[] = [
+  { url: 'https://motion.dev/docs/react', title: 'Motion documentation', siteName: 'motion.dev', publishedAt: null, snippet: 'Layout-aware motion for the modern web.', siteIcon: null, index: 1 },
+  { url: 'https://www.w3.org/WAI/ARIA/apg/', title: 'WAI accessibility patterns', siteName: 'w3.org', publishedAt: null, snippet: 'ARIA authoring practices guide.', siteIcon: null, index: 2 },
+  { url: 'https://developers.cloudflare.com/workers/', title: 'Cloudflare Workers docs', siteName: 'cloudflare.com', publishedAt: null, snippet: 'Serverless at the edge.', siteIcon: null, index: 3 },
+  { url: 'https://react.dev/reference/react', title: 'React reference', siteName: 'react.dev', publishedAt: null, snippet: 'The React API reference.', siteIcon: null, index: 4 },
+]
+
+const demoAnswer = [
+  'Use layout-aware motion for newly appended results [citation:1] and preserve accessible',
+  ' disclosure behavior [citation:2] as the list grows. Deployment targets edge workers',
+  ' on Cloudflare [citation:3], built with the React reference [citation:4].',
+].join(' ')
+
+const CitationsHarness = () => {
+  const citations: CitationItem[] = toCitationItems(demoSources)
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <div style={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 14 }}>
+        <Markdown
+          content={demoAnswer}
+          loading={false}
+          cacheKey="harness-answer"
+          citationIdPrefix="harness-a"
+          disableLink={false}
+          sources={demoSources}
+        />
+        <div style={{ height: 10 }} />
+        <Citations entry="harness-a" citations={citations} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+        <button type="button" onClick={() => focusCitation('harness-a', 'https://react.dev/reference/react')}>
+          focus marker 4 (row light-up)
+        </button>
+        <button type="button" onClick={() => closeCitations('harness-a')}>collapse</button>
+      </div>
+    </div>
+  )
+}
+
+const ResearchHarness = () => {
+  const [streaming, setStreaming] = useState(true)
+  useEffect(() => {
+    const timer = setInterval(() => setStreaming(false), 6000)
+    return () => clearInterval(timer)
+  }, [])
+  const reply = {
+    id: 'harness-reply',
+    role: 'assistant' as const,
+    createdAt: Date.now(),
+    model: null,
+    thinking: false,
+    status: 'done' as const,
+    blocks: [
+      {
+        type: 'research_progress' as const,
+        id: 'research_harness',
+        phase: 'searching' as const,
+        queries: ['gemo ai 2026 release notes', 'gemo citations beui design', 'cloudflare workers streaming limits'],
+        searched: 2,
+        read: 0,
+        sources: 9,
+        startedAt: Date.now() - 24_000,
+        sourceMap: demoSources.map((source) => ({
+          title: source.title,
+          url: source.url,
+          site: source.siteName,
+          citedBy: 1,
+        })),
+      },
+      {
+        type: 'server_tool_use' as const,
+        id: 'srv_harness_1',
+        name: 'web_search' as const,
+        input: { action: 'search' as const, queries: ['gemo ai 2026 release notes'] },
+        caller: { type: 'direct' as const },
+        kind: 'search' as const,
+      },
+      {
+        type: 'web_search_tool_result' as const,
+        tool_use_id: 'srv_harness_1',
+        kind: 'search' as const,
+        content: demoSources.map((source) => ({
+          type: 'web_search_result' as const,
+          title: source.title,
+          url: source.url,
+          snippet: source.snippet ?? '',
+          site_icon: null,
+          site_name: source.siteName,
+          encrypted_content: '',
+          page_age: null,
+        })),
+      },
+    ],
+  }
+  const view = buildReplyView(reply as never, streaming)
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <div style={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 14 }}>
+        <ActivityTimeline
+          steps={view.steps}
+          streaming={streaming}
+          variant="chat"
+          liveTitle="Generating response…"
+          messageId="harness-b"
+          outcome={undefined}
+          renderPassThrough={() => null}
+        />
+        <Citations entry="harness-b" citations={toCitationItems(view.sources)} defaultOpen />
+      </div>
     </div>
   )
 }

@@ -3,8 +3,9 @@
  * them into a durable turn intent.
  *
  * v2.13 — unified search entry points (one parser, three triggers):
- *  1. Mention tokens: `@web` / `@research` → quick search, `@deepresearch`
- *     (or the Deep Research composer chip) → full deep research.
+ *  1. Mention tokens typed as plain text: `@web` / `@research` → quick
+ *     search, `@deepresearch` → full deep research (v2.14: the visible
+ *     composer palette is gone; only this silent text parsing remains).
  *  2. Natural language: an explicit search request in the message itself —
  *     «ابحث عن…», «بحث لي عن…», «search for…», «google it» — always triggers
  *     a quick web search, even with the Settings → General → Web search
@@ -92,11 +93,8 @@ export const detectSearchIntent = (raw: string): SearchMode | null => {
   return null
 }
 
-export const parseTurnMentions = (
-  raw: string,
-  toolChip?: 'deepresearch' | null,
-): ParsedTurnMentions => {
-  const text = `${toolChip === 'deepresearch' ? '@deepresearch ' : ''}${raw}`
+export const parseTurnMentions = (raw: string): ParsedTurnMentions => {
+  const text = raw
   const toolsRequested = TOOLS_RE.test(text)
   const tokenMode: SearchMode | null = DEEP_RE.test(text) ? 'deep' : QUICK_RE.test(text) ? 'quick' : null
   const stripped = text.replace(TURN_MENTION_RE, ' ').replace(/\s{2,}/g, ' ').trim()

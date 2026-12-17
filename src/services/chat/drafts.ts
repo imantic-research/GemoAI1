@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import type { TranslationMessage } from '../../i18n/index.js'
 import { createId } from '../../utils/id.js'
-import type { ComposerToolId } from './mentionTypes.js'
 import { autoSaveEnabled } from '../settings.js'
 import {
   cancelUpload,
@@ -23,18 +22,18 @@ export type DraftAttachment = {
 /** سكيل مثبّت في صندوق الإرسال بعد «Try skill» — شريحة باسم السكيل مع وميض برقي. */
 export type DraftSkill = { id: string; name: string }
 
+/* v2.14 — حقل tool (شريحة Deep Research القديمة في الصندوق) أُزيل من
+   الجذور مع اللوحة نفسها: لا حالة أداة في المسودة بعد اليوم — تبقى
+   النص والمرفقات والمهارة فقط. */
 type Draft = {
   text: string
   attachments: DraftAttachment[]
-  tool: ComposerToolId | null
   skill: DraftSkill | null
 }
 
 export const EMPTY_DRAFT: Draft = {
   text: '',
   attachments: [],
-  tool: null,
-
   skill: null,
 }
 
@@ -125,7 +124,6 @@ const updateDraft = (sessionId: string | null, update: (draft: Draft) => Draft) 
     if (
       draft.text ||
       draft.attachments.length > 0 ||
-      draft.tool !== null ||
       /* v0.6.1 second pass（«تشتغل صح مش وهمي»）：skill 也算“活草稿”——
          Try skill 只挂 skill 时草稿不再被这里误删，chip 才能真正出现在发送框 */
       draft.skill !== null
@@ -141,9 +139,6 @@ export const setDraftText = (sessionId: string | null, text: string) => {
   persistDraftText(sessionId, text)
   updateDraft(sessionId, (draft) => ({ ...draft, text }))
 }
-
-export const setDraftTool = (sessionId: string | null, tool: ComposerToolId | null) =>
-  updateDraft(sessionId, (draft) => ({ ...draft, tool }))
 
 /** تثبيت/إزالة شريحة السكيل في صندوق الإرسال (بعد «Try skill» أو إزالة يدوية). */
 export const setDraftSkill = (sessionId: string | null, skill: DraftSkill | null) =>

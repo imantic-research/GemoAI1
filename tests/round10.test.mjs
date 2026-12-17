@@ -125,11 +125,23 @@ test('v0.7.3: Reasoning/Source/TextShimmer من جذور prompt-kit', () => {
   assert.ok(timeline.includes('<Reasoning isStreaming={active}>'), 'thinking row uses the new Reasoning')
   assert.ok(timeline.includes('reasoningThoughtFor'), 'Thought for {time} label')
   assert.ok(timeline.includes('TextShimmer'), 'prompt-kit TextShimmer in the timeline')
-  // المصادر: ثلاثية Source (prompt-kit) داخل اقتباسات الرد.
-  const source = read('src/components/search/Source.tsx')
-  assert.ok(source.includes('SourceContext') && source.includes('SourceTrigger') && source.includes('SourceContent'), 'prompt-kit Source trio')
-  const cite = read('src/components/search/CitationLink.tsx')
-  assert.ok(cite.includes('showFavicon'), 'citation pill carries a favicon')
+  // v2.14 — عقد المصادر الجديد (beUI 2026 «Citations»): العلامة المرقّمة
+  // المضغوطة + مجموعة «Sources» القابلة للطي + فافيكون لكل موقع —
+  // ثلاثية prompt-kit القديمة (HoverCard) أُزيلت من الجذور مع اللوحة الجانبية.
+  const citations = read('src/components/search/Citations.tsx')
+  assert.ok(citations.includes('export const Citation'), 'inline numbered citation marker')
+  assert.ok(citations.includes('export const Citations'), 'collapsible Sources disclosure')
+  assert.ok(citations.includes('CitationStack'), 'stacked favicons summary')
+  assert.ok(citations.includes('CitationList'), 'numbered source rows')
+  assert.ok(citations.includes('faviconUrl'), 'favicons derive from each source URL')
+  assert.ok(citations.includes('focusCitation'), 'markers open + light their row')
+  const citationsCss = read('src/components/search/Citations.module.css')
+  assert.ok(citationsCss.includes('row-in'), 'progressive row reveal (beUI)')
+  assert.ok(citationsCss.includes('row-lit'), 'row highlight when a marker leads to it')
+  assert.ok(!citationsCss.includes('blur('), 'no blur from the roots')
+  assert.ok(!exists('src/components/search/Source.tsx'), 'old prompt-kit Source trio deleted')
+  assert.ok(!exists('src/components/search/SearchPanel.tsx'), 'old side sources panel deleted')
+  assert.ok(!exists('src/components/search/searchPanelState.ts'), 'old panel store deleted')
 })
 
 test('v2.2: TextShimmer/TextGenerateEffect من الجذور على OpenCode ومتكاملة مع الثيمات', () => {
@@ -150,15 +162,11 @@ test('v2.2: TextShimmer/TextGenerateEffect من الجذور على OpenCode و�
   assert.ok(shimmer.includes('TEXT_SHIMMER_SWAP_MS'), '220ms settle cross-fade machine')
   assert.ok(shimmer.includes('RTL_TEXT_RE'), 'Arabic labels keep letter joining (single sweep unit)')
 
-  // TextGenerateEffect v2.2: كشف OpenCode المُوقّت + شيمر حي — لا blur ولا
-  // ولادة كلمات ولا تتابع كلمات.
-  const generate = read('src/components/ui/text-generate-effect.tsx')
-  assert.ok(generate.includes('usePacedText'), 'paced reveal (OpenCode paced-text-machine) drives the effect')
-  assert.ok(generate.includes('TextShimmer'), 'live shimmer composes the effect')
-  assert.ok(generate.includes('TextGenerateEffect'), 'TextGenerateEffect component exported')
-  const generateCss = read('src/components/ui/text-generate-effect.module.css')
-  assert.ok(!generateCss.includes('blur('), 'no blur from the roots')
-  assert.ok(!generateCss.includes('text-generate-word'), 'per-word birth keyframes removed')
+  // v2.14 — مكوّن TextGenerateEffect أُزيل من الجذور (بقايا سقالة shadcn
+  // بلا أي مستهلك حي بعد منظومة v2.2؛ الكشف المُوقّت يعيش في usePacedText
+  // داخل Markdown مباشرة). عقد البث النصي نفسه لم يتغير.
+  assert.ok(!exists('src/components/ui/text-generate-effect.tsx'), 'dead scaffold component deleted')
+  assert.ok(!exists('src/components/ui/text-generate-effect.module.css'), 'dead scaffold css deleted')
   // البث: عقد نص المحادثة لا تُغلّف الكلمات إطلاقاً — نص عادي قبل وبعد.
   const renderer = read('src/components/markdown/MarkdownAstRenderer.tsx')
   assert.ok(!renderer.includes('generateWordClass'), 'streaming words render as plain text nodes (no per-word spans)')
@@ -225,9 +233,7 @@ test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood 
   assert.ok(!shimmerCss.includes('data-icon-mood'), 'shimmer must not be gated on Beta mood')
   assert.ok(shimmerCss.includes('text-shimmer-window') && shimmerCss.includes('text-shimmer-text'), 'sweep always composes')
   assert.ok(shimmerCss.includes('body.motion-off'), 'switch fallback kept')
-  const generateCss = read('src/components/ui/text-generate-effect.module.css')
-  assert.ok(!generateCss.includes('data-icon-mood'), 'generate effect must not be gated on Beta mood')
-  assert.ok(!generateCss.includes('blur('), 'no blur on generated text (v2.2)')
+  // v2.14 — قواعد مكوّن التأثير المُزال أُزيلت معه من الجذور (لا ملف = لا عقد).
 
   // 3) ذيل البث المضبّب أُزيل من الجذور: لا backdrop-filter blur على آخر عنصر.
   const mdCss = read('src/components/markdown/markdown.css')
@@ -311,7 +317,6 @@ test('v0.7.8: عقد حركة واحد — لا قفل نظام تشغيل يق�
   for (const rel of [
     'src/app/App.module.css',
     'src/app/motion.css',
-    'src/components/ui/text-generate-effect.module.css',
     'src/components/ui/TextShimmer.module.css',
     'src/components/messages/timeline/ActivityTimeline.module.css',
     'src/components/chatInput/ChatInput.module.css',
