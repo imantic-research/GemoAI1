@@ -93,11 +93,12 @@ test('responses wire: tools flatten and reasoning_effort maps to reasoning.effor
   ])
   assert.equal(wire.responsesTools(undefined), undefined)
 
-  assert.deepEqual(wire.responsesReasoning({ reasoning_effort: 'low' }), { reasoning: { effort: 'low' } })
+  assert.deepEqual(wire.responsesReasoning({ reasoning_effort: 'low' }), { reasoning: { effort: 'low', summary: 'auto' } })
   assert.deepEqual(wire.responsesReasoning({ reasoning_effort: 'none' }), { reasoning: { effort: 'none' } })
-  assert.deepEqual(wire.responsesReasoning({ reasoning_effort: 'xhigh' }), { reasoning: { effort: 'xhigh' } })
-  assert.deepEqual(wire.responsesReasoning({}), {})
-  assert.deepEqual(wire.responsesReasoning({ reasoning_effort: 'bogus' }), {})
+  assert.deepEqual(wire.responsesReasoning({ reasoning_effort: 'xhigh' }), { reasoning: { effort: 'xhigh', summary: 'auto' } })
+  // Auto picks the shortest reasoning level and streams summaries live
+  assert.deepEqual(wire.responsesReasoning({}), { reasoning: { effort: 'low', summary: 'auto' } })
+  assert.deepEqual(wire.responsesReasoning({ reasoning_effort: 'bogus' }), { reasoning: { effort: 'low', summary: 'auto' } })
 })
 
 test('worker: chatToResponsesRequest builds a streaming Responses body', () => {
@@ -123,7 +124,7 @@ test('worker: chatToResponsesRequest builds a streaming Responses body', () => {
   assert.equal(body.instructions, 'sys')
   assert.deepEqual(body.input, [{ role: 'user', content: 'hi' }])
   assert.deepEqual(body.tools, [{ type: 'function', name: 't', description: 'd', parameters: { type: 'object' } }])
-  assert.deepEqual(body.reasoning, { effort: 'high' })
+  assert.deepEqual(body.reasoning, { effort: 'high', summary: 'auto' })
   assert.equal(body.temperature, 0.5)
   // chat-completions-only fields never reach the Responses upstream
   assert.equal('stream_options' in body, false)
@@ -334,7 +335,7 @@ test('engine adapter: reasoning_effort travels as reasoning.effort, tools flatte
     extraBody: { reasoning_effort: 'low' },
     signal: new AbortController().signal,
   })
-  assert.deepEqual(sent.request.reasoning, { effort: 'low' })
+  assert.deepEqual(sent.request.reasoning, { effort: 'low', summary: 'auto' })
   assert.deepEqual(sent.request.tools, [{ type: 'function', name: 'get_weather', description: 'w', parameters: { type: 'object' } }])
   assert.equal('reasoning_effort' in sent.request, false)
 })

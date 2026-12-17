@@ -139,18 +139,26 @@ export const responsesTools = (tools: unknown): { type: 'function'; name: string
 const RESPONSES_EFFORTS = new Set(['none', 'minimal', 'low', 'medium', 'high', 'xhigh'])
 
 /**
- * The reasoning wire field differs per protocol: chat-completions dialects
- * send `reasoning_effort`, the Responses API takes `reasoning: { effort }`
- * (GPT-6 also accepts effort "none" — verified live on the gateway).
+ * v2.10.1 — GPT-6 reasoning is slow and silent by default: with no explicit
+ * effort the gateway picks its own high level (measured live: ~52s before any
+ * text) and it only streams summaries when `summary` is requested. So:
+ *  - effort "none" stays the honest off switch (fastest path);
+ *  - any other effort keeps the requested level and asks for `summary: "auto"`
+ *    so Thinking renders live while the model works;
+ *  - Auto (no valid effort) uses the shortest reasoning level, "low".
  */
 export const responsesReasoning = (
   payload: Record<string, unknown>
-): { reasoning: { effort: string } } | Record<string, never> => {
+): { reasoning: { effort?: string; summary?: 'auto' } } => {
   const effort = payload.reasoning_effort
-  if (typeof effort === 'string' && RESPONSES_EFFORTS.has(effort.trim().toLowerCase())) {
-    return { reasoning: { effort: effort.trim().toLowerCase() } }
+  const normalized =
+    typeof effort === 'string' && RESPONSES_EFFORTS.has(effort.trim().toLowerCase())
+      ? effort.trim().toLowerCase()
+      : undefined
+  if (normalized === 'none') {
+    return { reasoning: { effort: 'none' } }
   }
-  return {}
+  return { reasoning: { effort: normalized ?? 'low', summary: 'auto' } }
 }
 
 /**

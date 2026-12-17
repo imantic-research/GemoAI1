@@ -16,7 +16,7 @@
     "not_found_handling": "single-page-application",
     // /healthz and /version are Worker routes: without them here the platform
     // would answer with the SPA shell before the Worker ever runs.
-    "run_worker_first": ["/v1/*", "/healthz", "/version"]
+    "run_worker_first": ["/v1/*", "/healthz", "/version", "/static/*"]
   },
   "d1_databases": [
     {
@@ -49,6 +49,6 @@
     // بأمر `npx wrangler deploy` بلا --var، فكانت النسخة تُبلَّغ «dev» بعد كل
     // بناء تلقائي ناجح. تسجيل القيمة هنا يجعل /version صادقاً من أي مسار
     // (deploy-prod.mjs يمرر --var GEMO_VERSION بنفس القيمة فيتجاوزها بأمان).
-    "GEMO_VERSION": "2.10.0",
+    "GEMO_VERSION": "2.10.1",
   }
 }

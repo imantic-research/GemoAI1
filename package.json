@@ -1,6 +1,6 @@
 {
   "name": "gemo-chat",
-  "version": "2.10.0",
+  "version": "2.10.1",
   "description": "Gemo — AI chat (React SPA + Cloudflare Worker proxy).",
   "license": "MIT",
   "private": true,

@@ -39,6 +39,24 @@ const describeReplyNotice = (reply: AssistantMessage): Notice | null => {
       return { text: message || translate('uploadFileStatusFailed') }
     }
     if (kind === 'network') {
+      // v2.10.1 — not every "network" error is the user's connection: a
+      // provider outage (upstream 503 / response.failed) reaches the client
+      // as provider_unavailable with a real message. Show that truth instead
+      // of a generic "check your network status" when the message is not a
+      // browser network failure.
+      const detail = (reply.error.message ?? '').trim()
+      const generic =
+        !detail ||
+        /^(failed to fetch|network\s?error|load failed|network request failed|fetch failed|the operation was aborted\.?|aborted)$/i.test(
+          detail
+        )
+      if (!generic) {
+        const serverType = reply.error.serverType ?? ''
+        if (/^provider_(error|unavailable|content_filter)$/.test(serverType)) {
+          return { text: translate('replyProviderUpstreamError'), detail }
+        }
+        return { text: detail }
+      }
       return { text: translate('commonNetworkErrorToast') }
     }
     if (/quota[_ ]?exceeded/i.test(reply.error.message ?? '')) {

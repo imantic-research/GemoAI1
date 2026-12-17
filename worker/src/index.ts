@@ -205,13 +205,35 @@ export default {
       response = errorPayload(message, 'internal_error', 500);
     }
     if (response.status === 404 && !path.startsWith('/v1/') && env.ASSETS) {
+      // v2.10.1 — static build files must never fall back to the SPA shell:
+      // `/static/*` carries an immutable cache header, so serving index.html
+      // for a missing (or not-yet-propagated) hashed asset would poison the
+      // browser cache with HTML under a .js URL and leave a blank page.
+      if (path.startsWith('/static/')) {
+        const asset = await env.ASSETS.fetch(request);
+        const assetType = (asset.headers.get('Content-Type') ?? '').toLowerCase();
+        if (asset.status !== 404 && !assetType.includes('text/html')) {
+          return asset;
+        }
+        return new Response('Not found', {
+          status: 404,
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
       const asset = await env.ASSETS.fetch(request);
-      if (asset.status !== 404) return asset;
+      const assetType = (asset.headers.get('Content-Type') ?? '').toLowerCase();
+      if (asset.status !== 404 && !assetType.includes('text/html')) return asset;
       const shellUrl = new URL(request.url);
       shellUrl.pathname = '/index.html';
       shellUrl.search = '';
       const shell = await env.ASSETS.fetch(new Request(shellUrl.toString(), request));
-      return shell.status === 404 ? asset : shell;
+      if (shell.status === 404) return asset;
+      const shellHeaders = new Headers(shell.headers);
+      shellHeaders.set('Cache-Control', 'no-cache');
+      return new Response(shell.body, { status: shell.status, headers: shellHeaders });
     }
     // A 101 Switching Protocols response cannot be re-wrapped.
     if (response.status === 101) {
