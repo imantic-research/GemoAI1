@@ -2,15 +2,28 @@
  * Chat proxy: the single /v1/chat/completions path. Auth, provider streaming,
  * usage accounting and SSE reframing live here; the router in index.ts only
  * dispatches.
+ *
+ * v2.10 — two upstream channels behind one public API:
+ *   - gemo   (Gemo-2.7 → deepseek-v4.1-flash-1017, chat-completions, unchanged)
+ *   - jarvis (GPT-6.1 Sol / GPT-6 Astra / GPT-6.3 Astra → jarvisai.to/v1,
+ *             Responses API translated by worker/src/responses.ts)
+ * The client keeps speaking chat-completions; the wire translation for the
+ * jarvis channel is owned by responses.ts, never by ad-hoc edits here.
  */
 import { AuthError } from './auth';
 import { timeoutSignal } from './abort';
 import { classifyUpstreamFailure, providerErrorResponse } from './errors';
 import { errorPayload, json, requireAuth } from './http';
 import type { Env } from './env';
-import { GEMO_MODEL_ID, resolveUpstreamModel } from './models';
+import { GEMO_MODEL_ID, resolveRequestedModel, type ResolvedModel } from './models';
 import { translateModelFrame } from './frames';
-import { SseDecoder } from '../../src/engine/sse';
+import { SseDecoder, type SseFrame } from '../../src/engine/sse';
+import {
+  assembleResponsesStream,
+  chatToResponsesRequest,
+  createResponsesFrameConverter,
+  type ChatCompletionsPayload,
+} from './responses';
 import {
   fetchUpstreamWithRetry,
   readRetryAfterSeconds,
@@ -73,13 +86,19 @@ export type GemoStreamOptions = {
   signal?: AbortSignal;
   /** Maximum silence between upstream chunks before the stream ends. */
   idleTimeoutMs?: number;
+  /**
+   * v2.10 — per-frame upstream transform: one decoded SSE frame in, the
+   * chat-completions data frames to write to the client out ('[DONE]' is
+   * allowed inside). Defaults to the gemo model-name translation.
+   */
+  transform?: (frame: SseFrame) => string[];
 };
 
 /**
- * Pass every upstream frame to the client unchanged. Filtering reasoning here
- * used to hide what the model actually produced when Thinking was off; the
- * single reasoning plan on the client owns that decision, and the edge never
- * disguises the stream.
+ * Pass upstream frames to the client through the per-channel transform.
+ * Filtering reasoning here used to hide what the model actually produced
+ * when Thinking was off; the single reasoning plan on the client owns that
+ * decision, and the edge never disguises the stream.
  *
  * Lifecycle guarantees:
  *  - client disconnect (signal) or a failed writer cancels the upstream body;
@@ -95,6 +114,9 @@ export const proxyGemoStream = (
 ): Response => {
   const signal = options.signal;
   const idleTimeoutMs = options.idleTimeoutMs ?? UPSTREAM_IDLE_TIMEOUT_MS;
+  const transform =
+    options.transform ??
+    ((frame: SseFrame) => [translateModelFrame(frame.data, GEMO_MODEL_ID)]);
   let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
   let clientCancelled = false;
   let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -146,7 +168,7 @@ export const proxyGemoStream = (
       }
       const found = extractUsageFromLine(data);
       if (found) usage = found;
-      writeChunk(encoder.encode(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`));
+      writeChunk(encoder.encode(`data: ${data}\n\n`));
     };
 
     const waitForRead = (
@@ -210,7 +232,9 @@ export const proxyGemoStream = (
           break;
         }
         for (const frame of decoder.push(read.value)) {
-          await writeEvent(frame.data);
+          for (const data of transform(frame)) {
+            await writeEvent(data);
+          }
         }
         if (sawDone) break;
       }
@@ -219,19 +243,25 @@ export const proxyGemoStream = (
       // policy decides.
       if (reachedEof || sawDone) {
         for (const frame of decoder.end()) {
-          await writeEvent(frame.data);
+          for (const data of transform(frame)) {
+            await writeEvent(data);
+          }
         }
       } else if (!signal?.aborted) {
         // Idle timeout: deliver the completed lines and drop the half line.
         for (const frame of decoder.endAbrupt()) {
-          await writeEvent(frame.data).catch(() => undefined);
+          for (const data of transform(frame)) {
+            await writeEvent(data).catch(() => undefined);
+          }
         }
       }
     } catch {
       // Upstream broke mid-stream: deliver the completed lines, drop the half
       // line, and never fabricate [DONE].
       for (const frame of decoder.endAbrupt()) {
-        await writeEvent(frame.data).catch(() => undefined);
+        for (const data of transform(frame)) {
+          await writeEvent(data).catch(() => undefined);
+        }
       }
     } finally {
       if (pingTimer) {
@@ -287,6 +317,151 @@ const extractUsageFromBody = (text: string): { prompt: number; completion: numbe
   return null;
 };
 
+const requireUpstreamKey = (
+  env: Env,
+  secretName: 'GEMO_API_KEY' | 'JARVIS_API_KEY',
+): Response | null => {
+  if (env[secretName]) {
+    return null;
+  }
+  return providerErrorResponse({
+    kind: 'provider_unconfigured',
+    message: `The model provider is not configured on the server (missing ${secretName}). Set the Worker secret with \`wrangler secret put ${secretName}\` and retry.`,
+    status: 502,
+    upstreamStatus: 0,
+  });
+};
+
+/**
+ * v2.10 — the jarvis channel: translate the chat-completions request to a
+ * Responses request, stream the Responses SSE back as chat-completions
+ * frames (or assemble it for the client's non-streaming hidden calls).
+ * Same guarantees as the gemo path: honest errors, honest usage, output
+ * caps stripped («بلا حدود»), retry on 429.
+ */
+const handleJarvisChat = async (
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  payload: ChatCompletionsPayload,
+  resolved: ResolvedModel,
+  record: (usage: { prompt: number; completion: number } | null) => Promise<void>,
+): Promise<Response> => {
+  const unconfigured = requireUpstreamKey(env, 'JARVIS_API_KEY');
+  if (unconfigured) {
+    return unconfigured;
+  }
+  if (!env.JARVIS_BASE_URL) {
+    return providerErrorResponse({
+      kind: 'provider_unconfigured',
+      message:
+        'The model provider is not configured on the server (missing JARVIS_BASE_URL var). Set it in wrangler.jsonc and redeploy.',
+      status: 502,
+      upstreamStatus: 0,
+    });
+  }
+
+  const responsesBody = JSON.stringify(
+    chatToResponsesRequest(stripOutputCaps(payload), resolved.upstreamId),
+  );
+
+  const connect = timeoutSignal(request.signal, UPSTREAM_CONNECT_TIMEOUT_MS);
+  let upstreamResponse: Response;
+  try {
+    const outcome = await fetchUpstreamWithRetry(
+      `${env.JARVIS_BASE_URL.replace(/\/+$/, '')}/responses`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.JARVIS_API_KEY}`,
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        },
+        body: responsesBody,
+        signal: connect.signal,
+      },
+    );
+    upstreamResponse = outcome.response;
+  } catch {
+    if (request.signal.aborted) {
+      return errorPayload('Request cancelled', 'cancelled', 499);
+    }
+    if (connect.timedOut()) {
+      return providerErrorResponse({
+        kind: 'provider_error',
+        message:
+          'The model provider did not answer in time (no response headers from the upstream). This is a provider-connectivity problem, not your Gemo session.',
+        status: 502,
+        upstreamStatus: 0,
+      });
+    }
+    return providerErrorResponse({
+      kind: 'provider_error',
+      message:
+        'The model provider could not be reached from the server (network failure between Gemo Cloud and the upstream). This is a provider-connectivity problem, not your Gemo session.',
+      status: 502,
+      upstreamStatus: 0,
+    });
+  } finally {
+    connect.cleanup();
+  }
+
+  if (!upstreamResponse.ok) {
+    const text = await upstreamResponse.text().catch(() => null);
+    return providerErrorResponse(
+      classifyUpstreamFailure(upstreamResponse.status, text, {
+        retryAfterSeconds: readRetryAfterSeconds(upstreamResponse),
+      }),
+    );
+  }
+
+  const contentType = (upstreamResponse.headers.get('Content-Type') ?? '').toLowerCase();
+  if (!contentType.includes('text/event-stream')) {
+    // A 200 JSON body from the gateway can still carry a semantic error.
+    const text = await upstreamResponse.text().catch(() => null);
+    const effectiveStatus = effectiveErrorStatus(upstreamResponse.status, text);
+    if (effectiveStatus !== 200 || (text ?? '').includes('"error"')) {
+      return providerErrorResponse(
+        classifyUpstreamFailure(effectiveStatus, text, {
+          retryAfterSeconds: readRetryAfterSeconds(upstreamResponse),
+        }),
+      );
+    }
+  }
+
+  if (payload.stream === true) {
+    const convert = createResponsesFrameConverter(resolved.publicId);
+    return proxyGemoStream(upstreamResponse, ctx, record, {
+      signal: request.signal,
+      transform: (frame) => {
+        const result = convert(frame.event, frame.data);
+        // The Responses stream has no [DONE] marker: the terminal event
+        // (completed/failed/incomplete) decides, and [DONE] follows it once.
+        return result.done ? [...result.frames, '[DONE]'] : result.frames;
+      },
+    });
+  }
+
+  // Client asked for a non-streaming reply: the upstream is streamed anyway
+  // (gateway rule) and assembled here into one honest chat-completions body.
+  const assembled = await assembleResponsesStream(
+    upstreamResponse,
+    resolved.publicId,
+    UPSTREAM_IDLE_TIMEOUT_MS,
+  );
+  if (!assembled.ok) {
+    return providerErrorResponse(
+      classifyUpstreamFailure(assembled.status, assembled.body, {}),
+    );
+  }
+  const usage = extractUsageFromBody(assembled.body);
+  await record(usage);
+  return new Response(assembled.body, {
+    status: 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+};
+
 export const handleChatCompletions = async (
   request: Request,
   env: Env,
@@ -300,14 +475,9 @@ export const handleChatCompletions = async (
     throw error;
   }
 
-  let payload: {
-    model?: string;
-    stream?: boolean;
-    messages?: unknown;
-    [key: string]: unknown;
-  };
+  let payload: ChatCompletionsPayload;
   try {
-    payload = await request.json();
+    payload = (await request.json()) as ChatCompletionsPayload;
   } catch {
     return errorPayload('Invalid JSON body', 'bad_request', 400);
   }
@@ -316,18 +486,11 @@ export const handleChatCompletions = async (
   }
 
   const estimated = estimatePromptTokens(payload.messages);
-  const upstreamModel = resolveUpstreamModel(payload.model);
+  const resolved = resolveRequestedModel(
+    typeof payload.model === 'string' ? payload.model : undefined,
+  );
 
-  if (!env.GEMO_API_KEY) {
-    return providerErrorResponse({
-      kind: 'provider_unconfigured',
-      message:
-        'The model provider is not configured on the server (missing GEMO_API_KEY). Set the Worker secret with `wrangler secret put GEMO_API_KEY` and retry.',
-      status: 502,
-      upstreamStatus: 0,
-    });
-  }
-
+  // v2.10 — one router, two channels; the client never learns the difference.
   const startedAt = Date.now();
   const record = (usage: { prompt: number; completion: number } | null) => {
     // Accounting only — no limit is enforced here.
@@ -343,8 +506,17 @@ export const handleChatCompletions = async (
     return Promise.all([tokens, seconds]).then(() => undefined);
   };
 
+  if (resolved.channel === 'jarvis') {
+    return await handleJarvisChat(request, env, ctx, payload, resolved, record);
+  }
+
+  const unconfigured = requireUpstreamKey(env, 'GEMO_API_KEY');
+  if (unconfigured) {
+    return unconfigured;
+  }
+
   // Output caps are stripped: the provider's own limits are the only limits.
-  const body = JSON.stringify({ ...stripOutputCaps(payload), model: upstreamModel });
+  const body = JSON.stringify({ ...stripOutputCaps(payload), model: resolved.upstreamId });
 
   const connect = timeoutSignal(request.signal, UPSTREAM_CONNECT_TIMEOUT_MS);
   let upstreamResponse: Response;

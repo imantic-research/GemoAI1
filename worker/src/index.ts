@@ -41,6 +41,7 @@ import { handleProviderTest } from './providerTest';
 import { handleAdminFlags } from './routes/adminFlags';
 import { handleFlags, handleMe, handleQuota } from './routes/account';
 import { handleBrowserRunRoute } from './routes/browser';
+import { handleResponsesRelay } from './routes/responsesRelay';
 
 export type { Env } from './env';
 
@@ -115,6 +116,17 @@ const handleRequest = async (
         await requireAuth(request, env);
       }
       return await handleProviderTest(request);
+    }
+
+    // ---- v2.10: BYOK Responses relay (allowlisted hosts, user key only) ----
+    if (path === '/v1/responses-relay' && request.method === 'POST') {
+      // Same auth contract as provider-test: anonymous allowed, an invalid
+      // presented token is a hard failure.
+      const authHeader = request.headers.get('Authorization');
+      if (authHeader) {
+        await requireAuth(request, env);
+      }
+      return await handleResponsesRelay(request);
     }
 
     if (path === '/v1/admin/flags') {

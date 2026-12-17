@@ -22,6 +22,8 @@ export { createOpenAICompatibleAdapter, mapFinishReason, reasoningTextFromDelta 
 export type { OpenAIAdapterOptions } from './provider/openai.js'
 export { createAnthropicAdapter } from './provider/anthropic.js'
 export type { AnthropicAdapterOptions } from './provider/anthropic.js'
+export { createResponsesAdapter } from './provider/responses.js'
+export type { ResponsesAdapterOptions } from './provider/responses.js'
 export type {
   ChatMessage,
   ChatRole,

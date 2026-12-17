@@ -152,7 +152,9 @@ test('content-type gate: a 200 without text/event-stream is classified as an hon
 })
 
 test('forwarded frame carries the unified model name Gemo-2.7', () => {
-  assert.ok(workerChat().includes('translateModelFrame(data, GEMO_MODEL_ID)'))
+  // v2.10 — the default transform (gemo channel) still unifies the model
+  // name; the jarvis channel sets its own public id in responses.ts.
+  assert.ok(workerChat().includes('translateModelFrame(frame.data, GEMO_MODEL_ID)'))
 })
 
 test('translateModelFrame: a delta without model passes through untouched', () => {

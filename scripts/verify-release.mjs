@@ -79,9 +79,13 @@ check('manifest and shell are renamed to Gemo AI', () => {
 })
 
 check('provider renamed: no "Claude Gemo IA" anywhere in src', () => {
+  // v2.10 — the built-in provider name lives in providerRecord.ts since the
+  // v2.9 provider-core refactor; the check follows the name, not the old file.
+  const record = read('src/services/providers/providerRecord.ts')
+  assert.ok(!record.includes("'Claude Gemo IA'"), 'the built-in provider still carries the old name')
+  assert.ok(record.includes("'Gemo Cloud'"), 'the built-in provider is not named Gemo Cloud')
   const store = read('src/services/providers/store.ts')
-  assert.ok(!store.includes("'Claude Gemo IA'"), 'the built-in provider still carries the old name')
-  assert.ok(store.includes("'Gemo Cloud'"), 'the built-in provider is not named Gemo Cloud')
+  assert.ok(!store.includes("'Claude Gemo IA'"), 'the provider store still carries the old name')
 })
 
 check('skills: the 29 Claude/Superpowers seeds are gone', () => {

@@ -96,7 +96,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.8.0</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.10.0</h1>
 
       <Section title="1 · TextShimmer (OpenCode text-shimmer: 45ms char stagger · 1.2s sweep · 220ms settle)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>

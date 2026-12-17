@@ -59,6 +59,23 @@ export const PROVIDER_CATALOG: ProviderCatalogEntry[] = [
     models: [m('gpt-5.1-codex'), m('gpt-5.1-codex-mini'), m('gpt-5-codex')],
   },
   {
+    /* v2.10 — مدخل Jarvis AI: بوابة GPT-6 عبر Responses API فقط
+     * (wire_api = "responses"). المعرفات والأسماء هي حرفياً ما تعلنه
+     * البوابة في GET /v1/models (تحقق حي 2026-12-17). ملاحظة: gpt-6.3-astra
+     * موقوف مؤقتاً عند البوابة — خطأ المزوّد الصادق يظهر عند اختياره. */
+    id: 'jarvis',
+    name: 'Jarvis AI',
+    baseUrl: 'https://jarvisai.to/v1',
+    category: 'aggregator',
+    region: 'Global',
+    siteUrl: 'https://jarvisai.to',
+    models: [
+      m('gpt-6.1-sol', 'GPT-6.1 Sol'),
+      m('gpt-6-astra', 'GPT-6 Astra'),
+      m('gpt-6.3-astra', 'GPT-6.3 Astra'),
+    ],
+  },
+  {
     id: 'anthropic',
     name: 'Anthropic Claude',
     baseUrl: 'https://api.anthropic.com/v1',

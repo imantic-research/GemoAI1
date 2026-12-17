@@ -6,7 +6,7 @@ one authenticated `/v1` API. Every page has a real URL (`/chat/:id`,
 `/settings/providers`, `/skills/…`), so Back/Forward, refresh and sharing
 links all behave like a normal website.
 
-**Current version: 2.9.1** — verified by `npm run verify:release`.
+**Current version: 2.10.0** — verified by `npm run verify:release`.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ npm run verify:release  # version 0.7.3 consistency across the app
 | `src/components` | UI (`base/` + CSS Modules, `ui/` + Tailwind, `markdown/`, …) |
 | `src/services` | chat store, engine, providers, memory, integrations, routing (`nav.ts`) |
 | `src/i18n` | `en.ts` — all UI strings |
-| `worker/src` | Cloudflare Worker: `/v1` proxy (single model Gemo-2.7), auth, usage window (5h/day, D1), flags |
+| `worker/src` | Cloudflare Worker: `/v1` proxy (two channels: Gemo-2.7 + the Jarvis GPT-6 Responses channel), auth, usage window (5h/day, D1), flags, BYOK responses relay |
 | `migrations/` | D1 schema (`npm run db:migrate`, `npm run db:migrate:remote`) |
 | `public/` | static files copied as-is (`_headers`, `manifest.webmanifest`) |
 | `scripts/` | live test suites (`test-*`), mocks, deploy and release-integrity utilities |
@@ -73,8 +73,11 @@ All secrets are Worker-side. The full list, with placeholders, is in
 `.env.example`. In production use Worker secrets:
 
 ```bash
-# v2.9 — the single live provider (Gemo-2.7 = deepseek-v4.1-flash-1017)
+# The original channel (v2.9 — Gemo-2.7 = deepseek-v4.1-flash-1017)
 npx wrangler secret put GEMO_API_KEY
+# v2.10 — the Jarvis channel (GPT-6.1 Sol / GPT-6 Astra / GPT-6.3 Astra via
+# the Responses API at https://jarvisai.to/v1, translated by the Worker)
+npx wrangler secret put JARVIS_API_KEY
 # Firebase web key — served to the SPA at runtime via GET /v1/firebase-config
 npx wrangler secret put FIREBASE_API_KEY
 npx wrangler secret put BROWSER_RUN_API_TOKEN

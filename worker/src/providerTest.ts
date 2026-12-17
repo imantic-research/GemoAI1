@@ -64,13 +64,39 @@ const fetchModels = async (base: URL, apiKey: string): Promise<Response> => {
 /** Auth-only probe for hosts without /models: any non-401/403 status means the key passed. */
 const probeChatAuth = async (base: URL, apiKey: string): Promise<Response> => {
   const protocol = resolveProviderProtocol({ baseUrl: base.toString() });
-  const anthropic = protocol === 'anthropic-messages';
+  if (protocol === 'anthropic-messages') {
+    return fetch(providerEndpoint(base.toString(), protocol, 'chat'), {
+      method: 'POST',
+      headers: { ...providerAuthHeaders(protocol, apiKey), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        // Anthropic Messages requires a real max_tokens.
+        model: 'claude-3-5-haiku-latest',
+        messages: [{ role: 'user', content: 'hi' }],
+        max_tokens: 1,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS),
+    });
+  }
+  if (protocol === 'openai-responses') {
+    // v2.10 — Responses-only gateways: a valid Responses body (they answer in
+    // streaming mode only, so stream:true is mandatory even for a probe).
+    return fetch(providerEndpoint(base.toString(), protocol, 'chat'), {
+      method: 'POST',
+      headers: { ...providerAuthHeaders(protocol, apiKey), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: '__verify_probe__',
+        input: 'hi',
+        stream: true,
+      }),
+      signal: AbortSignal.timeout(PROVIDER_TEST_TIMEOUT_MS),
+    });
+  }
   return fetch(providerEndpoint(base.toString(), protocol, 'chat'), {
     method: 'POST',
     headers: { ...providerAuthHeaders(protocol, apiKey), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      // Anthropic Messages requires a real max_tokens; OpenAI-compatible takes the probe model id.
-      model: anthropic ? 'claude-3-5-haiku-latest' : '__verify_probe__',
+      model: '__verify_probe__',
       messages: [{ role: 'user', content: 'hi' }],
       max_tokens: 1,
       stream: false,
