@@ -227,8 +227,8 @@ test('البرومبت: وحدتا الاستمرارية وجودة الكتا�
   const { report, text } = compose.composeSystemPrompt({ responseShape: 'detailed', toolsEnabled: true })
   assert.ok(report.included.includes('CONTINUITY_MEMORY'), 'CONTINUITY_MEMORY must be composed')
   assert.ok(report.included.includes('WRITING_QUALITY'), 'WRITING_QUALITY must be composed')
-  assert.ok(text.includes('CONTINUITY MEMORY'))
-  assert.ok(text.includes('WRITING QUALITY'))
+  assert.ok(text.includes('<continuity_memory>'))
+  assert.ok(text.includes('<writing_quality>'))
   assert.ok(!report.overBudget, `prompt is over budget: ${report.tokens}/${report.budgetTokens}`)
 })
 

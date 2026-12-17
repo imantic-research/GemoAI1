@@ -99,7 +99,7 @@ test('جودة التنفيذ: بروتوكول بأسلوب البحث العم
   const modulesSrc = read('src/services/policy/prompt/modules.ts')
   assert.ok(!modulesSrc.includes('DEV_LOOP'), 'DEV_LOOP must be deleted')
   assert.ok(!modulesSrc.includes('write_file'), 'no phantom tool names in prompt modules')
-  assert.ok(modulesSrc.includes('TOOL POLICY'), 'live modules stay')
+  assert.ok(modulesSrc.includes("xml('tool_policy'"), 'live modules stay')
 })
 
 test('المزودون: لا تكرار للمزود المدمج عند الإقلاع بعد جلسة محفوظة', () => {

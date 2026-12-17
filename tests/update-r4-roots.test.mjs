@@ -58,11 +58,11 @@ test('v2.4: عقد الاستبيان في الخدمة — steps + أسئلة �
 
 test('v2.4: برومبت النموذج — عقد ask_user بخطوات بدل أسئلة مسطحة', () => {
   const modules = read('src/services/policy/prompt/modules.ts')
-  assert.ok(modules.includes('INTERACTIVE QUESTIONNAIRE (ask_user contract)'), 'ask_user contract headline')
-  assert.ok(modules.includes('"steps":[{"id"'), 'steps example with ids')
-  assert.ok(modules.includes('"select":"multiple"'), 'multiple-select step documented')
-  assert.ok(modules.includes('"other":true'), 'Other row documented')
-  assert.ok(modules.includes('never ask questions in plain prose'), 'hard rule kept')
+  assert.ok(modules.includes('gemo-interactive'), 'ask_user contract headline')
+  assert.ok(modules.includes('clarify steps'), 'steps contract documented')
+  assert.ok(modules.includes('select'), 'single/multiple select documented')
+  assert.ok(modules.includes('other'), 'Other row documented')
+  assert.ok(modules.includes('never prose'), 'hard rule kept')
 })
 
 /* ---------- ③ جذر دورة الاستشفاء من أول رسالة ---------- */

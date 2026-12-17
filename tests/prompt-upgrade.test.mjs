@@ -47,7 +47,8 @@ test('برومبت-ترقية: الوحدات الأربع الجديدة تُر
   })
   for (const id of ['REASONING_DISCIPLINE', 'EFFORT_CALIBRATION', 'DOMAIN_CALIBRATION', 'SELF_CORRECTION']) {
     assert.ok(report.included.includes(id), `module not composed: ${id}`)
-    assert.ok(text.includes(id.replace('_', ' ')), `module header missing in text: ${id}`)
+    const tag = id.toLowerCase()
+    assert.ok(text.includes(`<${tag}>`) && text.includes(`</${tag}>`), `module XML tag missing in text: ${id}`)
   }
   assert.ok(!report.overBudget, 'default budget must still hold the full build')
 })

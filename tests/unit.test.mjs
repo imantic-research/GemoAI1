@@ -127,9 +127,9 @@ test('prompt: budget drops optional modules, never essential rules or custom ins
     customInstructions: 'CUSTOM-INSTRUCTIONS-MARKER',
     budgetTokens: 1500,
   })
-  assert.ok(text.includes('CORE IDENTITY'))
-  assert.ok(text.includes('RESPONSE POLICY'))
-  assert.ok(text.includes('SAFETY POLICY'))
+  assert.ok(text.includes('<core_identity>'))
+  assert.ok(text.includes('<response_policy>'))
+  assert.ok(text.includes('<safety_policy>'))
   assert.ok(text.includes('CUSTOM-INSTRUCTIONS-MARKER'), 'custom instructions must never be dropped')
   assert.ok(report.dropped.length > 0, 'optional modules should be dropped to meet the budget')
   assert.equal(report.budgetTokens, 1500)

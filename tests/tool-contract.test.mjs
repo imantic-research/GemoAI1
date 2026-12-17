@@ -146,9 +146,9 @@ test('v2.9: ميزة توليد الصور أُزيلت من الجذور — ل
 
 test('v2: تعليمات الأدوات تتطابق مع الأدوات المعلنة فعلًا', () => {
   const modulesSrc = read('src/services/policy/prompt/modules.ts')
-  assert.ok(modulesSrc.includes('Only tools declared in this request exist'), 'registry-first tool policy missing')
+  assert.ok(modulesSrc.includes('Only declared tools exist'), 'registry-first tool policy missing')
   assert.ok(
-    modulesSrc.includes('until the matching result confirms it'),
+    modulesSrc.includes('success is what the result says'),
     'no-success-before-result rule missing (anti false-claim)'
   )
   const promptSrc = read('src/services/tools/core/prompt.ts')

@@ -13,11 +13,15 @@
  */
 import { estimateTextTokens } from '../../tools/tokenEstimate.js'
 import {
+  ASK_POLICY,
+  CALIBRATED_LANGUAGE,
   CONTEXT_POLICY,
   CONTINUITY_MEMORY,
   CORE_IDENTITY,
+  DO_NOT_LIST,
   DOMAIN_CALIBRATION,
   EFFORT_CALIBRATION,
+  INJECTION_DEFENSE,
   INTERACTIVE_CARDS,
   INTENT_UNDERSTANDING,
   KNOWLEDGE_BOUNDARY,
@@ -38,8 +42,9 @@ import {
   type ResponseShape,
 } from './modules.js'
 
-export const DEFAULT_PROMPT_BUDGET_TOKENS = 5600
-// R7 — قياس فعلي: الوحدات الإلزامية وحدها = 1970 توكن، فالحد الأدنى 2000.
+export const DEFAULT_PROMPT_BUDGET_TOKENS = 3000
+// R6 — target full prompt token budget is 3000; essential floor stays 2000.
+// Essential modules are measured in tests/prompt-upgrade.test.mjs.
 const MIN_PROMPT_BUDGET_TOKENS = 2000
 const MAX_PROMPT_BUDGET_TOKENS = 16000
 const PROMPT_CONTEXT_SHARE = 0.02
@@ -204,27 +209,32 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
      مقدمو الخدمة كاش البادئة (prompt prefix caching) على الجزء الثابت
      — تحضير أسرع (TTFT أقل) وكلفة مدخلات أقل، مع بقاء نفس المحتوى. */
   add('CORE_IDENTITY', CORE_IDENTITY, 0, true)
-  add('PROJECT_KNOWLEDGE', PROJECT_KNOWLEDGE, 2)
+  add('INJECTION_DEFENSE', INJECTION_DEFENSE, 0, true)
   add('OPERATING_RULES', OPERATING_RULES, 0, true)
+  add('ASK_POLICY', ASK_POLICY, 0, true)
+  add('RESPONSE_POLICY', RESPONSE_POLICY, 0, true)
+  add('CALIBRATED_LANGUAGE', CALIBRATED_LANGUAGE, 0, true)
+  add('SAFETY_POLICY', SAFETY_POLICY, 0, true)
+  add('PROJECT_KNOWLEDGE', PROJECT_KNOWLEDGE, 2)
   add('REASONING_DISCIPLINE', REASONING_DISCIPLINE, 1)
   add('EFFORT_CALIBRATION', EFFORT_CALIBRATION, 1)
   add('SELF_CORRECTION', SELF_CORRECTION, 2)
   add('VERIFY_BEFORE_SEND', VERIFY_BEFORE_SEND, 2)
   add('INTENT_UNDERSTANDING', INTENT_UNDERSTANDING, 2)
   add('DOMAIN_CALIBRATION', DOMAIN_CALIBRATION, 2)
-  add('RESPONSE_POLICY', RESPONSE_POLICY, 0, true)
   add('LANGUAGE_POLICY', LANGUAGE_POLICY, 0, true)
   add('TOOL_POLICY', TOOL_POLICY, 0, true)
   add('MODEL_CAPABILITIES', MODEL_CAPABILITIES, 3)
   add('KNOWLEDGE_BOUNDARY', KNOWLEDGE_BOUNDARY, 3)
   add('CONTEXT_POLICY', CONTEXT_POLICY, 4)
   add('CONTINUITY_MEMORY', CONTINUITY_MEMORY, 2)
-  add('SAFETY_POLICY', SAFETY_POLICY, 0, true)
   add('WRITING_QUALITY', WRITING_QUALITY, 2)
   add('OUTPUT_FORMAT', OUTPUT_FORMAT, 3)
   add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6)
   add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
   add('SKILLS', options.skills, 5)
+  /* Consolidated prohibitions stay at the end of the static block (important last). */
+  add('DO_NOT_LIST', DO_NOT_LIST, 0, true)
   /* الذيل الديناميكي — يتغير كل دور، فيجب أن يأتي بعد كل الثابت */
   add('RUNTIME_TOOL_BELT', toolBeltText(options.toolNames, options.toolsEnabled === true), 1)
   add('MODEL_FACTS', modelFactsText(options.model), 3)
@@ -243,8 +253,12 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
     // Reasoning/effort/self-correction rules are honesty-critical, so they stay.
     const keep = new Set([
       'CORE_IDENTITY',
-      'PROJECT_KNOWLEDGE',
+      'INJECTION_DEFENSE',
       'OPERATING_RULES',
+      'ASK_POLICY',
+      'CALIBRATED_LANGUAGE',
+      'DO_NOT_LIST',
+      'PROJECT_KNOWLEDGE',
       'REASONING_DISCIPLINE',
       'EFFORT_CALIBRATION',
       'SELF_CORRECTION',

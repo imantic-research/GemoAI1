@@ -405,7 +405,12 @@ test('R5 autocompact: default cap is 1500ms (documented TTFT contract)', () => {
 
 const STATIC_MODULE_IDS = [
   'CORE_IDENTITY',
+  'INJECTION_DEFENSE',
   'OPERATING_RULES',
+  'ASK_POLICY',
+  'CALIBRATED_LANGUAGE',
+  'DO_NOT_LIST',
+  'PROJECT_KNOWLEDGE',
   'REASONING_DISCIPLINE',
   'EFFORT_CALIBRATION',
   'SELF_CORRECTION',

@@ -45,6 +45,35 @@ const registered = new Set(coreRegistry.listTools().map((tool) => tool.name))
 /** عقود واجهة ليست أدوات تنفيذ (بطاقات/بروتوكولات UI) — موثقة ولا تُعد أدوات */
 const NON_TOOL_CONTRACT_IDS = new Set(['ask_user'])
 
+/** وسوم XML لأقسام البرومبت — بنية نصية وليست أسماء أدوات */
+const PROMPT_XML_TAGS = new Set([
+  'core_identity',
+  'project_knowledge',
+  'injection_defense',
+  'operating_rules',
+  'reasoning_discipline',
+  'effort_calibration',
+  'self_correction',
+  'verify_before_send',
+  'intent_understanding',
+  'domain_calibration',
+  'ask_policy',
+  'calibrated_language',
+  'response_policy',
+  'language_policy',
+  'tool_policy',
+  'model_capabilities',
+  'knowledge_boundary',
+  'context_policy',
+  'continuity_memory',
+  'safety_policy',
+  'writing_quality',
+  'output_format',
+  'interactive_cards',
+  'slide_deck',
+  'do_not_list',
+])
+
 const promptDir = resolve(root, 'src/services/policy/prompt')
 const promptFiles = readdirSync(promptDir).filter((file) => file.endsWith('.ts'))
 
@@ -55,7 +84,7 @@ test('prompt-tool-names: كل اسم أداة snake_case في طبقة البر�
     const src = readFileSync(resolve(promptDir, file), 'utf8')
     const candidates = new Set(src.match(/\b[a-z]+(?:_[a-z0-9]+)+\b/g) ?? [])
     for (const candidate of candidates) {
-      if (NON_TOOL_CONTRACT_IDS.has(candidate)) {
+      if (NON_TOOL_CONTRACT_IDS.has(candidate) || PROMPT_XML_TAGS.has(candidate)) {
         continue
       }
       if (!registered.has(candidate)) {

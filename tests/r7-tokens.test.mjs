@@ -372,6 +372,6 @@ test('R7: streaming, recovery and stop-reason contracts are unchanged', () => {
   const protocol = read('src/engine/chatEngine.ts')
   assert.ok(protocol.includes("'max_tokens'"), 'truncation is reported as max_tokens, not done')
   const policies = read('src/services/policy/prompt/modules.ts')
-  assert.ok(policies.includes('RESPONSE POLICY'), 'response policy intact')
-  assert.ok(policies.includes('SAFETY POLICY'), 'safety policy intact')
+  assert.ok(read('src/services/policy/responsePolicy.ts').includes("xml('response_policy'"), 'response policy intact')
+  assert.ok(policies.includes("xml('safety_policy'"), 'safety policy intact')
 })
