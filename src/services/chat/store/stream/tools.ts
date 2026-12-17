@@ -112,6 +112,20 @@ export const executeToolCall = async (
     return
   }
 
+  // v2.13 — حصار النطاق: جولة بمفتاح «Web search» تُعلن أدوات الويب فقط؛
+  // أي استدعاء خارج النطاق يُرَدّ بنتيجة صادقة مربوطة بمعرّفها ولا ينفَّذ.
+  if (ctx.toolScope === 'web') {
+    const scopedTool = getTool(call.name)
+    if (scopedTool && scopedTool.category !== 'web') {
+      pushTrail(ctx, {
+        role: 'tool',
+        tool_call_id: call.id,
+        content: `Tool "${call.name}" is not declared in this turn (web search mode declares only the web tools). Continue with web_search / web_open, or answer directly.`,
+      })
+      return
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // T1/T2/T4 — سجل التنفيذ والبطاقة والمرحلة والنبض تُنشأ قبل tool.execute.
   // معرّف ثابت (step.id) يربط كل تحديثات الحالة اللاحقة بنفس البطاقة.

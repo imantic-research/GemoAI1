@@ -41,12 +41,25 @@ export const toolsByCategory = (category: GemoToolDefinition['category']): GemoT
   ALL_TOOLS.filter((tool) => tool.category === category)
 
 /**
- * توليد إعلانات الأدوات التي تُرسل للنموذج (حقل tools في chatcompletion_v2)
- * من السجل فقط، مع فلترة التوفّر الفعلي وإعدادات المستخدم.
+ * v2.13 — نطاق أدوات الجولة: 'all' يعني كل الأدوات المُسجّلة (طلب @tools
+ * الصريح)، و'web' يعني أدوات الويب فقط (مفتاح «Web search» الموحد في
+ * Settings → General — نظام مثل Claude: البحث متاح دائماً والباقي لا).
  */
-export const buildToolDeclarations = (availability: ToolAvailability): OpenAIToolSpec[] => {
+export type ToolScope = 'all' | 'web'
+
+/**
+ * توليد إعلانات الأدوات التي تُرسل للنموذج (حقل tools في chatcompletion_v2)
+ * من السجل فقط، مع فلترة التوفّر الفعلي وإعدادات المستخدم والنطاق.
+ */
+export const buildToolDeclarations = (
+  availability: ToolAvailability,
+  scope: ToolScope = 'all'
+): OpenAIToolSpec[] => {
   const specs: OpenAIToolSpec[] = []
   for (const base of ALL_TOOLS) {
+    if (scope === 'web' && base.category !== 'web') {
+      continue
+    }
     if (base.settingsKey && !isToolEnabled(base.settingsKey)) {
       continue
     }
@@ -72,10 +85,14 @@ export type ToolRuntimeFacts = {
   readonly available: readonly GemoToolDefinition[]
 }
 
-export const runtimeFacts = (availability: ToolAvailability): ToolRuntimeFacts => ({
+export const runtimeFacts = (
+  availability: ToolAvailability,
+  scope: ToolScope = 'all'
+): ToolRuntimeFacts => ({
   known: toolNames(),
   available: ALL_TOOLS.filter(
     (tool) =>
+      (scope === 'all' || tool.category === 'web') &&
       (!tool.isAvailable || tool.isAvailable(availability)) &&
       (!tool.settingsKey || isToolEnabled(tool.settingsKey))
   ),

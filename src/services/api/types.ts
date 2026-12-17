@@ -28,7 +28,10 @@ export type ServerToolInput =
 export type ServerToolUseBlock = {
   type: 'server_tool_use'
   id: string
-  name: 'deepseek_web_search' | 'deepseek_read_url'
+  /** v2.13 — الاسم القانوني الموحد: web_search (بحث) و web_open (قراءة صفحة).
+   * أسماء deepseek_* القديمة تبقى مقبولة في القراءة لسجلات ما قبل v2.13
+   * (history/view/history import)، ولا تُكتب في أي مكان جديد. */
+  name: 'web_search' | 'web_open' | 'deepseek_web_search' | 'deepseek_read_url'
   input: ServerToolInput
   caller: { type: 'direct' }
   kind: ServerToolKind
@@ -117,25 +120,10 @@ export type MessageParam =
   | { role: 'user'; content: string | (FileBlockParam | TextBlockParam)[] }
   | { role: 'assistant'; content: AssistantBlockParam[] }
 
-export type DeepseekWebSearchTool = {
-  type: 'deepseek_web_search'
-  name: 'deepseek_web_search'
-}
-
-export type DeepseekReadUrlTool = {
-  type: 'deepseek_read_url'
-  name: 'deepseek_read_url'
-}
-
-export type CreateMessageRequest = {
-  model: ChatModel
-  system: string
-  messages: MessageParam[]
-  thinking: { type: 'enabled' | 'disabled' }
-  tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
-  safety_check: { level: 'high' }
-  title?: { enabled: boolean }
-}
+/* v2.13 — إرث نظيف: أنواع طلب السيرفر-أدوات القديمة تبع مزود سابق
+ * (طلب الرسائل بصيغة الأدوات الأصلية القديمة) أُزيلت من الجذور — لم يكن
+ * يستوردها أي ملف، والتطبيق يرسل اليوم حقل tools بصيغة OpenAI
+ * function-calling الموحدة. */
 
 /**
  * v2.1 (S6) — قيم النهاية مفصولة الدلالة:

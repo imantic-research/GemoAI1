@@ -65,7 +65,7 @@ test('v2: سجل مركزي واحد — كل الأدوات من core/registry 
 
   // مسار البث يبني إعلانات الأدوات من السجل فقط
   const streamIndex = read('src/services/chat/store/stream/index.ts')
-  assert.ok(streamIndex.includes('buildToolDeclarations(ctx.toolAvailability)'), 'stream must declare tools from the registry')
+  assert.ok(streamIndex.includes('buildToolDeclarations(ctx.toolAvailability, ctx.toolScope)'), 'stream must declare tools from the registry (scoped for the v2.13 search toggle)')
   assert.equal(streamIndex.includes('buildProgressiveTools'), false, 'progressive discovery is gone')
   assert.equal(streamIndex.includes('syncMcpServers'), false, 'MCP sync is gone')
   assert.equal(streamIndex.includes('scanTextToolCalls'), false, 'text tool-call protocol is gone')

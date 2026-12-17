@@ -238,11 +238,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         // (النظام الجديد) تعليمات الأدوات تُبنى من السجل المركزي حصرًا وتتطابق
         // مع الأدوات المُعلنة فعليًا — لا قوائم قدرة ولا وعود بأدوات غير معلنة.
         const autonomyPrompt = ctx.toolsEnabled
-          ? buildToolUseDirective(ctx.toolAvailability)
+          ? buildToolUseDirective(ctx.toolAvailability, ctx.toolScope)
           : undefined
         const declaredToolsRound1 =
           ctx.toolsEnabled && ctx.toolsOffered
-            ? buildToolDeclarations(ctx.toolAvailability)
+            ? buildToolDeclarations(ctx.toolAvailability, ctx.toolScope)
             : []
         const toolsReserveTokens = Math.ceil(estimateToolSpecsTokens(declaredToolsRound1) * 1.4)
         const modelWindow = (
@@ -310,7 +310,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           ctx.engineRound += 1
           const toolsDecl =
             ctx.toolsEnabled && ctx.toolsOffered
-              ? buildToolDeclarations(ctx.toolAvailability)
+              ? buildToolDeclarations(ctx.toolAvailability, ctx.toolScope)
               : []
           ctx.tools = toolsDecl
           if (ctx.engineSettings.contextCompaction && ctx.toolTrail.length > 0) {

@@ -14,6 +14,7 @@ import { StreamingTracker } from '../../../tools/streamingMetrics.js'
 import type { ProcessStageId, ProcessStagePart } from '../../../tools/types.js'
 import { useEngineSettings } from '../../../tools/engineSettings.js'
 import { annotateStalledStages, deriveStepBudget, evaluateWatchdogTick, WATCHDOG_TICK_MS } from '../streamPhases.js'
+import { useSettings } from '../../../settings.js'
 import { addMemoryDetailed, toMemoryPrompt, type MemoryCategory } from '../../../memory/store.js'
 import { buildSessionMemoryPrompt } from '../../../memory/sessionMemory.js'
 import { estimateTokens } from '../../../tools/contextCompact.js'
@@ -116,8 +117,14 @@ const createState = (
   /* v2.4 (أمر «كان تحقق احس مزال في نضام اجينت فمشروو في انضمه تبه تتحكم بي
    * نضام شات») — الأدوات تُفعَّل حصراً بطلب صريح من المستخدم — @tools —
    * والشات الصريح يبقى شاتاً نقياً.
-   * v3: لا يوجد أي تمييز «جلسة وكيل»؛ الأدوات خدمة داخل الشات لا وضع جلسة. */
-  const toolsEnabled = request.tools === true
+   * v3: لا يوجد أي تمييز «جلسة وكيل»؛ الأدوات خدمة داخل الشات لا وضع جلسة.
+   * v2.13 — مسار ثالث موحد (مثل Claude): مفتاح «Web search» في Settings →
+   * General يمنح كل جولة أدوات الويب فقط (scope='web')؛ @tools يبقى المفتاح
+   * الوحيد لكل الأدوات (scope='all'). طلب البحث الصريح («ابحث» أو @web)
+   * يُنفّذه مسار البحث البحثي مباشرة بلا أدوات معلنة. */
+  const webSearchAuto = useSettings.getState().webSearchEnabled
+  const toolsEnabled = request.tools === true || webSearchAuto
+  const toolScope: 'all' | 'web' = request.tools === true ? 'all' : 'web'
 
   const KNOWN_TOOL_NAMES: ReadonlySet<string> = registryToolNames()
 
@@ -151,6 +158,7 @@ const createState = (
     trailTokens,
     deliveredFileBlocks,
     toolsEnabled,
+    toolScope,
     KNOWN_TOOL_NAMES,
     isKnownTool,
     TURN_DEADLINE_MS,

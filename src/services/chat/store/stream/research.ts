@@ -8,36 +8,37 @@ import { setToolPhase } from '../../../tools/toolRuntime.js'
 import type { ResearchProgressPart } from '../../../tools/types.js'
 import { flush, type TurnState } from './context.js'
 
+/**
+ * v2.13 — مسار البحث البحثي الموحد (نظام مثل Claude).
+ *
+ * مشغّلات الجولة الثلاثة تلتقي هنا في مكان واحد:
+ *  1. أوسمة @: `@web`/`@research` → بحث سريع، `@deepresearch` → بحث عميق.
+ *  2. طلب صريح بنص الرسالة: «ابحث عن…» / «search for…» → بحث سريع،
+ *     «بحث عميق…» / «deep research…» → بحث عميق (mentions.ts هو من يكتشف).
+ *  3. مفتاح Settings → General → Web search: يمنح النموذج أدوات الويب
+ *     تلقائياً في كل جولة (يعالجه stream/context.ts — لا حاجة لبحث مسبق هنا).
+ *
+ * بوابة واحدة فقط تمنع البحث: مفتاح إيقاف web_search القديم المخزن في
+ * integrations (kill-switch غير مرئي في الواجهة) — وعندها يظهر إشعار صادق.
+ * لا يوجد بعد الآن «بحث عميق معطّل فنجهّز بحثاً سريعاً بدلاً منه»: خط الأنابيب
+ * العميق هو المسار العميق الموحد، والنظام يقول ما يفعله.
+ */
+
 export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'continue'> => {
     if (!ctx.request.prefix) {
       const wantSearch = ctx.initial.search === true
-      // @deepresearch / the Deep Research chip → full pipeline.
-      // @web / @research → quick single web search.
+      // @deepresearch / the Deep Research chip / «بحث عميق» → full pipeline.
       const deepRequested = ctx.initial.searchMode === 'deep'
-      // (النظام الجديد) القراءة/البحث تُنفّذ مباشرة — لا مركز موافقات للأبحاث
-      const deepResearchEnabled = isToolEnabled('deep_research')
-      const webSearchEnabled = isToolEnabled('web_search')
-      if (wantSearch && !webSearchEnabled && !ctx.controller.signal.aborted) {
+      const searchKilled = !isToolEnabled('web_search')
+      if (wantSearch && searchKilled && !ctx.controller.signal.aborted) {
         ctx.searchNotice = [
-          'SYSTEM NOTICE (deep research): the user explicitly requested Deep Research this turn, but the web_search tool is disabled in Settings → Tools, so no live web research can run at all.',
-          'In your reply: (1) briefly state (in the user\'s language) that Deep Research could not run because web search is disabled in Settings → Tools;',
+          'SYSTEM NOTICE (web search): the user explicitly requested a web search this turn, but web search is disabled in Settings → General → Web search, so no live web research can run at all.',
+          'In your reply: (1) briefly state (in the user\'s language) that the live web search is turned off in Settings → General → Web search and could not run;',
           '(2) answer from your own knowledge, clearly flagging that it may be outdated;',
-          '(3) never pretend you researched the web, and never cite sources you did not receive.',
+          '(3) never pretend you searched the web, and never cite sources you did not receive.',
         ].join('\n')
-      } else if (
-        wantSearch &&
-        deepRequested &&
-        webSearchEnabled &&
-        !deepResearchEnabled &&
-        !ctx.controller.signal.aborted
-      ) {
-        ctx.searchNotice = [
-          'SYSTEM NOTICE (deep research): the user requested Deep Research, but the deep_research tool is disabled in Settings → Tools, so this turn ran a single lightweight web search instead of the full multi-stage research.',
-          'In your reply: briefly state (in the user\'s language) that a quick web search was used instead of full Deep Research because the deep_research tool is disabled in Settings → Tools, then answer using the sources you actually received.',
-        ].join('\n')
-      }
-      if (wantSearch && webSearchEnabled && !ctx.controller.signal.aborted) {
-        if (deepRequested && deepResearchEnabled) {
+      } else if (wantSearch && !ctx.controller.signal.aborted) {
+        if (deepRequested) {
           setToolPhase(ctx.sessionId, 'planning')
           const researchId = `research_${createId()}`
           ctx.reply = {
@@ -111,7 +112,9 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
                 {
                   type: 'server_tool_use',
                   id: searchId,
-                  name: 'deepseek_web_search',
+                  // v2.13 — الاسم القانوني الموحد (كان الاسم إرث أدوات السيرفر
+                  // القديمة تبع مزود سابق؛ العارض يفهم القديم والجديد للسجلات).
+                  name: 'web_search',
                   input: { action: 'search', queries: [query] },
                   caller: { type: 'direct' },
                   kind: 'deep_search',
@@ -173,7 +176,7 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
               {
                 type: 'server_tool_use',
                 id: searchId,
-                name: 'deepseek_web_search',
+                name: 'web_search',
                 input: { action: 'search', queries: [query] },
                 caller: { type: 'direct' },
                 kind: 'search',
@@ -210,4 +213,3 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
     }
   return 'continue' as const
 }
-

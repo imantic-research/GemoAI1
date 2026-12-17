@@ -57,7 +57,8 @@ const toolBlocks = (
   {
     type: 'server_tool_use',
     id,
-    name: kind === 'read_link' ? 'deepseek_read_url' : 'deepseek_web_search',
+    // v2.13 — الاسم القانوني الموحد عند التصدير (الاستيراد يقرأ الاثنين).
+    name: kind === 'read_link' ? 'web_open' : 'web_search',
     input,
     kind,
     caller: { type: 'direct' },

@@ -130,8 +130,10 @@ test('intent: send/regenerate/edit/retry all carry the flags and mode', () => {
 test('search: @web/@research run the quick single search, only @deepresearch runs deep research', () => {
   const research = read('src/services/chat/store/stream/research.ts')
   assert.ok(research.includes("ctx.initial.searchMode === 'deep'"), 'research phase checks the explicit deep mode')
-  assert.ok(research.includes('if (deepRequested && deepResearchEnabled) {'), 'deep pipeline requires both deep mode and the setting')
-  const quickBranch = research.slice(research.indexOf('if (deepRequested && deepResearchEnabled) {'))
+  // v2.13 — البوابة الموحدة: خط البحث العميق يعمل كلما طُلب (لا مفتاح أداة
+  // منفصل كان يحوّل الطلب العميق إلى بحث سريع بصمت — تناقض أُزيل من الجذر).
+  assert.ok(research.includes('if (deepRequested) {'), 'deep pipeline runs whenever deep mode is requested')
+  const quickBranch = research.slice(research.indexOf('if (deepRequested) {'))
   assert.ok(quickBranch.includes('const hits = await searchWeb(query'), 'quick search branch still exists')
 })
 

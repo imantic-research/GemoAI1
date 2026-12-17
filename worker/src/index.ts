@@ -7,7 +7,8 @@
  * Responsibilities are split by module:
  *  - index.ts       entry, routing, CORS, security headers, SPA fallback
  *  - chat.ts        /v1/chat/completions proxy + SSE reframing + cancellation
- *  - routes/*       account (me/quota/flags), browser-run, admin flags
+ *  - routes/*       account (me/quota/flags), browser-run, admin flags,
+ *                   web-search + web-open (unified search proxy, v2.13)
  *  - frames.ts      wire frame model-name translation
  *  - http.ts        JSON/error/auth helpers
  *  - auth.ts        Firebase ID-token verification + bounded cache
@@ -41,6 +42,7 @@ import { handleProviderTest } from './providerTest';
 import { handleAdminFlags } from './routes/adminFlags';
 import { handleFlags, handleMe, handleQuota } from './routes/account';
 import { handleBrowserRunRoute } from './routes/browser';
+import { handleWebOpenRoute, handleWebSearchRoute } from './routes/search';
 
 export type { Env } from './env';
 
@@ -103,8 +105,22 @@ const handleRequest = async (
       return await handleFlags(request, env);
     }
 
-    if (path === '/v1/browser-run' && request.method === 'POST') {
-      return await handleBrowserRunRoute(request, env);
+    // ---- Unified web search + guarded page reader (v2.13). Auth-optional,
+    //      DB-free and hard-capped: the same contract as /v1/provider-test.
+    if (path === '/v1/web-search' && request.method === 'GET') {
+      const authHeader = request.headers.get('Authorization');
+      if (authHeader) {
+        await requireAuth(request, env);
+      }
+      return await handleWebSearchRoute(request);
+    }
+
+    if (path === '/v1/web-open' && request.method === 'GET') {
+      const authHeader = request.headers.get('Authorization');
+      if (authHeader) {
+        await requireAuth(request, env);
+      }
+      return await handleWebOpenRoute(request);
     }
 
     if (path === '/v1/provider-test' && request.method === 'POST') {

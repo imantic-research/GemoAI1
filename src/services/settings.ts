@@ -74,6 +74,10 @@ type Settings = {
   reduceMotion: boolean
   /** T2-#16 — نمط الرد الشخصي؛ يُحقن كتوجيه واحد في تعليمات كل طلب */
   replyStyle: ReplyStyle
+  /** v2.13 — مفتاح البحث الموحد (مثل Claude): مفعّل من Settings → General؛
+      عند التشغيل يحصل النموذج تلقائياً على أدوات web_search/web_open كل
+      جولة، وطلب البحث الصريح («ابحث» / search) يعمل دائماً بلا شرط. */
+  webSearchEnabled: boolean
 }
 
 const KEYS = {
@@ -104,6 +108,7 @@ const KEYS = {
   soundMode: 'chat-demo:sound-mode',
   reduceMotion: 'chat-demo:reduce-motion',
   replyStyle: 'chat-demo:reply-style',
+  webSearchEnabled: 'chat-demo:web-search',
 } as const
 
 const read = (key: string) => {
@@ -248,6 +253,7 @@ export const useSettings = create<Settings>(() => ({
   soundMode: read(KEYS.soundMode) !== 'false',
   reduceMotion: read(KEYS.reduceMotion) === 'true',
   replyStyle: initialReplyStyle(),
+  webSearchEnabled: read(KEYS.webSearchEnabled) === 'true',
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -435,3 +441,11 @@ export const setReduceMotion = (reduceMotion: boolean) => {
   write(KEYS.reduceMotion, String(reduceMotion))
   useSettings.setState({ reduceMotion })
 }
+
+/** v2.13 — مفتاح البحث الموحد (Settings → General → Web search). */
+export const setWebSearchEnabled = (webSearchEnabled: boolean) => {
+  write(KEYS.webSearchEnabled, String(webSearchEnabled))
+  useSettings.setState({ webSearchEnabled })
+}
+
+export const webSearchAutoEnabled = (): boolean => useSettings.getState().webSearchEnabled

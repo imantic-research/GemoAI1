@@ -7,6 +7,7 @@
  */
 
 import { searchWeb, type WebHit } from '../../search/webSearch.js'
+import { API_ORIGIN } from '../../api/client.js'
 import { validateWebUrl, webUrlGuardVerdict, wrapUntrusted } from '../core/security.js'
 import type { GemoToolDefinition, ToolExecuteResult, ToolContext } from '../core/types.js'
 
@@ -44,7 +45,11 @@ const htmlToText = (html: string): string => {
 
 export type PageContent = { url: string; title: string; text: string }
 
-/** قراءة صفحة ويب عامة إلى نص قابل للقراءة (مع fallback قارئ خارجي) */
+/**
+ * v2.13 — قراءة صفحة بثلاث طبقات: جلب مباشر من المتصفح، ثم قارئ الـ Worker
+ * (/v1/web-open — بلا قيود CORS)، ثم قارئ r.jina.ai المحدود بمعدل الطلبات.
+ * الطبقة الوسطى الجديدة ترفع موثوقية web_open والبحث العميق معاً.
+ */
 export const readPage = async (url: string, signal?: AbortSignal): Promise<PageContent | null> => {
   if (!/^https?:\/\//i.test(url)) {
     return null
@@ -60,6 +65,20 @@ export const readPage = async (url: string, signal?: AbortSignal): Promise<PageC
     } else if (type.includes('text/') || type.includes('json')) {
       const text = (await direct.text()).slice(0, 6000)
       return { url, title: url, text }
+    }
+  }
+  const viaWorker = await fetchWithTimeout(
+    `${API_ORIGIN}/v1/web-open?url=${encodeURIComponent(url)}`,
+    signal
+  )
+  if (viaWorker?.ok) {
+    try {
+      const body = (await viaWorker.json()) as { title?: string; text?: string }
+      const text = (body.text ?? '').slice(0, 6000)
+      if (text.trim().length > 80) {
+        return { url, title: (body.title || url).slice(0, 160), text }
+      }
+    } catch {
     }
   }
   const reader = await fetchWithTimeout(`https://r.jina.ai/${url}`, signal)

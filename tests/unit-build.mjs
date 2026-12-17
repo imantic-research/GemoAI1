@@ -44,6 +44,7 @@ const sources = [
   'worker/src/routes/account.ts',
   'worker/src/routes/adminFlags.ts',
   'worker/src/routes/browser.ts',
+  'worker/src/routes/search.ts',
   'src/services/tools/jsonRepair.ts',
   'src/services/tools/contextCompact.ts',
   'src/services/tools/tokenEstimate.ts',

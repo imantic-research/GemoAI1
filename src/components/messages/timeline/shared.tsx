@@ -9,6 +9,10 @@ import { Diamond } from '@/components/ui/diamond.js'
 
 export const TOOL_NAME_KEY: Partial<Record<ToolName, TranslationKey>> = {
   web_search: 'toolNameWebSearch',
+  web_open: 'toolNameWebOpen',
+  // v2.13 — أسماء السجلات القديمة قبل التوحيد تبقى معروضة بملصقها الصحيح
+  deepseek_web_search: 'toolNameWebSearch',
+  deepseek_read_url: 'toolNameReadLink',
   read_link: 'toolNameReadLink',
   image_generate: 'toolNameImageGenerate',
   web_download: 'toolNameWebDownload',

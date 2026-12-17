@@ -6,6 +6,8 @@ export type WebHit = {
   publishedAt?: string // ISO date, عند توفره من المصدر — يُستخدم لترتيب الحداثة
 }
 
+import { API_ORIGIN } from '../api/client.js'
+
 const MAX_HITS = 18
 const FETCH_TIMEOUT = 12_000
 const MAX_PER_DOMAIN = 3
@@ -92,6 +94,42 @@ const withTimeout = (signal?: AbortSignal): { signal: AbortSignal; done: () => v
       clearTimeout(timer)
       signal?.removeEventListener('abort', onAbort)
     },
+  }
+}
+
+/**
+ * v2.13 — محرك الـ Worker: بحث DuckDuckGo حقيقي من السيرفر عبر /v1/web-search.
+ * جلب المتصفح المباشر لمواقع البحث محجوب بـ CORS، لكن الـ Worker بلا قيود —
+ * هذا هو المحرك العام الأول للويب (SERP) ويُدمج مع بقية المحركات العامة.
+ */
+const searchViaWorker = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
+  const { signal: timed, done } = withTimeout(signal)
+  try {
+    const url = `${API_ORIGIN}/v1/web-search?q=${encodeURIComponent(query)}&lang=${isArabic(query) ? 'ar' : 'en'}`
+    const response = await fetchWithRetry(url, { signal: timed, headers: { accept: 'application/json' } }, signal)
+    if (!response?.ok) {
+      return []
+    }
+    const body = (await response.json()) as {
+      hits?: { title?: string; url?: string; snippet?: string; siteName?: string }[]
+    }
+    return (body.hits ?? []).flatMap((hit) => {
+      if (!hit.title || !hit.url || !hit.url.startsWith('http')) {
+        return []
+      }
+      return [
+        {
+          title: hit.title,
+          url: hit.url,
+          snippet: hit.snippet || hit.title,
+          siteName: hit.siteName || hostname(hit.url),
+        },
+      ]
+    })
+  } catch {
+    return []
+  } finally {
+    done()
   }
 }
 
@@ -207,9 +245,12 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
   }
 }
 
-const searchWikipedia = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
+/**
+ * v2.13 — ويكيبيديا ثنائية اللغة للاستعلامات العربية: النتائج العربية وحدها
+ * شحيحة للمواضيع التقنية والعالمية، فتُدمج مع الإنجليزية في نفس المحرك.
+ */
+const searchWikipediaIn = async (query: string, lang: 'ar' | 'en', signal?: AbortSignal): Promise<WebHit[]> => {
   const { signal: timed, done } = withTimeout(signal)
-  const lang = isArabic(query) ? 'ar' : 'en'
   try {
     const url =
       `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*` +
@@ -241,6 +282,17 @@ const searchWikipedia = async (query: string, signal?: AbortSignal): Promise<Web
   } finally {
     done()
   }
+}
+
+const searchWikipedia = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
+  if (!isArabic(query)) {
+    return searchWikipediaIn(query, 'en', signal)
+  }
+  const [arabic, english] = await Promise.all([
+    searchWikipediaIn(query, 'ar', signal),
+    searchWikipediaIn(query, 'en', signal),
+  ])
+  return [...arabic, ...english]
 }
 
 const searchHackerNews = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
@@ -299,44 +351,6 @@ const searchStackExchange = async (query: string, signal?: AbortSignal): Promise
           snippet: `Stack Overflow · score ${item.score ?? 0}${item.is_answered ? ' · answered' : ''}${tags ? ` · ${tags}` : ''}`,
           siteName: 'stackoverflow.com',
           publishedAt: item.creation_date ? new Date(item.creation_date * 1000).toISOString() : undefined,
-        },
-      ]
-    })
-  } catch {
-    return []
-  } finally {
-    done()
-  }
-}
-
-const searchReddit = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
-  const { signal: timed, done } = withTimeout(signal)
-  try {
-    const url = `https://www.reddit.com/search.json?limit=4&sort=relevance&q=${encodeURIComponent(query)}`
-    // Reddit يرفض الطلبات بلا User-Agent مميّز (غالباً 429/403)
-    const response = await fetchWithRetry(
-      url,
-      { signal: timed, headers: { accept: 'application/json', 'user-agent': USER_AGENT } },
-      signal
-    )
-    if (!response?.ok) {
-      return []
-    }
-    const body = (await response.json()) as {
-      data?: { children?: { data?: { title?: string; permalink?: string; selftext?: string; subreddit?: string; score?: number; created_utc?: number } }[] }
-    }
-    return (body.data?.children ?? []).flatMap((child) => {
-      const post = child.data
-      if (!post?.title || !post.permalink) {
-        return []
-      }
-      return [
-        {
-          title: post.title,
-          url: `https://www.reddit.com${post.permalink}`,
-          snippet: stripHtml(post.selftext ?? '').slice(0, 240) || `r/${post.subreddit ?? 'reddit'} · ${post.score ?? 0} points`,
-          siteName: `r/${post.subreddit ?? 'reddit'}`,
-          publishedAt: post.created_utc ? new Date(post.created_utc * 1000).toISOString() : undefined,
         },
       ]
     })
@@ -619,13 +633,16 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
     // settled within ENGINE_MERGE_DEADLINE_MS is merged right away.
     const ENGINE_MERGE_DEADLINE_MS = 4500
     const runAll = async (searchQuery: string): Promise<WebHit[][]> => {
+      // v2.13 — محرك الـ Worker أولاً (SERP حقيقي من السيرفر) ثم المحركات
+      // العامة؛ محرك Reddit أُزيل من الجذور: المتصفح محجوب عنه بـ CORS/403
+      // دائماً فكان حملاً شبكياً ميتاً بلا نتيجة واحدة.
       const engines: Array<Promise<WebHit[]>> = [
+        searchViaWorker(searchQuery, signal),
         searchWikipedia(searchQuery, signal),
         searchDuckDuckGo(searchQuery, signal),
         searchDuckDuckGoLite(searchQuery, signal),
         searchHackerNews(searchQuery, signal),
         searchStackExchange(searchQuery, signal),
-        searchReddit(searchQuery, signal),
         searchGitHub(searchQuery, signal),
         searchWikidata(searchQuery, signal),
         searchOpenLibrary(searchQuery, signal),
@@ -799,10 +816,14 @@ const truncateAtWordBoundary = (text: string, maxLength: number): string => {
 export const extractSearchQuery = (text: string): string => {
   let query = text.trim()
   query = query.replace(
-    /^(?:please\s+)?(?:help\s+me\s+)?(?:can\s+you\s+)?(?:search(?:\s+the\s+web)?\s+(?:for|about)|google|look\s?up|find\s+(?:out\s+)?(?:about|info(?:rmation)?\s+on)?|what\s+is|who\s+is|بحث\s+(?:لي\s+)?(?:عن|حول)?|ابحث\s+(?:لي\s+)?(?:عن|حول)?|سيرش\s+(?:لي\s+)?(?:عن)?|دور\s+(?:لي\s+)?(?:على|عن)?|گبد\s+لي\s+عن|اكتب\s+لي\s+عن|شنو\s+(?:هو|هي)?|من\s+(?:هو|هي))\s*/i,
+    /^(?:please\s+)?(?:help\s+me\s+)?(?:can\s+you\s+)?(?:search(?:\s+the\s+web)?\s+(?:for|about)|google\s+(?:it|this|that|these|those)\b|google|look\s?up|find\s+(?:out\s+)?(?:about|info(?:rmation)?\s+on)?|what\s+is|who\s+is|بحث\s+(?:لي\s+)?(?:عن|حول)?|بحثلي\s*(?:عن|حول)?\s*|ابحث\s*(?:لي\s*)?(?:عن|حول)?|ابحثلي\s*(?:عن|حول)?\s*|سيرش\s+(?:لي\s+)?(?:عن)?|دور\s+(?:لي\s+)?(?:على|عن)?|گبد\s+لي\s+عن|اكتب\s+لي\s+عن|شنو\s+(?:هو|هي)?|من\s+(?:هو|هي))\s*/i,
     ''
   )
   query = query.replace(/["“”«»'`]/g, ' ').replace(/\s+/g, ' ').trim()
+  // ذيل الأمر بالإنجليزية الشائع بعد google it/look up: «… for me/please»
+  query = query.replace(/\s+(?:for\s+me|please|من\s+فظلك|من\s+فضلك)$/i, '').trim()
+  // «google it for me about tunisia» → يبقى «about tunisia» في المقدمة
+  query = query.replace(/^(?:for\s+me\s+|please\s+)?(?:about\s+on\s+|about\s+|on\s+)/i, '').trim()
   const result = query || text.trim()
   return truncateAtWordBoundary(result, MAX_QUERY_LENGTH)
 }

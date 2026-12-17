@@ -5,6 +5,7 @@ import {
   ChartNoAxesColumn,
   Cloudy,
   Database,
+  Globe,
   MemoryChip,
   Moon,
   Palette,
@@ -32,6 +33,7 @@ import {
   setLocation,
   setSoundEnabled,
   setVoiceInputLang,
+  setWebSearchEnabled,
   useSettings,
   type VoiceInputLang,
 } from '../../services/settings.js'
@@ -163,6 +165,9 @@ const SettingsContent = () => {
             {section === 'general' ? (
               <>
                 <ThemeCards />
+                {/* v2.13 — نظام البحث الموحد (مثل Claude): مفتاح واحد في General
+                    يمنح المحادثة أدوات web_search/web_open تلقائياً. */}
+                <WebSearchRow />
                 <SoundRow />
                 <AutoSaveRow />
                 <BrowserNotificationsRow />
@@ -348,6 +353,23 @@ const SettingRow = ({
     </span>
   </div>
 )
+
+/** v2.13 — مفتاح «Web search» الموحد (نظام مثل Claude): يُظهر ما يفعله
+ * بالضبط — بحث تلقائي مُستشهَد بالمصادر، وطلب «ابحث/search» الصريح يعمل
+ * دائماً حتى لو كان المفتاح مغلقاً. */
+const WebSearchRow = () => {
+  const t = useTranslate()
+  const webSearchEnabled = useSettings((state) => state.webSearchEnabled)
+  return (
+    <SettingRow
+      Icon={Globe}
+      label={t('settingsWebSearchLabel')}
+      description={t('settingsWebSearchDesc')}
+      checked={webSearchEnabled}
+      onChange={setWebSearchEnabled}
+    />
+  )
+}
 
 const SoundRow = () => {
   const t = useTranslate()
