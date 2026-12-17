@@ -4,6 +4,7 @@ import { formatToolTraceForContext, getContextRounds, getReplyText } from './rep
 import { estimateTextTokens } from '../tools/tokenEstimate.js'
 import { planRoundSelection, truncateReplyToTokens } from './contextPlan.js'
 import { normalizeOutgoingText } from './textNormalize.js'
+import { CONTINUATION_USER_INSTRUCTION } from '../../engine/continuationSeam.js'
 import * as db from './db.js'
 
 const toDataUrl = (blob: Blob, mimeType: string) =>
@@ -339,6 +340,11 @@ export const toOpenAIMessages = (
   }
   if (prefixText) {
     messages.push({ role: 'assistant', content: prefixText })
+    // v2.12 — the explicit continue instruction. Verified live against the
+    // provider: a bare trailing assistant message is NOT continued (the model
+    // restarts its answer); with this exact instruction the continuation is
+    // character-exact. The same constant the Worker's recovery uses.
+    messages.push({ role: 'user', content: CONTINUATION_USER_INSTRUCTION })
   }
   return messages
 }

@@ -124,7 +124,10 @@ test('old edge SSE reframer is deleted; the Worker uses the shared engine decode
   const src = workerChat()
   assert.ok(src.includes("from '../../src/engine/sse'"), 'the Worker imports src/engine/sse.ts')
   assert.ok(src.includes('new SseDecoder()'), 'the shared decoder is used')
-  assert.ok(proxyRegion().includes('decoder.push('), 'all upstream bytes pass through the shared decoder')
+  // v2.12: the per-round scanner (streamRound) owns the decoding; every byte
+  // of every round still passes through the shared decoder.
+  assert.ok(src.includes('decoder.push('), 'all upstream bytes pass through the shared decoder')
+  assert.ok(src.indexOf('const streamRound') > 0, 'the per-round scanner exists')
 })
 
 test('P0/1 root removed: no raw byte write inside proxyGemoStream', () => {
@@ -138,8 +141,21 @@ test('P0/2 root removed: [DONE] is never invented in finally', () => {
   const finallyStart = proxy.indexOf('} finally {')
   assert.ok(finallyStart > 0, 'the block has a finally')
   const finallyBlock = proxy.slice(finallyStart)
-  assert.ok(!finallyBlock.includes('[DONE]'), 'finally never fabricates data: [DONE]')
-  assert.ok(proxy.includes("data === '[DONE]'"), 'a real [DONE] from the provider is passed through')
+  // v2.12: the only [DONE] write in finally is the held-back flush of a REAL
+  // provider [DONE] (a lone [DONE] held during recovery, released exactly
+  // once at the honest close). It is gated on state.heldDone — a marker that
+  // can only be set by an actually received [DONE] frame — so nothing is
+  // ever fabricated.
+  const doneWrites = finallyBlock.split('data: [DONE]').length - 1
+  assert.equal(doneWrites, 1, 'exactly one data: [DONE] write in finally (the held flush)')
+  assert.ok(finallyBlock.includes('state.heldDone'), 'the finally flush is gated on the real held [DONE]')
+  assert.ok(
+    finallyBlock.includes('state.heldDone && !reachedCompletion'),
+    'the held [DONE] is only flushed when the stream did not complete',
+  )
+  // v2.12: [DONE] handling lives in the per-round scanner (streamRound),
+  // above the proxy region — check the whole module for the same invariant.
+  assert.ok(workerChat().includes("data === '[DONE]'"), 'a real [DONE] from the provider is passed through')
 })
 
 test('content-type gate: a 200 without text/event-stream is classified as an honest error', () => {

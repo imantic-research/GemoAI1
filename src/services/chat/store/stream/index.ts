@@ -419,13 +419,64 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           // لا يُعلن اكتمال، ولا تُنفّذ أدوات بمعاملات قد تكون مبتورة،
           // والنص الجزئي المستلم يبقى محفوظًا في البلوكات.
           if (!ctx.controller.signal.aborted && ctx.reply.stopReason === 'interrupted') {
-            ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
-              kind: 'interrupted',
-              message:
-                'The response stream ended without a completion signal (no finish_reason, no [DONE]). The partial reply is preserved.',
-              localMessage: { key: 'errorResponseInterrupted' },
-              retryable: true,
+            // v2.12 — a drop with partial text is the same truncation class as
+            // 'max_tokens': resume from the partial (prefix seam) instead of
+            // surfacing the error. The honest interrupted error only appears
+            // when resumption is impossible (no continuable text, budget gone).
+            const resumeAfterDrop = shouldAutoContinue({
+              status: 'done',
+              stopReason: ctx.reply.stopReason,
+              prefix: ctx.reply.prefix,
+              aborted: false,
+              hasRenderable: hasRenderableContent(ctx.reply),
+              depth: ctx.request.autoContinueDepth ?? 0,
+              canContinue: canContinueReply({ ...ctx.reply, status: 'done' }),
             })
+            if (resumeAfterDrop) {
+              autoContinue = { depth: (ctx.request.autoContinueDepth ?? 0) + 1 }
+              ctx.reply = {
+                ...ctx.reply,
+                status: 'streaming',
+                continuing: true,
+                stopReason: undefined,
+                stopDetails: undefined,
+                error: undefined,
+              }
+            } else if (!hasRenderableContent(ctx.reply) && ctx.interruptedEmptyRetries < 1) {
+              // v2.12 — platform-level kills (isolate eviction) can end the
+              // stream during the thinking phase before any answer text
+              // arrived. Nothing renderable was lost, so a single silent
+              // retry of the same round is safe and beats a manual Retry.
+              ctx.interruptedEmptyRetries += 1
+              settleStage(
+                ctx,
+                emitStage(ctx, 'error_recovery', 'stream dropped before any answer text → retrying once silently'),
+                'done'
+              )
+              ctx.reply = {
+                ...ctx.reply,
+                status: 'streaming',
+                continuing: true,
+                stopReason: undefined,
+                stopDetails: undefined,
+                error: undefined,
+              }
+              const survivedRetry = await waitWithAbort(400, ctx.controller.signal)
+              if (!survivedRetry) {
+                settleStoppedByAbort()
+                break
+              }
+              attempt -= 1
+              continue
+            } else {
+              ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
+                kind: 'interrupted',
+                message:
+                  'The response stream ended without a completion signal (no finish_reason, no [DONE]). The partial reply is preserved.',
+                localMessage: { key: 'errorResponseInterrupted' },
+                retryable: true,
+              })
+            }
             break
           }
 

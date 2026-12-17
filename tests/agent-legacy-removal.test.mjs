@@ -230,6 +230,34 @@ test('(9) max_tokens continuation: length continues within budget, cancellation 
     false,
     'user cancellation stops continuation'
   )
+  // v2.12 — الانقطاع (stream dropped with no completion signal) نفس صنف
+  // الاقتطاع في الـ max_tokens: نص جزئي قابل للاستئناف يُوصل تلقائيًا.
+  assert.equal(
+    sp.shouldAutoContinue({
+      status: 'done',
+      stopReason: 'interrupted',
+      prefix: true,
+      aborted: false,
+      hasRenderable: true,
+      depth: 0,
+      canContinue: true,
+    }),
+    true,
+    'interrupted stream with partial text auto-continues'
+  )
+  assert.equal(
+    sp.shouldAutoContinue({
+      status: 'done',
+      stopReason: 'interrupted',
+      prefix: true,
+      aborted: false,
+      hasRenderable: false,
+      depth: 0,
+      canContinue: true,
+    }),
+    false,
+    'an interrupted stream with no renderable answer never continues'
+  )
 })
 
 // ---------------------------------------------------------------------------

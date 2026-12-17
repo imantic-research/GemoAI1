@@ -126,6 +126,9 @@ export const annotateStalledStages = (
  * قرار صرف قابل للاختبار: لا يُعلَن اكتمال المساعد قبل انتهاء كل جولات
  * الاستمرار، ولا يُشغَّل صوت النهاية بين الجولات.
  * ==========================================================================*/
+/* v2.12: the same decision now covers 'interrupted' streams (dropped without
+   a completion signal) — both are truncations of partial text that heal the
+   same way: resume with the partial as prefix and seam the join. */
 
 export type AutoContinueInput = {
   /** حالة تسوية الرد الحالي قبل قرار الاستمرار */
@@ -141,13 +144,17 @@ export type AutoContinueInput = {
 }
 
 /**
- * هل يجب استئناف الرد تلقائيًا بعد بلوغ حد التوكنات؟
+ * هل يجب استئناف الرد تلقائيًا؟ (max_tokens | interrupted)
  * "length" ليست نهاية طبيعية للرد: تُستأنف ضمن سقف الجولات، وعند تعذّر
  * الاستمرار يظهر الرد بحالة اقتطاع واضحة بدل ادعاء الاكتمال.
  */
+/** Truncation stop reasons the system resumes automatically from partial text. */
+const AUTO_CONTINUABLE_STOP_REASONS = new Set(['max_tokens', 'interrupted'])
+
 export const shouldAutoContinue = (input: AutoContinueInput): boolean =>
   input.status === 'done' &&
-  input.stopReason === 'max_tokens' &&
+  input.stopReason !== undefined &&
+  AUTO_CONTINUABLE_STOP_REASONS.has(input.stopReason) &&
   input.prefix &&
   !input.aborted &&
   input.hasRenderable &&

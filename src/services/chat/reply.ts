@@ -273,8 +273,13 @@ export const canContinueReply = (reply: AssistantMessage): boolean => {
   ) {
     return false
   }
+  // v2.12: 'interrupted' (stream dropped with no completion signal) is the
+  // same class of truncation as 'max_tokens' — both leave continuable partial
+  // text, both heal by resuming with the partial as prefix.
   return (
-    reply.status === 'stopped' || (reply.status === 'done' && reply.stopReason === 'max_tokens')
+    reply.status === 'stopped' ||
+    (reply.status === 'done' &&
+      (reply.stopReason === 'max_tokens' || reply.stopReason === 'interrupted'))
   )
 }
 

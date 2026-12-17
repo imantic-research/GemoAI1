@@ -16,6 +16,17 @@ export type {
 export { SseDecoder } from './sse.js'
 export type { SseFrame } from './sse.js'
 
+export {
+  MAX_SEAM_OVERLAP_CHARS,
+  MIN_SEAM_OVERLAP_CHARS,
+  stripContinuationOverlap,
+  createContinuationSeam,
+  continuationSeamDisplay,
+  isPendingOverlap,
+  CONTINUATION_USER_INSTRUCTION,
+} from './continuationSeam.js'
+export type { SeamStrip, ContinuationSeam } from './continuationSeam.js'
+
 export { EngineError, errorFromStatus, isRetryableCode, normalizeError } from './errors.js'
 
 export { createOpenAICompatibleAdapter, mapFinishReason, reasoningTextFromDelta } from './provider/openai.js'

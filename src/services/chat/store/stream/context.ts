@@ -211,6 +211,8 @@ reply: initial,
     networkRetries: 0,
     emptyResponseRetries: 0,
     sessionTokenRetries: 0,
+    /** v2.12 — silent retries after an interrupted stream with zero renderable text */
+    interruptedEmptyRetries: 0,
     /** R1 — قيمة reasoning_effort المُرسلة فعلاً هذه الجولة ('stripped:param'/'stripped:value' إن جُرِّدت) */
     sentReasoningEffort: undefined as string | undefined,
     fileRetryStartedAt: null as number | null,

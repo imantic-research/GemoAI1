@@ -1,7 +1,33 @@
 /**
  * Chat proxy: the single /v1/chat/completions path. Auth, provider streaming,
  * usage accounting and SSE reframing live here; the router in index.ts only
- * dispatches.
+ * dispatchs.
+ *
+ * v2.12 — Seamless stream continuity (the root fix for mid-answer cut-offs).
+ *
+ * Root cause measured live (2026-12): the Cloudflare→provider network path
+ * (discovery-api.intern-ai.org.cn) drops long-lived SSE connections at random
+ * points — 3 of 5 sampled streams died mid-answer (at 1.0s, 1.6s and 36.2s),
+ * while the exact same requests completed 6/6 directly and 4/4 through a
+ * byte-identical local replica of this proxy. The worker's own code was
+ * exonerated; the drop is on a network segment no application can control.
+ *
+ * Therefore the root fix is recovery, not prevention: when the upstream ends
+ * without a completion signal (no finish_reason AND no [DONE]) while the client
+ * is still connected, the worker transparently re-opens the upstream and keeps
+ * streaming into the SAME client response — the partial text is replayed as a
+ * trailing assistant message plus a strict continue instruction (both shapes
+ * validated live against the provider), a seam strips any repeated tail, and a
+ * `: gemo-continuity` SSE comment marks the recovery (parsers ignore it).
+ * Rules that stay non-negotiable:
+ *  - [DONE] and finish_reason are never invented;
+ *  - a stream that ends with a real finish_reason/[DONE] is complete — never
+ *    continued;
+ *  - a drop while tool_call frames were streaming is closed honestly (tool
+ *    arguments are JSON; a truncated call cannot be safely continued here);
+ *  - if recovery is impossible (reopen failed, budget exhausted, tool frames),
+ *    the stream closes exactly as before: partial text preserved, no fake
+ *    completion — the client's S6 policy still owns the honest error.
  */
 import { AuthError } from './auth';
 import { timeoutSignal } from './abort';
@@ -11,6 +37,12 @@ import type { Env } from './env';
 import { GEMO_MODEL_ID, resolveUpstreamModel } from './models';
 import { translateModelFrame } from './frames';
 import { SseDecoder } from '../../src/engine/sse';
+import {
+  CONTINUATION_USER_INSTRUCTION,
+  continuationSeamDisplay,
+  createContinuationSeam,
+  type ContinuationSeam,
+} from '../../src/engine/continuationSeam';
 import {
   fetchUpstreamWithRetry,
   readRetryAfterSeconds,
@@ -73,39 +105,310 @@ export type GemoStreamOptions = {
   signal?: AbortSignal;
   /** Maximum silence between upstream chunks before the stream ends. */
   idleTimeoutMs?: number;
+  /**
+   * v2.12 — opens the next upstream round for seamless recovery. Returns the
+   * streaming Response, or null when recovery is impossible (non-OK status,
+   * non-SSE content type, network failure). The partial-answer context is
+   * built by the caller from the original request.
+   */
+  reopen?: (messages: unknown[]) => Promise<Response | null>;
+  /** The client's original messages array — the base of every recovery round. */
+  originalMessages?: unknown[];
+  /** Upper bound of upstream rounds in one client response (first + recoveries). */
+  maxRounds?: number;
+};
+
+type UsagePair = { prompt: number; completion: number };
+
+const addUsage = (total: UsagePair, next: UsagePair): UsagePair => ({
+  prompt: total.prompt + next.prompt,
+  completion: total.completion + next.completion,
+});
+
+type RoundOutcome = {
+  /** finish_reason or [DONE] arrived — the answer is complete. */
+  completed: boolean;
+  /** The client disconnected mid-round (writer threw). */
+  clientGone: boolean;
 };
 
 /**
- * Pass every upstream frame to the client unchanged. Filtering reasoning here
- * used to hide what the model actually produced when Thinking was off; the
- * single reasoning plan on the client owns that decision, and the edge never
- * disguises the stream.
+ * Streams one upstream response into the client controller.
  *
- * Lifecycle guarantees:
- *  - client disconnect (signal) or a failed writer cancels the upstream body;
- *  - an idle upstream ends the stream honestly (no invented [DONE]);
+ * Frame handling per event:
+ *  - [DONE] is forwarded only once the round already saw a finish_reason; a
+ *    lone [DONE] (truncation marker) is held back and treated as a drop, so
+ *    recovery can continue the answer instead of ending it. A held [DONE] is
+ *    flushed at the final honest close — never invented, never duplicated.
+ *  - finish_reason marks the round completed and is forwarded unchanged.
+ *  - In recovery rounds (roundStartContent non-empty) content deltas pass
+ *    through the continuation seam: a repeated tail is stripped, a pending
+ *    overlap is held back until it resolves, and the mutated frame is
+ *    re-serialized once.
+ */
+const streamRound = async (
+  upstream: Response,
+  options: {
+    idleTimeoutMs: number;
+    signal?: AbortSignal;
+    /** Publishes the live reader so an outer client-abort cancels it at once. */
+    activeReader: { current: ReadableStreamDefaultReader<Uint8Array> | null };
+    /** The engine's clientCancelled flag — the honest "client is gone" marker. */
+    clientCancelledRef: { value: boolean };
+    seamRef: { seam: ContinuationSeam | null };
+    emittedRef: { length: number };
+    state: {
+      contentText: string;
+      reasoningText: string;
+      sawToolActivity: boolean;
+      sawFinish: boolean;
+      heldDone: boolean;
+      usageTotal: UsagePair;
+      sawUsage: boolean;
+    };
+  },
+  write: (bytes: Uint8Array) => void,
+): Promise<RoundOutcome> => {
+  const { idleTimeoutMs, signal, activeReader, clientCancelledRef, seamRef, emittedRef, state } = options
+  const decoder = new SseDecoder()
+  const encoder = new TextEncoder()
+  let reader: ReadableStreamDefaultReader<Uint8Array> | null = null
+  let clientGone = false
+  let reachedEof = false
+  let sawDone = false
+
+  const cancelUpstream = (reason?: unknown): void => {
+    if (!reader) return
+    void reader.cancel(reason).catch(() => undefined)
+  }
+
+  const waitForRead = (
+    target: ReadableStreamDefaultReader<Uint8Array>,
+  ): Promise<ReadableStreamReadResult<Uint8Array> | null> =>
+    new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        resolve(null)
+        return
+      }
+      let settled = false
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const cleanup = (): void => {
+        if (timer) clearTimeout(timer)
+        timer = null
+        signal?.removeEventListener('abort', onAbort)
+      }
+      const finish = (callback: () => void): void => {
+        if (settled) return
+        settled = true
+        cleanup()
+        callback()
+      }
+      const onAbort = (): void =>
+        finish(() => {
+          cancelUpstream(signal?.reason)
+          resolve(null)
+        })
+      timer = setTimeout(() => {
+        finish(() => {
+          cancelUpstream(new Error('upstream idle timeout'))
+          resolve(null)
+        })
+      }, idleTimeoutMs)
+      signal?.addEventListener('abort', onAbort, { once: true })
+      target.read().then(
+        (result) => finish(() => resolve(result)),
+        (error) => finish(() => reject(error)),
+      )
+    })
+
+  const handleFrame = (data: string): void => {
+    if (data === '[DONE]') {
+      sawDone = true
+      if (state.sawFinish) {
+        write(encoder.encode('data: [DONE]\n\n'))
+      } else {
+        // A lone [DONE] (no finish_reason) is a truncation marker, not a
+        // completion: hold it back so recovery can continue the answer.
+        state.heldDone = true
+      }
+      return
+    }
+    if (data.charCodeAt(0) !== 123) {
+      // Not a JSON object line (or split weirdly): forward through the
+      // legacy translator — no per-frame JSON work on the hot path.
+      const found = extractUsageFromLine(data)
+      if (found) {
+        state.usageTotal = addUsage(state.usageTotal, found)
+        state.sawUsage = true
+      }
+      write(encoder.encode(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`))
+      return
+    }
+    // CPU-lean frame analysis (v2.12.1). The Worker runs under the platform
+    // CPU-time budget, and a full JSON.parse + JSON.stringify per frame was
+    // measured at ~1.4us/frame — a 4,600-frame answer burned ~6.3ms of CPU
+    // by itself and the runtime killed the invocation mid-answer
+    // («Worker exceeded CPU time limit», measured live on the deployed
+    // Worker). Targeted scans do the identical job at ~0.25us/frame:
+    //  - every chat-completions frame is a JSON object;
+    //  - the model rename is a single literal replacement, no re-serialize;
+    //  - content/reasoning unescape only the tiny matched string;
+    //  - unexpected model values fall back to the exact JSON path.
+    let out = data
+    {
+      const modelMatch = /"model"\s*:\s*"([^"]*)"/.exec(data)
+      if (modelMatch && modelMatch[1] !== GEMO_MODEL_ID) {
+        out = data.replace(modelMatch[0], `"model":"${GEMO_MODEL_ID}"`)
+      }
+      const finishMatch = /"finish_reason"\s*:\s*"([^"]*)"/.exec(data)
+      if (finishMatch && finishMatch[1]) {
+        state.sawFinish = true
+      }
+      if (!state.sawToolActivity && data.includes('"tool_calls"')) {
+        state.sawToolActivity = true
+      }
+      const usageFound = extractUsageFromLine(data)
+      if (usageFound) {
+        state.usageTotal = addUsage(state.usageTotal, usageFound)
+        state.sawUsage = true
+      }
+      let content = ''
+      const contentMatch = /"content"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(data)
+      if (contentMatch) {
+        try {
+          content = JSON.parse('"' + contentMatch[1] + '"') as string
+        } catch {
+          content = ''
+        }
+        if (content && seamRef.seam) {
+          // Recovery round with prior visible text: run the seam. Replacement
+          // semantics turn into an append-only difference so already-emitted
+          // text is never un-emitted.
+          const seam = seamRef.seam
+          const displayed = continuationSeamDisplay(seam, content)
+          const emit = displayed.length > emittedRef.length ? displayed.slice(emittedRef.length) : ''
+          if (emit !== content) {
+            // JSON.stringify(emit) already carries the surrounding quotes —
+            // the rewritten frame must stay valid JSON.
+            out = out.replace(contentMatch[0], `"content":${JSON.stringify(emit)}`)
+          }
+          if (emit) {
+            emittedRef.length = displayed.length
+            state.contentText += emit
+          }
+        } else if (content) {
+          state.contentText += content
+        }
+      }
+      const reasoningMatch = /"reasoning_content"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(data)
+      if (reasoningMatch) {
+        try {
+          state.reasoningText += JSON.parse('"' + reasoningMatch[1] + '"') as string
+        } catch {
+          /* malformed escape — the raw value is unusable for continuation */
+        }
+      }
+    }
+    write(encoder.encode(`data: ${out}\n\n`))
+  }
+
+  try {
+    if (!upstream.body) {
+      throw new Error('The upstream response has no body.')
+    }
+    reader = upstream.body.getReader()
+    activeReader.current = reader
+    for (;;) {
+      const read = await waitForRead(reader)
+      if (read === null) break
+      if (read.done) {
+        reachedEof = true
+        break
+      }
+      for (const frameData of decoder.push(read.value)) {
+        handleFrame(frameData.data)
+      }
+      if (sawDone) break
+    }
+    if (reachedEof || sawDone) {
+      for (const frameData of decoder.end()) {
+        handleFrame(frameData.data)
+      }
+    } else {
+      for (const frameData of decoder.endAbrupt()) {
+        handleFrame(frameData.data)
+      }
+    }
+  } catch {
+    // The read/write failure taxonomy decides recoverability:
+    //  - an UPSTREAM read error (the network drop measured live) is a
+    //    recoverable truncation — the recovery loop must try to reopen;
+    //  - a WRITE error means the CLIENT is gone (or aborted) — no recovery.
+    // clientCancelled/signal.aborted are the only honest "client gone"
+    // markers here, so a bare upstream rejection never masquerades as one.
+    for (const frameData of decoder.endAbrupt()) {
+      try {
+        handleFrame(frameData.data)
+      } catch {
+        /* the client is gone — stop flushing */
+      }
+    }
+    clientGone = clientCancelledRef.value || signal?.aborted === true
+  } finally {
+    if (!reachedEof) {
+      cancelUpstream(signal?.reason)
+    }
+    if (reader) {
+      try {
+        reader.releaseLock()
+      } catch {
+        /* Lock is already released when the stream was cancelled. */
+      }
+    }
+    activeReader.current = null
+  }
+  return {
+    completed: state.sawFinish,
+    clientGone,
+  }
+}
+
+/**
+ * The continuity engine: keeps ONE client response open across up to
+ * `maxRounds` upstream rounds. Lifecycle guarantees (unchanged from v2.9.1
+ * plus recovery):
+ *  - client disconnect (signal) or a failed writer cancels the current upstream;
+ *  - an idle upstream or a dropped upstream triggers recovery when `reopen`
+ *    is configured and the partial answer is text-safe — otherwise the stream
+ *    ends honestly (no invented [DONE]);
  *  - the reader lock, timers and writer are released exactly once;
- *  - usage accounting runs exactly once, in the scanner's finally.
+ *  - usage accounting runs exactly once, in the scanner's finally, summing
+ *    every round that reported usage.
  */
 export const proxyGemoStream = (
   upstream: Response,
   ctx: ExecutionContext,
-  onComplete: (usage: { prompt: number; completion: number } | null) => Promise<void>,
+  onComplete: (usage: UsagePair | null) => Promise<void>,
   options: GemoStreamOptions = {},
 ): Response => {
-  const signal = options.signal;
-  const idleTimeoutMs = options.idleTimeoutMs ?? UPSTREAM_IDLE_TIMEOUT_MS;
-  let upstreamReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
-  let clientCancelled = false;
-  let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
+  const signal = options.signal
+  const idleTimeoutMs = options.idleTimeoutMs ?? UPSTREAM_IDLE_TIMEOUT_MS
+  const maxRounds = options.maxRounds ?? 4
+  // The live upstream reader of the round in flight (client-abort target).
+  const activeReader: { current: ReadableStreamDefaultReader<Uint8Array> | null } = {
+    current: null,
+  }
+  let clientCancelled = false
+  let streamController: ReadableStreamDefaultController<Uint8Array> | null = null
   // A function read keeps TypeScript from narrowing the controller to null
   // after the ReadableStream constructor callback assigns it.
   const currentController = (): ReadableStreamDefaultController<Uint8Array> | null =>
     streamController;
 
   const cancelUpstream = (reason?: unknown): void => {
-    if (!upstreamReader) return;
-    void upstreamReader.cancel(reason).catch(() => undefined);
+    const reader = activeReader.current
+    if (!reader) return;
+    void reader.cancel(reason).catch(() => undefined);
   };
   const onClientAbort = (): void => {
     cancelUpstream(signal?.reason);
@@ -126,138 +429,160 @@ export const proxyGemoStream = (
 
   const scanner = (async (): Promise<void> => {
     const encoder = new TextEncoder();
-    const decoder = new SseDecoder();
-    let usage: { prompt: number; completion: number } | null = null;
-    let pingTimer: ReturnType<typeof setInterval> | null = null;
-    let reachedEof = false;
-    let sawDone = false;
+    const state = {
+      contentText: '',
+      reasoningText: '',
+      sawToolActivity: false,
+      sawFinish: false,
+      heldDone: false,
+      usageTotal: { prompt: 0, completion: 0 },
+      sawUsage: false,
+    }
+    let pingTimer: ReturnType<typeof setInterval> | null = null
+    let reachedCompletion = false
 
     const writeChunk = (bytes: Uint8Array): void => {
       if (clientCancelled || signal?.aborted) {
-        throw new Error('stream cancelled');
+        throw new Error('stream cancelled')
       }
-      currentController()?.enqueue(bytes);
-    };
-    const writeEvent = async (data: string): Promise<void> => {
-      if (data === '[DONE]') {
-        sawDone = true;
-        writeChunk(encoder.encode('data: [DONE]\n\n'));
-        return;
-      }
-      const found = extractUsageFromLine(data);
-      if (found) usage = found;
-      writeChunk(encoder.encode(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`));
-    };
+      currentController()?.enqueue(bytes)
+    }
 
-    const waitForRead = (
-      reader: ReadableStreamDefaultReader<Uint8Array>,
-    ): Promise<ReadableStreamReadResult<Uint8Array> | null> =>
-      new Promise((resolve, reject) => {
-        if (signal?.aborted) {
-          resolve(null);
-          return;
-        }
-        let settled = false;
-        let timer: ReturnType<typeof setTimeout> | null = null;
-        const cleanup = (): void => {
-          if (timer) clearTimeout(timer);
-          timer = null;
-          signal?.removeEventListener('abort', onAbort);
-        };
-        const finish = (callback: () => void): void => {
-          if (settled) return;
-          settled = true;
-          cleanup();
-          callback();
-        };
-        const onAbort = (): void =>
-          finish(() => {
-            cancelUpstream(signal?.reason);
-            resolve(null);
-          });
-        timer = setTimeout(() => {
-          finish(() => {
-            cancelUpstream(new Error('upstream idle timeout'));
-            resolve(null);
-          });
-        }, idleTimeoutMs);
-        signal?.addEventListener('abort', onAbort, { once: true });
-        reader.read().then(
-          (result) => finish(() => resolve(result)),
-          (error) => finish(() => reject(error)),
-        );
-      });
+    // Round bookkeeping lives in the scanner function scope: the honest
+    // close-reason report in `finally` must be able to read both.
+    let round = 0
+    let closeReason = 'rounds-exhausted'
 
     try {
-      if (!upstream.body) {
-        throw new Error('The upstream response has no body.');
-      }
-      const reader = upstream.body.getReader();
-      upstreamReader = reader;
       pingTimer = setInterval(() => {
-        if (signal?.aborted || clientCancelled) return;
+        if (signal?.aborted || clientCancelled) return
         try {
-          writeChunk(encoder.encode(': ping\n\n'));
+          writeChunk(encoder.encode(': ping\n\n'))
         } catch {
           /* the client is gone — the scanner cleanup closes upstream */
         }
-      }, 12_000);
-      for (;;) {
-        const read = await waitForRead(reader);
-        if (read === null) break;
-        if (read.done) {
-          reachedEof = true;
-          break;
+      }, 12_000)
+
+      let roundResponse: Response | null = upstream
+      let zeroProgressRetries = 0
+      while (
+        roundResponse &&
+        round < maxRounds &&
+        !reachedCompletion &&
+        !clientCancelled &&
+        !signal?.aborted
+      ) {
+        round += 1
+        const seamRef = {
+          seam:
+            round > 1 && state.contentText ? createContinuationSeam(state.contentText) : null,
         }
-        for (const frame of decoder.push(read.value)) {
-          await writeEvent(frame.data);
+        const emittedRef = { length: 0 }
+        const outcome = await streamRound(
+          roundResponse,
+          {
+            idleTimeoutMs,
+            signal,
+            activeReader,
+            clientCancelledRef: { get value() { return clientCancelled } },
+            seamRef,
+            emittedRef,
+            state,
+          },
+          writeChunk,
+        )
+        if (outcome.completed) {
+          reachedCompletion = true
+          break
         }
-        if (sawDone) break;
-      }
-      // Clean EOF (or the provider's own [DONE]): dispatch the pending event
-      // once, per the SSE spec. [DONE] is never invented here; the client's S6
-      // policy decides.
-      if (reachedEof || sawDone) {
-        for (const frame of decoder.end()) {
-          await writeEvent(frame.data);
+        if (outcome.clientGone || clientCancelled || signal?.aborted) {
+          closeReason = 'client-gone'
+          break
         }
-      } else if (!signal?.aborted) {
-        // Idle timeout: deliver the completed lines and drop the half line.
-        for (const frame of decoder.endAbrupt()) {
-          await writeEvent(frame.data).catch(() => undefined);
+        if (state.sawToolActivity) {
+          closeReason = 'tool-activity'
+          break
         }
+        if (!options.reopen || !Array.isArray(options.originalMessages)) {
+          closeReason = 'no-reopen'
+          break
+        }
+        if (round >= maxRounds) {
+          closeReason = 'rounds-exhausted'
+          break
+        }
+
+        let nextMessages: unknown[] | null = null
+        if (state.contentText.trim().length > 0) {
+          nextMessages = [
+            ...options.originalMessages,
+            { role: 'assistant', content: state.contentText },
+            { role: 'user', content: CONTINUATION_USER_INSTRUCTION },
+          ]
+        } else if (state.reasoningText.trim().length > 0) {
+          // The drop happened during the thinking phase: replay the partial
+          // reasoning (accepted live by the provider) and continue from there.
+          nextMessages = [
+            ...options.originalMessages,
+            { role: 'assistant', content: '', reasoning_content: state.reasoningText },
+            { role: 'user', content: CONTINUATION_USER_INSTRUCTION },
+          ]
+        } else if (zeroProgressRetries < 1) {
+          // Nothing was delivered at all (headers then drop): one plain retry
+          // of the original request — no duplication is possible.
+          zeroProgressRetries += 1
+          nextMessages = [...options.originalMessages]
+        }
+        if (!nextMessages) {
+          closeReason = 'no-continuable-context'
+          break
+        }
+        writeChunk(encoder.encode(`: gemo-continuity round=${round + 1}\n\n`))
+        const reopened = await options
+          .reopen(nextMessages)
+          .catch(() => null as Response | null)
+        if (!reopened || !reopened.ok || !reopened.body) {
+          closeReason = 'reopen-failed'
+          break
+        }
+        closeReason = 'rounds-exhausted'
+        roundResponse = reopened
       }
     } catch {
-      // Upstream broke mid-stream: deliver the completed lines, drop the half
-      // line, and never fabricate [DONE].
-      for (const frame of decoder.endAbrupt()) {
-        await writeEvent(frame.data).catch(() => undefined);
-      }
+      /* Recovery bookkeeping never breaks the client stream; the per-round
+         scanner already flushed everything it could. */
     } finally {
       if (pingTimer) {
-        clearInterval(pingTimer);
-        pingTimer = null;
+        clearInterval(pingTimer)
+        pingTimer = null
       }
-      signal?.removeEventListener('abort', onClientAbort);
-      // An early exit (client aborted, writer failed, timeout, provider end
-      // marker) must close the upstream body instead of leaving it open.
-      if (!reachedEof) {
-        cancelUpstream(signal?.reason);
+      signal?.removeEventListener('abort', onClientAbort)
+      if (!reachedCompletion) {
+        cancelUpstream(signal?.reason)
       }
-      if (upstreamReader) {
+      if (!reachedCompletion && !clientCancelled && !signal?.aborted) {
         try {
-          upstreamReader.releaseLock();
+          currentController()?.enqueue(
+            encoder.encode(`: gemo-close reason=${closeReason} rounds=${round}\n\n`),
+          )
         } catch {
-          /* Lock is already released when the stream was cancelled. */
+          /* client already gone */
         }
-        upstreamReader = null;
+      }
+      // A held lone [DONE] is flushed exactly once at the honest close.
+      if (state.heldDone && !reachedCompletion && !clientCancelled && !signal?.aborted) {
+        try {
+          currentController()?.enqueue(encoder.encode('data: [DONE]\n\n'))
+        } catch {
+          /* client already gone */
+        }
       }
       try {
-        currentController()?.close();
+        currentController()?.close()
       } catch {
         /* client aborted or stream already closed — nothing to write */
       }
-      await onComplete(usage).catch(() => undefined);
+      await onComplete(state.sawUsage ? state.usageTotal : null).catch(() => undefined)
     }
   })();
   ctx.waitUntil(scanner);
@@ -344,24 +669,23 @@ export const handleChatCompletions = async (
   };
 
   // Output caps are stripped: the provider's own limits are the only limits.
-  const body = JSON.stringify({ ...stripOutputCaps(payload), model: upstreamModel });
+  const upstreamBody: Record<string, unknown> = { ...stripOutputCaps(payload), model: upstreamModel };
+  const upstreamUrl = `${env.GEMO_BASE_URL.replace(/\/+$/, '')}/chat/completions`;
+  const upstreamHeaders = (stream: boolean): Record<string, string> => ({
+    Authorization: `Bearer ${env.GEMO_API_KEY}`,
+    'Content-Type': 'application/json',
+    ...(stream ? { Accept: 'text/event-stream' } : {}),
+  });
 
   const connect = timeoutSignal(request.signal, UPSTREAM_CONNECT_TIMEOUT_MS);
   let upstreamResponse: Response;
   try {
-    const outcome = await fetchUpstreamWithRetry(
-      `${env.GEMO_BASE_URL.replace(/\/+$/, '')}/chat/completions`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.GEMO_API_KEY}`,
-          'Content-Type': 'application/json',
-          ...(payload.stream === true ? { Accept: 'text/event-stream' } : {}),
-        },
-        body,
-        signal: connect.signal,
-      },
-    );
+    const outcome = await fetchUpstreamWithRetry(upstreamUrl, {
+      method: 'POST',
+      headers: upstreamHeaders(payload.stream === true),
+      body: JSON.stringify(upstreamBody),
+      signal: connect.signal,
+    });
     upstreamResponse = outcome.response;
   } catch {
     if (request.signal.aborted) {
@@ -407,7 +731,35 @@ export const handleChatCompletions = async (
         }),
       );
     }
-    return proxyGemoStream(upstreamResponse, ctx, record, { signal: request.signal });
+    // v2.12 — reopen: seamless recovery rounds for mid-stream drops. A failed
+    // reopen returns null and the stream closes honestly with the partial
+    // answer already delivered (no JSON error mid-stream).
+    const reopen = (messages: unknown[]): Promise<Response | null> => {
+      const retryConnect = timeoutSignal(request.signal, UPSTREAM_CONNECT_TIMEOUT_MS);
+      return fetchUpstreamWithRetry(
+        upstreamUrl,
+        {
+          method: 'POST',
+          headers: upstreamHeaders(true),
+          body: JSON.stringify({ ...upstreamBody, messages }),
+          signal: retryConnect.signal,
+        },
+      )
+        .then((outcome) => {
+          const response = outcome.response;
+          if (!response.ok) return null;
+          const type = (response.headers.get('Content-Type') ?? '').toLowerCase();
+          if (!type.includes('text/event-stream')) return null;
+          return response;
+        })
+        .catch(() => null as Response | null)
+        .finally(() => retryConnect.cleanup());
+    };
+    return proxyGemoStream(upstreamResponse, ctx, record, {
+      signal: request.signal,
+      reopen,
+      originalMessages: payload.messages,
+    });
   }
 
   const read = timeoutSignal(request.signal, UPSTREAM_IDLE_TIMEOUT_MS);
