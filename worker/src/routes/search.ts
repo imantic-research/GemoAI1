@@ -226,7 +226,114 @@ const searchDuckDuckGoLite = async (query: string, lang: string, parent: AbortSi
   return parseDdgLite(await response.text());
 };
 
-/** GET /v1/web-search?q=…&lang=ar|en — real general-web results, CORS-free from the Worker. */
+/** Mojeek — محرك ويب عام صديق للروبوتات: تخطيط `<a class="title" href>`. */
+export const parseMojeek = (html: string): SearchHit[] => {
+  const hits: SearchHit[] = [];
+  const seen = new Set<string>();
+  const anchorRe = /<a\b([\s\S]*?)>([\s\S]*?)<\/a>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = anchorRe.exec(html)) !== null && hits.length < MAX_HITS) {
+    const attrs = match[1] ?? '';
+    if (!/class\s*=\s*"[^"]*\btitle\b/i.test(attrs)) {
+      continue;
+    }
+    const url = attrs.match(/href\s*=\s*"([^"]+)"/i)?.[1] ?? '';
+    const title = stripTags(match[2] ?? '');
+    if (!isHttpHit(url) || title.length < 2 || seen.has(url)) {
+      continue;
+    }
+    seen.add(url);
+    hits.push({
+      title: title.slice(0, 200),
+      url,
+      snippet: title,
+      siteName: hostOf(url),
+    });
+  }
+  return hits;
+};
+
+const searchMojeek = async (query: string, lang: string, parent: AbortSignal | undefined) => {
+  const response = await fetchUpstream(
+    `https://www.mojeek.com/search?q=${encodeURIComponent(query)}`,
+    {
+      method: 'GET',
+      headers: {
+        'User-Agent': DESKTOP_UA,
+        'Accept-Language': lang === 'ar' ? 'ar,en;q=0.8' : 'en;q=0.9',
+        Accept: 'text/html',
+      },
+      redirect: 'follow',
+    },
+    parent,
+  );
+  if (!response.ok) {
+    return null;
+  }
+  return parseMojeek(await response.text());
+};
+
+const decodeEntitiesSoft = (text: string): string =>
+  text
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+
+/** Wikipedia server-side: JSON موثوق، وبديل أخير لا يحجب عادة. */
+const searchWikipediaServer = async (query: string, lang: string, parent: AbortSignal | undefined) => {
+  const langs: Array<'ar' | 'en'> = lang === 'ar' ? ['ar', 'en'] : ['en'];
+  const results = await Promise.all(
+    langs.map(async (wikiLang) => {
+      const url =
+        `https://${wikiLang}.wikipedia.org/w/api.php?action=query&list=search&format=json` +
+        `&srlimit=6&srsearch=${encodeURIComponent(query)}`;
+      try {
+        const response = await fetchUpstream(
+          url,
+          {
+            method: 'GET',
+            headers: { 'User-Agent': `${DESKTOP_UA} (GemoSearch/2.13)`, Accept: 'application/json' },
+            redirect: 'follow',
+          },
+          parent,
+        );
+        if (!response.ok) {
+          return [] as SearchHit[];
+        }
+        const body = (await response.json()) as {
+          query?: { search?: { title?: string; snippet?: string }[] };
+        };
+        return (body.query?.search ?? []).flatMap((item) => {
+          if (!item.title) {
+            return [] as SearchHit[];
+          }
+          return [
+            {
+              title: item.title,
+              url: `https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, '_'))}`,
+              snippet: decodeEntitiesSoft((item.snippet ?? '').replace(/<[^>]*>/g, '')),
+              siteName: `${wikiLang}.wikipedia.org`,
+            },
+          ] as SearchHit[];
+        });
+      } catch {
+        return [] as SearchHit[];
+      }
+    }),
+  );
+  const hits: SearchHit[] = [];
+  for (const pool of results) {
+    hits.push(...pool);
+  }
+  return hits;
+};
+
+/** GET /v1/web-search?q=…&lang=ar|en — real general-web results, CORS-free from the Worker.
+ * سلسلة بدائل حقيقية: DuckDuckGo HTML ← Lite ← Mojeek ← Wikipedia — أول
+ * محرك يُجيب بنتائج يفوز، وتقرير التشغيل يقول من أجاب فعلياً. */
 export const handleWebSearchRoute = async (request: Request): Promise<Response> => {
   const url = new URL(request.url);
   const query = (url.searchParams.get('q') ?? '').trim().slice(0, MAX_QUERY_CHARS);
@@ -234,25 +341,34 @@ export const handleWebSearchRoute = async (request: Request): Promise<Response> 
   if (!query) {
     return errorPayload('Missing "q" — pass a search query, e.g. /v1/web-search?q=latest+ai+news', 'bad_request', 400);
   }
-  let hits: SearchHit[] = [];
-  try {
-    hits = (await searchDuckDuckGoHtml(query, lang, request.signal)) ?? [];
-  } catch {
-    hits = [];
-  }
-  if (hits.length === 0) {
+  const upstreams: Array<{ name: string; run: () => Promise<SearchHit[] | null> }> = [
+    { name: 'duckduckgo-html', run: () => searchDuckDuckGoHtml(query, lang, request.signal) },
+    { name: 'duckduckgo-lite', run: () => searchDuckDuckGoLite(query, lang, request.signal) },
+    { name: 'mojeek', run: () => searchMojeek(query, lang, request.signal) },
+    { name: 'wikipedia', run: () => searchWikipediaServer(query, lang, request.signal) },
+  ];
+  const trace: string[] = [];
+  for (const upstream of upstreams) {
+    if (request.signal.aborted) {
+      break;
+    }
+    let hits: SearchHit[] | null = null;
     try {
-      hits = (await searchDuckDuckGoLite(query, lang, request.signal)) ?? [];
+      hits = await upstream.run();
     } catch {
-      hits = [];
+      hits = null;
+    }
+    trace.push(`${upstream.name}:${hits && hits.length > 0 ? 'ok' : 'empty'}`);
+    if (hits && hits.length > 0) {
+      return json({
+        query,
+        engine: upstream.name,
+        count: hits.length,
+        hits: hits.slice(0, MAX_HITS),
+      });
     }
   }
-  return json({
-    query,
-    engine: hits.length > 0 ? 'duckduckgo' : 'none',
-    count: hits.length,
-    hits: hits.slice(0, MAX_HITS),
-  });
+  return json({ query, engine: 'none', count: 0, hits: [], trace });
 };
 
 const PRIVATE_HOST_RE =

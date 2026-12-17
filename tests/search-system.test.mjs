@@ -42,7 +42,7 @@ const { mentions, webSearch, coreRegistry, corePrompt } = await (
   await import('../scripts/unit-build.mjs')
 ).buildAndGet()
 
-const { parseDdgHtml, parseDdgLite } = await (
+const { parseDdgHtml, parseDdgLite, parseMojeek } = await (
   await import('./unit-build.mjs')
 ).loadUnit('worker/src/routes/search')
 
@@ -232,6 +232,38 @@ test('worker search: DDG lite parser reads direct links and falls back to markdo
   const markdown = parseDdgLite('Some intro text\n[Quantum computing](https://example.com/qc)\nMore text')
   assert.equal(markdown.length, 1)
   assert.equal(markdown[0].url, 'https://example.com/qc')
+})
+
+const MOJEEK_FIXTURE = `
+<ul class="results-standard">
+  <li>
+    <h2><a class="title" href="https://www.mojeek.co.uk/about">Mojeek about page</a></h2>
+    <p class="s">Independent search from the UK</p>
+  </li>
+  <li>
+    <h2><a class="title" href="https://example.org/quantum">Quantum research portal</a></h2>
+    <p class="s">Qubits explained</p>
+  </li>
+</ul>`
+
+test('worker search: Mojeek parser reads the title anchors of the fallback chain', () => {
+  const hits = parseMojeek(MOJEEK_FIXTURE)
+  assert.equal(hits.length, 2)
+  assert.equal(hits[0].url, 'https://www.mojeek.co.uk/about')
+  assert.equal(hits[0].title, 'Mojeek about page')
+  assert.equal(hits[1].url, 'https://example.org/quantum')
+})
+
+test('worker search: fallback chain order is DuckDuckGo → Mojeek → Wikipedia', () => {
+  const route = read('worker/src/routes/search.ts')
+  const chainStart = route.indexOf('const upstreams: Array')
+  const chain = route.slice(chainStart, route.indexOf('];', chainStart))
+  const ddgAt = chain.indexOf('duckduckgo-html')
+  const liteAt = chain.indexOf('duckduckgo-lite')
+  const mojeekAt = chain.indexOf("name: 'mojeek'")
+  const wikiAt = chain.indexOf("name: 'wikipedia'")
+  assert.ok(ddgAt !== -1 && liteAt !== -1 && mojeekAt !== -1 && wikiAt !== -1)
+  assert.ok(ddgAt < liteAt && liteAt < mojeekAt && mojeekAt < wikiAt, 'fallback order preserved')
 })
 
 /* -------------------------------------------------------------------------- */
