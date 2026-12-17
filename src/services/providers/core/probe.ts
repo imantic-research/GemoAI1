@@ -2,13 +2,8 @@
  * Provider Core — protocol-aware probe request builders.
  *
  * Used by the reachability probe and the vision probe so both speak the same
- * wire protocol as the real request (OpenAI-compatible chat, native
- * Anthropic Messages, or the OpenAI Responses API) and use the matching
- * auth headers.
- *
- * v2.10 — Responses-only gateways (jarvisai.to) serve no CORS headers, so a
- * browser cannot reach them directly; their probes go through the same
- * same-origin Worker relay the real requests use (/v1/responses-relay).
+ * wire protocol as the real request (OpenAI-compatible chat or native
+ * Anthropic Messages) and use the matching auth headers.
  */
 
 import {
@@ -16,8 +11,6 @@ import {
   providerEndpoint,
   resolveProviderProtocol,
 } from './protocol.js'
-
-export const RESPONSES_RELAY_PATH = '/v1/responses-relay'
 
 export type ProbeTarget = {
   baseUrl: string
@@ -36,23 +29,6 @@ export const buildReachabilityProbe = (
   options: { model?: string | null; offWire?: Record<string, unknown> } = {}
 ): ProbeRequest => {
   const protocol = resolveProviderProtocol({ kind: target.kind, baseUrl: target.baseUrl })
-  if (protocol === 'openai-responses') {
-    // Same-origin relay: the browser cannot call the gateway directly (no
-    // CORS). Any HTTP answer proves the relay path — and the provider — work.
-    return {
-      url: RESPONSES_RELAY_PATH,
-      headers: { 'Content-Type': 'application/json' },
-      body: {
-        base_url: target.baseUrl.replace(/\/+$/, ''),
-        api_key: target.apiKey ?? '',
-        request: {
-          ...(options.model ? { model: options.model } : {}),
-          input: 'ping',
-          stream: true,
-        },
-      },
-    }
-  }
   const url = providerEndpoint(target.baseUrl, protocol, 'chat')
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',

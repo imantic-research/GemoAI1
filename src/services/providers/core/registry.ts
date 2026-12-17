@@ -1,11 +1,8 @@
 /**
  * Provider Core — model/provider registry (single source of truth).
  *
- * v2.10 — Gemo Cloud is multi-model: the original Gemo-2.7 channel plus the
- * Jarvis channel (GPT-6.1 Sol / GPT-6 Astra / GPT-6.3 Astra). Model ids and
- * display names are exactly what the upstreams declare (verified live
- * 2026-12-17: gemo-2.7 on discovery-api, the GPT-6 list on jarvisai.to
- * GET /v1/models). Other provider modules import from this file instead of
+ * Built-in provider ids, the live Gemo Cloud model, and explicit tool-calling
+ * facts live here. Other provider modules import from this file instead of
  * duplicating constants or hard-coding model lists.
  */
 
@@ -14,13 +11,6 @@ import type { CapabilityModelShape, ModelCapabilities, ModelDefinition } from '.
 export const GEMO_CLOUD_PROVIDER_ID = 'gemo-cloud'
 export const GEMO_CLOUD_BASE_URL = '/v1'
 export const GEMO_MODEL_ID = 'gemo-2.7'
-
-/**
- * The Jarvis channel model ids — served through Gemo Cloud with the same
- * public ids the gateway declares. gpt-6.3-astra is currently paused upstream
- * (verified live); its honest provider error surfaces when selected.
- */
-export const JARVIS_CLOUD_MODEL_IDS = ['gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.3-astra'] as const
 
 /** Legacy provider ids that are cleaned out of persisted localStorage. */
 export const LEGACY_PROVIDER_IDS = ['official-intern-ai', 'deepseek'] as const
@@ -59,57 +49,6 @@ export const GEMO_CLOUD_MODEL_DEFINITION: ModelDefinition = {
   },
 }
 
-/**
- * The Jarvis channel definitions. Honest facts only (verified live against
- * the gateway on 2026-12-17):
- *  - context window: the gateway declares none in /models → null (the app
- *    falls back to its unknown-window budget), never an invented number;
- *  - reasoning: GPT-6 family — reasoning summaries stream as
- *    response.reasoning_summary_text.delta and efforts are accepted;
- *  - tool calling: proven with a real get_weather round-trip on
- *    gpt-6-astra and gpt-6.1-sol; gpt-6.3-astra is paused upstream so its
- *    toolCalling stays 'unknown' — no guessing.
- */
-const jarvisCloudModelDefinition = (id: (typeof JARVIS_CLOUD_MODEL_IDS)[number]): ModelDefinition => ({
-  id,
-  name:
-    id === 'gpt-6.1-sol'
-      ? 'GPT-6.1 Sol'
-      : id === 'gpt-6-astra'
-        ? 'GPT-6 Astra'
-        : 'GPT-6.3 Astra',
-  capabilities: {
-    contextWindow: null,
-    maxOutputTokens: null,
-    vision: 'unknown',
-    toolCalling: id === 'gpt-6.3-astra' ? 'unknown' : 'supported',
-    reasoning: 'supported',
-    streaming: 'supported',
-    structuredOutput: 'unknown',
-    imageGeneration: 'unsupported',
-    audio: 'unsupported',
-    embeddings: 'unsupported',
-  },
-  evidence: {
-    contextWindow: 'none',
-    maxOutputTokens: 'none',
-    vision: 'none',
-    toolCalling: id === 'gpt-6.3-astra' ? 'none' : 'registry',
-    reasoning: 'reasoning',
-    streaming: 'metadata',
-    structuredOutput: 'none',
-    imageGeneration: 'none',
-    audio: 'none',
-    embeddings: 'none',
-  },
-})
-
-/** The full Gemo Cloud catalog: the original channel first, then GPT-6. */
-export const GEMO_CLOUD_MODEL_DEFINITIONS: readonly ModelDefinition[] = [
-  GEMO_CLOUD_MODEL_DEFINITION,
-  ...JARVIS_CLOUD_MODEL_IDS.map(jarvisCloudModelDefinition),
-]
-
 export const GEMO_CLOUD_MODEL_CAPABILITIES: ModelCapabilities = GEMO_CLOUD_MODEL_DEFINITION.capabilities
 
 /** Explicit tool-calling facts for models proven in real tests. No guessing. */
@@ -124,11 +63,6 @@ const TOOL_CALLING_FACTS: Readonly<Record<string, boolean>> = {
   'intern-s2': true,
   'deepseek-v4.1-flash-1017': true,
   'gemo-2.7': true,
-  // Verified live against jarvisai.to on 2026-12-17 (real get_weather
-  // function_call round-trips). gpt-6.3-astra stays unknown: the gateway
-  // has it paused, so no claim either way.
-  'gpt-6-astra': true,
-  'gpt-6.1-sol': true,
 }
 
 /** Normalized model id used for fact lookups. */
@@ -144,22 +78,17 @@ export const knownToolCalling = (modelId: string): boolean | null => {
   return value === undefined ? null : value
 }
 
-/** One cloud model as a discovered-model snapshot row. */
-const cloudDiscoveredModel = (definition: ModelDefinition): CapabilityModelShape => ({
-  id: definition.id,
-  name: definition.name,
-  ownedBy: definition.id === GEMO_MODEL_ID ? 'gemo' : 'jarvis',
+/** Snapshot of the built-in Gemo Cloud model (consumed by the provider store). */
+export const gemoCloudDiscoveredModel = (): CapabilityModelShape => ({
+  id: GEMO_CLOUD_MODEL_DEFINITION.id,
+  name: GEMO_CLOUD_MODEL_DEFINITION.name,
+  ownedBy: 'gemo',
   ready: true,
-  contextLength: definition.capabilities.contextWindow,
-  maxOutputTokens: definition.capabilities.maxOutputTokens,
-  inputModalities:
-    definition.id === GEMO_MODEL_ID ? ['text', 'image'] : ['text'],
+  contextLength: GEMO_CLOUD_MODEL_DEFINITION.capabilities.contextWindow,
+  maxOutputTokens: GEMO_CLOUD_MODEL_DEFINITION.capabilities.maxOutputTokens,
+  inputModalities: ['text', 'image'],
   outputModalities: ['text'],
   streaming: true,
   pricing: { prompt: null, cachedPrompt: null, completion: null },
   rateLimitPerMinute: null,
 })
-
-/** Snapshot of the built-in Gemo Cloud models (consumed by the provider store). */
-export const gemoCloudDiscoveredModels = (): CapabilityModelShape[] =>
-  GEMO_CLOUD_MODEL_DEFINITIONS.map(cloudDiscoveredModel)

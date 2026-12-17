@@ -37,11 +37,10 @@
     // يستخدم .env (راجع .env.example).
     // ---------------------------------------------------------------------------
     "FIREBASE_PROJECT_ID": "gemo-e647e",
-    // المزوّد الوحيد v2.9 — Gemo-2.7 (deepseek-v4.1-flash-1017).
+    // المزوّد الوحيد — Gemo-2.7 (deepseek-v4.1-flash-1017). قناة Jarvis
+    // (v2.10) أُزيلت من الجذور في v2.11: بوابة Responses-only سبّبت قطع
+    // البث وتعقيد النظام — نظام نموذج واحد نظيف كما في v2.9.
     "GEMO_BASE_URL": "https://discovery-api.intern-ai.org.cn/v1",
-    // v2.10 — قناة Jarvis (نماذج GPT-6 عبر Responses API). العنوان العام
-    // هنا؛ المفتاح سرّ Worker فقط: npx wrangler secret put JARVIS_API_KEY
-    "JARVIS_BASE_URL": "https://jarvisai.to/v1",
     // زر Browser Run في الواجهة يفحص هذا المتغير عبر رسالة الإعداد الصادقة.
     "CF_ACCOUNT_ID": "6778bba84f19a93209f036fc9d7c5baf",
     // ---------------------------------------------------------------------------
@@ -49,6 +48,6 @@
     // بأمر `npx wrangler deploy` بلا --var، فكانت النسخة تُبلَّغ «dev» بعد كل
     // بناء تلقائي ناجح. تسجيل القيمة هنا يجعل /version صادقاً من أي مسار
     // (deploy-prod.mjs يمرر --var GEMO_VERSION بنفس القيمة فيتجاوزها بأمان).
-    "GEMO_VERSION": "2.10.1",
+    "GEMO_VERSION": "2.11.0",
   }
 }

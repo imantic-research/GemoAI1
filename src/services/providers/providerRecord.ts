@@ -10,7 +10,7 @@ import {
   GEMO_CLOUD_BASE_URL,
   GEMO_CLOUD_PROVIDER_ID,
   GEMO_MODEL_ID,
-  gemoCloudDiscoveredModels,
+  gemoCloudDiscoveredModel,
 } from './core/registry.js'
 import { providerKindFor, resolveProviderProtocol } from './core/protocol.js'
 
@@ -22,8 +22,7 @@ export const normalizeBaseUrl = (url: string): string => {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
 }
 
-export const gemoCloudSnapshot = (): DiscoveredModel[] =>
-  gemoCloudDiscoveredModels() as DiscoveredModel[]
+export const gemoCloudSnapshot = (): DiscoveredModel[] => [gemoCloudDiscoveredModel() as DiscoveredModel]
 
 export const builtinProviders = (): Provider[] => [
   {

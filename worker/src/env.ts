@@ -7,12 +7,6 @@ export interface Env {
   GEMO_BASE_URL: string;
   /** Provider key — Worker secret only, never in a file, log or response. */
   GEMO_API_KEY: string;
-  /**
-   * v2.10 — the Jarvis channel (GPT-6 models via the Responses API).
-   * Base URL is a public setting; the key is a Worker secret only.
-   */
-  JARVIS_BASE_URL?: string;
-  JARVIS_API_KEY?: string;
   CF_ACCOUNT_ID?: string;
   BROWSER_RUN_API_TOKEN?: string;
   ADMIN_TOKEN?: string;

@@ -1,4 +1,4 @@
-export type ProviderKind = 'openai' | 'anthropic' | 'responses'
+export type ProviderKind = 'openai' | 'anthropic'
 
 export type ModelPricing = {
   prompt: number | null

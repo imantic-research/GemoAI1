@@ -1,11 +1,9 @@
 import { ApiError } from '../api/client.js'
 import type { OpenAIChatMessage, OpenAIChatRequest, OpenAIToolSpec } from '../api/openai.js'
 import type { MessageStreamEvent } from '../api/types.js'
-import { currentToken } from '../auth/store.js'
 import {
   createAnthropicAdapter,
   createOpenAICompatibleAdapter,
-  createResponsesAdapter,
   runChat,
   ToolRegistry,
   type ChatMessage,
@@ -13,8 +11,6 @@ import {
   type ToolDefinition,
   type ToolSpec,
 } from '../../engine/index.js'
-import { resolveProviderProtocol } from '../providers/core/protocol.js'
-import { GEMO_CLOUD_BASE_URL } from '../providers/core/registry.js'
 import type { ReasoningPlan } from '../reasoning/types.js'
 import { buildToolDeclarations, getTool } from '../tools/core/registry.js'
 import { fenceMsFor } from '../tools/core/executor.js'
@@ -164,14 +160,6 @@ export type EngineStreamOptions = {
   reasoning?: ReasoningPlan
 }
 
-/**
- * v2.10 — the BYOK Responses relay path on the same origin. GPT-6 Codex
- * gateways (jarvisai.to) serve no CORS headers, so the browser cannot call
- * them directly; the Worker relay pipes the user's own key and the SSE
- * stream back verbatim (allowlisted hosts only).
- */
-const RESPONSES_RELAY_PATH = '/v1/responses-relay'
-
 export async function* engineStream(
   ctx: TurnState,
   request: OpenAIChatRequest,
@@ -179,13 +167,9 @@ export async function* engineStream(
 ): AsyncGenerator<MessageStreamEvent> {
   const mapper = createEngineEventMapper({ model: options.model })
   const plan = options.reasoning
-  const providerProtocol = resolveProviderProtocol(ctx.providerContext)
   const useAnthropic =
-    providerProtocol === 'anthropic-messages' ||
+    plan?.protocol === 'anthropic-messages' ||
     (!plan && /api\.anthropic\.com/i.test(ctx.providerContext.baseUrl))
-  const useResponses =
-    providerProtocol === 'openai-responses' &&
-    ctx.providerContext.baseUrl !== GEMO_CLOUD_BASE_URL
   const capabilities = {
     streaming: true,
     toolCalling: ctx.toolsEnabled,
@@ -193,37 +177,19 @@ export async function* engineStream(
     reasoning: plan?.supported ?? true,
     usageReporting: true,
   }
-  let adapter: ProviderAdapter
-  if (useAnthropic) {
-    adapter = createAnthropicAdapter({
-      id: ctx.providerContext.id,
-      baseUrl: ctx.providerContext.baseUrl,
-      apiKey: ctx.providerContext.apiKey,
-      capabilities,
-    })
-  } else if (useResponses) {
-    // Responses-only gateway (jarvisai…): wire_api = "responses", and every
-    // call goes through the same-origin relay because the gateway serves no
-    // CORS headers (verified live: preflight 403).
-    const relayToken = currentToken()
-    adapter = createResponsesAdapter({
-      id: ctx.providerContext.id,
-      baseUrl: ctx.providerContext.baseUrl,
-      apiKey: ctx.providerContext.apiKey,
-      capabilities,
-      relay: {
-        url: RESPONSES_RELAY_PATH,
-        ...(relayToken ? { headers: { Authorization: `Bearer ${relayToken}` } } : {}),
-      },
-    })
-  } else {
-    adapter = createOpenAICompatibleAdapter({
-      id: ctx.providerContext.id,
-      baseUrl: ctx.providerContext.baseUrl,
-      apiKey: ctx.providerContext.apiKey,
-      capabilities,
-    })
-  }
+  const adapter: ProviderAdapter = useAnthropic
+    ? createAnthropicAdapter({
+        id: ctx.providerContext.id,
+        baseUrl: ctx.providerContext.baseUrl,
+        apiKey: ctx.providerContext.apiKey,
+        capabilities,
+      })
+    : createOpenAICompatibleAdapter({
+        id: ctx.providerContext.id,
+        baseUrl: ctx.providerContext.baseUrl,
+        apiKey: ctx.providerContext.apiKey,
+        capabilities,
+      })
   const tools = ctx.toolsEnabled && request.tools ? request.tools.map(toEngineTool) : undefined
   const registry = ctx.toolsEnabled ? buildRegistry(ctx) : undefined
   const cap = outputCapOf(request)

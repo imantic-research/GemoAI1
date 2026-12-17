@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.11.0 — إزالة قناة Jarvis من الجذور والعودة لنظام النموذج الواحد النظيف
+
+> **الجذر الذي عولج:** قناة Jarvis (https://jarvisai.to/v1 — نماذج GPT-6 عبر
+> Responses API) التي أُضيفت في v2.10 سبّبت عملياً انقطاع البث قبل اكتمال
+> الإجابة («The response stream was cut off before the answer finished»)،
+> أبطأت النظام (52 ثانية للرسالة الواحدة قبل تصحيح v2.10.1)، وأدخلت طبقة
+> ترجمة بروتوكول معقّدة (chat-completions ⇄ Responses) على الواجهة والـWorker
+> معاً. أُزيلت من الجذور بالكامل — الكود والملفات والمتغيرات — والنظام عاد
+> إلى قناة Gemo-2.7 الوحيدة النظيفة كما في v2.9.
+
+- **حُذفت ملفات من الجذور (5 ملفات):** `worker/src/responses.ts` (جسر
+  البروتوكول في الـWorker)، `worker/src/routes/responsesRelay.ts` (تمرير
+  BYOK)، `src/engine/provider/responses.ts` (محوّل الواجهة)،
+  `src/engine/provider/responsesWire.ts` (محوّل السلك المشترك)، و
+  `tests/responses-wire.test.mjs` (اختباراتها).
+- **رُجعت 18 ملفاً إلى حالة ما قبل القناة** (`e8a8d1f` — v2.9.1) بالضبط:
+  `worker/src/{chat,env,models,providerTest}.ts` بلا أي تعديل يدوي — مسار
+  Gemo-2.7 يعود مطابقاً بايت-ببايت للنسخة المُختبرة قبل القناة، و
+  `ModelPicker.tsx` و`registry.ts` و`protocol.ts` و`probe.ts` و
+  `catalog.ts` و`engineStream.ts` و`providerRecord.ts` و`types.ts` و
+  `i18n/en.ts` و`.env.example` و`tests/{unit-build,worker-stream}.mjs`
+  و`src/engine/index.ts` — لا أثر لـJarvis ولا لنماذج GPT-6 في السحابة
+  ولا لمفاتيح ترجمتها.
+- **أُبقي عليه من v2.10.1 (إصلاحان عامّان لا علاقة لهما بالقناة):** إصلاح
+  كاش الأصول الثابتة في `worker/src/index.ts` (`/static/*` تُرجع 404 نصياً
+  بلا كاش بدل قشرة SPA بترويسة immutable — يمنع الصفحة البيضاء بعد النشر)
+  مع `run_worker_first` المقابل في `wrangler.jsonc`، ورسالة خطأ المزوّد
+  الصادقة في `src/services/chat/describe.ts`.
+- **التنظيف السحابي:** سرّ `JARVIS_API_KEY` حُذف من الـWorker المُنشر
+  (`wrangler secret delete`) ومتغيّر `JARVIS_BASE_URL` حُذف من
+  `wrangler.jsonc` — لا أثر للقناة في أي مكان.
+- **التقاعد السليم:** أي جلسة قديمة تشير إلى `gpt-6.1-sol` أو
+  `gpt-6-astra` أو `gpt-6.3-astra` تُوجَّه تلقائياً إلى Gemo-2.7 عبر
+  الـfallback الافتراضي في `resolveUpstreamModel` (أي معرف غير معروف →
+  `deepseek-v4.1-flash-1017`، وواجهة السحابة تعرض Gemo-2.7 دائماً) —
+  لا انكسار للمحادثات القديمة.
+- **الإصدار:** 2.11.0 في `package.json` و`package-lock.json` و
+  `wrangler.jsonc` (`GEMO_VERSION`) و`DesignHarness.tsx` و`README.md`.
+
 ## 2.10.1 — ردود GPT-6 أسرع: جهد افتراضي أخف وملخص تفكير
 
 > **الجذر الذي عولج:** بعد v2.10 صارت رسائل GPT-6 عبر السحابة بطيئة جداً على المستخدم.

@@ -40,36 +40,7 @@ type MenuRow =
  * عند تفعيل التفكير فقط + صف Thinking بمفتاح تبديل حقيقي (نفس مفتاح لوحة
  * الجهد: مسار رمادي + مقبض أبيض، أزرق عند التشغيل) بدل حبة On/Off.
  * لا رقاقة جهد مستقلة في صندوق الإرسال — كل شيء من هنا.
- *
- * v2.10 — السحابة صارت متعددة النماذج: Gemo-2.7 + قناة Jarvis (GPT-6).
- * القائمة تأتي من سجل المزود نفسه، والأسماء والأوصاف من مفاتيح الترجمة
- * لكل نموذج مسجّل — لا قائمة مختلقة هنا.
  */
-type CloudModelMeta = { nameKey: TranslationKey; tagKey: TranslationKey; descKey: TranslationKey }
-
-const CLOUD_MODEL_META: Record<string, CloudModelMeta> = {
-  [GEMO_MODEL_ID]: {
-    nameKey: 'modelGemo27Name',
-    tagKey: 'modelGemo27Tag',
-    descKey: 'modelGemo27Desc',
-  },
-  'gpt-6.1-sol': {
-    nameKey: 'modelGpt61SolName',
-    tagKey: 'modelGpt61SolTag',
-    descKey: 'modelGpt61SolDesc',
-  },
-  'gpt-6-astra': {
-    nameKey: 'modelGpt6AstraName',
-    tagKey: 'modelGpt6AstraTag',
-    descKey: 'modelGpt6AstraDesc',
-  },
-  'gpt-6.3-astra': {
-    nameKey: 'modelGpt63AstraName',
-    tagKey: 'modelGpt63AstraTag',
-    descKey: 'modelGpt63AstraDesc',
-  },
-}
-
 export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObject<HTMLDivElement | null> }) => {
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
@@ -85,17 +56,14 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   const isCloud = active ? active.id === GEMO_CLOUD_PROVIDER_ID : false
   const models = active
     ? isCloud
-      ? active.models
-          .filter((model) => model.ready !== false)
-          .map((model) => {
-            const meta = CLOUD_MODEL_META[model.id]
-            return {
-              id: model.id,
-              name: meta ? t(meta.nameKey) : model.name,
-              tag: meta ? t(meta.tagKey) : '',
-              desc: meta ? t(meta.descKey) : '',
-            }
-          })
+      ? [
+          {
+            id: GEMO_MODEL_ID,
+            name: t('modelGemo27Name'),
+            tag: t('modelGemo27Tag'),
+            desc: t('modelGemo27Desc'),
+          },
+        ]
       : active.models
           .filter((model) => model.ready !== false)
           .slice(0, 8)
@@ -143,9 +111,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   useDismiss(open, [anchorRef, floatingRef], () => setPendingClose())
   if (!active) return null
 
-  // معرّف النموذج الحقيقي المختار — السحابة الآن متعددة النماذج فيختار
-  // المستخدم من نفس القائمة (gemo-2.7 يبقى الافتراضي الأول).
-  const displayId = currentId
+  // معرّف واحد للسحابة مهما كان المخزّن القديم في localStorage.
+  const displayId = isCloud ? GEMO_MODEL_ID : currentId
   const selectedModelIndex = Math.max(0, models.findIndex((model) => model.id === displayId))
   const current = models.find((model) => model.id === displayId)
 

@@ -41,7 +41,6 @@ import { handleProviderTest } from './providerTest';
 import { handleAdminFlags } from './routes/adminFlags';
 import { handleFlags, handleMe, handleQuota } from './routes/account';
 import { handleBrowserRunRoute } from './routes/browser';
-import { handleResponsesRelay } from './routes/responsesRelay';
 
 export type { Env } from './env';
 
@@ -116,17 +115,6 @@ const handleRequest = async (
         await requireAuth(request, env);
       }
       return await handleProviderTest(request);
-    }
-
-    // ---- v2.10: BYOK Responses relay (allowlisted hosts, user key only) ----
-    if (path === '/v1/responses-relay' && request.method === 'POST') {
-      // Same auth contract as provider-test: anonymous allowed, an invalid
-      // presented token is a hard failure.
-      const authHeader = request.headers.get('Authorization');
-      if (authHeader) {
-        await requireAuth(request, env);
-      }
-      return await handleResponsesRelay(request);
     }
 
     if (path === '/v1/admin/flags') {
@@ -205,10 +193,10 @@ export default {
       response = errorPayload(message, 'internal_error', 500);
     }
     if (response.status === 404 && !path.startsWith('/v1/') && env.ASSETS) {
-      // v2.10.1 — static build files must never fall back to the SPA shell:
-      // `/static/*` carries an immutable cache header, so serving index.html
-      // for a missing (or not-yet-propagated) hashed asset would poison the
-      // browser cache with HTML under a .js URL and leave a blank page.
+      // Static build files must never fall back to the SPA shell: `/static/*`
+      // carries an immutable cache header, so serving index.html for a missing
+      // (or not-yet-propagated) hashed asset would poison the browser cache
+      // with HTML under a .js URL and leave a blank page (kept from v2.10.1).
       if (path.startsWith('/static/')) {
         const asset = await env.ASSETS.fetch(request);
         const assetType = (asset.headers.get('Content-Type') ?? '').toLowerCase();
