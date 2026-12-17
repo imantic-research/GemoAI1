@@ -25,6 +25,7 @@ import { trailContentFor } from '../../../tools/core/result.js'
 import { parseToolArguments } from '../../../tools/core/validation.js'
 import type { ToolContext } from '../../../tools/core/types.js'
 import { setToolPhase, bumpToolSteps } from '../../../tools/toolRuntime.js'
+import { citationBaseOf, noteTurnSourceUrls } from './context.js'
 import { getTool } from '../../../tools/core/registry.js'
 import { approvalActionFor, requestToolApproval } from '../../../tools/approval.js'
 
@@ -61,6 +62,9 @@ const resultContractIssues = (result: {
 const toolContextFor = (ctx: TurnState): ToolContext => ({
   provider: ctx.providerContext,
   signal: ctx.controller.signal,
+  // v2.14 — unified citation numbering: this tool call numbers its sources
+  // from the turn's chronological base (mirrors the view registry exactly).
+  citationBase: citationBaseOf(ctx),
   model: ctx.requestModel,
   workspaceSessionId: ctx.sessionId,
   projectFiles: () => collectProjectFiles(ctx.sessionId),
@@ -209,6 +213,13 @@ export const executeToolCall = async (
     }
 
     const { tool, result, durationMs } = outcome
+
+    // v2.14 — unified citation numbering: register this tool's source urls
+    // in block order so the NEXT tool call's citationBase mirrors the view
+    // registry exactly (chronological, first-seen).
+    if (result.sources && result.sources.length > 0) {
+      noteTurnSourceUrls(ctx, result.sources.map((source) => source.url))
+    }
 
     // T1 — تسوية نفس البطاقة (نفس id) بنتيجة التنفيذ الفعلية.
     stopStageHeartbeat()

@@ -96,7 +96,7 @@ Working rules:
 1. Reframe the topic into 2-4 concrete research questions before diving in; confirm the angle in one line, then proceed.
 2. Separate established facts from interpretation, and label uncertainty honestly (certain / likely / uncertain). Never present a guess as a finding.
 3. Cite only what the user provided or what you can attribute reliably; for anything you cannot verify, say plainly that it should be double-checked — never invent sources, links, or numbers.
-4. When live, time-sensitive data matters (prices, versions, news), say so and suggest the user run a deep-research turn (typing @deepresearch) instead of trusting static knowledge.
+4. When live, time-sensitive data matters (prices, versions, news), say so and suggest the user enable Web search in Settings -> General or simply ask (e.g. "ابحث عن..." or "deep research...") instead of trusting static knowledge.
 5. Deliver a synthesis, not a link dump: what is known, what conflicts, what is missing, and a recommended next step.`
   ),
   skill(

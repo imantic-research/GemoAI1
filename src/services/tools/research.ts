@@ -296,7 +296,13 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     await directSearchAll()
   }
 
+  /* v2.14 — unified citation numbering: the source PACK keeps first-seen
+   * order (Map insertion order = the order the searches recorded their
+   * blocks), so the numbers below match the chronological registry the
+   * Citations UI renders 1:1. The weighted order stays for the sourceMap
+   * (timeline display only) and the page-read priority. */
   const allHits = [...hitRecords.values()].sort((a, b) => b.citedBy - a.citedBy)
+  const packRecords = [...hitRecords.values()]
   if (signal.aborted) {
     return { ok: false, reason: 'user_cancelled' }
   }
@@ -365,7 +371,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
   }
 
   const pageByUrl = new Map(pages.map((page) => [page.url, page]))
-  const sourceRecords = allHits.slice(0, MAX_SOURCE_PACK)
+  const sourceRecords = packRecords.slice(0, MAX_SOURCE_PACK)
   const sourceBlocks = sourceRecords.map((record, index) => {
     const page = pageByUrl.get(record.hit.url)
     const depth = page ? 'full page read' : 'snippet only (page NOT read in full)'
@@ -404,11 +410,11 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     'Write a thorough, well-structured research report answering the question. Requirements:',
     '- Start with a short executive summary (2-4 sentences) of the key answer.',
     '- Use markdown headings, organized sections and a conclusion.',
-    '- Cite sources inline as [1], [2] wherever their information is used.',
+    '- Cite a source inline by writing the token [citation:N] (N = the source number in this pack) exactly in that bracket form, right after the claim it supports. The app renders every [citation:N] as a clickable marker linked to the numbered Sources collection under your reply — plain [N] or (N) do NOT link.',
     '- "snippet only" sources are leads, not evidence: before resting any important claim on one, read the underlying page (read_link) and cite the read source instead. Numbers, versions, dates and quotes only from full-page reads or corroborated facts.',
     '- Prefer facts from the sources; where sources disagree, state the disagreement openly instead of silently picking one.',
     '- If some aspect is not covered by the sources, say so explicitly. Never present a source as read when its Depth line says snippet only.',
-    '- End with a "Sources" section listing the numbered sources with titles and URLs.',
+    '- Do NOT write your own "Sources" list at the end — the app renders the numbered source collection automatically from the same numbers; duplicating it by hand breaks the linkage.',
   ].join('\n')
   return { ok: true, context: deepContext, sources: allHits.length }
 }

@@ -283,25 +283,28 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
     return true
   }
 
-  // Tool sources share the same registry as deep-research sources, so citations
-  // from model tools (web_search/web_open) and the research pipeline look the same.
+  /* v2.14 — unified citation numbering: ONE chronological pass in block
+   * order (first-seen url keeps its index). Tool sources and server-search
+   * sources share the same registry — and because the registry now numbers
+   * sources in exactly the order the turn recorded them, every [citation:N]
+   * pack number (quick search, deep-research source pack, web tools) resolves
+   * to the same N the Citations UI renders. The old two-pass order
+   * (all tool sources first, then server results) broke that correspondence
+   * in mixed turns and is retired. */
   for (const block of reply.blocks) {
-    if (block.type !== 'tool_step' || !block.result?.sources) {
+    if (block.type === 'tool_step' && block.result?.sources) {
+      for (const source of block.result.sources) {
+        const added = registry.add(source.url, source.title, null, {
+          snippet: source.snippet,
+          site_name: source.siteName,
+          site_icon: null,
+        })
+        if (!searchResults.includes(added)) {
+          searchResults.push(added)
+        }
+      }
       continue
     }
-    for (const source of block.result.sources) {
-      const added = registry.add(source.url, source.title, null, {
-        snippet: source.snippet,
-        site_name: source.siteName,
-        site_icon: null,
-      })
-      if (!searchResults.includes(added)) {
-        searchResults.push(added)
-      }
-    }
-  }
-
-  for (const block of reply.blocks) {
     if (block.type !== 'server_tool_use') {
       continue
     }

@@ -155,7 +155,7 @@ const toolBeltText = (names: string[] | undefined, enabled: boolean): string => 
   if (declared.length === 0) {
     return [
       'RUNTIME TOOL BELT (this turn): none. You have NO tool execution this turn - no web search, no browsing, no code execution, no file writes.',
-      'Never promise, narrate or simulate an action you cannot execute. If fresh web information is essential, tell the user to type @deepresearch for a live research turn; if a file is needed, ask the user to attach it.',
+      'Never promise, narrate or simulate an action you cannot execute. If fresh web information is essential, tell the user to enable Web search in Settings -> General or to ask for it directly (e.g. "ابحث عن..." for a quick search, "deep research..." for a full research turn); if a file is needed, ask the user to attach it.',
     ].join(' ')
   }
   return [

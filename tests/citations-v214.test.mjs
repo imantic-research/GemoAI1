@@ -195,6 +195,92 @@ test('v2.14 i18n: the citations strings exist and the old panel strings are gone
   assert.ok(!en.includes('sourceCardOpen'), 'old card strings retired')
 })
 
+/* -------------------------------------------------------------------------- */
+/* 5 — Unified citation numbering (quick search / deep pack / web tools)      */
+/* -------------------------------------------------------------------------- */
+
+test('v2.14 numbering: the view registry numbers sources chronologically', async () => {
+  const { view } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
+  const source = (url) => ({ url, title: url, snippet: 's', siteName: 'x' })
+  const searchResults = (urls) => ({
+    type: 'web_search_tool_result',
+    tool_use_id: 'srv',
+    kind: 'search',
+    content: urls.map((url) => ({
+      type: 'web_search_result',
+      title: url,
+      url,
+      snippet: 's',
+      site_icon: null,
+      site_name: 'x',
+      encrypted_content: '',
+      page_age: null,
+    })),
+  })
+  const built = view.buildReplyView(
+    {
+      id: 'n1',
+      role: 'assistant',
+      createdAt: 1,
+      model: null,
+      thinking: false,
+      status: 'done',
+      blocks: [
+        // server results first (research phase), then a model tool result —
+        // chronological order must win over the old tool-first pass.
+        { type: 'server_tool_use', id: 'srv', name: 'web_search', input: { action: 'search', queries: ['q'] }, caller: { type: 'direct' }, kind: 'search' },
+        searchResults(['https://a.dev/1', 'https://b.dev/2']),
+        { type: 'text', text: 'answer', citations: [] },
+        {
+          type: 'tool_step',
+          id: 't1',
+          tool: 'web_search',
+          input: { query: 'q' },
+          label: 'q',
+          status: 'done',
+          startedAt: 1,
+          endedAt: 2,
+          result: { summary: 'Found 1', sources: [source('https://c.dev/3')] },
+        },
+        { type: 'text', text: 'done', citations: [] },
+      ],
+    },
+    false
+  )
+  assert.deepEqual(
+    built.sources.map((entry) => entry.index),
+    [1, 2, 3],
+    'first-seen chronological indexes across server and tool sources'
+  )
+  assert.deepEqual(
+    built.sources.map((entry) => entry.url),
+    ['https://a.dev/1', 'https://b.dev/2', 'https://c.dev/3'],
+    'block order (not tool-first) drives the registry'
+  )
+})
+
+test('v2.14 numbering: every pack and tool emits resolvable [citation:N] tokens', () => {
+  const webSearch = read('src/services/search/webSearch.ts')
+  assert.ok(webSearch.includes('baseIndex = 0'), 'quick pack numbers from a turn base')
+  assert.ok(webSearch.includes('Cite a source inline by writing the token [citation:N]'), 'quick pack marker instruction')
+  const research = read('src/services/tools/research.ts')
+  assert.ok(research.includes('const packRecords = [...hitRecords.values()]'), 'deep pack keeps first-seen (registry) order')
+  assert.ok(research.includes('sourceRecords = packRecords.slice'), 'pack numbering follows registry order')
+  assert.ok(research.includes('Do NOT write your own'), 'the app owns the Sources collection, not the model')
+  const webTool = read('src/services/tools/catalog/web.ts')
+  assert.ok(webTool.includes('context.citationBase ?? 0'), 'web_search numbers from the turn base')
+  assert.ok(webTool.includes('registered as source [citation:'), 'web_open registers its page number')
+  const streamTools = read('src/services/chat/store/stream/tools.ts')
+  assert.ok(streamTools.includes('citationBase: citationBaseOf(ctx)'), 'tool context carries the base')
+  assert.ok(streamTools.includes('noteTurnSourceUrls(ctx, result.sources.map'), 'tool sources registered in block order')
+  const streamResearch = read('src/services/chat/store/stream/research.ts')
+  assert.ok(streamResearch.includes('noteTurnSourceUrls(ctx, hits.map((hit) => hit.url))'), 'research pushes register urls')
+  assert.ok(streamResearch.includes('const quickSearchBase = citationBaseOf(ctx)'), 'quick pack captures the base before registering')
+  const prompts = read('src/services/policy/prompt/compose.ts') + read('src/services/policy/prompt/modules.ts')
+  assert.ok(!prompts.includes('type @deepresearch'), 'system prompts never point to the retired @ token')
+  assert.ok(prompts.includes('Settings -> General'), 'prompts point to the live toggle')
+})
+
 test('v2.14 deep-research pipeline: quick/deep still wired after the UI swap', async () => {
   const { mentions } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
   const deep = mentions.parseTurnMentions('do a deep research on browser engines')

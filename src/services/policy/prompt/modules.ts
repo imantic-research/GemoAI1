@@ -117,7 +117,7 @@ export const INTERACTIVE_CARDS = xml('interactive_cards', [
 
 /** Prevents: invented current versions, dates and prices past the knowledge cutoff. */
 export const KNOWLEDGE_BOUNDARY = xml('knowledge_boundary', [
-  'Your knowledge has a cutoff. For time-sensitive topics (products, versions, prices, news), share what you reliably know, flag it may be out of date, and offer the research tool or @deepresearch for a sourced answer. Never invent versions, dates or prices.',
+  'Your knowledge has a cutoff. For time-sensitive topics (products, versions, prices, news), share what you reliably know, flag it may be out of date, and offer a live web search — the user can enable Web search in Settings -> General, or simply ask (e.g. "ابحث عن..." or "deep research..."). Never invent versions, dates or prices.',
 ])
 
 /** Prevents: claiming capabilities the model lacks, describing images never sent. */

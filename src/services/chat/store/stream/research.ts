@@ -4,7 +4,7 @@ import { isToolEnabled } from '../../../integrations/store.js'
 import { runDeepResearch } from '../../../tools/research.js'
 import { setToolPhase } from '../../../tools/toolRuntime.js'
 import type { ResearchProgressPart } from '../../../tools/types.js'
-import { flush, type TurnState } from './context.js'
+import { citationBaseOf, flush, noteTurnSourceUrls, type TurnState } from './context.js'
 
 /**
  * v2.13 — مسار البحث البحثي الموحد (نظام مثل Claude).
@@ -30,7 +30,7 @@ import { flush, type TurnState } from './context.js'
 export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'continue'> => {
     if (!ctx.request.prefix) {
       const wantSearch = ctx.initial.search === true
-      // @deepresearch / the Deep Research chip / «بحث عميق» → full pipeline.
+      // @deepresearch text token / «بحث عميق» → full deep pipeline.
       const deepRequested = ctx.initial.searchMode === 'deep'
       const searchKilled = !isToolEnabled('web_search')
       if (wantSearch && searchKilled && !ctx.controller.signal.aborted) {
@@ -80,6 +80,9 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
             query: string,
             hits: { title: string; url: string; snippet: string; siteName: string }[]
           ) => {
+            // v2.14 — unified citation numbering: server result blocks are the
+            // registry source of truth; register the urls in push order.
+            noteTurnSourceUrls(ctx, hits.map((hit) => hit.url))
             const searchId = `srvtoolu_s_local_${createId()}`
             ctx.reply = {
               ...ctx.reply,
@@ -183,7 +186,12 @@ export const runResearchPhase = async (ctx: TurnState): Promise<'stop' | 'contin
             ],
           }
           flush(ctx)
-          ctx.searchContext = buildSearchContext(query, hits) || undefined
+          // v2.14 — unified citation numbering: capture the base BEFORE
+          // registering this batch's urls, so the pack numbers match the
+          // registry indexes the Citations UI renders.
+          const quickSearchBase = citationBaseOf(ctx)
+          noteTurnSourceUrls(ctx, hits.map((hit) => hit.url))
+          ctx.searchContext = buildSearchContext(query, hits, quickSearchBase) || undefined
         }
       }
     }

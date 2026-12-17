@@ -54,6 +54,10 @@ export type ToolExecuteResult = {
 export type ToolContext = {
   provider: ProviderContext
   signal: AbortSignal
+  /** v2.14 — unified citation numbering: how many sources the turn already
+   *  registered when this tool runs. Source-emitting tools number their
+   *  results from this base so [citation:N] matches the UI registry. */
+  citationBase?: number
   model?: string
   workspaceSessionId?: string
   projectFiles?: () => { name: string; content: string }[]

@@ -175,7 +175,10 @@ test('prompt: web scope renders the search directive, not the generic tool block
   const directive = corePrompt.buildToolUseDirective({}, 'web')
   assert.ok(directive.startsWith('WEB SEARCH'), 'web scope gets the Claude-style search directive')
   assert.ok(directive.includes('web_search'))
-  assert.ok(directive.includes('Cite sources inline as [1], [2]'), 'citation contract present')
+  // v2.14 — unified citation numbering: the model writes real [citation:N]
+  // tokens; the app renders them as clickable markers.
+  assert.ok(directive.includes('Cite a source inline by writing the token [citation:N]'), 'marker citation contract present')
+  assert.ok(directive.includes('plain [N] or (N) do NOT link'), 'plain numbering explicitly rejected')
   assert.ok(!directive.includes('CALLING RULES'), 'generic tool rules stay out')
   const generic = corePrompt.buildToolUseDirective({}, 'all')
   assert.ok(generic.startsWith('TOOL USE'), 'all scope keeps the generic directive')

@@ -235,6 +235,13 @@ reply: initial,
     fallbackFailureNote: null as string | null,
     contextWindowScale: 1,
     overflowShrinks: 0,
+    /** v2.14 — unified citation numbering: first-seen source URLs this turn,
+     *  in the same order their blocks were recorded. The registry (view.ts)
+     *  numbers sources chronologically, so this counter is the live mirror
+     *  of "the next index the registry will assign", and every pack/tool
+     *  numbers its sources from it — [citation:N] written by the model then
+     *  resolves to the same N the Citations UI renders. */
+    citationSeenUrls: new Set<string>(),
   }
   ctx.turnEffort = ctx.reasoning.effort
   ctx.requestEffort = ctx.turnEffort
@@ -243,6 +250,18 @@ reply: initial,
 }
 
 export type TurnState = ReturnType<typeof createState>
+
+/** v2.14 — the next registry index a NEW source url will get (chronological). */
+export const citationBaseOf = (ctx: TurnState): number => ctx.citationSeenUrls.size
+
+/** Record source urls in block order — mirror of the view registry. */
+export const noteTurnSourceUrls = (ctx: TurnState, urls: string[]): void => {
+  for (const url of urls) {
+    if (url) {
+      ctx.citationSeenUrls.add(url)
+    }
+  }
+}
 
 /** Periodic durable save while a reply streams, so a reload/tab close keeps the partial text. */
 const STREAM_PERSIST_INTERVAL_MS = 500
