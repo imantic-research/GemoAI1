@@ -14,38 +14,23 @@ import {
   isChatModelProviderRejected,
   operationRegistrySnapshot,
 } from './operationRegistry.js'
+import {
+  GEMO_CLOUD_BASE_URL,
+  GEMO_CLOUD_PROVIDER_ID,
+  GEMO_MODEL_ID,
+  LEGACY_PROVIDER_IDS,
+  gemoCloudDiscoveredModel,
+} from './core/registry.js'
+import { providerKindFor, resolveProviderProtocol } from './core/protocol.js'
+import { LEGACY_PROVIDER_KEYS, PROVIDER_KEYS, readStorageWithLegacy } from './storageKeys.js'
 
-const PROVIDERS_KEY = 'chat-demo:providers'
-const ACTIVE_KEY = 'chat-demo:active-provider'
-
-export const OFFICIAL_PROVIDER_ID = 'official-intern-ai'
-export const DEEPSEEK_PROVIDER_ID = 'deepseek'
-export const GEMO_CLOUD_PROVIDER_ID = 'gemo-cloud'
-
-export const GEMO_CLOUD_BASE_URL = '/v1'
+export { GEMO_CLOUD_BASE_URL, GEMO_CLOUD_PROVIDER_ID, GEMO_MODEL_ID } from './core/registry.js'
 
 /**
- * v2.9 (أمر «زيل من جذور تبع free gemo and lite and super gemo و غيرهم بي
- * Gemo-2.7») — نموذج مدمج واحد فقط: Gemo-2.7 على deepseek-v4.1-flash-1017.
- * موديلات الصور المدمجة أُزيلت مع ميزة التوليد كلياً.
+ * v2.9 — نموذج مدمج واحد فقط: Gemo-2.7 على deepseek-v4.1-flash-1017.
+ * تعريف النموذج وقدراته يعيش في core/registry.ts (مصدر حقيقة واحد).
  */
-export const GEMO_MODEL_ID = 'gemo-2.7'
-
-const gemoCloudSnapshot = (): DiscoveredModel[] => [
-  {
-    id: GEMO_MODEL_ID,
-    name: 'Gemo-2.7',
-    ownedBy: 'gemo',
-    ready: true,
-    contextLength: 1048576,
-    maxOutputTokens: 32768,
-    inputModalities: ['text', 'image'],
-    outputModalities: ['text'],
-    streaming: true,
-    pricing: { prompt: null, cachedPrompt: null, completion: null },
-    rateLimitPerMinute: null,
-  },
-]
+const gemoCloudSnapshot = (): DiscoveredModel[] => [gemoCloudDiscoveredModel() as DiscoveredModel]
 
 const builtinProviders = (): Provider[] => [
   {
@@ -78,7 +63,7 @@ const normalizeModel = (model: DiscoveredModel): DiscoveredModel => ({
 
 const readProviders = (): Provider[] | null => {
   try {
-    const raw = localStorage.getItem(PROVIDERS_KEY)
+    const raw = readStorageWithLegacy(PROVIDER_KEYS.providers, LEGACY_PROVIDER_KEYS.providers)
     if (!raw) {
       return null
     }
@@ -120,8 +105,9 @@ const readProviders = (): Provider[] | null => {
         builtIn: true,
       }
     })
-    byId.delete(OFFICIAL_PROVIDER_ID)
-    byId.delete(DEEPSEEK_PROVIDER_ID)
+    for (const legacyId of LEGACY_PROVIDER_IDS) {
+      byId.delete(legacyId)
+    }
     // الجولة 8 — إصلاح تكرار المزود المدمج: بعد دمج النسخة المحلية في builtin
     // يجب حذف مفاتيح builtin من byId وإلا صار المزود المدمج يُرسَم مرتين
     // ([builtin, local]) كل إقلاع بعد أول جلسة محفوظة.
@@ -129,9 +115,7 @@ const readProviders = (): Provider[] | null => {
       byId.delete(preset.id)
     }
     for (const provider of [...builtins, ...byId.values()]) {
-      if ((provider as { kind?: string }).kind === 'deepseek') {
-        (provider as { kind: string }).kind = 'openai'
-      }
+      provider.kind = providerKindFor(provider.baseUrl, (provider as { kind?: string }).kind)
       provider.models = (Array.isArray(provider.models) ? provider.models : []).map(normalizeModel)
     }
     return [...builtins, ...byId.values()]
@@ -148,7 +132,7 @@ const writeProviders = (providers: Provider[]) => {
     const persisted = vaulted
       ? providers.map((provider) => (provider.builtIn ? provider : { ...provider, apiKey: null }))
       : providers
-    localStorage.setItem(PROVIDERS_KEY, JSON.stringify(persisted))
+    localStorage.setItem(PROVIDER_KEYS.providers, JSON.stringify(persisted))
     if (vaulted) {
       for (const provider of providers) {
         if (!provider.builtIn) {
@@ -160,13 +144,7 @@ const writeProviders = (providers: Provider[]) => {
   }
 }
 
-const readActiveId = () => {
-  try {
-    return localStorage.getItem(ACTIVE_KEY)
-  } catch {
-    return null
-  }
-}
+const readActiveId = () => readStorageWithLegacy(PROVIDER_KEYS.activeProvider, LEGACY_PROVIDER_KEYS.activeProvider)
 
 type ProviderState = {
   providers: Provider[]
@@ -178,14 +156,10 @@ if (!initialProviders.some((item) => item.id === GEMO_CLOUD_PROVIDER_ID)) {
   const cloud = builtinProviders().find((item) => item.id === GEMO_CLOUD_PROVIDER_ID)!
   initialProviders.unshift(cloud)
 }
-const readRawProviders = (key: string): string | null => {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-if (typeof window !== 'undefined' && !readRawProviders(PROVIDERS_KEY)) {
+if (
+  typeof window !== 'undefined' &&
+  !readStorageWithLegacy(PROVIDER_KEYS.providers, LEGACY_PROVIDER_KEYS.providers)
+) {
   writeProviders(initialProviders)
 }
 const initialActiveId = (() => {
@@ -198,7 +172,7 @@ const initialActiveId = (() => {
 
 if (!readActiveId()) {
   try {
-    localStorage.setItem(ACTIVE_KEY, initialActiveId)
+    localStorage.setItem(PROVIDER_KEYS.activeProvider, initialActiveId)
   } catch {
   }
 }
@@ -261,7 +235,7 @@ export const setActiveProvider = (id: string) => {
     return
   }
   try {
-    localStorage.setItem(ACTIVE_KEY, id)
+    localStorage.setItem(PROVIDER_KEYS.activeProvider, id)
   } catch {
   }
   setState({ activeId: id })
@@ -290,11 +264,12 @@ export const getProviderContext = (provider?: Provider): ProviderContext => {
     }
   }
   const apiKey = target.apiKey ?? ''
+  const kind = resolveProviderProtocol(target) === 'anthropic-messages' ? 'anthropic' : 'openai'
   return {
     id: target.id,
     name: target.name,
     baseUrl: normalizeBaseUrl(target.baseUrl),
-    kind: 'openai',
+    kind,
     apiKey,
   }
 }
@@ -316,11 +291,12 @@ export const addProvider = (input: {
   defaultModel?: string | null
 }): Provider => {
   const models = input.models ?? []
+  const baseUrl = normalizeBaseUrl(input.baseUrl)
   const provider: Provider = {
     id: createId(),
     name: input.name.trim() || input.baseUrl,
-    baseUrl: normalizeBaseUrl(input.baseUrl),
-    kind: input.kind,
+    baseUrl,
+    kind: providerKindFor(baseUrl, input.kind),
     builtIn: false,
     apiKey: input.apiKey?.trim() || null,
     createdAt: Date.now(),
@@ -338,13 +314,15 @@ export const updateProviderInput = (
   input: { name: string; baseUrl: string; apiKey: string | null }
 ) => {
   const before = getState().providers.find((item) => item.id === id)
+  const normalizedBaseUrl = normalizeBaseUrl(input.baseUrl)
   updateProvider(id, (provider) => ({
     ...provider,
     name: input.name.trim() || provider.name,
-    baseUrl: normalizeBaseUrl(input.baseUrl),
+    baseUrl: normalizedBaseUrl,
+    kind: providerKindFor(normalizedBaseUrl, provider.kind),
     apiKey: input.apiKey?.trim() || null,
   }))
-  if (before && before.baseUrl !== normalizeBaseUrl(input.baseUrl)) {
+  if (before && before.baseUrl !== normalizedBaseUrl) {
     invalidateProviderCapabilities(id)
     invalidateProvider(id)
   }
@@ -497,11 +475,9 @@ type PinnedModelsState = {
   map: Record<string, string[]>
 }
 
-const PINNED_KEY = 'chat-demo:pinned-models'
-
 const readPinned = (): Record<string, string[]> => {
   try {
-    const raw = localStorage.getItem(PINNED_KEY)
+    const raw = readStorageWithLegacy(PROVIDER_KEYS.pinnedModels, LEGACY_PROVIDER_KEYS.pinnedModels)
     if (!raw) {
       return {}
     }
@@ -526,7 +502,7 @@ const readPinned = (): Record<string, string[]> => {
 
 const writePinned = (map: Record<string, string[]>) => {
   try {
-    localStorage.setItem(PINNED_KEY, JSON.stringify(map))
+    localStorage.setItem(PROVIDER_KEYS.pinnedModels, JSON.stringify(map))
   } catch {
   }
 }
@@ -563,13 +539,11 @@ type ModelEffortState = {
   map: Record<string, ModelEffort>
 }
 
-const EFFORT_KEY = 'chat-demo:model-efforts'
-
 const effortId = (providerId: string, modelId: string) => `${providerId}::${modelId}`
 
 const readEfforts = (): Record<string, ModelEffort> => {
   try {
-    const raw = localStorage.getItem(EFFORT_KEY)
+    const raw = readStorageWithLegacy(PROVIDER_KEYS.modelEfforts, LEGACY_PROVIDER_KEYS.modelEfforts)
     if (!raw) {
       return {}
     }
@@ -598,7 +572,7 @@ const readEfforts = (): Record<string, ModelEffort> => {
 
 const writeEfforts = (map: Record<string, ModelEffort>) => {
   try {
-    localStorage.setItem(EFFORT_KEY, JSON.stringify(map))
+    localStorage.setItem(PROVIDER_KEYS.modelEfforts, JSON.stringify(map))
   } catch {
   }
 }

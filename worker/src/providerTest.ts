@@ -63,18 +63,21 @@ const fetchModels = async (base: URL, apiKey: string): Promise<Response> =>
   });
 
 /** Auth-only probe for hosts without /models: any non-401/403 status means the key passed. */
-const probeChatAuth = async (base: URL, apiKey: string): Promise<Response> =>
-  fetch(`${base.toString()}/chat/completions`, {
+const probeChatAuth = async (base: URL, apiKey: string): Promise<Response> => {
+  const anthropic = isAnthropicHost(base);
+  return fetch(`${base.toString()}${anthropic ? '/messages' : '/chat/completions'}`, {
     method: 'POST',
     headers: { ...upstreamHeaders(base, apiKey), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: '__verify_probe__',
+      // Anthropic Messages requires a real max_tokens; OpenAI-compatible takes the probe model id.
+      model: anthropic ? 'claude-3-5-haiku-latest' : '__verify_probe__',
       messages: [{ role: 'user', content: 'hi' }],
       max_tokens: 1,
       stream: false,
     }),
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
   });
+};
 
 export const handleProviderTest = async (request: Request): Promise<Response> => {
   const payload = (await request.json().catch(() => null)) as ProviderTestPayload | null;

@@ -65,6 +65,13 @@ const sources = [
   'src/services/memory/sessionMemory.ts',
   'src/services/providers/capabilityCache.ts',
   'src/services/providers/fallbackSelection.ts',
+  'src/services/providers/types.ts',
+  'src/services/providers/storageKeys.ts',
+  'src/services/providers/core/contracts.ts',
+  'src/services/providers/core/protocol.ts',
+  'src/services/providers/core/registry.ts',
+  'src/services/providers/core/modelCapabilities.ts',
+  'src/services/providers/core/probe.ts',
   'src/env.d.ts',
 ]
 

@@ -1,6 +1,11 @@
 import { ApiError, request } from './client.js'
 import type { DiscoveredModel, ProviderContext } from '../providers/types.js'
 import { currentToken } from '../../services/auth/store.js'
+import {
+  providerAuthHeaders,
+  providerEndpoint,
+  resolveProviderProtocol,
+} from '../providers/core/protocol.js'
 
 export type OpenAIContentPart =
   | { type: 'text'; text: string }
@@ -116,7 +121,12 @@ export const readModel = (value: unknown): DiscoveredModel | null => {  if (type
       : null
   return {
     id,
-    name: typeof record.name === 'string' && record.name ? record.name : id,
+    name:
+      typeof record.name === 'string' && record.name
+        ? record.name
+        : typeof record.display_name === 'string' && record.display_name
+          ? record.display_name
+          : id,
     ownedBy: typeof record.owned_by === 'string' ? record.owned_by : null,
     ready: record.is_ready !== false && record.status !== 'inactive',
     contextLength:
@@ -148,9 +158,10 @@ export const listModels = async (
   signal?: AbortSignal
 ): Promise<{ models: DiscoveredModel[]; error: Error | null }> => {
   try {
-    const response = await request(`${context.baseUrl}/models`, {
+    const protocol = resolveProviderProtocol(context)
+    const response = await request(providerEndpoint(context.baseUrl, protocol, 'models'), {
       method: 'GET',
-      headers: { Authorization: `Bearer ${context.apiKey}` },
+      headers: providerAuthHeaders(protocol, context.apiKey),
       signal,
     })
     const body = (await response.json()) as { data?: unknown }
@@ -170,10 +181,12 @@ export const verifyOpenAIKey = async (
   context: ProviderContext,
   signal?: AbortSignal
 ): Promise<ApiError | null> => {
+  const protocol = resolveProviderProtocol(context)
+  const headers = providerAuthHeaders(protocol, context.apiKey)
   try {
-    await request(`${context.baseUrl}/models`, {
+    await request(providerEndpoint(context.baseUrl, protocol, 'models'), {
       method: 'GET',
-      headers: { Authorization: `Bearer ${context.apiKey}` },
+      headers,
       signal,
     })
     return null
@@ -182,10 +195,10 @@ export const verifyOpenAIKey = async (
       return error
     }
     try {
-      await request(`${context.baseUrl}/chat/completions`, {
+      await request(providerEndpoint(context.baseUrl, protocol, 'chat'), {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${context.apiKey}`,
+          ...headers,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
@@ -288,16 +301,69 @@ const extractJsonObject = (text: string): string => {
   return cleaned.trim()
 }
 
+const anthropicTextOf = (content: OpenAIChatMessage['content']): string => {
+  if (typeof content === 'string') {
+    return content
+  }
+  if (!Array.isArray(content)) {
+    return ''
+  }
+  return content
+    .map((part) => (part.type === 'text' ? part.text : ''))
+    .filter(Boolean)
+    .join('\n')
+}
+
 export const completeText = async (
   context: ProviderContext,
   completionRequest: OpenAIChatRequest,
   signal?: AbortSignal
 ): Promise<string> => {
   const { reasoning: reasoningFields, ...rest } = completionRequest
-  const response = await request(`${context.baseUrl}/chat/completions`, {
+  const protocol = resolveProviderProtocol(context)
+  if (protocol === 'anthropic-messages') {
+    const system = rest.messages
+      .filter((message) => message.role === 'system')
+      .map((message) => anthropicTextOf(message.content))
+      .filter(Boolean)
+      .join('\n\n')
+    const messages = rest.messages
+      .filter((message) => message.role !== 'system')
+      .map((message) => ({
+        role: message.role === 'assistant' ? 'assistant' : 'user',
+        content: anthropicTextOf(message.content),
+      }))
+    const maxTokens =
+      rest.max_tokens ?? rest.max_completion_tokens ?? rest.max_output_tokens ?? 1024
+    const response = await request(providerEndpoint(context.baseUrl, protocol, 'chat'), {
+      method: 'POST',
+      headers: {
+        ...providerAuthHeaders(protocol, context.apiKey),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: rest.model,
+        messages,
+        max_tokens: maxTokens,
+        ...(system ? { system } : {}),
+        ...(typeof rest.temperature === 'number' ? { temperature: rest.temperature } : {}),
+        ...reasoningFields,
+      }),
+      signal,
+    })
+    const payload = (await response.json()) as {
+      content?: { type?: string; text?: string }[]
+    }
+    return (payload.content ?? [])
+      .filter((block) => block.type === 'text' && typeof block.text === 'string')
+      .map((block) => block.text)
+      .join('')
+      .trim()
+  }
+  const response = await request(providerEndpoint(context.baseUrl, protocol, 'chat'), {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${context.apiKey}`,
+      ...providerAuthHeaders(protocol, context.apiKey),
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(

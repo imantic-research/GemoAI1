@@ -20,6 +20,7 @@
  */
 
 import { offReasoningWire } from '../reasoning/planner.js'
+import { buildReachabilityProbe } from './core/probe.js'
 
 export type ReachabilityVerdict = {
   reachable: boolean
@@ -114,25 +115,22 @@ export const probeProviderReachability = async (
   }
   let verdict: ReachabilityVerdict
   try {
-    const response = await fetch(`${baseUrl}/chat/completions`, {
+    // Hidden reachability probe: never reason silently.
+    const offWire = options.model
+      ? offReasoningWire(
+          { id: options.providerId, kind: options.providerKind, baseUrl },
+          options.model
+        )
+      : {}
+    // Protocol-aware request + auth (OpenAI-compatible chat or Anthropic Messages).
+    const probe = buildReachabilityProbe(
+      { baseUrl, apiKey: options.apiKey, kind: options.providerKind },
+      { model: options.model, offWire }
+    )
+    const response = await fetch(probe.url, {
       method: 'POST',
-      headers: {
-        ...(options.apiKey ? { Authorization: `Bearer ${options.apiKey}` } : {}),
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        ...(options.model ? { model: options.model } : {}),
-        messages: [{ role: 'user', content: 'ping' }],
-        max_tokens: 1,
-        stream: false,
-        // Hidden reachability probe: never reason silently.
-        ...(options.model
-          ? offReasoningWire(
-              { id: options.providerId, kind: options.providerKind, baseUrl },
-              options.model
-            )
-          : {}),
-      }),
+      headers: probe.headers,
+      body: JSON.stringify(probe.body),
       signal: controller.signal,
     })
     verdict = evaluateProbeOutcome({ kind: 'response', status: response.status })

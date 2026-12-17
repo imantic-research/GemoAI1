@@ -1,0 +1,162 @@
+#!/usr/bin/env node
+/**
+ * Provider Core contract tests.
+ *
+ * Covers the rebuilt provider core:
+ *  - protocol + auth resolution (OpenAI-compatible vs Anthropic Messages),
+ *  - the ten-axis model capability contract (no guessing, no shared defaults),
+ *  - protocol-aware probe requests (reachability + vision),
+ *  - one storage-key namespace with legacy read migration.
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { loadUnit } from './unit-build.mjs'
+
+const protocol = await loadUnit('src/services/providers/core/protocol')
+const registry = await loadUnit('src/services/providers/core/registry')
+const capabilities = await loadUnit('src/services/providers/core/modelCapabilities')
+const probe = await loadUnit('src/services/providers/core/probe')
+const storageKeys = await loadUnit('src/services/providers/storageKeys')
+
+test('protocol: anthropic hosts resolve to anthropic-messages + x-api-key auth', () => {
+  assert.equal(protocol.isAnthropicHost('https://api.anthropic.com/v1'), true)
+  assert.equal(protocol.isAnthropicHost('https://api.openai.com/v1'), false)
+  assert.equal(protocol.resolveProviderProtocol({ baseUrl: 'https://api.anthropic.com/v1' }), 'anthropic-messages')
+  assert.equal(protocol.resolveProviderProtocol({ baseUrl: 'https://api.openai.com/v1' }), 'openai-chat')
+  assert.equal(protocol.providerKindFor('https://api.anthropic.com/v1', 'openai'), 'anthropic')
+  assert.equal(protocol.providerKindFor('https://api.openai.com/v1', 'openai'), 'openai')
+
+  assert.deepEqual(protocol.providerAuthHeaders('openai-chat', 'k'), { Authorization: 'Bearer k' })
+  assert.deepEqual(protocol.providerAuthHeaders('anthropic-messages', 'k'), {
+    'x-api-key': 'k',
+    'anthropic-version': '2023-06-01',
+  })
+  assert.deepEqual(protocol.providerAuthHeaders('openai-chat', ''), {}, 'no empty auth header')
+
+  assert.equal(protocol.providerEndpoint('https://api.openai.com/v1/', 'openai-chat', 'chat'), 'https://api.openai.com/v1/chat/completions')
+  assert.equal(protocol.providerEndpoint('https://api.anthropic.com/v1/', 'anthropic-messages', 'chat'), 'https://api.anthropic.com/v1/messages')
+  assert.equal(protocol.providerEndpoint('https://api.anthropic.com/v1', 'anthropic-messages', 'models'), 'https://api.anthropic.com/v1/models')
+})
+
+test('capabilities: every axis exists and Gemo-2.7 uses the registry definition', () => {
+  const { capabilities: caps, evidence } = capabilities.resolveModelCapabilities({
+    model: { id: registry.GEMO_MODEL_ID, contextLength: 1_048_576, outputModalities: ['text'], inputModalities: ['text', 'image'] },
+    reasoning: 'supported',
+  })
+  for (const axis of [
+    'contextWindow', 'maxOutputTokens', 'vision', 'toolCalling', 'reasoning',
+    'streaming', 'structuredOutput', 'imageGeneration', 'audio', 'embeddings',
+  ]) {
+    assert.ok(axis in caps, `missing capability axis: ${axis}`)
+    assert.ok(axis in evidence, `missing capability evidence: ${axis}`)
+  }
+  assert.equal(caps.contextWindow, 1_048_576)
+  assert.equal(caps.maxOutputTokens, null, 'no fabricated output cap — upstream declares none')
+  assert.equal(caps.vision, 'supported')
+  assert.equal(caps.reasoning, 'supported')
+  assert.equal(caps.toolCalling, 'supported')
+  assert.equal(caps.imageGeneration, 'unsupported')
+})
+
+test('capabilities: unknown models stay unknown (no shared defaults)', () => {
+  const { capabilities: caps, evidence } = capabilities.resolveModelCapabilities({
+    model: { id: 'acme-nebulon-7b' },
+  })
+  assert.equal(caps.contextWindow, null)
+  assert.equal(caps.maxOutputTokens, null)
+  assert.equal(caps.vision, 'unknown')
+  assert.equal(caps.toolCalling, 'unknown')
+  assert.equal(caps.reasoning, 'unknown')
+  assert.equal(caps.imageGeneration, 'unknown')
+  assert.equal(caps.audio, 'unknown')
+  assert.equal(caps.embeddings, 'unknown')
+  assert.equal(caps.streaming, 'supported', 'streaming defaults to supported only when not declared false')
+  assert.equal(evidence.vision, 'none')
+})
+
+test('capabilities: provider metadata drives modalities; known facts drive tool calling', () => {
+  const { capabilities: caps } = capabilities.resolveModelCapabilities({
+    model: {
+      id: 'deepseek-v4.1-flash-1017',
+      contextLength: 1_000_000,
+      maxOutputTokens: 32_768,
+      inputModalities: ['text', 'image', 'audio'],
+      outputModalities: ['text', 'audio', 'embedding'],
+      streaming: false,
+    },
+    reasoning: 'supported',
+  })
+  assert.equal(caps.vision, 'supported')
+  assert.equal(caps.audio, 'supported')
+  assert.equal(caps.embeddings, 'supported')
+  assert.equal(caps.streaming, 'unsupported')
+  assert.equal(caps.toolCalling, 'supported')
+  assert.equal(caps.contextWindow, 1_000_000)
+  assert.equal(caps.maxOutputTokens, 32_768)
+
+  const imageModel = capabilities.resolveModelCapabilities({
+    model: { id: 'some-image-model', outputModalities: ['image'] },
+  })
+  assert.equal(imageModel.capabilities.imageGeneration, 'supported')
+  assert.equal(imageModel.capabilities.audio, 'unsupported')
+  const refusedTools = capabilities.resolveModelCapabilities({
+    model: { id: 'sage-a1.5-taiyi' },
+  })
+  assert.equal(refusedTools.capabilities.toolCalling, 'unsupported')
+})
+
+test('probe: requests follow the provider protocol and auth style', () => {
+  const openai = probe.buildReachabilityProbe(
+    { baseUrl: 'https://api.example.com/v1', apiKey: 'k' },
+    { model: 'm', offWire: { thinking: { type: 'disabled' } } }
+  )
+  assert.equal(openai.url, 'https://api.example.com/v1/chat/completions')
+  assert.equal(openai.headers.Authorization, 'Bearer k')
+  assert.equal(openai.headers['x-api-key'], undefined)
+  assert.equal(openai.body.max_tokens, 1)
+  assert.deepEqual(openai.body.thinking, { type: 'disabled' })
+
+  const anthropic = probe.buildReachabilityProbe(
+    { baseUrl: 'https://api.anthropic.com/v1', apiKey: 'k', kind: 'anthropic' },
+    { model: 'claude-opus-4-6', offWire: { thinking: { type: 'disabled' } } }
+  )
+  assert.equal(anthropic.url, 'https://api.anthropic.com/v1/messages')
+  assert.equal(anthropic.headers['x-api-key'], 'k')
+  assert.equal(anthropic.headers['anthropic-version'], '2023-06-01')
+  assert.equal(anthropic.headers.Authorization, undefined)
+  assert.equal(anthropic.body.max_tokens, 1)
+  assert.ok(Array.isArray(anthropic.body.messages))
+
+  const visionOpenai = probe.buildVisionProbe(
+    { baseUrl: 'https://api.example.com/v1', apiKey: 'k' },
+    { modelId: 'm', imageBase64: 'AAAA', text: 'describe' }
+  )
+  assert.equal(visionOpenai.body.messages[0].content[1].type, 'image_url')
+
+  const visionAnthropic = probe.buildVisionProbe(
+    { baseUrl: 'https://api.anthropic.com/v1', apiKey: 'k' },
+    { modelId: 'claude-opus-4-6', imageBase64: 'AAAA', text: 'describe' }
+  )
+  assert.equal(visionAnthropic.url, 'https://api.anthropic.com/v1/messages')
+  assert.equal(visionAnthropic.headers['x-api-key'], 'k')
+  assert.equal(visionAnthropic.body.messages[0].content[0].type, 'image')
+  assert.equal(visionAnthropic.body.messages[0].content[0].source.media_type, 'image/png')
+})
+
+test('storage keys: one provider namespace; legacy keys only for read migration', () => {
+  assert.equal(storageKeys.PROVIDER_KEYS.providers, 'gemo:provider:list')
+  assert.equal(storageKeys.PROVIDER_KEYS.activeProvider, 'gemo:provider:active')
+  assert.ok(storageKeys.PROVIDER_KEYS.capabilityCache(2).startsWith('gemo:provider:'))
+  assert.equal(storageKeys.LEGACY_PROVIDER_KEYS.providers, 'chat-demo:providers')
+  assert.equal(typeof storageKeys.readStorageWithLegacy, 'function')
+  const original = globalThis.localStorage
+  globalThis.localStorage = {
+    getItem: (key) => (key === 'gemo:provider:list' ? null : key === 'chat-demo:providers' ? 'legacy' : null),
+  }
+  try {
+    assert.equal(storageKeys.readStorageWithLegacy('gemo:provider:list', 'chat-demo:providers'), 'legacy')
+  } finally {
+    globalThis.localStorage = original
+  }
+})

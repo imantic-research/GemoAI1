@@ -21,8 +21,11 @@ export interface LegacyCapabilityEntry {
   schemaVersion: number
 }
 
+import { LEGACY_PROVIDER_KEYS, PROVIDER_KEYS } from './storageKeys.js'
+
 export const CAPABILITY_CACHE_SCHEMA_VERSION = 2
-const STORAGE_KEY = `gemo:capability-cache:v${CAPABILITY_CACHE_SCHEMA_VERSION}`
+const STORAGE_KEY = PROVIDER_KEYS.capabilityCache(CAPABILITY_CACHE_SCHEMA_VERSION)
+const LEGACY_STORAGE_KEY = LEGACY_PROVIDER_KEYS.capabilityCache(CAPABILITY_CACHE_SCHEMA_VERSION)
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000
 const MIN_TTL_MS = 1
 const MAX_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -120,7 +123,7 @@ function hydrate(): void {
   const s = safeStorage()
   if (!s) return
   try {
-    const raw = s.getItem(STORAGE_KEY)
+    const raw = s.getItem(STORAGE_KEY) ?? s.getItem(LEGACY_STORAGE_KEY)
     if (!raw) return
     const parsed = JSON.parse(raw) as unknown
     if (!parsed || typeof parsed !== 'object') return
@@ -228,6 +231,7 @@ export function clearCapabilityCache(): void {
   const s = safeStorage()
   try {
     s?.removeItem(STORAGE_KEY)
+    s?.removeItem(LEGACY_STORAGE_KEY)
   } catch {
     // ignore
   }
@@ -272,7 +276,7 @@ function reloadFromStorage(): void {
   const s = safeStorage()
   if (!s) return
   try {
-    const raw = s.getItem(STORAGE_KEY)
+    const raw = s.getItem(STORAGE_KEY) ?? s.getItem(LEGACY_STORAGE_KEY)
     store.clear()
     if (!raw) return
     const parsed = JSON.parse(raw) as unknown
@@ -297,7 +301,7 @@ try {
   if (typeof w.addEventListener === 'function') {
     w.addEventListener('storage', (e: unknown) => {
       const ev = e as { key?: string | null }
-      if (ev && ev.key === STORAGE_KEY) {
+      if (ev && (ev.key === STORAGE_KEY || ev.key === LEGACY_STORAGE_KEY)) {
         reloadFromStorage()
       }
     })

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { DiscoveredModel } from './types.js'
+import { LEGACY_PROVIDER_KEYS, PROVIDER_KEYS } from './storageKeys.js'
 
 export type OperationId =
   | 'chat.completion'
@@ -209,11 +210,12 @@ export const purgeProviderRecords = (
   return changed ? next : state
 }
 
-const STORAGE_KEY = 'chat-demo:operation-capabilities'
+const STORAGE_KEY = PROVIDER_KEYS.operationCapabilities
+const LEGACY_STORAGE_KEY = LEGACY_PROVIDER_KEYS.operationCapabilities
 
 const loadStoredState = (): OperationRegistryState => {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY)
     if (!raw) {
       return {}
     }

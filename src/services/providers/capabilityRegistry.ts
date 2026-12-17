@@ -10,6 +10,8 @@ import { cachedVisionVerdict } from './visionProbe.js'
 import type { DiscoveredModel, ProviderContext } from './types.js'
 import { listModels } from '../api/openai.js'
 import { ApiError } from '../api/client.js'
+import { resolveModelCapabilities } from './core/modelCapabilities.js'
+import type { ModelCapabilities } from './core/contracts.js'
 
 export type CapabilityStatus = 'supported' | 'unsupported' | 'unknown'
 
@@ -34,6 +36,8 @@ export type ModelCapabilityReport = {
   maxOutput: number | null
   streaming: CapabilityStatus
   usage: CapabilityStatus
+  /** The canonical ten-axis capability contract for this model. */
+  capabilities: ModelCapabilities
 }
 
 /** مصادر القدرة — تُخزن مع كل تقرير للتشخيص (لا ادّعاء بلا مصدر) */
@@ -129,6 +133,12 @@ export const getModelCapabilities = (
         ? 'server-receipt'
         : 'none'
   note('vision', visionSource)
+  const canonical = resolveModelCapabilities({
+    provider,
+    model: { ...model, id: modelId },
+    reasoning,
+    vision,
+  })
   return {
     providerId: provider?.id ?? '',
     modelId,
@@ -136,7 +146,7 @@ export const getModelCapabilities = (
     reasoning,
     reasoningEfforts: efforts,
     thinkingDisable: describeThinkingDisable(caps),
-    toolCalling: modelSupportsTools(modelId) === true ? 'supported' : modelSupportsTools(modelId) === false ? 'unsupported' : 'unknown',
+    toolCalling: canonical.capabilities.toolCalling,
     parallelToolCalls: 'unknown',
     vision,
     imageInput:
@@ -151,6 +161,7 @@ export const getModelCapabilities = (
     maxOutput: model.maxOutputTokens ?? null,
     streaming: model.streaming !== false ? 'supported' : 'unsupported',
     usage: 'supported',
+    capabilities: canonical.capabilities,
   }
 }
 
@@ -173,25 +184,6 @@ export const thinkingDisableDialect = (
   model: ModelLike = { id: '' }
 ): string => describeThinkingDisable(reasoningCapsOf(provider, model))
 
-/** الأدوات: مجرّبة حقيقة في المصفوفة لعمليات موديلات محددة، وإلا unknown (لا نفترض) */
-const TOOL_TESTED: Record<string, boolean> = {
-  'glm-5.3': true,
-  'sage-a1.5-taiyi': false, // صرّح الجدول برفض tools — server-receipt
-  'kimi-k3.1-pro': true,
-  'qwen3.8-27b': true,
-  'agents-a1': true,
-  'atria-dawn': true,
-  'sage-a1.5': true,
-  'intern-s2': true,
-  'deepseek-v4.1-flash-1017': true,
-}
-const modelSupportsTools = (modelId: string): boolean | null => {
-  const known = TOOL_TESTED[modelId.toLowerCase()]
-  if (known !== undefined) {
-    return known
-  }
-  return null // unknown — لا دليل
-}
 
 export type DiscoveryOutcome = {
   ok: boolean

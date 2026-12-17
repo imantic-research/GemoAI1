@@ -1,5 +1,7 @@
 import type { DiscoveredModel, ProviderContext } from './types.js'
 import { offReasoningWire } from '../reasoning/planner.js'
+import { buildVisionProbe } from './core/probe.js'
+import { LEGACY_PROVIDER_KEYS, PROVIDER_KEYS } from './storageKeys.js'
 
 const PROBE_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAA5ElEQVR42u2ZSQ7EIAwEQ4v/f5m5z6Jh8QKifE3S3QWOROLSWntOLj2HFwAAAAAAAAAAkFnVRbWUn5esj141KPfnPUYkNS7610eWMWpCdFMMZaa30FF++jU1bZF+QVO7pJ9V1kbpp/S1V/' +
@@ -39,7 +41,8 @@ export const classifyVisionProbeOutcome = (
 
 type VisionProbeReceipt = { verdict: VisionProbeVerdict; ts: number }
 
-const STORE_KEY = 'gemo.visionProbe.v1'
+const STORE_KEY = PROVIDER_KEYS.visionProbe
+const LEGACY_STORE_KEY = LEGACY_PROVIDER_KEYS.visionProbe
 const SUPPORTED_TTL_MS = 7 * 24 * 60 * 60 * 1000
 const UNSUPPORTED_TTL_MS = 24 * 60 * 60 * 1000
 
@@ -50,7 +53,7 @@ const readStore = (): Record<string, VisionProbeReceipt> => {
     if (typeof localStorage === 'undefined') {
       return Object.fromEntries(memoryStore)
     }
-    const raw = localStorage.getItem(STORE_KEY)
+    const raw = localStorage.getItem(STORE_KEY) ?? localStorage.getItem(LEGACY_STORE_KEY)
     return raw ? (JSON.parse(raw) as Record<string, VisionProbeReceipt>) : {}
   } catch {
     return Object.fromEntries(memoryStore)
@@ -95,31 +98,20 @@ const recordVisionVerdict = (providerId: string, modelId: string, verdict: Visio
 const inFlight = new Map<string, Promise<VisionProbeVerdict>>()
 
 const runVisionProbe = async (provider: ProviderContext, modelId: string): Promise<VisionProbeVerdict> => {
-  const base = provider.baseUrl.replace(/\/+$/, '')
   // Hidden probe: never reason silently. Honor the model's real off switch.
   const reasoning = offReasoningWire(provider, modelId)
   try {
-    const response = await fetch(`${base}/chat/completions`, {
+    // Protocol-aware request: OpenAI-compatible chat or native Anthropic Messages,
+    // with the matching auth header (Bearer vs x-api-key).
+    const probe = buildVisionProbe(provider, {
+      modelId,
+      imageBase64: PROBE_PNG_BASE64,
+      text: PROBE_TEXT,
+    })
+    const response = await fetch(probe.url, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(provider.apiKey ? { Authorization: `Bearer ${provider.apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        model: modelId,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: PROBE_TEXT },
-              { type: 'image_url', image_url: { url: `data:image/png;base64,${PROBE_PNG_BASE64}` } },
-            ],
-          },
-        ],
-        max_tokens: 24,
-        stream: false,
-        ...reasoning,
-      }),
+      headers: probe.headers,
+      body: JSON.stringify({ ...probe.body, ...reasoning }),
     })
     const bodyText = await response.text().catch(() => '')
     const verdict = classifyVisionProbeOutcome(response.status, bodyText)

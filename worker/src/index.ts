@@ -1,5 +1,5 @@
 /**
- * Gemo Cloud Worker — v3.0 router.
+ * Gemo Cloud Worker — v2.9.1 router.
  *
  * Single live model: Gemo-2.7 = deepseek-v4.1-flash-1017 via
  * https://discovery-api.intern-ai.org.cn/v1 (GEMO_API_KEY secret only).
