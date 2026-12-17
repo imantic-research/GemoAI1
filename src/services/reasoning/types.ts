@@ -76,14 +76,12 @@ export type ModelReasoningCapabilities = {
   /** Effort levels the model accepts (never includes "none" — that is Off). */
   efforts: readonly EffortLevel[]
   /** Auto (no explicit effort) lets the model choose its default. */
-  supportsAuto: boolean
   /** Native token budget (extended thinking / budget_tokens). */
   supportsBudget: boolean
   thinkingBudget?: { min: number; max: number }
   /** Adaptive thinking (Claude 4.6+): model decides how much to think. */
   adaptiveThinking: boolean
   supportsStreaming: boolean
-  supportsStructuredBlocks: boolean
   fields: readonly ReasoningField[]
   /** Model reasons even when no field is sent (o-series, GPT-5, R1…). */
   alwaysThinks: boolean
