@@ -49,6 +49,17 @@ export function createPacedTextState(text: string): PacedTextState {
   return { status: 'synced', shown: text, attempts: 0 }
 }
 
+/**
+ * A pace tick that is already scheduled stays valid while the attempt does
+ * not change. A delta arriving during a step updates the target but keeps the
+ * attempt, so its timer must continue instead of being restarted — otherwise
+ * a steady stream faster than the pace interval would postpone every slice
+ * until the stream stops.
+ */
+export function keepsPaceTimer(previous: PacedTextState, next: PacedTextState): boolean {
+  return previous.status === 'pacing' && next.status === 'pacing' && previous.attempt === next.attempt
+}
+
 export function transitionPacedText(state: PacedTextState, event: PacedTextEvent): PacedTextState {
   if (state.status === 'disposed') {
     return state

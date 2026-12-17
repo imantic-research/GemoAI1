@@ -267,7 +267,9 @@ export const createAnthropicAdapter = (options: AnthropicAdapterOptions): Provid
   const doFetch = options.fetchImpl ?? fetch
   const capabilities: ProviderCapabilities = { ...DEFAULT_CAPABILITIES, ...options.capabilities }
   const connectTimeoutMs = options.connectTimeoutMs ?? 90_000
-  const idleTimeoutMs = options.idleTimeoutMs ?? 45_000
+  // Matches the connect timeout and the SPA watchdog hard stall: a long
+  // thinking phase may legitimately send no delta for longer than 45s.
+  const idleTimeoutMs = options.idleTimeoutMs ?? 90_000
 
   const stream = async function* (request: ProviderRequest): AsyncGenerator<ProviderEvent> {
     if (!capabilities.streaming) {

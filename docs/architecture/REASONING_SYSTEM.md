@@ -134,9 +134,10 @@ Fetched raw sources (2026-12-16, `anomalyco/opencode` @ `dev`):
 
 - `reasoning_details` / `reasoning_opaque` parsing and replay (OpenRouter, Kimi
   structured details), and `redacted_thinking` block round-trip.
-- Replaying plain reasoning on completed history turns for providers that require
-  it (our history replays signed thinking only for the Anthropic prefix/continuation;
-  OpenAI-compatible history omits `reasoning_content`).
+- Replaying plain reasoning on completed history turns. In-turn tool rounds now
+  replay it (signed `thinking` blocks for Anthropic, `reasoning_content` for
+  OpenAI-compatible adapters — OpenAI-compatible history across turns still
+  omits it).
 - OpenCode's multi-provider protocol matrix (Bedrock, Google Gemini, NVIDIA
   templates, Workers AI, Baseten, OpenRouter, …) and OpenAI Responses API
   (`reasoning.encrypted_content`, `reasoningSummary`).

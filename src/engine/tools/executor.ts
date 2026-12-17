@@ -32,6 +32,7 @@ const withTimeout = async (
   if (context.signal.aborted) controller.abort(context.signal.reason)
   else context.signal.addEventListener('abort', onAbort, { once: true })
   let timer: ReturnType<typeof setTimeout> | null = null
+  let onCancel: (() => void) | null = null
   try {
     const timeout = new Promise<never>((_, reject) => {
       timer = setTimeout(
@@ -39,12 +40,21 @@ const withTimeout = async (
         tool.timeoutMs,
       )
     })
+    // Cancellation must settle the race immediately. A tool that ignores its
+    // signal must not keep the whole turn blocked until its fence timeout.
+    const cancelled = new Promise<never>((_, reject) => {
+      onCancel = () => reject(new EngineError('cancelled', 'The request was cancelled.'))
+      if (context.signal.aborted) onCancel()
+      else context.signal.addEventListener('abort', onCancel, { once: true })
+    })
     return await Promise.race([
       tool.execute(input, { ...context, signal: controller.signal }),
       timeout,
+      cancelled,
     ])
   } finally {
     if (timer) clearTimeout(timer)
+    if (onCancel) context.signal.removeEventListener('abort', onCancel)
     context.signal.removeEventListener('abort', onAbort)
   }
 }
@@ -88,6 +98,11 @@ const runOne = async (call: ToolCall, options: ExecuteOptions): Promise<ToolExec
       callId: call.callId,
       granted: options.granted,
     })
+    // A tool may resolve cleanly after its signal was aborted. The turn is
+    // still cancelled: never report that result as a successful execution.
+    if (options.signal.aborted) {
+      return finish({ status: 'cancelled', output: '', message: 'The request was cancelled.' })
+    }
     return finish({ status: 'ok', output })
   } catch (error) {
     if (options.signal.aborted) {

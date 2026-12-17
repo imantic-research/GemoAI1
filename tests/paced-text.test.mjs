@@ -33,6 +33,7 @@ const { pacedText: pt, activity: act } = await (await import('../scripts/unit-bu
 const {
   createPacedTextState,
   transitionPacedText,
+  keepsPaceTimer,
   TEXT_RENDER_IMMEDIATE,
   TEXT_RENDER_PACE_MS,
 } = pt
@@ -103,6 +104,21 @@ test('v2.2 machine: settling (live=false) shows the full text at once', () => {
 test('v2.2 machine: constants match the OpenCode port', () => {
   assert.equal(TEXT_RENDER_IMMEDIATE, 512)
   assert.equal(TEXT_RENDER_PACE_MS, 24)
+})
+
+test('v2.3 machine: a delta during a pace step keeps the scheduled tick (never postponed)', () => {
+  let state = createPacedTextState('')
+  const big = 'word '.repeat(500).trimEnd() + '.'
+  state = transitionPacedText(state, { type: 'sync', text: big, live: true })
+  assert.equal(state.status, 'pacing')
+  const next = transitionPacedText(state, { type: 'sync', text: `${big} more`, live: true })
+  assert.ok(keepsPaceTimer(state, next), 'same attempt → the pending 24ms tick stays valid')
+  const ticked = transitionPacedText(next, { type: 'tick', attempt: next.attempt })
+  assert.ok(!keepsPaceTimer(next, ticked), 'a new attempt needs its own tick')
+  const settled = transitionPacedText(next, { type: 'sync', text: 'short', live: true })
+  assert.ok(!keepsPaceTimer(next, settled), 'leaving pacing clears the timer')
+  const hook = read('src/components/markdown/usePacedText.ts')
+  assert.ok(hook.includes('keepsPaceTimer(previous, next)'), 'the hook keeps the pending tick for the same attempt')
 })
 
 test('v2.2 wiring: single reveal path (Markdown) + no per-word spans + OpenCode shimmer', () => {

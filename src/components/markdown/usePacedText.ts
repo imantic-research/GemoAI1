@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   createPacedTextState,
+  keepsPaceTimer,
   transitionPacedText,
   TEXT_RENDER_PACE_MS,
   type PacedTextEvent,
@@ -13,9 +14,14 @@ import {
  *
  * `live` follows the real stream state. While live, small deltas (≤512 chars
  * of backlog) render in the same frame — no typewriter, no artificial delay.
- * A big backlog (tool continuation, refresh resume) reveals in word-snapped
- * paced slices every 24ms so parse/layout cost never lands in one spike.
- * When `live` turns false the current text shows immediately (settled).
+ * A big backlog (tool continuation, refresh resume, network burst) reveals in
+ * word-snapped paced slices every 24ms so parse/layout cost never lands in one
+ * spike. When `live` turns false the current text shows immediately (settled).
+ *
+ * A pending 24ms tick belongs to the current attempt. New deltas during that
+ * step keep the attempt, so the hook keeps the timer running instead of
+ * resetting it on every token — the catch-up advances while the stream is
+ * still active, never only after it stops.
  *
  * Returns `{ display, catching }` — `catching` is true only while a paced
  * catch-up is in flight, so callers can keep the "streaming" presentation
@@ -27,6 +33,12 @@ export const usePacedText = (text: string, live: boolean): { display: string; ca
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
+    const clearTimer = () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
     const dispatch = (event: PacedTextEvent) => {
       const previous = stateRef.current
       const next = transitionPacedText(previous, event)
@@ -39,12 +51,18 @@ export const usePacedText = (text: string, live: boolean): { display: string; ca
       }
       setShown(next.shown)
       if (next.status !== 'pacing') {
+        if (event.type !== 'tick') {
+          clearTimer()
+        }
         return
       }
-      const attempt = next.attempt
-      if (timerRef.current) {
-        clearTimeout(timerRef.current)
+      // Same attempt with a tick already scheduled: keep it. This is what
+      // makes catch-up advance during a fast stream.
+      if (event.type !== 'tick' && timerRef.current && keepsPaceTimer(previous, next)) {
+        return
       }
+      clearTimer()
+      const attempt = next.attempt
       timerRef.current = setTimeout(() => {
         timerRef.current = null
         dispatch({ type: 'tick', attempt })
@@ -52,18 +70,21 @@ export const usePacedText = (text: string, live: boolean): { display: string; ca
     }
 
     dispatch({ type: 'sync', text, live })
-    if (!live && timerRef.current) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
+    if (!live) {
+      clearTimer()
     }
+  }, [text, live])
 
-    return () => {
+  // Only unmount clears a pending tick; text changes above keep it alive.
+  useEffect(
+    () => () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current)
         timerRef.current = null
       }
-    }
-  }, [text, live])
+    },
+    []
+  )
 
   const state = stateRef.current
   if (!live) {

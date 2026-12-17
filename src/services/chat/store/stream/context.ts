@@ -19,7 +19,7 @@ import { buildSessionMemoryPrompt } from '../../../memory/sessionMemory.js'
 import { estimateTokens } from '../../../tools/contextCompact.js'
 import { shouldEmitStage } from '../../stageGate.js'
 import type { AssistantMessage } from '../../types.js'
-import { get, getSession, set, noteStreamPulse, streamFlushes, titleRequests, updateReply } from '../core.js'
+import { get, getSession, persist, set, noteStreamPulse, streamFlushes, titleRequests, updateReply } from '../core.js'
 import type { Request } from '../engine.js'
 
 export const rememberTraced = (
@@ -174,6 +174,7 @@ const createState = (
 reply: initial,
     frame: 0,
     lastFlushAt: Date.now(),
+    lastPersistAt: Date.now(),
     lastAnnotateAt: 0,
     watchdogFired: false,
     effortRetried: false,
@@ -233,15 +234,25 @@ reply: initial,
 
 export type TurnState = ReturnType<typeof createState>
 
+/** Periodic durable save while a reply streams, so a reload/tab close keeps the partial text. */
+const STREAM_PERSIST_INTERVAL_MS = 500
+
 export const flush = (ctx: TurnState) => {
   cancelAnimationFrame(ctx.frame)
   ctx.frame = 0
   if (ctx.controller.signal.aborted && get().streaming[ctx.sessionId] !== ctx.controller) {
     return
   }
-  ctx.lastFlushAt = Date.now()
+  const now = Date.now()
+  ctx.lastFlushAt = now
   noteStreamPulse(ctx.sessionId)
   updateReply(ctx.sessionId, ctx.reply)
+  // Relying on pagehide alone loses the partial reply when the unload aborts
+  // the IndexedDB write. Persist a throttled snapshot during the stream too.
+  if (now - ctx.lastPersistAt >= STREAM_PERSIST_INTERVAL_MS) {
+    ctx.lastPersistAt = now
+    persist(ctx.sessionId)
+  }
 }
 
 export const emitStage = (ctx: TurnState, stage: ProcessStageId, detail?: string): string => {

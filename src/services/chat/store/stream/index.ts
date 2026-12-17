@@ -77,6 +77,20 @@ import { runResearchPhase } from './research.js'
 
 export const streamReply = async (sessionId: string, initial: AssistantMessage, request: Request) => {
   const ctx = await createTurnContext(sessionId, initial, request)
+  // An abort caused by the stall watchdog is a timeout error, even when it
+  // lands inside a retry/backoff wait. Only a user stop settles as "stopped".
+  const settleStoppedByAbort = () => {
+    if (ctx.watchdogFired) {
+      ctx.reply = settleReply(ctx.reply, 'error', Date.now(), {
+        kind: 'timeout',
+        message: 'engine stalled with no output for over 90s (watchdog)',
+        localMessage: { key: 'errorStalledEngine' },
+        retryable: true,
+      })
+      return
+    }
+    ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
+  }
   // S2 — خطة جولة الاستمرار التلقائي (إن وجدت): تُحسب قبل التسوية النهائية
   // حتى لا يُعلن اكتمال المساعد ولا يُشغّل صوت النهاية بين الجولات.
   let autoContinue: { depth: number } | null = null
@@ -461,7 +475,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             flush(ctx)
             const survived = await waitWithAbort(900, ctx.controller.signal)
             if (!survived) {
-              ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
+              settleStoppedByAbort()
               break
             }
             attempt -= 1
@@ -757,7 +771,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             if (!survived) {
               settleStage(ctx, ctx.rateLimitStageId, 'failed', 'cancelled while waiting')
               ctx.rateLimitStageId = ''
-              ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
+              settleStoppedByAbort()
               break
             }
             attempt -= 1
@@ -825,13 +839,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             const backOnline = await waitForOnline(ctx.controller.signal, 15_000)
             if (!backOnline) {
               settleStage(ctx, recoveryId, 'failed', 'cancelled while waiting to reconnect')
-              ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
+              settleStoppedByAbort()
               break
             }
             const survived = await waitWithAbort(delay, ctx.controller.signal)
             if (!survived) {
               settleStage(ctx, recoveryId, 'failed', 'cancelled while waiting')
-              ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
+              settleStoppedByAbort()
               break
             }
             settleStage(ctx, recoveryId, 'done', 'connection restored — resending')
@@ -850,7 +864,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
             settleStage(ctx, emitStage(ctx, 'error_recovery', 'attachment invalidated → re-uploading and resending'), 'done')
             await waitForRetry(attempt, ctx.controller.signal)
             if (ctx.controller.signal.aborted) {
-              ctx.reply = settleReply(ctx.reply, 'stopped', Date.now())
+              settleStoppedByAbort()
               break
             }
             continue

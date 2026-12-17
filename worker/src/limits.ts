@@ -15,8 +15,12 @@
 /** Time to wait for upstream response headers before failing honestly. */
 export const UPSTREAM_CONNECT_TIMEOUT_MS = 90_000;
 
-/** Maximum silence between two upstream chunks once the stream started. */
-export const UPSTREAM_IDLE_TIMEOUT_MS = 45_000;
+/**
+ * Maximum silence between two upstream chunks once the stream started.
+ * Matches the SPA watchdog hard stall (90s) so a long thinking phase that
+ * sends no delta yet is not cut earlier at the edge than in the client.
+ */
+export const UPSTREAM_IDLE_TIMEOUT_MS = 90_000;
 
 /** Firebase ID-token lookup request timeout. */
 export const FIREBASE_LOOKUP_TIMEOUT_MS = 10_000;

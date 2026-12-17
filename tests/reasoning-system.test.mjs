@@ -588,6 +588,78 @@ test('runChat + Anthropic adapter: thinking signature survives a tool round into
   )
 })
 
+test('runChat + OpenAI adapter: reasoning_content survives a tool round into the next request', async () => {
+  const bodies = []
+  let call = 0
+  const encoder = (frames) =>
+    frames.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join('') + 'data: [DONE]\n\n'
+  const toolFrames = [
+    { choices: [{ delta: { reasoning_content: 'plan ' } }] },
+    { choices: [{ delta: { reasoning_content: 'tool' } }] },
+    {
+      choices: [
+        {
+          delta: {
+            tool_calls: [
+              { index: 0, id: 'call_1', type: 'function', function: { name: 'echo', arguments: '{"x":1}' } },
+            ],
+          },
+        },
+      ],
+    },
+    { choices: [{ delta: {}, finish_reason: 'tool_calls' }] },
+  ]
+  const answerFrames = [
+    { choices: [{ delta: { content: 'done' } }] },
+    { choices: [{ delta: {}, finish_reason: 'stop' }] },
+  ]
+  const adapter = engine.createOpenAICompatibleAdapter({
+    baseUrl: 'https://example.test/v1',
+    apiKey: 'k',
+    fetchImpl: async (_url, init) => {
+      bodies.push(JSON.parse(init.body))
+      call += 1
+      return sseResponse(encoder(call === 1 ? toolFrames : answerFrames))
+    },
+  })
+  const registry = new engine.ToolRegistry()
+  registry.register({
+    id: 'echo',
+    name: 'echo',
+    description: 'echo',
+    inputSchema: { type: 'object', properties: {} },
+    permissions: [],
+    timeoutMs: 1000,
+    execute: async () => 'echo-result',
+  })
+  const events = await collect(
+    engine.runChat({
+      requestId: 'r-openai',
+      adapter,
+      model: 'deepseek-v4.1-flash-1017',
+      messages: [{ role: 'user', content: 'go' }],
+      tools: [{ name: 'echo', description: 'echo', parameters: { type: 'object', properties: {} } }],
+      registry,
+      signal: new AbortController().signal,
+    })
+  )
+  assert.ok(events.some((e) => e.type === 'stream.completed'))
+  assert.equal(events.filter((e) => e.type === 'text.delta').map((e) => e.text).join(''), 'done')
+  assert.equal(bodies.length, 2)
+  assert.equal(
+    bodies[0].messages.some((m) => 'reasoning_content' in m),
+    false,
+    'reasoning is not invented on the first request'
+  )
+  const assistant = bodies[1].messages.find((m) => m.role === 'assistant')
+  assert.equal(assistant.reasoning_content, 'plan tool', 'the tool round replays its reasoning_content')
+  assert.ok(assistant.tool_calls?.[0]?.id === 'call_1')
+  assert.ok(
+    bodies[1].messages.some((m) => m.role === 'tool' && m.tool_call_id === 'call_1' && m.content === 'echo-result'),
+    'tool result follows the assistant reasoning message'
+  )
+})
+
 test('event mapper: reasoning.signature becomes a signature_delta on the open thinking block', () => {
   const mapper = createEngineEventMapper({ model: 'claude' })
   const out = [

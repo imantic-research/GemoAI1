@@ -93,6 +93,19 @@ export const reasoningTextFromDelta = (delta: Record<string, unknown>): string =
 
 const toWireMessage = (message: ChatMessage): Record<string, unknown> => {
   const wire: Record<string, unknown> = { role: message.role, content: message.content }
+  // Reasoning of a tool-call round travels back to the model as
+  // reasoning_content. Providers with interleaved thinking (DeepSeek, Kimi,
+  // GLM, MiniMax) require it on that assistant message; history turns never
+  // carry reasoning here, so earlier-turn reasoning is not replayed.
+  if (message.toolCalls && message.toolCalls.length > 0 && message.reasoning && message.reasoning.length > 0) {
+    const reasoning = message.reasoning
+      .map((part) => part.text)
+      .filter((part) => part.trim().length > 0)
+      .join('\n\n')
+    if (reasoning) {
+      wire.reasoning_content = reasoning
+    }
+  }
   if (message.toolCalls && message.toolCalls.length > 0) {
     wire.tool_calls = message.toolCalls.map((call) => ({
       id: call.id,
@@ -143,7 +156,9 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
   const doFetch = options.fetchImpl ?? fetch
   const capabilities: ProviderCapabilities = { ...DEFAULT_CAPABILITIES, ...options.capabilities }
   const connectTimeoutMs = options.connectTimeoutMs ?? 90_000
-  const idleTimeoutMs = options.idleTimeoutMs ?? 45_000
+  // Matches the connect timeout and the SPA watchdog hard stall: a long
+  // thinking phase may legitimately send no delta for longer than 45s.
+  const idleTimeoutMs = options.idleTimeoutMs ?? 90_000
 
   const stream = async function* (request: ProviderRequest): AsyncGenerator<ProviderEvent> {
     if (!capabilities.streaming) {

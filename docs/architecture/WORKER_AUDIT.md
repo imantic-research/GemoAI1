@@ -78,7 +78,7 @@ Legend: ✅ works in Worker using the primary implementation · ⚠️ partial /
 | Search / Deep research | SPA services/tools | ✅ transparent proxy | ✅ transparent proxy | Boundary kept |
 | Context management | SPA context/token budget | ✅ shared `estimateMessagesTokens` for accounting fallback | ✅ same | No context rewriting at edge |
 | Cancellation | Adapters + engine | ❌ no signal to upstream; reader not cancelled | ✅ request signal → fetch + reader.cancel; downstream cancel → upstream cancel; abortable retry sleep | New tests cover abort, reader.cancel, retry abort |
-| Timeouts | Adapter connect/idle timeouts | ❌ none | ✅ connect 90s, stream idle 45s, non-stream body 45s, Firebase 10s, provider probe 20s, Browser Run 30s | Centralized in `limits.ts` |
+| Timeouts | Adapter connect/idle timeouts | ❌ none | ✅ connect 90s, stream idle 90s (aligned with the SPA watchdog), non-stream body 90s, Firebase 10s, provider probe 20s, Browser Run 30s | Centralized in `limits.ts` |
 | Retries | Client recovery | ✅ 429 retry with backoff/Retry-After | ✅ same + abortable; `Retry-After` now reaches the final 429 response | |
 | Error propagation | `EngineError` + provider errors | ⚠️ classification OK, Retry-After dropped | ✅ status class + scrubbed detail + `Retry-After` header/body | |
 | Unified diagnostics | Provider Core diagnostics (client) | ❌ not in Worker (by design) | ❌ not in Worker (by design) | No duplication |
@@ -138,7 +138,7 @@ Dependency direction: `index → routes/chat → Provider Core protocol + src/en
 |---|---|---|
 | A Platform | CPU/memory/subrequest limits of Cloudflare Workers | Untouched |
 | B Security | SSRF host rules, `BROWSER_RUN_MAX_URL_LENGTH=2000`, auth cache 2048 entries, upstream detail 300-char scrub | Kept |
-| C Application | 429 retry: 4 attempts, 1/3/6s ±20% jitter, Retry-After cap 8s, 16s budget; connect 90s; stream idle 45s; Firebase 10s; probe 20s; Browser Run 30s | Kept (explicit, documented in `limits.ts`); timeouts were missing before (W4) |
+| C Application | 429 retry: 4 attempts, 1/3/6s ±20% jitter, Retry-After cap 8s, 16s budget; connect 90s; stream idle 90s; Firebase 10s; probe 20s; Browser Run 30s | Kept (explicit, documented in `limits.ts`); timeouts were missing before (W4) |
 | C Application | Per-request accounting clamp 900s | Raised to 86400s (one UTC day) — old value was an accidental under-count of long streams, still bounded |
 | D Accidental | No abort on retry sleep, no body timeout, no cleanup on writer failure, dropped Retry-After | Removed / fixed |
 | D Accidental | Internal rate limiter | Already removed before this audit (kept removed) |
