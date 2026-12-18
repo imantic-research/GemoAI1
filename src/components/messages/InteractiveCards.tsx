@@ -34,6 +34,14 @@ import styles from './InteractiveCards.module.css'
 
 export const InteractiveContext = createContext<{ sessionId: string; messageId: string } | null>(null)
 
+/**
+ * v2.19 — البطاقة النشطة تعيش فوق صندوق الإرسال (QuestionDock) لا داخل نص
+ * الرسالة. السياق يخبر Markdown بأي رسالة تدير بطاقاتها الحوض كي لا تتكرر.
+ */
+export const DockedQuestionContext = createContext<{ hideMessageId: string | null }>({
+  hideMessageId: null,
+})
+
 export const InteractiveProvider = ({
   sessionId,
   messageId,
@@ -47,7 +55,7 @@ export const InteractiveProvider = ({
   return <InteractiveContext.Provider value={value}>{children}</InteractiveContext.Provider>
 }
 
-const cardKey = (messageId: string, spec: InteractiveSpec): string => {
+export const cardKey = (messageId: string, spec: InteractiveSpec): string => {
   let hash = 0
   const seed = `${spec.kind}:${spec.question}:${(spec.steps ?? spec.questions ?? spec.options.map((option) => option.id))
     .toString()
@@ -79,39 +87,43 @@ const stepsOfCard = (spec: InteractiveSpec): QuestionnaireStep[] => {
 }
 
 /**
- * Question UI — v2.18 (إعادة بناء من الصفر على مرجع Mistral Vibe):
+ * Question UI — v2.19 (Mistral Vibe reference, docked above the composer):
  *
- * • بطاقة واحدة هادئة داخل الخيط: السؤال في الرأس وبجواره زر إغلاق X.
- * • صفوف مرقّمة: مربّع الرقم صغير، الصف المختار يتلوّن ويظهر في طرفه سهم
- *   إرسال — والنقر عليه مرة ثانية يرسل فوراً.
- * • صف «Type your answer…» بالرقم التالي دائماً في آخر الخيارات للكتابة الحرة،
- *   وEnter يرسل.
- * • تذييل بلا خط فاصل: زر إرسال دائري في الطرف (رمادي معطّل → لون العلامة
- *   عند الجاهزية)، وفي الاستبيان حبّات الخطوات + السابق/التالي.
- * • الفتح: البطاقة تنزلق بلطف من الأسفل مع تلاشي قصير، والصفوف تتتابع خفيفة،
- *   والخطوات تنزلق باتجاه التنقل مع تحرّك ارتفاع المسرح (ResizeObserver).
- *
- * أثناء البث: الاختيار والكتابة يعملان فوراً، والإرسال ينتظر انتهاء الدور
- * (بدل تجميد البطاقة كلها كما كان سابقاً).
+ * • The live card is docked right above the composer (QuestionDock) and rises
+ *   out of it — it is no longer buried inside the answer text where it could
+ *   scroll away. Old answered cards stay out of the thread too.
+ * • One quiet elevated card: the question is the header with a close X.
+ * • Numbered rows: the selected row gets a soft fill and a trailing send arrow
+ *   (click it again to send at once).
+ * • "Type your answer…" row carries the next number; Enter sends.
+ * • The footer has no divider: one circular send button (muted when idle,
+ *   brand when ready); multi-step cards add step pills + previous/next.
+ * • While the reply is still streaming, choosing and typing work at once and
+ *   the answer is queued — it sends the moment the reply finishes.
  */
 export const InteractiveCards = memo(function InteractiveCards({
   spec,
   loading,
+  docked = false,
 }: {
   spec: InteractiveSpec
   loading: boolean
+  docked?: boolean
 }) {
   const t = useTranslate()
   const context = useContext(InteractiveContext)
+  const owner = useContext(DockedQuestionContext)
   const key = context ? cardKey(context.messageId, spec) : 'preview'
   const ownState = useInteractiveState((state) => state.cards[key])
   const busy = useChatStore((state) => (context ? state.streaming[context.sessionId] !== undefined : false))
   const [sentFlash, setSentFlash] = useState(false)
+  const [queued, setQueued] = useState(false)
   const [page, setPage] = useState(0)
   const directionRef = useRef<1 | -1>(1)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const queuedRef = useRef(false)
   useEffect(() => {
     if (!sentFlash) {
       return
@@ -122,9 +134,8 @@ export const InteractiveCards = memo(function InteractiveCards({
 
   const state = ownState ?? getCardState(key)
   /* inert = no interaction at all (answered or rendered outside a provider).
-     busy = the turn is still streaming: choosing/typing works, sending waits. */
+     busy = the turn is still streaming: choosing/typing works, sending queues. */
   const inert = state.done || !context
-  const canSend = !inert && !busy
 
   const steps = useMemo(() => stepsOfCard(spec), [spec])
   const pageCount = steps.length
@@ -218,10 +229,20 @@ export const InteractiveCards = memo(function InteractiveCards({
     [inert, key, state.stepStates]
   )
 
+  const sendRef = useRef<(skipped: boolean, intoInput?: boolean) => void>(() => {})
   const send = (skipped: boolean, intoInput = false) => {
-    if (!context || inert || busy) {
+    if (!context || inert) {
       return
     }
+    if (busy && !intoInput) {
+      /* The reply is still streaming: remember the answer and send it the
+         moment the turn settles, so a click is never silently lost. */
+      queuedRef.current = true
+      setQueued(true)
+      return
+    }
+    queuedRef.current = false
+    setQueued(false)
     if (isQuestionnaireSpec(spec)) {
       if (!skipped && !anyAnswered) {
         return
@@ -268,6 +289,16 @@ export const InteractiveCards = memo(function InteractiveCards({
       setSentFlash(true)
     }
   }
+  sendRef.current = send
+
+  /* A queued answer fires as soon as the reply stops streaming. */
+  useEffect(() => {
+    if (busy || !queuedRef.current || inert) {
+      return
+    }
+    queuedRef.current = false
+    sendRef.current(false)
+  }, [busy, inert])
 
   /* لوحة المفاتيح: رقم 1-9 يبدّل خيار الخطوة الحالية، Enter يتقدم أو يرسل. */
   useEffect(() => {
@@ -287,16 +318,16 @@ export const InteractiveCards = memo(function InteractiveCards({
           event.preventDefault()
           if (safePage < pageCount - 1) {
             goNext()
-          } else if (canSend && (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered))) {
-            send(false)
+          } else if (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered)) {
+            sendRef.current(false)
           }
         }
         return
       }
       if (event.key === 'Enter') {
-        if (canSend && (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered))) {
+        if (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered)) {
           event.preventDefault()
-          send(false)
+          sendRef.current(false)
         }
         return
       }
@@ -311,41 +342,12 @@ export const InteractiveCards = memo(function InteractiveCards({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [inert, step, safePage, pageCount, allAnswered, anyAnswered, canSend, isQuestionnaireSpec(spec)]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inert, step, safePage, pageCount, allAnswered, anyAnswered, goNext, toggleStepOption, isQuestionnaireSpec(spec)]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (state.done) {
-    const summary = isQuestionnaireSpec(spec)
-      ? steps
-          .map((current) => {
-            const stepState = state.stepStates[current.id]
-            if (!stepState) {
-              return ''
-            }
-            const parts = [
-              current.options
-                .filter((option) => stepState.selected.includes(option.id))
-                .map((option) => option.title)
-                .join(' · '),
-              stepState.custom.trim(),
-            ]
-            return parts.filter(Boolean).join(' + ')
-          })
-          .filter(Boolean)
-          .join(' · ') || t('interactiveSkipped')
-      : spec.options
-          .filter((option) => state.selected.includes(option.id))
-          .map((option) => option.title)
-          .join(' · ')
-    return (
-      <div className={clsx(styles.card, styles.dismissed)} data-testid="interactive-answered">
-        <span className={styles.answeredIcon} aria-hidden>
-          ✓
-        </span>
-        <span className={styles.answeredText}>
-          {t('interactiveAnswered', { answer: summary || state.custom.trim() || t('interactiveSkipped') })}
-        </span>
-      </div>
-    )
+  /* Cards owned by the dock never render inline; answered cards collapse to
+     nothing (the user's reply message already carries the answer). */
+  if (state.done || (context && owner.hideMessageId === context.messageId)) {
+    return null
   }
 
   if (!step) {
@@ -364,11 +366,13 @@ export const InteractiveCards = memo(function InteractiveCards({
   const customKey = step.options.length + 1
   const hasCustom = step.freeText || step.other
   const customActive = stepState.custom.trim().length > 0
+  const waitingWeb = queued || (busy && stepAnswered(step))
 
   return (
     <div
-      className={styles.card}
+      className={clsx(styles.card, docked && styles.cardDocked)}
       data-testid={`interactive-${spec.kind}`}
+      data-docked={docked ? '' : undefined}
       data-busy={busy ? '' : undefined}
       aria-busy={loading || busy || undefined}
       role="group"
@@ -481,7 +485,7 @@ export const InteractiveCards = memo(function InteractiveCards({
                       event.preventDefault()
                       if (safePage < pageCount - 1) {
                         goNext()
-                      } else if (canSend && anyAnswered) {
+                      } else if (anyAnswered) {
                         send(false)
                       }
                     }
@@ -537,7 +541,7 @@ export const InteractiveCards = memo(function InteractiveCards({
           </div>
         ) : null}
         <div className={styles.footerActions}>
-          {busy && stepAnswered(step) ? (
+          {waitingWeb ? (
             <span className={styles.waitNote} aria-live="polite">
               {t('interactiveSendingWhenReady')}
             </span>
@@ -548,10 +552,10 @@ export const InteractiveCards = memo(function InteractiveCards({
               className={clsx(styles.sendButton, styles.sendButtonCompact, isSensitive && styles.sendDanger)}
               aria-label={spec.actionLabel || t('interactiveSend')}
               title={spec.actionLabel || t('interactiveSend')}
-              disabled={inert || busy || nextDisabled}
+              disabled={inert || nextDisabled}
               onClick={() => send(false)}
             >
-              {sentFlash ? (
+              {sentFlash || queued ? (
                 <CheckIcon size={15} strokeWidth={2.2} aria-hidden />
               ) : (
                 <ArrowUpIcon size={16} strokeWidth={2.2} aria-hidden />

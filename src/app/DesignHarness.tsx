@@ -7,6 +7,7 @@ import { Markdown } from '../components/markdown/Markdown.js'
 import { Citations, toCitationItems, type CitationItem } from '../components/search/Citations.js'
 import { ActivityTimeline } from '../components/messages/timeline/ActivityTimeline.js'
 import { InteractiveCards, InteractiveProvider } from '../components/messages/InteractiveCards.js'
+import { QuestionDock } from '../components/messages/QuestionDock.js'
 import type { InteractiveSpec } from '../services/chat/interactive.js'
 import { buildReplyView, type Source } from '../services/chat/view.js'
 import { closeCitations, focusCitation } from '../components/search/citationsState.js'
@@ -113,7 +114,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.18.0</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.19.0</h1>
 
       <Section title="1 · TextShimmer (ShiningText gradient sweep: one layer, 1.2s linear, RTL-safe)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
@@ -161,12 +162,20 @@ const Harness = () => {
         <VibeTimelineHarness />
       </Section>
 
-      <Section title="10 · v2.18 Vibe question card — Mistral reference: numbered rows, free-text row, circular send">
+      <Section title="10 · v2.19 Question card — Mistral reference: numbered rows, free-text row, circular send">
         <VibeQuestionHarness />
       </Section>
 
-      <Section title="11 · v2.18 Mermaid block — Vibe card: toolbar + brand, diagram/code, fullscreen sheet">
+      <Section title="11 · v2.19 Mermaid block — icon-only Copy, Vibe card, fullscreen sheet">
         <CodeBlock code={demoMermaid} infostring="mermaid" loading={false} />
+      </Section>
+
+      <Section title="12 · v2.19 Question card inside Markdown (real chat fence path)">
+        <FenceQuestionHarness />
+      </Section>
+
+      <Section title="13 · v2.19 Question dock — rises out of the composer">
+        <QuestionDockHarness />
       </Section>
 
       <div style={{ height: 80 }} />
@@ -331,8 +340,11 @@ const VibeTimelineHarness = () => {
       },
       {
         type: 'thinking' as const,
-        thinking:
-          'Now answer with the key points and cite the sources.\n\n```ts\nconst answer = craft({ concise: true, cited: true })\n```\n\nCheck each source before citing it.',
+                        thinking:
+          'Now answer with the key points and cite the sources.\n\n```ts\nconst answer = craft({ concise: true, cited: true })\n```\n\nCheck each source before citing it.\n\n' +
+          'Paragraph one of the live reasoning keeps streaming so the list grows past its cap. '.repeat(6) +
+          '\n\n' +
+          'Paragraph two keeps the trigger reachable while the reader scrolls down. '.repeat(6),
         startedAt: now - 300,
       },
     ],
@@ -399,6 +411,40 @@ const multiStepSpec: InteractiveSpec = {
   allowCustom: true,
   skippable: true,
 }
+
+const FenceQuestionHarness = () => {
+  const fence = [
+    'Here is what I found.',
+    '',
+    '```gemo-interactive',
+    JSON.stringify(singleQuestionSpec),
+    '```',
+  ].join('\n')
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <InteractiveProvider sessionId="harness-fence-session" messageId="harness-fence-msg">
+        <Markdown content={fence} loading={false} cacheKey="harness-fence" disableLink />
+      </InteractiveProvider>
+    </div>
+  )
+}
+
+const QuestionDockHarness = () => (
+  <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <QuestionDock sessionId="harness-dock-session" messageId="harness-dock-msg" spec={singleQuestionSpec} />
+    <div
+      style={{
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 20,
+        padding: '14px 16px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        fontSize: 14,
+      }}
+    >
+      Ask anything…
+    </div>
+  </div>
+)
 
 const VibeQuestionHarness = () => (
   <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 16 }}>

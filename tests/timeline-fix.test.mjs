@@ -215,11 +215,13 @@ test('timeline-fix: variant is compact/full, file groups are file.op, no duplica
   assert.ok(activitySource.includes("'file.op'"), 'edit groups use file.op')
   const icons = activitySource.slice(activitySource.indexOf('export type ActivityIcon'), activitySource.indexOf('export type ActivityLabel'))
   assert.equal(icons.includes("'brain'"), false, 'duplicate brain icon removed')
-  // v2.18 — لكل عملية أيقونتها المميزة (لا مربعات متطابقة لكل الصفوف):
-  // الصف الحي وحده يحمل SquaresLoader المتحرك، والساكن يرتاح على أيقونة عمليته.
+  // v2.19 — لكل عملية أيقونتها المميزة دائماً، والصف الحي ينبض بأيقونته هو؛
+  // لا مربعات متحركة في صفوف التايملاين أو رأسه.
   assert.ok(timeline.includes('GLYPH_ICONS'), 'per-operation distinct icon map')
   assert.ok(timeline.includes('const RowGlyph'), 'rows share one glyph component')
-  assert.ok(timeline.includes('SquaresLoader'), 'live rows keep the animated loader')
+  assert.equal(timeline.includes('SquaresLoader'), false, 'no moving squares in the timeline')
+  assert.ok(timeline.includes('opIconLive'), 'the live row animates its own glyph')
+  assert.ok(timeline.includes('thinkingSticky'), 'the Thinking trigger sticks while scrolling')
   assert.ok(timeline.includes('thinking: BrainIcon'), 'thinking has its own glyph')
   assert.ok(timeline.includes('search: SearchIcon'), 'search has its own glyph')
   assert.equal(timeline.includes('OP_ICONS'), false, 'old per-operation icon map removed')
@@ -251,8 +253,9 @@ test('timeline-fix: one 9-square loader drives live thinking and responding; old
   assert.ok(loaderCss.includes('675ms ease-in-out'), 'supplied 675ms cadence kept')
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
   const replyArea = read('src/components/messages/ReplyArea.tsx')
-  assert.ok(timeline.includes("from '@/components/ui/squares-loader.js'"), 'timeline uses the unified loader')
-  assert.ok(replyArea.includes("from '@/components/ui/squares-loader.js'"), 'reply area uses the unified loader')
+  assert.equal(timeline.includes("from '@/components/ui/squares-loader.js'"), false, 'timeline rows never show the moving squares')
+  assert.equal(timeline.includes('<SquaresLoader'), false, 'no SquaresLoader rendered in the timeline')
+  assert.ok(replyArea.includes("from '@/components/ui/squares-loader.js'"), 'reply area keeps the one live thinking loader')
   assert.equal(timeline.includes('ThinkingDots'), false, 'old thinking dots removed from timeline')
   assert.equal(replyArea.includes('ThinkingDots'), false, 'old thinking dots removed from reply area')
   assert.equal(timeline.includes('thinking-orb'), false, 'old orb removed from timeline')
@@ -260,4 +263,62 @@ test('timeline-fix: one 9-square loader drives live thinking and responding; old
   assert.equal(existsSync(resolve(root, 'src/components/ui/thinking-orb.tsx')), false, 'thinking-orb deleted')
   assert.ok(timeline.includes('thinkingEnabled && step?.type === \'thinking\' && item.id === firstThinkingId'), 'thinking row is single and gated')
   assert.ok(!timeline.includes('ResearchRow'))
+})
+
+test('timeline-fix v2.19: thinking keeps its Brain icon, is live while open, and the list has no scroll line', () => {
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  const css = read('src/components/messages/timeline/ActivityTimeline.module.css')
+  const lead = timeline.slice(timeline.indexOf('const ThinkingRow'), timeline.indexOf('/* ---------------- Unified search row'))
+  assert.ok(lead.includes('<BrainIcon'), 'thinking row always rests on its Brain icon')
+  assert.equal(lead.includes('SquaresLoader'), false, 'thinking row never swaps its icon for moving squares')
+  assert.equal(lead.includes('carryPhase'), false, 'thinking is live only while it is actually thinking')
+  assert.ok(lead.includes('thinkingSticky'), 'thinking trigger is sticky')
+  assert.ok(css.includes('.thinkingSticky') && css.includes('position: sticky'), 'sticky trigger CSS exists')
+  assert.ok(css.includes('scrollbar-width: none'), 'timeline list hides its scrollbar line')
+  assert.equal(css.includes('.list::-webkit-scrollbar-thumb'), false, 'no visible scrollbar thumb')
+  assert.equal(css.includes('scrollbar-width: thin'), false, 'old thin scrollbar removed')
+  assert.ok(css.includes('.opIconLive') && css.includes('@keyframes tl-op-breathe'), 'live glyph breathes')
+  assert.ok(css.includes(':global(body.motion-off) .opIconLive'), 'motion switch stops the breathe animation')
+
+  const open = activity.deriveActivityTimeline(
+    [
+      {
+        type: 'thinking',
+        key: 't-live',
+        blocks: [{ type: 'thinking', thinking: 'working', signature: '', startedAt: 100 }],
+      },
+    ],
+    { streaming: true, variant: 'full' }
+  )
+  assert.equal(open.items[0].status, 'active', 'an open thinking block is active while streaming')
+  assert.equal(open.active?.operation, 'thinking', 'the live thinking row is the active item')
+  const closed = activity.deriveActivityTimeline(
+    [
+      {
+        type: 'thinking',
+        key: 't-done',
+        blocks: [{ type: 'thinking', thinking: 'worked', signature: '', startedAt: 100, endedAt: 200 }],
+      },
+    ],
+    { streaming: true, variant: 'full' }
+  )
+  assert.equal(closed.items[0].status, 'completed', 'a closed thinking block settles at once')
+  assert.equal(closed.active, null, 'settled thinking is no longer the active row')
+})
+
+test('timeline-fix v2.19: the docked question card owns the newest reply', () => {
+  const sessionView = read('src/components/session/SessionView.tsx')
+  assert.ok(sessionView.includes('<QuestionDock'), 'the question dock is mounted in the session view')
+  assert.ok(sessionView.includes('DockedQuestionContext.Provider'), 'the dock context hides the inline copy')
+  const interactive = read('src/services/chat/interactive.ts')
+  assert.ok(interactive.includes('export const interactiveCardsOf'), 'interactive fences are extracted from the answer')
+  assert.ok(interactive.includes("record.other === true"), 'the card schema top-level other row is accepted')
+  const cards = read('src/components/messages/InteractiveCards.tsx')
+  assert.ok(cards.includes('DockedQuestionContext'), 'inline cards respect the dock owner')
+  assert.ok(cards.includes('queuedRef'), 'a send click while streaming is queued, never lost')
+  const mermaid = read('src/components/markdown/MermaidBlock.tsx')
+  assert.equal(mermaid.includes('CopyLabelButton'), false, 'mermaid copy is icon-only')
+  assert.equal(mermaid.includes('<span>{copied'), false, 'mermaid copy no longer prints a text label')
+  assert.equal(mermaid.includes('toolButtonLabel'), false, 'no label-button style remains')
+  assert.ok(mermaid.includes('CopyIconButton'), 'icon-only copy button exists')
 })

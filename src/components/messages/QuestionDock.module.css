@@ -1,0 +1,39 @@
+/* Question dock — the live question card sits right above the composer and
+   rises out of it (Mistral Vibe reference). */
+
+.dock {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 8px;
+  animation: dock-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dock > * {
+  width: 100%;
+  max-width: 640px;
+}
+
+@keyframes dock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.975);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .dock,
+:global(body.motion-reduced) .dock {
+  animation: none;
+}
+
+@media (max-width: 600px) {
+  .dock {
+    margin-bottom: 6px;
+  }
+}

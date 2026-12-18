@@ -185,10 +185,6 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
       return null
     }
   }
-  const question = asText(record.question, 200)
-  if (!question) {
-    return null
-  }
   const steps: QuestionnaireStep[] = []
   const seenStepIds = new Set<string>()
   for (const item of (Array.isArray(record.steps) ? record.steps : []).slice(0, MAX_STEPS)) {
@@ -205,6 +201,13 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
         .filter((item) => item.length > 0)
         .slice(0, MAX_QUESTIONS)
     : []
+  /* v2.19 — the headline may be omitted when a step or a free-text question
+     already carries the question; fall back to the first one instead of
+     dropping the whole card. */
+  const question = asText(record.question, 200) || steps[0]?.question || questions[0] || ''
+  if (!question) {
+    return null
+  }
   const questionnaire = steps.length >= 1 || questions.length >= 2
   if (!questionnaire && !Array.isArray(record.options)) {
     return null
@@ -240,7 +243,7 @@ export const parseInteractiveSpec = (raw: string): InteractiveSpec | null => {
     ...(questionnaire && questions.length >= 2 ? { questions } : {}),
     ...(questionnaire && steps.length > 0 ? { steps } : {}),
     multi,
-    allowCustom: sensitive ? false : record.allowCustom !== false,
+    allowCustom: sensitive ? false : record.allowCustom !== false || record.other === true,
     skippable: sensitive ? false : record.skippable === true,
     ...(asText(record.actionLabel, 24) ? { actionLabel: asText(record.actionLabel, 24) } : {}),
   }
@@ -381,6 +384,21 @@ export const markCardDone = (key: string, selected: string[], custom: string, an
 
 export const getCardState = (key: string): InteractiveCardState =>
   useInteractiveState.getState().cards[key] ?? { selected: [], custom: '', answers: [], stepStates: {}, done: false }
+
+/** v2.19 — بطاقات الأسئلة المكتملة في نص الإجابة، بترتيب ظهورها. تُقرأ من
+ *  سياج gemo-interactive المغلق فقط (خلال البث لا يظهر شيء حتى يُغلق السياج). */
+export const interactiveCardsOf = (markdown: string): InteractiveSpec[] => {
+  const cards: InteractiveSpec[] = []
+  const fence = /```(?:gemo[-_]interactive)[^\n]*\n([\s\S]*?)```/g
+  let match: RegExpExecArray | null
+  while ((match = fence.exec(markdown)) !== null) {
+    const spec = parseInteractiveSpec(match[1] ?? '')
+    if (spec) {
+      cards.push(spec)
+    }
+  }
+  return cards
+}
 
 export const forgetInteractiveCardsForMessages = (messageIds: string[]) => {
   if (messageIds.length === 0) {

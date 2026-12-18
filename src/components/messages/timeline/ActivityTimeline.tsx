@@ -36,7 +36,6 @@ import {
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'
 import type { ActivityIcon } from '../../../services/chat/activity.js'
-import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
@@ -75,11 +74,10 @@ import styles from './ActivityTimeline.module.css'
 
 type Translate = ReturnType<typeof useTranslate>
 
-/* v2.18 — distinct glyph per operation (Mistral Vibe timeline): the model's
-   activity icon from the event model maps to one Heroicon here, so search,
-   page reads, files, memory, skills and commands are told apart at a glance.
-   Only a live row carries the animated 9-square loader; a settled row rests on
-   its own operation icon and a failed row turns it red. */
+/* v2.19 — every operation keeps its own glyph at all times (the Thinking row
+   keeps its Brain icon, never replaced). The live row is shown by animating
+   its own glyph (.opIconLive) — the moving 9-square loader never appears in
+   timeline rows or in the header. A failed row turns its glyph red. */
 const GLYPH_ICONS: Record<ActivityIcon, ComponentType<LucideProps>> = {
   thinking: BrainIcon,
   plan: ListChecksIcon,
@@ -120,16 +118,13 @@ const RowGlyph = ({
   failed?: boolean
   className?: string
 }) => {
-  if (active) {
-    return <SquaresLoader size={15} className={clsx(styles.opIcon, styles.opIconActive, className)} />
-  }
   const Glyph = GLYPH_ICONS[icon] ?? TerminalSquareIcon
   return (
     <Glyph
       size={15}
       strokeWidth={1.8}
       aria-hidden
-      className={clsx(styles.opIcon, failed && styles.opIconFailed, className)}
+      className={clsx(styles.opIcon, active && styles.opIconLive, failed && styles.opIconFailed, className)}
     />
   )
 }
@@ -540,20 +535,16 @@ const ThinkingRow = ({
   step,
   streaming,
   messageId,
-  carryPhase = false,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   streaming: boolean
   messageId: string
-  carryPhase?: boolean
 }) => {
   const t = useTranslate()
-  const lastBlock = step.blocks.at(-1)
-  const active = streaming && lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
+  const active = streaming && step.blocks.some((block) => block.startedAt !== undefined && block.endedAt === undefined)
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
   const paced = usePacedText(rawContent, active)
-  const generatingPhase = carryPhase && !active && streaming
-  const live = active || generatingPhase
+  const live = active
   const durationMs = thinkingSpanMs(step.blocks)
   const duration = durationMs !== undefined ? formatDurationMs(durationMs) : undefined
   const triggerLabel = live ? <TextShimmer text={t('messageThinking')} active /> : t('messageThinking')
@@ -565,15 +556,17 @@ const ThinkingRow = ({
   return (
     <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
       <span className={styles.rowLead} aria-hidden>
-        {live ? (
-          <SquaresLoader size={15} />
-        ) : (
-          <BrainIcon size={15} strokeWidth={1.8} className={styles.leadIcon} />
-        )}
+        <BrainIcon
+          size={15}
+          strokeWidth={1.8}
+          className={clsx(styles.leadIcon, live && styles.opIconLive)}
+        />
       </span>
       <div className={styles.thinkingBody}>
         <Reasoning isStreaming={active}>
-          <ReasoningTrigger aria-label={triggerAria}>{triggerLabel}</ReasoningTrigger>
+          <ReasoningTrigger className={styles.thinkingSticky} aria-label={triggerAria}>
+            {triggerLabel}
+          </ReasoningTrigger>
           <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active || paced.catching}>
             {paced.display}
           </ReasoningContent>
@@ -989,7 +982,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     [model.items]
   )
   const firstThinkingId = thinkingItems[0]?.id
-  const lastThinkingId = thinkingItems.at(-1)?.id
   const activeId = model.active?.id ?? null
   const headerTime = header.durationMs > 0 ? formatDurationMs(header.durationMs) : undefined
   const headerLabel = (() => {
@@ -1007,6 +999,37 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         return t('actHeaderCompleted')
     }
   })()
+
+  // Follow the live output inside the capped list: while the user stays near
+  // the bottom, newly streamed text (thinking or rows) stays in view. Scrolling
+  // up stops the follow; the sticky Thinking trigger remains reachable.
+  const followRef = useRef(true)
+  useEffect(() => {
+    if (!streaming) {
+      followRef.current = true
+    }
+  }, [streaming])
+  useEffect(() => {
+    if (!streaming || !open) {
+      return
+    }
+    const list = listRef.current
+    if (!list) {
+      return
+    }
+    const apply = () => {
+      if (followRef.current) {
+        list.scrollTop = list.scrollHeight
+      }
+    }
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(list)
+    for (const child of Array.from(list.children)) {
+      observer.observe(child)
+    }
+    return () => observer.disconnect()
+  }, [streaming, open, model.items.length])
 
   // Keep the active row visible INSIDE the capped list only — never scroll the
   // page. Only react to a changed active row, not every second tick.
@@ -1052,12 +1075,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
       case 'thinking':
         row =
           thinkingEnabled && step?.type === 'thinking' && item.id === firstThinkingId ? (
-            <ThinkingRow
-              step={step}
-              streaming={streaming}
-              messageId={messageId}
-              carryPhase={item.id === lastThinkingId && streaming && !model.active}
-            />
+            <ThinkingRow step={step} streaming={streaming} messageId={messageId} />
           ) : null
         break
       case 'web.search':
@@ -1108,11 +1126,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >
-          {header.phase === 'working' ? (
-            <span className={styles.headerIcon} aria-hidden>
-              <SquaresLoader size={16} />
-            </span>
-          ) : null}
           <TextShimmer
             className={clsx(styles.headerLabel, header.phase === 'working' && styles.headerLive)}
             text={headerLabel}
@@ -1123,7 +1136,15 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         </button>
         <div className={clsx(styles.collapse, open && styles.collapseOpen)} aria-hidden={!open}>
           <div className={styles.collapseInner}>
-            <ol ref={listRef} className={styles.list} role="list">
+            <ol
+              ref={listRef}
+              className={styles.list}
+              role="list"
+              onScroll={(event) => {
+                const el = event.currentTarget
+                followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+              }}
+            >
               {rows}
             </ol>
           </div>

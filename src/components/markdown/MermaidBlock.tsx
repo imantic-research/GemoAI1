@@ -49,7 +49,7 @@ const Brand = () => (
   </span>
 )
 
-const CopyLabelButton = ({ code, label }: { code: string; label: string }) => {
+const CopyIconButton = ({ code }: { code: string }) => {
   const t = useTranslate()
   const [copied, setCopied] = useState(false)
   const timerRef = useRef<number | undefined>(undefined)
@@ -57,9 +57,9 @@ const CopyLabelButton = ({ code, label }: { code: string; label: string }) => {
   return (
     <button
       type="button"
-      className={clsx(styles.toolButton, styles.toolButtonLabel, copied && styles.toolButtonDone)}
-      aria-label={t('copy')}
-      title={t('copy')}
+      className={clsx(styles.toolButton, copied && styles.toolButtonDone)}
+      aria-label={copied ? t('copied') : t('copy')}
+      title={copied ? t('copied') : t('copy')}
       onClick={() => {
         void copyText(code).then((ok) => {
           if (!ok) {
@@ -71,11 +71,10 @@ const CopyLabelButton = ({ code, label }: { code: string; label: string }) => {
         })
       }}
     >
-      <span>{copied ? t('copied') : label}</span>
       {copied ? (
-        <CheckIcon size={14} strokeWidth={2} aria-hidden />
+        <CheckIcon size={15} strokeWidth={2} aria-hidden />
       ) : (
-        <CopyIcon size={14} strokeWidth={2} aria-hidden />
+        <CopyIcon size={15} strokeWidth={1.9} aria-hidden />
       )}
     </button>
   )
@@ -184,7 +183,7 @@ export const MermaidBlock = memo(function MermaidBlock({
             <Maximize2 size={15} strokeWidth={1.9} aria-hidden />
           </button>
           {viewToggle}
-          <CopyLabelButton code={code} label={t('copy')} />
+          <CopyIconButton code={code} />
         </div>
         <Brand />
       </div>
@@ -209,7 +208,7 @@ export const MermaidBlock = memo(function MermaidBlock({
                 <div className={clsx(styles.header, styles.headerSheet)}>
                   <Brand />
                   <div className={clsx(styles.toolbar, styles.toolbarEnd)}>
-                    <CopyLabelButton code={code} label={t('copy')} />
+                    <CopyIconButton code={code} />
                     {viewToggleSheet}
                     <button
                       type="button"

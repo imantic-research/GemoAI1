@@ -467,7 +467,7 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
         id: event.eventId,
         operation: 'thinking',
         icon: 'thinking',
-        status: 'completed',
+        status: event.status === 'active' ? 'active' : 'completed',
         startedAt: event.timestamp,
         label: { kind: 'key', key: 'messageThinking' },
         event,
@@ -562,16 +562,19 @@ export const deriveActivityTimeline = (
         })
         break
       }
-      case 'thinking':
+      case 'thinking': {
+        // A thinking row is active while any of its blocks is still open.
+        const open = streaming && step.blocks.some((block) => block.startedAt !== undefined && block.endedAt === undefined)
         push({
           eventId: step.key,
           eventType: 'model_thinking',
           operation: 'thinking',
-          status: 'completed',
+          status: open ? 'active' : 'completed',
           timestamp: thinkingTime(step.blocks),
           step,
         })
         break
+      }
       case 'image':
         push({
           eventId: step.key,

@@ -23,6 +23,19 @@
   animation: card-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* Docked above the composer (v2.19): full dock width, a bit more presence,
+   rises out of the send box. */
+.cardDocked {
+  max-width: 100%;
+  margin: 0;
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l2) 80%, var(--dsw-alias-label-primary) 6%);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, #000 10%, transparent),
+    0 18px 48px color-mix(in srgb, #000 22%, transparent);
+  animation: none;
+}
+
 .header {
   display: flex;
   align-items: flex-start;
