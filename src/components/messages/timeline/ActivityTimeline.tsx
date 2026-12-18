@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   BookOpenIcon,
@@ -36,10 +36,7 @@ import {
 
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'
-import type { ResearchProgressPart } from '../../../services/tools/types.js'
-
-import { SquaresLoader } from '@/components/ui/squares-loader.js'
-import { ThinkingDots } from '@/components/ui/ThinkingDots.js'
+import { Orb } from '@/components/ui/thinking-orb.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
@@ -51,10 +48,10 @@ import { showToast } from '../../base/toastState.js'
 import {
   commandOfStep,
   deriveActivityHeader,
+  deriveActivityLiveSub,
   deriveActivityTimeline,
   executionStatusOf,
   exitCodeOf,
-  formatActivityDuration,
   formatDurationMs,
   redactSecrets,
   thinkingSpanMs,
@@ -68,17 +65,18 @@ import { DiffDetail } from './shared.js'
 import styles from './ActivityTimeline.module.css'
 
 /**
- * الجولة 15 — نظام النشاط الموحّد (استبدال كامل لـ GemoActivityTimeline):
- * لغة مرجعية واحدة من اللقطات — رأس مدة قابل للطي («Working for 1m 22s ⌄» /
- * «Worked for 24s ⌄»)، سكة عمودية رفيعة متصلة، صفوف مضغوطة بأيقونات Lucide
- * متسقة (15px / خط 1.8)، عنوان قصير مفهوم + اسم الملف عريض، سهم طيّ يتبع
- * العنوان، وحاوية Command/Output مستديرة بتبويبين حقيقيين. كل الحالات من
- * أحداث التنفيذ الفعلية — لا بيانات استعراضية ولا نجاح قبل نجاح حقيقي.
+ * Unified activity timeline root rebuild:
+ * - one header + live sub-status crossfade (220 ms) + one unified row model;
+ * - deep research renders through the same SearchRow as normal search (no second rail);
+ * - one Thinking row per reply with the animated Orb;
+ * - real timestamps, skipped (not failed) for interrupted work, stable ids;
+ * - capped, thin-scrollbar list with gentle active-row scroll-into-view;
+ * - every known operation has its own measured Lucide icon (15px).
  */
 
 type Translate = ReturnType<typeof useTranslate>
 
-/* أيقونات العمليات — مكتبة واحدة (Lucide) بوزن ومقاس موحّدين عبر CSS */
+/* Process icons — one Lucide set, one stroke weight and size via CSS */
 const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
   thinking: BrainIcon,
   plan: ListChecksIcon,
@@ -102,7 +100,6 @@ const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
   'life-buoy': LifeBuoyIcon,
   lock: LockIcon,
   download: DownloadIcon,
-  brain: BrainIcon,
   database: DatabaseIcon,
   compress: Minimize2Icon,
   sparkles: SparklesIcon,
@@ -114,7 +111,6 @@ const OpIcon = ({ icon, className }: { icon: ActivityIcon; className?: string })
   return <Component className={className} />
 }
 
-/** interpolate('Created {file}', {file:'index.html'}) — بلا أي HTML */
 const interpolate = (template: string, params?: Record<string, string>): string =>
   params ? template.replace(/\{(\w+)\}/g, (_, key) => params[key] ?? `{${key}}`) : template
 
@@ -125,7 +121,7 @@ const labelOf = (item: ActivityItem, t: Translate): string => {
   return interpolate(t(item.label.key), item.label.params ?? item.params)
 }
 
-/** نبضة ثانية واحدة أثناء البث فقط — قاعدة زمنية واحدة للرأس (بلا إعادة رسم مستمرة) */
+/** One-second tick while streaming only — one time rule for header and live rows. */
 const useNowTick = (active: boolean): number => {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -138,9 +134,8 @@ const useNowTick = (active: boolean): number => {
   return now
 }
 
-/* ---------------- حاوية Command / Output — التبويبان الحقيقيان ---------------- */
+/* ---------------- Command / Output tabs ---------------- */
 
-/** تلوين هيكلية الأمر بدرجة هادئة: الأمر ← لون العلامة، الرايات والتحويلات ← درجات رمادية/دافئة */
 const highlightCommand = (command: string): ReactNode => {
   const tokens = command.split(/(\s+)/)
   let commandBoundary = true
@@ -183,15 +178,12 @@ const CommandOutput = ({
   idPrefix,
 }: {
   command: string
-  /** المخرجات الحقيقية كما كتبها المحرك (stdout) */
   detail: string
-  /** الخطأ الحقيقي (stderr) إن وُجد */
   errorText: string
   status: 'exited' | 'running' | 'failed' | 'cancelled'
   idPrefix: string
 }) => {
   const t = useTranslate()
-  // v0.8.0 — اسمان موحّدان للمخرجات (view.ts): output / errorOutput
   const { output, errorOutput } = executionOutputs(detail, errorText)
   const hasOutput = Boolean(output || errorOutput)
   const [tab, setTab] = useState<'command' | 'output'>(hasOutput && !command ? 'output' : 'command')
@@ -309,7 +301,7 @@ const CommandOutput = ({
   )
 }
 
-/* ---------------- جسم التفاصيل العام (ملخص / diff / خطأ / معاينة ملف) ---------------- */
+/* ---------------- Shared detail body ---------------- */
 
 const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) => {
   const t = useTranslate()
@@ -357,9 +349,8 @@ const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) =
   )
 }
 
-/* ---------------- صف الأداة العام — العنوان + اسم الملف عريض + السهم ---------------- */
+/* ---------------- Generic tool row ---------------- */
 
-/** يبرز اسم الملف داخل التسمية («Viewed fix2.png») كما في المرجع */
 const RowTitle = ({ item, t }: { item: ActivityItem; t: Translate }) => {
   const label = labelOf(item, t)
   const resource = item.description ?? ''
@@ -376,24 +367,34 @@ const RowTitle = ({ item, t }: { item: ActivityItem; t: Translate }) => {
   return <span className={styles.rowTitleText}>{label}</span>
 }
 
+const statusTextOf = (item: ActivityItem, now: number | undefined, t: Translate): string | undefined => {
+  if (item.status === 'failed') {
+    return t('actStatusFailed')
+  }
+  if (item.status === 'cancelled') {
+    return t('actStatusCancelled')
+  }
+  if (item.status === 'skipped') {
+    return t('actStatusSkipped')
+  }
+  if (item.status === 'active' && item.startedAt && now) {
+    return formatDurationMs(Math.max(0, now - item.startedAt))
+  }
+  return undefined
+}
+
 const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const active = item.status === 'active'
   const failed = item.status === 'failed'
-  const cancelled = item.status === 'cancelled'
+  const cancelled = item.status === 'cancelled' || item.status === 'skipped'
   const event = item.event
   const command = commandOfStep(event?.step)
   const hasCommandOutput = Boolean(command)
   const expandable =
     Boolean(command) || (event !== undefined && (event.result !== undefined || event.error !== undefined || event.stage !== undefined))
-  const statusText = failed
-    ? t('actStatusFailed')
-    : cancelled
-      ? t('actStatusCancelled')
-      : active && item.startedAt && now
-        ? formatActivityDuration(item.startedAt, now)
-        : undefined
+  const statusText = statusTextOf(item, now, t)
   const detail = event?.result?.detail ?? ''
   const errorText = event?.error ?? ''
   const executionStatus = executionStatusOf(item.status)
@@ -449,7 +450,7 @@ const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   )
 }
 
-/** مجموعة عمليات الملفات المتتالية — تتوسع لأعضائها الحقيقيين */
+/** Consecutive file operations collapse into one real group row. */
 const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
@@ -489,7 +490,7 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   )
 }
 
-/* ---------------- صف التفكير — Reasoning من الجذور (prompt-kit) ---------------- */
+/* ---------------- Thinking row — one per reply, prompt-kit Reasoning + Orb ---------------- */
 
 const ThinkingRow = ({
   step,
@@ -497,27 +498,26 @@ const ThinkingRow = ({
   reason,
   messageId,
   carryPhase = false,
+  now,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   streaming: boolean
   reason?: string
   messageId: string
   carryPhase?: boolean
+  now?: number
 }) => {
   const t = useTranslate()
   const lastBlock = step.blocks.at(-1)
   const active = streaming && lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
-  // v2.2 — كشف OpenCode المُوقّت لمتن التفكير: الدفعات فورية والتراكم
-  // الكبير يُكشف بشرائح مقيّدة — لا typewriter ولا ولادة كلمات.
   const paced = usePacedText(rawContent, active)
   const generatingPhase = carryPhase && !active && streaming
   const live = active || generatingPhase
-  // v0.8.0 — «Thought for Xs» من المصدر الواحد (activity.ts): لا حساب محلي
-  // مكرر، فالرقم هنا يطابق رقم رأس الجدول دائماً.
   const durationMs = thinkingSpanMs(step.blocks)
   const duration = durationMs !== undefined ? formatDurationMs(durationMs) : undefined
-  // Vibe-style row: animated dot grid while live, check mark when settled.
+  const startedAt = step.blocks.find((block) => typeof block.startedAt === 'number')?.startedAt
+  const liveDuration = active && startedAt && now ? formatDurationMs(Math.max(0, now - startedAt)) : undefined
   const triggerLabel = live ? (
     <TextShimmer text={t('messageThinking')} active />
   ) : duration ? (
@@ -528,23 +528,20 @@ const ThinkingRow = ({
   return (
     <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
       <span className={styles.rowLead} aria-hidden>
-        {live ? <ThinkingDots size={15} /> : <CircleCheckIcon className={styles.leadIcon} />}
+        {live ? (
+          <Orb state="reasoning" variant="twins" size={16} speed={1} label={t('messageThinking')} className={styles.orb} />
+        ) : (
+          <CircleCheckIcon className={styles.leadIcon} />
+        )}
       </span>
       <div className={styles.thinkingBody}>
-        {/* prompt-kit Reasoning: auto-opens while streaming, stays open after
-            completion; content height animates through ResizeObserver. */}
         <Reasoning isStreaming={active}>
           <ReasoningTrigger>
             {triggerLabel}
             {reason && !live ? <span className={styles.rowReason}>{reason}</span> : null}
+            {liveDuration ? <span className={styles.rowMeta}>{liveDuration}</span> : null}
           </ReasoningTrigger>
-          {/* v2.2 — no blur layer and no word birth: usePacedText is the only
-              text motion inside the thinking box. */}
-          <ReasoningContent
-            markdown
-            cacheKey={`${messageId}-${step.key}`}
-            loading={active || paced.catching}
-          >
+          <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active || paced.catching}>
             {paced.display}
           </ReasoningContent>
         </Reasoning>
@@ -553,7 +550,8 @@ const ThinkingRow = ({
   )
 }
 
-/** استعلام بحث دوّار أثناء العمل (سلوك حي محفوظ) */
+/* ---------------- Unified search row — quick search and deep research ---------------- */
+
 const useQueryTicker = (active: boolean) => {
   const [tick, setTick] = useState(0)
   useEffect(() => {
@@ -566,13 +564,6 @@ const useQueryTicker = (active: boolean) => {
   return tick
 }
 
-/**
- * صف البحث السريع — v2.14 (تصميم beUI 2026 «Citations»):
- * استعلام حي أثناء العمل («Searching… <query>» دوّار)، وعند الاكتمال
- * «Found N sources» + رصة فافيكونات المصادر (CitationStack) — والنقرة
- * تفتح مجموعة Citations الخاصة بنفس الرسالة أسفل الرد (لا لوحة جانبية
- * بعد اليوم: المصادر صارت ملك الرد نفسه).
- */
 type SearchFilter = 'all' | 'web' | 'news'
 
 const hostOf = (url: string): string => {
@@ -608,7 +599,6 @@ const SearchFavicon = ({ source }: { source: { url: string; siteIcon: string | n
   )
 }
 
-/** Vibe-style search results card: query header, filter chips, source rows. */
 const SearchResultsCard = ({ step }: { step: Extract<Step, { type: 'search' }> }) => {
   const t = useTranslate()
   const [filter, setFilter] = useState<SearchFilter>('all')
@@ -630,9 +620,7 @@ const SearchResultsCard = ({ step }: { step: Extract<Step, { type: 'search' }> }
       <div className={styles.searchCardHead}>
         <SearchIcon className={styles.searchCardIcon} aria-hidden />
         <span className={styles.searchCardQuery}>{query}</span>
-        <span className={styles.searchCardCount}>
-          {t('searchResultsCount', { count: String(results.length) })}
-        </span>
+        <span className={styles.searchCardCount}>{t('searchResultsCount', { count: String(results.length) })}</span>
       </div>
       {filters.length > 1 ? (
         <div className={styles.searchFilters} role="tablist" aria-label={t('searchResult')}>
@@ -674,27 +662,55 @@ const SearchResultsCard = ({ step }: { step: Extract<Step, { type: 'search' }> }
   )
 }
 
-const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string }) => {
+const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: string; now?: number }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(true)
   const step = item.event?.step
-  if (!step || step.type !== 'search') {
+  const isSearch = step?.type === 'search'
+  const isResearch = step?.type === 'research'
+  const queries = isSearch
+    ? step.queries
+    : isResearch
+      ? step.block.queries
+      : []
+  const live = item.status === 'active'
+  const tick = useQueryTicker(live && queries.length > 1)
+  if (!step || (!isSearch && !isResearch)) {
     return null
   }
-  const wip = step.status === 'wip'
-  const tick = useQueryTicker(wip && step.queries.length > 1)
-  const count = step.results.length
-  const clickable = !wip && count > 0
-  const failed = step.status === 'failed'
+  const sourceItems: CitationItem[] = isSearch
+    ? step.results.map((source, index) => ({
+        id: source.url,
+        index: index + 1,
+        title: source.title,
+        domain: source.siteName || hostOf(source.url),
+        url: source.url,
+      }))
+    : (step.block.sourceMap ?? []).map((source, index) => ({
+        id: source.url,
+        index: index + 1,
+        title: source.title,
+        domain: source.site || hostOf(source.url),
+        url: source.url,
+      }))
+  const count = isSearch ? step.results.length : step.block.sourceMap?.length ?? step.block.sources
+  const failed = item.status === 'failed'
+  const skipped = item.status === 'skipped'
   const label = labelOf(item, t)
-  const openMessageCitations = () => focusCitation(messageId, null)
+  const query = queries.length > 0 ? queries[tick % queries.length] : ''
+  const expandable = isSearch && !live && count > 0
+  const clickable = expandable || (!isSearch && sourceItems.length > 0)
+  const openCitations = () => focusCitation(messageId, null)
   const toggle = () => {
-    if (clickable) {
+    if (expandable) {
       setOpen((value) => !value)
+    } else if (!isSearch && sourceItems.length > 0) {
+      openCitations()
     }
   }
+  const statusText = statusTextOf(item, now, t)
   return (
-    <li className={clsx(styles.row, wip && styles.rowActive, failed && styles.rowFailed)} role="listitem">
+    <li className={clsx(styles.row, live && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
         className={clsx(styles.rowMain, clickable && styles.rowClickable)}
         onClick={toggle}
@@ -710,39 +726,47 @@ const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string 
         }
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
-        aria-expanded={clickable ? open : undefined}
+        aria-expanded={expandable ? open : undefined}
         aria-label={clickable ? t('searchResult') : undefined}
-        onDoubleClick={clickable ? openMessageCitations : undefined}
+        onDoubleClick={expandable ? openCitations : undefined}
       >
-        {wip ? (
-          <ThinkingDots size={15} className={styles.opIcon} />
+        {live ? (
+          <Orb state="searching" variant="lighthouse" size={15} speed={1} label={t('actSearchingWeb')} className={styles.orb} />
         ) : (
           <OpIcon icon={item.icon} className={clsx(styles.opIcon, failed && styles.opIconFailed)} />
         )}
         <span className={styles.rowTitleText}>
-          {wip ? (
+          {live ? (
             <span className={styles.searchLive}>
               <span className={styles.searchIntro}>{label}</span>
-              {step.queries[tick % Math.max(1, step.queries.length)] ? (
+              {query ? (
                 <span key={tick} className={styles.searchQuery}>
-                  {step.queries[tick % Math.max(1, step.queries.length)]}
+                  {query}
                 </span>
               ) : null}
             </span>
+          ) : skipped ? (
+            t('actStatusSkipped')
           ) : (
             interpolate(label, { count: String(count) })
           )}
         </span>
-        {clickable ? (
-          <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
+        {statusText ? (
+          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed, skipped && styles.rowMetaFailed)}>
+            {statusText}
+          </span>
         ) : null}
+        {sourceItems.length > 0 ? <CitationStack citations={sourceItems} /> : null}
+        {expandable ? <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden /> : null}
+        {!isSearch && sourceItems.length > 0 ? <ChevronRightIcon className={styles.chev} aria-hidden /> : null}
       </div>
-      {clickable && open ? <SearchResultsCard step={step} /> : null}
+      {expandable && open ? <SearchResultsCard step={step} /> : null}
     </li>
   )
 }
 
-/** رابط صفحة: فشل = رمادي + tooltip؛ نجاح = رابط حقيقي */
+/* ---------------- Pages row ---------------- */
+
 const PageLink = ({
   page,
   failedTip,
@@ -773,8 +797,7 @@ const PageLink = ({
   </span>
 )
 
-/** صف فتح/قراءة الصفحات/البحث داخلها: توسيع inline بلا صناديق */
-const PagesRow = ({ item, failedTip }: { item: ActivityItem; failedTip?: string }) => {
+const PagesRow = ({ item, failedTip, now }: { item: ActivityItem; failedTip?: string; now?: number }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const step = item.event?.step
@@ -784,16 +807,20 @@ const PagesRow = ({ item, failedTip }: { item: ActivityItem; failedTip?: string 
   const pages = step.type === 'open' ? step.pages : step.type === 'read_link' ? step.links : undefined
   const patterns = step.type === 'find' ? step.patterns : undefined
   const failed = item.status === 'failed'
+  const skipped = item.status === 'skipped'
   const count = pages?.length ?? patterns?.length ?? 0
   const label = failed
     ? t('actPagesFailed')
-    : step.type === 'open'
-      ? t(count === 1 ? 'toolOpenOneIntro' : 'toolOpensIntro', { count: String(count) })
-      : step.type === 'read_link'
-        ? item.status === 'active'
-          ? t('readingLink')
-          : t(count === 1 ? 'toolOpenOneIntro' : 'toolOpensIntro', { count: String(count) })
-        : t('toolFindIntro')
+    : skipped
+      ? t('actStatusSkipped')
+      : step.type === 'open'
+        ? t(count === 1 ? 'toolOpenOneIntro' : 'toolOpensIntro', { count: String(count) })
+        : step.type === 'read_link'
+          ? item.status === 'active'
+            ? t('readingLink')
+            : t(count === 1 ? 'toolOpenOneIntro' : 'toolOpensIntro', { count: String(count) })
+          : t('toolFindIntro')
+  const statusText = statusTextOf(item, now, t)
   return (
     <li className={clsx(styles.row, failed && styles.rowFailed)} role="listitem">
       <div
@@ -812,6 +839,9 @@ const PagesRow = ({ item, failedTip }: { item: ActivityItem; failedTip?: string 
       >
         <OpIcon icon={item.icon} className={clsx(styles.opIcon, failed && styles.opIconFailed)} />
         <span className={styles.rowTitleText}>{label}</span>
+        {statusText ? (
+          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>{statusText}</span>
+        ) : null}
         {open ? (
           <ChevronDownIcon className={styles.chev} aria-hidden />
         ) : (
@@ -835,188 +865,43 @@ const PagesRow = ({ item, failedTip }: { item: ActivityItem; failedTip?: string 
   )
 }
 
-/**
- * صف البحث العميق — v2.14: سكة أطوار 2026 من الجذور (نمط Claude Deep Research):
- * رأس واحد «Deep Research» بحالة حية + رصة فافيكونات المصادر (النقرة تفتح
- * مجموعة Citations تبع نفس الرسالة)، وتحته سكة الأطوار الخمسة:
- * Planning → Searching (باستعلام دوّار حي) → Reading → Cross-verifying →
- * Writing — كل طور أيقونته وحالته (منجز ✓ / نشط ◆ دوّار / قادم خافت)،
- * وبطاقات النتائج (sources / corroborated / conflicts / gaps) تحته.
- */
-const RESEARCH_PHASES = ['planning', 'searching', 'reading', 'analyzing', 'writing'] as const
+/* ---------------- Live sub-status (crossfade 220 ms) ---------------- */
 
-const phaseStateOf = (phase: string, blockPhase: string): 'done' | 'active' | 'pending' => {
-  if (blockPhase === 'done') {
-    return 'done'
-  }
-  if (blockPhase === 'failed') {
-    // A failed run settles everything it actually finished before the drop.
-    const current = RESEARCH_PHASES.indexOf(phase as (typeof RESEARCH_PHASES)[number])
-    const reached = RESEARCH_PHASES.indexOf(blockPhase as (typeof RESEARCH_PHASES)[number])
-    return reached === -1 || current < reached ? 'pending' : 'done'
-  }
-  const current = RESEARCH_PHASES.indexOf(phase as (typeof RESEARCH_PHASES)[number])
-  const reached = RESEARCH_PHASES.indexOf(blockPhase as (typeof RESEARCH_PHASES)[number])
-  if (current < reached) {
-    return 'done'
-  }
-  if (current === reached) {
-    return 'active'
-  }
-  return 'pending'
-}
-
-const ResearchRow = ({
-  item,
-  streaming,
-  messageId,
-}: {
-  item: ActivityItem
-  streaming: boolean
-  messageId: string
-}) => {
-  const t = useTranslate()
-  const step = item.event?.step
-  if (!step || step.type !== 'research') {
+const LiveSub = ({ text }: { text?: string }) => {
+  const [previous, setPrevious] = useState<string | undefined>(undefined)
+  const [current, setCurrent] = useState(text)
+  const [changing, setChanging] = useState(false)
+  useEffect(() => {
+    if (text === current) {
+      return
+    }
+    setPrevious(current)
+    setCurrent(text)
+    setChanging(true)
+    const timer = setTimeout(() => {
+      setPrevious(undefined)
+      setChanging(false)
+    }, 220)
+    return () => clearTimeout(timer)
+  }, [text, current])
+  if (!text) {
     return null
   }
-  const block: ResearchProgressPart = step.block
-  const active = streaming && block.phase !== 'done' && block.phase !== 'failed'
-  const failed = block.phase === 'failed'
-  const tick = useQueryTicker(active && block.phase === 'searching' && block.queries.length > 0)
-  const sourceItems: CitationItem[] = (block.sourceMap ?? []).map((source, index) => ({
-    id: source.url,
-    index: index + 1,
-    title: source.title,
-    domain: source.site,
-    url: source.url,
-  }))
-  const openMessageCitations = () => {
-    if (sourceItems.length > 0) {
-      focusCitation(messageId, null)
-    }
-  }
-  const phaseMeta: Record<string, string | undefined> = {
-    planning: block.queries.length > 0 ? t('researchQueriesCount', { count: String(block.queries.length) }) : undefined,
-    searching:
-      active && block.queries.length > 0
-        ? block.queries[tick % block.queries.length]
-        : block.searched > 0
-          ? t('researchQueriesProgress', {
-              done: String(block.searched),
-              total: String(block.queries.length),
-              sources: String(block.sources),
-            })
-          : undefined,
-    reading: block.read > 0 ? t('researchReadCount', { count: String(block.read) }) : undefined,
-    analyzing:
-      block.verification && (block.verification.corroborated.length > 0 || block.verification.conflicts.length > 0)
-        ? t('researchVerificationSummary', {
-            corroborated: String(block.verification.corroborated.length),
-            conflicts: String(block.verification.conflicts.length),
-          })
-        : undefined,
-    writing: undefined,
-  }
-  const headerMeta = active
-    ? `${block.searched}/${block.queries.length}`
-    : `${block.sources}`
   return (
-    <li className={clsx(styles.row, active && styles.rowActive, failed && styles.rowFailed)} role="listitem">
-      <div
-        className={clsx(styles.rowMain, sourceItems.length > 0 && styles.rowClickable)}
-        onClick={sourceItems.length > 0 ? openMessageCitations : undefined}
-        onKeyDown={
-          sourceItems.length > 0
-            ? (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  openMessageCitations()
-                }
-              }
-            : undefined
-        }
-        role={sourceItems.length > 0 ? 'button' : undefined}
-        tabIndex={sourceItems.length > 0 ? 0 : undefined}
-        aria-label={t('researchCardTitle')}
-      >
-        <OpIcon icon="book" className={clsx(styles.opIcon, active && styles.opIconActive, failed && styles.opIconFailed)} />
-        <span className={styles.rowTitleText}>{t('researchCardTitle')}</span>
-        {failed ? <span className={styles.rowMetaFailed}>{t('researchStatusFailed')}</span> : null}
-        {!failed ? <span className={styles.rowMeta}>{headerMeta}</span> : null}
-        {sourceItems.length > 0 ? <CitationStack citations={sourceItems} /> : null}
-        {sourceItems.length > 0 ? (
-          <ChevronRightIcon className={styles.chev} aria-hidden />
-        ) : null}
-      </div>
-      {/* سكة الأطوار الخمسة — تقدم حي دقيق بدل عنوان طور واحد يتغير */}
-      <div className={styles.researchRail} aria-hidden={!active && !failed}>
-        {RESEARCH_PHASES.map((phase) => {
-          const state = phaseStateOf(phase, block.phase)
-          return (
-            <span
-              key={phase}
-              className={clsx(
-                styles.researchPhase,
-                state === 'active' && styles.researchPhaseActive,
-                state === 'done' && styles.researchPhaseDone,
-                failed && state === 'pending' && styles.researchPhaseMuted
-              )}
-            >
-              <span className={styles.researchPhaseIcon}>
-                {state === 'done' ? (
-                  <CircleCheckIcon />
-                ) : state === 'active' ? (
-                  <SquaresLoader />
-                ) : (
-                  <span className={styles.researchPhaseDot} />
-                )}
-              </span>
-              <span className={styles.researchPhaseLabel}>
-                {t(
-                  phase === 'planning'
-                    ? 'researchPhasePlanning'
-                    : phase === 'searching'
-                      ? 'researchPhaseSearching'
-                      : phase === 'reading'
-                        ? 'researchPhaseReading'
-                        : phase === 'analyzing'
-                          ? 'researchPhaseVerifying'
-                          : 'researchPhaseWriting'
-                )}
-              </span>
-              {phaseMeta[phase] ? <span className={styles.researchPhaseMeta}>{phaseMeta[phase]}</span> : null}
-            </span>
-          )
-        })}
-      </div>
-      {(block.verification || (block.sourceMap?.length ?? 0) > 0) && !failed ? (
-        <div className={styles.researchChips}>
-          <span className={styles.researchChip}>
-            {t('researchSourcesChip', { count: String(block.sourceMap?.length ?? block.sources) })}
-          </span>
-          {(block.verification?.corroborated.length ?? 0) > 0 ? (
-            <span className={clsx(styles.researchChip, styles.researchChipOk)}>
-              {t('researchVerifiedChip', { count: String(block.verification?.corroborated.length ?? 0) })}
-            </span>
-          ) : null}
-          {(block.verification?.conflicts.length ?? 0) > 0 ? (
-            <span className={clsx(styles.researchChip, styles.researchChipWarn)}>
-              {t('researchConflictsChip', { count: String(block.verification?.conflicts.length ?? 0) })}
-            </span>
-          ) : null}
-          {(block.verification?.gaps.length ?? 0) > 0 ? (
-            <span className={styles.researchChip}>
-              {t('researchGapsChip', { count: String(block.verification?.gaps.length ?? 0) })}
-            </span>
-          ) : null}
-        </div>
+    <span className={styles.liveSub} aria-live="polite">
+      {changing && previous ? (
+        <span key={`out-${previous}`} className={clsx(styles.liveSubText, styles.liveSubOut)}>
+          {previous}
+        </span>
       ) : null}
-    </li>
+      <span key={`in-${text}`} className={clsx(styles.liveSubText, changing && styles.liveSubIn)}>
+        {text}
+      </span>
+    </span>
   )
 }
 
-/* ---------------- المكوّن الرئيسي — رأس واحد + سكة واحدة + صفوف موحّدة ---------------- */
+/* ---------------- Main timeline ---------------- */
 
 export const ActivityTimeline = memo(function ActivityTimeline({
   steps,
@@ -1031,20 +916,19 @@ export const ActivityTimeline = memo(function ActivityTimeline({
 }: {
   steps: Step[]
   streaming: boolean
-  /** نمط العرض: chat = بلا سكة؛ agent = السكة الكاملة المتصلة */
-  variant: 'chat' | 'tools'
-  /** عنوان الحالة عندما لا عملية ملموسة نشطة («Generating response…») */
+  /** display mode: compact (no rail) or full (rail + grouped file operations) */
+  variant: 'compact' | 'full'
   liveTitle?: string
   thinkingEnabled?: boolean
   thinkingReason?: string
   messageId: string
-  /** نتيجة الرسالة الفعلية (خطأ/إيقاف مستخدم) — تصحو رأس «Failed/Cancelled» */
   outcome?: 'failed' | 'cancelled'
   renderPassThrough: (step: Step) => ReactNode
 }) {
   const t = useTranslate()
   const [open, setOpen] = useState(true)
   const now = useNowTick(streaming)
+  const listRef = useRef<HTMLOListElement>(null)
   const model: TimelineModel = useMemo(
     () => deriveActivityTimeline(steps, { streaming, variant }),
     [steps, streaming, variant]
@@ -1053,20 +937,29 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     () => deriveActivityHeader(steps, { streaming, outcome, now }),
     [steps, streaming, outcome, now]
   )
-
-  if (steps.length === 0) {
-    return null
-  }
-
-  const isPassThrough = (step: Step) => step.type === 'image'
-
-  const passThroughSteps = steps.filter(isPassThrough)
-
+  const liveSub = useMemo(
+    () => deriveActivityLiveSub(steps, { streaming, liveTitle, thinkingReason, thinkingEnabled }),
+    [steps, streaming, liveTitle, thinkingReason, thinkingEnabled]
+  )
+  const thinkingItems = useMemo(
+    () => model.items.filter((entry) => entry.operation === 'thinking'),
+    [model.items]
+  )
+  const firstThinkingId = thinkingItems[0]?.id
+  const lastThinkingId = thinkingItems.at(-1)?.id
+  const activeId = model.active?.id ?? null
   const headerTime = header.durationMs > 0 ? formatDurationMs(header.durationMs) : undefined
+  const activeOp = model.active?.operation
+  const activeIsThinking = activeOp === 'thinking' || (!activeOp && thinkingEnabled && steps.some((step) => step.type === 'thinking'))
   const headerLabel = (() => {
     switch (header.phase) {
-      case 'working':
-        return liveTitle ?? (thinkingEnabled ? t('messageThinking') : t('messageResponding'))
+      case 'working': {
+        const workingTime = headerTime ?? formatDurationMs(0)
+        if (activeIsThinking) {
+          return t('actHeaderWorking', { time: workingTime })
+        }
+        return liveTitle ?? t('actHeaderWorking', { time: workingTime })
+      }
       case 'worked':
         return t('actHeaderWorked', { time: headerTime ?? '' })
       case 'failed':
@@ -1077,54 +970,92 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         return t('actHeaderCompleted')
     }
   })()
+  const headerOrb =
+    header.phase === 'working' && !activeIsThinking && activeOp !== undefined
+      ? activeOp === 'web.search' || activeOp === 'research'
+        ? { state: 'searching' as const, variant: 'lighthouse' as const }
+        : activeOp === 'recovery'
+          ? { state: 'retrying' as const, variant: 'surge' as const }
+          : { state: 'working' as const, variant: 'gyro' as const }
+      : null
 
-  const rows = model.items.map((item) => {
-    // Recovery rows stay visible in every state (active, done, failed).
+  // Keep the active row visible; only react to a changed active row, not every tick.
+  useEffect(() => {
+    if (!streaming || !activeId || !open) {
+      return
+    }
+    const list = listRef.current
+    const row = list?.querySelector<HTMLElement>(`[data-row-id="${activeId}"]`)
+    if (!row) {
+      return
+    }
+    const reduce = document.body.classList.contains('motion-off')
+    row.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+  }, [activeId, streaming, open])
+
+  if (steps.length === 0) {
+    return null
+  }
+
+  const isPassThrough = (step: Step) => step.type === 'image'
+  const passThroughSteps = steps.filter(isPassThrough)
+
+  const rows: ReactNode[] = []
+  for (const item of model.items) {
     const step = item.event?.step
+    let row: ReactNode = null
     switch (item.operation) {
       case 'thinking':
-        return thinkingEnabled && step?.type === 'thinking' ? (
-          <ThinkingRow
-            key={item.id}
-            step={step}
-            streaming={streaming}
-            reason={thinkingReason}
-            messageId={messageId}
-            carryPhase={item.id === model.items.filter((entry) => entry.operation === 'thinking').at(-1)?.id && streaming && !model.active}
-          />
-        ) : null
+        row =
+          thinkingEnabled && step?.type === 'thinking' && item.id === firstThinkingId ? (
+            <ThinkingRow
+              step={step}
+              streaming={streaming}
+              reason={thinkingReason}
+              messageId={messageId}
+              carryPhase={item.id === lastThinkingId && streaming && !model.active}
+              now={now}
+            />
+          ) : null
+        break
       case 'web.search':
-        return step?.type === 'search' ? (
-          <SearchRow key={item.id} item={item} messageId={messageId} />
+        row = step?.type === 'search' ? (
+          <SearchRow item={item} messageId={messageId} now={now} />
         ) : (
-          <ToolRow key={item.id} item={item} now={now} />
+          <ToolRow item={item} now={now} />
         )
-      case 'web.read':
-        return step && (step.type === 'open' || step.type === 'read_link' || step.type === 'find') ? (
-          <PagesRow key={item.id} item={item} failedTip={t('toolOpenFailTooltip')} />
-        ) : (
-          <ToolRow key={item.id} item={item} now={now} />
-        )
+        break
       case 'research':
-        return <ResearchRow key={item.id} item={item} streaming={streaming} messageId={messageId} />
-      case 'image.generate':
-        return step?.type === 'image' ? null : (
-          <ToolRow key={item.id} item={item} now={now} />
-        )
-      default:
-        return item.children ? (
-          <GroupRow key={item.id} item={item} now={now} />
+        row = step?.type === 'research' ? (
+          <SearchRow item={item} messageId={messageId} now={now} />
         ) : (
-          <ToolRow key={item.id} item={item} now={now} />
+          <ToolRow item={item} now={now} />
         )
+        break
+      case 'web.read':
+        row = step && (step.type === 'open' || step.type === 'read_link' || step.type === 'find') ? (
+          <PagesRow item={item} failedTip={t('toolOpenFailTooltip')} now={now} />
+        ) : (
+          <ToolRow item={item} now={now} />
+        )
+        break
+      case 'image.generate':
+        row = step?.type === 'image' ? null : <ToolRow item={item} now={now} />
+        break
+      default:
+        row = item.children ? <GroupRow item={item} now={now} /> : <ToolRow item={item} now={now} />
     }
-  }).filter((row) => row !== null)
-
-  // Every activity row stays visible after completion; nothing is folded away.
-  const visible = rows
+    if (row) {
+      rows.push(
+        <div key={item.id} className={styles.rowSlot} data-row-id={item.id}>
+          {row}
+        </div>
+      )
+    }
+  }
 
   return (
-    <div className={clsx(styles.timeline, variant === 'chat' && styles.chat)} aria-label={t('actTimelineAria')}>
+    <div className={clsx(styles.timeline, variant === 'compact' && styles.chat)} aria-label={t('actTimelineAria')}>
       <section className={styles.block}>
         <button
           type="button"
@@ -1133,29 +1064,23 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >
-          {header.phase === 'working' && thinkingEnabled ? (
+          {headerOrb ? (
             <span className={styles.headerIcon} aria-hidden>
-              <ThinkingDots />
+              <Orb {...headerOrb} size={17} speed={1} />
             </span>
           ) : null}
-          {/* v2.2 — الرأس الحي يبقى مركّباً عبر الانتقال: حين تنقلب active
-              يستقر المسح بتلاشٍ 220ms (سلوك OpenCode) بدل تبديل عنيف. */}
           <TextShimmer
             className={clsx(styles.headerLabel, header.phase === 'working' && styles.headerLive)}
             text={headerLabel}
             active={header.phase === 'working'}
           />
-          {header.phase === 'working' && thinkingReason ? (
-            <span className={styles.headerReason}>{thinkingReason}</span>
-          ) : null}
+          <LiveSub text={liveSub} />
           <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} aria-hidden />
         </button>
-        {/* v0.7.9 — طيّ بأسلوب Notion: القائمة تبقى مركّبة، والارتفاع ينساب
-            (grid 0fr→1fr) والصفوف تهبط 5px بتتابع خفيف عند كل فتح. */}
         <div className={clsx(styles.collapse, open && styles.collapseOpen)} aria-hidden={!open}>
           <div className={styles.collapseInner}>
-            <ol className={styles.list} role="list">
-              {visible}
+            <ol ref={listRef} className={styles.list} role="list">
+              {rows}
             </ol>
           </div>
         </div>

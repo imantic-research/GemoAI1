@@ -64,7 +64,7 @@ export const useToolLiveStatus = (
   const withEffort = (title: string): string => (effortLabel ? `${title} · ${effortLabel}` : title)
 
   const model = useMemo(
-    () => deriveActivityTimeline(steps, { streaming, variant: 'tools' }),
+    () => deriveActivityTimeline(steps, { streaming, variant: 'full' }),
     [steps, streaming]
   )
 
