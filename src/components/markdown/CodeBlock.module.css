@@ -129,6 +129,80 @@
   }
 }
 
+/* نص + أيقونة (زر Copy في رأس Mermaid) */
+.actionButtonLabel {
+  width: auto;
+  gap: 5px;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* ---------- Mermaid (Vibe style, v2.17) ----------
+ * One elevated canvas card: brand + Copy + diagram/code toggle + fullscreen
+ * in the header, then a clean centered diagram surface with no dot grid. */
+.block[data-kind='mermaid'] {
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-elevated, #17181d);
+}
+
+.block[data-kind='mermaid'] > .header {
+  min-height: 44px;
+  padding: 7px 10px;
+}
+
+.mermaidBrand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary, #f2f3f5);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+}
+
+.mermaidLogo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--dsw-alias-brand-primary, #3964fe);
+  color: var(--dsw-alias-absolute-white, #fff);
+}
+
+.mermaidName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.block[data-kind='mermaid'] :global(.md-mermaid-diagram) {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 180px;
+  padding: 24px 22px 28px;
+}
+
+.fullscreenPanel[data-kind='mermaid'] > .header {
+  background: var(--dsw-alias-bg-elevated, #17181d);
+}
+
+.fullscreenPanel[data-kind='mermaid'] :global(.md-mermaid-diagram) {
+  flex: 1 1 auto;
+  max-height: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 /* ---------- الجسم: الكود (مرتباً بعرض الصندوق كاملاً كالمرجع) ---------- */
 
 /* v0.8.1 — «مقاسه خليه مثل تبع preview نفسها بي دقة»: جسم الصندوق صار
@@ -139,6 +213,12 @@
   flex-direction: column;
   min-width: 0;
   height: 380px;
+  min-height: 0;
+}
+
+/* Mermaid body follows the diagram height instead of the fixed preview box. */
+.block[data-kind='mermaid'] > .body {
+  height: auto;
   min-height: 0;
 }
 

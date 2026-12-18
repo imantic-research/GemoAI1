@@ -39,6 +39,17 @@ const demoHtml = `<!doctype html>
 </body>
 </html>`
 
+const demoMermaid = `flowchart LR
+  A["1. قراءة الطلب"] --> B["2. استرجاع السياق"]
+  B --> C["3. الأدوات والمهارات"]
+  C --> D["4. التنفيذ"]
+  D --> E["5. الرد النهائي"]
+  style A fill:#f59e0b,color:#111
+  style B fill:#a78bfa,color:#111
+  style C fill:#ec4899,color:#111
+  style D fill:#60a5fa,color:#111
+  style E fill:#cbd5e1,color:#111`
+
 const demoTs = `import { useState } from 'react'
 
 export function useCounter(initial = 0) {
@@ -102,11 +113,11 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.14.0</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.17.0</h1>
 
-      <Section title="1 · TextShimmer (OpenCode text-shimmer: 45ms char stagger · 1.2s sweep · 220ms settle)">
+      <Section title="1 · TextShimmer (ShiningText gradient sweep: one layer, 1.2s linear, RTL-safe)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
-          <TextShimmer text="Thinking" active />
+          <TextShimmer text="Working for 10s" active />
         </div>
       </Section>
 
@@ -152,6 +163,10 @@ const Harness = () => {
 
       <Section title="10 · v2.16 Vibe question card — numbered rows, free-text row, send button">
         <VibeQuestionHarness />
+      </Section>
+
+      <Section title="11 · v2.17 Mermaid block — Vibe canvas card: brand, Copy, code toggle, fullscreen">
+        <CodeBlock code={demoMermaid} infostring="mermaid" loading={false} />
       </Section>
 
       <div style={{ height: 80 }} />
@@ -285,7 +300,7 @@ const vibeSources: Source[] = [
 const VibeTimelineHarness = () => {
   const [streaming, setStreaming] = useState(true)
   useEffect(() => {
-    const off = setTimeout(() => setStreaming(false), 5000)
+    const off = setTimeout(() => setStreaming(false), 20000)
     return () => clearTimeout(off)
   }, [])
   const now = Date.now()
@@ -314,7 +329,12 @@ const VibeTimelineHarness = () => {
           page_age: null,
         })),
       },
-      { type: 'thinking' as const, thinking: 'Now answer with the key points and cite the sources.', startedAt: now - 300, endedAt: now - 100 },
+      {
+        type: 'thinking' as const,
+        thinking:
+          'Now answer with the key points and cite the sources.\n\n```ts\nconst answer = craft({ concise: true, cited: true })\n```\n\nCheck each source before citing it.',
+        startedAt: now - 300,
+      },
     ],
   }
   const view = buildReplyView(reply as never, streaming)

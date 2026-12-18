@@ -10,15 +10,16 @@
   display: flex;
   cursor: pointer;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   min-width: 0;
   border: none;
   background: none;
   padding: 0;
   margin: 0;
   font: inherit;
-  font-size: 15px;
-  font-weight: 400;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
   color: var(--dsw-alias-label-secondary);
   border-radius: 8px;
   text-align: start;
@@ -34,13 +35,12 @@
   }
 }
 
-/* نص التفعيل بلون primary كما في prompt-kit (text-primary) */
 .triggerLabel {
   min-width: 0;
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
-  color: var(--dsw-alias-label-secondary);
+  color: inherit;
 }
 
 .chevronWrap {
@@ -55,8 +55,8 @@
 }
 
 .chevron {
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   stroke-width: 1.8;
   color: var(--dsw-alias-label-tertiary);
 }
@@ -67,38 +67,101 @@
   transition: max-height 0.15s ease-out;
 }
 
-/* نص التفكير: muted-foreground prose-sm (نفس لغة prompt-kit) — يبدأ
-   من عمود نص التفعيل نفسه (بلا إزاحة إضافية: الصف يستكمل المحاذاة) */
+/* نص التفكير: muted-foreground prose-sm مضغوط ومحكم — 13.5px/1.55 مع
+   مسافات دقيقة، ويبدأ من عمود نص التفعيل نفسه. */
 .contentInner {
   color: var(--dsw-alias-label-secondary);
-  font-size: 14px;
-  line-height: 1.6;
-  padding: 4px 0 8px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding: 2px 0 6px;
   overflow-wrap: anywhere;
   min-width: 0;
+  max-width: 100%;
 }
 
 /* v0.7.7 — صندوق التفكير بخط واحد ثابت: محرك Markdown كان يفرض خط
    المحادثة (16px) فوق 14px فيبدو السطر مرة كبيراً ومرة صغيراً بين النص
-   والماركداون. الآن كل المحتوى يرث 14px/1.6، والفقرة بلا هوامش متضخمة. */
+   والماركداون. الآن كل المحتوى يرث 13.5px/1.55، والفقرة بلا هوامش متضخمة. */
 .contentInner :global(.ds-markdown) {
   font: inherit;
+  line-height: inherit;
   color: inherit;
 }
 
 .contentInner :global(.ds-markdown .ds-markdown-paragraph) {
-  margin: 0 0 8px !important;
+  margin: 0 0 6px !important;
 }
 
 .contentInner :global(.ds-markdown > *:last-child) {
   margin-bottom: 0 !important;
 }
 
+.contentInner :global(.ds-markdown h1),
+.contentInner :global(.ds-markdown h2),
+.contentInner :global(.ds-markdown h3),
+.contentInner :global(.ds-markdown h4) {
+  margin: 10px 0 5px !important;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
 .contentInner :global(.ds-markdown ul),
 .contentInner :global(.ds-markdown ol) {
-  margin: 6px 0;
+  margin: 5px 0;
+  padding-inline-start: 18px;
 }
 
 .contentInner :global(.ds-markdown li:not(:first-child)) {
-  margin-top: 3px;
+  margin-top: 2px;
+}
+
+.contentInner :global(.ds-markdown blockquote) {
+  margin: 6px 0;
+}
+
+.contentInner :global(.ds-markdown table) {
+  font-size: 12.5px;
+}
+
+/* ---------- Compact code blocks inside Thinking ----------
+ * The regular chat code block is a 380px preview box. Inside reasoning that
+ * box swallows the whole thinking panel, so inside .contentInner the same
+ * block (CodeBlock.tsx) drops to its content with a 220px inner scroll, a
+ * thinner header and 12px code. Mermaid diagrams get a shorter canvas. */
+.contentInner :global([data-slot='code-block']) {
+  margin: 8px 0;
+  border-radius: 10px;
+}
+
+.contentInner :global([data-slot='code-block'] > div:first-child) {
+  min-height: 34px;
+  padding: 4px 6px;
+  gap: 8px;
+}
+
+.contentInner :global([data-slot='code-block'] > div:last-child) {
+  height: auto;
+}
+
+.contentInner :global([data-slot='code-block'] pre) {
+  max-height: 220px;
+  padding: 10px 12px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.contentInner :global([data-slot='code-block'] iframe) {
+  height: 220px;
+}
+
+.contentInner :global([data-slot='code-block'] .md-mermaid-diagram) {
+  min-height: 0;
+  max-height: 260px;
+  padding: 12px;
+}
+
+.contentInner :global([data-slot='code-block'] .md-mermaid-status) {
+  min-height: 90px;
 }

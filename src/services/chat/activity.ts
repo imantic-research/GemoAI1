@@ -816,14 +816,9 @@ export const deriveActivityLiveSub = (
       if (!active) {
         continue
       }
-      const text = step.blocks
-        .map((block) => block.thinking)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-      if (text) {
-        return text.length > 160 ? `…${text.slice(-159)}` : text
-      }
+      // A short live label only — the raw reasoning text lives in the Thinking
+      // row below. Dumping it in the header overlapped the header label and
+      // repeated the same words twice on one screen.
       return thinkingReason ?? translate('messageThinking')
     }
     if (step.type === 'search') {

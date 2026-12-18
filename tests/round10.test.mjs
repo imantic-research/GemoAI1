@@ -150,9 +150,11 @@ test('v2.2: TextShimmer/TextGenerateEffect من الجذور على OpenCode و�
   // واستقرار بتلاشي 220ms — كلها transforms على الـ compositor.
   const shimmerCss = read('src/components/ui/TextShimmer.module.css')
   assert.ok(shimmerCss.includes('text-shimmer-window') && shimmerCss.includes('text-shimmer-text'), 'compositor sweep keyframes')
-  assert.ok(shimmerCss.includes('--text-shimmer-step: 45ms'), 'per-char stagger 45ms (OpenCode)')
-  assert.ok(shimmerCss.includes('--text-shimmer-duration: 1200ms'), 'sweep duration 1200ms (OpenCode)')
-  assert.ok(shimmerCss.includes('mask-image'), 'soft gradient window mask')
+  assert.ok(shimmerCss.includes('--text-shimmer-step: 45ms'), 'legacy stagger token kept')
+  assert.ok(shimmerCss.includes('--text-shimmer-duration: 1200ms'), 'sweep duration token')
+  assert.ok(shimmerCss.includes('background-clip: text'), 'ShiningText single-layer gradient clipped to the text')
+  assert.ok(shimmerCss.includes('background-position: 200% 0'), 'ShiningText sweep travel (200% → -200%)')
+  assert.ok(!shimmerCss.includes('position: absolute'), 'no overlay layers over the same glyphs')
   assert.ok(
     shimmerCss.includes('--dsw-alias-label-secondary') && shimmerCss.includes('--dsw-alias-label-primary'),
     'theme-integrated colors (weak base → strong peak), not broken tailwind tokens'
@@ -301,7 +303,8 @@ test('v0.7.7: Reduce Motion واحد + صندوق الإدخال ينمو + كو
 
   // 3) صندوق الكود بلا اسم ملف — التبويبات اليسار والأزرار اليمين.
   const codeBlock = read('src/components/markdown/CodeBlock.tsx')
-  assert.ok(!codeBlock.includes('FileCodeIcon') && !codeBlock.includes('fileName'), 'file name label removed from the code header')
+  assert.ok(!codeBlock.includes('fileName'), 'file name label removed from the code header')
+  assert.ok(!codeBlock.includes('FileCodeIcon size={15} strokeWidth={2} aria-hidden />\n            <span'), 'header still has no file name label')
 
   // 4) الخط الزمني له حركة فتح/تحديث، وصندوق التفكير يرث خطاً واحداً.
   const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css')

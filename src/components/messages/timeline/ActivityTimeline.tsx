@@ -1,42 +1,17 @@
-import { memo, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
-  BookOpenIcon,
-  BrainIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  CircleCheckIcon,
   CircleXIcon,
   CopyIcon,
-  DatabaseIcon,
-  DownloadIcon,
-  FileCodeIcon,
-  FileImageIcon,
-  FileQuestionIcon,
-  FileTextIcon,
-  FlaskConicalIcon,
-  FolderIcon,
-  FolderPlusIcon,
   GlobeIcon,
-  Image as ImageIcon,
-  ListChecksIcon,
-  LockIcon,
-  LifeBuoyIcon,
-  Minimize2Icon,
-  MonitorIcon,
-  PuzzleIcon,
   SearchIcon,
-  SearchXIcon,
-  ShieldCheckIcon,
-  SparklesIcon,
-  TerminalSquareIcon,
-  UsersIcon,
-  Wand2Icon,
 } from '../../base/lucideMood.js'
 
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'
-import { SquaresLoader } from '@/components/ui/squares-loader.js'
+import { SquaresLoader, SquaresMark } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
@@ -55,7 +30,6 @@ import {
   formatDurationMs,
   redactSecrets,
   thinkingSpanMs,
-  type ActivityIcon,
   type ActivityItem,
   type ActivityTimeline as TimelineModel,
 } from '../../../services/chat/activity.js'
@@ -76,40 +50,15 @@ import styles from './ActivityTimeline.module.css'
 
 type Translate = ReturnType<typeof useTranslate>
 
-/* Process icons — one Lucide set, one stroke weight and size via CSS */
-const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
-  thinking: BrainIcon,
-  plan: ListChecksIcon,
-  search: SearchIcon,
-  'search-x': SearchXIcon,
-  globe: GlobeIcon,
-  book: BookOpenIcon,
-  monitor: MonitorIcon,
-  'file-code': FileCodeIcon,
-  'file-image': FileImageIcon,
-  'file-text': FileTextIcon,
-  'file-question': FileQuestionIcon,
-  'folder-plus': FolderPlusIcon,
-  folder: FolderIcon,
-  terminal: TerminalSquareIcon,
-  flask: FlaskConicalIcon,
-  image: ImageIcon,
-  users: UsersIcon,
-  shield: ShieldCheckIcon,
-  wand: Wand2Icon,
-  'life-buoy': LifeBuoyIcon,
-  lock: LockIcon,
-  download: DownloadIcon,
-  database: DatabaseIcon,
-  compress: Minimize2Icon,
-  sparkles: SparklesIcon,
-  puzzle: PuzzleIcon,
-}
-
-const OpIcon = ({ icon, className }: { icon: ActivityIcon; className?: string }) => {
-  const Component = OP_ICONS[icon] ?? PuzzleIcon
-  return <Component className={className} />
-}
+/* One icon family for every row (Mistral Vibe timeline): the same 9-square
+   grid. Live rows run the animated SquaresLoader; settled rows show the
+   resting SquaresMark. No mixed icon sets, no missing glyphs. */
+const RowGlyph = ({ active, failed, className }: { active?: boolean; failed?: boolean; className?: string }) =>
+  active ? (
+    <SquaresLoader size={15} className={clsx(styles.opIcon, styles.opIconActive, className)} />
+  ) : (
+    <SquaresMark size={15} className={clsx(styles.opIcon, failed && styles.opIconFailed, className)} />
+  )
 
 /* Tree rail (Mistral Vibe geometry): trunk + elbow + branch, icon at the tip.
    Every row draws one SVG so all segments share one coordinate space. */
@@ -446,7 +395,7 @@ const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
         aria-expanded={expandable ? open : undefined}
         aria-label={expandable ? t('actDetailsAria') : undefined}
       >
-        <OpIcon icon={item.icon} className={clsx(styles.opIcon, active && styles.opIconActive, failed && styles.opIconFailed)} />
+        <RowGlyph active={active} failed={failed} />
         <RowTitle item={item} t={t} />
         {expandable ? (
           open ? (
@@ -499,7 +448,7 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        <OpIcon icon={item.icon} className={styles.opIcon} />
+        <RowGlyph active={item.status === 'active'} failed={item.status === 'failed'} />
         <RowTitle item={item} t={t} />
         {open ? (
           <ChevronDownIcon className={styles.chev} aria-hidden />
@@ -549,7 +498,7 @@ const ThinkingRow = ({
   return (
     <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
       <span className={styles.rowLead} aria-hidden>
-        {live ? <SquaresLoader size={15} /> : <CircleCheckIcon className={styles.leadIcon} />}
+        {live ? <SquaresLoader size={15} /> : <SquaresMark size={15} className={styles.leadIcon} />}
       </span>
       <div className={styles.thinkingBody}>
         <Reasoning isStreaming={active}>
@@ -757,11 +706,7 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
         aria-label={clickable ? t('searchResult') : undefined}
         onDoubleClick={expandable ? openCitations : undefined}
       >
-        {live ? (
-          <SquaresLoader size={15} className={styles.opIcon} label={label} />
-        ) : (
-          <OpIcon icon={item.icon} className={clsx(styles.opIcon, failed && styles.opIconFailed)} />
-        )}
+        <RowGlyph active={live} failed={failed} />
         <span className={styles.rowTitleText}>
           {live ? (
             <span className={styles.searchLive}>
@@ -863,7 +808,7 @@ const PagesRow = ({ item, failedTip, now }: { item: ActivityItem; failedTip?: st
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        <OpIcon icon={item.icon} className={clsx(styles.opIcon, failed && styles.opIconFailed)} />
+        <RowGlyph active={item.status === 'active'} failed={failed} />
         <span className={styles.rowTitleText}>{label}</span>
         {statusText ? (
           <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>{statusText}</span>
@@ -991,18 +936,33 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     }
   })()
 
-  // Keep the active row visible; only react to a changed active row, not every tick.
+  // Keep the active row visible INSIDE the capped list only — never scroll the
+  // page. Only react to a changed active row, not every second tick.
   useEffect(() => {
     if (!streaming || !activeId || !open) {
       return
     }
     const list = listRef.current
     const row = list?.querySelector<HTMLElement>(`[data-row-id="${activeId}"]`)
-    if (!row) {
+    if (!list || !row) {
+      return
+    }
+    if (list.scrollHeight <= list.clientHeight) {
+      return
+    }
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight
+    let next: number | null = null
+    if (top < list.scrollTop) {
+      next = Math.max(0, top - 4)
+    } else if (bottom > list.scrollTop + list.clientHeight) {
+      next = bottom - list.clientHeight + 4
+    }
+    if (next === null) {
       return
     }
     const reduce = document.body.classList.contains('motion-off')
-    row.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' })
+    list.scrollTo({ top: next, behavior: reduce ? 'auto' : 'smooth' })
   }, [activeId, streaming, open])
 
   if (steps.length === 0) {

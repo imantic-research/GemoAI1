@@ -1,10 +1,10 @@
-/* TextShimmer — rebuilt from the roots on OpenCode's latest TextShimmer
-   (anomalyco/opencode · packages/ui/src/typography/text-shimmer/text-shimmer.css,
-   fetched 2026-12). A soft gradient window travels across the text while the
-   status is live; the strong-color glyphs are seen through the window. The
-   window and the text inside it move in opposite directions by the same
-   amount, so the glyphs stay put while the window travels — both are
-   transforms, which the compositor runs.
+/* TextShimmer — ShiningText sweep, rebuilt from the roots.
+   One gradient clipped to the text, one background-position sweep. No overlay
+   layers, so live labels can never render doubled or overlap neighbouring text.
+
+   Reference recipe (ShiningText):
+   linear-gradient(110deg, #404040, 35%, #fff, 50%, #404040, 75%, #404040)
+   with background-size 200% 100% and background-position 200% → -200%.
 
    Theme: base = the theme's weak label color, peak = the strong label color.
    No hard-coded colors, so every theme (light/dark/tinted) stays coherent. */
@@ -12,146 +12,70 @@
 .root {
   --text-shimmer-step: 45ms;
   --text-shimmer-duration: 1200ms;
-  --text-shimmer-spread: 5.2ch;
-  --text-shimmer-gutter: calc(var(--text-shimmer-spread) + 1ch);
   --text-shimmer-base-color: var(--dsw-alias-label-secondary, #6e7480);
   --text-shimmer-peak-color: var(--dsw-alias-label-primary, #1f2430);
-  display: inline-flex;
-  align-items: baseline;
+  display: inline-block;
+  max-width: 100%;
   font: inherit;
   letter-spacing: inherit;
   line-height: inherit;
-}
-
-.char {
-  display: inline-grid;
-  white-space: pre;
-  font: inherit;
-  letter-spacing: inherit;
-  line-height: inherit;
-}
-
-.charBase,
-.charShimmer {
-  grid-area: 1 / 1;
-  white-space: pre;
-  transition: opacity 220ms ease-out;
-  font: inherit;
-  letter-spacing: inherit;
-  line-height: inherit;
-}
-
-.charBase {
   color: inherit;
-  opacity: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 220ms ease-out;
 }
 
-/* Clipped to its box so the sweep's travel never adds overflow. */
-.charShimmer {
-  position: relative;
-  overflow: clip;
-  color: var(--text-shimmer-base-color);
-  opacity: 0;
-}
-
-.root[data-active='true'] .charShimmer {
-  opacity: 1;
-}
-
-.root[data-active='true'] .charBase {
-  opacity: 0;
-}
-
-/* The sweep is the text again in the peak colour, seen through a soft window
-   that crosses it. The window's centre runs from one gutter before the text
-   to one gutter past it. */
-.sweep {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(-1 * var(--text-shimmer-spread));
-  right: calc(-1 * var(--text-shimmer-spread));
-  display: none;
-  pointer-events: none;
-  user-select: none;
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    transparent calc(50% - var(--text-shimmer-spread)),
-    #000 50%,
-    transparent calc(50% + var(--text-shimmer-spread))
+.root[data-active='true'] {
+  background-image: linear-gradient(
+    110deg,
+    var(--text-shimmer-base-color) 0%,
+    var(--text-shimmer-base-color) 35%,
+    var(--text-shimmer-peak-color) 50%,
+    var(--text-shimmer-base-color) 65%,
+    var(--text-shimmer-base-color) 100%
   );
-  mask-image: linear-gradient(
-    90deg,
-    transparent calc(50% - var(--text-shimmer-spread)),
-    #000 50%,
-    transparent calc(50% + var(--text-shimmer-spread))
-  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: text-shimmer-window var(--text-shimmer-duration) linear infinite;
 }
 
-.sweepText {
-  display: block;
-  margin-left: var(--text-shimmer-spread);
-  margin-right: var(--text-shimmer-spread);
-  white-space: pre;
-  color: var(--text-shimmer-peak-color);
-}
-
-.charShimmer[data-run='true'] > .sweep {
-  display: block;
-}
-
-.charShimmer[data-run='true'] > .sweep,
-.charShimmer[data-run='true'] .sweepText {
-  animation-duration: var(--text-shimmer-duration);
-  animation-iteration-count: infinite;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-  animation-delay: calc(var(--text-shimmer-step) * var(--text-shimmer-index, 0) * -1);
-}
-
-.charShimmer[data-run='true'] > .sweep {
-  animation-name: text-shimmer-window;
-}
-
-.charShimmer[data-run='true'] .sweepText {
+.root[data-active='true'][data-dir='rtl'] {
   animation-name: text-shimmer-text;
 }
 
-/* The window is one spread wider than the text on each side, so its
-   percentages carry the spread back out. */
+.root.fading {
+  transition: color 220ms ease-out;
+}
+
 @keyframes text-shimmer-window {
-  0% {
-    translate: calc(-50% + var(--text-shimmer-spread) - var(--text-shimmer-gutter)) 0;
+  from {
+    background-position: 200% 0;
   }
 
-  100% {
-    translate: calc(50% - var(--text-shimmer-spread) + var(--text-shimmer-gutter)) 0;
+  to {
+    background-position: -200% 0;
   }
 }
 
 @keyframes text-shimmer-text {
-  0% {
-    translate: calc(50% + var(--text-shimmer-gutter)) 0;
+  from {
+    background-position: -200% 0;
   }
 
-  100% {
-    translate: calc(-50% - var(--text-shimmer-gutter)) 0;
+  to {
+    background-position: 200% 0;
   }
 }
 
-/* Reduce Motion (the app's single motion contract, v0.7.8+): the sweep stops
-   and the label stays a plain, readable text. The `!important` wins over the
-   higher-specificity [data-active='true'] rules so live labels never render
-   as an empty two-layer sandwich when motion is off. */
-:global(body.motion-off) .char {
-  display: inline;
-}
-
-:global(body.motion-off) .charShimmer {
-  display: none;
-}
-
-:global(body.motion-off) .charBase {
-  opacity: 1 !important;
+/* Single motion switch (body.motion-off): sweep stops, label stays readable. */
+:global(body.motion-off) .root[data-active='true'] {
+  animation: none;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+  color: inherit;
   transition: none;
 }

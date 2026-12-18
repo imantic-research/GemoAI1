@@ -185,7 +185,19 @@ test('timeline-fix: liveSub derives the active text per operation', () => {
     ],
     { streaming: true, thinkingEnabled: true }
   )
-  assert.ok(thinking.includes('weighing the options'), 'thinking shows the current reasoning text')
+  assert.equal(thinking, 'Thinking', 'thinking header shows a short label, never the raw reasoning')
+  assert.ok(!thinking.includes('weighing'), 'raw reasoning stays in the Thinking row, not the header')
+  const thinkingReason = activity.deriveActivityLiveSub(
+    [
+      {
+        type: 'thinking',
+        key: 't1',
+        blocks: [{ type: 'thinking', thinking: 'weighing the options', signature: '', startedAt: 100 }],
+      },
+    ],
+    { streaming: true, thinkingEnabled: true, thinkingReason: 'Working through your question' }
+  )
+  assert.equal(thinkingReason, 'Working through your question', 'short reason label is used when given')
 
   const fallback = activity.deriveActivityLiveSub([], { streaming: true, liveTitle: 'Responding', thinkingEnabled: false })
   assert.equal(fallback, 'Responding', 'no activity falls back to liveTitle')
@@ -203,10 +215,10 @@ test('timeline-fix: variant is compact/full, file groups are file.op, no duplica
   assert.ok(activitySource.includes("'file.op'"), 'edit groups use file.op')
   const icons = activitySource.slice(activitySource.indexOf('export type ActivityIcon'), activitySource.indexOf('export type ActivityLabel'))
   assert.equal(icons.includes("'brain'"), false, 'duplicate brain icon removed')
-  const iconNames = [...icons.matchAll(/'([a-z-]+)'/g)].map((match) => match[1])
-  for (const name of iconNames) {
-    assert.ok(timeline.includes(`  ${name}:`) || timeline.includes(`'${name}':`), `OP_ICONS covers ${name}`)
-  }
+  // v2.17 — كل صفوف التايملاين بعائلة أيقونة واحدة (مربعات 9): الحي يتحرك والساكن يستريح.
+  assert.ok(timeline.includes('SquaresMark'), 'settled rows use the resting 9-square grid')
+  assert.ok(timeline.includes('RowGlyph'), 'rows share one glyph component')
+  assert.equal(timeline.includes('OP_ICONS'), false, 'old per-operation icon map removed')
 })
 
 test('timeline-fix: known operations never fall back to PuzzleIcon', () => {
@@ -216,8 +228,11 @@ test('timeline-fix: known operations never fall back to PuzzleIcon', () => {
     assert.notEqual(mapped.icon, 'puzzle', `${tool} maps to a real icon`)
     assert.ok(mapped.operation !== 'other', `${tool} maps to a real operation`)
   }
+  const loader = read('src/components/ui/squares-loader.tsx')
+  assert.ok(loader.includes('export function SquaresMark'), 'one 9-square grid family (live + resting)')
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
-  assert.ok(timeline.includes('const Component = OP_ICONS[icon] ?? PuzzleIcon'), 'puzzle stays the unknown-only fallback')
+  assert.ok(timeline.includes('<RowGlyph'), 'every row uses the unified grid glyph')
+  assert.equal(timeline.includes('PuzzleIcon'), false, 'no mixed fallback icon set remains')
 })
 
 test('timeline-fix: one 9-square loader drives live thinking and responding; old loaders are gone', () => {

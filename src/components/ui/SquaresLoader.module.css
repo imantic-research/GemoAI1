@@ -98,9 +98,19 @@
   }
 }
 
+/* Resting mark (finished rows): same grid geometry, no animation. */
+.mark .square {
+  animation: none;
+  opacity: 0.72;
+}
+
 /* motion off (app switch, v1.5.0 binary contract): keep the grid visible,
  * drop the sequencing — the OS reduce query no longer overrides an explicit ON */
-body.motion-off .square {
+:global(body.motion-off) .square {
   animation: none;
   opacity: 0.55;
+}
+
+:global(body.motion-off) .mark .square {
+  opacity: 0.72;
 }

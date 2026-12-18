@@ -424,35 +424,25 @@ blockquote .markdown-table-wrapper {
   margin: 12px 0;
 }
 
-/* Mermaid 图表画布：玻璃质感 + 点阵网格底纹（高于普通代码块的展示规格） */
+/* Mermaid canvas — v2.17 (Mistral Vibe surface): clean elevated canvas, no
+ * dot grid and no glass, diagram centered with room to breathe. */
 .md-mermaid-diagram {
   position: relative;
-  padding: 22px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 22px 28px;
   overflow: auto;
   text-align: center;
   max-height: 520px;
-  border-radius: 0 0 12px 12px;
-  border-top: 1px solid var(--dsw-alias-border-l2);
-  background:
-    radial-gradient(color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent) 1px, transparent 1.4px);
-  background-size: 18px 18px;
-  background-position: -9px -9px;
-  background-color: color-mix(in srgb, var(--dsw-alias-bg-layer-2, #fff) 55%, transparent);
+  border-radius: 0 0 14px 14px;
+  background: transparent;
 
   > svg {
     display: block;
     max-width: 100%;
     height: auto;
     margin: 0 auto;
-    filter: drop-shadow(0 4px 14px rgba(20, 24, 34, 0.06));
-  }
-}
-
-[data-ds-dark-theme] .md-mermaid-diagram {
-  background-color: color-mix(in srgb, #0b0d12 45%, transparent);
-
-  > svg {
-    filter: drop-shadow(0 4px 16px rgba(0, 0, 0, 0.35));
   }
 }
 
@@ -460,10 +450,31 @@ blockquote .markdown-table-wrapper {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 160px;
+  gap: 8px;
+  min-height: 180px;
   padding: 16px;
   color: var(--dsw-alias-label-secondary);
-  font-size: 14px;
+  font-size: 13.5px;
+}
+
+.md-mermaid-status::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--dsw-alias-label-secondary) 30%, transparent);
+  border-top-color: var(--dsw-alias-label-secondary);
+  animation: md-mermaid-spin 0.8s linear infinite;
+}
+
+@keyframes md-mermaid-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+body.motion-off .md-mermaid-status::before {
+  animation: none;
 }
 
 /* ---------- v9.6.1 长回答导航锚点：标题滚动定位时预留头部空间 ---------- */
@@ -553,7 +564,7 @@ blockquote .markdown-table-wrapper {
  * 行尾蓝色竖条光标已整个移除 —— 蓝色硬块在深色正文里始终读作「坏了的界面」，
  * 且与逐字释出的淡入节奏互相打架。生成中的视觉信号由三处承担：
  * ① 新块不做整块入场（v0.7.6: ds-block-in أُزيل) — ولادة الكلمات وحدها تعبّر عن «الكتابة»؛
- * ② 活动头部 SquaresLoader 九宫格 + TextShimmer 流光标题（GemoActivityTimeline）；
+   * ② رأس النشاط: SquaresLoader 9 مربعات + TextShimmer (ShiningText sweep)؛
  * ③ 输入框上方的 Stop 胶囊。不再在正文里放任何硬光标。 */
 /* v2.2 (OpenCode من الجذور): لا حركة على عقد نص المتن إطلاقاً — لا ولادة
  * كلمات ولا دخول كتل ولا blur. الكشف يقوده usePacedText (paced-text-machine):

@@ -1,5 +1,6 @@
 import { useTranslate } from '../../i18n/index.js'
 import { memo, useEffect, useMemo, useState } from 'react'
+import clsx from 'clsx'
 import { createPortal } from 'react-dom'
 import Prism from 'prismjs'
 import {
@@ -7,7 +8,7 @@ import {
   isHighlightLoaded,
   loadHighlight,
 } from '../../services/markdown/highlight.js'
-import { CheckIcon, CopyIcon, Maximize2, Minimize2Icon } from '../base/lucideMood.js'
+import { ChartNoAxesColumn, CheckIcon, CopyIcon, Eye, FileCodeIcon, Maximize2, Minimize2Icon } from '../base/lucideMood.js'
 import { MermaidDiagram } from './MermaidDiagram.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { Markdown } from './Markdown.js'
@@ -125,7 +126,16 @@ const DiffView = ({ code }: { code: string }) => {
 }
 
 /** زر النسخ — نفس دورة المكوّن القديم: 2s علامة صح ثم يعود. */
-const CopyButton = memo(function CopyButton({ code, tooltip }: { code: string; tooltip: string }) {
+const CopyButton = memo(function CopyButton({
+  code,
+  tooltip,
+  label,
+}: {
+  code: string
+  tooltip: string
+  /** Optional visible label (used by the Mermaid header: icon + "Copy"). */
+  label?: string
+}) {
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) {
@@ -137,7 +147,7 @@ const CopyButton = memo(function CopyButton({ code, tooltip }: { code: string; t
   return (
     <button
       type="button"
-      className={styles.actionButton}
+      className={clsx(styles.actionButton, label && styles.actionButtonLabel)}
       aria-label={tooltip}
       title={tooltip}
       onClick={() => {
@@ -149,6 +159,7 @@ const CopyButton = memo(function CopyButton({ code, tooltip }: { code: string; t
       ) : (
         <CopyIcon size={15} strokeWidth={2} aria-hidden />
       )}
+      {label ? <span>{copied ? tooltip : label}</span> : null}
     </button>
   )
 })
@@ -332,7 +343,7 @@ export const CodeBlock = memo(function CodeBlock({
 
   const body = isDiff ? (
     <DiffView code={code} />
-  ) : mermaidActive && activeTab === 'preview' ? (
+  ) : mermaidActive && showDiagram ? (
     <MermaidDiagram code={code} loading={loading} />
   ) : kind && activeTab === 'preview' ? (
     <PreviewPane kind={kind} code={code} cacheKey={cacheKey} title={previewTitle} />
@@ -340,47 +351,74 @@ export const CodeBlock = memo(function CodeBlock({
     codePane
   )
 
-  return (
-    <div
-      className={`${styles.block} md-code-block`}
-      data-slot="code-block"
-      data-fullscreen={fullscreen ? '' : undefined}
-    >
-      <div className={styles.header}>
-        {tabs ? (
-          <div className={styles.tabs} role="tablist" aria-label={headerTitle}>
-            {tabs.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                className={styles.tab}
-                aria-selected={activeTab === entry.id}
-                onClick={() => {
-                  if (mermaidActive) {
-                    setShowDiagram(entry.id === 'preview')
-                  } else {
-                    setTab(entry.id)
-                  }
-                }}
-              >
-                {entry.label}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className={styles.tabs} aria-hidden>
-            <span className={`${styles.tab} ${styles.tabStatic}`}>{t('codeBlockTabCode')}</span>
-          </div>
-        )}
-        {diffSummary ? (
-          <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
-            <span className="md-diff-statAdd">+{diffSummary.added}</span>
-            <span className="md-diff-statDel">−{diffSummary.removed}</span>
+  /* Header, shared by the inline card and the fullscreen layer.
+     Mermaid uses the Vibe layout: brand on the start side, then Copy (with
+     label), diagram/code toggle and fullscreen on the end side. Other blocks
+     keep the Code|Preview tabs. */
+  const renderHeader = (isFullscreen: boolean) => (
+    <div className={styles.header}>
+      {mermaidActive ? (
+        <span className={styles.mermaidBrand}>
+          <span className={styles.mermaidLogo} aria-hidden>
+            <ChartNoAxesColumn size={12} strokeWidth={2} />
           </span>
+          <span className={styles.mermaidName}>mermaid</span>
+        </span>
+      ) : tabs ? (
+        <div className={styles.tabs} role="tablist" aria-label={headerTitle}>
+          {tabs.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              className={styles.tab}
+              aria-selected={activeTab === entry.id}
+              onClick={() => setTab(entry.id)}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className={styles.tabs} aria-hidden>
+          <span className={`${styles.tab} ${styles.tabStatic}`}>{t('codeBlockTabCode')}</span>
+        </div>
+      )}
+      {diffSummary ? (
+        <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
+          <span className="md-diff-statAdd">+{diffSummary.added}</span>
+          <span className="md-diff-statDel">−{diffSummary.removed}</span>
+        </span>
+      ) : null}
+      <div className={styles.actions}>
+        <CopyButton code={code} tooltip={t('copy')} label={mermaidActive ? t('copy') : undefined} />
+        {mermaidActive ? (
+          <button
+            type="button"
+            className={styles.actionButton}
+            aria-label={t('mermaidSwitchLabel')}
+            aria-pressed={!showDiagram}
+            title={showDiagram ? t('mermaidCode') : t('mermaidDiagram')}
+            onClick={() => setShowDiagram((value) => !value)}
+          >
+            {showDiagram ? (
+              <FileCodeIcon size={15} strokeWidth={2} aria-hidden />
+            ) : (
+              <Eye size={15} strokeWidth={2} aria-hidden />
+            )}
+          </button>
         ) : null}
-        <div className={styles.actions}>
-          <CopyButton code={code} tooltip={t('copy')} />
+        {isFullscreen ? (
+          <button
+            type="button"
+            className={styles.actionButton}
+            aria-label={t('close')}
+            title={t('close')}
+            onClick={() => setFullscreen(false)}
+          >
+            <Minimize2Icon size={15} strokeWidth={2} aria-hidden />
+          </button>
+        ) : (
           <button
             type="button"
             className={styles.actionButton}
@@ -390,8 +428,19 @@ export const CodeBlock = memo(function CodeBlock({
           >
             <Maximize2 size={15} strokeWidth={2} aria-hidden />
           </button>
-        </div>
+        )}
       </div>
+    </div>
+  )
+
+  return (
+    <div
+      className={clsx(styles.block, 'md-code-block')}
+      data-slot="code-block"
+      data-kind={mermaidActive ? 'mermaid' : undefined}
+      data-fullscreen={fullscreen ? '' : undefined}
+    >
+      {renderHeader(false)}
       <div className={styles.body}>{body}</div>
       {fullscreen
         ? createPortal(
@@ -406,54 +455,13 @@ export const CodeBlock = memo(function CodeBlock({
                 }
               }}
             >
-              <div className={styles.fullscreenPanel} data-slot="code-block">
-                <div className={styles.header}>
-                  {tabs ? (
-                    <div className={styles.tabs} role="tablist" aria-label={headerTitle}>
-                      {tabs.map((entry) => (
-                        <button
-                          key={entry.id}
-                          type="button"
-                          role="tab"
-                          className={styles.tab}
-                          aria-selected={activeTab === entry.id}
-                          onClick={() => {
-                            if (mermaidActive) {
-                              setShowDiagram(entry.id === 'preview')
-                            } else {
-                              setTab(entry.id)
-                            }
-                          }}
-                        >
-                          {entry.label}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className={styles.tabs} aria-hidden>
-                      <span className={`${styles.tab} ${styles.tabStatic}`}>{t('codeBlockTabCode')}</span>
-                    </div>
-                  )}
-                  {diffSummary ? (
-                    <span className="md-diff-stats" aria-label={`+${diffSummary.added} -${diffSummary.removed}`}>
-                      <span className="md-diff-statAdd">+{diffSummary.added}</span>
-                      <span className="md-diff-statDel">−{diffSummary.removed}</span>
-                    </span>
-                  ) : null}
-                  <div className={styles.actions}>
-                    <CopyButton code={code} tooltip={t('copy')} />
-                    <button
-                      type="button"
-                      className={styles.actionButton}
-                      aria-label={t('close')}
-                      title={t('close')}
-                      onClick={() => setFullscreen(false)}
-                    >
-                      <Minimize2Icon size={15} strokeWidth={2} aria-hidden />
-                    </button>
-                  </div>
-                </div>
-                <div className={`${styles.body} ${styles.fullscreenBody}`}>{body}</div>
+              <div
+                className={styles.fullscreenPanel}
+                data-slot="code-block"
+                data-kind={mermaidActive ? 'mermaid' : undefined}
+              >
+                {renderHeader(true)}
+                <div className={clsx(styles.body, styles.fullscreenBody)}>{body}</div>
               </div>
             </div>,
             document.body

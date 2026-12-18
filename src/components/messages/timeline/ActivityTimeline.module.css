@@ -22,11 +22,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 30px;
   color: var(--dsw-alias-label-secondary);
 }
 
 .headerButton {
+  display: flex;
   border: none;
   background: none;
   padding: 0;
@@ -36,6 +40,8 @@
   font: inherit;
   border-radius: 8px;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
 
   &:hover {
@@ -84,20 +90,33 @@
 
 /* Live sub-status: old text fades out while the new one fades in (220ms). */
 .liveSub {
-  display: grid;
+  position: relative;
+  display: block;
   min-width: 0;
+  max-width: 100%;
   flex: 1 1 auto;
+  overflow: hidden;
   font-size: 13.5px;
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
+  direction: ltr;
 }
 
 .liveSubText {
-  grid-area: 1 / 1;
+  display: block;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Cross-fade layers stack in the same box but never share space with the
+   header label: .liveSub owns its own clipped column. */
+.liveSubOut {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  pointer-events: none;
 }
 
 .liveSubIn {
@@ -233,10 +252,7 @@
 }
 
 .opIcon {
-  width: 15px;
-  height: 15px;
-  stroke-width: 1.8;
-  flex-shrink: 0;
+  flex: none;
   color: var(--dsw-alias-label-tertiary);
   transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
 }
@@ -715,9 +731,8 @@
 }
 
 .leadIcon {
-  width: 15px;
-  height: 15px;
-  stroke-width: 1.8;
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .thinkingBody {
