@@ -262,7 +262,7 @@ const ResearchHarness = () => {
         <ActivityTimeline
           steps={view.steps}
           streaming={streaming}
-          variant="compact"
+          variant="chat"
           liveTitle="Thinking"
           messageId="harness-b"
           outcome={undefined}
@@ -324,7 +324,7 @@ const VibeTimelineHarness = () => {
         <ActivityTimeline
           steps={view.steps}
           streaming={streaming}
-          variant="full"
+          variant="tools"
           liveTitle="Thinking"
           thinkingReason="Working through your question · Medium"
           messageId="harness-vibe"

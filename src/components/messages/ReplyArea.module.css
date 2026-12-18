@@ -528,11 +528,6 @@
   color: var(--dsw-alias-label-primary);
 }
 
-.liveOrb {
-  flex: none;
-  color: var(--dsw-alias-brand-text, #ff8205);
-}
-
 .liveLabel {
   flex: none;
   font-size: 15px;

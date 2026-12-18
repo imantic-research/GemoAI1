@@ -134,8 +134,8 @@ export const UserMessage = memo(function UserMessage({
                 </svg>
               </div>
             ) : null}
-            {/* v2.2 — dir="auto" من الجذور: رسائل المستخدم العربية كانت تُصفّ
-               LTR (محاذاة/ترقيم خاطئة) لأن الفقاعة بلا اتجاه. */}
+            /* v2.2 — dir="auto" من الجذور: رسائل المستخدم العربية كانت تُصفّ
+               LTR (محاذاة/ترقيم خاطئة) لأن الفقاعة بلا اتجاه. */
             <div className={styles.bubble} dir="auto">
               {}
               {message.tools && message.tools.length > 0 ? (

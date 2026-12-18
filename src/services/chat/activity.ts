@@ -7,7 +7,6 @@ export type ActivityStatus = 'pending' | 'active' | 'completed' | 'failed' | 'ca
 
 export type ActivityOperation =
   | 'file.download'
-  | 'file.op'
   | 'web.search'
   | 'web.read'
   | 'image.generate'
@@ -79,6 +78,7 @@ export type ActivityIcon =
   | 'life-buoy'
   | 'lock'
   | 'download'
+  | 'brain'
   | 'database'
   | 'compress'
   | 'sparkles'
@@ -203,7 +203,7 @@ export const thinkingSpanMs = (
 
 const stepStatus = (status: ToolStepPart['status'], streaming: boolean): ActivityStatus => {
   if (status === 'running') {
-    return streaming ? 'active' : 'skipped'
+    return streaming ? 'active' : 'failed'
   }
   if (status === 'done') {
     return 'completed'
@@ -220,7 +220,7 @@ const stepStatus = (status: ToolStepPart['status'], streaming: boolean): Activit
 
 const stageStatus = (status: 'active' | 'done' | 'failed', streaming: boolean): ActivityStatus => {
   if (status === 'active') {
-    return streaming ? 'active' : 'skipped'
+    return streaming ? 'active' : 'completed'
   }
   return status === 'done' ? 'completed' : 'failed'
 }
@@ -329,6 +329,12 @@ const FILE_GROUP_OPERATIONS: ReadonlySet<ActivityOperation> = new Set<ActivityOp
 
 const GROUP_MIN = 3
 
+/** صياغة المدة من طوابع حقيقية فقط: «42s» / «3m 12s» */
+export const formatActivityDuration = (startedAt: number, endedAt?: number): string => {
+  const seconds = Math.max(1, Math.round(((endedAt ?? Date.now()) - startedAt) / 1000))
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`
+}
+
 const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
   switch (event.eventType) {
     case 'tool_lifecycle': {
@@ -394,11 +400,9 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
               ? 'actSearchingWeb'
               : event.status === 'failed'
                 ? 'actSearchFailed'
-                : event.status === 'skipped'
-                  ? 'actStatusSkipped'
-                  : step.results.length > 0
-                    ? 'actSearchedWeb'
-                    : 'actSearchNoResults',
+                : step.results.length > 0
+                  ? 'actSearchedWeb'
+                  : 'actSearchNoResults',
           },
           description: wip ? step.queries[0] : undefined,
           event,
@@ -454,9 +458,7 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
               ? 'actResearching'
               : event.status === 'failed'
                 ? 'actResearchFailed'
-                : event.status === 'skipped'
-                  ? 'actResearchSkipped'
-                  : 'actResearched',
+                : 'actResearched',
         },
         params: { count: String(step.block.sources) },
         event,
@@ -468,7 +470,6 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
         operation: 'thinking',
         icon: 'thinking',
         status: 'completed',
-        startedAt: event.timestamp,
         label: { kind: 'key', key: 'messageThinking' },
         event,
       }
@@ -479,22 +480,8 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
 
 export const deriveActivityTimeline = (
   steps: Step[],
-  options: { streaming: boolean; variant: 'compact' | 'full' }
-): ActivityTimeline => {
-  const { streaming, variant } = options
-  const clockNow = Date.now()
-  const realTime = (value: number | undefined): number =>
-    typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : Number.NaN
-  const thinkingTime = (blocks: ReadonlyArray<{ startedAt?: number; endedAt?: number }>): number => {
-    let earliest = Number.NaN
-    for (const block of blocks) {
-      const candidate = realTime(block.startedAt) || realTime(block.endedAt)
-      if (Number.isFinite(candidate) && (!Number.isFinite(earliest) || candidate < earliest)) {
-        earliest = candidate
-      }
-    }
-    return earliest
-  }
+  options: { streaming: boolean; variant: 'chat' | 'tools' }
+): ActivityTimeline => {  const { streaming, variant } = options
   const events: ActivityEvent[] = []
   const seen = new Set<string>()
 
@@ -532,11 +519,11 @@ export const deriveActivityTimeline = (
             step.status === 'wip'
               ? streaming
                 ? 'active'
-                : 'skipped'
+                : 'failed'
               : step.status === 'failed'
                 ? 'failed'
                 : 'completed',
-          timestamp: Number.NaN,
+          timestamp: events.length + 1,
           sourceCount: step.results.length,
           step,
         })
@@ -556,8 +543,8 @@ export const deriveActivityTimeline = (
           eventId: step.key,
           eventType: 'server_tool',
           operation: 'web.read',
-          status: anyWip ? (streaming ? 'active' : 'skipped') : allFailed ? 'failed' : 'completed',
-          timestamp: Number.NaN,
+          status: anyWip ? (streaming ? 'active' : 'failed') : allFailed ? 'failed' : 'completed',
+          timestamp: events.length + 1,
           step,
         })
         break
@@ -568,7 +555,7 @@ export const deriveActivityTimeline = (
           eventType: 'model_thinking',
           operation: 'thinking',
           status: 'completed',
-          timestamp: thinkingTime(step.blocks),
+          timestamp: 0,
           step,
         })
         break
@@ -577,8 +564,8 @@ export const deriveActivityTimeline = (
           eventId: step.key,
           eventType: 'image_progress',
           operation: 'image.generate',
-          status: step.block.image.url ? 'completed' : streaming ? 'active' : 'skipped',
-          timestamp: realTime(step.block.startedAt),
+          status: step.block.image.url ? 'completed' : streaming ? 'active' : 'failed',
+          timestamp: step.block.startedAt ?? 0,
           step,
         })
         break
@@ -594,8 +581,8 @@ export const deriveActivityTimeline = (
                 ? 'failed'
                 : streaming
                   ? 'active'
-                  : 'skipped',
-          timestamp: realTime(step.block.startedAt),
+                  : 'failed',
+          timestamp: step.block.startedAt,
           endedAt: step.block.endedAt,
           step,
         })
@@ -603,44 +590,8 @@ export const deriveActivityTimeline = (
     }
   }
 
-  // Real time only: reuse the event's own stamp, else its nearest real neighbour,
-  // else the derivation clock (never a sequence index or a made-up zero).
-  let lastReal = Number.NaN
-  for (const event of events) {
-    if (Number.isFinite(event.timestamp)) lastReal = event.timestamp
-    else if (Number.isFinite(lastReal)) event.timestamp = lastReal
-  }
-  let nextReal = Number.NaN
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index]
-    if (Number.isFinite(event.timestamp)) nextReal = event.timestamp
-    else if (Number.isFinite(nextReal)) event.timestamp = nextReal
-  }
-  for (const event of events) {
-    if (!Number.isFinite(event.timestamp)) event.timestamp = clockNow
-  }
-  // Final order follows the real clock; equal stamps keep their block order.
-  events.sort((a, b) => a.timestamp - b.timestamp)
-
-  // One thinking event per reply, keeping the first eventId so the row never remounts.
-  const thinkingEvents = events.filter((event) => event.eventType === 'model_thinking')
-  const thinkingCarrier = thinkingEvents[0] ?? null
-  if (thinkingCarrier && thinkingEvents.length > 1) {
-    for (const extra of thinkingEvents.slice(1)) {
-      if (
-        thinkingCarrier.step?.type === 'thinking' &&
-        extra.step?.type === 'thinking'
-      ) {
-        thinkingCarrier.step.blocks.push(...extra.step.blocks)
-      }
-      if (extra.endedAt && (!thinkingCarrier.endedAt || extra.endedAt > thinkingCarrier.endedAt)) {
-        thinkingCarrier.endedAt = extra.endedAt
-      }
-    }
-  }
-
   // No silent hiding: every event the engine produced stays in the timeline.
-  const presentable = events.filter((event) => event.eventType !== 'model_thinking' || event === thinkingCarrier)
+  const presentable = events
 
   const collapsed: ActivityEvent[] = []
   /** أحداث استوعبها الانهيار/الدمج — تُستثنى من عدّاد الملخص مرة واحدة */
@@ -658,6 +609,7 @@ export const deriveActivityTimeline = (
       absorbed.add(event.eventId)
       collapsed[collapsed.length - 1] = {
         ...last,
+        eventId: `verify-merged-${last.eventId}-${collapsed.length}`,
         endedAt: event.endedAt ?? last.endedAt,
         durationMs: Math.max(0, (event.endedAt ?? last.endedAt ?? 0) - last.timestamp),
         resource: event.resource ?? last.resource,
@@ -692,9 +644,9 @@ export const deriveActivityTimeline = (
   const flushFileRun = () => {
     if (fileRun.length >= GROUP_MIN) {
       items.push({
-        id: `group-${fileRun[0].id}`,
-        operation: 'file.op',
-        icon: 'file-code',
+        id: `group-${fileRun[0].id}-${fileRun.length}`,
+        operation: 'file.download',
+        icon: 'download',
         status: 'completed',
         startedAt: fileRun[0].startedAt,
         endedAt: fileRun.at(-1)?.endedAt,
@@ -718,7 +670,7 @@ export const deriveActivityTimeline = (
       continue
     }
     const isCompletedFileOp =
-      variant === 'full' &&
+      variant === 'tools' &&
       FILE_GROUP_OPERATIONS.has(event.operation) &&
       event.status === 'completed'
     const isCompletedVerification =
@@ -789,92 +741,6 @@ export const deriveActivityTimeline = (
     summary,
     empty: items.length === 0,
   }
-}
-
-/** أحدث نص حي للرأس: العملية النشطة نفسها (استعلام البحث / الصفحات / نص التفكير) ثم liveTitle. */
-export const deriveActivityLiveSub = (
-  steps: Step[],
-  options: {
-    streaming: boolean
-    liveTitle?: string
-    thinkingReason?: string
-    thinkingEnabled?: boolean
-  }
-): string | undefined => {
-  const { streaming, liveTitle, thinkingReason, thinkingEnabled = true } = options
-  if (!streaming) {
-    return undefined
-  }
-  for (let index = steps.length - 1; index >= 0; index -= 1) {
-    const step = steps[index]
-    if (step.type === 'thinking') {
-      if (!thinkingEnabled) {
-        continue
-      }
-      const lastBlock = step.blocks.at(-1)
-      const active = lastBlock?.startedAt !== undefined && lastBlock.endedAt === undefined
-      if (!active) {
-        continue
-      }
-      const text = step.blocks
-        .map((block) => block.thinking)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-      if (text) {
-        return text.length > 160 ? `…${text.slice(-159)}` : text
-      }
-      return thinkingReason ?? translate('messageThinking')
-    }
-    if (step.type === 'search') {
-      if (step.status !== 'wip') {
-        continue
-      }
-      const query = step.queries.at(-1) ?? ''
-      return query ? translate('actLiveSearching', { query }) : translate('actSearchingWeb')
-    }
-    if (step.type === 'research') {
-      const block = step.block
-      if (block.phase === 'done' || block.phase === 'failed') {
-        continue
-      }
-      if (block.phase === 'searching') {
-        const query = block.queries[Math.min(block.queries.length - 1, block.searched)] ?? block.queries.at(-1) ?? ''
-        if (query) {
-          return translate('actLiveSearching', { query })
-        }
-      }
-      if (block.phase === 'reading') {
-        const total = Math.max(block.read, block.sources, block.queries.length, 1)
-        return translate('actLiveReadingPages', { done: String(block.read), total: String(total) })
-      }
-      if (block.phase === 'analyzing' && block.verification) {
-        const verification = block.verification
-        const done = verification.corroborated.length + verification.conflicts.length
-        const total = Math.max(done + verification.gaps.length, 1)
-        return translate('actLiveVerifying', { done: String(done), total: String(total) })
-      }
-      if (block.phase === 'writing') {
-        return translate('researchStatusWriting')
-      }
-      if (block.phase === 'planning') {
-        return translate('researchPhasePlanning')
-      }
-    }
-    if (step.type === 'open' || step.type === 'read_link') {
-      const pages = step.type === 'open' ? step.pages : step.links
-      if (!pages.some((page) => page.status === 'wip')) {
-        continue
-      }
-      const done = pages.filter((page) => page.status === 'done').length
-      return translate('actLiveReadingPages', { done: String(done), total: String(pages.length) })
-    }
-    if (step.type === 'tool' && step.block.status === 'running') {
-      const mapped = toolActivity(step.block.tool, step.block)
-      return mapped.label.kind === 'key' ? translate(mapped.label.key, mapped.label.params) : mapped.label.text
-    }
-  }
-  return liveTitle ?? (thinkingEnabled ? translate('messageThinking') : translate('messageResponding'))
 }
 
 /* ==================== الجولة 15 — النظام الموحّد: رأس المدة + الأمر + التحرية ==================== */
