@@ -239,6 +239,7 @@ export type LinkResult =
   | 'linked'
   | 'moved'
   | 'already-used'
+  | 'conflict'
   | 'already-linked'
   | 'requires-reauth'
   | 'popup-blocked'
@@ -258,19 +259,24 @@ const credentialFromError = (error: unknown): AuthCredential | null => {
   return credential && typeof credential === 'object' ? (credential as AuthCredential) : null
 }
 
+const restoreSession = async (auth: Auth, current: User): Promise<void> => {
+  try {
+    await updateCurrentUser(auth, current)
+  } catch (restoreError) {
+    console.warn('[auth] takeover: restore session failed:', errorCodeOf(restoreError))
+    void keepTokenFresh(null)
+    setState({ status: 'signedOut', user: null, token: '' })
+  }
+}
+
+let pendingMove: { providerId: string; credential: AuthCredential; uid: string } | null = null
+
 const takeoverIdentityFromOtherAccount = async (
   auth: Auth,
   current: User,
   providerId: string,
   credential: AuthCredential,
 ): Promise<LinkResult> => {
-  const restoreSession = async () => {
-    try {
-      await updateCurrentUser(auth, current)
-    } catch (restoreError) {
-      console.warn('[auth] takeover: restore session failed:', errorCodeOf(restoreError))
-    }
-  }
   let owner: User
   try {
     const signedIn = await signInWithCredential(auth, credential)
@@ -283,24 +289,69 @@ const takeoverIdentityFromOtherAccount = async (
     syncUserFrom(auth, owner)
     return 'linked'
   }
+  pendingMove = { providerId, credential, uid: current.uid }
+  await restoreSession(auth, current)
+  return 'conflict'
+}
+
+export const confirmProviderMove = async (providerId: string): Promise<LinkResult> => {
+  const auth = getGemoAuth()
+  const current = auth.currentUser
+  const pending = pendingMove
+  pendingMove = null
+  if (!current) return 'failed'
+  if (!pending || pending.providerId !== providerId) return 'failed'
+  if (pending.uid !== current.uid || auth.currentUser?.uid !== current.uid) return 'requires-reauth'
+  const credential = pending.credential
+  let owner: User
+  try {
+    const signedIn = await signInWithCredential(auth, credential)
+    owner = signedIn.user
+  } catch (error) {
+    console.warn('[auth] move: credential sign-in failed:', errorCodeOf(error))
+    return 'already-used'
+  }
+  if (owner.uid === current.uid) {
+    syncUserFrom(auth, owner)
+    return 'linked'
+  }
   try {
     await unlink(owner, providerId)
   } catch (error) {
-    console.warn('[auth] takeover: unlink from previous owner failed:', errorCodeOf(error))
-    await restoreSession()
+    console.warn('[auth] move: unlink from previous owner failed:', errorCodeOf(error))
+    await restoreSession(auth, current)
     return 'already-used'
   }
-  await restoreSession()
+  await restoreSession(auth, current)
+  let outcome: LinkResult = 'moved'
+  if (auth.currentUser?.uid !== current.uid) {
+    outcome = 'requires-reauth'
+  } else {
+    try {
+      await current.getIdToken(true)
+      await linkWithCredential(current, credential)
+      syncUserFrom(auth, null)
+    } catch (error) {
+      console.warn('[auth] move: final link failed:', errorCodeOf(error))
+      outcome = 'failed'
+    }
+  }
+  if (outcome === 'moved') return outcome
+  let recovered = true
   try {
-    await current.getIdToken(true)
-    await linkWithCredential(current, credential)
-    syncUserFrom(auth, null)
-    return 'moved'
-  } catch (error) {
-    console.warn('[auth] takeover: final link failed:', errorCodeOf(error))
-    await restoreSession()
-    return 'already-used'
+    const back = await signInWithCredential(auth, credential)
+    await linkWithCredential(back.user, credential)
+  } catch (recoverError) {
+    recovered = false
+    console.warn('[auth] move: recover failed:', errorCodeOf(recoverError))
   }
+  await restoreSession(auth, current)
+  if (recovered) {
+    if (outcome === 'failed') showToast({ key: 'linkedFailed', type: 'error' })
+    return outcome
+  }
+  showToast({ key: 'linkedMoveRecoverFailed', type: 'error' })
+  return 'failed'
 }
 
 const linkFailureOf = (code: string): LinkResult => {
@@ -333,6 +384,7 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
     await current.getIdToken(true)
   } catch {
   }
+  if (auth.currentUser?.uid !== current.uid) return 'requires-reauth'
   try {
     const cred = await linkWithPopup(current, provider)
     syncUserFrom(auth, cred.user)
@@ -358,6 +410,7 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
     }
     try {
       await current.getIdToken(true)
+      if (auth.currentUser?.uid !== current.uid) return 'requires-reauth'
       const retryCred = await linkWithPopup(current, provider)
       syncUserFrom(auth, retryCred.user)
       return 'linked'

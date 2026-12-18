@@ -164,20 +164,17 @@ const SettingsContent = () => {
           <div role="tabpanel" className={clsx(styles.content, styles.pageContent)}>
             {section === 'general' ? (
               <>
-                <ThemeCards />
-                {/* v2.13 — نظام البحث الموحد (مثل Claude): مفتاح واحد في General
-                    يمنح المحادثة أدوات web_search/web_open تلقائياً. */}
+                <div className={styles.groupLabel}>{t('settingsGroupAppearance')}</div>
+                <div className={styles.generalTheme}>
+                  <ThemeCards />
+                </div>
+                <div className={styles.groupLabel}>{t('settingsGroupBehavior')}</div>
                 <WebSearchRow />
                 <SoundRow />
                 <AutoSaveRow />
                 <BrowserNotificationsRow />
-                {/* الجولة 9 — «ميزة التطور» التي كانت بلا زر (شكوى الأزرار المخفية):
-                    مفتاح تطور مهارات الوكيل ظاهر الآن في General مباشرة */}
                 <EvolutionRow />
-                {/* v2.5 (أمر «زيل تمامل Read replies aloud automatically و
-                    كمان تبع Read-aloud voice») — نظام القراءة الصوتية للردود
-                    أُزيل من الجذور: لا قراءة تلقائية، لا اختيار صوت، لا زر
-                    Read aloud. يبقى إدخال الصوت (الميكروفون) فقط. */}
+                <div className={styles.groupLabel}>{t('settingsGroupInputRegion')}</div>
                 <VoiceInputLangSetting />
                 <LocationSetting />
               </>
@@ -354,9 +351,6 @@ const SettingRow = ({
   </div>
 )
 
-/** v2.13 — مفتاح «Web search» الموحد (نظام مثل Claude): يُظهر ما يفعله
- * بالضبط — بحث تلقائي مُستشهَد بالمصادر، وطلب «ابحث/search» الصريح يعمل
- * دائماً حتى لو كان المفتاح مغلقاً. */
 const WebSearchRow = () => {
   const t = useTranslate()
   const webSearchEnabled = useSettings((state) => state.webSearchEnabled)

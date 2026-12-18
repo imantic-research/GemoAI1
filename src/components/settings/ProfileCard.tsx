@@ -19,6 +19,7 @@ import {
 import {
   useAuth,
   changeAccountName,
+  confirmProviderMove,
   deleteGemoAccount,
   linkProvider,
   unlinkProvider,
@@ -101,6 +102,8 @@ export const ProfileCard = () => {
   const [deleteConfirm, setDeleteConfirm] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [linkBusy, setLinkBusy] = useState<string | null>(null)
+  const [moveConfirm, setMoveConfirm] = useState<string | null>(null)
+  const [moveBusy, setMoveBusy] = useState(false)
 
   const onLink = (providerId: string) => {
     setLinkBusy(providerId)
@@ -108,6 +111,7 @@ export const ProfileCard = () => {
       .then((result: LinkResult) => {
         if (result === 'linked') showToast({ key: 'linkedLinkedToast' })
         else if (result === 'moved') showToast({ key: 'linkedMovedFromOther' })
+        else if (result === 'conflict') setMoveConfirm(providerId)
         else if (result === 'already-used') showToast({ key: 'linkedAlreadyUsed', type: 'error' })
         else if (result === 'already-linked') showToast({ key: 'linkedAlreadyLinked', type: 'error' })
         else if (result === 'requires-reauth') showToast({ key: 'linkedReauth', type: 'error' })
@@ -178,6 +182,24 @@ export const ProfileCard = () => {
       setDisplayName(nameDraft.trim() || null)
       showToast({ key: 'profileChangesSaved' })
     }
+  }
+
+  const moveProviderKey = moveConfirm ? providerLabelKey(moveConfirm) : null
+
+  const onMoveConfirm = () => {
+    if (!moveConfirm) return
+    setMoveBusy(true)
+    confirmProviderMove(moveConfirm)
+      .then((result: LinkResult) => {
+        if (result === 'linked') showToast({ key: 'linkedLinkedToast' })
+        else if (result === 'moved') showToast({ key: 'linkedMovedFromOther' })
+        else if (result === 'already-used') showToast({ key: 'linkedAlreadyUsed', type: 'error' })
+        else if (result === 'requires-reauth') showToast({ key: 'linkedReauth', type: 'error' })
+      })
+      .finally(() => {
+        setMoveBusy(false)
+        setMoveConfirm(null)
+      })
   }
 
   const onDeleteConfirm = () => {
@@ -398,6 +420,34 @@ export const ProfileCard = () => {
           {t('profileSaveChanges')}
         </button>
       </div>
+
+      {moveConfirm ? (
+        <AlertDialog
+          open
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen && !moveBusy) {
+              setMoveConfirm(null)
+            }
+          }}
+        >
+          <AlertDialogContent size="sm">
+            <AlertDialogHeader>
+              <AlertDialogTitle>{t('linkedMoveConflictTitle')}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('linkedMoveConflictBody', {
+                  provider: moveProviderKey ? t(moveProviderKey) : '',
+                })}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={moveBusy}>{t('cancel')}</AlertDialogCancel>
+              <AlertDialogAction disabled={moveBusy} onClick={onMoveConfirm}>
+                {moveBusy ? t('authWorking') : t('linkedMoveConflictAction')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
 
       {}
       {deleteConfirm ? (

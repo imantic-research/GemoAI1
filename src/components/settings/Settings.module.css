@@ -86,6 +86,7 @@
   margin-right: -24px;
   padding: 0 24px;
   overflow-y: auto;
+  overflow-x: hidden;
   /* الجولة 14 — «خط سكرول لما تصير ما تعمله وإذا موجود زيله»: لا خط تمرير
      إطلاقاً في صفحة الإعدادات — التمرير يعمل بالعجلة واللمس واللوحة، والمسار
      لا يرسم أي مقبض في السكون ولا أثناء التمرير ولا عند المرور */
@@ -238,15 +239,30 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
   background: var(--dsw-alias-button-ghost-active-fill);
   color: var(--dsw-alias-brand-text);
 }
 
 .rowSwitch {
   flex-shrink: 0;
+}
+
+.groupLabel {
+  flex-shrink: 0;
+  padding: 14px 0 2px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.generalTheme {
+  margin-bottom: -7px;
 }
 
 /* ---------- الجولة 10 — متحكم سياسة الموافقات الثلاثي (انتقل من صندوق الإرسال
@@ -686,6 +702,7 @@
   padding: 20px clamp(12px, 4vw, 32px) 24px;
   gap: 14px;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .pageHead {
