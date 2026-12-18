@@ -8,7 +8,7 @@ import { Citations, toCitationItems, type CitationItem } from '../components/sea
 import { ActivityTimeline } from '../components/messages/timeline/ActivityTimeline.js'
 import { InteractiveCards, InteractiveProvider } from '../components/messages/InteractiveCards.js'
 import { QuestionDock } from '../components/messages/QuestionDock.js'
-import type { InteractiveSpec } from '../services/chat/interactive.js'
+import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
 import { buildReplyView, type Source } from '../services/chat/view.js'
 import { closeCitations, focusCitation } from '../components/search/citationsState.js'
 import { useSkillBank } from '../services/tools/skills.js'
@@ -114,7 +114,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.20.0</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.21.0</h1>
 
       <Section title="1 · TextShimmer (ShiningText gradient sweep: one layer, 1.2s linear, RTL-safe)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
@@ -170,7 +170,7 @@ const Harness = () => {
         <CodeBlock code={demoMermaid} infostring="mermaid" loading={false} />
       </Section>
 
-      <Section title="12 · v2.19 Question card inside Markdown (real chat fence path)">
+      <Section title="12 · v2.21 Question dock from a real chat fence (the inline copy is deleted)">
         <FenceQuestionHarness />
       </Section>
 
@@ -431,11 +431,10 @@ const FenceQuestionHarness = () => {
     JSON.stringify(singleQuestionSpec),
     '```',
   ].join('\n')
+  const spec = interactiveCardsOf(fence)[0] ?? singleQuestionSpec
   return (
     <div style={{ maxWidth: 620 }}>
-      <InteractiveProvider sessionId="harness-fence-session" messageId="harness-fence-msg">
-        <Markdown content={fence} loading={false} cacheKey="harness-fence" disableLink />
-      </InteractiveProvider>
+      <QuestionDock sessionId="harness-fence-session" messageId="harness-fence-msg" spec={spec} />
     </div>
   )
 }
@@ -460,10 +459,10 @@ const QuestionDockHarness = () => (
 const VibeQuestionHarness = () => (
   <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 16 }}>
     <InteractiveProvider sessionId="harness-session" messageId="harness-card-1">
-      <InteractiveCards spec={singleQuestionSpec} loading={false} />
+      <InteractiveCards spec={singleQuestionSpec} loading={false} docked />
     </InteractiveProvider>
     <InteractiveProvider sessionId="harness-session" messageId="harness-card-2">
-      <InteractiveCards spec={multiStepSpec} loading={false} />
+      <InteractiveCards spec={multiStepSpec} loading={false} docked />
     </InteractiveProvider>
   </div>
 )

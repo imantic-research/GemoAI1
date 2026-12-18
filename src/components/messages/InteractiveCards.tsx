@@ -35,12 +35,11 @@ import styles from './InteractiveCards.module.css'
 export const InteractiveContext = createContext<{ sessionId: string; messageId: string } | null>(null)
 
 /**
- * v2.19 — البطاقة النشطة تعيش فوق صندوق الإرسال (QuestionDock) لا داخل نص
- * الرسالة. السياق يخبر Markdown بأي رسالة تدير بطاقاتها الحوض كي لا تتكرر.
+ * v2.21 — البطاقة النشطة لها سطح واحد فقط: الحوض فوق صندوق الإرسال
+ * (QuestionDock). النسخة المضمنة داخل نص الرسالة حُذفت من العارض، وأي
+ * محاولة تركيبها داخل رسالة (سياق موجود بلا docked) تُرجع فراغاً، فلا
+ * تتكرر البطاقة نفسها في مكانين ولا يخفي الحوض نفسه.
  */
-export const DockedQuestionContext = createContext<{ hideMessageId: string | null }>({
-  hideMessageId: null,
-})
 
 export const InteractiveProvider = ({
   sessionId,
@@ -112,7 +111,6 @@ export const InteractiveCards = memo(function InteractiveCards({
 }) {
   const t = useTranslate()
   const context = useContext(InteractiveContext)
-  const owner = useContext(DockedQuestionContext)
   const key = context ? cardKey(context.messageId, spec) : 'preview'
   const ownState = useInteractiveState((state) => state.cards[key])
   const busy = useChatStore((state) => (context ? state.streaming[context.sessionId] !== undefined : false))
@@ -344,9 +342,10 @@ export const InteractiveCards = memo(function InteractiveCards({
     return () => window.removeEventListener('keydown', onKey)
   }, [inert, step, safePage, pageCount, allAnswered, anyAnswered, goNext, toggleStepOption, isQuestionnaireSpec(spec)]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /* Cards owned by the dock never render inline; answered cards collapse to
-     nothing (the user's reply message already carries the answer). */
-  if (state.done || (context && owner.hideMessageId === context.messageId)) {
+  /* Cards owned by the dock never render inline; an inline instance inside a
+     message is deleted, and answered cards collapse to nothing (the user's
+     reply message already carries the answer). */
+  if (state.done || (!docked && context)) {
     return null
   }
 

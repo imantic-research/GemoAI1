@@ -309,12 +309,13 @@ test('timeline-fix v2.19: thinking keeps its Brain icon, is live while open, and
 test('timeline-fix v2.19: the docked question card owns the newest reply', () => {
   const sessionView = read('src/components/session/SessionView.tsx')
   assert.ok(sessionView.includes('<QuestionDock'), 'the question dock is mounted in the session view')
-  assert.ok(sessionView.includes('DockedQuestionContext.Provider'), 'the dock context hides the inline copy')
+  assert.equal(sessionView.includes('DockedQuestionContext'), false, 'the inline copy is deleted; no hide context remains')
   const interactive = read('src/services/chat/interactive.ts')
   assert.ok(interactive.includes('export const interactiveCardsOf'), 'interactive fences are extracted from the answer')
   assert.ok(interactive.includes("record.other === true"), 'the card schema top-level other row is accepted')
   const cards = read('src/components/messages/InteractiveCards.tsx')
-  assert.ok(cards.includes('DockedQuestionContext'), 'inline cards respect the dock owner')
+  assert.equal(cards.includes('DockedQuestionContext'), false, 'the dock-hide context is gone')
+  assert.ok(cards.includes('(!docked && context)'), 'an inline card inside a message is a no-op')
   assert.ok(cards.includes('queuedRef'), 'a send click while streaming is queued, never lost')
   const mermaid = read('src/components/markdown/MermaidBlock.tsx')
   assert.equal(mermaid.includes('CopyLabelButton'), false, 'mermaid copy is icon-only')
@@ -335,10 +336,7 @@ test('timeline-fix v2.20: clean replies, one paced owner, one fullscreen body, f
     'card extraction accepts the same fallback fence languages as the inline renderer'
   )
   const sessionView = read('src/components/session/SessionView.tsx')
-  assert.ok(
-    sessionView.includes('hideMessageId: pending ? pending.messageId : null'),
-    'the inline card is hidden only while the dock actually renders one'
-  )
+  assert.equal(sessionView.includes('hideMessageId'), false, 'the inline card is deleted; no hide-by-context remains')
 
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
   const thinking = timeline.slice(
@@ -381,4 +379,25 @@ test('timeline-fix v2.20: clean replies, one paced owner, one fullscreen body, f
 
   const lean = read('src/services/policy/prompt/compose.ts')
   assert.ok(lean.includes("'INTERACTIVE_CARDS',"), 'lean prompt keeps the question-card schema')
+})
+
+test('timeline-fix v2.21: the dock is the only question surface and never hides itself', () => {
+  const renderer = read('src/components/markdown/MarkdownAstRenderer.tsx')
+  assert.equal(renderer.includes('<InteractiveCards'), false, 'the inline card copy is deleted from Markdown')
+  assert.ok(
+    renderer.includes('the live question card is owned by the QuestionDock'),
+    'the renderer explains the dock ownership'
+  )
+
+  const sessionView = read('src/components/session/SessionView.tsx')
+  assert.ok(sessionView.includes('<QuestionDock'), 'the dock renders the pending card')
+  assert.equal(sessionView.includes('DockedQuestionContext'), false, 'no hide context wraps the thread')
+
+  const cards = read('src/components/messages/InteractiveCards.tsx')
+  assert.ok(
+    cards.includes('if (state.done || (!docked && context))'),
+    'only the docked card renders; done cards collapse'
+  )
+  assert.ok(cards.includes('markCardDone(key'), 'answering marks the card done so the dock unmounts')
+  assert.ok(cards.includes('sendMessage(context.sessionId)'), 'the answer leaves as a normal user message')
 })

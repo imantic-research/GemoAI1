@@ -14,7 +14,6 @@ import { ImageAsLink, Link } from './Link.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { INTERACTIVE_FENCE, parseInteractiveSpec, type InteractiveSpec } from '../../services/chat/interactive.js'
-import { InteractiveCards } from '../messages/InteractiveCards.js'
 
 const interactiveSpecCache = new Map<string, InteractiveSpec | null>()
 const parseInteractiveSpecCached = (raw: string): InteractiveSpec | null => {
@@ -251,7 +250,10 @@ const MarkdownBlockContentOrDefinitionContent = memo(
             const interactiveEligible = isInteractiveFenceLang(lang) || INTERACTIVE_FALLBACK_LANGS.has(lang)
             const spec = interactiveEligible && node.value.trim().startsWith('{') ? parseInteractiveSpecCached(node.value) : null
             if (spec) {
-              return <InteractiveCards key={index} spec={spec} loading={loading} />
+              /* v2.21 — the live question card is owned by the QuestionDock above
+                 the composer; the copy inside the answer is deleted so the same
+                 question never appears twice. */
+              return null
             }
             if (isInteractiveFenceLang(lang)) {
               if (loading) {

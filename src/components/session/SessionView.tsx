@@ -7,7 +7,7 @@ import { buildReplyView } from '../../services/chat/view.js'
 import { interactiveCardsOf, useInteractiveState } from '../../services/chat/interactive.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MessageList } from '../messages/MessageList.js'
-import { DockedQuestionContext, cardKey } from '../messages/InteractiveCards.js'
+import { cardKey } from '../messages/InteractiveCards.js'
 import { QuestionDock } from '../messages/QuestionDock.js'
 import { MobileHeader } from './MobileHeader.js'
 import styles from './SessionView.module.css'
@@ -55,39 +55,33 @@ export const SessionView = ({
     }
     return null
   }, [lastAssistant, lastSpecs, cardsState])
-  /* v2.20 — نخفي النسخة المضمنة فقط عندما يعرض الحوض بطاقة فعلية، كي لا
-     تختفي البطاقة من المكانين معاً إن كانت الحالة المحفوظة "done" قديمة. */
-  const docked = useMemo(
-    () => ({ hideMessageId: pending ? pending.messageId : null }),
-    [pending]
-  )
+  /* v2.21 — الحوض هو السطح الوحيد للبطاقة النشطة: النسخة المضمنة داخل نص
+     الإجابة حُذفت من العارض، فلا حاجة لسياق إخفاء بعد اليوم. */
   return (
     <div className={styles.view}>
       {isMobile ? <MobileHeader title={title} /> : null}
       {/* R11 — منتقي النموذج انتقل إلى داخل صندوق الكتابة بجوار زر «+»
           (أمر «حطه بي دقه جنب +»): رأس الجلسة لم يبق فيه عناصر فأُزيل،
           والاختيار صار في مكان واحد موحّد مكتبيًا وجواليًا. */}
-      <DockedQuestionContext.Provider value={docked}>
-        <MessageList
-          session={session}
-          streaming={streaming}
-          footer={
-            <div className={styles.inputContainer}>
-              {/* الجولة 13 — لسان «Stop generating» العائم حُذف (أمر «اول شي هذه زيله
-                  Stop generating»): زر الإيقاف الحقيقي يعيش داخل الصندوق نفسه،
-                  ومفتاح Esc يوقف البث من ChatInput مباشرة */}
-              {/* v2.19 — Question dock: the live question card rises out of the
-                  composer here, above the send box. */}
-              {pending ? (
-                <QuestionDock sessionId={session.id} messageId={pending.messageId} spec={pending.spec} />
-              ) : null}
-              {/* v0.7.1 (user: «كلمة AI-generated for... التي تظهر في الشات زيلها») —
-                  سطر التنويه أسفل الصندوق أُزيل من شاشة المحادثة كلياً. */}
-              <ChatInput sessionId={session.id} />
-            </div>
-          }
-        />
-      </DockedQuestionContext.Provider>
+      <MessageList
+        session={session}
+        streaming={streaming}
+        footer={
+          <div className={styles.inputContainer}>
+            {/* الجولة 13 — لسان «Stop generating» العائم حُذف (أمر «اول شي هذه زيله
+                Stop generating»): زر الإيقاف الحقيقي يعيش داخل الصندوق نفسه،
+                ومفتاح Esc يوقف البث من ChatInput مباشرة */}
+            {/* v2.19 — Question dock: the live question card rises out of the
+                composer here, above the send box. */}
+            {pending ? (
+              <QuestionDock sessionId={session.id} messageId={pending.messageId} spec={pending.spec} />
+            ) : null}
+            {/* v0.7.1 (user: «كلمة AI-generated for... التي تظهر في الشات زيلها») —
+                سطر التنويه أسفل الصندوق أُزيل من شاشة المحادثة كلياً. */}
+            <ChatInput sessionId={session.id} />
+          </div>
+        }
+      />
     </div>
   )
 }
