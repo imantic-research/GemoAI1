@@ -104,7 +104,7 @@ const Harness = () => {
 
       <Section title="1 · TextShimmer (OpenCode text-shimmer: 45ms char stagger · 1.2s sweep · 220ms settle)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
-          <TextShimmer text="Generating response…" active />
+          <TextShimmer text="Thinking" active />
         </div>
       </Section>
 
@@ -142,6 +142,10 @@ const Harness = () => {
 
       <Section title="8 · v2.14 Research timeline — five-phase rail + live ticker (deep research row)">
         <ResearchHarness />
+      </Section>
+
+      <Section title="9 · v2.15 Vibe timeline — Thinking dots + search results card">
+        <VibeTimelineHarness />
       </Section>
 
       <div style={{ height: 80 }} />
@@ -253,12 +257,74 @@ const ResearchHarness = () => {
           steps={view.steps}
           streaming={streaming}
           variant="chat"
-          liveTitle="Generating response…"
+          liveTitle="Thinking"
           messageId="harness-b"
           outcome={undefined}
           renderPassThrough={() => null}
         />
         <Citations entry="harness-b" citations={toCitationItems(view.sources)} defaultOpen />
+      </div>
+    </div>
+  )
+}
+
+const vibeSources: Source[] = [
+  { url: 'https://www.bbc.com/news', title: 'World | Latest News & Updates | BBC News', siteName: 'BBC News', publishedAt: null, snippet: 'Latest world news.', siteIcon: null, index: 1 },
+  { url: 'https://www.aljazeera.com/news/', title: 'Breaking News, World News and Video from Al Jazeera', siteName: 'Al Jazeera', publishedAt: null, snippet: 'World news coverage.', siteIcon: null, index: 2 },
+  { url: 'https://abcnews.go.com/international', title: 'International News | World News, Videos & Photos - ABC News', siteName: 'abcnews.com', publishedAt: null, snippet: 'International news.', siteIcon: null, index: 3 },
+  { url: 'https://www.npr.org/sections/news/', title: 'News: U.S. and World News Headlines : NPR', siteName: 'NPR', publishedAt: null, snippet: 'News headlines.', siteIcon: null, index: 4 },
+  { url: 'https://www.reuters.com/world/', title: 'Reuters world news', siteName: 'reuters.com', publishedAt: '2026-12-18', snippet: 'World news from Reuters.', siteIcon: null, index: 5 },
+]
+
+const VibeTimelineHarness = () => {
+  const [streaming, setStreaming] = useState(true)
+  useEffect(() => {
+    const off = setTimeout(() => setStreaming(false), 5000)
+    return () => clearTimeout(off)
+  }, [])
+  const now = Date.now()
+  const reply = {
+    id: 'harness-vibe',
+    role: 'assistant' as const,
+    createdAt: now,
+    model: null,
+    thinking: true,
+    status: 'done' as const,
+    blocks: [
+      { type: 'thinking' as const, thinking: 'I should check the latest news and compose a concise answer.', startedAt: now - 1400, endedAt: now - 400 },
+      { type: 'server_tool_use' as const, id: 'srv_vibe', name: 'web_search' as const, input: { action: 'search' as const, queries: ['top world news today'] }, caller: { type: 'direct' as const }, kind: 'search' as const },
+      {
+        type: 'web_search_tool_result' as const,
+        tool_use_id: 'srv_vibe',
+        kind: 'search' as const,
+        content: vibeSources.map((source) => ({
+          type: 'web_search_result' as const,
+          title: source.title,
+          url: source.url,
+          snippet: source.snippet ?? '',
+          site_icon: null,
+          site_name: source.siteName,
+          encrypted_content: '',
+          page_age: null,
+        })),
+      },
+      { type: 'thinking' as const, thinking: 'Now answer with the key points and cite the sources.', startedAt: now - 300, endedAt: now - 100 },
+    ],
+  }
+  const view = buildReplyView(reply as never, streaming)
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <div style={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 14 }}>
+        <ActivityTimeline
+          steps={view.steps}
+          streaming={streaming}
+          variant="tools"
+          liveTitle="Thinking"
+          thinkingReason="Working through your question · Medium"
+          messageId="harness-vibe"
+          outcome={undefined}
+          renderPassThrough={() => null}
+        />
       </div>
     </div>
   )

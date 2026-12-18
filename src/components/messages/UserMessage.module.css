@@ -177,3 +177,30 @@
   gap: 8px;
   margin: 6px 10px 10px;
 }
+
+/* Vibe-style caption above the bubble: the prompt the answer came from */
+.sourceCaption {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: calc(100% - 88px);
+  margin-bottom: 6px;
+  padding-inline-start: 10px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.sourceCaptionText {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sourceCaptionIcon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}

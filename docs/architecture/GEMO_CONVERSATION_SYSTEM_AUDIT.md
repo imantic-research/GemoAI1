@@ -250,12 +250,14 @@ setting (localStorage chat-demo:thinking, chat-demo:model-efforts)
 ### 3.2 Layout and visual hierarchy
 
 - The Thinking box is a **row inside the Activity Timeline**, not a standalone message block. `ReplyArea` computes `variant = view.steps.length > 0 ? 'tools' : 'chat'` and renders `<ActivityTimeline>` for all steps; the answer markdown is rendered below by `AssistantMessage` (`AnswerMarkdown`).
-- Header: `deriveActivityHeader()` renders `Working for Xs` with a shimmer/loader while streaming; after completion it renders `Completed` (<2 s) or `Worked for Xs` (≥2 s), or `Failed`/`Cancelled` from `outcome` (`message.error` / `message.status==='stopped'`).
+- Live indicator (v2.15, Vibe-style): `ThinkingDots` (animated 3×3 dot grid) + shimmer `Thinking`; when the message has thinking/effort on, the reason text follows after a `·` separator (`Working through your question · Medium` or `Deciding which tools to use and in what order · Medium`). The old `Generating response…` wording is retired: `actGeneratingResponse` now resolves to `Thinking` and `toolLiveStatus` falls back to `messageThinking`.
+- Header: `deriveActivityHeader()` drives the collapsible block header. While streaming it renders the dot grid + live title (`liveTitle`, default `Thinking`) with the reason beside it; after completion it renders `Completed` (<2 s) or `Worked for Xs` (≥2 s), or `Failed`/`Cancelled` from `outcome` (`message.error` / `message.status==='stopped'`).
 - Row trigger label (`ThinkingRow`):
-  - active/generating: shimmer `Thinking…` (or `Generating response…` when carrying phase).
+  - active/generating: dot-grid lead icon (or check-circle when settled) + shimmer `Thinking`.
   - completed with duration: `Thought for Xs` (i18n `reasoningThoughtFor`).
   - fallback: `Thinking`.
-  - Reason text appended after label when completed and not in generating phase: `Working through your question · Medium` (chat) or `Deciding which tools to use and in what order · Medium` (tool work). Effort label comes from `EFFORT_LEVEL_KEYS` using `message.requestSnapshot?.effort` (or live effort only while streaming and only if message.thinking is true).
+  - Reason text appended after label when completed: `Working through your question · Medium` (chat) or `Deciding which tools to use and in what order · Medium` (tool work). Effort label comes from `EFFORT_LEVEL_KEYS` using `message.requestSnapshot?.effort` (or live effort only while streaming and only if message.thinking is true).
+- Search rows (v2.15, Vibe-style): a `Searched` row with a chevron toggles an inline results card — query header + `{count} results`, `All / Web / News` filter chips when results split, and source rows with favicon, title and domain (or `News` badge). Rows open the source in a new tab; double-click still focuses the message citations.
 - Content: Markdown inside `ReasoningContent` (`markdown` prop, `disableLink`), rendered at 14px/1.6 with `usePacedText` reveal.
 
 ### 3.3 Expand / collapse behavior

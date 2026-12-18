@@ -37,7 +37,7 @@ word-birth system and the dead CSS classes.
 
 | # | Finding | Location | Evidence | Severity |
 |---|---------|----------|----------|----------|
-| D1 | "Generating response…" appears **twice on screen** during streaming: once in the composer (`liveRow`, TextShimmer) and once in the reply area (timeline header / ThinkingRow "Generating response…"). User order: remove it from the send box. | `src/components/chatInput/ChatInput.tsx` lines 504–511 + `ReplyArea.tsx` / `agentLiveStatus.ts` (same `actGeneratingResponse` key) | code | **P0** |
+| D1 | "Generating response…" appears **twice on screen** during streaming: once in the composer (`liveRow`, TextShimmer) and once in the reply area (timeline header / ThinkingRow "Generating response…"). User order: remove it from the send box. **Resolved in v2.15:** the composer row is gone and the reply-area label is now the Vibe-style animated dot grid + `Thinking` (`ThinkingDots`). | `src/components/messages/ReplyArea.tsx`, `src/components/messages/timeline/ActivityTimeline.tsx`, `src/components/ui/ThinkingDots.tsx` | code | **P0** |
 
 ## E. Blur / motion excess
 

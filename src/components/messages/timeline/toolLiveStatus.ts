@@ -16,7 +16,7 @@ import { deriveActivityTimeline } from '../../../services/chat/activity.js'
 import type { Step } from '../../../services/chat/view.js'
 
 export type ToolLiveStatus = {
-  /** عنوان الحالة الحي — ملصق العملية الملموسة أو «Generating response…» */
+  /** عنوان الحالة الحي — ملصق العملية الملموسة أو «Thinking» */
   title: string
   /** العملية الحية من العقد الموحّد (نفس ما يعرضه رأس الخط الزمني) */
   active: boolean
@@ -79,7 +79,7 @@ export const useToolLiveStatus = (
         label.kind === 'text' ? label.text : t(label.key, label.params ?? params)
       return withEffort(text)
     }
-    return withEffort(t('actGeneratingResponse'))
+    return withEffort(t('messageThinking'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, runtimePhase, effortLabel, t])
 

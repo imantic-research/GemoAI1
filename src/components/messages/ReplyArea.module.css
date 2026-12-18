@@ -516,3 +516,47 @@
 :global(body.motion-off) .imageEditPendingBar {
   animation: none;
 }
+
+/* ---------- Vibe-style live thinking row (v2.15) ---------- */
+
+.liveRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
+}
+
+.liveLabel {
+  flex: none;
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.liveDot {
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+}
+
+.liveReason {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 600px) {
+  .liveLabel {
+    font-size: 14.5px;
+  }
+
+  .liveReason {
+    font-size: 13px;
+  }
+}

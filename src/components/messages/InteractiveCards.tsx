@@ -29,6 +29,8 @@ import {
 import { setDraftText } from '../../services/chat/drafts.js'
 import { sendMessage, useChatStore } from '../../services/chat/store/index.js'
 import { Button } from '../base/Button.js'
+import { IconCloseOutline16 } from '../base/icons.js'
+import { rememberSuggestionSource } from './suggestionSource.js'
 import styles from './InteractiveCards.module.css'
 
 export const InteractiveContext = createContext<{ sessionId: string; messageId: string } | null>(null)
@@ -242,6 +244,7 @@ export const InteractiveCards = memo(function InteractiveCards({
         return
       }
       setDraftText(context.sessionId, reply)
+      rememberSuggestionSource(reply, spec.question)
       if (sendMessage(context.sessionId)) {
         markCardDone(key, [], '', [])
         setSentFlash(true)
@@ -259,6 +262,7 @@ export const InteractiveCards = memo(function InteractiveCards({
       return
     }
     setDraftText(context.sessionId, reply)
+    rememberSuggestionSource(reply, spec.question)
     if (sendMessage(context.sessionId)) {
       markCardDone(key, state.selected, state.custom)
       setSentFlash(true)
@@ -359,6 +363,17 @@ export const InteractiveCards = memo(function InteractiveCards({
     <div className={styles.card} data-testid={`interactive-${spec.kind}`}>
       <div className={styles.header}>
         <div className={styles.question}>{spec.question}</div>
+        {spec.skippable ? (
+          <button
+            type="button"
+            className={styles.closeButton}
+            aria-label={t('close')}
+            disabled={disabled}
+            onClick={() => send(true)}
+          >
+            <IconCloseOutline16 />
+          </button>
+        ) : null}
         <div className={styles.metaRow}>
           {badge ? <span className={clsx(styles.kindBadge, styles[badge.tone])}>{t(badge.key)}</span> : null}
           {!isQuestionnaireSpec(spec) && spec.multi ? (

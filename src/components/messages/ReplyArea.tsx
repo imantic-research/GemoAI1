@@ -11,7 +11,7 @@ import {
   type Source,
   type Step,
 } from '../../services/chat/view.js'
-import { SquaresLoader } from '@/components/ui/squares-loader.js'
+import { ThinkingDots } from '@/components/ui/ThinkingDots.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
@@ -36,19 +36,6 @@ export const ReplyArea = memo(function ReplyArea({
   const t = useTranslate()
   const liveStatus = useToolLiveStatus(sessionId, streaming, view.steps)
   const variant: 'chat' | 'tools' = view.steps.length > 0 ? 'tools' : 'chat'
-  if (view.steps.length === 0) {
-    if (!streaming) {
-      return null
-    }
-    return (
-      <div className={styles.area}>
-        <div className={clsx('flex items-center gap-2 text-sm text-muted-foreground')}>
-          <SquaresLoader />
-          <TextShimmer className="max-w-full truncate" text={liveStatus.title} active />
-        </div>
-      </div>
-    )
-  }
   const hasThinking = message.thinking === true
   const thinkingReason = (() => {
     // Use this message's own effort snapshot; never the model's current
@@ -63,6 +50,27 @@ export const ReplyArea = memo(function ReplyArea({
     }
     return `${base} · ${t(EFFORT_LEVEL_KEYS[effort] as TranslationKey)}`
   })()
+  if (view.steps.length === 0) {
+    if (!streaming) {
+      return null
+    }
+    return (
+      <div className={styles.area}>
+        <div className={styles.liveRow} aria-live="polite">
+          <ThinkingDots size={15} />
+          <TextShimmer className={styles.liveLabel} text={liveStatus.title} active />
+          {hasThinking ? (
+            <>
+              <span className={styles.liveDot} aria-hidden>
+                ·
+              </span>
+              <span className={styles.liveReason}>{thinkingReason}</span>
+            </>
+          ) : null}
+        </div>
+      </div>
+    )
+  }
   return (
     <InteractiveProvider sessionId={sessionId} messageId={message.id}>
       <div className={styles.area}>

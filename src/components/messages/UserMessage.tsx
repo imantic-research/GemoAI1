@@ -18,6 +18,7 @@ import {
 } from './BranchSwitcher.js'
 import { MessageFile } from './MessageFile.js'
 import { CopyButton } from './CopyButton.js'
+import { peekSuggestionSource } from './suggestionSource.js'
 import styles from './UserMessage.module.css'
 
 export const UserMessage = memo(function UserMessage({
@@ -47,6 +48,7 @@ export const UserMessage = memo(function UserMessage({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isMobile = useIsMobile()
   const canSend = !busy && (draft.trim() !== '' || message.files.length > 0)
+  const suggestionSource = peekSuggestionSource(message.content)
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current
@@ -117,6 +119,21 @@ export const UserMessage = memo(function UserMessage({
       ) : (
         <>
           {message.content ? (
+            <>
+            {suggestionSource ? (
+              <div className={styles.sourceCaption}>
+                <span className={styles.sourceCaptionText}>{suggestionSource}</span>
+                <svg className={styles.sourceCaptionIcon} viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <path
+                    d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 6 6v4"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            ) : null}
             /* v2.2 — dir="auto" من الجذور: رسائل المستخدم العربية كانت تُصفّ
                LTR (محاذاة/ترقيم خاطئة) لأن الفقاعة بلا اتجاه. */
             <div className={styles.bubble} dir="auto">
@@ -153,6 +170,7 @@ export const UserMessage = memo(function UserMessage({
                 )}
               </span>
             </div>
+            </>
           ) : null}
           <div className={styles.bottom}>
             <div className={clsx(styles.actions, isLast && styles.alwaysShow)}>

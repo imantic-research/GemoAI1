@@ -39,11 +39,12 @@ import type { Step } from '../../../services/chat/view.js'
 import type { ResearchProgressPart } from '../../../services/tools/types.js'
 
 import { SquaresLoader } from '@/components/ui/squares-loader.js'
+import { ThinkingDots } from '@/components/ui/ThinkingDots.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
 import { usePacedText } from '../../markdown/usePacedText.js'
-import { CitationStack, type CitationItem } from '../../search/Citations.js'
+import { CitationStack, faviconUrl, type CitationItem } from '../../search/Citations.js'
 import { focusCitation } from '../../search/citationsState.js'
 import { copyText } from '../../../utils/clipboard.js'
 import { showToast } from '../../base/toastState.js'
@@ -511,44 +512,43 @@ const ThinkingRow = ({
   // الكبير يُكشف بشرائح مقيّدة — لا typewriter ولا ولادة كلمات.
   const paced = usePacedText(rawContent, active)
   const generatingPhase = carryPhase && !active && streaming
+  const live = active || generatingPhase
   // v0.8.0 — «Thought for Xs» من المصدر الواحد (activity.ts): لا حساب محلي
   // مكرر، فالرقم هنا يطابق رقم رأس الجدول دائماً.
   const durationMs = thinkingSpanMs(step.blocks)
   const duration = durationMs !== undefined ? formatDurationMs(durationMs) : undefined
-  // تسمية التفعيل: أثناء العمل = نص متلألئ (prompt-kit TextShimmer)، وبعد
-  // الانتهاء = «Thought for Xs» + سبب/جهد التفكير بلون خافت عند توفره.
-  const triggerLabel =
-    active || generatingPhase ? (
-      <TextShimmer
-        text={generatingPhase ? t('actGeneratingResponse') : t('messageThinking')}
-        active
-      />
-    ) : duration ? (
-      t('reasoningThoughtFor', { time: duration })
-    ) : (
-      t('messageThinking')
-    )
+  // Vibe-style row: animated dot grid while live, check mark when settled.
+  const triggerLabel = live ? (
+    <TextShimmer text={t('messageThinking')} active />
+  ) : duration ? (
+    t('reasoningThoughtFor', { time: duration })
+  ) : (
+    t('messageThinking')
+  )
   return (
-    <li className={styles.row} role="listitem">
-      {/* v0.7.3 — Reasoning (prompt-kit) من الجذور: زر نصي بأسلوب prompt-kit
-          مع chevron يدور 180°، يُفتح تلقائياً أثناء بثّ التفكير ويبقى مفتوحاً
-          بعد اكتمال الرد (بلا طيّ تلقائي — المستخدم يطوي/يفتح يدوياً)
-          عند اكتماله، والمحتوى طيّ maxHeight متحرّك عبر ResizeObserver. */}
-      <Reasoning isStreaming={active}>
-        <ReasoningTrigger>
-          {triggerLabel}
-          {reason && !generatingPhase ? <span className={styles.rowReason}>{reason}</span> : null}
-        </ReasoningTrigger>
-        {/* v2.2 — لا طبقة ضبابية ولا ولادة كلمات: كشف OpenCode المُوقّت
-            (usePacedText) هو حركة النص الوحيدة داخل صندوق التفكير. */}
-        <ReasoningContent
-          markdown
-          cacheKey={`${messageId}-${step.key}`}
-          loading={active || paced.catching}
-        >
-          {paced.display}
-        </ReasoningContent>
-      </Reasoning>
+    <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
+      <span className={styles.rowLead} aria-hidden>
+        {live ? <ThinkingDots size={15} /> : <CircleCheckIcon className={styles.leadIcon} />}
+      </span>
+      <div className={styles.thinkingBody}>
+        {/* prompt-kit Reasoning: auto-opens while streaming, stays open after
+            completion; content height animates through ResizeObserver. */}
+        <Reasoning isStreaming={active}>
+          <ReasoningTrigger>
+            {triggerLabel}
+            {reason && !live ? <span className={styles.rowReason}>{reason}</span> : null}
+          </ReasoningTrigger>
+          {/* v2.2 — no blur layer and no word birth: usePacedText is the only
+              text motion inside the thinking box. */}
+          <ReasoningContent
+            markdown
+            cacheKey={`${messageId}-${step.key}`}
+            loading={active || paced.catching}
+          >
+            {paced.display}
+          </ReasoningContent>
+        </Reasoning>
+      </div>
     </li>
   )
 }
@@ -573,8 +573,110 @@ const useQueryTicker = (active: boolean) => {
  * تفتح مجموعة Citations الخاصة بنفس الرسالة أسفل الرد (لا لوحة جانبية
  * بعد اليوم: المصادر صارت ملك الرد نفسه).
  */
+type SearchFilter = 'all' | 'web' | 'news'
+
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+const isNewsSource = (source: { title: string; siteName: string; publishedAt?: string | null }): boolean =>
+  Boolean(source.publishedAt) ||
+  /news|breaking|headline|daily|times|post|guardian|bbc|reuters|cnn|aljazeera/i.test(
+    `${source.siteName} ${source.title}`
+  )
+
+const SearchFavicon = ({ source }: { source: { url: string; siteIcon: string | null } }) => {
+  const [failed, setFailed] = useState(false)
+  const src = source.siteIcon?.trim() ? source.siteIcon : faviconUrl(source.url)
+  if (failed) {
+    return <GlobeIcon className={styles.searchFaviconFallback} aria-hidden />
+  }
+  return (
+    <img
+      className={styles.searchFavicon}
+      src={src}
+      alt=""
+      width={16}
+      height={16}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  )
+}
+
+/** Vibe-style search results card: query header, filter chips, source rows. */
+const SearchResultsCard = ({ step }: { step: Extract<Step, { type: 'search' }> }) => {
+  const t = useTranslate()
+  const [filter, setFilter] = useState<SearchFilter>('all')
+  const results = step.results
+  const news = results.filter(isNewsSource)
+  const web = results.filter((source) => !isNewsSource(source))
+  const shown = filter === 'news' ? news : filter === 'web' ? web : results
+  const query = step.queries[0] ?? ''
+  const hasSplit = news.length > 0 && web.length > 0
+  const filters: Array<{ id: SearchFilter; label: string }> = [
+    { id: 'all', label: t('searchFilterAll', { count: String(results.length) }) },
+  ]
+  if (hasSplit) {
+    filters.push({ id: 'web', label: t('searchFilterWeb', { count: String(web.length) }) })
+    filters.push({ id: 'news', label: t('searchFilterNews', { count: String(news.length) }) })
+  }
+  return (
+    <div className={styles.searchCard}>
+      <div className={styles.searchCardHead}>
+        <SearchIcon className={styles.searchCardIcon} aria-hidden />
+        <span className={styles.searchCardQuery}>{query}</span>
+        <span className={styles.searchCardCount}>
+          {t('searchResultsCount', { count: String(results.length) })}
+        </span>
+      </div>
+      {filters.length > 1 ? (
+        <div className={styles.searchFilters} role="tablist" aria-label={t('searchResult')}>
+          {filters.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === entry.id}
+              className={clsx(styles.searchFilter, filter === entry.id && styles.searchFilterOn)}
+              onClick={() => setFilter(entry.id)}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className={styles.searchList}>
+        {shown.map((source) => {
+          const newsItem = isNewsSource(source)
+          return (
+            <a
+              key={source.url}
+              className={styles.searchItem}
+              href={source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <SearchFavicon source={source} />
+              <span className={styles.searchItemTitle}>{source.title}</span>
+              <span className={clsx(styles.searchItemMeta, newsItem && styles.searchItemNews)}>
+                {newsItem ? t('searchNewsBadge') : hostOf(source.url)}
+              </span>
+            </a>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string }) => {
   const t = useTranslate()
+  const [open, setOpen] = useState(true)
   const step = item.event?.step
   if (!step || step.type !== 'search') {
     return null
@@ -585,43 +687,45 @@ const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string 
   const clickable = !wip && count > 0
   const failed = step.status === 'failed'
   const label = labelOf(item, t)
-  const stackItems: CitationItem[] = step.results.map((source) => ({
-    id: source.url,
-    index: source.index,
-    title: source.title,
-    domain: source.siteName,
-    url: source.url,
-  }))
-  const openMessageCitations = () => {
-    focusCitation(messageId, null)
+  const openMessageCitations = () => focusCitation(messageId, null)
+  const toggle = () => {
+    if (clickable) {
+      setOpen((value) => !value)
+    }
   }
   return (
     <li className={clsx(styles.row, wip && styles.rowActive, failed && styles.rowFailed)} role="listitem">
       <div
         className={clsx(styles.rowMain, clickable && styles.rowClickable)}
-        onClick={clickable ? openMessageCitations : undefined}
+        onClick={toggle}
         onKeyDown={
           clickable
             ? (event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                   event.preventDefault()
-                  openMessageCitations()
+                  toggle()
                 }
               }
             : undefined
         }
         role={clickable ? 'button' : undefined}
         tabIndex={clickable ? 0 : undefined}
+        aria-expanded={clickable ? open : undefined}
         aria-label={clickable ? t('searchResult') : undefined}
+        onDoubleClick={clickable ? openMessageCitations : undefined}
       >
-        <OpIcon icon={item.icon} className={clsx(styles.opIcon, wip && styles.opIconActive, failed && styles.opIconFailed)} />
+        {wip ? (
+          <ThinkingDots size={15} className={styles.opIcon} />
+        ) : (
+          <OpIcon icon={item.icon} className={clsx(styles.opIcon, failed && styles.opIconFailed)} />
+        )}
         <span className={styles.rowTitleText}>
           {wip ? (
             <span className={styles.searchLive}>
               <span className={styles.searchIntro}>{label}</span>
               {step.queries[tick % Math.max(1, step.queries.length)] ? (
                 <span key={tick} className={styles.searchQuery}>
-                  {step.queries[tick % step.queries.length]}
+                  {step.queries[tick % Math.max(1, step.queries.length)]}
                 </span>
               ) : null}
             </span>
@@ -629,11 +733,11 @@ const SearchRow = ({ item, messageId }: { item: ActivityItem; messageId: string 
             interpolate(label, { count: String(count) })
           )}
         </span>
-        {clickable ? <CitationStack citations={stackItems} /> : null}
         {clickable ? (
-          <ChevronRightIcon className={styles.chev} aria-hidden />
+          <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
         ) : null}
       </div>
+      {clickable && open ? <SearchResultsCard step={step} /> : null}
     </li>
   )
 }
@@ -960,7 +1064,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const headerLabel = (() => {
     switch (header.phase) {
       case 'working':
-        return headerTime ? t('actHeaderWorking', { time: headerTime }) : liveTitle ?? t('actHeaderWorking', { time: '0s' })
+        return liveTitle ?? t('messageThinking')
       case 'worked':
         return t('actHeaderWorked', { time: headerTime ?? '' })
       case 'failed':
@@ -1029,7 +1133,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         >
           {header.phase === 'working' ? (
             <span className={styles.headerIcon} aria-hidden>
-              <SquaresLoader />
+              <ThinkingDots />
             </span>
           ) : null}
           {/* v2.2 — الرأس الحي يبقى مركّباً عبر الانتقال: حين تنقلب active
@@ -1039,6 +1143,9 @@ export const ActivityTimeline = memo(function ActivityTimeline({
             text={headerLabel}
             active={header.phase === 'working'}
           />
+          {header.phase === 'working' && thinkingReason ? (
+            <span className={styles.headerReason}>{thinkingReason}</span>
+          ) : null}
           <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} aria-hidden />
         </button>
         {/* v0.7.9 — طيّ بأسلوب Notion: القائمة تبقى مركّبة، والارتفاع ينساب

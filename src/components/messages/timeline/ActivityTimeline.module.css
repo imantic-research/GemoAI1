@@ -938,3 +938,213 @@
 :global(body.motion-off) .collapseOpen {
   transition: none;
 }
+
+/* ---------- Vibe-style refinements (v2.15) ---------- */
+
+.chevOpen {
+  transform: rotate(180deg);
+}
+
+.headerReason {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 13.5px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thinkingRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.rowLead {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 23px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.leadIcon {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+
+.thinkingBody {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---------- Vibe-style search results card ---------- */
+
+.searchCard {
+  margin: 4px 0 10px;
+  max-width: 720px;
+  min-width: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-elevated) 72%, transparent);
+  overflow: hidden;
+  animation: search-card-in 0.22s var(--ds-ease-out) both;
+}
+
+.searchCardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+}
+
+.searchCardIcon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke-width: 1.8;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.searchCardQuery {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.searchCardCount {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.searchFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 8px;
+}
+
+.searchFilter {
+  border: none;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 22px;
+  cursor: pointer;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 1px;
+  }
+}
+
+.searchFilterOn {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+  font-weight: 600;
+}
+
+.searchList {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px 4px;
+}
+
+.searchItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 9px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: -2px;
+  }
+}
+
+.searchFavicon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 4px;
+  object-fit: contain;
+}
+
+.searchFaviconFallback {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.searchItemTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.searchItemMeta {
+  flex: none;
+  max-width: 140px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.searchItemNews {
+  color: var(--dsw-alias-label-secondary);
+}
+
+@keyframes search-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .searchCard {
+  animation: none;
+}

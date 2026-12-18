@@ -1,5 +1,6 @@
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { setDraftText } from '../../services/chat/drafts.js'
+import { sendMessage } from '../../services/chat/store/index.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import styles from './FollowUps.module.css'
 
@@ -196,7 +197,11 @@ export const FollowUps = ({
           className={styles.chip}
           style={{ animationDelay: `${index * 70}ms` }}
           onClick={() => {
-            setDraftText(sessionId, t(suggestion.key))
+            const text = t(suggestion.key)
+            setDraftText(sessionId, text)
+            if (sendMessage(sessionId)) {
+              return
+            }
             const textarea = document.querySelector<HTMLTextAreaElement>('textarea[data-chat-input]')
             requestAnimationFrame(() => {
               textarea?.focus({ preventScroll: true })

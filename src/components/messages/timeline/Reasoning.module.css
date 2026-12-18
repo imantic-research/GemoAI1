@@ -17,8 +17,8 @@
   padding: 0;
   margin: 0;
   font: inherit;
-  font-size: 14.5px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 400;
   color: var(--dsw-alias-label-secondary);
   border-radius: 8px;
   text-align: start;
@@ -40,7 +40,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: 8px;
-  color: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .chevronWrap {
@@ -55,9 +55,9 @@
 }
 
 .chevron {
-  width: 16px;
-  height: 16px;
-  stroke-width: 2;
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
   color: var(--dsw-alias-label-tertiary);
 }
 

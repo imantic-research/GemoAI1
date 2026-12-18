@@ -401,9 +401,8 @@ const itemFromEvent = (event: ActivityEvent): ActivityItem | null => {
               : event.status === 'failed'
                 ? 'actSearchFailed'
                 : step.results.length > 0
-                  ? 'actFoundSources'
+                  ? 'actSearchedWeb'
                   : 'actSearchNoResults',
-            params: wip ? undefined : { count: String(step.results.length) },
           },
           description: wip ? step.queries[0] : undefined,
           event,
