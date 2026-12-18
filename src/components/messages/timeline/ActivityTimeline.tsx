@@ -1023,6 +1023,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   streaming,
   variant,
   liveTitle,
+  thinkingEnabled = true,
   thinkingReason,
   messageId,
   outcome,
@@ -1034,6 +1035,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   variant: 'chat' | 'tools'
   /** عنوان الحالة عندما لا عملية ملموسة نشطة («Generating response…») */
   liveTitle?: string
+  thinkingEnabled?: boolean
   thinkingReason?: string
   messageId: string
   /** نتيجة الرسالة الفعلية (خطأ/إيقاف مستخدم) — تصحو رأس «Failed/Cancelled» */
@@ -1064,7 +1066,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const headerLabel = (() => {
     switch (header.phase) {
       case 'working':
-        return liveTitle ?? t('messageThinking')
+        return liveTitle ?? (thinkingEnabled ? t('messageThinking') : t('messageResponding'))
       case 'worked':
         return t('actHeaderWorked', { time: headerTime ?? '' })
       case 'failed':
@@ -1081,7 +1083,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     const step = item.event?.step
     switch (item.operation) {
       case 'thinking':
-        return step?.type === 'thinking' ? (
+        return thinkingEnabled && step?.type === 'thinking' ? (
           <ThinkingRow
             key={item.id}
             step={step}
@@ -1131,7 +1133,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >
-          {header.phase === 'working' ? (
+          {header.phase === 'working' && thinkingEnabled ? (
             <span className={styles.headerIcon} aria-hidden>
               <ThinkingDots />
             </span>

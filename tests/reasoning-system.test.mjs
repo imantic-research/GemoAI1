@@ -684,16 +684,19 @@ const thinkingStep = (key, text, ended = true) => ({
   blocks: [{ type: 'thinking', thinking: text, signature: '', startedAt: 100, ...(ended ? { endedAt: 200 } : {}) }],
 })
 
-test('view: thinking stays visible even when reply.thinking is false', () => {
-  const built = view.buildReplyView(
-    {
-      id: 'a', role: 'assistant', createdAt: 1, model: null, thinking: false, status: 'done',
-      blocks: [{ type: 'thinking', thinking: 'provider reasoned', signature: '' }, { type: 'text', text: 'answer' }],
-    },
+test('view: thinking is visible only when thinking was enabled for the turn', () => {
+  const blocks = [{ type: 'thinking', thinking: 'provider reasoned', signature: '' }, { type: 'text', text: 'answer' }]
+  const off = view.buildReplyView(
+    { id: 'a', role: 'assistant', createdAt: 1, model: null, thinking: false, status: 'done', blocks },
     false
   )
-  assert.ok(built.steps.some((s) => s.type === 'thinking'))
-  assert.equal(built.answer.text, 'answer')
+  assert.equal(off.steps.some((s) => s.type === 'thinking'), false)
+  assert.equal(off.answer.text, 'answer')
+  const on = view.buildReplyView(
+    { id: 'b', role: 'assistant', createdAt: 1, model: null, thinking: true, status: 'done', blocks },
+    false
+  )
+  assert.ok(on.steps.some((s) => s.type === 'thinking'))
 })
 
 test('timeline: completed reasoning, recovery stages and memory tools stay in the model', () => {

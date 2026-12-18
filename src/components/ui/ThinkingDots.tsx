@@ -1,17 +1,20 @@
+import type { CSSProperties } from 'react'
 import clsx from 'clsx'
 import styles from './ThinkingDots.module.css'
 
 const DOT_COLORS = [
-  '#f59e0b',
-  '#f97316',
-  '#ef4444',
-  '#fb923c',
-  '#f97316',
-  '#f472b6',
-  '#fbbf24',
-  '#fb7185',
-  '#a78bfa',
+  '#ff9f1c',
+  '#ffb020',
+  '#ff7a45',
+  '#ff8205',
+  '#ff5a36',
+  '#ff6b7a',
+  '#ffc247',
+  '#ff8a3d',
+  '#ff4d6d',
 ] as const
+
+const DOT_DELAYS = [0, 0.08, 0.16, 0.08, 0.16, 0.24, 0.16, 0.24, 0.32] as const
 
 export function ThinkingDots({
   size = 15,
@@ -32,7 +35,12 @@ export function ThinkingDots({
           key={index}
           aria-hidden="true"
           className={styles.dot}
-          style={{ animationDelay: `${index * 0.09}s`, background: color }}
+          style={
+            {
+              '--dot-color': color,
+              '--dot-delay': `${DOT_DELAYS[index]}s`,
+            } as CSSProperties
+          }
         />
       ))}
     </span>

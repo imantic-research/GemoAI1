@@ -89,6 +89,7 @@ const newReply = () => ({
   role: 'assistant',
   createdAt: 0,
   model: 'test-model',
+  thinking: true,
   prefix: true,
   status: 'pending',
   blocks: [],

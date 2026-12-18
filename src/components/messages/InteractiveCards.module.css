@@ -1,65 +1,25 @@
-/* Questionnaire v2.4 — إعادة بناء Question UI من الجذور.
- * المرجع: مكوّن Questionnaire (BoardUI) + عقد ask_user الموثّق لدى MiniMax
- * («الأسئلة التي يطرحها الوكيل قبل الالتزام بخطة — بطاقة في خيط الشات، سؤال
- * واحد لكل خطوة: السؤال أعلى البطاقة، الأجوبة صفوفاً محدّدة بمفتاح رقم أو
- * مربع اختيار، صف «أخرى» النصي اختياري، وتذييل فيه حبّة لكل خطوة بجوار
- * السابق والتالي، والأسئلة تنزلق باتجاه التنقل بينما تتحرك البطاقة بارتفاع
- * سؤالها التالي»).
- *
- * لغة التصميم: نفس نظام DSW — كتلة ish بغسلة ish شفافة فوق خلفية الشات،
- * صفوف كاملة بفواصل شعرية، مفتاح رقم دائري للسؤال الأحادي ومربع صغير
- * للمتعدد، حبّات خطوات بالعلامة التجارية، RTL آمن، Motion System مع
- * motion-off الكامل. */
+/* Question UI — Vibe-style card (v2.16).
+ * One neutral elevated card in the thread: the question is the header with a
+ * close X, options are numbered rows (the chosen row shows an up-arrow send
+ * mark), then one inline "Type your answer…" row, and a quiet footer with the
+ * previous/next controls and a circular send button. Multi-step cards slide
+ * between steps while the stage animates to the next step's height. */
 
 .card {
   margin: 12px 0;
-  padding: 16px 16px 12px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
-  border-radius: 16px;
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent),
-      color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent)
-    );
-  box-shadow:
-    0 1px 2px color-mix(in srgb, #000 3%, transparent),
-    0 4px 14px color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  padding: 14px 14px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 18px;
+  background: var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-l1));
+  box-shadow: 0 10px 30px color-mix(in srgb, #000 14%, transparent);
   animation: card-in 0.32s var(--ds-ease-in-out) both;
 }
 
 .header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.metaRow {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  flex: none;
-  padding-top: 1px;
-}
-
-.kindBadge {
-  padding: 1px 8px;
-  border-radius: 100px;
-  font-size: 11px;
-  line-height: 18px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.kindBadge.danger {
-  color: var(--dsw-alias-status-danger, #ef4444);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 45%, transparent);
-}
-
-.kindBadge.brand {
-  color: var(--dsw-alias-brand-primary, #3964fe);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 45%, transparent);
+  gap: 10px;
+  padding: 0 2px;
 }
 
 .question {
@@ -72,89 +32,73 @@
   overflow-wrap: anywhere;
 }
 
-.multiHint {
-  font-size: 11px;
-  line-height: 18px;
+.closeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
   color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 
 .description {
-  margin-top: 5px;
+  margin: 4px 2px 0;
   font-size: 12.5px;
   line-height: 19px;
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
 }
 
-/* ---------- المسرح: ارتفاع منساب يتبع الخطوة الحالية + انزلاق باتجاه التنقل ---------- */
-
 .stage {
   height: var(--stage-h, auto);
   margin-top: 10px;
   overflow: hidden;
-  transition: height 0.32s var(--ds-ease-in-out);
+  transition: height 0.28s var(--ds-ease-in-out);
 }
 
 .stepInner {
   animation: step-in 0.3s var(--ds-ease-in-out) both;
 }
 
-.stepQuestion {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  margin-bottom: 6px;
-}
-
-.stepIndex {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 1px;
-  border-radius: 50%;
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-secondary);
-  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 16%, transparent);
-  transition:
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    color var(--ds-transition-duration) var(--ds-ease-in-out);
-}
-
-.stepIndexDone {
-  color: var(--dsw-alias-absolute-white, #fff);
-  background: var(--dsw-alias-status-success, #22c55e);
-}
-
-.stepTitle {
-  min-width: 0;
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 20px;
-  color: var(--dsw-alias-label-primary);
-  overflow-wrap: anywhere;
-}
-
-/* ---------- صفوف الأجوبة: صفوف كاملة بفواصل شعرية، مفتاح رقم أو مربع اختيار ---------- */
-
 .rows {
   display: flex;
   flex-direction: column;
-  margin-top: 4px;
+  gap: 2px;
 }
 
 .row {
   display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  min-height: 46px;
-  padding: 11px 10px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
   border: none;
-  border-radius: 10px;
+  border-radius: 11px;
   background: none;
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -165,12 +109,8 @@
   animation: row-in 0.3s var(--ds-ease-in-out) both;
   transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
 
-  & + .row {
-    border-top: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
-  }
-
   &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent);
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
   }
 
   &:focus-visible {
@@ -184,46 +124,43 @@
 }
 
 .rowSelected {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
 
   &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent);
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
   }
 }
 
-/* مفتاح الصف: رقم للسؤال الأحادي (رقم لوحة المفاتيح نفسه)، ومربع ✓ للمتعدد */
 .rowKey {
   flex: none;
   display: grid;
   place-items: center;
   width: 22px;
   height: 22px;
-  margin-top: 1px;
-  border-radius: 50%;
-  font-size: 11.5px;
+  border-radius: 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  font-size: 11px;
   line-height: 1;
-  font-weight: 700;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--dsw-alias-label-secondary);
-  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
+  color: var(--dsw-alias-label-tertiary);
   transition:
     background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    color var(--ds-transition-duration) var(--ds-ease-in-out);
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out);
 }
 
 .rowKeyOn {
+  border-color: transparent;
   color: var(--dsw-alias-absolute-white, #fff);
   background: var(--dsw-alias-brand-primary);
-}
-
-.row[role='checkbox'] .rowKey {
-  border-radius: 7px;
 }
 
 .rowBody {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
   flex: 1;
 }
@@ -233,9 +170,9 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 20px;
-  font-weight: 600;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -257,8 +194,19 @@
   overflow-wrap: anywhere;
 }
 
-/* سؤال حر: صف إدخال واحد يقود بقلم */
-.freeTextRow {
+.rowSend {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* Inline "Type your answer…" row: pencil key + free-text input */
+.freeTextRow,
+.otherRowActive {
   align-items: center;
   cursor: text;
 
@@ -267,7 +215,7 @@
   }
 
   &:focus-within {
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent);
   }
 }
 
@@ -279,7 +227,7 @@
   background: none;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 20px;
   min-height: 22px;
   outline: none;
@@ -293,61 +241,14 @@
   }
 }
 
-/* صف «أخرى»: نفس هندسة الصفوف — مطوي كزر، مفتوح كإدخال */
-.otherToggle {
-  align-items: center;
-  background: none;
-
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent);
-  }
-}
-
-.otherRowActive {
-  align-items: center;
-  cursor: text;
-
-  &:hover:not(:disabled) {
-    background: transparent;
-  }
-
-  &:focus-within {
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
-  }
-}
-
-/* ---------- التذييل: حبّة لكل خطوة بجوار السابق/التالي ---------- */
-
+/* Footer: step pills + prev/next and the circular send button */
 .footer {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 6px;
-  padding-top: 10px;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 14%, transparent);
-}
-
-.secondaryAction {
-  padding: 0 10px;
-  min-height: 32px;
-  border: none;
-  background: none;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-  outline: none;
-  border-radius: 8px;
-  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
-
-  &:hover:not(:disabled) {
-    color: var(--dsw-alias-brand-primary);
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
 }
 
 .pills {
@@ -383,23 +284,21 @@
 .navRow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex: none;
 }
 
 .navPrev {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0 10px;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 9px;
   background: none;
   color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
   cursor: pointer;
   outline: none;
   transition:
@@ -425,8 +324,72 @@
   transform: scaleX(-1);
 }
 
-/* ---------- ملخّص ما بعد الإرسال (Smart Card Dismissal) ---------- */
+.nextButton {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 9px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
 
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.sendButton {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-absolute-white, #fff);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 88%, #fff);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+}
+
+.sendDanger {
+  background: var(--dsw-alias-status-danger, #ef4444);
+}
+
+/* Answered summary (card collapses to one quiet line) */
 .dismissed {
   display: flex;
   align-items: center;
@@ -476,7 +439,7 @@
   }
 }
 
-/* Motion System: إيقاف كامل عند motion-off / motion-reduced */
+/* Motion System: full stop when motion is off or reduced */
 :global(body.motion-reduced) .card,
 :global(body.motion-reduced) .row,
 :global(body.motion-reduced) .stepInner,
@@ -487,118 +450,4 @@
 :global(body.motion-off) .stage {
   animation: none;
   transition: none;
-}
-
-/* ---------- Vibe-style clarify card (v2.15) ---------- */
-
-.card {
-  margin: 12px 0;
-  padding: 14px 14px 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 18px;
-  background: var(--dsw-alias-bg-elevated);
-  box-shadow: 0 10px 30px color-mix(in srgb, #000 14%, transparent);
-}
-
-.header {
-  align-items: center;
-  gap: 10px;
-  padding: 0 2px;
-}
-
-.question {
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
-}
-
-.closeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-  transition:
-    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
-    color var(--ds-transition-duration) var(--ds-ease-in-out);
-
-  &:hover:not(:disabled) {
-    background: var(--dsw-alias-interactive-bg-hover);
-    color: var(--dsw-alias-label-primary);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--dsw-alias-brand-text);
-    outline-offset: 1px;
-  }
-
-  &:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-}
-
-.rows {
-  gap: 2px;
-  margin-top: 8px;
-}
-
-.row {
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 10px;
-  border-radius: 11px;
-
-  & + .row {
-    border-top: none;
-  }
-
-  &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
-  }
-}
-
-.rowKey {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: transparent;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.rowKeyOn {
-  border-color: transparent;
-  color: var(--dsw-alias-absolute-white, #fff);
-  background: var(--dsw-alias-brand-primary);
-}
-
-.stage {
-  margin-top: 6px;
-}
-
-.stepQuestion {
-  margin-bottom: 2px;
-  padding: 0 2px;
-}
-
-.stepTitle {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.footer {
-  margin-top: 4px;
-  padding-top: 8px;
 }

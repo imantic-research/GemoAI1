@@ -6,6 +6,8 @@ import { SkillSlashPalette } from '../components/chatInput/SkillSlash.js'
 import { Markdown } from '../components/markdown/Markdown.js'
 import { Citations, toCitationItems, type CitationItem } from '../components/search/Citations.js'
 import { ActivityTimeline } from '../components/messages/timeline/ActivityTimeline.js'
+import { InteractiveCards, InteractiveProvider } from '../components/messages/InteractiveCards.js'
+import type { InteractiveSpec } from '../services/chat/interactive.js'
 import { buildReplyView, type Source } from '../services/chat/view.js'
 import { closeCitations, focusCitation } from '../components/search/citationsState.js'
 import { useSkillBank } from '../services/tools/skills.js'
@@ -146,6 +148,10 @@ const Harness = () => {
 
       <Section title="9 · v2.15 Vibe timeline — Thinking dots + search results card">
         <VibeTimelineHarness />
+      </Section>
+
+      <Section title="10 · v2.16 Vibe question card — numbered rows, free-text row, send button">
+        <VibeQuestionHarness />
       </Section>
 
       <div style={{ height: 80 }} />
@@ -329,6 +335,61 @@ const VibeTimelineHarness = () => {
     </div>
   )
 }
+
+const singleQuestionSpec: InteractiveSpec = {
+  kind: 'clarify',
+  question: 'Pick one example to try, or write your own.',
+  options: [
+    { id: 'concise', title: 'Remember that I prefer concise answers' },
+    { id: 'monday', title: 'Add to Knowledge that my weekly team meeting is on Monday' },
+    { id: 'sundays', title: 'Keep in mind that I go hiking on Sundays' },
+  ],
+  allowCustom: true,
+  skippable: true,
+}
+
+const multiStepSpec: InteractiveSpec = {
+  kind: 'clarify',
+  question: 'Two quick questions',
+  options: [],
+  steps: [
+    {
+      id: 'q1',
+      question: 'What should I call you?',
+      select: 'single',
+      options: [
+        { id: 'name', title: 'Use my name', description: 'Tell me what to call you' },
+        { id: 'skip', title: 'Skip for now', description: 'Answer without a name' },
+      ],
+      other: true,
+      freeText: false,
+    },
+    {
+      id: 'q2',
+      question: 'Which answer style do you prefer?',
+      select: 'single',
+      options: [
+        { id: 'short', title: 'Short and direct' },
+        { id: 'detail', title: 'Detailed with examples' },
+      ],
+      other: true,
+      freeText: false,
+    },
+  ],
+  allowCustom: true,
+  skippable: true,
+}
+
+const VibeQuestionHarness = () => (
+  <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <InteractiveProvider sessionId="harness-session" messageId="harness-card-1">
+      <InteractiveCards spec={singleQuestionSpec} loading={false} />
+    </InteractiveProvider>
+    <InteractiveProvider sessionId="harness-session" messageId="harness-card-2">
+      <InteractiveCards spec={multiStepSpec} loading={false} />
+    </InteractiveProvider>
+  </div>
+)
 
 const mount = () => {
   const host = document.createElement('div')

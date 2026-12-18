@@ -208,6 +208,8 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   const steps: Step[] = []
   const mergedSearch = new Map<ServerToolKind, SearchStep>()
   let mergedThinking: ThinkingStep | null = null
+  // Thinking UI belongs to turns where Thinking was enabled at send time.
+  const thinkingOn = reply.requestSnapshot?.thinking ?? reply.thinking ?? false
 
   // C1 — كل نص المساعد (قبل الأدوات وبينها وبعدها) يتجمع في إجابة واحدة
   // متصلة بترتيبه الزمني؛ الـ Timeline للأدوات/المراحل/الصور فقط.
@@ -366,6 +368,9 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       return
     }
     if (block.type === 'thinking') {
+      if (!thinkingOn) {
+        return
+      }
       // One Thinking row per reply: reasoning that surrounds tool rounds stays
       // in the same row instead of repeating as a second "Thought for …" row.
       if (mergedThinking) {

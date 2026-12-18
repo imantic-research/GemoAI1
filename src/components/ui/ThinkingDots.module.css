@@ -13,25 +13,42 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  opacity: 0.25;
-  animation: thinking-dot-wave 1.15s ease-in-out infinite;
+  background: var(--dot-color, #ff8205);
+  opacity: 0.3;
+  transform: scale(0.72);
+  animation: thinking-dot-wave 1.2s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  animation-delay: var(--dot-delay, 0s);
+  will-change: opacity, transform;
 }
 
 @keyframes thinking-dot-wave {
   0%,
   100% {
-    opacity: 0.22;
-    transform: scale(0.78);
+    opacity: 0.28;
+    transform: scale(0.72);
   }
 
-  50% {
+  35% {
     opacity: 1;
     transform: scale(1);
+  }
+
+  60% {
+    opacity: 0.55;
+    transform: scale(0.88);
   }
 }
 
 :global(body.motion-off) .dot {
   animation: none;
-  opacity: 0.7;
+  opacity: 0.9;
   transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+    opacity: 0.9;
+    transform: none;
+  }
 }

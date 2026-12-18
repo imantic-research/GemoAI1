@@ -71,21 +71,27 @@ test('thinking-off root: process stages and thinking do not count as answer cont
   assert.equal(reply.hasRenderableContent(withTool), true, 'a visible tool card is real work')
 })
 
-test('thinking-off root: provider reasoning stays visible even when the switch was off', () => {
-  const message = baseReply({
-    thinking: false,
-    blocks: [
-      { type: 'thinking', thinking: 'provider reasoned anyway', signature: '' },
-      { type: 'text', text: 'Answer', citations: [] },
-    ],
-  })
-  const built = view.buildReplyView(message, false)
+test('thinking-off root: the thinking row disappears unless thinking was enabled for the turn', () => {
+  const blocks = [
+    { type: 'thinking', thinking: 'provider reasoned anyway', signature: '' },
+    { type: 'text', text: 'Answer', citations: [] },
+  ]
+  const off = view.buildReplyView(baseReply({ thinking: false, blocks }), false)
+  assert.equal(
+    off.steps.some((step) => step.type === 'thinking'),
+    false,
+    'thinking is hidden in the view when the switch was off',
+  )
+  assert.equal(off.answer.text, 'Answer')
+  const on = view.buildReplyView(baseReply({ thinking: true, blocks }), false)
   assert.ok(
-    built.steps.some((step) => step.type === 'thinking'),
-    'thinking must not be hidden from the view when reply.thinking is false',
+    on.steps.some((step) => step.type === 'thinking'),
+    'thinking stays visible when the switch was on',
   )
   const viewSrc = read('src/services/chat/view.ts')
-  assert.equal(viewSrc.includes('reply.thinking === false'), false, 'view-side thinking hide is removed')
+  assert.ok(viewSrc.includes('thinkingOn'), 'view gates the thinking row on the turn switch')
+  const replyArea = read('src/components/messages/ReplyArea.tsx')
+  assert.ok(replyArea.includes('thinkingEnabled'), 'reply area links the live row to the same switch')
   const streamSrc = read('src/services/chat/store/stream/index.ts')
   assert.equal(streamSrc.includes('if (!ctx.requestThinking)'), false, 'stream-side reasoning skip is removed')
   assert.equal(streamSrc.includes('sendReasoningOff'), false, 'the duplicated reasoning flag is gone')

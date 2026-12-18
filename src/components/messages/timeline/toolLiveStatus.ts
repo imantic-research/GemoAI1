@@ -28,7 +28,8 @@ export type ToolLiveStatus = {
 export const useToolLiveStatus = (
   sessionId: string,
   streaming: boolean,
-  steps: Step[]
+  steps: Step[],
+  thinkingEnabled = true
 ): ToolLiveStatus => {
   const t = useTranslate()
   const rawRuntimePhase = useToolRuntime((state) => state.sessions[sessionId]?.phase)
@@ -55,7 +56,8 @@ export const useToolLiveStatus = (
   const thinkingActive = caps?.supportsThinking
     ? thinkingSetting || !caps.canDisable
     : false
-  const rawEffort = thinkingActive ? getActiveModelEffort() : undefined
+  const thinkingLive = thinkingEnabled && thinkingActive
+  const rawEffort = thinkingLive ? getActiveModelEffort() : undefined
   const effort = rawEffort && caps?.efforts.includes(rawEffort) ? rawEffort : undefined
   const effortLabel = effort ? t(EFFORT_LEVEL_KEYS[effort] as TranslationKey) : undefined
 
@@ -71,7 +73,7 @@ export const useToolLiveStatus = (
       return t('statusWaitingProvider')
     }
     if (runtimePhase === 'planning' && !model.active) {
-      return withEffort(t('statusPlanning'))
+      return thinkingLive ? withEffort(t('statusPlanning')) : t('statusPlanning')
     }
     if (model.active) {
       const { label, params } = model.active
@@ -79,9 +81,9 @@ export const useToolLiveStatus = (
         label.kind === 'text' ? label.text : t(label.key, label.params ?? params)
       return withEffort(text)
     }
-    return withEffort(t('messageThinking'))
+    return thinkingLive ? withEffort(t('messageThinking')) : t('messageResponding')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model, runtimePhase, effortLabel, t])
+  }, [model, runtimePhase, effortLabel, thinkingLive, t])
 
   return useMemo(
     () => ({

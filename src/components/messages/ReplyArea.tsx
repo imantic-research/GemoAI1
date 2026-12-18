@@ -34,9 +34,10 @@ export const ReplyArea = memo(function ReplyArea({
   sessionId: string
 }) {
   const t = useTranslate()
-  const liveStatus = useToolLiveStatus(sessionId, streaming, view.steps)
+  const snapshotThinking = message.requestSnapshot?.thinking
+  const hasThinking = (snapshotThinking ?? message.thinking) === true
+  const liveStatus = useToolLiveStatus(sessionId, streaming, view.steps, hasThinking)
   const variant: 'chat' | 'tools' = view.steps.length > 0 ? 'tools' : 'chat'
-  const hasThinking = message.thinking === true
   const thinkingReason = (() => {
     // Use this message's own effort snapshot; never the model's current
     // selection, which would relabel every older reply when the user changes it.
@@ -51,7 +52,7 @@ export const ReplyArea = memo(function ReplyArea({
     return `${base} · ${t(EFFORT_LEVEL_KEYS[effort] as TranslationKey)}`
   })()
   if (view.steps.length === 0) {
-    if (!streaming) {
+    if (!streaming || !hasThinking) {
       return null
     }
     return (
@@ -80,6 +81,7 @@ export const ReplyArea = memo(function ReplyArea({
           streaming={streaming}
           variant={variant}
           liveTitle={liveStatus.title}
+          thinkingEnabled={hasThinking}
           thinkingReason={hasThinking ? thinkingReason : undefined}
           messageId={message.id}
           outcome={message.error ? 'failed' : message.status === 'stopped' ? 'cancelled' : undefined}

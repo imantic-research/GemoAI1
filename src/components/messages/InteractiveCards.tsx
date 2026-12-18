@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import clsx from 'clsx'
-import { ChevronLeft, Pencil } from '../base/lucideMood.js'
+import { ArrowUpIcon, CheckIcon, ChevronLeft, Pencil } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
   composeInteractiveReply,
@@ -28,7 +28,6 @@ import {
 } from '../../services/chat/interactive.js'
 import { setDraftText } from '../../services/chat/drafts.js'
 import { sendMessage, useChatStore } from '../../services/chat/store/index.js'
-import { Button } from '../base/Button.js'
 import { IconCloseOutline16 } from '../base/icons.js'
 import { rememberSuggestionSource } from './suggestionSource.js'
 import styles from './InteractiveCards.module.css'
@@ -59,14 +58,6 @@ const cardKey = (messageId: string, spec: InteractiveSpec): string => {
   return `${messageId}:${Math.abs(hash).toString(36)}`
 }
 
-const KIND_BADGE: Partial<
-  Record<InteractiveSpec['kind'], { key: 'interactiveKindPermission' | 'interactiveKindPlan' | 'interactiveKindClarify'; tone: 'danger' | 'brand' }>
-> = {
-  permission: { key: 'interactiveKindPermission', tone: 'danger' },
-  plan: { key: 'interactiveKindPlan', tone: 'brand' },
-  clarify: { key: 'interactiveKindClarify', tone: 'brand' },
-}
-
 const emptyStepState = { selected: [] as string[], custom: '' }
 
 /** السؤال المعروض كخطوة موحّدة: الاستبيان متعدد الخطوات، أو بطاقة الخيارات
@@ -88,17 +79,15 @@ const stepsOfCard = (spec: InteractiveSpec): QuestionnaireStep[] => {
 }
 
 /**
- * v2.4 — Question UI من الجذور (أوامر «رح نزيلها من جذور نضام و تصميم و
- * نعيده مره اخره بي دقه و ادق… تصميم بي دقه مثل هذه Questionnaire» —
- * BoardUI + عقد ask_user الموثّق لدى MiniMax):
+ * v2.16 — Question UI بنمط Vibe من الجذور:
  *
- * • بطاقة واحدة في خيط الشات: سؤال واحد لكل خطوة، والسؤال أعلى البطاقة.
- * • الأجوبة صفوف محدّدة بفواصل شعرية: مفتاح رقم للسؤال الأحادي، ومربع
- *   اختيار للسؤال متعدد الأجوبة، مع صف «أخرى» نصي حر اختياري.
- * • التذييل: حبّة لكل خطوة بجوار «السابق» و«التالي» — والتالي الأخير هو
- *   الإرسال.
- * • الأسئلة تنزلق باتجاه التنقل بينما البطاقة تتحرك بارتفاع السؤال
- *   التالي تلقائياً (stage بارتفاع متحرك + ResizeObserver).
+ * • بطاقة واحدة محايدة داخل الخيط: السؤال في الرأس وبجواره زر إغلاق X.
+ * • صفوف مرقّمة مفاتيحها مربعات صغيرة؛ الصف المختار يتلوّن ويظهر طرفه سهم
+ *   إرسال، والنقر عليه مرة ثانية يرسل.
+ * • صف «Type your answer…» بقلم داخل المربع في آخر الخيارات دائماً للكتابة
+ *   الحرة.
+ * • التذييل: حبّات الخطوات + السابق/التالي للاستبيان، وزر إرسال دائري.
+ * • الخطوات تنزلق باتجاه التنقل والبطاقة تتحرك لارتفاع الخطوة التالية.
  */
 export const InteractiveCards = memo(function InteractiveCards({
   spec,
@@ -148,8 +137,7 @@ export const InteractiveCards = memo(function InteractiveCards({
   const allAnswered = useMemo(() => steps.every(stepAnswered), [steps, stepAnswered])
   const anyAnswered = useMemo(() => steps.some(stepAnswered), [steps, stepAnswered])
 
-  /* ارتفاع المسرح يتبع محتوى الخطوة الحالية بانتقال منساب — البطاقة
-     «تتحرك لارتفاع السؤال التالي» كما في التصميم المرجعي. */
+  /* ارتفاع المسرح يتبع محتوى الخطوة الحالية بانتقال منساب. */
   useLayoutEffect(() => {
     const stage = stageRef.current
     const inner = stepRef.current
@@ -233,7 +221,7 @@ export const InteractiveCards = memo(function InteractiveCards({
           chosen: current.options
             .filter((option) => stepState.selected.includes(option.id))
             .map((option) => option.title),
-          custom: current.freeText ? stepState.custom : stepState.custom,
+          custom: stepState.custom,
         }
       })
       const reply = composeQuestionnaireReply(stepAnswers, skipped)
@@ -313,8 +301,6 @@ export const InteractiveCards = memo(function InteractiveCards({
     return () => window.removeEventListener('keydown', onKey)
   }, [disabled, step, safePage, pageCount, allAnswered, anyAnswered, isQuestionnaireSpec(spec)]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const badge = KIND_BADGE[spec.kind]
-
   if (state.done) {
     const summary = isQuestionnaireSpec(spec)
       ? steps
@@ -344,7 +330,7 @@ export const InteractiveCards = memo(function InteractiveCards({
           ✓
         </span>
         <span className={styles.answeredText}>
-          {t('interactiveAnswered', { answer: summary || t('interactiveSkipped') })}
+          {t('interactiveAnswered', { answer: summary || state.custom.trim() || t('interactiveSkipped') })}
         </span>
       </div>
     )
@@ -358,12 +344,17 @@ export const InteractiveCards = memo(function InteractiveCards({
   const isLast = safePage >= pageCount - 1
   const nextDisabled = isLast ? !anyAnswered : false
   const isSensitive = spec.kind === 'permission' || spec.kind === 'plan'
+  const isMulti = step.select === 'multiple'
+  const canDismiss = !isSensitive && context !== null
+  const customLabel = stepState.custom.trim()
+    ? t('interactiveCustomPlaceholder')
+    : t('interactiveAnswerPlaceholder')
 
   return (
     <div className={styles.card} data-testid={`interactive-${spec.kind}`}>
       <div className={styles.header}>
-        <div className={styles.question}>{spec.question}</div>
-        {spec.skippable ? (
+        <div className={styles.question}>{step.question}</div>
+        {canDismiss ? (
           <button
             type="button"
             className={styles.closeButton}
@@ -374,29 +365,67 @@ export const InteractiveCards = memo(function InteractiveCards({
             <IconCloseOutline16 />
           </button>
         ) : null}
-        <div className={styles.metaRow}>
-          {badge ? <span className={clsx(styles.kindBadge, styles[badge.tone])}>{t(badge.key)}</span> : null}
-          {!isQuestionnaireSpec(spec) && spec.multi ? (
-            <span className={styles.multiHint}>{t('interactiveMultiHint')}</span>
-          ) : null}
-        </div>
       </div>
-      {spec.description ? <div className={styles.description}>{spec.description}</div> : null}
+      {pageCount === 1 && spec.description ? (
+        <div className={styles.description}>{spec.description}</div>
+      ) : null}
 
       <div className={styles.stage} ref={stageRef}>
         <div className={styles.stepInner} key={safePage} ref={stepRef} role="group" aria-label={step.question}>
-          <div className={styles.stepQuestion}>
-            <span className={clsx(styles.stepIndex, stepAnswered(step) && styles.stepIndexDone)} aria-hidden>
-              {safePage + 1}
-            </span>
-            <span className={styles.stepTitle}>{step.question}</span>
-          </div>
           <div
-            className={clsx(styles.rows, step.freeText && styles.rowsFreeText)}
-            role={step.select === 'multiple' ? 'group' : 'radiogroup'}
+            className={styles.rows}
+            role={isMulti ? 'group' : 'radiogroup'}
             aria-label={step.question}
           >
-            {step.freeText ? (
+            {!step.freeText
+              ? step.options.map((option, index) => {
+                  const isSelected = stepState.selected.includes(option.id)
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role={isMulti ? 'checkbox' : 'radio'}
+                      aria-checked={isSelected}
+                      disabled={disabled}
+                      className={clsx(styles.row, isSelected && styles.rowSelected)}
+                      style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
+                      onClick={() => {
+                        if (disabled) {
+                          return
+                        }
+                        if (!isMulti && isSelected) {
+                          if (isLast) {
+                            send(false)
+                          }
+                          return
+                        }
+                        toggleStepOption(step, option.id)
+                      }}
+                    >
+                      <span className={clsx(styles.rowKey, isSelected && styles.rowKeyOn)} aria-hidden>
+                        {isSelected && isMulti ? '✓' : index + 1}
+                      </span>
+                      <span className={styles.rowBody}>
+                        <span className={styles.rowTitle}>
+                          {option.title}
+                          {option.recommended ? (
+                            <span className={styles.recommended}>{t('interactiveRecommended')}</span>
+                          ) : null}
+                        </span>
+                        {option.description ? (
+                          <span className={styles.rowDescription}>{option.description}</span>
+                        ) : null}
+                      </span>
+                      {isSelected && !isMulti ? (
+                        <span className={styles.rowSend} aria-hidden>
+                          <ArrowUpIcon size={13} strokeWidth={2} />
+                        </span>
+                      ) : null}
+                    </button>
+                  )
+                })
+              : null}
+            {step.freeText || step.other ? (
               <div className={clsx(styles.row, styles.freeTextRow)}>
                 <span className={styles.rowKey} aria-hidden>
                   <Pencil size={13} strokeWidth={1.8} />
@@ -406,8 +435,8 @@ export const InteractiveCards = memo(function InteractiveCards({
                   type="text"
                   value={stepState.custom}
                   disabled={disabled}
-                  placeholder={t('interactiveAnswerPlaceholder')}
-                  aria-label={step.question}
+                  placeholder={customLabel}
+                  aria-label={t('interactiveSomethingElse')}
                   onChange={(event) => setStepState(key, step.id, stepState.selected, event.target.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
@@ -421,128 +450,66 @@ export const InteractiveCards = memo(function InteractiveCards({
                   }}
                 />
               </div>
-            ) : (
-              <>
-                {step.options.map((option, index) => {
-                  const isSelected = stepState.selected.includes(option.id)
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role={step.select === 'multiple' ? 'checkbox' : 'radio'}
-                      aria-checked={isSelected}
-                      disabled={disabled}
-                      className={clsx(styles.row, isSelected && styles.rowSelected)}
-                      style={{ animationDelay: `${Math.min(index, 6) * 45}ms` }}
-                      onClick={() => toggleStepOption(step, option.id)}
-                    >
-                      <span className={clsx(styles.rowKey, isSelected && styles.rowKeyOn)} aria-hidden>
-                        {isSelected && step.select === 'multiple' ? '✓' : index + 1}
-                      </span>
-                      <span className={styles.rowBody}>
-                        <span className={styles.rowTitle}>
-                          {option.title}
-                          {option.recommended ? (
-                            <span className={styles.recommended}>{t('interactiveRecommended')}</span>
-                          ) : null}
-                        </span>
-                        {option.description ? <span className={styles.rowDescription}>{option.description}</span> : null}
-                      </span>
-                    </button>
-                  )
-                })}
-                {step.other ? (
-                  stepState.custom.trim() ? (
-                    <div className={clsx(styles.row, styles.otherRowActive)}>
-                      <span className={styles.rowKey} aria-hidden>
-                        <Pencil size={13} strokeWidth={1.8} />
-                      </span>
-                      <input
-                        className={styles.freeTextInput}
-                        type="text"
-                        autoFocus
-                        value={stepState.custom}
-                        disabled={disabled}
-                        placeholder={t('interactiveCustomPlaceholder')}
-                        aria-label={t('interactiveCustomPlaceholder')}
-                        onChange={(event) => setStepState(key, step.id, stepState.selected, event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter') {
-                            event.preventDefault()
-                            if (safePage < pageCount - 1) {
-                              goNext()
-                            } else if (anyAnswered) {
-                              send(false)
-                            }
-                          }
-                        }}
-                      />
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      className={clsx(styles.row, styles.otherToggle)}
-                      disabled={disabled}
-                      onClick={() => setStepState(key, step.id, stepState.selected, ' ')}
-                    >
-                      <span className={styles.rowKey} aria-hidden>
-                        <Pencil size={13} strokeWidth={1.8} />
-                      </span>
-                      <span className={styles.rowTitle}>{t('interactiveSomethingElse')}</span>
-                    </button>
-                  )
-                ) : null}
-              </>
-            )}
+            ) : null}
           </div>
         </div>
       </div>
 
       <div className={styles.footer}>
-        {spec.skippable ? (
-          <button type="button" className={styles.secondaryAction} disabled={disabled} onClick={() => send(true)}>
-            {t('interactiveSkip')}
-          </button>
+        {pageCount > 1 ? (
+          <>
+            <span className={styles.pills} role="tablist" aria-label={t('interactivePrevQuestion')}>
+              {steps.map((current, index) => (
+                <span
+                  key={current.id}
+                  className={clsx(
+                    styles.pill,
+                    index === safePage && styles.pillCurrent,
+                    stepAnswered(current) && styles.pillAnswered
+                  )}
+                  aria-current={index === safePage ? 'step' : undefined}
+                />
+              ))}
+            </span>
+            <span className={styles.navRow}>
+              <button
+                type="button"
+                className={styles.navPrev}
+                aria-label={t('interactivePrevQuestion')}
+                disabled={disabled || safePage === 0}
+                onClick={goPrev}
+              >
+                <ChevronLeft size={15} strokeWidth={1.8} />
+              </button>
+              {!isLast ? (
+                <button
+                  type="button"
+                  className={styles.nextButton}
+                  disabled={disabled}
+                  onClick={goNext}
+                >
+                  {t('interactiveNextQuestion')}
+                </button>
+              ) : null}
+            </span>
+          </>
         ) : null}
-        <span className={styles.pills} role="tablist" aria-label={t('interactivePrevQuestion')}>
-          {steps.map((current, index) => (
-            <span
-              key={current.id}
-              className={clsx(
-                styles.pill,
-                index === safePage && styles.pillCurrent,
-                stepAnswered(current) && styles.pillAnswered
-              )}
-              aria-current={index === safePage ? 'step' : undefined}
-            />
-          ))}
-        </span>
-        <span className={styles.navRow}>
+        {isLast ? (
           <button
             type="button"
-            className={styles.navPrev}
-            aria-label={t('interactivePrevQuestion')}
-            disabled={disabled || safePage === 0}
-            onClick={goPrev}
+            className={clsx(styles.sendButton, isSensitive && styles.sendDanger)}
+            aria-label={spec.actionLabel || t('interactiveSend')}
+            title={spec.actionLabel || t('interactiveSend')}
+            disabled={disabled || nextDisabled}
+            onClick={() => send(false)}
           >
-            <ChevronLeft size={15} strokeWidth={1.8} />
-            {pageCount > 1 ? t('interactivePrevQuestion') : null}
+            {sentFlash ? (
+              <CheckIcon size={15} strokeWidth={2} aria-hidden />
+            ) : (
+              <ArrowUpIcon size={16} strokeWidth={2} aria-hidden />
+            )}
           </button>
-          {isLast ? (
-            <Button
-              variant={isSensitive ? 'danger' : 'primary'}
-              size="s"
-              disabled={disabled || nextDisabled}
-              onClick={() => send(false)}
-            >
-              {sentFlash ? t('interactiveSent') : spec.actionLabel || t('interactiveSend')}
-            </Button>
-          ) : (
-            <Button variant="primary" size="s" disabled={disabled || nextDisabled} onClick={goNext}>
-              {t('interactiveNextQuestion')}
-            </Button>
-          )}
-        </span>
+        ) : null}
       </div>
     </div>
   )

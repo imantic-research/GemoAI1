@@ -102,6 +102,7 @@ export const en = {
   deepSearchSearching: 'Web search',
   groupTitleToolOpen: 'Browsing',
   messageThinking: 'Thinking',
+  messageResponding: 'Responding',
   reasoningThoughtFor: 'Thought for {time}',
   flowDoneTitle: 'Done',
   flowDoneSteps: '{count} steps',

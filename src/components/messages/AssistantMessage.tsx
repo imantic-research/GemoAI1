@@ -5,7 +5,7 @@ import {
 } from '../../services/chat/store/index.js'
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useMemo, useRef } from 'react'
+import { memo, useRef } from 'react'
 import {
   IconRefreshOutline16,
   IconThumbDownOutline16,
@@ -23,7 +23,6 @@ import { Tooltip } from '../base/Tooltip.js'
 import { showToast } from '../base/toastState.js'
 import { SquaresLoader } from '../ui/squares-loader.js'
 import { Markdown } from '../markdown/Markdown.js'
-import { convertProseQuestionsToCard } from '../../services/chat/clarifyCards.js'
 import type { TranslationKey } from '../../i18n/index.js'
 import { Citations, toCitationItems } from '../search/Citations.js'
 import { CopyButton } from './CopyButton.js'
@@ -54,14 +53,13 @@ const AnswerMarkdown = memo(function AnswerMarkdown({
 }) {
   // طبقة كشف واحدة فقط: `Markdown` نفسه يدير paced-text. التشغيل المزدوج
   // هنا (ثم داخل Markdown) كان يضاعف حالة البث لكل توكن ويؤخر الظهور.
-  const display = useMemo(() => convertProseQuestionsToCard(markdown) ?? markdown, [markdown])
   return (
     <Markdown
       className={clsx(
         'ds-assistant-message-main-content',
         streaming && 'ds-streaming'
       )}
-      content={display}
+      content={markdown}
       loading={streaming}
       cacheKey={cacheKey}
       disableLink={false}
