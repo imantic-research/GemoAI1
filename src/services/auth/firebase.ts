@@ -47,14 +47,19 @@ export const initFirebaseConfig = (): Promise<void> => {
         headers: { Accept: 'application/json' },
       })
       if (!response.ok) {
+        // فشل مؤقت (مثلاً Worker 502) — لا تُخزّن الفشل: المحاولة القادمة تعيد الجلب
+        configPromise = null
         return
       }
       const body = (await response.json()) as { apiKey?: unknown }
       if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
         FIREBASE_CONFIG.apiKey = body.apiKey.trim()
+      } else {
+        configPromise = null
       }
     } catch {
-      // أول تحميل بلا شبكة (PWA shell) — الدخول يفشل بصدق حتى المحاولة القادمة
+      // أول تحميل بلا شبكة (PWA shell) — اسمح بإعادة المحاولة لاحقاً
+      configPromise = null
     }
   })()
   return configPromise
