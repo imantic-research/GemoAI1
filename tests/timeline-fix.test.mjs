@@ -1,0 +1,234 @@
+#!/usr/bin/env node
+/**
+ * v2.14 timeline ground-truth overhaul tests.
+ *
+ * Covers: real timestamps only, skipped instead of failed for interrupted work,
+ * stable event ids across merges, deep research through the unified SearchRow,
+ * liveSub derivation per operation, the compact/full variant, and known
+ * operations never falling back to the puzzle icon.
+ */
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+
+globalThis.localStorage ??= {
+  store: new Map(),
+  getItem(key) {
+    return this.store.get(key) ?? null
+  },
+  setItem(key, value) {
+    this.store.set(key, String(value))
+  },
+  removeItem(key) {
+    this.store.delete(key)
+  },
+  clear() {
+    this.store.clear()
+  },
+}
+globalThis.__API_ORIGIN__ ??= 'http://127.0.0.1:1'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+
+const { activity } = await (await import('../scripts/unit-build.mjs')).buildAndGet()
+
+const toolStep = (id, over = {}) => ({
+  type: 'tool_step',
+  id,
+  tool: 'web_search',
+  input: { query: 'q' },
+  label: 'q',
+  status: 'done',
+  startedAt: 1000,
+  endedAt: 2000,
+  ...over,
+})
+
+test('timeline-fix: no synthetic timestamps — every event carries real time in real order', () => {
+  const source = read('src/services/chat/activity.ts')
+  assert.equal(source.includes('events.length + 1'), false, 'sequence indexes are not timestamps')
+  assert.equal(source.includes('timestamp: 0'), false, 'zero is not a timestamp')
+  const steps = [
+    { type: 'tool', key: 't-late', block: toolStep('t-late', { startedAt: 5000, endedAt: 6000 }) },
+    {
+      type: 'thinking',
+      key: 'think-1',
+      blocks: [{ type: 'thinking', thinking: 'reason', signature: '', startedAt: 1000, endedAt: 1500 }],
+    },
+    { type: 'search', key: 's-1', kind: 'search', queries: ['alpha'], results: [], status: 'done' },
+  ]
+  const model = activity.deriveActivityTimeline(steps, { streaming: false, variant: 'compact' })
+  assert.ok(model.items.length >= 3)
+  for (const item of model.items) {
+    assert.ok(Number.isFinite(item.startedAt) && item.startedAt > 0, 'every item has a real start time')
+  }
+  const stamps = model.items.map((item) => item.startedAt)
+  assert.deepEqual(stamps, [...stamps].sort((a, b) => a - b), 'items are ordered by real time')
+  const search = model.items.find((item) => item.operation === 'web.search')
+  assert.ok(search.startedAt > 0 && search.startedAt !== 0, 'untimed search inherits a real neighbour clock')
+})
+
+test('timeline-fix: stream end during activity is skipped, never failed', () => {
+  const tool = activity.deriveActivityTimeline(
+    [{ type: 'tool', key: 't1', block: toolStep('t1', { status: 'running', endedAt: undefined }) }],
+    { streaming: false, variant: 'compact' }
+  )
+  assert.equal(tool.items[0].status, 'skipped')
+  assert.notEqual(tool.items[0].status, 'failed')
+
+  const search = activity.deriveActivityTimeline(
+    [{ type: 'search', key: 's1', kind: 'search', queries: ['q'], results: [], status: 'wip' }],
+    { streaming: false, variant: 'compact' }
+  )
+  assert.equal(search.items[0].status, 'skipped')
+
+  const research = activity.deriveActivityTimeline(
+    [
+      {
+        type: 'research',
+        key: 'r1',
+        block: {
+          type: 'research_progress',
+          id: 'r1',
+          phase: 'searching',
+          queries: ['q'],
+          searched: 1,
+          read: 0,
+          sources: 0,
+          startedAt: 100,
+        },
+      },
+    ],
+    { streaming: false, variant: 'compact' }
+  )
+  assert.equal(research.items[0].status, 'skipped')
+  assert.equal(research.items[0].label.key, 'actResearchSkipped')
+  assert.ok(read('src/i18n/en.ts').includes("actStatusSkipped: 'Not completed'"), 'skipped copy exists')
+})
+
+test('timeline-fix: merge keeps the original eventId (no row remount while streaming)', () => {
+  const steps = [
+    {
+      type: 'execution',
+      key: 'exec-1',
+      items: [
+        { stage: { id: 'v1', stage: 'verification', status: 'done', startedAt: 10, endedAt: 20 }, tools: [] },
+        { stage: { id: 'v2', stage: 'verification', status: 'done', startedAt: 30, endedAt: 40 }, tools: [] },
+        { stage: { id: 'r1', stage: 'error_recovery', status: 'done', detail: 'retry 1', startedAt: 50, endedAt: 60 }, tools: [] },
+        { stage: { id: 'r2', stage: 'error_recovery', status: 'failed', detail: 'retry 2', startedAt: 70, endedAt: 80 }, tools: [] },
+      ],
+    },
+  ]
+  const model = activity.deriveActivityTimeline(steps, { streaming: true, variant: 'compact' })
+  const verification = model.items.filter((item) => item.operation === 'verification')
+  assert.equal(verification.length, 1)
+  assert.equal(verification[0].id, 'v1', 'verification merge keeps the first real id')
+  const recovery = model.items.filter((item) => item.operation === 'recovery')
+  assert.equal(recovery.length, 1)
+  assert.equal(recovery[0].id, 'r1', 'recovery merge keeps the first real id')
+  assert.ok(!read('src/services/chat/activity.ts').includes('verify-merged-'), 'no synthetic merged id')
+})
+
+test('timeline-fix: deep research goes through the unified search row, no ResearchRow', () => {
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  const css = read('src/components/messages/timeline/ActivityTimeline.module.css')
+  assert.equal(timeline.includes('ResearchRow'), false, 'ResearchRow is deleted')
+  assert.equal(timeline.includes('researchRail'), false, 'research rail is deleted')
+  assert.equal(timeline.includes('researchPhase'), false, 'five-phase rail code is deleted')
+  assert.equal(css.includes('.researchRail'), false, 'rail CSS is deleted')
+  assert.equal(css.includes('.researchPhase'), false, 'phase CSS is deleted')
+  assert.ok(timeline.includes("step?.type === 'research'"), 'research steps are rendered by SearchRow')
+  assert.ok(timeline.includes('CitationStack'), 'research sourceMap uses the same CitationStack')
+  assert.ok(timeline.includes('focusCitation(messageId, null)'), 'research rows open the same message citations')
+})
+
+test('timeline-fix: liveSub derives the active text per operation', () => {
+  const search = activity.deriveActivityLiveSub(
+    [{ type: 'search', key: 's1', kind: 'search', queries: ['alpha', 'beta'], results: [], status: 'wip' }],
+    { streaming: true }
+  )
+  assert.ok(search.includes('beta') || search.includes('alpha'), 'search shows the running query')
+  assert.ok(/search/i.test(search), 'search text names searching')
+
+  const reading = activity.deriveActivityLiveSub(
+    [
+      {
+        type: 'research',
+        key: 'r1',
+        block: {
+          type: 'research_progress',
+          id: 'r1',
+          phase: 'reading',
+          queries: ['a', 'b', 'c'],
+          searched: 3,
+          read: 1,
+          sources: 4,
+          startedAt: 100,
+        },
+      },
+    ],
+    { streaming: true }
+  )
+  assert.ok(reading.includes('1/'), 'reading shows done/total counters')
+  assert.ok(/reading/i.test(reading))
+
+  const thinking = activity.deriveActivityLiveSub(
+    [
+      {
+        type: 'thinking',
+        key: 't1',
+        blocks: [{ type: 'thinking', thinking: 'weighing the options', signature: '', startedAt: 100 }],
+      },
+    ],
+    { streaming: true, thinkingEnabled: true }
+  )
+  assert.ok(thinking.includes('weighing the options'), 'thinking shows the current reasoning text')
+
+  const fallback = activity.deriveActivityLiveSub([], { streaming: true, liveTitle: 'Responding', thinkingEnabled: false })
+  assert.equal(fallback, 'Responding', 'no activity falls back to liveTitle')
+  assert.equal(activity.deriveActivityLiveSub([], { streaming: false, liveTitle: 'x' }), undefined, 'no liveSub after settle')
+})
+
+test('timeline-fix: variant is compact/full, file groups are file.op, no duplicate brain icon', () => {
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  const activitySource = read('src/services/chat/activity.ts')
+  const replyArea = read('src/components/messages/ReplyArea.tsx')
+  assert.ok(timeline.includes("'compact' | 'full'"), 'timeline variant contract')
+  assert.ok(!timeline.includes("'chat' | 'tools'"), 'old variant names removed')
+  assert.ok(replyArea.includes("'compact' | 'full'") && replyArea.includes("? 'full' : 'compact'"), 'reply area passes the new variant')
+  assert.ok(read('src/components/messages/timeline/toolLiveStatus.ts').includes("variant: 'full'"))
+  assert.ok(activitySource.includes("'file.op'"), 'edit groups use file.op')
+  const icons = activitySource.slice(activitySource.indexOf('export type ActivityIcon'), activitySource.indexOf('export type ActivityLabel'))
+  assert.equal(icons.includes("'brain'"), false, 'duplicate brain icon removed')
+  const iconNames = [...icons.matchAll(/'([a-z-]+)'/g)].map((match) => match[1])
+  for (const name of iconNames) {
+    assert.ok(timeline.includes(`  ${name}:`) || timeline.includes(`'${name}':`), `OP_ICONS covers ${name}`)
+  }
+})
+
+test('timeline-fix: known operations never fall back to PuzzleIcon', () => {
+  const known = ['web_search', 'web_open', 'web_download', 'http_request', 'memory_save', 'memory_search', 'compact_context', 'skill_save', 'skill_list']
+  for (const tool of known) {
+    const mapped = activity.toolActivity(tool, { input: {}, status: 'done' })
+    assert.notEqual(mapped.icon, 'puzzle', `${tool} maps to a real icon`)
+    assert.ok(mapped.operation !== 'other', `${tool} maps to a real operation`)
+  }
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  assert.ok(timeline.includes('const Component = OP_ICONS[icon] ?? PuzzleIcon'), 'puzzle stays the unknown-only fallback')
+})
+
+test('timeline-fix: the Orb icon drives live thinking and no thinking UI shows when the switch is off', () => {
+  const orb = read('src/components/ui/thinking-orb.tsx')
+  assert.ok(orb.includes('export const VARIANTS') && orb.includes('export function Orb'), 'Orb added from the roots')
+  assert.ok(orb.includes('export function mountOrb'), 'mountOrb kept intact')
+  assert.ok(orb.includes("'reasoning-twins'") && orb.includes("'searching-lighthouse'"), 'all looks preserved')
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  const replyArea = read('src/components/messages/ReplyArea.tsx')
+  assert.ok(timeline.includes("from '@/components/ui/thinking-orb.js'"), 'timeline uses Orb')
+  assert.ok(replyArea.includes("from '@/components/ui/thinking-orb.js'"), 'reply area uses Orb')
+  assert.ok(timeline.includes('thinkingEnabled && step?.type === \'thinking\' && item.id === firstThinkingId'), 'thinking row is single and gated')
+  assert.ok(!timeline.includes('ResearchRow'))
+})

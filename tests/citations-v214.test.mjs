@@ -171,18 +171,17 @@ test('v2.14 composer: the sent Deep Research mark lives on the user message (Cla
 /* 4 — The 2026 research timeline                                              */
 /* -------------------------------------------------------------------------- */
 
-test('v2.14 timeline: five-phase research rail with live progress', () => {
+test('v2.14 timeline: deep research renders through the unified search row', () => {
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
-  assert.ok(timeline.includes("['planning', 'searching', 'reading', 'analyzing', 'writing']"), 'the five phases')
-  assert.ok(timeline.includes('researchRail'), 'the rail is rendered')
-  assert.ok(timeline.includes('phaseStateOf'), 'per-phase done/active/pending state')
-  assert.ok(timeline.includes('useQueryTicker'), 'live query ticker kept for searching phases')
-  assert.ok(timeline.includes('researchPhaseVerifying'), 'cross-verification phase shown')
+  assert.ok(!timeline.includes('ResearchRow'), 'the old separate research row is gone')
+  assert.ok(!timeline.includes('researchRail'), 'the five-phase rail is gone')
+  assert.ok(timeline.includes("step?.type === 'research'"), 'research steps render through SearchRow')
+  assert.ok(timeline.includes('useQueryTicker'), 'live query ticker kept for searching')
   assert.ok(timeline.includes('CitationStack'), 'rows preview sources as stacked favicons')
   assert.ok(timeline.includes('focusCitation(messageId, null)'), 'rows open the citations of the SAME message')
   const css = read('src/components/messages/timeline/ActivityTimeline.module.css')
-  assert.ok(css.includes('.researchRail'), 'rail styles')
-  assert.ok(css.includes('@media (max-width: 720px)'), 'mobile precision for the rail')
+  assert.ok(!css.includes('.researchRail'), 'dead rail styles removed')
+  assert.ok(css.includes('@media (max-width: 720px)'), 'mobile precision for the list')
 })
 
 test('v2.14 i18n: the citations strings exist and the old panel strings are gone', () => {

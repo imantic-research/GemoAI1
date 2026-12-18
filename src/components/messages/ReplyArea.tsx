@@ -11,7 +11,7 @@ import {
   type Source,
   type Step,
 } from '../../services/chat/view.js'
-import { ThinkingDots } from '@/components/ui/ThinkingDots.js'
+import { Orb } from '@/components/ui/thinking-orb.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
@@ -37,7 +37,7 @@ export const ReplyArea = memo(function ReplyArea({
   const snapshotThinking = message.requestSnapshot?.thinking
   const hasThinking = (snapshotThinking ?? message.thinking) === true
   const liveStatus = useToolLiveStatus(sessionId, streaming, view.steps, hasThinking)
-  const variant: 'chat' | 'tools' = view.steps.length > 0 ? 'tools' : 'chat'
+  const variant: 'compact' | 'full' = view.steps.length > 0 ? 'full' : 'compact'
   const thinkingReason = (() => {
     // Use this message's own effort snapshot; never the model's current
     // selection, which would relabel every older reply when the user changes it.
@@ -58,7 +58,7 @@ export const ReplyArea = memo(function ReplyArea({
     return (
       <div className={styles.area}>
         <div className={styles.liveRow} aria-live="polite">
-          <ThinkingDots size={15} />
+          <Orb state="reasoning" variant="twins" size={16} speed={1} label={t('messageThinking')} className={styles.liveOrb} />
           <TextShimmer className={styles.liveLabel} text={liveStatus.title} active />
           {hasThinking ? (
             <>
