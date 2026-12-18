@@ -11,7 +11,7 @@ import {
   type Source,
   type Step,
 } from '../../services/chat/view.js'
-import { Orb } from '@/components/ui/thinking-orb.js'
+import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { InteractiveProvider } from './InteractiveCards.js'
 import { ActivityTimeline } from './timeline/ActivityTimeline.js'
@@ -52,13 +52,13 @@ export const ReplyArea = memo(function ReplyArea({
     return `${base} · ${t(EFFORT_LEVEL_KEYS[effort] as TranslationKey)}`
   })()
   if (view.steps.length === 0) {
-    if (!streaming || !hasThinking) {
+    if (!streaming) {
       return null
     }
     return (
       <div className={styles.area}>
         <div className={styles.liveRow} aria-live="polite">
-          <Orb state="reasoning" variant="twins" size={16} speed={1} label={t('messageThinking')} className={styles.liveOrb} />
+          <SquaresLoader size={15} label={liveStatus.title} className={styles.liveOrb} />
           <TextShimmer className={styles.liveLabel} text={liveStatus.title} active />
           {hasThinking ? (
             <>

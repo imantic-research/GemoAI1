@@ -142,11 +142,11 @@ const Harness = () => {
         <CitationsHarness />
       </Section>
 
-      <Section title="8 · v2.14 Research timeline — five-phase rail + live ticker (deep research row)">
+      <Section title="8 · v2.14 Research timeline — unified search row + live ticker">
         <ResearchHarness />
       </Section>
 
-      <Section title="9 · v2.15 Vibe timeline — Thinking dots + search results card">
+      <Section title="9 · v2.15 Vibe timeline — live loader + tree rail + search results card">
         <VibeTimelineHarness />
       </Section>
 

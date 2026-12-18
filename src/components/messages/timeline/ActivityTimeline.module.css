@@ -1,6 +1,7 @@
 /* Unified activity timeline — root rebuild.
-   One header with live sub-status, one row model, a capped scrollable list with
-   a thin scrollbar, soft collapse/expand motion, and the Orb for live work.
+   One header with live sub-status, one row model, a Vibe-style tree rail,
+   a capped scrollable list with a thin scrollbar, soft collapse/expand motion,
+   and the unified 9-square loader for live work.
    All colors come from the system tokens (dark / light / sepia). */
 
 .timeline {
@@ -163,30 +164,44 @@
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 28%, transparent);
 }
 
-/* Thin connected rail on the leading side, behind the icons */
-.list::before {
-  content: '';
+/* Tree rail (Mistral Vibe): one SVG per row owns trunk + elbow + branch */
+.rowSlot {
+  position: relative;
+  min-width: 0;
+}
+
+.rowRail {
   position: absolute;
-  inset-inline-start: 11px;
-  top: 4px;
-  bottom: 4px;
-  width: 1px;
-  background: var(--dsw-alias-border-l2);
+  inset-inline-start: 0;
+  top: 0;
+  width: 27px;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
+  color: var(--dsw-alias-border-l2);
+}
+
+.rowRail line,
+.rowRail path {
+  stroke: currentColor;
+}
+
+.rowRailFailed {
+  color: color-mix(in srgb, var(--dsw-alias-status-danger, #e5484d) 45%, transparent);
 }
 
 /* Compact mode: no rail, tighter lines */
-.chat .list::before {
+.chat .rowRail {
   display: none;
 }
 
-.rowSlot {
-  min-width: 0;
+.chat .row {
+  padding-inline-start: 0;
 }
 
 .row {
   position: relative;
-  padding-inline-start: 34px;
+  padding-inline-start: 32px;
   min-width: 0;
 }
 
@@ -234,9 +249,9 @@
   color: var(--dsw-alias-status-danger, #e5484d);
 }
 
-.orb {
+.loader {
   flex: none;
-  color: var(--dsw-alias-brand-text, #ff8205);
+  color: var(--dsw-alias-label-secondary);
 }
 
 .rowTitleText {
@@ -956,8 +971,8 @@
     padding-inline-start: 30px;
   }
 
-  .list::before {
-    inset-inline-start: 9px;
+  .rowRail {
+    width: 24px;
   }
 
   .rowTitleText {

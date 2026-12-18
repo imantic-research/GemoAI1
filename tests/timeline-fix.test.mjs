@@ -8,7 +8,7 @@
  * operations never falling back to the puzzle icon.
  */
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
@@ -220,15 +220,21 @@ test('timeline-fix: known operations never fall back to PuzzleIcon', () => {
   assert.ok(timeline.includes('const Component = OP_ICONS[icon] ?? PuzzleIcon'), 'puzzle stays the unknown-only fallback')
 })
 
-test('timeline-fix: the Orb icon drives live thinking and no thinking UI shows when the switch is off', () => {
-  const orb = read('src/components/ui/thinking-orb.tsx')
-  assert.ok(orb.includes('export const VARIANTS') && orb.includes('export function Orb'), 'Orb added from the roots')
-  assert.ok(orb.includes('export function mountOrb'), 'mountOrb kept intact')
-  assert.ok(orb.includes("'reasoning-twins'") && orb.includes("'searching-lighthouse'"), 'all looks preserved')
+test('timeline-fix: one 9-square loader drives live thinking and responding; old loaders are gone', () => {
+  const loader = read('src/components/ui/squares-loader.tsx')
+  const loaderCss = read('src/components/ui/SquaresLoader.module.css')
+  assert.ok(loader.includes('SquaresLoader'), 'unified loader exists')
+  assert.equal((loaderCss.match(/gemo-squares-loader/g) ?? []).length >= 9, true, 'nine squares animate in sequence')
+  assert.ok(loaderCss.includes('675ms ease-in-out'), 'supplied 675ms cadence kept')
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
   const replyArea = read('src/components/messages/ReplyArea.tsx')
-  assert.ok(timeline.includes("from '@/components/ui/thinking-orb.js'"), 'timeline uses Orb')
-  assert.ok(replyArea.includes("from '@/components/ui/thinking-orb.js'"), 'reply area uses Orb')
+  assert.ok(timeline.includes("from '@/components/ui/squares-loader.js'"), 'timeline uses the unified loader')
+  assert.ok(replyArea.includes("from '@/components/ui/squares-loader.js'"), 'reply area uses the unified loader')
+  assert.equal(timeline.includes('ThinkingDots'), false, 'old thinking dots removed from timeline')
+  assert.equal(replyArea.includes('ThinkingDots'), false, 'old thinking dots removed from reply area')
+  assert.equal(timeline.includes('thinking-orb'), false, 'old orb removed from timeline')
+  assert.equal(existsSync(resolve(root, 'src/components/ui/ThinkingDots.tsx')), false, 'ThinkingDots deleted')
+  assert.equal(existsSync(resolve(root, 'src/components/ui/thinking-orb.tsx')), false, 'thinking-orb deleted')
   assert.ok(timeline.includes('thinkingEnabled && step?.type === \'thinking\' && item.id === firstThinkingId'), 'thinking row is single and gated')
   assert.ok(!timeline.includes('ResearchRow'))
 })

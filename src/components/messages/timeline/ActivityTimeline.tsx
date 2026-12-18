@@ -36,7 +36,7 @@ import {
 
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'
-import { Orb } from '@/components/ui/thinking-orb.js'
+import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
@@ -68,7 +68,7 @@ import styles from './ActivityTimeline.module.css'
  * Unified activity timeline root rebuild:
  * - one header + live sub-status crossfade (220 ms) + one unified row model;
  * - deep research renders through the same SearchRow as normal search (no second rail);
- * - one Thinking row per reply with the animated Orb;
+ * - one Thinking row per reply with the unified 9-square loader;
  * - real timestamps, skipped (not failed) for interrupted work, stable ids;
  * - capped, thin-scrollbar list with gentle active-row scroll-into-view;
  * - every known operation has its own measured Lucide icon (15px).
@@ -109,6 +109,34 @@ const OP_ICONS: Record<ActivityIcon, ComponentType<{ className?: string }>> = {
 const OpIcon = ({ icon, className }: { icon: ActivityIcon; className?: string }) => {
   const Component = OP_ICONS[icon] ?? PuzzleIcon
   return <Component className={className} />
+}
+
+/* Tree rail (Mistral Vibe geometry): trunk + elbow + branch, icon at the tip.
+   Every row draws one SVG so all segments share one coordinate space. */
+const RAIL_TRUNK_X = 12.5
+const RAIL_BEND_RADIUS = 6
+const RAIL_BRANCH_END_X = 27
+const RAIL_ROW_HEIGHT = 32
+
+const RowRail = ({ first, last, failed }: { first: boolean; last: boolean; failed: boolean }) => {
+  const branchY = RAIL_ROW_HEIGHT / 2
+  const bendY = branchY - RAIL_BEND_RADIUS
+  return (
+    <svg
+      aria-hidden
+      className={clsx(styles.rowRail, failed && styles.rowRailFailed)}
+      width={RAIL_BRANCH_END_X}
+      height={RAIL_ROW_HEIGHT}
+    >
+      <line x1={RAIL_TRUNK_X} y1={first ? -10 : 0} x2={RAIL_TRUNK_X} y2={bendY} strokeWidth={1} />
+      <path
+        d={`M${RAIL_TRUNK_X} ${bendY} Q${RAIL_TRUNK_X} ${branchY} ${RAIL_TRUNK_X + RAIL_BEND_RADIUS} ${branchY} H${RAIL_BRANCH_END_X}`}
+        fill="none"
+        strokeWidth={1}
+      />
+      {!last ? <line x1={RAIL_TRUNK_X} y1={bendY} x2={RAIL_TRUNK_X} y2="100%" strokeWidth={1} /> : null}
+    </svg>
+  )
 }
 
 const interpolate = (template: string, params?: Record<string, string>): string =>
@@ -490,22 +518,18 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   )
 }
 
-/* ---------------- Thinking row — one per reply, prompt-kit Reasoning + Orb ---------------- */
+/* ---------------- Thinking row — one per reply, prompt-kit Reasoning + loader ---------------- */
 
 const ThinkingRow = ({
   step,
   streaming,
-  reason,
   messageId,
   carryPhase = false,
-  now,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   streaming: boolean
-  reason?: string
   messageId: string
   carryPhase?: boolean
-  now?: number
 }) => {
   const t = useTranslate()
   const lastBlock = step.blocks.at(-1)
@@ -516,31 +540,20 @@ const ThinkingRow = ({
   const live = active || generatingPhase
   const durationMs = thinkingSpanMs(step.blocks)
   const duration = durationMs !== undefined ? formatDurationMs(durationMs) : undefined
-  const startedAt = step.blocks.find((block) => typeof block.startedAt === 'number')?.startedAt
-  const liveDuration = active && startedAt && now ? formatDurationMs(Math.max(0, now - startedAt)) : undefined
-  const triggerLabel = live ? (
-    <TextShimmer text={t('messageThinking')} active />
-  ) : duration ? (
-    t('reasoningThoughtFor', { time: duration })
-  ) : (
-    t('messageThinking')
-  )
+  const triggerLabel = live ? <TextShimmer text={t('messageThinking')} active /> : t('messageThinking')
+  // The header already shows the shared working/worked duration, so the row
+  // keeps the duration only for assistive tech (no repeated label on screen).
+  const triggerAria = duration
+    ? `${t('messageThinking')} · ${t('reasoningThoughtFor', { time: duration })}`
+    : t('messageThinking')
   return (
     <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
       <span className={styles.rowLead} aria-hidden>
-        {live ? (
-          <Orb state="reasoning" variant="twins" size={16} speed={1} label={t('messageThinking')} className={styles.orb} />
-        ) : (
-          <CircleCheckIcon className={styles.leadIcon} />
-        )}
+        {live ? <SquaresLoader size={15} /> : <CircleCheckIcon className={styles.leadIcon} />}
       </span>
       <div className={styles.thinkingBody}>
         <Reasoning isStreaming={active}>
-          <ReasoningTrigger>
-            {triggerLabel}
-            {reason && !live ? <span className={styles.rowReason}>{reason}</span> : null}
-            {liveDuration ? <span className={styles.rowMeta}>{liveDuration}</span> : null}
-          </ReasoningTrigger>
+          <ReasoningTrigger aria-label={triggerAria}>{triggerLabel}</ReasoningTrigger>
           <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active || paced.catching}>
             {paced.display}
           </ReasoningContent>
@@ -599,14 +612,20 @@ const SearchFavicon = ({ source }: { source: { url: string; siteIcon: string | n
   )
 }
 
-const SearchResultsCard = ({ step }: { step: Extract<Step, { type: 'search' }> }) => {
+type SearchResultRow = {
+  title: string
+  url: string
+  siteName: string
+  siteIcon: string | null
+  publishedAt?: string | null
+}
+
+const SearchResultsCard = ({ query, results }: { query: string; results: SearchResultRow[] }) => {
   const t = useTranslate()
   const [filter, setFilter] = useState<SearchFilter>('all')
-  const results = step.results
   const news = results.filter(isNewsSource)
   const web = results.filter((source) => !isNewsSource(source))
   const shown = filter === 'news' ? news : filter === 'web' ? web : results
-  const query = step.queries[0] ?? ''
   const hasSplit = news.length > 0 && web.length > 0
   const filters: Array<{ id: SearchFilter; label: string }> = [
     { id: 'all', label: t('searchFilterAll', { count: String(results.length) }) },
@@ -698,14 +717,22 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
   const skipped = item.status === 'skipped'
   const label = labelOf(item, t)
   const query = queries.length > 0 ? queries[tick % queries.length] : ''
-  const expandable = isSearch && !live && count > 0
-  const clickable = expandable || (!isSearch && sourceItems.length > 0)
+  // Both quick search and deep research open the same results card.
+  const cardResults: SearchResultRow[] = isSearch
+    ? step.results
+    : (step.block.sourceMap ?? []).map((source) => ({
+        title: source.title,
+        url: source.url,
+        siteName: source.site || hostOf(source.url),
+        siteIcon: null,
+        publishedAt: null,
+      }))
+  const expandable = !live && cardResults.length > 0
+  const clickable = expandable
   const openCitations = () => focusCitation(messageId, null)
   const toggle = () => {
     if (expandable) {
       setOpen((value) => !value)
-    } else if (!isSearch && sourceItems.length > 0) {
-      openCitations()
     }
   }
   const statusText = statusTextOf(item, now, t)
@@ -731,7 +758,7 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
         onDoubleClick={expandable ? openCitations : undefined}
       >
         {live ? (
-          <Orb state="searching" variant="lighthouse" size={15} speed={1} label={t('actSearchingWeb')} className={styles.orb} />
+          <SquaresLoader size={15} className={styles.opIcon} label={label} />
         ) : (
           <OpIcon icon={item.icon} className={clsx(styles.opIcon, failed && styles.opIconFailed)} />
         )}
@@ -758,9 +785,8 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
         ) : null}
         {sourceItems.length > 0 ? <CitationStack citations={sourceItems} /> : null}
         {expandable ? <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden /> : null}
-        {!isSearch && sourceItems.length > 0 ? <ChevronRightIcon className={styles.chev} aria-hidden /> : null}
       </div>
-      {expandable && open ? <SearchResultsCard step={step} /> : null}
+      {expandable && open ? <SearchResultsCard query={queries[0] ?? ''} results={cardResults} /> : null}
     </li>
   )
 }
@@ -949,17 +975,11 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const lastThinkingId = thinkingItems.at(-1)?.id
   const activeId = model.active?.id ?? null
   const headerTime = header.durationMs > 0 ? formatDurationMs(header.durationMs) : undefined
-  const activeOp = model.active?.operation
-  const activeIsThinking = activeOp === 'thinking' || (!activeOp && thinkingEnabled && steps.some((step) => step.type === 'thinking'))
   const headerLabel = (() => {
     switch (header.phase) {
-      case 'working': {
-        const workingTime = headerTime ?? formatDurationMs(0)
-        if (activeIsThinking) {
-          return t('actHeaderWorking', { time: workingTime })
-        }
-        return liveTitle ?? t('actHeaderWorking', { time: workingTime })
-      }
+      case 'working':
+        // One stable label; the changing detail rides beside it in LiveSub.
+        return t('actHeaderWorking', { time: headerTime ?? formatDurationMs(0) })
       case 'worked':
         return t('actHeaderWorked', { time: headerTime ?? '' })
       case 'failed':
@@ -970,14 +990,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         return t('actHeaderCompleted')
     }
   })()
-  const headerOrb =
-    header.phase === 'working' && !activeIsThinking && activeOp !== undefined
-      ? activeOp === 'web.search' || activeOp === 'research'
-        ? { state: 'searching' as const, variant: 'lighthouse' as const }
-        : activeOp === 'recovery'
-          ? { state: 'retrying' as const, variant: 'surge' as const }
-          : { state: 'working' as const, variant: 'gyro' as const }
-      : null
 
   // Keep the active row visible; only react to a changed active row, not every tick.
   useEffect(() => {
@@ -1000,7 +1012,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const isPassThrough = (step: Step) => step.type === 'image'
   const passThroughSteps = steps.filter(isPassThrough)
 
-  const rows: ReactNode[] = []
+  const entries: Array<{ id: string; node: ReactNode; failed: boolean }> = []
   for (const item of model.items) {
     const step = item.event?.step
     let row: ReactNode = null
@@ -1011,10 +1023,8 @@ export const ActivityTimeline = memo(function ActivityTimeline({
             <ThinkingRow
               step={step}
               streaming={streaming}
-              reason={thinkingReason}
               messageId={messageId}
               carryPhase={item.id === lastThinkingId && streaming && !model.active}
-              now={now}
             />
           ) : null
         break
@@ -1046,13 +1056,15 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         row = item.children ? <GroupRow item={item} now={now} /> : <ToolRow item={item} now={now} />
     }
     if (row) {
-      rows.push(
-        <div key={item.id} className={styles.rowSlot} data-row-id={item.id}>
-          {row}
-        </div>
-      )
+      entries.push({ id: item.id, node: row, failed: item.status === 'failed' })
     }
   }
+  const rows = entries.map((entry, index) => (
+    <div key={entry.id} className={styles.rowSlot} data-row-id={entry.id}>
+      <RowRail first={index === 0} last={index === entries.length - 1} failed={entry.failed} />
+      {entry.node}
+    </div>
+  ))
 
   return (
     <div className={clsx(styles.timeline, variant === 'compact' && styles.chat)} aria-label={t('actTimelineAria')}>
@@ -1064,9 +1076,9 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >
-          {headerOrb ? (
+          {header.phase === 'working' ? (
             <span className={styles.headerIcon} aria-hidden>
-              <Orb {...headerOrb} size={17} speed={1} />
+              <SquaresLoader size={16} />
             </span>
           ) : null}
           <TextShimmer

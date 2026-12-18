@@ -17,15 +17,18 @@ const SQUARE_CLASSES = [
 export function SquaresLoader({
   size = 16,
   className,
+  label = 'Loading',
 }: {
   /** Rendered box size in px (icon slot is 16px by default) */
   size?: number
   className?: string
+  /** Accessible status label (e.g. the live status text) */
+  label?: string
 }) {
   return (
     <span
       role="status"
-      aria-label="Loading"
+      aria-label={label}
       className={clsx(styles.squares, className)}
       style={{ width: size, height: size }}
     >
