@@ -267,7 +267,9 @@ const MarkdownBlockContentOrDefinitionContent = memo(
             <CodeBlock
               key={index}
               code={node.value}
-              infostring={node.lang || 'text'}
+              /* v2.20 — mdast splits the fence info string into lang + meta;
+                 dropping meta lost titles and filenames (```tsx app.html). */
+              infostring={[node.lang, node.meta].filter(Boolean).join(' ') || 'text'}
               loading={loading}
             />
           )

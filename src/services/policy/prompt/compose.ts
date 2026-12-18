@@ -256,6 +256,9 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
       'INJECTION_DEFENSE',
       'OPERATING_RULES',
       'ASK_POLICY',
+      /* v2.20 — بطاقة الأسئلة جزء أساسي من أي رد قصير: بدون مخططها في
+         البناء النحيل يكتب النموذج السؤال نثراً أو بصيغة لا تُفهم. */
+      'INTERACTIVE_CARDS',
       'CALIBRATED_LANGUAGE',
       'DO_NOT_LIST',
       'PROJECT_KNOWLEDGE',

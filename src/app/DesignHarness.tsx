@@ -114,7 +114,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.19.0</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.20.0</h1>
 
       <Section title="1 · TextShimmer (ShiningText gradient sweep: one layer, 1.2s linear, RTL-safe)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
@@ -166,7 +166,7 @@ const Harness = () => {
         <VibeQuestionHarness />
       </Section>
 
-      <Section title="11 · v2.19 Mermaid block — icon-only Copy, Vibe card, fullscreen sheet">
+      <Section title="11 · v2.20 Mermaid block — brand removed, Copy in its place, reversed buttons, single canvas">
         <CodeBlock code={demoMermaid} infostring="mermaid" loading={false} />
       </Section>
 
@@ -176,6 +176,17 @@ const Harness = () => {
 
       <Section title="13 · v2.19 Question dock — rises out of the composer">
         <QuestionDockHarness />
+      </Section>
+
+      <Section title="14 · v2.20 Fence meta through Markdown — filename after the language keeps Preview tabs">
+        <div style={{ maxWidth: 620 }}>
+          <Markdown
+            content={'```html demo-page.html\n<p>Fence metadata survives parsing.</p>\n```'}
+            loading={false}
+            cacheKey="harness-fence-meta"
+            disableLink
+          />
+        </div>
       </Section>
 
       <div style={{ height: 80 }} />

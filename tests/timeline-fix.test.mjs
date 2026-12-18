@@ -322,3 +322,63 @@ test('timeline-fix v2.19: the docked question card owns the newest reply', () =>
   assert.equal(mermaid.includes('toolButtonLabel'), false, 'no label-button style remains')
   assert.ok(mermaid.includes('CopyIconButton'), 'icon-only copy button exists')
 })
+
+test('timeline-fix v2.20: clean replies, one paced owner, one fullscreen body, fence meta, card schema in lean', () => {
+  const interactive = read('src/services/chat/interactive.ts')
+  const compose = interactive.slice(interactive.indexOf('export const composeInteractiveReply'))
+  assert.equal(compose.includes('▸'), false, 'question replies carry no arrow marker')
+  assert.equal(compose.includes('“'), false, 'question replies carry no curly quotes')
+  assert.ok(!compose.includes('”'), 'question replies carry no closing curly quotes')
+  assert.ok(interactive.includes('closeTrailingFence'), 'a trailing open fence is closed for card extraction')
+  assert.ok(
+    interactive.includes("new Set(['json', 'text', 'txt', 'tool', ''])"),
+    'card extraction accepts the same fallback fence languages as the inline renderer'
+  )
+  const sessionView = read('src/components/session/SessionView.tsx')
+  assert.ok(
+    sessionView.includes('hideMessageId: pending ? pending.messageId : null'),
+    'the inline card is hidden only while the dock actually renders one'
+  )
+
+  const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
+  const thinking = timeline.slice(
+    timeline.indexOf('const ThinkingRow'),
+    timeline.indexOf('/* ---------------- Unified search row')
+  )
+  assert.equal(thinking.includes('usePacedText'), false, 'ThinkingRow does not pace text itself')
+  assert.ok(thinking.includes('loading={active}'), 'Markdown owns paced-text with the active state')
+  assert.ok(thinking.includes('{rawContent}'), 'raw thinking text passes straight to Markdown')
+  assert.equal(timeline.includes('usePacedText'), false, 'the timeline never imports the paced hook')
+
+  const codeBlock = read('src/components/markdown/CodeBlock.tsx')
+  assert.ok(
+    codeBlock.includes('{fullscreen ? null : <div className={styles.body}>{body}</div>}'),
+    'inline body unmounts while fullscreen is open'
+  )
+  assert.ok(codeBlock.includes("raw.split(/\\s+/)[0]"), 'fence language is the first token only')
+  const renderer = read('src/components/markdown/MarkdownAstRenderer.tsx')
+  assert.ok(renderer.includes('[node.lang, node.meta]'), 'fence meta reaches CodeBlock')
+  const highlight = read('src/services/markdown/highlight.ts')
+  assert.ok(highlight.includes("infostring.trim().toLowerCase().split(/\\s+/)[0]"), 'highlighter reads the first token')
+
+  const mermaid = read('src/components/markdown/MermaidBlock.tsx')
+  const mermaidCss = read('src/components/markdown/MermaidBlock.module.css')
+  assert.equal(mermaid.includes('const Brand'), false, 'the mermaid brand component is removed')
+  assert.equal(mermaid.includes('brandName'), false, 'the mermaid word is removed')
+  assert.equal(mermaidCss.includes('.brand'), false, 'brand CSS is removed')
+  assert.ok(
+    mermaid.includes('{expanded ? null : <div className={styles.body}>{canvas}</div>}'),
+    'inline canvas unmounts while the fullscreen sheet owns it'
+  )
+  assert.ok(
+    mermaid.indexOf('{viewToggle}') < mermaid.indexOf('<Maximize2'),
+    'inline buttons reverse order (toggle first, expand last)'
+  )
+  assert.ok(
+    mermaid.indexOf('<CopyIconButton code={code} />') < mermaid.indexOf('{viewToggleSheet}'),
+    'fullscreen Copy takes the old brand spot (leading edge)'
+  )
+
+  const lean = read('src/services/policy/prompt/compose.ts')
+  assert.ok(lean.includes("'INTERACTIVE_CARDS',"), 'lean prompt keeps the question-card schema')
+})

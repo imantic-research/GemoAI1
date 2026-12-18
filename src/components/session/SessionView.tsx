@@ -55,9 +55,11 @@ export const SessionView = ({
     }
     return null
   }, [lastAssistant, lastSpecs, cardsState])
+  /* v2.20 — نخفي النسخة المضمنة فقط عندما يعرض الحوض بطاقة فعلية، كي لا
+     تختفي البطاقة من المكانين معاً إن كانت الحالة المحفوظة "done" قديمة. */
   const docked = useMemo(
-    () => ({ hideMessageId: lastSpecs.length > 0 && lastAssistant ? lastAssistant.id : null }),
-    [lastSpecs.length, lastAssistant]
+    () => ({ hideMessageId: pending ? pending.messageId : null }),
+    [pending]
   )
   return (
     <div className={styles.view}>

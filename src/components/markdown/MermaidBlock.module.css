@@ -1,8 +1,7 @@
-/* Mermaid block — v2.18 (Mistral Vibe reference).
- * Inline: toolbar (expand / diagram / code / Copy) on the leading edge, the
- * mermaid brand on the trailing edge, a clean elevated canvas below.
- * Fullscreen: a near-fullscreen sheet (14px inset, rounded) with the brand on
- * the leading edge and Copy / code / diagram / collapse on the trailing edge. */
+/* Mermaid block — v2.20 (Mistral Vibe reference, brand removed).
+ * Inline: diagram/code + expand on the leading edge, Copy on the trailing
+ * edge, a clean elevated canvas below. Fullscreen: Copy on the leading edge,
+ * collapse / diagram / code on the trailing edge. */
 
 .mermaid {
   position: relative;
@@ -39,6 +38,11 @@
   min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
+}
+
+.toolbar > button,
+.toolbar > .viewToggle {
+  flex: none;
 }
 
 .toolbar {
@@ -98,34 +102,6 @@
 
 .toolButtonDone {
   color: var(--dsw-alias-status-success, #16a34a);
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  letter-spacing: 0.01em;
-  user-select: none;
-}
-
-.logo {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: var(--dsw-alias-label-primary);
-  color: var(--dsw-alias-bg-base);
-}
-
-.brandName {
-  white-space: nowrap;
 }
 
 /* ---------- Body / canvas ---------- */

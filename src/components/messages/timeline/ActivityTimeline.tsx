@@ -39,7 +39,6 @@ import type { ActivityIcon } from '../../../services/chat/activity.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
-import { usePacedText } from '../../markdown/usePacedText.js'
 import { CitationStack, faviconUrl, type CitationItem } from '../../search/Citations.js'
 import { focusCitation } from '../../search/citationsState.js'
 import { copyText } from '../../../utils/clipboard.js'
@@ -542,8 +541,9 @@ const ThinkingRow = ({
 }) => {
   const t = useTranslate()
   const active = streaming && step.blocks.some((block) => block.startedAt !== undefined && block.endedAt === undefined)
+  /* v2.20 — the Markdown renderer owns paced-text pacing internally. Pacing
+     here too revealed the same text through two machines and slowed Thinking. */
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
-  const paced = usePacedText(rawContent, active)
   const live = active
   const durationMs = thinkingSpanMs(step.blocks)
   const duration = durationMs !== undefined ? formatDurationMs(durationMs) : undefined
@@ -567,8 +567,8 @@ const ThinkingRow = ({
           <ReasoningTrigger className={styles.thinkingSticky} aria-label={triggerAria}>
             {triggerLabel}
           </ReasoningTrigger>
-          <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active || paced.catching}>
-            {paced.display}
+          <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active}>
+            {rawContent}
           </ReasoningContent>
         </Reasoning>
       </div>

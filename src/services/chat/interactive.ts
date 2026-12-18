@@ -385,14 +385,38 @@ export const markCardDone = (key: string, selected: string[], custom: string, an
 export const getCardState = (key: string): InteractiveCardState =>
   useInteractiveState.getState().cards[key] ?? { selected: [], custom: '', answers: [], stepStates: {}, done: false }
 
+/* نفس لغات السياج التي يقبلها العارض المضمن (MarkdownAstRenderer) — كي لا
+ * تختفي بطاقة كتبها النموذج بصيغة json/text/code عن الحوض. */
+const INTERACTIVE_FALLBACK_LANGS = new Set(['json', 'text', 'txt', 'tool', ''])
+
+const closeTrailingFence = (markdown: string): string => {
+  if (!markdown.includes('```')) {
+    return markdown
+  }
+  let open = false
+  for (const line of markdown.split('\n')) {
+    if (/^ {0,3}(`{3,}|~{3,})/.test(line)) {
+      open = !open
+    }
+  }
+  return open ? `${markdown.replace(/\s+$/, '')}\n\`\`\`` : markdown
+}
+
 /** v2.19 — بطاقات الأسئلة المكتملة في نص الإجابة، بترتيب ظهورها. تُقرأ من
- *  سياج gemo-interactive المغلق فقط (خلال البث لا يظهر شيء حتى يُغلق السياج). */
+ *  سياج gemo-interactive (أو سياج json/text الذي يحمل مخططاً صالحاً)؛
+ *  السياج المفتوح في نهاية الرد يُغلق افتراضياً كي لا تختفي البطاقة. */
 export const interactiveCardsOf = (markdown: string): InteractiveSpec[] => {
   const cards: InteractiveSpec[] = []
-  const fence = /```(?:gemo[-_]interactive)[^\n]*\n([\s\S]*?)```/g
+  const source = closeTrailingFence(markdown)
+  const fence = /```([^\n`]*)\n([\s\S]*?)```/g
   let match: RegExpExecArray | null
-  while ((match = fence.exec(markdown)) !== null) {
-    const spec = parseInteractiveSpec(match[1] ?? '')
+  while ((match = fence.exec(source)) !== null) {
+    const lang = ((match[1] ?? '').trim().toLowerCase().split(/\s+/)[0] ?? '')
+    const interactiveLang = lang.replace(/_/g, '-').startsWith(INTERACTIVE_FENCE)
+    if (!interactiveLang && !INTERACTIVE_FALLBACK_LANGS.has(lang)) {
+      continue
+    }
+    const spec = parseInteractiveSpec(match[2] ?? '')
     if (spec) {
       cards.push(spec)
     }
@@ -416,6 +440,8 @@ export const forgetInteractiveCardsForMessages = (messageIds: string[]) => {
   })
 }
 
+/** v2.20 — جواب نظيف يقرأه الإنسان قبل النموذج: بلا رموز سهمية ولا
+ *  علامات تنصيص، لأن نفس النص يظهر في فقاعة المستخدم. */
 export const composeInteractiveReply = (
   spec: InteractiveSpec,
   selectedIds: string[],
@@ -425,14 +451,14 @@ export const composeInteractiveReply = (
   const chosen = spec.options.filter((option) => selectedIds.includes(option.id))
   const lines: string[] = []
   if (skipped) {
-    lines.push('▸ ✔')
+    lines.push('Skipped')
   } else if (chosen.length > 0) {
-    const titles = chosen.map((option) => `“${option.title}”`)
-    lines.push(spec.multi ? `▸ ${titles.join(' · ')}` : `▸ ${titles[0] ?? ''}`)
+    const titles = chosen.map((option) => option.title)
+    lines.push(spec.multi ? titles.join(' · ') : titles[0] ?? '')
   } else if (custom.trim()) {
     return custom.trim()
   } else {
-    lines.push('▸ …')
+    lines.push('…')
   }
   if (custom.trim()) {
     lines.push(custom.trim())
@@ -447,16 +473,13 @@ export const composeQuestionnaireReply = (
   skipped = false
 ): string => {
   if (skipped) {
-    return '▸ ✔'
+    return 'Skipped'
   }
   const lines = stepAnswers.map((step, index) => {
-    const answer = [
-      step.chosen.map((title) => `“${title}”`).join(' · '),
-      step.custom.trim(),
-    ]
+    const answer = [step.chosen.join(' · '), step.custom.trim()]
       .filter(Boolean)
       .join(' + ')
     return `${index + 1}) ${step.question.slice(0, 120)} — ${answer || '—'}`
   })
-  return ['▸', ...lines].join('\n')
+  return lines.join('\n')
 }

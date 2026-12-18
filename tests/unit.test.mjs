@@ -138,7 +138,8 @@ test('prompt: budget drops optional modules, never essential rules or custom ins
 test('prompt: lean turns ship only the load-bearing modules', () => {
   const { report } = promptCompose.composeSystemPrompt({ lean: true })
   assert.ok(report.included.includes('CORE_IDENTITY'))
-  assert.ok(!report.included.includes('INTERACTIVE_CARDS'))
+  // v2.20 — the question-card schema is load-bearing on short turns too.
+  assert.ok(report.included.includes('INTERACTIVE_CARDS'))
 })
 
 test('prompt: response shape reads the ask, not just the length', () => {

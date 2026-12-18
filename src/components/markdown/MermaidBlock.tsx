@@ -16,38 +16,19 @@ import styles from './MermaidBlock.module.css'
 
 /**
  * Mermaid block — v2.18 rebuilt from scratch on the Mistral Vibe reference:
+ * v2.20: the logo + "mermaid" brand is removed; Copy takes its place and the
+ * remaining buttons mirror the reference order. Only one canvas (inline or
+ * fullscreen) is ever mounted.
  *
- * • Inline card: the toolbar sits on the leading edge (expand, diagram, code,
- *   Copy with label) and the "mermaid" brand sits on the trailing edge.
- *   The diagram floats on a clean elevated canvas with generous padding.
+ * • Inline card: diagram/code toggle + expand on the leading edge, Copy on
+ *   the trailing edge (where the brand used to be).
  * • Code view: the same card shows the highlighted source; the diagram eye and
  *   code buttons switch between the two views.
  * • Fullscreen: a near-fullscreen dark sheet (14px inset, rounded) opens from
- *   the expand button — brand on the leading edge, Copy / code / diagram /
- *   collapse on the trailing edge, the diagram centered in the whole sheet.
+ *   the expand button — Copy on the leading edge, collapse / diagram / code
+ *   on the trailing edge, the diagram centered in the whole sheet.
  *   Escape or a backdrop click closes it; page scroll is locked while open.
  */
-
-const MermaidMark = () => (
-  <svg viewBox="0 0 12 12" width={11} height={11} fill="none" aria-hidden>
-    <path
-      d="M1.6 9.6V3.1l2.5 3.1L6.1 3l2 3.1 2.3-3v6.5"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-)
-
-const Brand = () => (
-  <span className={styles.brand}>
-    <span className={styles.logo} aria-hidden>
-      <MermaidMark />
-    </span>
-    <span className={styles.brandName}>mermaid</span>
-  </span>
-)
 
 const CopyIconButton = ({ code }: { code: string }) => {
   const t = useTranslate()
@@ -112,8 +93,8 @@ export const MermaidBlock = memo(function MermaidBlock({
     }
   }, [expanded])
 
-  /* Vibe reference: inline shows the eye first then the code icon; the
-     fullscreen sheet mirrors it (code first, then the eye). */
+  /* v2.20 — the remaining buttons reverse order and Copy takes the brand's
+     old place in both headers (inline trailing, fullscreen leading). */
   const eyeButton = (
     <button
       type="button"
@@ -140,14 +121,14 @@ export const MermaidBlock = memo(function MermaidBlock({
   )
   const viewToggle = (
     <span className={styles.viewToggle} role="group" aria-label={t('mermaidSwitchLabel')}>
-      {eyeButton}
       {codeButton}
+      {eyeButton}
     </span>
   )
   const viewToggleSheet = (
     <span className={styles.viewToggle} role="group" aria-label={t('mermaidSwitchLabel')}>
-      {codeButton}
       {eyeButton}
+      {codeButton}
     </span>
   )
 
@@ -169,10 +150,11 @@ export const MermaidBlock = memo(function MermaidBlock({
       data-kind="mermaid"
       data-view={view}
     >
-      {/* Inline (Vibe): toolbar with expand / view toggle / Copy on the leading
-          edge, the mermaid brand on the trailing edge. */}
+      {/* Inline: view toggle / expand on the leading edge, Copy on the
+          trailing edge (the old brand spot). */}
       <div className={styles.header}>
         <div className={styles.toolbar}>
+          {viewToggle}
           <button
             type="button"
             className={styles.toolButton}
@@ -182,12 +164,10 @@ export const MermaidBlock = memo(function MermaidBlock({
           >
             <Maximize2 size={15} strokeWidth={1.9} aria-hidden />
           </button>
-          {viewToggle}
-          <CopyIconButton code={code} />
         </div>
-        <Brand />
+        <CopyIconButton code={code} />
       </div>
-      <div className={styles.body}>{canvas}</div>
+      {expanded ? null : <div className={styles.body}>{canvas}</div>}
 
       {expanded
         ? createPortal(
@@ -203,13 +183,11 @@ export const MermaidBlock = memo(function MermaidBlock({
               }}
             >
               <div className={styles.sheet} data-slot="code-block" data-kind="mermaid">
-                {/* Fullscreen (Vibe): brand on the leading edge, actions on the
-                    trailing edge — Copy, code, diagram, collapse. */}
+                {/* Fullscreen: Copy on the leading edge (the old brand spot),
+                    collapse / diagram / code on the trailing edge. */}
                 <div className={clsx(styles.header, styles.headerSheet)}>
-                  <Brand />
+                  <CopyIconButton code={code} />
                   <div className={clsx(styles.toolbar, styles.toolbarEnd)}>
-                    <CopyIconButton code={code} />
-                    {viewToggleSheet}
                     <button
                       type="button"
                       className={styles.toolButton}
@@ -219,6 +197,7 @@ export const MermaidBlock = memo(function MermaidBlock({
                     >
                       <Minimize2Icon size={15} strokeWidth={1.9} aria-hidden />
                     </button>
+                    {viewToggleSheet}
                   </div>
                 </div>
                 <div className={clsx(styles.body, styles.sheetBody)}>{canvas}</div>

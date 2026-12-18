@@ -92,7 +92,13 @@ const aliases: Record<string, string> = {
 }
 
 export function getHighlightLang(infostring: string): string | null {
-  const lang = Object.hasOwn(aliases, infostring) ? aliases[infostring] : infostring
+  /* v2.20 — only the first token is the language; fence metadata
+     (```tsx app.html / ```ts title="x") must not hide the highlighter. */
+  const token = infostring.trim().toLowerCase().split(/\s+/)[0] ?? ''
+  if (!token) {
+    return null
+  }
+  const lang = Object.hasOwn(aliases, token) ? aliases[token] : token
   return Object.hasOwn(loaders, lang) ? lang : null
 }
 

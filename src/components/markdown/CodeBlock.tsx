@@ -39,7 +39,10 @@ import styles from './CodeBlock.module.css'
 type PreviewKind = 'html' | 'svg' | 'markdown'
 
 const previewKind = (infostring: string): PreviewKind | null => {
-  const lang = infostring.trim().toLowerCase()
+  /* v2.20 — the language is the first token; metadata after it is kept for
+     the header (title / filename), never treated as part of the language. */
+  const raw = infostring.trim().toLowerCase()
+  const lang = raw.split(/\s+/)[0] ?? ''
   if (lang === 'html' || lang === 'htm') {
     return 'html'
   }
@@ -49,7 +52,7 @@ const previewKind = (infostring: string): PreviewKind | null => {
   if (lang === 'md' || lang === 'markdown' || lang === 'mdown' || lang === 'mkd') {
     return 'markdown'
   }
-  const infoParts = lang.split(/\s+/)
+  const infoParts = raw.split(/\s+/)
   const nameToken = infoParts.find(
     (token) =>
       token !== infoParts[0] &&
@@ -230,7 +233,8 @@ export const CodeBlock = memo(function CodeBlock({
   loading?: boolean
 }) {
   const t = useTranslate()
-  const isMermaid = infostring.trim().toLowerCase() === 'mermaid'
+  const langToken = infostring.trim().toLowerCase().split(/\s+/)[0] ?? ''
+  const isMermaid = langToken === 'mermaid'
   const isDiff = isDiffBlock(infostring)
   const kind = previewKind(infostring)
   const [tab, setTab] = useState<'code' | 'preview'>('code')
@@ -407,7 +411,9 @@ export const CodeBlock = memo(function CodeBlock({
       data-fullscreen={fullscreen ? '' : undefined}
     >
       {renderHeader(false)}
-      <div className={styles.body}>{body}</div>
+      {/* v2.20 — one live body only: inline and fullscreen never mount two
+          copies of the same code/preview/iframe at once. */}
+      {fullscreen ? null : <div className={styles.body}>{body}</div>}
       {fullscreen
         ? createPortal(
             <div
