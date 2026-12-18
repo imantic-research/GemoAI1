@@ -1,7 +1,4 @@
 import { create } from 'zustand'
-import { openArtifact } from '../artifacts/artifactsPanelState.js'
-import { isPluginEnabled } from '../../services/integrations/store.js'
-import { getExtension } from '../../services/attachments.js'
 
 export type FilePreviewSource = {
   name: string
@@ -71,30 +68,8 @@ export const PREVIEW_TEXT_LIMIT = 2_000_000
 
 export const PREVIEW_MODEL_LIMIT = 64 * 1024 * 1024
 
+/* v2.18 — one preview surface: the file preview modal (HTML/SVG/Markdown/code).
+   The side artifacts panel and the live web-project panel are removed. */
 export const openFileView = async (source: FilePreviewSource & { entry?: string }): Promise<void> => {
-  const kind = detectPreviewKind(source.name, source.mime)
-  const bytes = source.size ?? source.file?.size ?? source.text?.length ?? 0
-  if (
-    (kind === 'html' || kind === 'svg') &&
-    isPluginEnabled('plugin-artifacts') &&
-    bytes <= PREVIEW_TEXT_LIMIT
-  ) {
-    let code: string | null = source.text ?? null
-    if (code === null && source.file) {
-      code = await source.file.slice(0, PREVIEW_TEXT_LIMIT).text().catch(() => null)
-    } else if (code === null && source.blobUrl) {
-      code = await fetch(source.blobUrl)
-        .then((response) => response.text())
-        .catch(() => null)
-    }
-    if (code !== null && code.trim().length > 0) {
-      openArtifact(source.entry ?? `file-${source.name}-${code.length}`, {
-        kind,
-        language: source.language || getExtension(source.name) || kind,
-        code,
-      })
-      return
-    }
-  }
   openFilePreview(source)
 }

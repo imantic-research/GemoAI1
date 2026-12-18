@@ -424,19 +424,16 @@ blockquote .markdown-table-wrapper {
   margin: 12px 0;
 }
 
-/* Mermaid canvas — v2.17 (Mistral Vibe surface): clean elevated canvas, no
- * dot grid and no glass, diagram centered with room to breathe. */
+/* Mermaid — v2.18: the card, canvas padding and fullscreen sheet live in
+ * MermaidBlock.module.css. Only the diagram box and the status line are
+ * global so the compact Thinking card and the preview modal share them. */
 .md-mermaid-diagram {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px 22px 28px;
-  overflow: auto;
+  max-width: 100%;
   text-align: center;
-  max-height: 520px;
-  border-radius: 0 0 14px 14px;
-  background: transparent;
 
   > svg {
     display: block;
@@ -451,10 +448,11 @@ blockquote .markdown-table-wrapper {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 180px;
+  min-height: 120px;
   padding: 16px;
   color: var(--dsw-alias-label-secondary);
   font-size: 13.5px;
+  text-align: center;
 }
 
 .md-mermaid-status::before {

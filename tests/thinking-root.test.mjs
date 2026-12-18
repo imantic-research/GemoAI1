@@ -202,9 +202,9 @@ test('thinking-off root: hidden provider probes and artifact edits send the off 
   assert.ok(visionSrc.includes('...reasoning'), 'vision probe merges the off wire into its body')
   const reachSrc = read('src/services/providers/reachability.ts')
   assert.ok(reachSrc.includes('offReasoningWire('), 'reachability probe honors Off')
-  const artifacts = read('src/components/artifacts/artifactsPanelState.ts')
-  assert.ok(artifacts.includes('planReasoning('), 'artifact edit uses the one reasoning plan')
-  assert.ok(artifacts.includes('extraBody: plan.wire'), 'artifact edit sends the plan wire')
+  // v2.18 — the side artifacts panel is removed; no hidden artifact edit path remains.
+  assert.equal(existsSync(resolve(root, 'src/components/artifacts/artifactsPanelState.ts')), false, 'artifacts panel state deleted')
+  assert.ok(!read('src/components/files/filePreviewState.ts').includes('openArtifact'), 'file preview no longer opens an artifact panel')
 
   // Real bodies built by the probes: stub fetch and inspect what would be sent.
   const calls = []

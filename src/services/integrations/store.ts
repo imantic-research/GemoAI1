@@ -81,14 +81,6 @@ const builtinPlugins = (): Plugin[] => [
     createdAt: 0,
   },
   {
-    id: 'plugin-artifacts',
-    labelKey: 'pluginArtifacts',
-    descriptionKey: 'pluginArtifactsDescription',
-    enabled: true,
-    builtIn: true,
-    createdAt: 0,
-  },
-  {
     id: 'plugin-follow-ups',
     labelKey: 'pluginFollowUps',
     descriptionKey: 'pluginFollowUpsDescription',

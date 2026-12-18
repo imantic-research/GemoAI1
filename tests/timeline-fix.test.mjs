@@ -215,9 +215,13 @@ test('timeline-fix: variant is compact/full, file groups are file.op, no duplica
   assert.ok(activitySource.includes("'file.op'"), 'edit groups use file.op')
   const icons = activitySource.slice(activitySource.indexOf('export type ActivityIcon'), activitySource.indexOf('export type ActivityLabel'))
   assert.equal(icons.includes("'brain'"), false, 'duplicate brain icon removed')
-  // v2.17 — كل صفوف التايملاين بعائلة أيقونة واحدة (مربعات 9): الحي يتحرك والساكن يستريح.
-  assert.ok(timeline.includes('SquaresMark'), 'settled rows use the resting 9-square grid')
-  assert.ok(timeline.includes('RowGlyph'), 'rows share one glyph component')
+  // v2.18 — لكل عملية أيقونتها المميزة (لا مربعات متطابقة لكل الصفوف):
+  // الصف الحي وحده يحمل SquaresLoader المتحرك، والساكن يرتاح على أيقونة عمليته.
+  assert.ok(timeline.includes('GLYPH_ICONS'), 'per-operation distinct icon map')
+  assert.ok(timeline.includes('const RowGlyph'), 'rows share one glyph component')
+  assert.ok(timeline.includes('SquaresLoader'), 'live rows keep the animated loader')
+  assert.ok(timeline.includes('thinking: BrainIcon'), 'thinking has its own glyph')
+  assert.ok(timeline.includes('search: SearchIcon'), 'search has its own glyph')
   assert.equal(timeline.includes('OP_ICONS'), false, 'old per-operation icon map removed')
 })
 
@@ -229,10 +233,14 @@ test('timeline-fix: known operations never fall back to PuzzleIcon', () => {
     assert.ok(mapped.operation !== 'other', `${tool} maps to a real operation`)
   }
   const loader = read('src/components/ui/squares-loader.tsx')
-  assert.ok(loader.includes('export function SquaresMark'), 'one 9-square grid family (live + resting)')
+  assert.ok(loader.includes('export function SquaresLoader'), 'one animated loader stays for live rows')
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
-  assert.ok(timeline.includes('<RowGlyph'), 'every row uses the unified grid glyph')
-  assert.equal(timeline.includes('PuzzleIcon'), false, 'no mixed fallback icon set remains')
+  assert.ok(timeline.includes('<RowGlyph'), 'every row uses the shared glyph component')
+  const glyphMap = timeline.slice(timeline.indexOf('const GLYPH_ICONS'), timeline.indexOf('const RowGlyph'))
+  for (const name of ['BrainIcon', 'SearchIcon', 'GlobeIcon', 'FileCodeIcon', 'DatabaseIcon', 'ShieldCheckIcon']) {
+    assert.ok(glyphMap.includes(name), `operation glyphs include ${name}`)
+  }
+  assert.equal(timeline.includes('SquaresMark'), false, 'no repeated resting 9-square glyph on every row')
 })
 
 test('timeline-fix: one 9-square loader drives live thinking and responding; old loaders are gone', () => {

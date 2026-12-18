@@ -10,9 +10,6 @@ import {
   selectSession,
   useChatStore,
 } from '../services/chat/store/index.js'
-import { ArtifactsPanel } from '../components/artifacts/ArtifactsPanel.js'
-import { WebProjectPanel } from '../components/artifacts/WebProjectPanel.js'
-import { closeArtifacts } from '../components/artifacts/artifactsPanelState.js'
 import { SessionView } from '../components/session/SessionView.js'
 import { MobileHeader } from '../components/session/MobileHeader.js'
 import { Welcome } from '../components/session/Welcome.js'
@@ -99,7 +96,6 @@ export const App = () => {
   useEffect(() => onUploadNotice(showToast), [])
   useEffect(bindChatPersistence, [])
 
-  useEffect(closeArtifacts, [activeId])
   useEffect(closeMobileSider, [activeId, isMobile])
 
   useEffect(() => {
@@ -233,11 +229,6 @@ export const App = () => {
             )}
           </div>
         </main>
-        <ArtifactsPanel />
-        {}
-        <WebProjectPanel />
-        {}
-        {}
       </div>
       {}
       {}

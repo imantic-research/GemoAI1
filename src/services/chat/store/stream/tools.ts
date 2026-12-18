@@ -298,43 +298,10 @@ export const executeToolCall = async (
     }
 
     if (result.ok && result.fileBlock) {
+      /* v2.18 — the side preview panels are retired: a delivered file renders
+         inline in the thread as its own file card + code block preview. */
       ctx.filesDelivered += 1
       ctx.deliveredFileBlocks.push(result.fileBlock)
-      try {
-        const liveContent = result.fileBlock.content
-        const { syncLiveProjectFile } = await import('../../../preview/webProjectState.js')
-        syncLiveProjectFile(ctx.sessionId, {
-          name: result.fileBlock.name,
-          language: result.fileBlock.language,
-          content: liveContent,
-        })
-        const artifactsState = await import('../../../../components/artifacts/artifactsPanelState.js')
-        const lowerName = result.fileBlock.name.toLowerCase()
-        const previewKind = lowerName.endsWith('.svg')
-          ? ('svg' as const)
-          : lowerName.endsWith('.html') || lowerName.endsWith('.htm')
-            ? ('html' as const)
-            : lowerName.endsWith('.md') || lowerName.endsWith('.markdown')
-              ? ('markdown' as const)
-              : null
-        if (previewKind) {
-          const entryKey = `tracker-${ctx.sessionId}/${result.fileBlock.name}`
-          const canvasState = artifactsState.useArtifactsPanel.getState()
-          if (canvasState.artifact?.entry !== entryKey) {
-            artifactsState.openLiveArtifact(entryKey, {
-              kind: previewKind,
-              language: result.fileBlock.language || (previewKind === 'svg' ? 'svg' : previewKind === 'markdown' ? 'md' : 'html'),
-              code: liveContent,
-            })
-          } else {
-            artifactsState.syncArtifactFileVersion(ctx.sessionId, result.fileBlock.name, liveContent)
-          }
-        } else {
-          artifactsState.syncArtifactFileVersion(ctx.sessionId, result.fileBlock.name, liveContent)
-        }
-      } catch {
-        /* العرض التفاعلي اختياري */
-      }
       const op = recordFileWrite(ctx.sessionId, result.fileBlock.name, {
         size: new TextEncoder().encode(result.fileBlock.content).length,
         language: result.fileBlock.language,

@@ -6,7 +6,6 @@ import { engineStream } from '../../engineStream.js'
 import { isContextOverflowError, isRetryableApiError } from '../../../api/errors.js'
 import { isProviderRiskRejection, RISK_STAGE_NOTE } from '../../../api/riskRejection.js'
 import { detectFalseClaims } from '../../../policy/responsePolicy.js'
-import { finishLiveProjectBuild } from '../../../preview/webProjectState.js'
 import { describeUploadError } from '../../../attachments.js'
 import { showToast } from '../../../../components/base/toastState.js'
 import { useSettings } from '../../../settings.js'
@@ -49,7 +48,6 @@ import { ensureAutoCompactSummary } from '../../autoCompact.js'
 import { predictNextOmittedRounds } from '../../autoCompactPrefetch.js'
 import { getVisibleMessages } from '../../branches.js'
 import { continuationSeamDisplay, createContinuationSeam, type ContinuationSeam } from '../../continuationSeam.js'
-import { extractDeliveryFiles } from '../../fileDelivery.js'
 import { notifySystem } from '../../../notifications/store.js'
 import { recordUsage } from '../../../usage/store.js'
 import { hasActiveTurn, releaseTurn, settleTurn } from '../../../tokens/requestGuard.js'
@@ -1114,7 +1112,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   titleRequests.delete(ctx.controller)
   streamFlushes.delete(ctx.sessionId)
   cancelAnimationFrame(ctx.frame)
-  finishLiveProjectBuild(ctx.sessionId)
   recordStreamMetrics(
     ctx.streamTracker.finish(
       ctx.controller.signal.aborted ? 'cancelled' : ctx.reply.status === 'error' ? 'error' : 'done',
@@ -1203,20 +1200,6 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       extractionTurnCounter % 2 === 0 || userText.trim().length >= 240
     if (extractionDue && userText.trim().length >= 12) {
       void extractAndStoreMemories(extractionContext, extractionModel, userText, assistantText)
-    }
-  }
-  // الجولة 8 — جسر البريفيو: تسليم ويب في الشات يفتح البريفيو الحي تلقائياً
-  // ويحدّثه على كل إعادة كتابة (الكود الأحدث يتبعه البريفيو بلا نقرات)
-  if (ctx.reply.status === 'done' && ctx.sessionId && !ctx.controller.signal.aborted) {
-    const delivered = extractDeliveryFiles(getReplyText(ctx.reply))
-    if (delivered.length > 0) {
-      void import('../../../preview/chatPreviewSync.js').then(({ syncChatDeliveryPreview }) =>
-        syncChatDeliveryPreview(
-          ctx.sessionId,
-          ctx.request.question.content.replace(/\s+/g, ' ').slice(0, 48),
-          delivered
-        )
-      )
     }
   }
   if (!autoContinue) {

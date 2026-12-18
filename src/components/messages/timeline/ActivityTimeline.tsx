@@ -1,17 +1,42 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
+  BookOpenIcon,
+  BrainIcon,
   ChevronDownIcon,
-  ChevronRightIcon,
   CircleXIcon,
   CopyIcon,
+  DatabaseIcon,
+  DownloadIcon,
+  FileCodeIcon,
+  FileImageIcon,
+  FileQuestionIcon,
+  FileTextIcon,
+  FlaskConicalIcon,
+  FolderIcon,
+  FolderPlusIcon,
   GlobeIcon,
+  ImageIcon,
+  LifeBuoyIcon,
+  ListChecksIcon,
+  LockIcon,
+  MonitorIcon,
+  PuzzleIcon,
   SearchIcon,
+  SearchXIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  TerminalSquareIcon,
+  UsersIcon,
+  Wand2Icon,
+  type LucideIcon,
+  type LucideProps,
 } from '../../base/lucideMood.js'
 
 import { useTranslate } from '../../../i18n/index.js'
 import type { Step } from '../../../services/chat/view.js'
-import { SquaresLoader, SquaresMark } from '@/components/ui/squares-loader.js'
+import type { ActivityIcon } from '../../../services/chat/activity.js'
+import { SquaresLoader } from '@/components/ui/squares-loader.js'
 import { TextShimmer } from '@/components/ui/TextShimmer.js'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from './Reasoning.js'
 import { StackTrace } from '@/components/ai-elements/stack-trace.js'
@@ -50,15 +75,64 @@ import styles from './ActivityTimeline.module.css'
 
 type Translate = ReturnType<typeof useTranslate>
 
-/* One icon family for every row (Mistral Vibe timeline): the same 9-square
-   grid. Live rows run the animated SquaresLoader; settled rows show the
-   resting SquaresMark. No mixed icon sets, no missing glyphs. */
-const RowGlyph = ({ active, failed, className }: { active?: boolean; failed?: boolean; className?: string }) =>
-  active ? (
-    <SquaresLoader size={15} className={clsx(styles.opIcon, styles.opIconActive, className)} />
-  ) : (
-    <SquaresMark size={15} className={clsx(styles.opIcon, failed && styles.opIconFailed, className)} />
+/* v2.18 — distinct glyph per operation (Mistral Vibe timeline): the model's
+   activity icon from the event model maps to one Heroicon here, so search,
+   page reads, files, memory, skills and commands are told apart at a glance.
+   Only a live row carries the animated 9-square loader; a settled row rests on
+   its own operation icon and a failed row turns it red. */
+const GLYPH_ICONS: Record<ActivityIcon, ComponentType<LucideProps>> = {
+  thinking: BrainIcon,
+  plan: ListChecksIcon,
+  search: SearchIcon,
+  'search-x': SearchXIcon,
+  globe: GlobeIcon,
+  book: BookOpenIcon,
+  monitor: MonitorIcon,
+  'file-code': FileCodeIcon,
+  'file-image': FileImageIcon,
+  'file-text': FileTextIcon,
+  'file-question': FileQuestionIcon,
+  'folder-plus': FolderPlusIcon,
+  folder: FolderIcon,
+  terminal: TerminalSquareIcon,
+  flask: FlaskConicalIcon,
+  image: ImageIcon,
+  users: UsersIcon,
+  shield: ShieldCheckIcon,
+  wand: Wand2Icon,
+  'life-buoy': LifeBuoyIcon,
+  lock: LockIcon,
+  download: DownloadIcon,
+  database: DatabaseIcon,
+  compress: SparklesIcon,
+  sparkles: SparklesIcon,
+  puzzle: PuzzleIcon,
+} satisfies Record<ActivityIcon, LucideIcon>
+
+const RowGlyph = ({
+  icon,
+  active,
+  failed,
+  className,
+}: {
+  icon: ActivityIcon
+  active?: boolean
+  failed?: boolean
+  className?: string
+}) => {
+  if (active) {
+    return <SquaresLoader size={15} className={clsx(styles.opIcon, styles.opIconActive, className)} />
+  }
+  const Glyph = GLYPH_ICONS[icon] ?? TerminalSquareIcon
+  return (
+    <Glyph
+      size={15}
+      strokeWidth={1.8}
+      aria-hidden
+      className={clsx(styles.opIcon, failed && styles.opIconFailed, className)}
+    />
   )
+}
 
 /* Tree rail (Mistral Vibe geometry): trunk + elbow + branch, icon at the tip.
    Every row draws one SVG so all segments share one coordinate space. */
@@ -351,8 +425,9 @@ const statusTextOf = (item: ActivityItem, now: number | undefined, t: Translate)
   if (item.status === 'cancelled') {
     return t('actStatusCancelled')
   }
+  /* skipped: the row label already says "Not completed" — never repeat it */
   if (item.status === 'skipped') {
-    return t('actStatusSkipped')
+    return undefined
   }
   if (item.status === 'active' && item.startedAt && now) {
     return formatDurationMs(Math.max(0, now - item.startedAt))
@@ -395,14 +470,10 @@ const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
         aria-expanded={expandable ? open : undefined}
         aria-label={expandable ? t('actDetailsAria') : undefined}
       >
-        <RowGlyph active={active} failed={failed} />
+        <RowGlyph icon={item.icon} active={active} failed={failed} />
         <RowTitle item={item} t={t} />
         {expandable ? (
-          open ? (
-            <ChevronDownIcon className={styles.chev} aria-hidden />
-          ) : (
-            <ChevronRightIcon className={styles.chev} aria-hidden />
-          )
+          <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
         ) : null}
         {statusText ? (
           <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed, cancelled && styles.rowMetaFailed)}>
@@ -448,13 +519,9 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        <RowGlyph active={item.status === 'active'} failed={item.status === 'failed'} />
+        <RowGlyph icon={item.icon} active={item.status === 'active'} failed={item.status === 'failed'} />
         <RowTitle item={item} t={t} />
-        {open ? (
-          <ChevronDownIcon className={styles.chev} aria-hidden />
-        ) : (
-          <ChevronRightIcon className={styles.chev} aria-hidden />
-        )}
+        <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
       </div>
       {open ? (
         <ol className={styles.group}>
@@ -498,7 +565,11 @@ const ThinkingRow = ({
   return (
     <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
       <span className={styles.rowLead} aria-hidden>
-        {live ? <SquaresLoader size={15} /> : <SquaresMark size={15} className={styles.leadIcon} />}
+        {live ? (
+          <SquaresLoader size={15} />
+        ) : (
+          <BrainIcon size={15} strokeWidth={1.8} className={styles.leadIcon} />
+        )}
       </span>
       <div className={styles.thinkingBody}>
         <Reasoning isStreaming={active}>
@@ -706,7 +777,7 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
         aria-label={clickable ? t('searchResult') : undefined}
         onDoubleClick={expandable ? openCitations : undefined}
       >
-        <RowGlyph active={live} failed={failed} />
+        <RowGlyph icon={item.icon} active={live} failed={failed} />
         <span className={styles.rowTitleText}>
           {live ? (
             <span className={styles.searchLive}>
@@ -724,7 +795,7 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
           )}
         </span>
         {statusText ? (
-          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed, skipped && styles.rowMetaFailed)}>
+          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>
             {statusText}
           </span>
         ) : null}
@@ -808,16 +879,12 @@ const PagesRow = ({ item, failedTip, now }: { item: ActivityItem; failedTip?: st
         aria-expanded={open}
         aria-label={t('actDetailsAria')}
       >
-        <RowGlyph active={item.status === 'active'} failed={failed} />
+        <RowGlyph icon={item.icon} active={item.status === 'active'} failed={failed} />
         <span className={styles.rowTitleText}>{label}</span>
         {statusText ? (
           <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>{statusText}</span>
         ) : null}
-        {open ? (
-          <ChevronDownIcon className={styles.chev} aria-hidden />
-        ) : (
-          <ChevronRightIcon className={styles.chev} aria-hidden />
-        )}
+        <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
       </div>
       {open ? (
         <div className={clsx(styles.detail, styles.pagesList)}>
@@ -860,13 +927,18 @@ const LiveSub = ({ text }: { text?: string }) => {
   }
   return (
     <span className={styles.liveSub} aria-live="polite">
-      {changing && previous ? (
-        <span key={`out-${previous}`} className={clsx(styles.liveSubText, styles.liveSubOut)}>
-          {previous}
+      <span className={styles.liveSep} aria-hidden>
+        ·
+      </span>
+      <span className={styles.liveSubStack}>
+        {changing && previous ? (
+          <span key={`out-${previous}`} className={clsx(styles.liveSubText, styles.liveSubOut)}>
+            {previous}
+          </span>
+        ) : null}
+        <span key={`in-${text}`} className={clsx(styles.liveSubText, changing && styles.liveSubIn)}>
+          {text}
         </span>
-      ) : null}
-      <span key={`in-${text}`} className={clsx(styles.liveSubText, changing && styles.liveSubIn)}>
-        {text}
       </span>
     </span>
   )

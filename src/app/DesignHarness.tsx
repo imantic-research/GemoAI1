@@ -113,7 +113,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.17.0</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.18.0</h1>
 
       <Section title="1 · TextShimmer (ShiningText gradient sweep: one layer, 1.2s linear, RTL-safe)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
@@ -157,15 +157,15 @@ const Harness = () => {
         <ResearchHarness />
       </Section>
 
-      <Section title="9 · v2.15 Vibe timeline — live loader + tree rail + search results card">
+      <Section title="9 · v2.18 Vibe timeline — distinct operation icons, live loader, tree rail, search results card">
         <VibeTimelineHarness />
       </Section>
 
-      <Section title="10 · v2.16 Vibe question card — numbered rows, free-text row, send button">
+      <Section title="10 · v2.18 Vibe question card — Mistral reference: numbered rows, free-text row, circular send">
         <VibeQuestionHarness />
       </Section>
 
-      <Section title="11 · v2.17 Mermaid block — Vibe canvas card: brand, Copy, code toggle, fullscreen">
+      <Section title="11 · v2.18 Mermaid block — Vibe card: toolbar + brand, diagram/code, fullscreen sheet">
         <CodeBlock code={demoMermaid} infostring="mermaid" loading={false} />
       </Section>
 

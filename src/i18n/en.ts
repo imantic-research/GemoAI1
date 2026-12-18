@@ -457,6 +457,7 @@ export const en = {
   interactiveKindClarify: 'Quick questions',
   interactiveQuestionsHint: '{count} questions',
   interactiveAnswerPlaceholder: 'Type your answer…',
+  interactiveSendingWhenReady: 'Sends when this reply finishes',
   interactiveNavHint: 'Press 1–9 to select · Enter to send · or type below',
   interactiveOrReply: 'Or reply directly…',
   interactiveSomethingElse: 'Something else',
@@ -720,8 +721,6 @@ export const en = {
   featuredMcpZapier: 'Automation workflows across 8000+ apps.',
   featuredMcpHuggingface: 'Browse models, datasets and Spaces on the Hugging Face Hub.',
   featuredMcpFirecrawl: 'Scrape, crawl and extract clean data from any website.',
-  pluginArtifacts: 'Artifact preview',
-  pluginArtifactsDescription: 'Render HTML, SVG and Mermaid blocks live in a side panel.',
   pluginFollowUps: 'Follow-up suggestions',
   pluginFollowUpsDescription: 'Suggest follow-up questions under each reply — tap to send.',
 

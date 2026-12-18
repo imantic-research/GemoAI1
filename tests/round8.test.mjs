@@ -54,14 +54,18 @@ test('الذاكرة: سجل نشاط الوكيل + المفتاح الرئيس
   assert.ok(studio.includes("setEngineSetting('memoryEnabled'"), 'switch must control memoryEnabled')
 })
 
-test('البريفيو: جسر الشات + إطار احترافي', () => {
-  const bridge = read('src/services/preview/chatPreviewSync.ts')
-  assert.ok(bridge.includes('syncLiveProjectFile'), 'updates must sync changed files only')
-  assert.ok(bridge.includes('`chat-${sessionId}`'), 'session-scoped stable entry required')
+test('البريفيو: v2.18 — أُزيلت لوحتا المعاينة الجانبيتان من الواجهة (المعاينة داخل الصندوق نفسه)', () => {
+  const app = read('src/app/App.tsx')
+  assert.ok(!app.includes('ArtifactsPanel'), 'artifacts side panel is not mounted')
+  assert.ok(!app.includes('WebProjectPanel'), 'web project side panel is not mounted')
+  assert.ok(!exists('src/components/artifacts'), 'artifacts panel components deleted')
+  const tools = read('src/services/chat/store/stream/tools.ts')
+  assert.ok(!tools.includes('openLiveArtifact'), 'delivered files no longer auto-open a preview panel')
   const stream = read('src/services/chat/store/stream/index.ts')
-  assert.ok(stream.includes('syncChatDeliveryPreview'), 'stream must fire the bridge on reply done')
-  const panel = read('src/components/artifacts/WebProjectPanel.module.css')
-  assert.ok(!panel.includes('0 10px 30px'), 'bloom shadow ring must stay removed')
+  assert.ok(!stream.includes('syncChatDeliveryPreview'), 'stream no longer pushes delivered files into a side preview panel')
+  assert.ok(!stream.includes('finishLiveProjectBuild'), 'stream no longer finalises a live project panel')
+  const codeBlock = read('src/components/markdown/CodeBlock.tsx')
+  assert.ok(codeBlock.includes('PreviewPane'), 'inline Code|Preview stays the one preview surface')
 })
 
 test('التميمة: أُزيلت تماماً من فوق صندوق الإرسال (v0.7.3)', () => {

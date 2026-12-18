@@ -61,7 +61,7 @@ const cardKey = (messageId: string, spec: InteractiveSpec): string => {
 const emptyStepState = { selected: [] as string[], custom: '' }
 
 /** السؤال المعروض كخطوة موحّدة: الاستبيان متعدد الخطوات، أو بطاقة الخيارات
- *  المفردة كخطوة واحدة — نفس اللغة البصرية للجميع (عقد BoardUI). */
+ *  المفردة كخطوة واحدة — نفس اللغة البصرية للجميع. */
 const stepsOfCard = (spec: InteractiveSpec): QuestionnaireStep[] => {
   if (isQuestionnaireSpec(spec)) {
     return questionnaireStepsOf(spec)
@@ -79,15 +79,20 @@ const stepsOfCard = (spec: InteractiveSpec): QuestionnaireStep[] => {
 }
 
 /**
- * v2.16 — Question UI بنمط Vibe من الجذور:
+ * Question UI — v2.18 (إعادة بناء من الصفر على مرجع Mistral Vibe):
  *
- * • بطاقة واحدة محايدة داخل الخيط: السؤال في الرأس وبجواره زر إغلاق X.
- * • صفوف مرقّمة مفاتيحها مربعات صغيرة؛ الصف المختار يتلوّن ويظهر طرفه سهم
- *   إرسال، والنقر عليه مرة ثانية يرسل.
- * • صف «Type your answer…» بقلم داخل المربع في آخر الخيارات دائماً للكتابة
- *   الحرة.
- * • التذييل: حبّات الخطوات + السابق/التالي للاستبيان، وزر إرسال دائري.
- * • الخطوات تنزلق باتجاه التنقل والبطاقة تتحرك لارتفاع الخطوة التالية.
+ * • بطاقة واحدة هادئة داخل الخيط: السؤال في الرأس وبجواره زر إغلاق X.
+ * • صفوف مرقّمة: مربّع الرقم صغير، الصف المختار يتلوّن ويظهر في طرفه سهم
+ *   إرسال — والنقر عليه مرة ثانية يرسل فوراً.
+ * • صف «Type your answer…» بالرقم التالي دائماً في آخر الخيارات للكتابة الحرة،
+ *   وEnter يرسل.
+ * • تذييل بلا خط فاصل: زر إرسال دائري في الطرف (رمادي معطّل → لون العلامة
+ *   عند الجاهزية)، وفي الاستبيان حبّات الخطوات + السابق/التالي.
+ * • الفتح: البطاقة تنزلق بلطف من الأسفل مع تلاشي قصير، والصفوف تتتابع خفيفة،
+ *   والخطوات تنزلق باتجاه التنقل مع تحرّك ارتفاع المسرح (ResizeObserver).
+ *
+ * أثناء البث: الاختيار والكتابة يعملان فوراً، والإرسال ينتظر انتهاء الدور
+ * (بدل تجميد البطاقة كلها كما كان سابقاً).
  */
 export const InteractiveCards = memo(function InteractiveCards({
   spec,
@@ -106,6 +111,7 @@ export const InteractiveCards = memo(function InteractiveCards({
   const directionRef = useRef<1 | -1>(1)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
     if (!sentFlash) {
       return
@@ -115,7 +121,10 @@ export const InteractiveCards = memo(function InteractiveCards({
   }, [sentFlash])
 
   const state = ownState ?? getCardState(key)
-  const disabled = loading || busy || state.done || !context
+  /* inert = no interaction at all (answered or rendered outside a provider).
+     busy = the turn is still streaming: choosing/typing works, sending waits. */
+  const inert = state.done || !context
+  const canSend = !inert && !busy
 
   const steps = useMemo(() => stepsOfCard(spec), [spec])
   const pageCount = steps.length
@@ -126,13 +135,16 @@ export const InteractiveCards = memo(function InteractiveCards({
     (current: QuestionnaireStep) => state.stepStates[current.id] ?? emptyStepState,
     [state.stepStates]
   )
-  const stepAnswered = useCallback((current: QuestionnaireStep) => {
-    const stepState = state.stepStates[current.id] ?? emptyStepState
-    if (current.freeText) {
-      return stepState.custom.trim().length > 0
-    }
-    return stepState.selected.length > 0 || stepState.custom.trim().length > 0
-  }, [state.stepStates])
+  const stepAnswered = useCallback(
+    (current: QuestionnaireStep) => {
+      const stepState = state.stepStates[current.id] ?? emptyStepState
+      if (current.freeText) {
+        return stepState.custom.trim().length > 0
+      }
+      return stepState.selected.length > 0 || stepState.custom.trim().length > 0
+    },
+    [state.stepStates]
+  )
 
   const allAnswered = useMemo(() => steps.every(stepAnswered), [steps, stepAnswered])
   const anyAnswered = useMemo(() => steps.some(stepAnswered), [steps, stepAnswered])
@@ -165,7 +177,7 @@ export const InteractiveCards = memo(function InteractiveCards({
   }, [safePage])
 
   useEffect(() => {
-    if (ownState || disabled) {
+    if (ownState || inert) {
       return
     }
     if (spec.kind === 'permission' || spec.kind === 'plan') {
@@ -189,7 +201,7 @@ export const InteractiveCards = memo(function InteractiveCards({
 
   const toggleStepOption = useCallback(
     (current: QuestionnaireStep, optionId: string) => {
-      if (disabled) {
+      if (inert) {
         return
       }
       const stepState = state.stepStates[current.id] ?? emptyStepState
@@ -203,11 +215,11 @@ export const InteractiveCards = memo(function InteractiveCards({
             : [optionId]
       setStepState(key, current.id, next, stepState.custom)
     },
-    [disabled, key, state.stepStates]
+    [inert, key, state.stepStates]
   )
 
   const send = (skipped: boolean, intoInput = false) => {
-    if (!context || disabled) {
+    if (!context || inert || busy) {
       return
     }
     if (isQuestionnaireSpec(spec)) {
@@ -259,7 +271,7 @@ export const InteractiveCards = memo(function InteractiveCards({
 
   /* لوحة المفاتيح: رقم 1-9 يبدّل خيار الخطوة الحالية، Enter يتقدم أو يرسل. */
   useEffect(() => {
-    if (disabled || !step) {
+    if (inert || !step) {
       return
     }
     const onKey = (event: KeyboardEvent) => {
@@ -275,14 +287,14 @@ export const InteractiveCards = memo(function InteractiveCards({
           event.preventDefault()
           if (safePage < pageCount - 1) {
             goNext()
-          } else if (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered)) {
+          } else if (canSend && (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered))) {
             send(false)
           }
         }
         return
       }
       if (event.key === 'Enter') {
-        if (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered)) {
+        if (canSend && (allAnswered || (isQuestionnaireSpec(spec) && anyAnswered))) {
           event.preventDefault()
           send(false)
         }
@@ -299,7 +311,7 @@ export const InteractiveCards = memo(function InteractiveCards({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [disabled, step, safePage, pageCount, allAnswered, anyAnswered, isQuestionnaireSpec(spec)]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inert, step, safePage, pageCount, allAnswered, anyAnswered, canSend, isQuestionnaireSpec(spec)]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (state.done) {
     const summary = isQuestionnaireSpec(spec)
@@ -349,9 +361,19 @@ export const InteractiveCards = memo(function InteractiveCards({
   const customLabel = stepState.custom.trim()
     ? t('interactiveCustomPlaceholder')
     : t('interactiveAnswerPlaceholder')
+  const customKey = step.options.length + 1
+  const hasCustom = step.freeText || step.other
+  const customActive = stepState.custom.trim().length > 0
 
   return (
-    <div className={styles.card} data-testid={`interactive-${spec.kind}`}>
+    <div
+      className={styles.card}
+      data-testid={`interactive-${spec.kind}`}
+      data-busy={busy ? '' : undefined}
+      aria-busy={loading || busy || undefined}
+      role="group"
+      aria-label={step.question}
+    >
       <div className={styles.header}>
         <div className={styles.question}>{step.question}</div>
         {canDismiss ? (
@@ -359,7 +381,7 @@ export const InteractiveCards = memo(function InteractiveCards({
             type="button"
             className={styles.closeButton}
             aria-label={t('close')}
-            disabled={disabled}
+            disabled={inert}
             onClick={() => send(true)}
           >
             <IconCloseOutline16 />
@@ -386,11 +408,11 @@ export const InteractiveCards = memo(function InteractiveCards({
                       type="button"
                       role={isMulti ? 'checkbox' : 'radio'}
                       aria-checked={isSelected}
-                      disabled={disabled}
+                      disabled={inert}
                       className={clsx(styles.row, isSelected && styles.rowSelected)}
-                      style={{ animationDelay: `${Math.min(index, 6) * 40}ms` }}
+                      style={{ animationDelay: `${Math.min(index, 6) * 32}ms` }}
                       onClick={() => {
-                        if (disabled) {
+                        if (inert) {
                           return
                         }
                         if (!isMulti && isSelected) {
@@ -403,11 +425,11 @@ export const InteractiveCards = memo(function InteractiveCards({
                       }}
                     >
                       <span className={clsx(styles.rowKey, isSelected && styles.rowKeyOn)} aria-hidden>
-                        {isSelected && isMulti ? '✓' : index + 1}
+                        {isSelected && isMulti ? <CheckIcon size={12} strokeWidth={2.4} /> : index + 1}
                       </span>
                       <span className={styles.rowBody}>
                         <span className={styles.rowTitle}>
-                          {option.title}
+                          <span className={styles.rowTitleText}>{option.title}</span>
                           {option.recommended ? (
                             <span className={styles.recommended}>{t('interactiveRecommended')}</span>
                           ) : null}
@@ -418,32 +440,48 @@ export const InteractiveCards = memo(function InteractiveCards({
                       </span>
                       {isSelected && !isMulti ? (
                         <span className={styles.rowSend} aria-hidden>
-                          <ArrowUpIcon size={13} strokeWidth={2} />
+                          <ArrowUpIcon size={14} strokeWidth={2.2} />
                         </span>
                       ) : null}
                     </button>
                   )
                 })
               : null}
-            {step.freeText || step.other ? (
-              <div className={clsx(styles.row, styles.freeTextRow)}>
-                <span className={styles.rowKey} aria-hidden>
-                  <Pencil size={13} strokeWidth={1.8} />
+            {hasCustom ? (
+              <div
+                className={clsx(styles.row, styles.freeTextRow, customActive && styles.freeTextRowActive)}
+                onClick={() => {
+                  if (!inert) {
+                    inputRef.current?.focus()
+                  }
+                }}
+              >
+                <span
+                  className={clsx(styles.rowKey, styles.freeTextKey, customActive && styles.rowKeyOn)}
+                  aria-hidden
+                >
+                  {step.freeText ? <Pencil size={12} strokeWidth={1.9} /> : customKey}
                 </span>
                 <input
+                  ref={inputRef}
                   className={styles.freeTextInput}
                   type="text"
                   value={stepState.custom}
-                  disabled={disabled}
+                  disabled={inert}
                   placeholder={customLabel}
                   aria-label={t('interactiveSomethingElse')}
-                  onChange={(event) => setStepState(key, step.id, stepState.selected, event.target.value)}
+                  onChange={(event) => {
+                    if (inert) {
+                      return
+                    }
+                    setStepState(key, step.id, stepState.selected, event.target.value)
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault()
                       if (safePage < pageCount - 1) {
                         goNext()
-                      } else if (anyAnswered) {
+                      } else if (canSend && anyAnswered) {
                         send(false)
                       }
                     }
@@ -456,60 +494,71 @@ export const InteractiveCards = memo(function InteractiveCards({
       </div>
 
       <div className={styles.footer}>
-        {pageCount > 1 ? (
-          <>
-            <span className={styles.pills} role="tablist" aria-label={t('interactivePrevQuestion')}>
-              {steps.map((current, index) => (
-                <span
-                  key={current.id}
-                  className={clsx(
-                    styles.pill,
-                    index === safePage && styles.pillCurrent,
-                    stepAnswered(current) && styles.pillAnswered
-                  )}
-                  aria-current={index === safePage ? 'step' : undefined}
-                />
-              ))}
-            </span>
-            <span className={styles.navRow}>
-              <button
-                type="button"
-                className={styles.navPrev}
-                aria-label={t('interactivePrevQuestion')}
-                disabled={disabled || safePage === 0}
-                onClick={goPrev}
-              >
-                <ChevronLeft size={15} strokeWidth={1.8} />
-              </button>
-              {!isLast ? (
-                <button
-                  type="button"
-                  className={styles.nextButton}
-                  disabled={disabled}
-                  onClick={goNext}
-                >
-                  {t('interactiveNextQuestion')}
-                </button>
-              ) : null}
-            </span>
-          </>
+        {pageCount > 1 || step.freeText ? (
+          <div className={styles.footerLead}>
+            {pageCount > 1 ? (
+              <>
+                <span className={styles.pills} role="tablist" aria-label={t('interactivePrevQuestion')}>
+                  {steps.map((current, index) => (
+                    <span
+                      key={current.id}
+                      className={clsx(
+                        styles.pill,
+                        index === safePage && styles.pillCurrent,
+                        stepAnswered(current) && styles.pillAnswered
+                      )}
+                      aria-current={index === safePage ? 'step' : undefined}
+                    />
+                  ))}
+                </span>
+                <span className={styles.navRow}>
+                  <button
+                    type="button"
+                    className={styles.navPrev}
+                    aria-label={t('interactivePrevQuestion')}
+                    disabled={inert || safePage === 0}
+                    onClick={goPrev}
+                  >
+                    <ChevronLeft size={15} strokeWidth={1.9} />
+                  </button>
+                  {!isLast ? (
+                    <button
+                      type="button"
+                      className={styles.nextButton}
+                      disabled={inert}
+                      onClick={goNext}
+                    >
+                      {t('interactiveNextQuestion')}
+                    </button>
+                  ) : null}
+                </span>
+              </>
+            ) : null}
+          </div>
         ) : null}
-        {isLast ? (
-          <button
-            type="button"
-            className={clsx(styles.sendButton, isSensitive && styles.sendDanger)}
-            aria-label={spec.actionLabel || t('interactiveSend')}
-            title={spec.actionLabel || t('interactiveSend')}
-            disabled={disabled || nextDisabled}
-            onClick={() => send(false)}
-          >
-            {sentFlash ? (
-              <CheckIcon size={15} strokeWidth={2} aria-hidden />
-            ) : (
-              <ArrowUpIcon size={16} strokeWidth={2} aria-hidden />
-            )}
-          </button>
-        ) : null}
+        <div className={styles.footerActions}>
+          {busy && stepAnswered(step) ? (
+            <span className={styles.waitNote} aria-live="polite">
+              {t('interactiveSendingWhenReady')}
+            </span>
+          ) : null}
+          {isLast || step.freeText ? (
+            <button
+              type="button"
+              className={clsx(styles.sendButton, styles.sendButtonCompact, isSensitive && styles.sendDanger)}
+              aria-label={spec.actionLabel || t('interactiveSend')}
+              title={spec.actionLabel || t('interactiveSend')}
+              disabled={inert || busy || nextDisabled}
+              onClick={() => send(false)}
+            >
+              {sentFlash ? (
+                <CheckIcon size={15} strokeWidth={2.2} aria-hidden />
+              ) : (
+                <ArrowUpIcon size={16} strokeWidth={2.2} aria-hidden />
+              )}
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   )

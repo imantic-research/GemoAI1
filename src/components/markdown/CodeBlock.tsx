@@ -8,8 +8,8 @@ import {
   isHighlightLoaded,
   loadHighlight,
 } from '../../services/markdown/highlight.js'
-import { ChartNoAxesColumn, CheckIcon, CopyIcon, Eye, FileCodeIcon, Maximize2, Minimize2Icon } from '../base/lucideMood.js'
-import { MermaidDiagram } from './MermaidDiagram.js'
+import { CheckIcon, CopyIcon, Maximize2, Minimize2Icon } from '../base/lucideMood.js'
+import { MermaidBlock } from './MermaidBlock.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { Markdown } from './Markdown.js'
 import { copyText } from '../../utils/clipboard.js'
@@ -19,8 +19,9 @@ import styles from './CodeBlock.module.css'
  * Code Block — v0.7.5 (تصميم الصورة بالحرفية + إصلاح الجودة من الجذور):
  *
  * صندوق واحد موحّد: رأس بيسارٍه اسم الملف (بأيقونة ملف) ثم تبويبات
- * Code | Preview (أو Diagram | Code للميريمايد)، وفي يمين الرأس زرّا
- * النسخ وملء الشاشة — لا شيء آخر، لا ظلال ولا زخارف.
+ * Code | Preview، وفي يمين الرأس زرّا النسخ وملء الشاشة — لا شيء آخر،
+ * لا ظلال ولا زخارف. كتل mermaid تُبنى من الجذور في MermaidBlock.tsx
+ * (بطاقة Vibe: شريط أدوات + علامة mermaid، عرض رسم/كود، وورقة ملء شاشة).
  *
  * - v0.7.5 «زيل الرمادي و الفراغ»: السمة data-slot="code-block" على الجذر
  *   تحمي الكود من أنماط code الخطية في markdown.css التي كانت تجعل
@@ -229,9 +230,8 @@ export const CodeBlock = memo(function CodeBlock({
   loading?: boolean
 }) {
   const t = useTranslate()
-  const isMermaid = infostring.toLowerCase() === 'mermaid'
+  const isMermaid = infostring.trim().toLowerCase() === 'mermaid'
   const isDiff = isDiffBlock(infostring)
-  const [showDiagram, setShowDiagram] = useState(true)
   const kind = previewKind(infostring)
   const [tab, setTab] = useState<'code' | 'preview'>('code')
   const [fullscreen, setFullscreen] = useState(false)
@@ -240,8 +240,7 @@ export const CodeBlock = memo(function CodeBlock({
     [isDiff, code]
   )
   useIntegrations((state) => state.plugins)
-  const mermaidEnabled = isPluginEnabled('plugin-mermaid')
-  const mermaidActive = isMermaid && mermaidEnabled
+  const mermaidActive = isMermaid && isPluginEnabled('plugin-mermaid')
   const rerender = useState(0)[1]
   const lang = getHighlightLang(infostring)
   const loaded = lang !== null && isHighlightLoaded(lang)
@@ -313,25 +312,15 @@ export const CodeBlock = memo(function CodeBlock({
     [headerTitle, code.length]
   )
 
-  /* التبويبات: ميريمايد = Diagram|Code (الرسم افتراضياً)، والملفات
-     القابلة للمعاينة = Code|Preview (الكود افتراضياً كما في الصورة). */
-  const tabs: { id: 'code' | 'preview'; label: string }[] | null = mermaidActive
+  /* التبويبات: الملفات القابلة للمعاينة = Code|Preview (الكود افتراضياً). */
+  const tabs: { id: 'code' | 'preview'; label: string }[] | null = kind
     ? [
-        { id: 'preview', label: t('mermaidDiagram') },
         { id: 'code', label: t('codeBlockTabCode') },
+        { id: 'preview', label: t('codeBlockTabPreview') },
       ]
-    : kind
-      ? [
-          { id: 'code', label: t('codeBlockTabCode') },
-          { id: 'preview', label: t('codeBlockTabPreview') },
-        ]
-      : null
+    : null
 
-  const activeTab: 'code' | 'preview' = mermaidActive
-    ? showDiagram
-      ? 'preview'
-      : 'code'
-    : tab
+  const activeTab: 'code' | 'preview' = tab
 
   const codePane = (
     <pre className={styles.pre} dir="ltr">
@@ -341,30 +330,24 @@ export const CodeBlock = memo(function CodeBlock({
     </pre>
   )
 
+  /* Mermaid blocks are their own Vibe card (src/components/markdown/MermaidBlock.tsx):
+     inline toolbar + brand, code/diagram views and a near-fullscreen sheet. */
+  if (mermaidActive) {
+    return <MermaidBlock code={code} loading={loading} codeView={codePane} />
+  }
+
   const body = isDiff ? (
     <DiffView code={code} />
-  ) : mermaidActive && showDiagram ? (
-    <MermaidDiagram code={code} loading={loading} />
   ) : kind && activeTab === 'preview' ? (
     <PreviewPane kind={kind} code={code} cacheKey={cacheKey} title={previewTitle} />
   ) : (
     codePane
   )
 
-  /* Header, shared by the inline card and the fullscreen layer.
-     Mermaid uses the Vibe layout: brand on the start side, then Copy (with
-     label), diagram/code toggle and fullscreen on the end side. Other blocks
-     keep the Code|Preview tabs. */
+  /* Header, shared by the inline card and the fullscreen layer. */
   const renderHeader = (isFullscreen: boolean) => (
     <div className={styles.header}>
-      {mermaidActive ? (
-        <span className={styles.mermaidBrand}>
-          <span className={styles.mermaidLogo} aria-hidden>
-            <ChartNoAxesColumn size={12} strokeWidth={2} />
-          </span>
-          <span className={styles.mermaidName}>mermaid</span>
-        </span>
-      ) : tabs ? (
+      {tabs ? (
         <div className={styles.tabs} role="tablist" aria-label={headerTitle}>
           {tabs.map((entry) => (
             <button
@@ -391,23 +374,7 @@ export const CodeBlock = memo(function CodeBlock({
         </span>
       ) : null}
       <div className={styles.actions}>
-        <CopyButton code={code} tooltip={t('copy')} label={mermaidActive ? t('copy') : undefined} />
-        {mermaidActive ? (
-          <button
-            type="button"
-            className={styles.actionButton}
-            aria-label={t('mermaidSwitchLabel')}
-            aria-pressed={!showDiagram}
-            title={showDiagram ? t('mermaidCode') : t('mermaidDiagram')}
-            onClick={() => setShowDiagram((value) => !value)}
-          >
-            {showDiagram ? (
-              <FileCodeIcon size={15} strokeWidth={2} aria-hidden />
-            ) : (
-              <Eye size={15} strokeWidth={2} aria-hidden />
-            )}
-          </button>
-        ) : null}
+        <CopyButton code={code} tooltip={t('copy')} />
         {isFullscreen ? (
           <button
             type="button"
@@ -437,7 +404,6 @@ export const CodeBlock = memo(function CodeBlock({
     <div
       className={clsx(styles.block, 'md-code-block')}
       data-slot="code-block"
-      data-kind={mermaidActive ? 'mermaid' : undefined}
       data-fullscreen={fullscreen ? '' : undefined}
     >
       {renderHeader(false)}
@@ -455,11 +421,7 @@ export const CodeBlock = memo(function CodeBlock({
                 }
               }}
             >
-              <div
-                className={styles.fullscreenPanel}
-                data-slot="code-block"
-                data-kind={mermaidActive ? 'mermaid' : undefined}
-              >
+              <div className={styles.fullscreenPanel} data-slot="code-block">
                 {renderHeader(true)}
                 <div className={clsx(styles.body, styles.fullscreenBody)}>{body}</div>
               </div>

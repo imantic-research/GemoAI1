@@ -65,9 +65,10 @@
 }
 
 .headerLabel {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 500;
   letter-spacing: 0.01em;
+  line-height: 20px;
   flex-shrink: 0;
 }
 
@@ -88,18 +89,34 @@
   transform: rotate(180deg);
 }
 
-/* Live sub-status: old text fades out while the new one fades in (220ms). */
+/* Live sub-status: a quiet middle dot separates it from the header label;
+   the old text fades out while the new one fades in (220ms). No forced LTR:
+   Arabic live labels keep their native direction. */
 .liveSub {
-  position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
   max-width: 100%;
   flex: 1 1 auto;
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
-  direction: ltr;
+}
+
+.liveSep {
+  flex: none;
+  color: var(--dsw-alias-label-dimmed, var(--dsw-alias-label-tertiary));
+  opacity: 0.9;
+}
+
+.liveSubStack {
+  position: relative;
+  display: block;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .liveSubText {
@@ -108,10 +125,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
 }
 
 /* Cross-fade layers stack in the same box but never share space with the
-   header label: .liveSub owns its own clipped column. */
+   header label: .liveSubStack owns its own clipped column. */
 .liveSubOut {
   position: absolute;
   inset-inline: 0;
@@ -253,8 +271,14 @@
 
 .opIcon {
   flex: none;
+  display: block;
   color: var(--dsw-alias-label-tertiary);
   transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.rowMain:hover .opIcon,
+.rowClickable:hover .opIcon {
+  color: var(--dsw-alias-label-secondary);
 }
 
 .opIconActive {
@@ -272,8 +296,8 @@
 
 .rowTitleText {
   min-width: 0;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14.5px;
+  line-height: 1.4;
   color: var(--dsw-alias-label-secondary);
   overflow-wrap: anywhere;
 }
@@ -287,9 +311,10 @@
   width: 14px;
   height: 14px;
   stroke-width: 2;
-  flex-shrink: 0;
+  flex: none;
   color: var(--dsw-alias-label-tertiary);
   margin-inline-start: -2px;
+  transition: transform 0.18s var(--ds-ease-out);
 }
 
 .chevOpen {
@@ -726,7 +751,7 @@
   justify-content: center;
   flex: none;
   width: 16px;
-  height: 23px;
+  height: 20px;
   color: var(--dsw-alias-label-tertiary);
 }
 
