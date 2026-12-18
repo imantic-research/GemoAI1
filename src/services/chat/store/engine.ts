@@ -494,7 +494,7 @@ export const buildOpenAIRequest = async (
   // R5-TTFT — الصور والنصوص تُحمَّل معاً بالتوازي (كانتا تسلسليتين)،
   // فتُختصر المدة إلى أقصى قراءة واحدة بدل مجموع القراءات.
   const [images, texts] = await Promise.all([
-    vision ? loadImageDataUrls(scopedFiles) : Promise.resolve(new Map<string, string>()),
+    vision ? loadImageDataUrls(question.files) : Promise.resolve(new Map<string, string>()),
     loadTextAttachments(scopedFiles),
   ])
   const questionImages = question.files.filter((file) => file.isImage)

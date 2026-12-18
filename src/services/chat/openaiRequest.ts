@@ -6,17 +6,16 @@ import { planRoundSelection, truncateReplyToTokens } from './contextPlan.js'
 import { normalizeOutgoingText } from './textNormalize.js'
 import { CONTINUATION_USER_INSTRUCTION } from '../../engine/continuationSeam.js'
 import * as db from './db.js'
+import { compressForVision, estimateImageTokens, imageDims } from '../uploads/imageCompress.js'
+import type { ImageDims } from '../uploads/imageCompress.js'
 
-const toDataUrl = (blob: Blob, mimeType: string) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = () => reject(reader.error ?? new Error('read file failed'))
-    reader.readAsDataURL(mimeType ? new Blob([blob], { type: mimeType }) : blob)
-  })
+export { estimateImageTokens } from '../uploads/imageCompress.js'
 
-const dataUrlCache = new Map<string, string>()
+type CachedImage = { dataUrl: string; width: number; height: number }
+const dataUrlCache = new Map<string, CachedImage>()
 const DATA_URL_CACHE_MAX = 16
+const imageCacheKey = (file: FileAttachment): string =>
+  `${file.id}:${file.size}:${file.mimeType}`
 
 /**
  * R5-TTFT — جذر موازي لتحميل المرفقات: كل ملفات الجولة تُقرأ من IDB في
@@ -57,7 +56,7 @@ export const loadImageDataUrls = async (
   if (targets.length === 0) {
     return images
   }
-  const needed = targets.filter((file) => !dataUrlCache.has(file.id))
+  const needed = targets.filter((file) => !dataUrlCache.has(imageCacheKey(file)))
   const blobs = await loadBlobsInParallel(needed, loader)
   const conversions = await Promise.all(
     needed.map(async (file) => {
@@ -66,7 +65,8 @@ export const loadImageDataUrls = async (
         return null
       }
       try {
-        return [file.id, await toDataUrl(blob, file.mimeType)] as const
+        const result = await compressForVision(blob, file.mimeType)
+        return [file.id, imageCacheKey(file), result] as const
       } catch {
         return null
       }
@@ -74,8 +74,12 @@ export const loadImageDataUrls = async (
   )
   for (const entry of conversions) {
     if (entry) {
-      images.set(entry[0], entry[1])
-      dataUrlCache.set(entry[0], entry[1])
+      const [id, key, result] = entry
+      images.set(id, result.dataUrl)
+      dataUrlCache.set(key, result)
+      if (result.width > 0 && result.height > 0) {
+        imageDims.set(id, { width: result.width, height: result.height })
+      }
       if (dataUrlCache.size > DATA_URL_CACHE_MAX) {
         const oldest = dataUrlCache.keys().next().value
         if (oldest !== undefined) {
@@ -85,11 +89,15 @@ export const loadImageDataUrls = async (
     }
   }
   for (const file of targets) {
-    const cached = dataUrlCache.get(file.id)
+    const key = imageCacheKey(file)
+    const cached = dataUrlCache.get(key)
     if (cached) {
-      dataUrlCache.delete(file.id)
-      dataUrlCache.set(file.id, cached)
-      images.set(file.id, cached)
+      dataUrlCache.delete(key)
+      dataUrlCache.set(key, cached)
+      images.set(file.id, cached.dataUrl)
+      if (cached.width > 0 && cached.height > 0) {
+        imageDims.set(file.id, { width: cached.width, height: cached.height })
+      }
     }
   }
   return images
@@ -171,16 +179,43 @@ const textAttachmentParts = (
   return parts
 }
 
+const dimsOfFile = (
+  file: FileAttachment,
+  dims: Map<string, ImageDims>
+): ImageDims | null => {
+  const stored = dims.get(file.id)
+  if (stored) {
+    return stored
+  }
+  if (file.width && file.height) {
+    return { width: file.width, height: file.height }
+  }
+  return null
+}
+
 const toUserMessage = (
   message: UserMessage,
   images: Map<string, string>,
-  texts: Map<string, TextAttachment>
+  texts: Map<string, TextAttachment>,
+  dims: Map<string, ImageDims> = imageDims,
+  allowPlaceholder = true
 ): OpenAIChatMessage | null => {
   const parts: OpenAIContentPart[] = []
   for (const file of message.files) {
+    if (!file.isImage) {
+      continue
+    }
     const url = images.get(file.id)
-    if (file.isImage && url) {
+    if (url) {
       parts.push({ type: 'image_url', image_url: { url } })
+      continue
+    }
+    if (allowPlaceholder) {
+      const fileDims = dimsOfFile(file, dims)
+      parts.push({
+        type: 'text',
+        text: `[image attached earlier: ${file.name} (${fileDims?.width ?? '?'}×${fileDims?.height ?? '?'})]`,
+      })
     }
   }
   const textSections = textAttachmentParts(message, texts)
@@ -202,7 +237,10 @@ const toUserMessage = (
 
 const estimateTokens = (text: string): number => estimateTextTokens(text)
 
-const estimateContentTokens = (content: string | OpenAIContentPart[] | null): number => {
+export const estimateContentTokens = (
+  content: string | OpenAIContentPart[] | null,
+  dimsByUrl?: Map<string, ImageDims>
+): number => {
   if (typeof content === 'string') {
     return estimateTokens(content)
   }
@@ -214,7 +252,8 @@ const estimateContentTokens = (content: string | OpenAIContentPart[] | null): nu
     if (part.type === 'text') {
       total += estimateTokens(part.text)
     } else if (part.type === 'image_url') {
-      total += 1100
+      const dims = dimsByUrl?.get(part.image_url.url)
+      total += dims ? estimateImageTokens(dims.width, dims.height) : 1100
     }
   }
   return total
@@ -279,6 +318,8 @@ export const selectContextRounds = (
   )
 
 
+export { toUserMessage }
+
 export const toOpenAIMessages = (
   systemPrompt: string,
   history: Message[],
@@ -288,9 +329,11 @@ export const toOpenAIMessages = (
   contextTokens?: number | null,
   texts?: Map<string, TextAttachment>,
   reserveTokens?: number,
-  preparedPlan?: ContextPlan
+  preparedPlan?: ContextPlan,
+  dims?: Map<string, ImageDims>
 ): OpenAIChatMessage[] => {
   const safeTexts = texts ?? new Map<string, TextAttachment>()
+  const dimsMap = dims ?? imageDims
   const messages: OpenAIChatMessage[] = [{ role: 'system', content: systemPrompt }]
   // v2.9.1 (R3-context) — خطة السياق تُحسب مرة واحدة في مسار الطلب وتُمرَّر
   // هنا. إعادة الحساب كانت تمرّ على كل الجولات مرة ثانية بتقدير مختلف قليلاً
@@ -302,15 +345,32 @@ export const toOpenAIMessages = (
       reserveTokens,
       systemPromptTokens: estimateTokens(systemPrompt),
     })
+  const urlDims = new Map<string, ImageDims>()
+  const registerDims = (files: FileAttachment[]) => {
+    for (const file of files) {
+      if (!file.isImage) {
+        continue
+      }
+      const url = images.get(file.id)
+      const fileDims = url ? dimsOfFile(file, dimsMap) : null
+      if (url && fileDims) {
+        urlDims.set(url, fileDims)
+      }
+    }
+  }
+  registerDims(question.files)
+  for (const { user } of plan.rounds) {
+    registerDims(user.files)
+  }
   const prefixText = prefix?.prefix ? getReplyText(prefix).trim() : ''
   const kept: OpenAIChatMessage[] = []
   let remaining = plan.budgetTokens - (prefixText ? estimateTokens(prefixText) : 0)
   for (const { user, reply, replyText } of plan.rounds) {
-    const userMessage = toUserMessage(user, images, safeTexts)
+    const userMessage = toUserMessage(user, images, safeTexts, dimsMap, true)
     if (!userMessage) {
       continue
     }
-    const userTokens = estimateContentTokens(userMessage.content)
+    const userTokens = estimateContentTokens(userMessage.content, urlDims)
     if (userTokens > remaining) {
       // حتى سؤال المستخدم لا يتسع: تخطّي هذه الجولة أفضل من إرسال نصفها.
       continue
@@ -334,7 +394,7 @@ export const toOpenAIMessages = (
     kept.push(userMessage, { role: 'assistant', content: assistantOut })
   }
   messages.push(...kept)
-  const current = toUserMessage(question, images, safeTexts)
+  const current = toUserMessage(question, images, safeTexts, dimsMap, false)
   if (current) {
     messages.push(current)
   }

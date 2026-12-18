@@ -7,7 +7,8 @@
  * the work.
  */
 import { estimateTextTokens } from '../tools/tokenEstimate.js'
-import type { UserMessage } from './types.js'
+import type { FileAttachment, UserMessage } from './types.js'
+import { estimateImageTokens, imageDims } from '../uploads/imageCompress.js'
 
 export const UNKNOWN_CONTEXT_WINDOW_TOKENS = 131_072
 const CONTEXT_BUDGET_RATIO = 0.7
@@ -30,9 +31,23 @@ export const contextBudgetFor = (
   estimateTextTokens(question.content) -
   (reserveTokens ?? 0)
 
+const fileImageTokens = (file: FileAttachment): number => {
+  if (!file.isImage) {
+    return 0
+  }
+  const stored = imageDims.get(file.id)
+  if (stored) {
+    return estimateImageTokens(stored.width, stored.height)
+  }
+  if (file.width && file.height) {
+    return estimateImageTokens(file.width, file.height)
+  }
+  return IMAGE_TOKENS
+}
+
 export const roundCostTokens = (user: UserMessage): number =>
   estimateTextTokens(user.content) +
-  user.files.reduce((sum, file) => sum + (file.isImage ? IMAGE_TOKENS : 0), 0) +
+  user.files.reduce((sum, file) => sum + fileImageTokens(file), 0) +
   ROUND_OVERHEAD_TOKENS
 
 export const truncateReplyToTokens = (text: string, maxTokens: number): string => {

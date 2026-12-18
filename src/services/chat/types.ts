@@ -16,6 +16,8 @@ export type FileAttachment = {
   size: number
   isImage: boolean
   mimeType: string
+  width?: number
+  height?: number
 }
 
 type MessageBranch = {
