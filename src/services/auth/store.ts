@@ -16,7 +16,14 @@ import {
   type AuthCredential,
   type User,
 } from 'firebase/auth'
-import { getGemoAuth, googleProvider, appleProvider, githubProvider } from './firebase.js'
+import {
+  getGemoAuth,
+  googleProvider,
+  appleProvider,
+  githubProvider,
+  initFirebaseConfig,
+  FIREBASE_CONFIG,
+} from './firebase.js'
 import { openSignIn, useSignInDialog } from '../../components/auth/signInDialogState.js'
 import { showToast } from '../../components/base/toastState.js'
 import { setDisplayName as setLocalDisplayName, setAvatar as setLocalAvatar } from '../settings.js'
@@ -47,6 +54,22 @@ export const useAuth = create<AuthState>(() => ({
 }))
 
 const { getState, setState } = useAuth
+
+/**
+ * يحضّر Firebase auth بأمان: إن لم يصل مفتاح الإعداد بعد (Worker كان متوقفاً
+ * عند التحميل) يعيد جلبه ثم يبني auth، ويعيد null بدل رمي خطأ يضيع بصمت —
+ * كل مسارات الدخول/الربط تستخدمه فتظهر للمستخدم رسالة صادقة بدلاً من لا شيء.
+ */
+const ensureFirebaseAuth = async (): Promise<Auth | null> => {
+  try {
+    if (!FIREBASE_CONFIG.apiKey) {
+      await initFirebaseConfig()
+    }
+    return getGemoAuth()
+  } catch {
+    return null
+  }
+}
 
 const toGemoUser = (user: User): GemoUser => ({
   uid: user.uid,
@@ -91,41 +114,42 @@ const keepTokenFresh = async (user: User | null) => {
 export const bindAuth = (): Promise<void> =>
   new Promise((resolve) => {
     let settled = false
-    try {
-      const auth = getGemoAuth()
-      onAuthStateChanged(
-        auth,
-        (user) => {
-          if (user) {
-            setState({ status: 'signedIn', user: toGemoUser(user) })
-            void keepTokenFresh(user)
-          } else {
-            void keepTokenFresh(null)
-            setState({ status: 'signedOut', user: null, token: '' })
-          }
-          if (!settled) {
-            settled = true
-            resolve()
-          }
-        },
-        () => {
-          setState({ status: 'signedOut', user: null, token: '' })
-          if (!settled) {
-            settled = true
-            resolve()
-          }
-        },
-      )
-    } catch {
-      setState({ status: 'signedOut', user: null, token: '' })
-      resolve()
-    }
-    setTimeout(() => {
+    const settle = () => {
       if (!settled) {
         settled = true
         resolve()
       }
-    }, 6000)
+    }
+    void ensureFirebaseAuth()
+      .then((auth) => {
+        if (!auth) {
+          setState({ status: 'signedOut', user: null, token: '' })
+          settle()
+          return
+        }
+        onAuthStateChanged(
+          auth,
+          (user) => {
+            if (user) {
+              setState({ status: 'signedIn', user: toGemoUser(user) })
+              void keepTokenFresh(user)
+            } else {
+              void keepTokenFresh(null)
+              setState({ status: 'signedOut', user: null, token: '' })
+            }
+            settle()
+          },
+          () => {
+            setState({ status: 'signedOut', user: null, token: '' })
+            settle()
+          },
+        )
+      })
+      .catch(() => {
+        setState({ status: 'signedOut', user: null, token: '' })
+        settle()
+      })
+    setTimeout(() => settle(), 6000)
   })
 
 /** توكن متزامن من الذاكرة — مسار الطلبات (getProviderContext) يقرأه مباشرة */
@@ -134,7 +158,8 @@ export const currentToken = (): string => getState().token
 let tokenAt = 0
 
 export const ensureFreshToken = async (maxAgeMs = 50 * 60 * 1000): Promise<string> => {
-  const auth = getGemoAuth()
+  const auth = await ensureFirebaseAuth()
+  if (!auth) return ''
   const user = auth.currentUser
   if (!user) return ''
   const cached = getState().token
@@ -161,7 +186,8 @@ export const ensureFreshToken = async (maxAgeMs = 50 * 60 * 1000): Promise<strin
 
 /** إجبار تحديث التوكن (عند 401 من الـ Worker) */
 export const refreshToken = async (): Promise<string> => {
-  const auth = getGemoAuth()
+  const auth = await ensureFirebaseAuth()
+  if (!auth) return ''
   const user = auth.currentUser
   if (!user) return ''
   try {
@@ -202,8 +228,13 @@ const reportPopupFailure = (provider: PopupProvider, error: unknown): void => {
 }
 
 export const signInWithGoogle: AuthAction = async () => {
+  const auth = await ensureFirebaseAuth()
+  if (!auth) {
+    showToast({ key: 'authErrNetwork', type: 'error' })
+    return
+  }
   try {
-    await signInWithPopup(getGemoAuth(), googleProvider())
+    await signInWithPopup(auth, googleProvider())
     useSignInDialog.getState().close()
   } catch (error) {
     reportPopupFailure('Google', error)
@@ -211,8 +242,13 @@ export const signInWithGoogle: AuthAction = async () => {
 }
 
 export const signInWithApple: AuthAction = async () => {
+  const auth = await ensureFirebaseAuth()
+  if (!auth) {
+    showToast({ key: 'authErrNetwork', type: 'error' })
+    return
+  }
   try {
-    await signInWithPopup(getGemoAuth(), appleProvider())
+    await signInWithPopup(auth, appleProvider())
     useSignInDialog.getState().close()
   } catch (error) {
     reportPopupFailure('Apple', error)
@@ -220,8 +256,13 @@ export const signInWithApple: AuthAction = async () => {
 }
 
 export const signInWithGithub: AuthAction = async () => {
+  const auth = await ensureFirebaseAuth()
+  if (!auth) {
+    showToast({ key: 'authErrNetwork', type: 'error' })
+    return
+  }
   try {
-    await signInWithPopup(getGemoAuth(), githubProvider())
+    await signInWithPopup(auth, githubProvider())
     useSignInDialog.getState().close()
   } catch (error) {
     reportPopupFailure('Github', error)
@@ -295,7 +336,8 @@ const takeoverIdentityFromOtherAccount = async (
 }
 
 export const confirmProviderMove = async (providerId: string): Promise<LinkResult> => {
-  const auth = getGemoAuth()
+  const auth = await ensureFirebaseAuth()
+  if (!auth) return 'failed'
   const current = auth.currentUser
   const pending = pendingMove
   pendingMove = null
@@ -376,7 +418,8 @@ const syncUserFrom = (auth: Auth, linked: User | null) => {
 }
 
 export const linkProvider = async (providerId: string): Promise<LinkResult> => {
-  const auth = getGemoAuth()
+  const auth = await ensureFirebaseAuth()
+  if (!auth) return 'failed'
   const current = auth.currentUser
   const provider = oauthProviderOf(providerId)
   if (!current || !provider) return 'failed'
@@ -438,7 +481,8 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
 export type UnlinkResult = 'unlinked' | 'last-provider' | 'requires-reauth' | 'failed'
 
 export const unlinkProvider = async (providerId: string): Promise<UnlinkResult> => {
-  const auth = getGemoAuth()
+  const auth = await ensureFirebaseAuth()
+  if (!auth) return 'failed'
   const current = auth.currentUser
   if (!current) return 'failed'
   if (current.providerData.length <= 1) return 'last-provider'
@@ -468,14 +512,20 @@ export const signInWithEmail: AuthAction = async () => {
   }
   dialog.setBusy(true)
   dialog.setFormError(null)
+  const auth = await ensureFirebaseAuth()
+  if (!auth) {
+    dialog.setBusy(false)
+    dialog.setFormError('authErrNetwork')
+    return
+  }
   try {
     if (dialog.mode === 'signup') {
-      const credential = await createUserWithEmailAndPassword(getGemoAuth(), email, password)
+      const credential = await createUserWithEmailAndPassword(auth, email, password)
       if (dialog.name.trim()) {
         await updateProfile(credential.user, { displayName: dialog.name.trim() })
       }
     } else {
-      await signInWithEmailAndPassword(getGemoAuth(), email, password)
+      await signInWithEmailAndPassword(auth, email, password)
     }
     dialog.close()
   } catch (error) {
@@ -486,8 +536,13 @@ export const signInWithEmail: AuthAction = async () => {
 }
 
 export const signOutFromGemo: AuthAction = async () => {
+  const auth = await ensureFirebaseAuth()
+  if (!auth) {
+    showToast({ key: 'authFailedSignOut', type: 'error' })
+    return
+  }
   try {
-    await firebaseSignOut(getGemoAuth())
+    await firebaseSignOut(auth)
     showToast({ key: 'authSignedOut' })
     await wipeLocalAccountData()
     window.setTimeout(() => window.location.replace('/'), 350)
@@ -539,7 +594,8 @@ export const wipeLocalAccountData = async (): Promise<void> => {
 }
 
 export const changeAccountName = async (name: string): Promise<boolean> => {
-  const auth = getGemoAuth()
+  const auth = await ensureFirebaseAuth()
+  if (!auth) return false
   const current = auth.currentUser
   if (!current) return false
   const trimmed = name.trim()
@@ -558,7 +614,8 @@ export const changeAccountName = async (name: string): Promise<boolean> => {
 export type DeleteAccountResult = 'deleted' | 'requires-reauth' | 'failed'
 
 export const deleteGemoAccount = async (): Promise<DeleteAccountResult> => {
-  const auth = getGemoAuth()
+  const auth = await ensureFirebaseAuth()
+  if (!auth) return 'failed'
   const current = auth.currentUser
   if (!current) return 'failed'
   try {
