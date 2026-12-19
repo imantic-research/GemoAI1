@@ -438,7 +438,9 @@ test('timeline-fix v2.22: Mistral Le Chat card — one-click send, exit fade, no
   /* الإعدادات بنمط Mistral / DeepSeek / OpenAI: نص فقط بلا أيقونات في كل الاختيارات */
   const settingsDialog = read('src/components/settings/SettingsDialog.tsx')
   assert.equal(settingsDialog.includes('rowIcon'), false, 'General setting rows carry no icon box')
-  assert.ok(settingsDialog.includes("import { X } from '../base/lucideMood.js'"), 'lucide shrinks to the functional dialog-close X only')
+  /* update-r6 — الأيقونات الوظيفية فقط: X للإغلاق + أسهم العودة/الدخول في نمط
+   * إعدادات iOS على الهاتف (لا أيقونات زخرفية في أي خيار). */
+  assert.ok(settingsDialog.includes("import { X, ChevronLeft, ChevronRight } from '../base/lucideMood.js'"), 'lucide carries only functional marks: dialog-close X + mobile back/disclosure chevrons')
   assert.ok(settingsDialog.includes('{ value: \'general\', label: \'settingDialogAsideGeneralOptionLabel\' }'), 'nav items are text-only entries')
 
   const appearance = read('src/components/settings/AppearanceSettings.tsx')

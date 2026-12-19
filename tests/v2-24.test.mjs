@@ -60,7 +60,7 @@ test('v2.24 card precision: border-box kills the 26px right overflow; logical pa
 })
 
 test('v2.24 speed: reveal tick halved to 12ms and speech rate doubled to 2', () => {
-  assert.equal(pt.TEXT_RENDER_PACE_MS, 12, 'paced reveal interval is halved (24ms → 12ms)')
+  assert.equal(pt.TEXT_RENDER_PACE_MS, 6, 'paced reveal interval 12ms → 6ms (update-r6: 2x faster again)')
   assert.equal(pt.TEXT_RENDER_IMMEDIATE, 512, 'small deltas stay instant')
   const speech = read('src/services/speech/browserSpeech.ts')
   assert.ok(speech.includes('utterance.rate = 2'), 'speech output speed is doubled (rate 1 → 2)')
@@ -107,7 +107,7 @@ test('v2.24 cache system: bounded LRU refresh-on-hit across all in-app caches', 
   assert.ok(compact.includes('inMemorySummaries.delete(key)'), 'summary hits refresh LRU order')
 
   const core = read('src/services/chat/store/core.ts')
-  assert.ok(core.includes('const SESSION_CACHE_LIMIT = 8'), 'in-memory session cache limit raised 5 → 8')
+  assert.ok(core.includes('const SESSION_CACHE_LIMIT = 12'), 'in-memory session cache limit raised 8 → 12 (update-r6)')
 
   const sw = read('src/sw.ts')
   assert.ok(sw.includes('const RUNTIME_CACHE_MAX_ENTRIES = 200'), 'PWA runtime cache cap raised 120 → 200')

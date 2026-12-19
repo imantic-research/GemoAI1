@@ -42,23 +42,22 @@ import { ProviderBrandLogo, providerBrandId } from './providerLogos.js'
 import settingsStyles from './Settings.module.css'
 import styles from './ProviderCenter.module.css'
 
-/* v3.1 (أمر «في provider تحتاج اكثر تحسينات في احجام و تكامل و بي دقه…
- * جيب ايقونه المزودين logo claude and codex جيبه من احدث مكان بي دقه
- * ماتعملهم انت و ماتستعمل ايونه في provider بل logo لي كل بي دقه… ليش لما
- * تشتغل تتعاد مرتين تبع claude… خليه تصميم جوده إحترافي نقي مافيه اللخبط…
- * زيله تبع provider setup من تصميم») — تدقيق الجولة الثانية للوحة:
+/* Provider Center v4 — (أمر «رح نعيد تصميم صفحة provider from 0 مثل صور
+ * هذه و متكامل مع نظامنا بدقة تصميم»): إعادة بناء من الصفر على المرجع
+ * المُقاس (لقطات Model Providers):
  *
- * 1) شعار حقيقي لكل مزود (Claude وCodex وكل علامة متوفر شعارها الرسمي)
- *    بدل الأيقونات العامة — المسارات الرسمية حرفياً في providerLogos.tsx،
- *    وأي مزود بلا شعار رسمي = قرص حرف أول محايد (لا شعار مُختلق).
- * 2) إصلاح تكرار المزود من الجذور: لا يمكن إضافة/تحديث مزود بعنوان (Base
- *    URL) موجود أصلاً عند مزود آخر — رسالة خطأ واضحة بدل صفين متطابقين.
- * 3) نقاء الصورة المرجعية: بلا بطاقة عنوان فوق القائمة، بلا زر «Provider
- *    setup»، بلا شارة Auth، بلا تلميحات نصية زائدة، بلا زر Test connection
- *    في التذييل — التذييل كما في الصورة: حاشية هادئة + Back + Save provider،
- *    وAdvanced سطر مكشوف خفيف (مثلث صغير + عنوان) لا صندوق ضخم.
- * 4) أحجام مدقّقة: كل المدخلات 36px (مثل قوائم Select نفسها)، والفراغات
- *    محسوبة، ونقطة الحالة مربعة صغيرة كما في الصورة.
+ * 1) البطاقة الكبيرة بلا ارتفاع مقفول — كان height: clamp(420px…) يقصّ
+ *    أسفل اللوحة (قدرات مقطوعة عند الحافة في لقطة المستخدم) ويترك فراغاً
+ *    عملاقاً تحت قائمة قصيرة. الآن المحتوى يحجز ارتفاعه والصفحة تتمرر
+ *    كوحدة واحدة: لا قص، لا فراغ مصطنع.
+ * 2) القائمة اليسرى كما في الصورة: قرص هوية 34px → اسم + حالة بنقطة
+ *    مربعة صغيرة → سهم للصف المحدد فقط.
+ * 3) لوحة «API providers» الفارغة كما في الصورة الأولى: بطاقة داخلية
+ *    بحدود، عنوان «No API providers yet» + علامة ؟ + زر «Add provider»
+ *    الممتلئ في المنتصف — وبعده يُكشف نموذج الإضافة نفسه.
+ * 4) النموذج (لوحة الإضافة/التحرير): ترويسة (قرص + عنوان + ؟) + فاصل +
+ *    حقول بدقة 36px وحدود حقل مرئية كما في الصورة الثانية، Advanced سطر
+ *    خفيف مكشوف، والقدرات مع زر Check.
  */
 
 /* الجولة 9 — لون ثابت لكل اسم (قرص الحرف الأول للمزودين بلا شعار رسمي) */
@@ -73,7 +72,7 @@ const avatarHue = (name: string): string => {
 
 type Selection = { kind: 'cloud' } | { kind: 'provider'; id: string } | { kind: 'api' }
 
-/** v3.0 — حالة الصف في القائمة: نقطة ملونة + نص صادق عن الاتصال. */
+/** v4 — حالة الصف في القائمة: نقطة ملونة + نص صادق عن الاتصال. */
 type RailStatus = 'active' | 'connected' | 'not' | 'none' | 'added'
 
 const providerRailStatus = (provider: Provider, active: boolean): RailStatus =>
@@ -190,6 +189,8 @@ export const ProviderCenter = () => {
       ? { kind: 'provider', id: activeId }
       : { kind: 'cloud' }
   )
+  /* v4 — زر «Add provider» يكشف نموذج الإضافة من حالة الفراغ (كما في الصورة) */
+  const [revealingForm, setRevealingForm] = useState(false)
 
   const customProviders = providers.filter((item) => !item.builtIn)
   const selectedProvider =
@@ -209,6 +210,10 @@ export const ProviderCenter = () => {
         return t('pcStatusAdded', { count })
     }
   }
+
+  /* api panel: نموذج مباشرة إذا وُجد مزودون (لوحة الإضافة المعتادة)، أو
+   * حالة الفراغ + زر «Add provider» عندما لا يوجد أي مزود — كما في الصورة. */
+  const apiFormOpen = customProviders.length > 0 || revealingForm
 
   return (
     <div className={styles.shell}>
@@ -256,11 +261,15 @@ export const ProviderCenter = () => {
       {selection.kind === 'cloud' ? (
         <CloudPanel />
       ) : selection.kind === 'api' ? (
-        <ProviderFormPanel
-          provider={null}
-          onSelectProvider={(id) => setSelection({ kind: 'provider', id })}
-          onSelectCloud={() => setSelection({ kind: 'cloud' })}
-        />
+        apiFormOpen ? (
+          <ProviderFormPanel
+            provider={null}
+            onSelectProvider={(id) => setSelection({ kind: 'provider', id })}
+            onSelectCloud={() => setSelection({ kind: 'cloud' })}
+          />
+        ) : (
+          <ApiProvidersEmptyPanel onAdd={() => setRevealingForm(true)} />
+        )
       ) : selectedProvider ? (
         <ProviderFormPanel
           key={selectedProvider.id}
@@ -272,6 +281,37 @@ export const ProviderCenter = () => {
         /* مزود محدد حُذف للتو — لوحة السحابة مرجع آمن */
         <CloudPanel />
       )}
+    </div>
+  )
+}
+
+/* ---------- حالة فراغ «API providers» — كما في الصورة الأولى ---------- */
+
+const ApiProvidersEmptyPanel = ({ onAdd }: { onAdd: () => void }) => {
+  const t = useTranslate()
+  return (
+    <div className={styles.panel}>
+      <div className={styles.panelHead}>
+        <span className={clsx(styles.panelTile, styles.tileApi)} aria-hidden>
+          <HeroIcon name="plug" size={20} />
+        </span>
+        <div className={styles.panelTitleWrap}>
+          <div className={styles.panelTitleRow}>
+            <span className={styles.panelTitle}>{t('pcApiProviders')}</span>
+            <HelpMark text={t('pcApiHelp')} />
+          </div>
+        </div>
+      </div>
+      <div className={styles.panelDivider} />
+      <div className={styles.emptyState}>
+        <div className={styles.emptyTitleRow}>
+          <span className={styles.emptyTitle}>{t('pcNoProvidersYet')}</span>
+          <HelpMark text={t('pcApiHelp')} />
+        </div>
+        <Button variant="primary" size="m" className={styles.emptyAdd} onClick={onAdd}>
+          {t('pcAddProvider')}
+        </Button>
+      </div>
     </div>
   )
 }
@@ -345,7 +385,7 @@ const RailItem = ({
   </button>
 )
 
-/* ---------- لوحة Gemo Cloud (AUTHENTICATION + MODEL كما في الصورة الأولى) ---------- */
+/* ---------- لوحة Gemo Cloud (AUTHENTICATION + MODEL كما في الصورة) ---------- */
 
 const CloudPanel = () => {
   const t = useTranslate()

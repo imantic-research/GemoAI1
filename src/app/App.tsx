@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useEffect } from 'react'
 import { useTranslate } from '../i18n/index.js'
 import { useSettings } from '../services/settings.js'
+import { setVersionCheckStreamProbe, startVersionChecks } from '../services/versionCheck.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
 import {
   bindChatPersistence,
@@ -100,6 +101,16 @@ export const App = () => {
 
   useEffect(() => {
     void initChat()
+  }, [])
+
+  // update-r6 — راصد النسخة: التطبيق يكتشف نشراً جديداً (/version) عند العودة
+  // إلى التبويب وكل 30 دقيقة ويُعيد التحميل بأمان (بلا بث جارٍ) — جذر
+  // «التصليح لا يظهر على جهازي»: الحزمة القديمة كانت تبقى في الذاكرة أياماً.
+  useEffect(() => {
+    setVersionCheckStreamProbe(() =>
+      Object.keys(useChatStore.getState().streaming).length > 0
+    )
+    startVersionChecks()
   }, [])
 
   // v0.7.0 (P1.11) — مزامنة الجلسة النشطة مع الرابط — فقط داخل مسارات

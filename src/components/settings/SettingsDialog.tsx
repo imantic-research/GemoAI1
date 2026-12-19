@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
-import { X } from '../base/lucideMood.js'
+import { X, ChevronLeft, ChevronRight } from '../base/lucideMood.js'
 import { IconDownloadOutline16, IconUploadOutline14 } from '../base/icons.js'
 import {
   BackupError,
@@ -24,6 +24,7 @@ import {
 import { usePageNav, openPage } from '../../services/nav.js'
 import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
+import { useIsMobile } from '../../app/viewport.js'
 import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Select } from '../base/Select.js'
@@ -67,15 +68,39 @@ const sections: { value: SettingsSection; label: TranslationKey }[] = [
 
 const SettingsContent = () => {
   const t = useTranslate()
+  // update-r6 (أمر «صفحة settings على الهاتف والأيفون حجمها كبير — أعِدها بتصميم
+  // دقيق معروف ومستعمل عالمياً»): نمط إعدادات iOS/ChatGPT المعروف — قائمة
+  // أقسام مكدّسة (صف لكل قسم + سهم) في الشاشة الأولى، ثم شاشة القسم مع
+  // زر عودة. لا شرائح أفقية مقصوصة عند الحافة، ولا عمود جانبي يضغط الصفحة.
+  const isMobile = useIsMobile()
   // الجولة 13 — القسم يُقرأ من المخزن مباشرة (مصدر واحد للحقيقة): كان نسخاً
   // محلياً يُهيّأ مرة واحدة، فكان openSettings('providers') من ensureApiKey أو
   // قائمة الحساب لا يغيّر شيئاً إذا كانت صفحة الإعدادات مفتوحة أصلاً على قسم آخر
   const section = useSettingsDialog((state) => state.section)
   const user = useAuth((state) => state.user)
+  const [mobileView, setMobileView] = useState<'list' | 'detail'>(
+    isMobile && section === 'general' ? 'list' : 'detail'
+  )
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
   const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
+
+  const openSection = (item: { value: SettingsSection; label: TranslationKey }) => {
+    applySettingsSection(item.value)
+    setActiveSettingsSection(item.value)
+    replacePath(
+      item.value === 'general'
+        ? '/settings'
+        : `/settings/${item.value === 'profile' ? 'account' : item.value}`
+    )
+    if (isMobile) {
+      setMobileView('detail')
+    }
+  }
+
+  const showList = isMobile && mobileView === 'list'
+
   return (
     <>
       <div className={styles.page}>
@@ -95,26 +120,47 @@ const SettingsContent = () => {
           </button>
         </div>
         <div className={styles.pageBody}>
-          <div role="tablist" className={clsx(styles.navigation, styles.pageNav)}>
-            {sections.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                role="tab"
-                aria-selected={section === item.value}
-                className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
-                onClick={() => {
-                  // v0.7.0 (P1.11) — تبديل القسم يحدّث الرابط أيضاً (/settings/…)
-                  applySettingsSection(item.value)
-                  setActiveSettingsSection(item.value)
-                  replacePath(item.value === 'general' ? '/settings' : `/settings/${item.value === 'profile' ? 'account' : item.value}`)
-                }}
-              >
-                {t(item.label)}
-              </button>
-            ))}
-          </div>
-          <div role="tabpanel" className={clsx(styles.content, styles.pageContent)}>
+          {showList ? (
+            <div role="list" aria-label={t('settings')} className={styles.mobileList}>
+              {sections.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  role="listitem"
+                  className={styles.mobileRow}
+                  onClick={() => openSection(item)}
+                >
+                  <span className={styles.mobileRowLabel}>{t(item.label)}</span>
+                  <span className={styles.mobileRowChevron} aria-hidden>
+                    <ChevronRight size={16} strokeWidth={1.8} />
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              {isMobile ? (
+                <button type="button" className={styles.mobileBack} onClick={() => setMobileView('list')}>
+                  <ChevronLeft size={16} strokeWidth={1.9} />
+                  <span>{t('settings')}</span>
+                </button>
+              ) : (
+                <div role="tablist" className={clsx(styles.navigation, styles.pageNav)}>
+                  {sections.map((item) => (
+                    <button
+                      key={item.value}
+                      type="button"
+                      role="tab"
+                      aria-selected={section === item.value}
+                      className={clsx(styles.navItem, section === item.value && styles.navItemActive)}
+                      onClick={() => openSection(item)}
+                    >
+                      {t(item.label)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div role="tabpanel" className={clsx(styles.content, styles.pageContent)}>
             {section === 'general' ? (
               <>
                 <div className={styles.groupLabel}>{t('settingsGroupAppearance')}</div>
@@ -194,7 +240,9 @@ const SettingsContent = () => {
               </div>
             </>
           ) : null}
-          </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
       {historyImport.file ? <ImportConfirm historyImport={historyImport} /> : null}

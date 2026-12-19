@@ -813,6 +813,126 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+/* ---------- update-r6 — الهاتف والأيفون: نمط إعدادات iOS المعروف عالمياً ----------
+ * قائمة أقسام مكدّسة (صف هادئ + سهم لكل قسم) ثم شاشة القسم بزر عودة —
+ * بلا شرائح أفقية مقصوصة عند حافة الشاشة ولا مقاسات مكبرة. */
+
+.mobileList {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 2px 0 12px;
+}
+
+.mobileRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 14px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: start;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition: background-color 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:active {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+.mobileRowLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileRowChevron {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* زر العودة أعلى شاشة القسم — «‹ الإعدادات» كما في نمط iOS */
+.mobileBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin: 0 0 2px -8px;
+  padding: 6px 10px 6px 8px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+
+  &:hover,
+  &:active {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+:global(body.motion-off) .mobileRow,
+:global(body.motion-off) .mobileBack {
+  transition: none;
+}
+
+/* الهاتف: صفحة الإعدادات عمود واحد مضبوط بلا فراغات عملاقة */
+@media not all and (min-width: 768px) {
+  .page {
+    gap: 10px;
+    padding: 14px clamp(12px, 4vw, 20px) calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pageTitle {
+    font-size: 17px;
+    letter-spacing: -0.01em;
+  }
+
+  .pageBody {
+    gap: 8px;
+  }
+
+  .pageContent {
+    padding-top: 4px;
+  }
+}
 /* ---------- v0.7.1: صفحة Data — سطر الروابط القانونية (منزلها الجديد) ----------
  * روابط Help/Terms/Privacy خرجت من شاشة الشات (أمر «زيلهم من تبع الشات»)
  * واستقرت أسفل صفحة Data في الإعدادات — هادئة وصغيرة كما تليق بتذييل بيانات. */

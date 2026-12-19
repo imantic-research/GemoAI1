@@ -1,4 +1,4 @@
-/* Question UI — v2.22 rebuilt pixel-faithful on the Mistral Le Chat card.
+/* Question UI — update-r6 rebuilt pixel-faithful on the Mistral Le Chat card.
  *
  * The question is the header (15.5px/600) with a bare close X. Options are
  * title-only numbered rows (24px chip + one line) that fill softly on hover
@@ -7,6 +7,18 @@
  * square, muted idle → brand ready). Single-step cards have no footer band at
  * all; the card hugs its content. Multi-step keeps quiet pills + prev/next.
  * Exit: the card fades down while QuestionDock collapses its height. */
+
+/* update-r6 (أمر «صندوق الاسئلة تداخل و مخرب … صلحه من جذور»): جذر الفيض
+ * الحقيقي الذي أشارت إليه الدائرة الصفراء — سطر «اكتب جوابك…» عنصر div
+ * والـdivs في هذا التطبيق content-box افتراضياً (لا preflight)، فكان
+ * width:100% + الحشوة 10×2 = +20px خارج البطاقة وزر الإرسال يكسر حافة
+ * البطاقة اليمنى. إصلاح جذري واحد: كل عنصر داخل البطاقة border-box،
+ * فكل الصفوف والأزرار والمدخلات تنتهي عند حافة المحتوى نفسها. */
+.card,
+.card *,
+.dockExit > * > * {
+  box-sizing: border-box;
+}
 
 .card {
   /* v2.24 (أمر «شوف صور كيف تصميم مخرب … بي أصفر دائرة صلحها»): الجذر المقيس

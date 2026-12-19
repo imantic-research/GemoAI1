@@ -8,7 +8,9 @@
   justify-content: center;
   width: 100%;
   min-width: 0;
-  margin-bottom: 8px;
+  /* update-r6 — فرج أهدأ بين البطاقة وصندوق الإرسال (أمر «تداخل»): كانت
+     البطاقة تلتصق بالصندوق وظلها يندمج معه فيقرآن كتلة واحدة. */
+  margin-bottom: 10px;
   animation: dock-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -31,7 +33,7 @@
   width: 100%;
   min-width: 0;
   height: var(--exit-h, 0px);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   overflow: hidden;
   animation: dock-collapse 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

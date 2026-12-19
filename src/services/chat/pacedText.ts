@@ -23,10 +23,11 @@
  * giant ones.
  */
 
-/* v2.24 (أمر «تزيد 100% تسرع خروج كلام»): الإيقاع 24ms ← 12ms — ضعف سرعة
-   كشف التراكم (256 حرفاً كل 12ms بدل كل 24ms) = +100% بلا تغيير حجم الشريحة
-   ولا قطع الكلمات. */
-export const TEXT_RENDER_PACE_MS = 12
+/* update-r6 (أمر «تزيد 100% تسرع خروج كلام» — الجولة الثانية): الإيقاع 12ms
+   ← 6ms — ضعف سرعة كشف التراكم مرة أخرى (256 حرفاً كل 6ms) = +100%
+   إضافية فوق 2.24، بحدود الكلمات نفسها ولا قطع للكلمات. 6ms أسرع من
+   إطار شاشة 60Hz (16.7ms) فيلتقط المتصفح خطوتين في إطار واحد بسلاسة. */
+export const TEXT_RENDER_PACE_MS = 6
 /** A live backlog up to this many characters shows at once; a larger one reveals in paced slices. */
 export const TEXT_RENDER_IMMEDIATE = 512
 const SLICE_CHARS = 256

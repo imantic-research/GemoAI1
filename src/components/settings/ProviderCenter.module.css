@@ -1,6 +1,18 @@
-/* Provider Center v3.1 — هيكل Master/Detail كما في الصورة المرسلة، بأحجام
- * مدقّقة: كل المدخلات 36px، Advanced سطر خفيف مكشوف (لا صندوق)، والتذييل
- * كما في الصورة (حاشية + Back + Save). بنفس رموز تصميم Gemo (dsw-alias). */
+/* Provider Center v4 — إعادة بناء من الصفر على المرجع المُقاس (لقطات Model
+ * Providers): القائمة يسار + لوحة يمين داخل بطاقة واحدة، بلا ارتفاع
+ * مقفول — المحتوى يحجز ارتفاعه والصفحة تتمرر كوحدة واحدة فلا قصّ لأسفل
+ * اللوحة (القدرات كانت تُقص عند الحافة) ولا فراغ عملاق تحت قائمة قصيرة. */
+
+/* update-r6 — نفس جذر بطاقة السؤال: لا preflight في هذا التطبيق فالـdivs
+ * content-box، والقائمة اليسرى كانت أعرض من مقصودها (236 + 20 حشوة).
+ * إصلاح جذري واحد: كل عنصر في الوحدة border-box — كل الحسابات
+ * (rail/panel/inputs/footer) تصدق كما كُتبت. */
+.shell,
+.shell *,
+.shell *::before,
+.shell *::after {
+  box-sizing: border-box;
+}
 
 /* ---------- البطاقة الكبيرة: قائمة يسار + لوحة يمين ---------- */
 
@@ -11,7 +23,9 @@
   border-radius: 16px;
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
-  height: clamp(420px, calc(100dvh - 240px), 620px);
+  /* v4 — لا ارتفاع مقفول: أدنى ارتفاع يوازن القائمة القصيرة، والباقي
+     للمحتوى الحقيقي (القدرات والتشخيصات بلا قص أبداً). */
+  min-height: clamp(280px, calc(100dvh - 360px), 460px);
 }
 
 /* القائمة اليسرى: صفوف قرص هوية + حالة — الشريط الفاصل كما في الصورة */
@@ -198,15 +212,10 @@
   flex-direction: column;
   gap: 14px;
   min-width: 0;
+  /* v4 — لا تمرير داخلي بعد زوال الارتفاع المقفول: اللوحة تتمدد
+     بمحتواها وصفحة الإعدادات تتمرر كوحدة واحدة (لا قص ولا تمرير مزدوج). */
   padding: 18px 22px;
-  overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-    width: 0;
-  }
 }
 
 .panelHead {
@@ -829,12 +838,48 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+/* ---------- حالة فراغ «API providers» — كما في الصورة الأولى ----------
+ * بطاقة داخلية بحدود وحدود دخول مريحة، العنوان + ؟ في المنتصف وزر إضافة
+ * ممتلئ تحته — الإجراء الوحيد المتاح لا يُخطئ أحد مكانه. */
+
+.emptyState {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 220px;
+  padding: 36px 24px;
+  border: 1px dashed var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: transparent;
+}
+
+.emptyTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.emptyTitle {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.emptyAdd {
+  flex: none;
+}
+
 /* ---------- الهاتف: القائمة شريط أفقي واللوحة تحته ---------- */
 
 @media not all and (min-width: 880px) {
   .shell {
     flex-direction: column;
-    height: auto;
+    min-height: 0;
   }
 
   .rail {
@@ -859,8 +904,12 @@
   }
 
   .panel {
-    overflow-y: visible;
     padding: 16px;
+  }
+
+  .emptyState {
+    min-height: 180px;
+    padding: 28px 20px;
   }
 
   .catalogSearch {

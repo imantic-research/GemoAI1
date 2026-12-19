@@ -247,7 +247,7 @@ test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood 
   //    والتراكم الكبير يُكشف بشرائح 12ms (v2.24: ضعف السرعة) عند حدود الكلمات.
   const paced = read('src/services/chat/pacedText.ts')
   assert.ok(paced.includes('TEXT_RENDER_IMMEDIATE = 512'), 'small deltas render instantly (no artificial delay)')
-  assert.ok(paced.includes('TEXT_RENDER_PACE_MS = 12'), 'paced catch-up steps (v2.24: 2x faster)')
+  assert.ok(paced.includes('TEXT_RENDER_PACE_MS = 6'), 'paced catch-up steps (update-r6: 2x faster again)')
   assert.ok(!exists('src/components/messages/useSmoothStream.ts'), 'vestigial no-op smooth stream deleted')
   const hook = read('src/components/markdown/usePacedText.ts')
   assert.ok(hook.includes('usePacedText'), 'single reveal hook for all streaming text')

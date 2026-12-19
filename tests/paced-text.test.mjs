@@ -103,7 +103,7 @@ test('v2.2 machine: settling (live=false) shows the full text at once', () => {
 
 test('v2.2 machine: constants match the OpenCode port (v2.24: 2x reveal speed)', () => {
   assert.equal(TEXT_RENDER_IMMEDIATE, 512)
-  assert.equal(TEXT_RENDER_PACE_MS, 12, 'v2.24 — reveal interval halved from 24ms to 12ms (+100% speed)')
+  assert.equal(TEXT_RENDER_PACE_MS, 6, 'update-r6 — reveal interval halved again from 12ms to 6ms (+100% speed)')
 })
 
 test('v2.3 machine: a delta during a pace step keeps the scheduled tick (never postponed)', () => {

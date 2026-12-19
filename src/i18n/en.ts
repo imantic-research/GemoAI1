@@ -1419,6 +1419,8 @@ export const en = {
   pcCloudHelp: 'Built-in channel managed by Gemo.',
   // provider form panel (API providers)
   pcApiHelp: 'Connect any OpenAI-compatible API — pick a provider to prefill, or use a custom endpoint.',
+  pcNoProvidersYet: 'No API providers yet',
+  pcAddProvider: 'Add provider',
   pcSetupLabel: 'Provider',
   pcSetupHint: 'Pick a provider to prefill its URL, or use a custom endpoint.',
   pcProviderCustom: 'Custom endpoint',

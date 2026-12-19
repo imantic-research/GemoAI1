@@ -235,7 +235,7 @@ test('runtime stream: a large burst followed by fast continuous tokens keeps gro
   }
 })
 
-test('runtime paced reveal: continuous fast deltas keep the 24ms tick and reveal during the stream', () => {
+test('runtime paced reveal: continuous fast deltas keep the pace tick and reveal during the stream', () => {
   const {
     createPacedTextState,
     transitionPacedText,
@@ -284,11 +284,13 @@ test('runtime paced reveal: continuous fast deltas keep the 24ms tick and reveal
     now = target
   }
 
-  const burst = 'B'.repeat(2400)
+  /* update-r6: 4800 حرفاً — عدد الشرائح مريح فوق العتبة عند أي إيقاع (6ms)
+   * (2400 كانت على الحد تماماً مع الإيقاع الأسرع: 9.x شرائح). */
+  const burst = 'B'.repeat(4800)
   let text = 'start ' + burst
   let streamEndAt = 0
   sync(text)
-  // 80 tokens every 5ms — faster than the 24ms tick.
+  // 80 tokens every 5ms — faster than the pace tick.
   for (let i = 0; i < 80; i += 1) {
     advanceTo(now + 5)
     text += `f${i} `
