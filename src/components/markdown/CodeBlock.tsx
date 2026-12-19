@@ -237,6 +237,22 @@ export const CodeBlock = memo(function CodeBlock({
   const isMermaid = langToken === 'mermaid'
   const isDiff = isDiffBlock(infostring)
   const kind = previewKind(infostring)
+  /* v2.23 (أمر «حسّن json بي دقه جوده») — تمثيل JSON واحد نظيف: أي كتلة
+     JSON صالحة تُطبَّع بـ 2 مسافات قبل العرض والنسخ (النماذج كثيراً ما تقذف
+     JSON مضغوطاً بسطر واحد أو مفرّزاً بعمق عشوائي). الكتل غير الصالحة — أثناء
+     البث قبل إغلاق السياج، أو بفاصلة زائدة — تمرّ كما هي بلا أي تدخل، والسقف
+     200KB يحمي الخيط من تحليلات عملاقة. */
+  const isJson = langToken === 'json' || langToken === 'json5' || langToken === 'jsonc'
+  const displayCode = useMemo(() => {
+    if (!isJson || code.length === 0 || code.length > 200_000) {
+      return code
+    }
+    try {
+      return JSON.stringify(JSON.parse(code) as unknown, null, 2)
+    } catch {
+      return code
+    }
+  }, [isJson, code])
   const [tab, setTab] = useState<'code' | 'preview'>('code')
   const [fullscreen, setFullscreen] = useState(false)
   const diffSummary = useMemo(
@@ -301,13 +317,13 @@ export const CodeBlock = memo(function CodeBlock({
   const highlight = useMemo(
     () => ({
       __html: Prism.highlight(
-        code,
+        displayCode,
         Prism.languages[lang !== null && loaded ? lang : 'plaintext'],
         lang !== null && loaded ? lang : 'plaintext'
       ),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [code, lang, loaded]
+    [displayCode, lang, loaded]
   )
 
   const previewTitle = t('codeBlockPreviewFrame')
@@ -328,7 +344,11 @@ export const CodeBlock = memo(function CodeBlock({
 
   const codePane = (
     <pre className={styles.pre} dir="ltr">
-      <code className={styles.code}>
+      {/* v2.23 — صنف اللغة على عنصر <code> نفسه: قواعد ‎.language-json و
+          ‎.language-css و‎.language-markdown في highlight.css كانت كلها ميتة
+          لأن أحداً لم يضع الصنف — لوحة JSON (المفاتيح الزرقاء، النقطتان
+          الخافتة، القيم الحرفية البنفسجية) تفعَّل الآن فعلياً. */}
+      <code className={clsx(styles.code, `language-${lang ?? 'plaintext'}`)}>
         <span dangerouslySetInnerHTML={highlight} />
       </code>
     </pre>
@@ -378,7 +398,7 @@ export const CodeBlock = memo(function CodeBlock({
         </span>
       ) : null}
       <div className={styles.actions}>
-        <CopyButton code={code} tooltip={t('copy')} />
+        <CopyButton code={displayCode} tooltip={t('copy')} />
         {isFullscreen ? (
           <button
             type="button"

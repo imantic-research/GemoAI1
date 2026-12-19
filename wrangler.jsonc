@@ -53,6 +53,6 @@
     // بأمر `npx wrangler deploy` بلا --var، فكانت النسخة تُبلَّغ «dev» بعد كل
     // بناء تلقائي ناجح. تسجيل القيمة هنا يجعل /version صادقاً من أي مسار
     // (deploy-prod.mjs يمرر --var GEMO_VERSION بنفس القيمة فيتجاوزها بأمان).
-    "GEMO_VERSION": "2.22.0",
+    "GEMO_VERSION": "2.23.0",
   }
 }

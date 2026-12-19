@@ -51,6 +51,11 @@ const demoMermaid = `flowchart LR
   style D fill:#60a5fa,color:#111
   style E fill:#cbd5e1,color:#111`
 
+/* v2.23 — JSON مضغوط بسطر واحد: التمرير يطبّعه بمسافتين قبل العرض
+   (المفاتيح أزرق، النقطتان خافتة، القيم الحرفية بنفسجي). */
+const demoMinifiedJson =
+  '{"model":"Gemo-2.7","stream":true,"limits":{"context":131072,"output":[8192,16384]},"flags":{"thinking":true,"vision":false,"null":null}}'
+
 const demoTs = `import { useState } from 'react'
 
 export function useCounter(initial = 0) {
@@ -114,7 +119,7 @@ const Harness = () => {
 
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
-      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.22.0</h1>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.23.0</h1>
 
       <Section title="1 · TextShimmer (ShiningText gradient sweep: one layer, 1.2s linear, RTL-safe)">
         <div style={{ fontSize: 15, fontWeight: 550 }}>
@@ -184,6 +189,17 @@ const Harness = () => {
             content={'```html demo-page.html\n<p>Fence metadata survives parsing.</p>\n```'}
             loading={false}
             cacheKey="harness-fence-meta"
+            disableLink
+          />
+        </div>
+      </Section>
+
+      <Section title="15 · v2.23 JSON quality — minified fence normalized to a 2-space pretty print + JSON palette">
+        <div style={{ maxWidth: 620 }}>
+          <Markdown
+            content={'```json\n' + demoMinifiedJson + '\n```'}
+            loading={false}
+            cacheKey="harness-v223-json"
             disableLink
           />
         </div>

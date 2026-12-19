@@ -45,6 +45,22 @@
     font: var(--dsw-font-markdown-base-strong);
   }
 }
+
+/* v2.23 (أمر «زيد حسن markdown system 2026 تصاميم») — طباعة 2026: العناوين
+   تُوازن أسطرها (text-wrap: balance) فلا يبقى سطر يتيم قصير تحت عنوان
+   طويل، مع تقارب بصري خفيف (letter-spacing سالب) للعناوين الكبيرة —
+   المعيار الحالي في واجهات الدردشة الحديثة. */
+.ds-markdown h1,
+.ds-markdown h2,
+.ds-markdown h3,
+.ds-markdown h4 {
+  text-wrap: balance;
+}
+
+.ds-markdown h1,
+.ds-markdown h2 {
+  letter-spacing: -0.012em;
+}
 .ds-markdown {
   h1 strong,
   h2 strong,
@@ -147,7 +163,7 @@
   margin-right: 8px;
   vertical-align: -2px;
   border: 1.5px solid var(--dsw-alias-label-secondary);
-  border-radius: 3px;
+  border-radius: 4px;
   background: transparent;
   box-sizing: border-box;
 }
@@ -176,21 +192,31 @@
   }
 }
 
+/* v2.23 — الفاصل الأفقي يتلاشى عند الحافتين (شريط شعاعي هادئ) بدل خط
+   صلب بعرض العمود: نفس مكان الـ hr ودوره، بصري 2026 أكثر نعومة. */
 .ds-markdown hr {
   display: block;
   border: none;
   height: 1px;
   margin: 32px 0;
-  background: var(--dsw-alias-border-l2);
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--dsw-alias-border-l2) 18%,
+    var(--dsw-alias-border-l2) 82%,
+    transparent
+  );
 }
 
 /* ---------- الجولة 14 — «تبع تعمل إطار حول اي نص تعمله… ماتعملها ابدا»:
    الاقتباس لم يعد بطاقة مُحاطة بإطار (خامة ملونة + زوايا) — يكتفى بالقاعدة
-   اليسرى الهادئة والإزاحة واللون الثانوي، فالنص يبقى نصاً بلا صندوق. */
+   اليسرى الهادئة والإزاحة واللون الثانوي، فالنص يبقى نصاً بلا صندوق.
+   v2.23 — القاعدة تُصبغ بصبغة التطبيق الهادئة (brand 32%) بدل الرمادي
+   العام: توقيع لوني هادئ يتبع الـ Accent المختار، بلا أي إطار. */
 .ds-markdown blockquote {
   margin: 16px 0;
   padding: 2px 16px;
-  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-label-tertiary) 55%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
   border-radius: 0;
   background: none;
   color: var(--dsw-alias-label-secondary);

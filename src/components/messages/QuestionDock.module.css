@@ -12,9 +12,12 @@
   animation: dock-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* v2.23 — التتبع 1:1: البطاقة تملأ عرض الحوض كاملاً (وهو الآن بعرض عمود
+   الرسائل نفسه)، فحافتاها تطابقان حافتي صندوق الإرسال حرفياً — لا سقف
+   640px يزيحها يميناً عن الرقائق والنص في الشاشات العريضة. */
 .dock > * {
   width: 100%;
-  max-width: 640px;
+  max-width: 100%;
 }
 
 /* v2.22 — exit pass: the height was snapshotted into --exit-h; animate it to
@@ -33,7 +36,7 @@
 
 .dockExit > * {
   width: 100%;
-  max-width: 640px;
+  max-width: 100%;
 }
 
 @keyframes dock-rise {

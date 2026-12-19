@@ -132,7 +132,19 @@ body.dark .md-code-block {
   }
 
   .language-json .token.operator {
-    color: #e3eaf2;
+    color: #8da1b9;
+  }
+
+  /* v2.23 — لوحة JSON داكنة: المفاتيح أزرق هادئ، النقطتان والفواصل خافتة
+     (كانت شبه بيضاء تصرخ بين المفاتيح)، والقيم الحرفية true/false/null
+     بنفسجي هادئ — لغة عارضات JSON الحديثة. */
+  .language-json .token.punctuation {
+    color: #8da1b9;
+  }
+
+  .language-json .token.boolean,
+  .language-json .token.null {
+    color: #c699e3;
   }
 
   .language-scss .token.variable {
@@ -330,11 +342,24 @@ body.light .md-code-block {
   }
 
   .language-json .token.operator {
-    color: hsl(230, 8%, 24%);
+    color: hsl(230, 8%, 44%);
   }
 
+  /* v2.23 — لوحة JSON فاتحة: المفاتيح كانت ترث أحمر ‎.property العام فتُقرأ
+     خطأً؛ الآن أزرق التطبيق، القيم الحرفية بنفسجي، وعلامات الترقيم خافتة
+     ليبقى المحتوى (مفاتيح/قيم) هو الصوت الأول. */
+  .language-json .token.property {
+    color: hsl(221, 87%, 45%);
+  }
+
+  .language-json .token.punctuation {
+    color: hsl(230, 8%, 44%);
+  }
+
+  .language-json .token.boolean,
+  .language-json .token.null,
   .language-json .token.null.keyword {
-    color: hsl(35, 99%, 36%);
+    color: hsl(301, 63%, 40%);
   }
 
   .language-markdown .token.url,

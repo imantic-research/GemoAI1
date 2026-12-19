@@ -65,11 +65,14 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 28px;
-  height: 28px;
+  /* v2.23 — هدف لمس 32px (أمر «بي دقه عاليه»): الـ X البارية نفسها،
+     بمساحة لمس مريحة على الجوال بلا أي تغيير بصري آخر. */
+  width: 32px;
+  height: 32px;
+  margin: -2px -4px 0 0;
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: 9px;
   background: none;
   color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
@@ -239,11 +242,16 @@
   font-size: 12px;
 }
 
+/* v2.23 — قراءة «حقل إدخال» صريحة: سطر «اكتب جوابك…» كان يتخفى كخيارٍ
+   رابع (نفس شكل الصفوف المرقّمة بلا أي دلالة حقل). الآن للمدخل خط قاعدة
+   رفيع يمتد تحت النص وحده — يوقظ عند التركيز بلون التطبيق — فيُقرأ حقل
+   كتابة من أول نظرة (مرجع ميسترال) بينما يبقى الصف في مكانه نفسه. */
 .freeTextInput {
   flex: 1;
   min-width: 0;
-  padding: 0;
+  padding: 0 1px 7px;
   border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
   background: none;
   color: var(--dsw-alias-label-primary);
   font: inherit;
@@ -251,14 +259,25 @@
   line-height: 21px;
   min-height: 22px;
   outline: none;
+  transition: border-color 0.18s var(--ds-ease-in-out);
 
   &::placeholder {
     color: var(--dsw-alias-label-tertiary);
   }
 
+  &:focus {
+    border-bottom-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 62%, transparent);
+  }
+
   &:disabled {
     opacity: 0.6;
   }
+}
+
+/* زر الإرسال الداخلي يجلس فوق خط القاعدة (محاذاة بصرية مع المدخل) */
+.freeTextRow .inlineSend {
+  align-self: flex-end;
+  margin-bottom: 1px;
 }
 
 /* ---------- Inline send button (inside the answer row, Mistral style) ----- */
