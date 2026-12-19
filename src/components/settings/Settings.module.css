@@ -35,7 +35,8 @@
   width: calc(100% - 8px);
   min-height: 40px;
   margin: 0 4px;
-  padding: 9px 10px 9px 8px;
+  /* v2.22 — نص فقط (نمط Mistral / DeepSeek / OpenAI): لا أيقونات في التنقل */
+  padding: 9px 12px;
   border: none;
   /* v1.40.0：导航项统一 10px 圆角 + 13.5px 标签（13–14px 区间） */
   border-radius: 10px;
@@ -52,10 +53,6 @@
   transition:
     background-color 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
     color 160ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1));
-
-  svg {
-    flex-shrink: 0;
-  }
 
   &:hover {
     background-color: var(--dsw-alias-interactive-bg-hover);
@@ -227,23 +224,11 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* ---------- v1.48.1 General 干净行骨架（Dark mode / Follow system / Auto-save /
-   Browser notifications）：图标盒 + 标题 + 描述 + 右端 Switch，全行垂直居中 ---------- */
+/* ---------- v2.22 General صف نظيف (نمط Mistral / DeepSeek / OpenAI):
+   عنوان + وصف في اليسار والمفتاح في الطرف — بلا أيقونة إطلاقاً ---------- */
 
 .settingRow {
   gap: 12px;
-}
-
-.rowIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  background: var(--dsw-alias-button-ghost-active-fill);
-  color: var(--dsw-alias-brand-text);
 }
 
 .rowSwitch {

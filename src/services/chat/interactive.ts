@@ -379,8 +379,17 @@ export const setStepState = (key: string, stepId: string, selected: string[], cu
     done: false,
   }))
 
+/** v2.22 — حالات الخطوات تبقى بعد الإنجاز: لقطة الخروج في الحوض تعرض
+ *  اختيارات المستخدم الأخيرة وهي تتلاشى، والجواب نفسه يسافر في رسالة
+ *  المستخدم العادية. */
 export const markCardDone = (key: string, selected: string[], custom: string, answers: string[] = []) =>
-  updateCard(key, () => ({ selected, custom: custom.slice(0, 600), answers, stepStates: {}, done: true }))
+  updateCard(key, (state) => ({
+    ...state,
+    selected,
+    custom: custom.slice(0, 600),
+    answers,
+    done: true,
+  }))
 
 export const getCardState = (key: string): InteractiveCardState =>
   useInteractiveState.getState().cards[key] ?? { selected: [], custom: '', answers: [], stepStates: {}, done: false }

@@ -40,7 +40,11 @@ test('الثيمات: رباعية — الدارك أصلي والناعم ثي
   const darkBlock = css.slice(css.indexOf('body[data-ds-dark-theme] {'), css.indexOf('الجولة 10 — الثيم «الناعم» من الجذور'))
   assert.ok(darkBlock.includes('--dsw-static-neutral-bluish-950'), 'dark must keep the ORIGINAL app palette')
   const cards = read('src/components/settings/ThemeCards.tsx')
-  assert.ok(cards.includes("'soft'") && cards.includes('Coffee'), 'soft card missing')
+  /* v2.22 — خيارات الثيم نص فقط بلا أيقونات؛ بطاقة Soft تُعرف بمعرّفها ولوحتها الدافئة */
+  assert.ok(
+    cards.includes("'soft'") && cards.includes('avatarMenuSettingsDialogThemeSelectSoftOption') && cards.includes('#242019'),
+    'soft card missing (icon-free, identified by label + warm palette)'
+  )
   const cssCards = read('src/components/settings/ThemeCards.module.css')
   assert.ok(cssCards.includes('repeat(4, minmax(0, 1fr))'), 'cards grid must be overflow-safe 4 columns')
 })

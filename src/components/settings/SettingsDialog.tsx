@@ -1,22 +1,6 @@
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
-import {
-  Bell,
-  ChartNoAxesColumn,
-  Cloudy,
-  Database,
-  Globe,
-  MemoryChip,
-  Moon,
-  Palette,
-  Save,
-  Settings as SettingsIcon,
-  TrendingUp,
-  User,
-  UserRoundStar,
-  Volume2,
-  X,
-} from '../base/lucideMood.js'
+import { X } from '../base/lucideMood.js'
 import { IconDownloadOutline16, IconUploadOutline14 } from '../base/icons.js'
 import {
   BackupError,
@@ -69,46 +53,16 @@ export const SettingsPage = () => {
   return page === 'settings' ? <SettingsContent /> : null
 }
 
-const sections: { value: SettingsSection; label: TranslationKey; icon: ReactNode }[] = [
-  {
-    value: 'general',
-    label: 'settingDialogAsideGeneralOptionLabel',
-    icon: <SettingsIcon size={16} strokeWidth={1.8} />,
-  },
-  {
-    value: 'profile',
-    label: 'settingsSectionAccount',
-    icon: <User size={16} strokeWidth={1.8} />,
-  },
-  {
-    value: 'personality',
-    label: 'settingsSectionPersonality',
-    // v3.1 — أيقونة المستخدم بنجمة الرسمية (أمر المستخدم)
-    icon: <UserRoundStar size={16} strokeWidth={1.8} />,
-  },
-  {
-    value: 'providers',
-    label: 'settingDialogAsideProvidersOptionLabel',
-    // v3.1 — سحابة خفيفة رسمية بدل خادم الأسطر (أمر المستخدم)
-    icon: <Cloudy size={16} strokeWidth={1.8} />,
-  },
-  {
-    value: 'appearance',
-    label: 'settingDialogAsideAppearanceOptionLabel',
-    icon: <Palette size={16} strokeWidth={1.8} />,
-  },
-  {
-    value: 'memory',
-    label: 'settingDialogAsideMemoryOptionLabel',
-    icon: <MemoryChip size={16} strokeWidth={1.8} />,
-  },
-  {
-    value: 'usage',
-    label: 'settingDialogAsideUsageOptionLabel',
-    // v3.1 — الأعمدة الثلاثة النظيفة الرسمية (أمر المستخدم)
-    icon: <ChartNoAxesColumn size={16} strokeWidth={1.8} />,
-  },
-  { value: 'data', label: 'settingDialogAsideDataOptionLabel', icon: <Database size={16} strokeWidth={1.8} /> },
+/* v2.22 — نمط Mistral / DeepSeek / OpenAI: عناصر التنقل نص فقط، بلا أيقونات. */
+const sections: { value: SettingsSection; label: TranslationKey }[] = [
+  { value: 'general', label: 'settingDialogAsideGeneralOptionLabel' },
+  { value: 'profile', label: 'settingsSectionAccount' },
+  { value: 'personality', label: 'settingsSectionPersonality' },
+  { value: 'providers', label: 'settingDialogAsideProvidersOptionLabel' },
+  { value: 'appearance', label: 'settingDialogAsideAppearanceOptionLabel' },
+  { value: 'memory', label: 'settingDialogAsideMemoryOptionLabel' },
+  { value: 'usage', label: 'settingDialogAsideUsageOptionLabel' },
+  { value: 'data', label: 'settingDialogAsideDataOptionLabel' },
 ]
 
 const SettingsContent = () => {
@@ -156,7 +110,6 @@ const SettingsContent = () => {
                   replacePath(item.value === 'general' ? '/settings' : `/settings/${item.value === 'profile' ? 'account' : item.value}`)
                 }}
               >
-                {item.icon}
                 {t(item.label)}
               </button>
             ))}
@@ -322,15 +275,15 @@ const useHistoryDelete = () => {
   }
 }
 
+/* v2.22 — نمط Mistral / DeepSeek / OpenAI: صف الخيار نص فقط (عنوان + وصف)
+ * والمفتاح في الطرف — بلا أيقونة إطلاقاً. */
 const SettingRow = ({
-  Icon,
   label,
   description,
   checked,
   disabled,
   onChange,
 }: {
-  Icon: typeof Moon
   label: string
   description: string
   checked: boolean
@@ -338,9 +291,6 @@ const SettingRow = ({
   onChange: (value: boolean) => void
 }) => (
   <div className={clsx(styles.cell, styles.row, styles.settingRow)}>
-    <span className={styles.rowIcon} aria-hidden>
-      <Icon size={16} strokeWidth={1.8} />
-    </span>
     <div className={styles.text}>
       <div className={styles.label}>{label}</div>
       <div className={styles.description}>{description}</div>
@@ -356,7 +306,6 @@ const WebSearchRow = () => {
   const webSearchEnabled = useSettings((state) => state.webSearchEnabled)
   return (
     <SettingRow
-      Icon={Globe}
       label={t('settingsWebSearchLabel')}
       description={t('settingsWebSearchDesc')}
       checked={webSearchEnabled}
@@ -370,7 +319,6 @@ const SoundRow = () => {
   const soundEnabled = useSettings((state) => state.soundEnabled)
   return (
     <SettingRow
-      Icon={Volume2}
       label={t('soundLabel')}
       description={t('soundDesc')}
       checked={soundEnabled}
@@ -384,7 +332,6 @@ const AutoSaveRow = () => {
   const autoSave = useSettings((state) => state.autoSave)
   return (
     <SettingRow
-      Icon={Save}
       label={t('autoSaveLabel')}
       description={t('autoSaveDesc')}
       checked={autoSave}
@@ -400,7 +347,6 @@ const EvolutionRow = () => {
   const skillEvolution = useEngineSettings((state) => state.skillEvolution)
   return (
     <SettingRow
-      Icon={TrendingUp}
       label={t('engineSkillEvolution')}
       description={t('engineSkillEvolutionHint')}
       checked={skillEvolution}
@@ -416,7 +362,6 @@ const BrowserNotificationsRow = () => {
     typeof Notification !== 'undefined' && Notification.permission === 'denied'
   return (
     <SettingRow
-      Icon={Bell}
       label={t('browserNotificationsLabel')}
       description={permissionDenied ? t('browserNotificationsDenied') : t('browserNotificationsDesc')}
       checked={enabled}

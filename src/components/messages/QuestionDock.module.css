@@ -1,5 +1,7 @@
 /* Question dock — the live question card sits right above the composer and
-   rises out of it (Mistral Vibe reference). */
+   rises out of it (Mistral Le Chat reference). On answer, the card fades
+   (card-out inside InteractiveCards) while the dock collapses its measured
+   height so the composer glides up in one motion (v2.22). */
 
 .dock {
   display: flex;
@@ -11,6 +13,25 @@
 }
 
 .dock > * {
+  width: 100%;
+  max-width: 640px;
+}
+
+/* v2.22 — exit pass: the height was snapshotted into --exit-h; animate it to
+   zero together with the bottom margin, overflow hidden clips the fading
+   card. After DOCK_EXIT_MS the dock unmounts entirely. */
+.dockExit {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: var(--exit-h, 0px);
+  margin-bottom: 8px;
+  overflow: hidden;
+  animation: dock-collapse 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.dockExit > * {
   width: 100%;
   max-width: 640px;
 }
@@ -27,13 +48,29 @@
   }
 }
 
+@keyframes dock-collapse {
+  to {
+    height: 0;
+    margin-bottom: 0;
+  }
+}
+
 :global(body.motion-off) .dock,
 :global(body.motion-reduced) .dock {
   animation: none;
 }
 
+/* No motion: the exit collapses at once instead of animating. */
+:global(body.motion-off) .dockExit,
+:global(body.motion-reduced) .dockExit {
+  animation: none;
+  height: 0;
+  margin-bottom: 0;
+}
+
 @media (max-width: 600px) {
-  .dock {
+  .dock,
+  .dockExit {
     margin-bottom: 6px;
   }
 }

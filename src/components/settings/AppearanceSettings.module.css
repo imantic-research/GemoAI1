@@ -22,18 +22,6 @@
   flex-shrink: 0;
 }
 
-.sectionIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--dsw-alias-button-ghost-active-fill);
-  color: var(--dsw-alias-brand-text);
-}
-
 .sectionText {
   display: flex;
   flex: 1;
@@ -172,12 +160,6 @@
   .sectionDesc {
     font-size: 12.5px;
     line-height: 18px;
-  }
-
-  .sectionIcon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
   }
 
   /* الكثافة: صف كامل بعرض البطاقة — شريحتان متساويتان بارتفاع لمس مريح */

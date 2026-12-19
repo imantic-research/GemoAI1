@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { Monitor, Moon, Sun, Coffee } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setThemePreference, useSettings } from '../../services/settings.js'
 import styles from './ThemeCards.module.css'
@@ -7,7 +6,6 @@ import styles from './ThemeCards.module.css'
 type ThemeOption = {
   value: 'light' | 'dark' | 'soft' | 'system'
   labelKey: string
-  Icon: typeof Sun
   /** ألوان المعاينة المصغّرة — كل بطاقة ترسم نفسها بلوحة وضعها الفعلي */
   palette: { bg: string; bar: string; barSoft: string; toggle: string; knob: string }
 }
@@ -16,24 +14,23 @@ type ThemeOption = {
  * الجولة 8 — أربع بطاقات مرجع MiniMax: Light / Dark (لوحة التطبيق الأصلية) /
  * Soft «ناعم» (القاعدة الدافئة المريحة) / System. زر المعاينة الداخلي يتفعّل
  * على البطاقة المختارة كما في المرجع، والثيم المختار يطبّق على الواجهة كاملة.
+ * v2.22 — نمط Mistral / DeepSeek / OpenAI: خيارات الإعدادات نص فقط بلا أيقونات،
+ * ومعاينة الألوان تبقى لأنها عيّنة حقيقية للوضع لا رمز زخرفي.
  */
 const OPTIONS: ThemeOption[] = [
   {
     value: 'light',
     labelKey: 'avatarMenuSettingsDialogThemeSelectLightOption',
-    Icon: Sun,
     palette: { bg: '#f4f5f7', bar: '#d4d7dd', barSoft: '#e2e5ea', toggle: '#181a20', knob: '#f4f5f7' },
   },
   {
     value: 'dark',
     labelKey: 'avatarMenuSettingsDialogThemeSelectDarkOption',
-    Icon: Moon,
     palette: { bg: '#151517', bar: '#4a4a52', barSoft: '#33333a', toggle: '#e3e4e8', knob: '#151517' },
   },
   {
     value: 'soft',
     labelKey: 'avatarMenuSettingsDialogThemeSelectSoftOption',
-    Icon: Coffee,
     /* الجولة 9: لوحة Soft أدفأ وأفتح من Dark بدرجة واضحة — القياس البصري أثبت
        أن 151517 مقابل 1a1917 متجاورتان تذوب الحدود بينهما */
     palette: { bg: '#242019', bar: '#6a6154', barSoft: '#4a443a', toggle: '#efe7d8', knob: '#242019' },
@@ -41,7 +38,6 @@ const OPTIONS: ThemeOption[] = [
   {
     value: 'system',
     labelKey: 'avatarMenuSettingsDialogThemeSelectSystemOption',
-    Icon: Monitor,
     /* الجولة 9: تقسيم عمودي حاد 50/50 بدل القطرية المتشعبة التي بدت كخلل بصري */
     palette: {
       bg: 'linear-gradient(90deg, #f4f5f7 50%, #151517 50%)',
@@ -60,7 +56,7 @@ export const ThemeCards = () => {
   return (
     <div className={clsx(styles.cell)}>
       <div className={styles.head}>
-        {OPTIONS.map(({ value, labelKey, Icon, palette }) => {
+        {OPTIONS.map(({ value, labelKey, palette }) => {
           const selected = themePreference === value
           const on = selected
           return (
@@ -92,7 +88,6 @@ export const ThemeCards = () => {
                 </span>
               </button>
               <span className={clsx(styles.label, selected && styles.labelSelected)}>
-                <Icon size={13} strokeWidth={1.8} aria-hidden />
                 {t(labelKey as never)}
               </span>
             </div>

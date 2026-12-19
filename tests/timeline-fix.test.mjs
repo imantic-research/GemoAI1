@@ -395,9 +395,57 @@ test('timeline-fix v2.21: the dock is the only question surface and never hides 
 
   const cards = read('src/components/messages/InteractiveCards.tsx')
   assert.ok(
-    cards.includes('if (state.done || (!docked && context))'),
-    'only the docked card renders; done cards collapse'
+    cards.includes('if ((state.done && !exiting) || (!docked && context))'),
+    'v2.22 guard: only the docked card renders; done collapses after the exit fade'
   )
   assert.ok(cards.includes('markCardDone(key'), 'answering marks the card done so the dock unmounts')
   assert.ok(cards.includes('sendMessage(context.sessionId)'), 'the answer leaves as a normal user message')
+})
+
+test('timeline-fix v2.22: Mistral Le Chat card — one-click send, exit fade, no choice icons in settings', () => {
+  const cards = read('src/components/messages/InteractiveCards.tsx')
+  /* بطاقة الخطوة الواحدة أحادية الاختيار: نقرة واحدة تختار وترسل فوراً */
+  assert.ok(cards.includes('const clickSends = pageCount === 1 && !isMulti && !step.freeText'), 'single-step single-select sends on first click (Mistral behavior)')
+  assert.ok(cards.includes("send(false, false, { [step.id]: { selected: next, custom: stepState.custom } })"), 'the first click passes its selection as the send override')
+  /* الإرسال يقرأ دائماً من حالات الخطوات (البطاقة المفردة خطوة main) */
+  assert.ok(cards.includes("const stepStates = override ?? state.stepStates"), 'send reads step states with a one-click override')
+  /* حزام الأمان أثناء البث: الجواب يُحفظ ويرسل لحظة انتهاء الرد */
+  assert.ok(cards.includes('queuedRef.current = true'), 'answering while streaming queues the reply')
+  /* لقطة الخروج: البطاقة تتلاشى بختياراتها الأخيرة ثم ينسدل الحوض */
+  assert.ok(cards.includes('styles.cardExit'), 'the exiting card renders the exit snapshot')
+
+  const dock = read('src/components/messages/QuestionDock.tsx')
+  assert.ok(dock.includes('DOCK_EXIT_MS'), 'the dock owns a timed exit pass')
+  assert.ok(dock.includes('setExitHeight(innerRef.current?.offsetHeight ?? 0)'), 'the exit snapshots the measured card height')
+  assert.ok(dock.includes("'--exit-h'") || dock.includes('--exit-h'), 'the collapse height feeds the CSS transition')
+  assert.ok(dock.includes('exiting={exitHeight !== null}'), 'the docked card is told it is exiting')
+
+  const dockCss = read('src/components/messages/QuestionDock.module.css')
+  assert.ok(dockCss.includes('.dockExit'), 'the dock has a dedicated exit class')
+  assert.ok(dockCss.includes('--exit-h'), 'the exit class animates from the snapshot height')
+
+  const interactive = read('src/services/chat/interactive.ts')
+  assert.ok(
+    interactive.includes('updateCard(key, (state) => ({\n    ...state,'),
+    'v2.22 markCardDone spreads the live state so the exit snapshot keeps the last choices'
+  )
+  assert.equal(
+    interactive.includes('stepStates: {}, done: true'),
+    false,
+    'markCardDone no longer wipes the step states'
+  )
+
+  /* الإعدادات بنمط Mistral / DeepSeek / OpenAI: نص فقط بلا أيقونات في كل الاختيارات */
+  const settingsDialog = read('src/components/settings/SettingsDialog.tsx')
+  assert.equal(settingsDialog.includes('rowIcon'), false, 'General setting rows carry no icon box')
+  assert.ok(settingsDialog.includes("import { X } from '../base/lucideMood.js'"), 'lucide shrinks to the functional dialog-close X only')
+  assert.ok(settingsDialog.includes('{ value: \'general\', label: \'settingDialogAsideGeneralOptionLabel\' }'), 'nav items are text-only entries')
+
+  const appearance = read('src/components/settings/AppearanceSettings.tsx')
+  assert.equal(appearance.includes('sectionIcon'), false, 'Appearance section headers have no icon chip')
+  assert.equal(appearance.includes('lucideMood'), false, 'Appearance imports no lucide icons')
+
+  const themeCards = read('src/components/settings/ThemeCards.tsx')
+  assert.equal(themeCards.includes('Icon'), false, 'theme choices are icon-free (palette previews stay)')
+  assert.equal(themeCards.includes('lucideMood'), false, 'ThemeCards imports no lucide icons')
 })

@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { Scaling, ZapIcon } from '../base/lucideMood.js'
 import { Switch } from '../base/Switch.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
@@ -23,14 +22,13 @@ export const AppearanceSettings = () => {
   )
 }
 
+/* v2.22 — نمط Mistral / DeepSeek / OpenAI: رأس القسم نص فقط، بلا أيقونة. */
 const SectionShell = ({
-  Icon,
   title,
   description,
   trailing,
   children,
 }: {
-  Icon: typeof Scaling
   title: string
   description?: string
   trailing?: React.ReactNode
@@ -38,9 +36,6 @@ const SectionShell = ({
 }) => (
   <div className={clsx(settingsStyles.cell, styles.section)}>
     <div className={styles.sectionHead}>
-      <span className={styles.sectionIcon}>
-        <Icon size={16} strokeWidth={1.8} />
-      </span>
       <div className={styles.sectionText}>
         <div className={settingsStyles.label}>{title}</div>
         {description ? <div className={styles.sectionDesc}>{description}</div> : null}
@@ -56,7 +51,6 @@ const Motion = () => {
   const reduceMotion = useSettings((state) => state.reduceMotion)
   return (
     <SectionShell
-      Icon={ZapIcon}
       title={t('motionLabel')}
       description={t('motionDesc')}
       trailing={
@@ -75,7 +69,6 @@ const Density = () => {
   ]
   return (
     <SectionShell
-      Icon={Scaling}
       title={t('densityLabel')}
       description={t('densityDesc')}
       trailing={

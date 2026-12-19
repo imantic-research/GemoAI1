@@ -1,25 +1,24 @@
-/* Question UI — v2.18 rebuilt from scratch on the Mistral Vibe reference.
+/* Question UI — v2.22 rebuilt pixel-faithful on the Mistral Le Chat card.
  *
- * One quiet elevated card inside the thread: the question is the header with a
- * close X. Options are compact numbered rows (selected row gets a soft fill and
- * an up-arrow send mark on its trailing edge). The free-text row carries the
- * next number and the placeholder "Type your answer…". The footer has no
- * divider: a circular send button sits on the trailing edge (muted when idle,
- * brand when ready); multi-step cards add step pills + previous/next.
- * Opening: the card slides up with a short fade, rows stagger lightly, and the
- * stage animates to the next step's height. */
+ * The question is the header (15.5px/600) with a bare close X. Options are
+ * title-only numbered rows (24px chip + one line) that fill softly on hover
+ * and selection — no descriptions, no badges, no preselection. The
+ * "Type your answer…" row ends with the inline send button (34px rounded
+ * square, muted idle → brand ready). Single-step cards have no footer band at
+ * all; the card hugs its content. Multi-step keeps quiet pills + prev/next.
+ * Exit: the card fades down while QuestionDock collapses its height. */
 
 .card {
   width: 100%;
   max-width: 640px;
   margin: 10px 0;
-  padding: 12px 10px 8px;
+  padding: 12px 12px 10px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 16px;
   background: var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-l1));
   box-shadow:
-    0 1px 2px color-mix(in srgb, #000 8%, transparent),
-    0 12px 32px color-mix(in srgb, #000 12%, transparent);
+    0 1px 2px color-mix(in srgb, #000 7%, transparent),
+    0 10px 30px color-mix(in srgb, #000 10%, transparent);
   animation: card-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -29,28 +28,34 @@
   max-width: 100%;
   margin: 0;
   border-radius: 18px;
-  border-color: color-mix(in srgb, var(--dsw-alias-border-l2) 80%, var(--dsw-alias-label-primary) 6%);
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l2) 82%, var(--dsw-alias-label-primary) 6%);
   box-shadow:
-    0 1px 2px color-mix(in srgb, #000 10%, transparent),
-    0 18px 48px color-mix(in srgb, #000 22%, transparent);
+    0 1px 2px color-mix(in srgb, #000 8%, transparent),
+    0 16px 44px color-mix(in srgb, #000 18%, transparent);
   animation: none;
+}
+
+/* v2.22 — the answered snapshot during the dock's exit: quiet fade + settle. */
+.cardExit {
+  pointer-events: none;
+  animation: card-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
 }
 
 .header {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 2px 2px 0 8px;
+  padding: 2px 4px 0 10px;
 }
 
 .question {
   flex: 1;
   min-width: 0;
   padding-top: 3px;
-  font-size: 14.5px;
-  line-height: 20px;
+  font-size: 15.5px;
+  line-height: 22px;
   font-weight: 600;
-  letter-spacing: 0.005em;
+  letter-spacing: 0.004em;
   color: var(--dsw-alias-label-primary);
   overflow-wrap: anywhere;
 }
@@ -88,17 +93,9 @@
   }
 }
 
-.description {
-  margin: 2px 8px 0;
-  font-size: 12.5px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  overflow-wrap: anywhere;
-}
-
 .stage {
   height: var(--stage-h, auto);
-  margin-top: 10px;
+  margin-top: 8px;
   overflow: hidden;
   transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -110,18 +107,18 @@
 .rows {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
-/* ---------- Option row ---------- */
+/* ---------- Option row (Mistral: chip + one title line) ---------- */
 
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  min-height: 40px;
-  padding: 7px 10px;
+  min-height: 44px;
+  padding: 8px 10px;
   border: none;
   border-radius: 10px;
   background: none;
@@ -137,7 +134,7 @@
     color 0.16s var(--ds-ease-in-out);
 
   &:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--dsw-alias-label-primary) 4.5%, transparent);
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
     color: var(--dsw-alias-label-primary);
   }
 
@@ -164,12 +161,12 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   border: none;
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -184,52 +181,18 @@
   background: var(--dsw-alias-brand-primary);
 }
 
-.rowBody {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
-}
-
 .rowTitle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 14px;
-  line-height: 20px;
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  line-height: 21px;
   font-weight: 500;
   color: inherit;
   overflow-wrap: anywhere;
 }
 
-.rowTitleText {
-  min-width: 0;
-}
-
-.recommended {
-  padding: 0 6px;
-  border-radius: 100px;
-  background: color-mix(in srgb, var(--dsw-alias-status-success, #22c55e) 14%, transparent);
-  color: var(--dsw-alias-status-success, #16a34a);
-  font-size: 10px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.rowDescription {
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--dsw-alias-label-tertiary);
-  overflow-wrap: anywhere;
-}
-
-.rowSelected .rowDescription {
-  color: var(--dsw-alias-label-secondary);
-}
-
+/* The trailing send arrow: hidden until the row is hovered or selected —
+   the quiet Mistral hint that a click sends. */
 .rowSend {
   flex: none;
   display: inline-grid;
@@ -237,7 +200,18 @@
   width: 22px;
   height: 22px;
   color: var(--dsw-alias-label-secondary);
-  animation: send-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 0;
+  transform: translateX(-2px);
+  transition:
+    opacity 0.16s var(--ds-ease-in-out),
+    transform 0.16s var(--ds-ease-in-out);
+}
+
+.row:hover:not(:disabled) .rowSend,
+.rowSelected .rowSend,
+.row:focus-visible .rowSend {
+  opacity: 1;
+  transform: none;
 }
 
 /* ---------- Inline "Type your answer…" row ---------- */
@@ -262,7 +236,7 @@
 }
 
 .freeTextKey {
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .freeTextInput {
@@ -273,8 +247,8 @@
   background: none;
   color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 14.5px;
+  line-height: 21px;
   min-height: 22px;
   outline: none;
 
@@ -287,22 +261,95 @@
   }
 }
 
-/* ---------- Footer: step pills + prev/next, send at the trailing edge ---------- */
+/* ---------- Inline send button (inside the answer row, Mistral style) ----- */
+
+.inlineSend {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  transition:
+    background-color 0.16s var(--ds-ease-in-out),
+    color 0.16s var(--ds-ease-in-out),
+    transform 0.12s var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+    color: var(--dsw-alias-label-secondary);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.inlineSendReady {
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-absolute-white, #fff);
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-brand-primary);
+    color: var(--dsw-alias-absolute-white, #fff);
+    filter: brightness(1.08);
+  }
+}
+
+.inlineSendDanger {
+  background: var(--dsw-alias-status-danger, #ef4444);
+  color: var(--dsw-alias-absolute-white, #fff);
+
+  &:disabled {
+    background: color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 18%, transparent);
+    color: color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 70%, transparent);
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-status-danger, #ef4444);
+    color: var(--dsw-alias-absolute-white, #fff);
+  }
+}
+
+/* Last multi-select step without a free-text row: a quiet right-aligned send. */
+.slimSendRow {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 2px 0;
+}
+
+/* Tiny queued-while-streaming note — one quiet line, no band. */
+.waitRow {
+  padding: 6px 12px 0;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: end;
+}
+
+/* ---------- Multi-step footer: quiet pills + prev/next only ---------- */
 
 .footer {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  margin-top: 6px;
-  padding: 0 2px 0 4px;
-}
-
-.footerLead {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  min-width: 0;
+  min-height: 28px;
+  margin-top: 6px;
+  padding: 0 4px;
 }
 
 .pills {
@@ -339,6 +386,7 @@
   align-items: center;
   gap: 4px;
   flex: none;
+  margin-inline-start: auto;
 }
 
 .navPrev {
@@ -405,102 +453,6 @@
   }
 }
 
-.footerActions {
-  margin-inline-start: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-
-.waitNote {
-  font-size: 11.5px;
-  line-height: 16px;
-  color: var(--dsw-alias-label-tertiary);
-  white-space: nowrap;
-}
-
-.sendButton {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--dsw-alias-brand-primary);
-  color: var(--dsw-alias-absolute-white, #fff);
-  cursor: pointer;
-  transition:
-    background-color 0.16s var(--ds-ease-in-out),
-    color 0.16s var(--ds-ease-in-out),
-    transform 0.12s var(--ds-ease-in-out);
-
-  &:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
-
-  &:active:not(:disabled) {
-    transform: scale(0.94);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--dsw-alias-brand-text);
-    outline-offset: 2px;
-  }
-
-  &:disabled {
-    background: color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);
-    color: var(--dsw-alias-label-tertiary);
-    cursor: default;
-  }
-}
-
-.sendButtonCompact {
-  width: 28px;
-  height: 28px;
-}
-
-.sendDanger {
-  background: var(--dsw-alias-status-danger, #ef4444);
-
-  &:disabled {
-    background: color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 18%, transparent);
-    color: color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 70%, transparent);
-  }
-}
-
-/* ---------- Answered summary (card collapses to one quiet line) ---------- */
-
-.dismissed {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 640px;
-  padding: 8px 12px;
-  background: none;
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.answeredIcon {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 100px;
-  background: color-mix(in srgb, var(--dsw-alias-status-success, #22c55e) 16%, transparent);
-  color: var(--dsw-alias-status-success, #16a34a);
-  font-size: 12px;
-}
-
-.answeredText {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
-  overflow-wrap: anywhere;
-}
-
 @keyframes card-in {
   from {
     opacity: 0;
@@ -513,17 +465,17 @@
   }
 }
 
+@keyframes card-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+
 @keyframes row-in {
   from {
     opacity: 0;
     transform: translateY(5px);
-  }
-}
-
-@keyframes send-in {
-  from {
-    opacity: 0;
-    transform: translateY(2px) scale(0.9);
   }
 }
 
