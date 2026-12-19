@@ -244,10 +244,10 @@ test('v0.7.6: حركة النص تعمل دائماً — لا قفل Beta mood 
   assert.ok(!read('src/components/messages/timeline/ActivityTimeline.tsx').includes('ds-streaming-tail'), 'tail class gone from the thinking row')
 
   // 4) البث v2.2: كشف OpenCode المُوقّت — الدفعات الصغيرة فورية (لا typewriter)
-  //    والتراكم الكبير يُكشف بشرائح 24ms عند حدود الكلمات.
+  //    والتراكم الكبير يُكشف بشرائح 12ms (v2.24: ضعف السرعة) عند حدود الكلمات.
   const paced = read('src/services/chat/pacedText.ts')
   assert.ok(paced.includes('TEXT_RENDER_IMMEDIATE = 512'), 'small deltas render instantly (no artificial delay)')
-  assert.ok(paced.includes('TEXT_RENDER_PACE_MS = 24'), 'paced catch-up steps (OpenCode)')
+  assert.ok(paced.includes('TEXT_RENDER_PACE_MS = 12'), 'paced catch-up steps (v2.24: 2x faster)')
   assert.ok(!exists('src/components/messages/useSmoothStream.ts'), 'vestigial no-op smooth stream deleted')
   const hook = read('src/components/markdown/usePacedText.ts')
   assert.ok(hook.includes('usePacedText'), 'single reveal hook for all streaming text')

@@ -27,8 +27,10 @@ const SHELL_CACHE = 'gemo-shell-v1'
 const RUNTIME_CACHE = 'gemo-runtime-v1'
 const CACHE_ALLOWLIST = [SHELL_CACHE, RUNTIME_CACHE]
 
-/** Capped so a long-lived install cannot grow unbounded across releases. */
-const RUNTIME_CACHE_MAX_ENTRIES = 120
+/** Capped so a long-lived install cannot grow unbounded across releases.
+ *  v2.24 (تحسين نظام الكاش): 200 مدخل بدل 120 — أصول /static/* المحشورة
+ *  تبقى أطول بين النشرات فيقل تنزيلها المتكرر. */
+const RUNTIME_CACHE_MAX_ENTRIES = 200
 
 const PRECACHE_URLS = [
   '/',
@@ -81,9 +83,8 @@ const trimRuntimeCache = async (): Promise<void> => {
     return
   }
   const overflow = keys.length - RUNTIME_CACHE_MAX_ENTRIES
-  for (const request of keys.slice(0, overflow)) {
-    await cache.delete(request)
-  }
+  // v2.24 — حذف متوازٍ للفائض بدل حلقة تسلسلية تنتظر كل حذف.
+  await Promise.all(keys.slice(0, overflow).map((request) => cache.delete(request)))
 }
 
 const precacheShell = async (): Promise<void> => {

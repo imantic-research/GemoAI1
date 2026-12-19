@@ -15,10 +15,11 @@ import {
  * `live` follows the real stream state. While live, small deltas (≤512 chars
  * of backlog) render in the same frame — no typewriter, no artificial delay.
  * A big backlog (tool continuation, refresh resume, network burst) reveals in
- * word-snapped paced slices every 24ms so parse/layout cost never lands in one
- * spike. When `live` turns false the current text shows immediately (settled).
+ * word-snapped paced slices every 12ms (v2.24: 2× faster than 24ms) so
+ * parse/layout cost never lands in one spike. When `live` turns false the
+ * current text shows immediately (settled).
  *
- * A pending 24ms tick belongs to the current attempt. New deltas during that
+ * A pending 12ms tick belongs to the current attempt. New deltas during that
  * step keep the attempt, so the hook keeps the timer running instead of
  * resetting it on every token — the catch-up advances while the stream is
  * still active, never only after it stops.

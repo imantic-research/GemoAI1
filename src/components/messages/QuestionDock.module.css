@@ -16,8 +16,10 @@
    الرسائل نفسه)، فحافتاها تطابقان حافتي صندوق الإرسال حرفياً — لا سقف
    640px يزيحها يميناً عن الرقائق والنص في الشاشات العريضة. */
 .dock > * {
+  /* v2.24 — min-width: 0 يمنع أي طفل عريض من توسيع الحوض أفقيًا (الهاتف/آيفون) */
   width: 100%;
   max-width: 100%;
+  min-width: 0;
 }
 
 /* v2.22 — exit pass: the height was snapshotted into --exit-h; animate it to
@@ -71,7 +73,7 @@
   margin-bottom: 0;
 }
 
-@media (max-width: 600px) {
+@media not all and (min-width: 768px) {
   .dock,
   .dockExit {
     margin-bottom: 6px;

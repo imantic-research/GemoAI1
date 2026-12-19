@@ -23,7 +23,10 @@
  * giant ones.
  */
 
-export const TEXT_RENDER_PACE_MS = 24
+/* v2.24 (أمر «تزيد 100% تسرع خروج كلام»): الإيقاع 24ms ← 12ms — ضعف سرعة
+   كشف التراكم (256 حرفاً كل 12ms بدل كل 24ms) = +100% بلا تغيير حجم الشريحة
+   ولا قطع الكلمات. */
+export const TEXT_RENDER_PACE_MS = 12
 /** A live backlog up to this many characters shows at once; a larger one reveals in paced slices. */
 export const TEXT_RENDER_IMMEDIATE = 512
 const SLICE_CHARS = 256

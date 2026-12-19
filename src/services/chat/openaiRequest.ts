@@ -13,7 +13,9 @@ export { estimateImageTokens } from '../uploads/imageCompress.js'
 
 type CachedImage = { dataUrl: string; width: number; height: number }
 const dataUrlCache = new Map<string, CachedImage>()
-const DATA_URL_CACHE_MAX = 16
+/* v2.24 (تحسين نظام الكاش): سقف 32 بدل 16 + إخلاء LRU فعلي داخل حلقة —
+   إعادة إرسال نفس الصور في جولات متعددة تعود من الذاكرة بلا إعادة ضغط. */
+const DATA_URL_CACHE_MAX = 32
 const imageCacheKey = (file: FileAttachment): string =>
   `${file.id}:${file.size}:${file.mimeType}`
 
@@ -80,11 +82,12 @@ export const loadImageDataUrls = async (
       if (result.width > 0 && result.height > 0) {
         imageDims.set(id, { width: result.width, height: result.height })
       }
-      if (dataUrlCache.size > DATA_URL_CACHE_MAX) {
+      while (dataUrlCache.size > DATA_URL_CACHE_MAX) {
         const oldest = dataUrlCache.keys().next().value
-        if (oldest !== undefined) {
-          dataUrlCache.delete(oldest)
+        if (oldest === undefined) {
+          break
         }
+        dataUrlCache.delete(oldest)
       }
     }
   }

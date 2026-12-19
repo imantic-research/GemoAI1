@@ -9,8 +9,14 @@
  * Exit: the card fades down while QuestionDock collapses its height. */
 
 .card {
+  /* v2.24 (أمر «شوف صور كيف تصميم مخرب … بي أصفر دائرة صلحها»): الجذر المقيس
+     للبروز الأيمن — البطاقة كانت content-box، فعرضها 100% + حشوة 12×2 +
+     حد 1×2 = عرض الحوض +26px في كل الأجهزة (تحت/الحافة المقصوصة في الصورة).
+     border-box يجعل حافتها تطابق حافة صندوق الإرسال حرفياً بلا زيادة. */
+  box-sizing: border-box;
   width: 100%;
   max-width: 640px;
+  min-width: 0;
   margin: 10px 0;
   padding: 12px 12px 10px;
   border: 1px solid var(--dsw-alias-border-l2);
@@ -45,7 +51,11 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 2px 4px 0 10px;
+  /* v2.24 — حشوة منطقية: في RTL كانت الحشوة الفيزيائية تقلب الجهتين
+     (السؤال يزاح يميناً وX يلتصق يساراً) — inline يتبع اتجاه الواجهة. */
+  padding-block-start: 2px;
+  padding-inline: 10px 4px;
+  min-width: 0;
 }
 
 .question {
@@ -69,7 +79,8 @@
      بمساحة لمس مريحة على الجوال بلا أي تغيير بصري آخر. */
   width: 32px;
   height: 32px;
-  margin: -2px -4px 0 0;
+  margin-block-start: -2px;
+  margin-inline-end: -4px;
   padding: 0;
   border: none;
   border-radius: 9px;
@@ -502,6 +513,68 @@
   from {
     opacity: 0;
     transform: translateX(var(--slide-x, 26px));
+  }
+}
+
+/* v2.24 — الهاتف/آيفون: مقاس واحد مضبوط ليس أكبر من اللازم (أمر «مره على
+   مقاسه و ماهوا كبير تمام … حتي علي هاتف و ايفون»): حشوة أضيق وصفوف لمس
+   42px، ومُدخل بحجم 16px كي لا يُكبّر Safari على iOS الصفحة عند التركيز
+   (أي input أصغر من 16px يفتح تكبيراً تلقائياً فيكسر التتبع والمقاس). */
+@media not all and (min-width: 768px) {
+  .card {
+    padding: 10px 10px 8px;
+    border-radius: 16px;
+  }
+
+  .cardDocked {
+    border-radius: 16px;
+  }
+
+  .header {
+    padding-block-start: 1px;
+    padding-inline: 8px 2px;
+  }
+
+  .question {
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .stage {
+    margin-top: 6px;
+  }
+
+  .row {
+    min-height: 42px;
+    gap: 10px;
+    padding: 7px 8px;
+  }
+
+  .rowTitle {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .freeTextInput {
+    font-size: 16px;
+    line-height: 22px;
+    min-height: 24px;
+  }
+}
+
+@media not all and (min-width: 381px) {
+  .card {
+    padding: 10px 8px 8px;
+  }
+
+  .row {
+    gap: 8px;
+    padding: 7px 6px;
+  }
+
+  .rowKey {
+    width: 22px;
+    height: 22px;
   }
 }
 

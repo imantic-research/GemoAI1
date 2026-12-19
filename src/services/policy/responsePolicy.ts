@@ -48,6 +48,20 @@ const INTERNAL_LINE_PATTERNS: RegExp[] = [
 
 const CLAUSE_CONNECTOR = /^[\s،,;:：—–-]+/
 
+/* v2.24 (أمر «تصلح جوده الإخراج»): تطبيع هادئ لنص الرد النهائي — CRLF→LF،
+   المسافات غير الكاسرة → عادية، حذف المحارف الخفية (ZWSP/FEFF/soft hyphen)
+   وضغط الفراغات الرأسية الزائدة إلى سطرين فارغين كحد أقصى. يطبق على النثر
+   فقط، فلا تلمس سياجات الكود ولا مسافات السطر الصلب (سطران في نهاية السطر). */
+const OUTPUT_SPACE_LIKE = /[\u00A0\u202F]/g
+const OUTPUT_INVISIBLE = /[\u200B\uFEFF\u00AD]/g
+
+export const normalizeReplyText = (text: string): string =>
+  text
+    .replace(/\r\n?/g, '\n')
+    .replace(OUTPUT_SPACE_LIKE, ' ')
+    .replace(OUTPUT_INVISIBLE, '')
+    .replace(/\n{3,}/g, '\n\n')
+
 const splitByFences = (text: string): { code: boolean; text: string }[] => {
   const segments: { code: boolean; text: string }[] = []
   const fence = /```[^\n]*\n[\s\S]*?(?:```|$)/g
@@ -79,7 +93,7 @@ export const screenReplyText = (raw: string): ScreenedReply => {
       if (code) {
         return text
       }
-      const lines = text.split('\n').map((line) => {
+      const lines = normalizeReplyText(text).split('\n').map((line) => {
         if (INTERNAL_LINE_PATTERNS.some((pattern) => pattern.test(line))) {
           linesRemoved += 1
           return ''

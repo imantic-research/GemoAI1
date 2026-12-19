@@ -62,7 +62,7 @@ test('v2.2 machine: a large backlog reveals in paced slices, never postponed by 
   state = transitionPacedText(state, { type: 'sync', text: big, live: true })
   assert.equal(state.status, 'pacing', 'backlog > 512 starts paced catch-up')
   // سلوك OpenCode حرفياً: الخطوة تبدأ بما هو معروض، وأول شريحة تظهر مع
-  // أول نبضة (24ms — إيقاع الكشف الأدنى، لا تأخير تمهيدي).
+  // أول نبضة (12ms — إيقاع الكشف الأدنى v2.24، لا تأخير تمهيدي).
   state = transitionPacedText(state, { type: 'tick', attempt: state.attempt })
   assert.ok(state.shown.length > 0 && state.shown.length < big.length, 'a first slice is revealed on the first tick')
   // دفعة أثناء الخطوة لا تؤجّل الشريحة التالية (نفس attempt).
@@ -101,9 +101,9 @@ test('v2.2 machine: settling (live=false) shows the full text at once', () => {
   assert.equal(state.shown, big)
 })
 
-test('v2.2 machine: constants match the OpenCode port', () => {
+test('v2.2 machine: constants match the OpenCode port (v2.24: 2x reveal speed)', () => {
   assert.equal(TEXT_RENDER_IMMEDIATE, 512)
-  assert.equal(TEXT_RENDER_PACE_MS, 24)
+  assert.equal(TEXT_RENDER_PACE_MS, 12, 'v2.24 — reveal interval halved from 24ms to 12ms (+100% speed)')
 })
 
 test('v2.3 machine: a delta during a pace step keeps the scheduled tick (never postponed)', () => {
@@ -112,7 +112,7 @@ test('v2.3 machine: a delta during a pace step keeps the scheduled tick (never p
   state = transitionPacedText(state, { type: 'sync', text: big, live: true })
   assert.equal(state.status, 'pacing')
   const next = transitionPacedText(state, { type: 'sync', text: `${big} more`, live: true })
-  assert.ok(keepsPaceTimer(state, next), 'same attempt → the pending 24ms tick stays valid')
+  assert.ok(keepsPaceTimer(state, next), 'same attempt → the pending 12ms tick stays valid')
   const ticked = transitionPacedText(next, { type: 'tick', attempt: next.attempt })
   assert.ok(!keepsPaceTimer(next, ticked), 'a new attempt needs its own tick')
   const settled = transitionPacedText(next, { type: 'sync', text: 'short', live: true })

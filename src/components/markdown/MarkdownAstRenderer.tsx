@@ -15,14 +15,19 @@ import { InlineMath, MathBlock } from './MathFormula.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { INTERACTIVE_FENCE, parseInteractiveSpec, type InteractiveSpec } from '../../services/chat/interactive.js'
 
+/* v2.24 (تحسين نظام الكاش): LRU 128 مدخلاً — كل ضربة تعيد ترتيب المدخل
+   فلا يطرد الطلب المتكرر نفسه، وسقف صريح يمنع أي تضخم للذاكرة. */
+const INTERACTIVE_SPEC_CACHE_MAX = 128
 const interactiveSpecCache = new Map<string, InteractiveSpec | null>()
 const parseInteractiveSpecCached = (raw: string): InteractiveSpec | null => {
   const cached = interactiveSpecCache.get(raw)
   if (cached !== undefined) {
+    interactiveSpecCache.delete(raw)
+    interactiveSpecCache.set(raw, cached)
     return cached
   }
   const spec = parseInteractiveSpec(raw)
-  if (interactiveSpecCache.size >= 64) {
+  if (interactiveSpecCache.size >= INTERACTIVE_SPEC_CACHE_MAX) {
     const oldest = interactiveSpecCache.keys().next().value
     if (oldest !== undefined) {
       interactiveSpecCache.delete(oldest)

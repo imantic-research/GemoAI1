@@ -39,7 +39,9 @@ const parseArgsForHash = (raw: string | undefined): unknown => {
   }
 }
 
-const SESSION_CACHE_LIMIT = 5
+/* v2.24 (تحسين نظام الكاش): 8 جلسات مقيمة في الذاكرة بدل 5 — التنقل بين
+   المحادثات الحديثة يعود فوراً بلا إعادة قراءة من IndexedDB. */
+const SESSION_CACHE_LIMIT = 8
 export const titleRequests = new Set<AbortController>()
 
 type ChatState = {

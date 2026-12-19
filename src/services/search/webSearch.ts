@@ -621,6 +621,9 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
   //     الوعد نفسه (in-flight coalescing) فلا تتحرك الشبكة مرتين.
   const cached = searchCache.get(key)
   if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS) {
+    // v2.24 — لمسة LRU: النتيجة المستعملة تعود لآخر الطابور فلا يطردها الأقدم.
+    searchCache.delete(key)
+    searchCache.set(key, cached)
     return cached.hits
   }
   const running = searchInflight.get(key)
@@ -681,12 +684,14 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
       }
     }
     if (merged.length > 0) {
+      searchCache.delete(key)
       searchCache.set(key, { at: Date.now(), hits: merged })
-      if (searchCache.size > SEARCH_CACHE_MAX_ENTRIES) {
+      while (searchCache.size > SEARCH_CACHE_MAX_ENTRIES) {
         const oldest = searchCache.keys().next().value
-        if (oldest !== undefined) {
-          searchCache.delete(oldest)
+        if (oldest === undefined) {
+          break
         }
+        searchCache.delete(oldest)
       }
     }
     return merged
@@ -700,9 +705,11 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
 }
 
 /* v2.7 — ذاكرة نتائج البحث: قصيرة العمر (مثل انتهاء صلاحية خبار SERP
- * الطازجة) بسقف 40 استعلاماً؛ تُخزن النتائج المدمجة النهائية فقط. */
-const SEARCH_CACHE_TTL_MS = 90_000
-const SEARCH_CACHE_MAX_ENTRIES = 40
+ * الطازجة)؛ تُخزن النتائج المدمجة النهائية فقط.
+ * v2.24 (تحسين نظام الكاش): صلاحية 90s ← 180s وسقف 40 ← 80 استعلاماً مع
+ * ترتيب LRU — إعادة صياغة السؤال في نفس الجلسة تصيب الذاكرة أكثر. */
+const SEARCH_CACHE_TTL_MS = 180_000
+const SEARCH_CACHE_MAX_ENTRIES = 80
 const searchCache = new Map<string, { at: number; hits: WebHit[] }>()
 const searchInflight = new Map<string, Promise<WebHit[]>>()
 

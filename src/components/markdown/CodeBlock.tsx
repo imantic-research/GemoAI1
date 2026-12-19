@@ -36,6 +36,33 @@ import styles from './CodeBlock.module.css'
  * - Prism والتحميل عند الطلب كما هما.
  */
 
+/* v2.24 (تحسين نظام الكاش + جودة الإخراج): ذاكرة Prism LRU صغيرة (64) —
+   إعادة رسم الرسالة أو تكرار مقتطف الكود نفسه لا تعيد التلوين من الصفر. */
+const HIGHLIGHT_CACHE_MAX = 64
+const highlightCache = new Map<string, { __html: string }>()
+const cachedHighlight = (
+  code: string,
+  language: string,
+  compute: () => { __html: string }
+): { __html: string } => {
+  const key = `${language}:${code}`
+  const cached = highlightCache.get(key)
+  if (cached) {
+    highlightCache.delete(key)
+    highlightCache.set(key, cached)
+    return cached
+  }
+  const result = compute()
+  if (highlightCache.size >= HIGHLIGHT_CACHE_MAX) {
+    const oldest = highlightCache.keys().next().value
+    if (oldest !== undefined) {
+      highlightCache.delete(oldest)
+    }
+  }
+  highlightCache.set(key, result)
+  return result
+}
+
 type PreviewKind = 'html' | 'svg' | 'markdown'
 
 const previewKind = (infostring: string): PreviewKind | null => {
@@ -314,16 +341,17 @@ export const CodeBlock = memo(function CodeBlock({
     return tokens[0] || 'text'
   }, [infostring])
 
+  const highlightLanguage = lang !== null && loaded ? lang : 'plaintext'
   const highlight = useMemo(
-    () => ({
-      __html: Prism.highlight(
+    () =>
+      cachedHighlight(displayCode, highlightLanguage, () => ({
+        __html: Prism.highlight(
         displayCode,
-        Prism.languages[lang !== null && loaded ? lang : 'plaintext'],
-        lang !== null && loaded ? lang : 'plaintext'
+        Prism.languages[highlightLanguage],
+        highlightLanguage
       ),
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [displayCode, lang, loaded]
+      })),
+    [displayCode, highlightLanguage]
   )
 
   const previewTitle = t('codeBlockPreviewFrame')

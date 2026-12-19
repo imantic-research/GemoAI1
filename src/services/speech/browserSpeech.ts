@@ -302,7 +302,9 @@ export const speakWithBrowserVoice = (text: string, lang: string, onDone?: (comp
     } else {
       utterance.lang = lang
     }
-    utterance.rate = 1
+    /* v2.24 (أمر «تزيد 100% تسرع خروج كلام»): سرعة القراءة 1 ← 2 (ضعف
+       السرعة = +100%)؛ كل المتصفحات الحديثة (Chrome/Safari/Edge) تدعم حتى 2. */
+    utterance.rate = 2
     utterance.onend = () => speakNext()
     utterance.onerror = () => speakNext()
     synth.speak(utterance)

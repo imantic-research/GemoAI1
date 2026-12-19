@@ -151,6 +151,9 @@ export const ensureAutoCompactSummary = async (
   const key = autoCompactCacheKey(sessionId, omittedRounds)
   const cached = inMemorySummaries.get(key)
   if (cached) {
+    // v2.24 — لمسة LRU: الخلاصة المستعملة لا تُطرد قبل الراكدة.
+    inMemorySummaries.delete(key)
+    inMemorySummaries.set(key, cached)
     return cached.summary
   }
   let running = inFlightSummaries.get(key)
@@ -196,11 +199,12 @@ const generateSummaryAndCache = async (
     if (!summary) {
       return null
     }
-    if (inMemorySummaries.size > 60) {
+    while (inMemorySummaries.size > 100) {
       const oldest = inMemorySummaries.keys().next().value
-      if (oldest !== undefined) {
-        inMemorySummaries.delete(oldest)
+      if (oldest === undefined) {
+        break
       }
+      inMemorySummaries.delete(oldest)
     }
     inMemorySummaries.set(key, { summary, createdAt: Date.now() })
     return summary
