@@ -81,6 +81,7 @@ export const EffortControl = ({
   const stops: (EffortLevel | null)[] = [null, ...supported]
   const selectedIndex = activeLevel ? supported.indexOf(activeLevel) + 1 : 0
   const fillFraction = stops.length > 1 ? selectedIndex / (stops.length - 1) : 0
+  const currentLabel = activeLevel ? levelLabel(activeLevel, t) : t('modelEffortAuto')
 
   /* إغلاق بأي نقر خارج الصندوق — نفس قاعدة لوحة النموذج. */
   useEffect(() => {
@@ -296,7 +297,6 @@ export const EffortControl = ({
 
   const previewIndex = dragging && dragFraction !== null ? indexFromFraction(dragFraction) : selectedIndex
   const previewLevel = stops[previewIndex] ?? null
-  const previewLabel = previewLevel ? levelLabel(previewLevel, t) : t('modelEffortAuto')
   const fillColor = previewLevel ? LEVEL_COLORS[previewLevel] : 'var(--dsw-alias-label-tertiary)'
   const isHigh = previewLevel === 'high' || previewLevel === 'xhigh' || previewLevel === 'max'
 
@@ -311,8 +311,9 @@ export const EffortControl = ({
           onKeyDown={onMenuKeyDown}
         >
           <div className={styles.head}>
-            <span key={previewLevel ?? 'auto'} className={styles.value}>
-              {previewLabel}
+            <span className={styles.value}>{currentLabel}</span>
+            <span className={styles.sub}>
+              {t('modelThinkingItem')}
             </span>
           </div>
           <div

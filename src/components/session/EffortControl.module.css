@@ -1,9 +1,22 @@
+/**
+ * v3.6 — لوحة الجهد بنمط ChatGPT (مرجع الصورتين) بدقة:
+ * نافذة صغيرة 236px، زاوية 18px، العنوان في الوسط (القيمة الحالية) وتحته
+ * «Thinking»، وزر إعادة تعيين دائري في الزاوية، ثم منزلق أفقي صغير
+ * (مسار + تعبئة + مقبض + نقاط المحطات). كل الألوان من رموز الثيم (فاتح/داكن)
+ * والاتجاه منطقي (inset-inline) فينعكس صحيحاً في RTL.
+ * مواضع النقاط والمقبض تُمرَّر كقيم px محسوبة من عرض المسار الفعلي، والتعبئة
+ * تأخذ لون المستوى (Low أخضر، Medium أزرق، High أحمر) بانتقال سلس.
+ */
+
+/* v-next — لوحة الجهد داخلة داخل الـ composer (slot) بعرض كامل:
+ * بلا نافذة عائمة، بلا حد أو ظل أو خلفية منفصلة، وبلا زر إعادة تعيين.
+ * المحتوى يدخل بحركة سلايد-تلاشي ناعمة والتمدد على .inlinePanel في ChatInput. */
 .menu {
   box-sizing: border-box;
   width: 100%;
   padding: 4px 2px 8px;
   outline: none;
-  animation: effort-panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: effort-panel-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes effort-panel-in {
@@ -18,52 +31,79 @@
   }
 }
 
+:global(body.motion-off) .menu,
+:global(body.motion-reduced) .menu {
+  animation: none;
+}
+
+:global(body.motion-off) .railFill,
+:global(body.motion-off) .knob,
+:global(body.motion-reduced) .railFill,
+:global(body.motion-reduced) .knob {
+  transition: none;
+}
+
+:global(body.motion-off) .railFill,
+:global(body.motion-off) .knob,
+:global(body.motion-reduced) .railFill,
+:global(body.motion-reduced) .knob {
+  animation: none;
+}
+
+/* ---------- الرأس: القيمة + Thinking بصف أفقي بعرض كامل ---------- */
 .head {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 2px 0;
-  text-align: center;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 2px;
+  text-align: start;
 }
 
 .value {
-  display: inline-block;
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   letter-spacing: -0.01em;
-  animation: effort-value-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes effort-value-in {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 11.5px;
+  line-height: 15px;
 }
+
+.tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent);
+  color: var(--dsw-alias-brand-text);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+
+/* ---------- المنزلق ---------- */
 
 .slider {
   position: relative;
-  height: 28px;
-  margin: 10px 10px 0;
+  height: 24px;
+  margin: 12px 10px 0;
   touch-action: none;
   user-select: none;
 }
 
 .rail {
   position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  height: 8px;
+  inset: 0;
   border-radius: 999px;
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 11%, transparent);
-  transform: translateY(-50%);
 }
 
 .railFill {
@@ -72,18 +112,10 @@
   inset-inline-start: 0;
   width: var(--fill, 0%);
   border-radius: 999px;
-  background-image: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--fill-color) 68%, #14b8a6) 0%,
-    var(--fill-color) 48%,
-    color-mix(in srgb, var(--fill-color) 82%, #f97316) 100%
-  );
-  background-size: 180% 100%;
-  background-position: 0% 50%;
+  background-color: var(--fill-color, var(--dsw-alias-brand-primary));
   transition:
-    width 0.3s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.3s ease,
-    background-position 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    width 0.25s ease,
+    background-color 0.3s ease;
 }
 
 .knob {
@@ -102,7 +134,7 @@
   cursor: grab;
   transform: translate(-50%, -50%) scale(var(--knob-scale, 1));
   transition:
-    inset-inline-start 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    inset-inline-start 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.25s ease;
 }
@@ -111,6 +143,7 @@
   transform: translate(50%, -50%) scale(var(--knob-scale, 1));
 }
 
+/* أثناء السحب: بلا انتقال كي يتبع المقبض المؤشر فوراً، ثم يعود الانتقال عند الإفلات. */
 .sliderDragging .railFill,
 .sliderDragging .knob {
   transition: none;
@@ -120,6 +153,7 @@
   cursor: grabbing;
 }
 
+/* المستوى العالي: توهّج خفيف وتكبير بسيط للمقبض. */
 .sliderHigh .knob {
   --knob-scale: 1.06;
   box-shadow:
@@ -128,6 +162,7 @@
     0 1px 2px rgba(0, 0, 0, 0.16);
 }
 
+/* نبضة عند رفع المستوى + وميض قصير على التعبئة. */
 @keyframes effort-knob-pulse {
   0% {
     box-shadow:
@@ -165,26 +200,15 @@
   }
 }
 
-@keyframes effort-fill-gradient {
-  from {
-    background-position: 100% 50%;
-  }
-
-  to {
-    background-position: 0% 50%;
-  }
-}
-
 .sliderPulse .knob {
   animation: effort-knob-pulse 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sliderPulse .railFill {
-  animation:
-    effort-fill-flash 0.5s ease-out,
-    effort-fill-gradient 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: effort-fill-flash 0.5s ease-out;
 }
 
+/* محطات المنزلق: أزرار شفافة فوق المسار، نقاطها الصغيرة مرئية */
 .stops {
   position: absolute;
   inset: 0;
@@ -209,7 +233,7 @@
   transform: translate(-50%, -50%);
 
   &:focus-visible {
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--dsw-alias-label-primary) 25%, transparent);
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
   }
 }
 
@@ -233,34 +257,17 @@
   opacity: 0;
 }
 
-:global(body.motion-off) .menu,
-:global(body.motion-off) .value,
-:global(body.motion-off) .railFill,
-:global(body.motion-off) .knob,
-:global(body.motion-off) .sliderPulse .railFill,
-:global(body.motion-off) .sliderPulse .knob,
-:global(body.motion-reduced) .menu,
-:global(body.motion-reduced) .value,
-:global(body.motion-reduced) .railFill,
-:global(body.motion-reduced) .knob,
-:global(body.motion-reduced) .sliderPulse .railFill,
-:global(body.motion-reduced) .sliderPulse .knob {
-  animation: none;
-}
-
-:global(body.motion-off) .railFill,
-:global(body.motion-off) .knob,
-:global(body.motion-reduced) .railFill,
-:global(body.motion-reduced) .knob {
-  transition: none;
-}
-
+/* ---------- الهاتف: أصغر قليلاً عند الحاجة فقط، بلا تمديد بعرض الشاشة ---------- */
 @media not all and (min-width: 360px) {
+  .head {
+    gap: 6px;
+  }
+
   .value {
     font-size: 13.5px;
   }
 
   .slider {
-    margin: 9px 9px 0;
+    margin: 11px 9px 0;
   }
 }
