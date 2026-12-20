@@ -8,12 +8,11 @@ import { Button } from '../base/Button.js'
 import { GoogleMark, AppleMark } from './providerMarks.js'
 import styles from './SignInCard.module.css'
 
-/* v2.7 — الإسناد بلون الرسم نفسه (مُدقّق بال VLM): الأبيض يبرز على الداكن
- * والأسود يبرز على الفاتح — التصيين السابق كان معكوساً فكانت التميمة
- * شبه مختفية في الثيمين. */
-const SORA_LIGHT = new URL('../../assets/brand/sora-black.png', import.meta.url).href
-const SORA_DARK = new URL('../../assets/brand/sora-white.png', import.meta.url).href
-const SIGNIN_ART = new URL('../../assets/brand/sora-art.webp', import.meta.url).href
+/* v-next — علامة Gemo الجديدة (سكوائر بملامح السحابة من مرجع المستخدم).
+ * الإسناد بلون الرسم نفسه: الداكن يبرز على الفاتح والفاتح يبرز على الداكن. */
+const MARK_LIGHT_THEME = new URL('../../assets/brand/mark-dark.png', import.meta.url).href
+const MARK_DARK_THEME = new URL('../../assets/brand/mark-light.png', import.meta.url).href
+const SIGNIN_ART = new URL('../../assets/brand/brand-art.webp', import.meta.url).href
 
 export const SignInCard = () => {
   const t = useTranslate()
@@ -43,8 +42,8 @@ export const SignInCard = () => {
         <div className={styles.stage}>
           <div className={styles.hero}>
             <span className={styles.mascot} aria-hidden>
-              <img className={styles.iconLight} src={SORA_LIGHT} alt="" draggable={false} />
-              <img className={styles.iconDark} src={SORA_DARK} alt="" draggable={false} />
+              <img className={styles.iconLight} src={MARK_LIGHT_THEME} alt="" draggable={false} />
+              <img className={styles.iconDark} src={MARK_DARK_THEME} alt="" draggable={false} />
             </span>
             <div className={styles.title}>{mode === 'signup' ? t('authSignupTitle') : t('authSigninTitle')}</div>
             <p className={styles.subtitle}>{t('authSubtitle')}</p>
@@ -123,15 +122,6 @@ export const SignInCard = () => {
                 </button>
               </>
             )}
-          </div>
-          <p className={styles.legal}>{t('authQuotaNote')}</p>
-
-          <div className={styles.legalRow} aria-hidden>
-            <span>{t('authFooterHelp')}</span>
-            <span className={styles.legalDot}>·</span>
-            <span>{t('authFooterTerms')}</span>
-            <span className={styles.legalDot}>·</span>
-            <span>{t('authFooterPrivacy')}</span>
           </div>
         </div>
 

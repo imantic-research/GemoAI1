@@ -60,13 +60,14 @@ test('خطوط: خط نظام واحد DM Sans — لا منتقي ولا خطو
   assert.equal((appearance.match(/DM_SANS_STACK/g) ?? []).length >= 11, true, 'every font choice must map to DM Sans')
   assert.ok(!appearance.includes("'Geist'") && !appearance.includes("'Inter'"), 'old font stacks still referenced')
   const fontsCss = read('src/app/fonts.css')
-  assert.equal((fontsCss.match(/^@font-face/gm) ?? []).length, 2, 'only DM Sans + JetBrains Mono may ship')
+  // v-next: Montserrat انضاف خطاً للـ wordmark «Gemo» فقط — خط الواجهة باقي DM Sans وحده
+  assert.equal((fontsCss.match(/^@font-face/gm) ?? []).length, 3, 'DM Sans + JetBrains Mono + Montserrat (wordmark only)')
   assert.ok(fontsCss.includes('DM Sans'), 'DM Sans font-face missing')
   const themeCss = read('src/app/theme.css')
   assert.ok(themeCss.includes("'DM Sans'"), 'theme.css default stack must be DM Sans')
   const dir = resolve(root, 'src/assets/fonts')
   const files = existsSync(dir) ? readdirSync(dir) : []
-  assert.deepEqual(files.sort(), ['dm-sans.woff2', 'jetbrains-mono.woff2'], 'unused font files must be deleted')
+  assert.deepEqual(files.sort(), ['dm-sans.woff2', 'jetbrains-mono.woff2', 'montserrat.woff2'], 'unused font files must be deleted')
   const settingsUi = read('src/components/settings/AppearanceSettings.tsx')
   assert.ok(!settingsUi.includes('TEXT_FONTS') && !settingsUi.includes('<Select'), 'font picker must stay deleted')
 })

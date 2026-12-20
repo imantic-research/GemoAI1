@@ -2,21 +2,20 @@ import clsx from 'clsx'
 import styles from './GemoMascot.module.css'
 
 /**
- * v2.7 (user order: «رح نحدث تبع الصوره او ايقونه لي تضهر في شات … صوره جديد
- * و نزيل قديمات كلهم») — the chat mascot is the new sora cloud. The pair is
- * assigned by ART COLOR so each pops on its surface (VLM-verified pairing):
+ * v-next (أمر «حدّث الأيقونة في وسط الشات وفي كل مكان») — علامة Gemo الجديدة
+ * من مرجع المستخدم: سكوائر بملامح السحابة (عينان بنجمة ولمعة).
+ * الزوج يُعيَّن بلون الفن نفسه فكل نسخة تبرز على سطحها (نفس قاعدة الترذيط
+ * السابقة، VLM-verified):
  *
- *  - Light theme → sora-black (black cloud silhouette: crisp on light
- *    surfaces; the white art would camouflage there).
- *  - Dark theme → sora-white (white cloud, same starry eyes: pops on dark;
- *    the black art was invisible there — fixed at the roots).
+ *  - Light theme → mark-dark (سكوائر داكنة بوجه فاتح: حادة على الخلفيات
+ *    الفاتحة؛ النسخة الفاتحة كانت ستختفي فيها).
+ *  - Dark theme → mark-light (سكوائر فاتحة بوجه داكن: تبرز على الداكن).
  *
- * The version is picked purely by CSS on the root theme
- * (data-ds-dark-theme) — no effects, no motion, circular icon only, exactly
- * like the v2.3 rule the user set («أيقونة دائرية فقط، بلا أي معالجة»).
+ * التبديل بـCSS على جذر الثيم (data-ds-dark-theme) — بلا مؤثرات، بلا ظل،
+ * بلا حركة، كما في قاعدة v2.3 («بلا أي معالجة»).
  */
-const LIGHT_ART = new URL('../../assets/brand/sora-black.png', import.meta.url).href
-const DARK_ART = new URL('../../assets/brand/sora-white.png', import.meta.url).href
+const LIGHT_ART = new URL('../../assets/brand/mark-dark.png', import.meta.url).href
+const DARK_ART = new URL('../../assets/brand/mark-light.png', import.meta.url).href
 
 export const GemoMascot = ({ className }: { className?: string }) => (
   <span className={clsx(styles.mascot, className)} data-slot="gemo-mascot" aria-hidden>

@@ -115,12 +115,12 @@
 .appName {
   min-width: 0;
   overflow: hidden;
-  /* 几何无衬线 wordmark: Geist — حروف متناسقة ووزن ثابت على كل المقاسات */
-  font-family: 'Geist', var(--dsw-font-family);
+  /* v-next: Montserrat للـ wordmark — حروف هندسية عريضة وواضحة */
+  font-family: 'Montserrat', var(--dsw-font-family);
   font-size: 21px;
   line-height: 26px;
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dsw-alias-label-primary);

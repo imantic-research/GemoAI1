@@ -38,13 +38,13 @@ test('v0.8.0: الخلفية المنقطة دائمة بعد v2.3 (لا مفت�
 test('v0.8.0: تميمة Gemo بلا أي تأثير', () => {
   assert.ok(exists('src/components/session/GemoMascot.tsx'), 'GemoMascot component required')
   const mascot = read('src/components/session/GemoMascot.tsx')
-  // v2.7 — «رح نحدث تبيع الصورة لي تظهر في الشات»: سحابة السورا الجديدة
-  // في نسختين مطابقتي التكوين لكل ثيم — بلا أي تأثير فوق أي منهما.
+  // v-next — «حدّث الأيقونة في كل مكان»: علامة Gemo الجديدة (سكوائر بملامح
+  // السحابة) في نسختين لكل ثيم — بلا أي تأثير فوق أي منهما.
   assert.ok(!mascot.includes('night'), 'no hour-based variant, the switch is the app theme')
-  assert.ok(mascot.includes('sora-white.png') && mascot.includes('sora-black.png'), 'theme-precise light+dark art of the same character')
+  assert.ok(mascot.includes('mark-light.png') && mascot.includes('mark-dark.png'), 'theme-precise light+dark art of the same character')
   assert.ok(mascot.includes('<img'), 'rendered as images, not redrawn/re-styled art')
-  assert.ok(exists('src/assets/brand/sora-white.png'), 'white art asset exists')
-  assert.ok(exists('src/assets/brand/sora-black.png'), 'black art asset exists')
+  assert.ok(exists('src/assets/brand/mark-light.png'), 'light art asset exists')
+  assert.ok(exists('src/assets/brand/mark-dark.png'), 'dark art asset exists')
   assert.ok(!exists('src/assets/brand/gemo-wizard-light.png') && !exists('src/assets/brand/gemo-wizard-dark.png'), 'old wizard art deleted from the roots')
 
   const welcome = read('src/components/session/Welcome.tsx')

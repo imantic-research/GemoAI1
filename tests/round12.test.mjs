@@ -52,10 +52,10 @@ test('v0.8.1: العرض الكامل نافذة كاملة لا نافذة من
 
 test('v0.8.1: التميمة صورة المستخدم داخل لوحة الثيم وبلا تأثير', () => {
   const mascot = read('src/components/session/GemoMascot.tsx')
-  // v2.7 — صورتا السورا الجديدتان كما هما داخل الثيم؛ لا إعادة رسم.
+  // v-next — صورتا العلامة الجديدة كما هما داخل الثيم؛ لا إعادة رسم.
   assert.ok(
-    mascot.includes('sora-white.png') && mascot.includes('sora-black.png') && mascot.includes('<img'),
-    'the user sora art renders as-is (theme pair)'
+    mascot.includes('mark-light.png') && mascot.includes('mark-dark.png') && mascot.includes('<img'),
+    'the user mark art renders as-is (theme pair)'
   )
   const mascotCss = read('src/components/session/GemoMascot.module.css')
   assert.ok(!mascotCss.includes('filter') && !mascotCss.includes('box-shadow'), 'no filter/shadow over the image')

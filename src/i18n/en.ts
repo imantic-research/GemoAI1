@@ -82,8 +82,9 @@ export const en = {
   readingLink: 'Reading',
   commonNetworkErrorToast: 'Network Error. Please check your network status.',
   // v2.7 — PWA connection indicator toasts (offline shell is fully usable).
-  connectionOfflineToast: "You're offline — chats stay saved on this device.",
-  connectionBackToast: 'Back online.',
+  // v-next — كلام أقل في التنبيهات: جملة قصيرة وواضحة على كل الشاشات.
+  connectionOfflineToast: 'Offline — your chats are saved',
+  connectionBackToast: 'Back online',
   providerTestCorsBlocked:
     'The provider blocked the request before it left the browser (CORS) — the provider itself may be perfectly online and your key may be valid. This happens only when the Gemo server could not be reached to run the test on its behalf; retry in a moment and the test will run server-side, where CORS does not apply.',
   replyInvalidApiKey:
@@ -675,7 +676,6 @@ export const en = {
   effortDialogHint: 'How deeply the model thinks.',
   effortMenuNote:
     'Higher effort means more thorough responses, but takes longer and uses your limits faster.',
-  thinkingMenuHint: 'Can think for more complex tasks',
   effortDialogFooter: 'Auto lets the model choose the effort for each turn.',
   effortDescAuto: 'The model decides per turn.',
   effortDescMinimal: 'Fastest replies, least thinking.',
@@ -1043,15 +1043,15 @@ export const en = {
   mascotAnimate: 'Wake the Gemo mascot',
   // v2.9 — نموذج واحد من الجذور (أمر «غيرهم بي Gemo-2.7»)
   modelGemo27Name: 'Gemo-2.7',
-  modelGemo27Tag: '2.7',
-  modelGemo27Desc: 'One fast engine — 1M-token context, built-in thinking and image understanding.',
+  // v-next — وصف مضغوط بسطر واحد للنافذة المنبثقة (كان جملتين طويلتين).
+  modelGemo27Desc: '1M context · thinking & images',
   modelSectionModels: 'Models',
   settingsSectionAccount: 'Account',
   settingsSectionPersonality: 'Personality',
 
   authSigninTitle: 'Welcome back!',
   authSignupTitle: 'Create your account',
-  authSubtitle: 'Sign in to use Gemo-2.7 with your 5-hour daily usage window, synced across your devices.',
+  authSubtitle: 'Sign in to continue to Gemo.',
   authContinueGoogle: 'Continue with Google',
   authContinueGoogleSignup: 'Sign up with Google',
   authContinueGithub: 'Continue with GitHub',
@@ -1068,13 +1068,9 @@ export const en = {
   authSignInAction: 'Sign in',
   authSignInEmail: 'Sign in with email',
   authCreateAccountEmail: 'Sign up with email',
-  authFooterHelp: 'Help',
-  authFooterTerms: 'Terms',
-  authFooterPrivacy: 'Privacy',
   authHaveAccount: 'Already have an account?',
   authNoAccount: 'New to Gemo?',
   authWorking: 'Working…',
-  authQuotaNote: 'Every signed-in account gets 1,000,000 tokens per day on Gemo Cloud. Usage resets at 00:00 UTC.',
   authFailedGoogle: 'Google sign-in failed. Please try again.',
   authFailedGithub: 'GitHub sign-in failed. Please try again.',
   authFailedApple: 'Apple sign-in failed. Please try again.',

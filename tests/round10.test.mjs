@@ -62,7 +62,9 @@ test('منتقي النماذج: داخل صندوق الكتابة بجوار +
   assert.ok(!tsx.includes('effortPopover'), 'no side submenu at all')
   assert.ok(tsx.includes("setProviderDefaultModel"), 'selecting a model writes the provider default')
   assert.ok(tsx.includes("'thinking'"), 'DeepThink row stays at the menu tail')
-  assert.ok(tsx.includes('BrainIcon'), 'the thinking row uses the real brain icon')
+  // v-next (أمر «زيل الأيقونة جنبها») — صف Thinking بلا أيقونة Brain، والمفتاح باقي.
+  assert.ok(!tsx.includes('BrainIcon'), 'the thinking row no longer uses the brain icon')
+  assert.ok(tsx.includes('styles.switch'), 'the thinking row keeps its real switch')
   const input = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(input.includes('<ModelPicker positionAnchor={composerRef} />'), 'composer mounts the picker beside + with the composer as position anchor')
   const css = read('src/components/chatInput/ModelPicker.module.css')
