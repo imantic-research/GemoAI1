@@ -68,7 +68,9 @@ test('منتقي النماذج: داخل صندوق الكتابة بجوار +
   const input = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(input.includes('<ModelPicker positionAnchor={composerRef} />'), 'composer mounts the picker beside + with the composer as position anchor')
   const css = read('src/components/chatInput/ModelPicker.module.css')
-  assert.ok(css.includes('menu-pop-in'), 'menu opens with the shared pop-in language')
+  assert.ok(!css.includes('position: fixed'), 'the model list renders inline inside the composer, not as a floating window')
+  const inputCss = read('src/components/chatInput/ChatInput.module.css')
+  assert.ok(inputCss.includes('inlinePanelOpen') && inputCss.includes('grid-template-rows'), 'the composer panel expands inline like a slider')
   assert.ok(css.includes('body.motion-off') && css.includes('body.motion-reduced'), 'motion switches respected')
   // المكان القديم أُزيل من الجذر — لا منتقي في أي رأس.
   for (const header of ['src/components/session/SessionView.tsx', 'src/components/session/Welcome.tsx', 'src/components/session/MobileHeader.tsx']) {
@@ -90,7 +92,7 @@ test('الجهد: يظهر فقط عند تفعيل التفكير + لوحة ع
   // المنزلق القديم (مسار/سحب/شبكات) أُزيل من الجذور.
   assert.ok(!control.includes('styles.track') && !control.includes('setPointerCapture'), 'the old slider is gone')
   const css = read('src/components/session/EffortControl.module.css')
-  assert.ok(css.includes('menu-pop-in'), 'same floating language as the model menu')
+  assert.ok(!css.includes('position: fixed'), 'the effort panel renders inline inside the composer too')
   assert.ok(css.includes('body.motion-off') && css.includes('body.motion-reduced'), 'motion switches respected')
 })
 

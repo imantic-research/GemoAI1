@@ -51,6 +51,12 @@ import { VoiceButton } from './VoiceButton.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
 import { ModelPicker } from './ModelPicker.js'
 import { EffortControl } from '../session/EffortControl.js'
+import {
+  closeComposerPanel,
+  registerComposerPanelSlot,
+  setComposerPanel,
+  useComposerPanel,
+} from './composerPanelState.js'
 import { useTranslate } from '../../i18n/index.js'
 import styles from './ChatInput.module.css'
 
@@ -94,6 +100,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const togglesRef = useRef<HTMLDivElement>(null)
   const plusButtonRef = useRef<HTMLButtonElement>(null)
   const [plusOpen, setPlusOpen] = useState(false)
+  const panelOpen = useComposerPanel((state) => state.open)
+  /* إقفال لوحة المودل/الجهد الداخلية عند مغادرة الصندوق (تبديل جلسة مثلاً). */
+  useEffect(() => () => setComposerPanel(null), [])
   const [plusPhase, setPlusPhase] = useState<'closed' | 'open' | 'closing'>('closed')
   useEffect(() => {
     if (plusOpen) {
@@ -474,6 +483,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const queuedThisSession = useQueuedSends((state) => (sessionId !== null && Object.hasOwn(state.items, sessionId)) || false)
 
   const send = () => {
+    closeComposerPanel()
     if (cloudChannelActive() && !ensureSignedIn()) {
       showToast({ key: 'authNeedToSignIn', type: 'error' })
       return
@@ -605,6 +615,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           />
         </>
       ) : null}
+      {/* v-next — لوحات المودل/الجهد الداخلية: slot داخل الصندوق نفسه؛
+          التمدد/الانكماش بحركة grid على .inlinePanel (سلايد، بلا نافذة عائمة). */}
+      <div className={clsx(styles.inlinePanel, panelOpen && styles.inlinePanelOpen)}>
+        <div className={styles.inlinePanelInner}>
+          <div ref={registerComposerPanelSlot} className={styles.inlinePanelSlot} />
+        </div>
+      </div>
       {!voiceActive ? (
       <div className={styles.composerRow}>
       <div ref={togglesRef} className={styles.toggles}>
@@ -617,7 +634,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             aria-haspopup="listbox"
             aria-expanded={plusOpen}
             disabled={importingHistory}
-            onClick={() => setPlusOpen((value) => !value)}
+            onClick={() => {
+              setPlusOpen((value) => !value)
+              closeComposerPanel()
+            }}
           >
             <PlusIcon className={styles.plusIcon} aria-hidden />
           </button>
@@ -661,6 +681,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             }
           }}
           onKeyDown={(event) => {
+            /* v-next: Escape يقفل لوحة المودل/الجهد الداخلية قبل أي اختصار ثاني. */
+            if (event.key === 'Escape' && panelOpen) {
+              event.preventDefault()
+              event.stopPropagation()
+              closeComposerPanel()
+              return
+            }
             /* v2.14 — لوحة «/» للمهارات: نفس الاختصارات مع التفاف دائري
                (لوحة أوسمة @ أُزيلت من الجذور مع كل مفاتيحها). */
             if (slashVisible) {

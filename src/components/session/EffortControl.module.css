@@ -8,56 +8,14 @@
  * تأخذ لون المستوى (Low أخضر، Medium أزرق، High أحمر) بانتقال سلس.
  */
 
+/* v-next — لوحة الجهد داخلة داخل الـ composer (slot): بلا نافذة عائمة،
+ * بلا حد أو ظل أو خلفية منفصلة؛ التمدد بحركة .inlinePanel في ChatInput. */
 .menu {
-  position: fixed;
-  z-index: 81;
-  width: 236px;
-  max-width: calc(100vw - 16px);
   box-sizing: border-box;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 18px;
-  background: var(--dsw-alias-bg-elevated, #fff);
-  box-shadow:
-    0 1px 3px rgba(20, 24, 34, 0.08),
-    0 10px 28px -10px rgba(20, 24, 34, 0.24);
-  animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
-  overflow: hidden;
+  width: 100%;
+  max-width: 420px;
+  padding: 4px 2px 8px;
   outline: none;
-}
-
-@keyframes menu-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(5px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.menuClosing {
-  animation: menu-pop-out 0.11s cubic-bezier(0.4, 0, 1, 1) both;
-  pointer-events: none;
-}
-
-@keyframes menu-pop-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(3px) scale(0.98);
-  }
-}
-
-:global(body.motion-off) .menu,
-:global(body.motion-reduced) .menu {
-  animation: none;
 }
 
 :global(body.motion-off) .railFill,
@@ -322,12 +280,6 @@
 
 /* ---------- الهاتف: أصغر قليلاً عند الحاجة فقط، بلا تمديد بعرض الشاشة ---------- */
 @media not all and (min-width: 360px) {
-  .menu {
-    width: 224px;
-    padding: 9px 10px 11px;
-    border-radius: 16px;
-  }
-
   .slider {
     margin: 11px 9px 0;
   }

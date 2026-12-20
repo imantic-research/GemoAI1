@@ -76,65 +76,15 @@
   }
 }
 
-/* ---------- القائمة العائمة (مضغوطة) ---------- */
+/* ---------- اللوحة الداخلية داخل الـ composer (v-next) ----------
+ * بلا نافذة عائمة: المحتوى يُعرض في slot داخل الصندوق نفسه — بلا حد،
+ * بلا ظل، بلا خلفية منفصلة. التمدد/الانكماش بحركة grid على .inlinePanel
+ * في ChatInput.module.css فيتمطط الصندوق نفسه. */
 .menu {
-  position: fixed;
-  z-index: 80;
-  width: 268px;
-  max-width: calc(100vw - 16px);
   box-sizing: border-box;
-  padding: 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
-  background: var(--dsw-alias-bg-elevated, #fff);
-  box-shadow:
-    0 1px 3px rgba(20, 24, 34, 0.08),
-    0 10px 28px -10px rgba(20, 24, 34, 0.24);
-  animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
-  max-height: 75vh;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+  width: 100%;
+  padding: 2px 0 6px;
   outline: none;
-}
-
-.menu::-webkit-scrollbar {
-  display: none;
-}
-
-@keyframes menu-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(5px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.menuClosing {
-  animation: menu-pop-out 0.11s cubic-bezier(0.4, 0, 1, 1) both;
-  pointer-events: none;
-}
-
-@keyframes menu-pop-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-
-  to {
-    opacity: 0;
-    transform: translateY(3px) scale(0.98);
-  }
-}
-
-:global(body.motion-off) .menu,
-:global(body.motion-reduced) .menu {
-  animation: none;
 }
 
 .menuSection {
@@ -384,13 +334,6 @@
 
 /* ---------- الهاتف: قائمة أصغر (خطوط وأيقونات ومسافات) مع بقاء منطقة اللمس 44px ---------- */
 @media not all and (min-width: 480px) {
-  .menu {
-    border-radius: 16px;
-    padding: 5px;
-    max-height: 75vh;
-    overflow-y: auto;
-  }
-
   .menuSection {
     padding: 2px 7px;
     font-size: 9.5px;
@@ -469,11 +412,5 @@
 
   :global([dir='rtl']) .switchOn .switchKnob {
     transform: translateX(-13px);
-  }
-}
-
-@media not all and (min-width: 360px) {
-  .menu {
-    width: 252px;
   }
 }

@@ -18,26 +18,14 @@ import {
   supportsThinking,
   type EffortLevel,
 } from '../../services/reasoning/capabilities.js'
-import {
-  anchoredFloatingStyle,
-  useAnchoredPosition,
-  useDismiss,
-  type Side,
-  type Align,
-} from '../base/anchored.js'
-import { closeEffortMenu, useEffortMenu } from '../chatInput/effortMenuState.js'
+import { closeComposerPanel, useComposerPanel } from '../chatInput/composerPanelState.js'
 import styles from './EffortControl.module.css'
 
 /**
- * v3.6 — لوحة الجهد بنمط ChatGPT (مرجع الصورتين):
- * نافذة صغيرة (236px) تُفتح من صف «Effort ›» فوق زر النموذج وعلى نفس جهته:
- * العنوان = القيمة الحالية (Auto/Low/Medium/High) في الوسط، تحته «Thinking»،
- * وزر إعادة التعيين (سهم دائري) لإرجاع الجهد إلى Auto، ثم منزلق أفقي صغير
- * بنقاط على المستويات المدعومة فعلاً للنموذج (Auto + المستويات).
- * مواضع النقاط تُحسب من العرض الفعلي للمسار ناقص نصف قطر المقبض من الطرفين
- * (0% و100% داخل المسار بلا بروز)، وتُعاد عند تغيّر الحجم.
- * لون التعبئة يتغيّر حسب المستوى (Low أخضر، Medium أزرق، High أحمر) بانتقال سلس.
- * لا صف Thinking هنا — مفتاحه الوحيد في نافذة النموذج (لا تكرار).
+ * v-next — لوحة الجهد صارت داخلية داخل الـ composer: تنفتح من صف «Effort ›»
+ * داخل لوحة النموذج فتبَدّل العرض في نفس الـ slot، وتتمدد/تنكمش بحركة سلايد
+ * مع الصندوق — بلا نافذة عائمة ولا إطار. الرأس = القيمة الحالية + «Thinking» +
+ * زر إعادة التعيين، وتحته المنزلق الأفقي بنقاط المستويات المدعومة فعلاً.
  * البوابة المنطقية باقية: بلا تفكير مفعّل لا جهد أصلاً.
  */
 
@@ -63,15 +51,11 @@ export const EffortControl = ({
   const activeId = useProviders((state) => state.activeId)
   const effortMap = useModelEfforts((state) => state.map)
   const thinking = useSettings((state) => state.thinking)
-  const open = useEffortMenu((state) => state.open)
-  const anchorNode = useEffortMenu((state) => state.anchor)
-  const [closing, setClosing] = useState(false)
-
-  /* نتمسك بالصندوق نفسه (نفس مرساة نافذة النموذج) كي تجلس اللوحة فوق
-     الصندوق تماماً وعلى نفس جهة نافذة النموذج، بلا تداخل مع الصندوق؛
-     وإن لم يتوفر نرجع إلى زر النموذج الذي فُتحت منه. */
-  const anchorRef = useRef<HTMLElement | null>(null)
-  anchorRef.current = positionAnchor?.current ?? anchorNode ?? null
+  const panel = useComposerPanel((state) => state.panel)
+  const panelOpen = useComposerPanel((state) => state.open)
+  const slot = useComposerPanel((state) => state.slot)
+  const open = panelOpen && panel === 'effort'
+  const panelRef = useRef<HTMLDivElement | null>(null)
 
   const active = providers.find((item) => item.id === activeId)
   const modelId = getActiveModelId()
@@ -100,35 +84,20 @@ export const EffortControl = ({
   const fillFraction = stops.length > 1 ? selectedIndex / (stops.length - 1) : 0
   const currentLabel = activeLevel ? levelLabel(activeLevel, t) : t('modelEffortAuto')
 
-  const measureKey = `${currentLabel}:${open}:${supported.length}:${active?.id ?? ''}:${modelId ?? ''}`
-  const { floatingRef, position } = useAnchoredPosition<HTMLDivElement, HTMLDivElement>(
-    open && !gated,
-    {
-      anchor: anchorRef,
-      side: 'top' as Side,
-      align: 'start' as Align,
-      offset: 10,
-      maxHeight: 260,
-      minSpace: 140,
-      measureKey,
-    }
-  )
-  useDismiss(open && !gated, [floatingRef], () => setPendingClose())
-
-  const setPendingClose = () => {
-    if (!open || closing) {
+  /* إغلاق بأي نقر خارج الصندوق — نفس قاعدة لوحة النموذج. */
+  useEffect(() => {
+    if (!open) {
       return
     }
-    setClosing(true)
-    window.setTimeout(() => {
-      closeEffortMenu()
-      setClosing(false)
-    }, 110)
-  }
-
-  const closeMenu = () => {
-    setPendingClose()
-  }
+    const onPointerDown = (event: PointerEvent) => {
+      const root = positionAnchor?.current
+      if (root && !root.contains(event.target as Node)) {
+        closeComposerPanel()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open, positionAnchor])
 
   const selectLevel = (level: EffortLevel | null) => {
     if (!active || !modelId) {
@@ -282,7 +251,7 @@ export const EffortControl = ({
   const onMenuKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.stopPropagation()
-      closeMenu()
+      closeComposerPanel()
       return
     }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
@@ -309,7 +278,7 @@ export const EffortControl = ({
   /* إن أُغلقت البوابة (التفكير أُطفئ من مكان آخر) واللوحة مفتوحة تُغلق فوراً. */
   useEffect(() => {
     if (gated && open) {
-      closeEffortMenu()
+      closeComposerPanel()
     }
   }, [gated, open])
 
@@ -322,10 +291,10 @@ export const EffortControl = ({
       return
     }
     const frame = requestAnimationFrame(() => {
-      floatingRef.current?.focus({ preventScroll: true })
+      panelRef.current?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
-  }, [open, gated, floatingRef])
+  }, [open, gated])
 
   if (gated) {
     return null
@@ -336,14 +305,11 @@ export const EffortControl = ({
   const fillColor = previewLevel ? LEVEL_COLORS[previewLevel] : 'var(--dsw-alias-label-tertiary)'
   const isHigh = previewLevel === 'high' || previewLevel === 'xhigh' || previewLevel === 'max'
 
-  return open
+  return panel === 'effort' && slot
     ? createPortal(
         <div
-          ref={(node) => {
-            floatingRef.current = node
-          }}
-          className={clsx(styles.menu, closing && styles.menuClosing)}
-          style={anchoredFloatingStyle(position)}
+          ref={panelRef}
+          className={styles.menu}
           role="listbox"
           aria-label={t('modelEffortLabel')}
           tabIndex={-1}
@@ -421,7 +387,7 @@ export const EffortControl = ({
             </div>
           </div>
         </div>,
-        document.body
+        slot,
       )
     : null
 }

@@ -20,13 +20,11 @@ import {
 } from '../../services/reasoning/capabilities.js'
 import { setThinking, useSettings } from '../../services/settings.js'
 import {
-  anchoredFloatingStyle,
-  useAnchoredPosition,
-  useDismiss,
-  type Side,
-  type Align,
-} from '../base/anchored.js'
-import { openEffortMenu } from './effortMenuState.js'
+  closeComposerPanel,
+  setComposerPanel,
+  toggleComposerPanel,
+  useComposerPanel,
+} from './composerPanelState.js'
 import styles from './ModelPicker.module.css'
 
 type MenuRow =
@@ -35,24 +33,26 @@ type MenuRow =
   | { kind: 'thinking' }
 
 /**
- * v3.5 — نافذة النموذج (مرجع كلود، الصورة الأولى):
- * قائمة النماذج + صف «Effort ›» يفتح لوحة الجهد المنبثقة (Claude-style)
- * عند تفعيل التفكير فقط + صف Thinking بمفتاح تبديل حقيقي (نفس مفتاح لوحة
- * الجهد: مسار رمادي + مقبض أبيض، أزرق عند التشغيل) بدل حبة On/Off.
- * لا رقاقة جهد مستقلة في صندوق الإرسال — كل شيء من هنا.
+ * v-next — منتقي النموذج صار لوحة داخلية داخل الـ composer:
+ * زر الاسم يفتح/يقفل لوحة تتمدد داخل الصندوق بحركة سلايد (grid 0fr → 1fr)،
+ * بلا نافذة عائمة على document.body وبلا إطار منفصل — المحتوى ينزلق داخل
+ * بطاقة الإدخال نفسها. صف «Effort ›» يبدّل اللوحة الداخلية إلى لوحة الجهد،
+ * وصف Thinking بمفتاح تبديل حقيقي كما كان.
  */
 export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObject<HTMLDivElement | null> }) => {
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
   const activeId = useProviders((state) => state.activeId)
   const effortMap = useModelEfforts((state) => state.map)
-  const active = providers.find((item) => item.id === activeId)
   const thinking = useSettings((state) => state.thinking)
-  const [open, setOpen] = useState(false)
-  const [closing, setClosing] = useState(false)
+  const panel = useComposerPanel((state) => state.panel)
+  const panelOpen = useComposerPanel((state) => state.open)
+  const slot = useComposerPanel((state) => state.slot)
+  const open = panelOpen && panel === 'model'
   const [highlight, setHighlight] = useState(0)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
 
+  const active = providers.find((item) => item.id === activeId)
   const isCloud = active ? active.id === GEMO_CLOUD_PROVIDER_ID : false
   const models = active
     ? isCloud
@@ -96,19 +96,22 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   const effortLabel = activeEffort
     ? t(EFFORT_LEVEL_KEYS[activeEffort] as TranslationKey)
     : t('modelEffortAuto')
-  const measureKey = `${effectiveThinking}:${open}:${thinkingSupported}:${supportedEfforts.length}:${effortLabel}:${active?.id ?? ''}:${currentId}`
-  /* سقف ارتفاع القائمة: 75% من ارتفاع الشاشة مع تمرير داخلي. */
-  const menuMaxHeight = typeof window === 'undefined' ? 460 : Math.round(window.innerHeight * 0.75)
-  const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
-    anchor: positionAnchor ?? anchorRef,
-    side: 'top' as Side,
-    align: 'start' as Align,
-    offset: 10,
-    maxHeight: menuMaxHeight,
-    minSpace: 200,
-    measureKey,
-  })
-  useDismiss(open, [anchorRef, floatingRef], () => setPendingClose())
+
+  /* الإغلاق بأي نقر خارج الصندوق — اللوحة داخلية فال.dismiss خارج composerRef. */
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const root = positionAnchor?.current
+      if (root && !root.contains(event.target as Node)) {
+        closeComposerPanel()
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open, positionAnchor])
+
   if (!active) return null
 
   // معرّف واحد للسحابة مهما كان المخزّن القديم في localStorage.
@@ -123,19 +126,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   ]
 
   const closeMenu = () => {
-    setPendingClose()
+    closeComposerPanel()
     anchorRef.current?.focus()
-  }
-
-  const setPendingClose = () => {
-    if (!open || closing) {
-      return
-    }
-    setClosing(true)
-    window.setTimeout(() => {
-      setOpen(false)
-      setClosing(false)
-    }, 110)
   }
 
   const activateRow = (row: MenuRow) => {
@@ -143,11 +135,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
       setProviderDefaultModel(active.id, row.id)
       closeMenu()
     } else if (row.kind === 'effort') {
-      /* لوحة الجهد تحل مكان نافذة النموذج فوراً (بلا فترة اثنتين مفتوحتين)،
-         وتُثبَّت فوق زر النموذج وعلى نفس جهته. */
-      setOpen(false)
-      setClosing(false)
-      openEffortMenu(anchorRef.current)
+      /* لوحة الجهد تحل محل لوحة النموذج داخل الصندوق فوراً (نفس الـ slot). */
+      setComposerPanel('effort')
     } else if (thinkingSupported && thinkingCanDisable) {
       setThinking(!thinking)
     }
@@ -188,24 +177,14 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
         aria-expanded={open}
         aria-label={`${t('modelSelectorLabel')}${current ? `: ${current.name}` : ''}`}
         title={t('modelSelectorLabel')}
-        onClick={() => {
-          if (open) {
-            setPendingClose()
-          } else {
-            setOpen(true)
-          }
-        }}
+        onClick={() => toggleComposerPanel('model')}
       >
         <span className={styles.triggerLabel}>{current?.name ?? active.name}</span>
       </button>
-      {open
+      {panel === 'model' && slot
         ? createPortal(
             <div
-              ref={(node) => {
-                floatingRef.current = node
-              }}
-              className={clsx(styles.menu, closing && styles.menuClosing)}
-              style={anchoredFloatingStyle(position)}
+              className={styles.menu}
               role="listbox"
               aria-label={t('modelSelectorLabel')}
               tabIndex={-1}
@@ -324,7 +303,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                 })}
               </div>
             </div>,
-            document.body,
+            slot,
           )
         : null}
     </>
