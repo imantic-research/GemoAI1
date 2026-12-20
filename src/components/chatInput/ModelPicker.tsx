@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CheckIcon, BrainIcon, ChevronRightIcon } from '../base/lucideMood.js'
+import { CheckIcon, ChevronRightIcon } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import {
   useProviders,
@@ -60,7 +60,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
           {
             id: GEMO_MODEL_ID,
             name: t('modelGemo27Name'),
-            tag: t('modelGemo27Tag'),
+            tag: '',
             desc: t('modelGemo27Desc'),
           },
         ]
@@ -294,20 +294,19 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => activateRow(row)}
                       >
-                        <span className={clsx(styles.optionGlyph, effectiveThinking && styles.optionGlyphOn)}>
-                          <BrainIcon aria-hidden />
-                        </span>
                         <span className={styles.optionText}>
                           <span className={styles.optionHead}>
                             <span className={styles.optionName}>{t('modelThinkingItem')}</span>
                           </span>
-                          <span className={styles.optionDesc}>
-                            {!thinkingSupported
-                              ? t('modelThinkingUnsupported')
-                              : !thinkingCanDisable
-                                ? t('thinkingAlwaysOnNote')
-                                : t('thinkingMenuHint')}
-                          </span>
+                          {/* v-next — كلام أقل: تلميح «يمكن يفكر للمهام الأصعب» أُزيل؛
+                              تبقى الملاحظات الوظيفية فقط (غير مدعوم / دايماً مفعّل). */}
+                          {!thinkingSupported || !thinkingCanDisable ? (
+                            <span className={styles.optionDesc}>
+                              {!thinkingSupported
+                                ? t('modelThinkingUnsupported')
+                                : t('thinkingAlwaysOnNote')}
+                            </span>
+                          ) : null}
                         </span>
                         <span
                           className={clsx(

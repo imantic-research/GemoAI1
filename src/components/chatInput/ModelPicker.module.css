@@ -6,18 +6,21 @@
  * (36×20). مقاسات عالمية مضغوطة بدل الأحجام الكبيرة السابقة.
  */
 
-/* ---------- الرقاقة (الزر) ---------- */
+/* ---------- زر اسم النموذج (v-next: بلا إطار رمادي) ----------
+ * الأمر «زيل الإطار المحطط حول Gemo-2.7»: الحالة الافتراضية شفافة تماماً —
+ * اسم الموديل نص هادئ داخل composer، والإطار الخفيف يظهر عند الحover/التركيز
+ * فقط. كل الألوان من متغيرات الثيم (dsw) فتطابق الثيمين بلا اختلاف. */
 .trigger {
   display: inline-flex;
   align-items: center;
   flex: none;
   max-width: 220px;
   height: var(--gemo-control-size, 38px);
-  padding: 0 16px;
+  padding: 0 8px;
   border: none;
-  border-radius: 999px;
-  background: var(--gemo-control-bg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent));
-  color: var(--dsw-alias-label-primary);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
   font: inherit;
   font-size: 15px;
   font-weight: 500;
@@ -29,7 +32,8 @@
     color 0.16s var(--ds-ease-out, ease-out);
 
   &:hover {
-    background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
   }
 
   &:focus-visible {
@@ -42,7 +46,8 @@
 }
 
 .triggerOpen {
-  background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
 }
 
 .triggerLabel {
@@ -54,7 +59,7 @@
 @media not all and (min-width: 768px) {
   .trigger {
     max-width: 46vw;
-    padding: 0 14px;
+    padding: 0 8px;
     font-size: 14px;
   }
 }
@@ -62,7 +67,7 @@
 @media not all and (min-width: 381px) {
   .trigger {
     max-width: 40vw;
-    padding: 0 11px;
+    padding: 0 8px;
     font-size: 13px;
   }
 
@@ -325,34 +330,6 @@
   transform: scaleX(-1);
 }
 
-.optionGlyph {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  flex: none;
-  border-radius: 6px;
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
-  transition:
-    background-color 0.18s var(--ds-ease-out, ease-out),
-    color 0.18s var(--ds-ease-out, ease-out);
-}
-
-.optionGlyph svg {
-  width: 13px;
-  height: 13px;
-}
-
-.optionGlyphOn {
-  background: color-mix(in srgb, #7c5cff 14%, transparent);
-  color: #6a4ce0;
-}
-
-:global(body[data-ds-dark-theme]) .optionGlyphOn {
-  color: #a892ff;
-}
-
 /* ---------- مفتاح التبديل: 36×20 ---------- */
 .switch {
   position: relative;
@@ -462,16 +439,6 @@
   .checkDraw {
     width: 12px;
     height: 12px;
-  }
-
-  .optionGlyph {
-    width: 18px;
-    height: 18px;
-  }
-
-  .optionGlyph svg {
-    width: 11px;
-    height: 11px;
   }
 
   .rowChevron {

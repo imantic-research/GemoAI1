@@ -16,14 +16,13 @@ test('v0.8.2: تميمة واحدة فقط — نفس شخصية السورا ف
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('isNightHour') && !welcome.includes('night='), 'no day/night switch')
   assert.ok(!mascot.includes('night'), 'mascot component takes no night variant')
-  // v2.7 (أمر «رح نحدث تبيع الصورة لي تظهر في الشات … صورة جديدة ونزيل
-  // القديمات كلهم»): نفس سحابة السورا في نسختين متطابقتي التكوين — سوداء
-  // للفاتح وبيضاء للداكن (الإسناد بلون الرسم مُدقّق بال VLM) — والتبديل
-  // بثيم التطبيق نفسه عبر CSS.
-  assert.ok(mascot.includes('sora-white.png') && mascot.includes('sora-black.png'), 'the same sora character, one art per theme')
+  // v-next (أمر «حدّث الأيقونة في وسط الشات وفي كل مكان»): علامة Gemo
+  // الجديدة في نسختين متطابقتين — داكنة للفاتح وفاتحة للداكن (الإسناد
+  // بلون الرسم) — والتبديل بثيم التطبيق نفسه عبر CSS.
+  assert.ok(mascot.includes('mark-light.png') && mascot.includes('mark-dark.png'), 'the same Gemo mark, one art per theme')
   const mascotCss = read('src/components/session/GemoMascot.module.css')
   assert.ok(mascotCss.includes("body[data-ds-dark-theme]"), 'the switch is the app theme attribute')
-  for (const art of ['src/assets/brand/sora-white.png', 'src/assets/brand/sora-black.png']) {
+  for (const art of ['src/assets/brand/mark-light.png', 'src/assets/brand/mark-dark.png']) {
     const bytes = readFileSync(resolve(root, art))
     assert.ok(bytes.length > 10_000, `${art} is the full-quality user art`)
   }
