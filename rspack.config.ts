@@ -137,16 +137,6 @@ export const createConfig = ({
           to: '_headers',
           toType: 'file',
         },
-        {
-          from: path.resolve(root, 'node_modules/three/examples/jsm/libs/draco'),
-          to: 'static/three/draco',
-          toType: 'dir',
-        },
-        {
-          from: path.resolve(root, 'node_modules/three/examples/jsm/libs/basis'),
-          to: 'static/three/basis',
-          toType: 'dir',
-        },
       ],
     }),
   ],
@@ -157,7 +147,6 @@ export const createConfig = ({
       minChunks: 1,
       maxAsyncRequests: 40,
       cacheGroups: {
-        three: { test: /[\\/]node_modules[\\/]three[\\/]/, name: 'three', priority: 30 },
         mermaid: { test: /[\\/]node_modules[\\/]mermaid[\\/]/, name: 'mermaid', priority: 30 },
         katex: { test: /[\\/]node_modules[\\/]katex[\\/]/, name: 'katex', priority: 30 },
         vendor: {

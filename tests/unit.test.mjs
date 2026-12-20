@@ -112,6 +112,8 @@ test('attachments: preview recognizes the same image formats as the composer', (
   assert.equal(filePreview.detectPreviewKind('photo.tiff'), 'image')
   assert.equal(filePreview.detectPreviewKind('vector.svgz', 'image/svg+xml'), 'image')
   assert.equal(filePreview.detectPreviewKind('notes.txt', 'text/plain'), 'text')
+  assert.equal(filePreview.detectPreviewKind('model.glb'), 'unsupported')
+  assert.equal(filePreview.detectPreviewKind('model.obj'), 'unsupported')
 })
 
 const promptCompose = await loadUnit('src/services/policy/prompt/compose')

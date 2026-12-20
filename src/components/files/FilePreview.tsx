@@ -6,14 +6,12 @@ import { Markdown } from '../markdown/Markdown.js'
 import {
   closeFilePreview,
   detectPreviewKind,
-  PREVIEW_MODEL_LIMIT,
   PREVIEW_TEXT_LIMIT,
   useFilePreview,
   type FilePreviewSource,
 } from './filePreviewState.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import { FileIcon } from './FileIcon.js'
-import { ModelViewer3D } from '../three/ModelViewer3D.js'
 import styles from './FilePreview.module.css'
 
 const readAsText = (blob: Blob, limit = PREVIEW_TEXT_LIMIT): Promise<string> =>
@@ -195,24 +193,6 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
         <CodeBlock code={content} infostring={infostring} />
       </div>
     )
-  }
-
-  if (kind === 'model3d') {
-    const tooLarge =
-      (source.size ?? 0) > PREVIEW_MODEL_LIMIT ||
-      (source.text?.length ?? 0) > PREVIEW_MODEL_LIMIT
-    if (tooLarge) {
-      return (
-        <div className={styles.unsupported}>
-          <span className={styles.unsupportedIcon}>
-            <FileIcon ext={getExtension(source.name)} />
-          </span>
-          <div className={styles.unsupportedTitle}>{t('viewer3dTooLargeTitle')}</div>
-          <div className={styles.unsupportedDesc}>{t('viewer3dTooLargeDesc')}</div>
-        </div>
-      )
-    }
-    return <ModelViewer3D source={source} />
   }
 
   return (

@@ -463,13 +463,25 @@ test('key vault: failed IndexedDB opens do not poison later retries and debug gl
   assert.ok(store.includes('setVaultKey(id, null)'), 'removing a provider deletes its vault secret')
 })
 
-test('threeD removal: only the file-preview model viewer keeps a 3D name, no prompt/config remnants', () => {
+test('3D viewer removal: no viewer, preview kind, translations, or Three.js config remains', () => {
   const preview = read('src/components/files/FilePreview.tsx')
-  assert.ok(preview.includes('ModelViewer3D'), 'ModelViewer3D is the generic STL/OBJ upload preview, not the removed @3d prompt tool')
-  const mentions = read('src/services/chat/mentions.ts')
-  assert.equal(/threeD|@3d/i.test(mentions), true, 'mentions documents the removed token as plain text only')
-  const all = read('src/services/chat/store/stream/context.ts')
-  assert.equal(all.includes('threeD'), false)
+  assert.equal(preview.includes('ModelViewer3D'), false)
+  assert.equal(preview.includes('model3d'), false)
+  const state = read('src/components/files/filePreviewState.ts')
+  assert.equal(state.includes('model3d'), false)
+  assert.equal(state.includes('PREVIEW_MODEL_LIMIT'), false)
+  const i18n = read('src/i18n/en.ts')
+  assert.equal(i18n.includes('viewer3d'), false)
+  assert.equal(i18n.includes('toolName3D'), false)
+  assert.equal(i18n.includes('toolDesc3D'), false)
+  assert.equal(exists('src/components/three/ModelViewer3D.tsx'), false)
+  assert.equal(exists('src/components/three/ModelViewer3D.module.css'), false)
+  const pkg = read('package.json')
+  assert.equal(pkg.includes('"three":'), false)
+  assert.equal(pkg.includes('@types/three'), false)
+  const rspack = read('rspack.config.ts')
+  assert.equal(rspack.includes('static/three'), false)
+  assert.equal(rspack.includes('node_modules/three'), false)
 })
 
 test('approval: waiting for the user does not count as tool execution time', () => {
