@@ -58,3 +58,12 @@ test('panel polish: translations shortened and small-phone sizes are precise', (
     assert.ok(read(rel).includes('@media not all and (min-width: 360px)'), `${rel} has a narrow-phone refinement`)
   }
 })
+
+test('panel polish: effort label animates without Thinking and keeps the original rail', () => {
+  const tsx = read('src/components/session/EffortControl.tsx')
+  assert.ok(!tsx.includes('styles.sub'), 'the adjacent Thinking label is removed')
+  assert.ok(tsx.includes('previewLabel'), 'the label follows the dragged effort level')
+  const css = read('src/components/session/EffortControl.module.css')
+  assert.ok(css.includes('effort-value-in'), 'the effort label has a dedicated enter animation')
+  assert.ok(block(css, '.rail').includes('inset: 0'), 'the original slider rail is preserved')
+})

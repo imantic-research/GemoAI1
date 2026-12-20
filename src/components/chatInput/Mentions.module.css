@@ -1,25 +1,25 @@
 .palette {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
   box-sizing: border-box;
   width: 100%;
-  max-width: 360px;
-  margin-inline: auto;
-  padding: 4px 2px 8px;
+  padding: 6px 2px 10px;
   outline: none;
-  animation: attach-panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: attach-panel-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes attach-panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
+    filter: blur(3px);
   }
 
   to {
     opacity: 1;
     transform: none;
+    filter: blur(0);
   }
 }
 
@@ -28,45 +28,48 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   box-sizing: border-box;
   min-width: 0;
+  min-height: 96px;
   width: 100%;
-  aspect-ratio: 1 / 1;
-  padding: 12px 8px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
-  background: transparent;
+  padding: 14px 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
   color: var(--dsw-alias-label-primary);
   font: inherit;
   cursor: pointer;
-  animation: attach-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: attach-card-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   transition:
-    background-color 0.18s var(--ds-ease-out, ease-out),
-    border-color 0.18s var(--ds-ease-out, ease-out),
-    transform 0.18s var(--ds-ease-out, ease-out);
+    background-color 0.2s var(--ds-ease-out, ease-out),
+    border-color 0.2s var(--ds-ease-out, ease-out),
+    transform 0.2s var(--ds-ease-out, ease-out);
 }
 
 @keyframes attach-card-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(10px) scale(0.97);
+    filter: blur(3px);
   }
 
   to {
     opacity: 1;
     transform: none;
+    filter: blur(0);
   }
 }
 
 .toolRow:hover,
 .toolRowActive {
-  border-color: var(--dsw-alias-border-l3);
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
+  transform: translateY(-2px);
 }
 
 .toolRow:active {
-  transform: scale(0.98);
+  transform: translateY(0) scale(0.98);
 }
 
 .toolRow:focus-visible {
@@ -79,13 +82,13 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  color: var(--dsw-alias-label-secondary);
-  transition: transform 0.18s var(--ds-ease-out, ease-out);
+  color: var(--dsw-alias-label-primary);
+  transition: transform 0.2s var(--ds-ease-out, ease-out);
 }
 
 .toolIcon svg {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 
 .toolRow:hover .toolIcon,
@@ -97,9 +100,9 @@
   max-width: 100%;
   overflow: hidden;
   color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -116,18 +119,42 @@
 
 @media not all and (min-width: 480px) {
   .palette {
-    gap: 6px;
-    padding: 3px 0 7px;
+    gap: 8px;
+    padding: 4px 0 8px;
   }
 
   .toolRow {
-    gap: 6px;
+    min-height: 78px;
+    gap: 7px;
     padding: 10px 4px;
-    border-radius: 12px;
+    border-radius: 14px;
+  }
+
+  .toolIcon svg {
+    width: 21px;
+    height: 21px;
   }
 
   .toolName {
     font-size: 11px;
+    line-height: 15px;
+  }
+}
+
+@media not all and (min-width: 360px) {
+  .palette {
+    gap: 6px;
+  }
+
+  .toolRow {
+    min-height: 70px;
+    gap: 6px;
+    padding: 9px 3px;
+    border-radius: 12px;
+  }
+
+  .toolName {
+    font-size: 10px;
     line-height: 14px;
   }
 }

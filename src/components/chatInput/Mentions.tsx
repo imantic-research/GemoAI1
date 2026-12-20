@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import { Camera, FileText, ImagePlus, type LucideIcon } from '../base/lucideMood.js'
+import { Camera, ImagePlus, Paperclip, type LucideIcon } from '../base/lucideMood.js'
 import { useTranslate } from '../../i18n/index.js'
 import { useComposerPanel } from './composerPanelState.js'
 import styles from './Mentions.module.css'
@@ -32,9 +32,9 @@ export const PlusToolsPopover = ({
     }[]
   >(
     () => [
-      { id: 'photo', name: t('attachPhoto'), Icon: ImagePlus },
-      { id: 'document', name: t('attachDocument'), Icon: FileText },
       { id: 'camera', name: t('attachCamera'), Icon: Camera },
+      { id: 'photo', name: t('attachPhoto'), Icon: ImagePlus },
+      { id: 'document', name: t('attachDocument'), Icon: Paperclip },
     ],
     [t]
   )

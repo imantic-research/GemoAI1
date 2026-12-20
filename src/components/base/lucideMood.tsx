@@ -71,6 +71,7 @@ export const Upload = defineHero('arrow-up-tray')
 // v2.8 — قائمة «+» الجديدة (صور الجهاز / مستند / كاميرا): أيقونة كاميرا
 // رسمية من سجل Heroicons (المسار المعتمد موجود في heroicons-official.json).
 export const Camera = defineHero('camera')
+export const Paperclip = defineHero('paper-clip')
 export const FileCodeIcon = defineHero('code-bracket')
 export const FileImageIcon = defineHero('photo')
 export const FileQuestionIcon = defineHero('question-mark-circle')

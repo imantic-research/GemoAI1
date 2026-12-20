@@ -32,7 +32,9 @@
 }
 
 :global(body.motion-off) .menu,
-:global(body.motion-reduced) .menu {
+:global(body.motion-off) .value,
+:global(body.motion-reduced) .menu,
+:global(body.motion-reduced) .value {
   animation: none;
 }
 
@@ -50,7 +52,7 @@
   animation: none;
 }
 
-/* ---------- الرأس: القيمة + Thinking بصف أفقي بعرض كامل ---------- */
+/* ---------- الرأس: القيمة ---------- */
 .head {
   display: flex;
   flex-direction: row;
@@ -61,31 +63,28 @@
 }
 
 .value {
+  display: inline-block;
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
   font-weight: 600;
   line-height: 20px;
   letter-spacing: -0.01em;
+  transform-origin: left center;
+  animation: effort-value-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--dsw-alias-label-caption);
-  font-size: 11.5px;
-  line-height: 15px;
-}
+@keyframes effort-value-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+    filter: blur(2px);
+  }
 
-.tag {
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent);
-  color: var(--dsw-alias-brand-text);
-  font-size: 9.5px;
-  font-weight: 600;
-  line-height: 12px;
-  white-space: nowrap;
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
 }
 
 
