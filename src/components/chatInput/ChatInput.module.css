@@ -376,6 +376,46 @@
 /* ---------- صف الصندوق: الحقل سطراً كاملاً، وتحته شريط الأدوات ----------
    flex-wrap يجعل textareaWrapper (order:-1، flex-basis 100%) في السطر
    الأول وحده، ثم [+] والنموذج يساراً والمايك/الموجة/الإرسال يميناً. */
+/* ---------- v-next: لوحات المودل/الجهد الداخلية ----------
+ * لوحة واحدة تتمدد داخل الصندوق بحركة سلايد (grid 0fr → 1fr) كأن الصندوق
+ * نفسه يتمطط — بلا نافذة عائمة ولا إطار منفصل. المحتوى يبقى مثبَّتاً أثناء
+ * الإغلاق (composerPanelState) كي تظهر الحركة ناعمة من الطرفين. */
+.inlinePanel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  padding: 0 var(--gemo-pad-x, 12px);
+  transition:
+    grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease,
+    visibility 0s linear 0.3s;
+}
+
+.inlinePanelOpen {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s ease,
+    visibility 0s;
+}
+
+.inlinePanelInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inlinePanelSlot {
+  min-width: 0;
+}
+
+:global(body.motion-off) .inlinePanel,
+:global(body.motion-reduced) .inlinePanel {
+  transition: none;
+}
+
 .composerRow {
   display: flex;
   flex-wrap: wrap;
