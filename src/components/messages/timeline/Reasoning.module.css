@@ -42,7 +42,11 @@
   align-items: baseline;
   gap: 8px;
   color: inherit;
-  /* اللمعان الحي على سطر Thinking يكون بقاعدة رمادية وقمة هادئة */
+}
+
+/* اللمعان الحي على سطر Thinking: جذر TextShimmer يعرّف متغيراته على نفسه،
+   فالتoverride لازم يستهدف الجذر مباشرة (data-active) بتخصيص أعلى. */
+.triggerLabel [data-active] {
   --text-shimmer-base-color: var(--dsw-alias-label-tertiary);
   --text-shimmer-peak-color: var(--dsw-alias-label-secondary);
 }

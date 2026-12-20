@@ -86,7 +86,9 @@ test('ui-polish-2: the thinking line is quiet gray with a gray shimmer base', ()
   const trigger = css.match(/\.trigger \{[^}]*\}/s)?.[0] ?? ''
   assert.ok(trigger.includes('color: var(--dsw-alias-label-tertiary)'), 'the trigger line is gray')
   const label = css.match(/\.triggerLabel \{[^}]*\}/s)?.[0] ?? ''
-  assert.ok(label.includes('--text-shimmer-base-color: var(--dsw-alias-label-tertiary)'), 'the live shimmer base is gray too')
+  assert.ok(label.includes('color: inherit'), 'the trigger label inherits the gray trigger color')
+  assert.ok(css.includes('.triggerLabel [data-active]'), 'the shimmer root is targeted directly (its own vars would win otherwise)')
+  assert.ok(css.includes('--text-shimmer-base-color: var(--dsw-alias-label-tertiary)'), 'the live shimmer base is gray too')
 })
 
 /* ---------- 6. التايملاين على الهاتف ---------- */
