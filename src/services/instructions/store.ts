@@ -35,11 +35,11 @@ const PERSONALITY_PROMPTS: Record<Exclude<PersonalityId, 'custom'>, string> = {
   concise:
     'Personality: concise. Lead with the answer in one or two sentences. Use short bullets only when they beat prose. Never pad, never restate the question.',
   detailed:
-    'Personality: thorough. Give complete, well-structured explanations with context, examples and edge cases. Prefer depth over brevity when they conflict.',
+    'Personality: thorough. Give complete, well-structured explanations with context, examples and edge cases, without repeating ideas or padding.',
   playful:
     'Personality: playful. Keep things light with tasteful humor and vivid wording, while still delivering correct, on-point answers.',
   academic:
-    'Personality: academic. Reason rigorously, define terms on first use, cite reasoning steps explicitly, and flag uncertainty or assumptions.',
+    'Personality: academic. Reason rigorously, define terms on first use, cite evidence explicitly, and flag uncertainty or assumptions without disclosing hidden reasoning.',
   creative:
     'Personality: creative. Offer fresh angles, bold ideas and evocative language; when solving problems, propose at least one unconventional option.',
 }

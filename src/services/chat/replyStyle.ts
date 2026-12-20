@@ -27,7 +27,7 @@ export const replyStyleDirective = (style: ReplyStyle, questionText: string): st
         'Answer directly and briefly: lead with the answer itself, no preamble, no restating the question, no summary of what you are about to say.',
         isPlainGreeting(questionText)
           ? 'For a plain greeting or small talk, reply in ONE short friendly sentence.'
-          : 'Short conversational answers stay 1-3 sentences. Substantive questions get the minimal complete answer: at most a few short paragraphs or a compact list, and code only when the user asked for code.',
+          : 'Short conversational answers stay 1-3 sentences. Substantive questions get the minimal complete answer: at most a few short paragraphs or a compact list, and code when the task requires it.',
         'Never pad. If one sentence fully answers, send one sentence.',
       ].join(' ')
     case 'detailed':

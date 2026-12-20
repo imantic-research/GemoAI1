@@ -52,7 +52,7 @@ const BUDGET_STORAGE_KEY = 'gemo:prompt-budget-tokens'
 
 /**
  * R7 — ميزانية البرومبت مشتقة من سعة سياق النموذج: 2% من النافذة، بحد أدنى
- * 2000 (قياس الوحدات الإلزامية 1970) وأقصى 16000 (قياس البناء الكامل 4616).
+ * 2000 (الحد الأدنى للوحدات الإلزامية وبطاقة الأسئلة) وأقصى 16000.
  * سعة مجهولة ⇒ القيمة الاحتياطية المحافظة فقط.
  */
 export const promptBudgetForContext = (
@@ -230,7 +230,7 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
   add('CONTINUITY_MEMORY', CONTINUITY_MEMORY, 2)
   add('WRITING_QUALITY', WRITING_QUALITY, 2)
   add('OUTPUT_FORMAT', OUTPUT_FORMAT, 3)
-  add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6)
+  add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6, true)
   add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
   add('SKILLS', options.skills, 5)
   /* Consolidated prohibitions stay at the end of the static block (important last). */

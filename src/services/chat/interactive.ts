@@ -86,10 +86,10 @@ const KINDS: readonly InteractiveKind[] = [
   'choice', 'comparison', 'feature', 'design', 'technical', 'format', 'model', 'permission', 'plan', 'preview', 'clarify',
 ]
 
-const MAX_OPTIONS = 6
+const MAX_OPTIONS = 4
 const MAX_TEXT = 240
-const MAX_QUESTIONS = 8
-const MAX_STEPS = 8
+const MAX_QUESTIONS = 4
+const MAX_STEPS = 4
 
 const asText = (value: unknown, max = MAX_TEXT): string =>
   typeof value === 'string' ? value.trim().slice(0, max) : ''
