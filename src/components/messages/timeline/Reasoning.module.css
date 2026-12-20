@@ -55,7 +55,7 @@
   display: flex;
   flex-shrink: 0;
   transform: rotate(0deg);
-  transition: transform 0.18s var(--ds-ease-out);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .chevronOpen {
@@ -69,10 +69,36 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* المحتوى المطوي — overflow-hidden + انتقال maxHeight (نفس prompt-kit) */
+/* ---------- الفتح: سلايد-تلاشي ناعم عند كل فتح ---------- */
 .content {
   overflow: hidden;
-  transition: max-height 0.18s ease-out;
+  transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.contentOpen .contentInner {
+  animation: reasoning-content-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes reasoning-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .content,
+:global(body.motion-reduced) .content {
+  transition: none;
+}
+
+:global(body.motion-off) .contentOpen .contentInner,
+:global(body.motion-reduced) .contentOpen .contentInner {
+  animation: none;
 }
 
 /* نص التفكير: 13.5px/1.62 مضغوط ومحكم، يبدأ من عمود نص التفعيل نفسه. */

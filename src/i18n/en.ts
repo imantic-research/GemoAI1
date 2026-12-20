@@ -328,7 +328,7 @@ export const en = {
     'First 4000 characters shown — open the file card or the Files panel for the complete content.',
   uploadRetry: '{message}. Click to retry',
       modelThinkingItem: 'Thinking',
-    modelThinkingUnsupported: 'Not supported by this model',
+    modelThinkingUnsupported: 'Not supported',
   search: 'Search',
     uploadFile: 'Upload files',
     autoResumeToast: 'Picking up where your work stopped…',
@@ -672,7 +672,6 @@ export const en = {
   modelEffortLabel: 'Reasoning effort',
   effortMenuTitle: 'Effort',
   modelEffortAuto: 'Auto',
-  effortResetToAuto: 'Reset to Auto',
   effortDialogHint: 'How deeply the model thinks.',
   effortMenuNote:
     'Higher effort means more thorough responses, but takes longer and uses your limits faster.',
@@ -688,7 +687,7 @@ export const en = {
   modelEffortHigh: 'High',
   modelEffortXHigh: 'Extra High',
   modelEffortMax: 'Max',
-  thinkingAlwaysOnNote: 'This model cannot turn thinking off - lower Effort to shorten it',
+  thinkingAlwaysOnNote: 'Always on for this model',
   thinkingReasonToolWork: 'Deciding which tools to use and in what order',
   thinkingReasonChat: 'Working through your question',
   notificationEffortDisabled:
