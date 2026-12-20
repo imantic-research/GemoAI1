@@ -61,7 +61,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
             id: GEMO_MODEL_ID,
             name: t('modelGemo27Name'),
             tag: '',
-            desc: t('modelGemo27Desc'),
+            desc: '',
           },
         ]
       : active.models

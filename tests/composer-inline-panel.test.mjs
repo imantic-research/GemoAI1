@@ -14,15 +14,19 @@ const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
 test('composer inline panel: shared store keeps one panel with a delayed close', () => {
   const store = read('src/components/chatInput/composerPanelState.ts')
-  assert.ok(store.includes("'model' | 'effort'"), 'one panel at a time: model or effort')
+  assert.ok(store.includes("'model' | 'effort' | 'attach'"), 'one panel at a time: model, effort, or attach')
   assert.ok(store.includes('slot: HTMLElement | null'), 'the slot lives inside the composer')
   assert.ok(store.includes('open: false'), 'close keeps the content mounted for the slide-out')
   assert.ok(store.includes('toggleComposerPanel'), 'the trigger toggles the inline panel')
   assert.equal(existsSync(resolve(root, 'src/components/chatInput/effortMenuState.ts')), false, 'the old popup store is deleted')
 })
 
-test('composer inline panel: model and effort render into the slot, never document.body', () => {
-  for (const rel of ['src/components/chatInput/ModelPicker.tsx', 'src/components/session/EffortControl.tsx']) {
+test('composer inline panel: model, effort, and attach render into the slot, never document.body', () => {
+  for (const rel of [
+    'src/components/chatInput/ModelPicker.tsx',
+    'src/components/session/EffortControl.tsx',
+    'src/components/chatInput/Mentions.tsx',
+  ]) {
     const tsx = read(rel).replace(/\/\*[\s\S]*?\*\//g, '')
     assert.ok(tsx.includes('useComposerPanel'), `${rel} reads the inline panel store`)
     assert.ok(tsx.includes('createPortal') && tsx.includes('slot,'), `${rel} portals into the composer slot`)
@@ -48,4 +52,17 @@ test('composer inline panel: styles are inline expansion with no floating frame'
     assert.ok(menu.length > 0, `${rel} keeps the inline .menu block`)
     assert.ok(!menu.includes('box-shadow') && !menu.includes('border:') && !menu.includes('background'), `${rel} .menu has no floating frame`)
   }
+})
+
+test('composer inline panel: attach opens three cards inside the composer', () => {
+  const input = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(input.includes("toggleComposerPanel('attach')"), 'the plus button uses the shared panel store')
+  assert.ok(!input.includes('plusPhase'), 'the old floating-menu phase is removed')
+  const mentions = read('src/components/chatInput/Mentions.tsx')
+  assert.ok(!mentions.includes('document.body'), 'attach never portals to document.body')
+  assert.ok(!mentions.includes('useAnchoredPosition'), 'attach has no floating positioning')
+  const css = read('src/components/chatInput/Mentions.module.css')
+  assert.ok(css.includes('grid-template-columns: repeat(3'), 'photo, document, and camera are three equal cards')
+  assert.ok(!css.includes('position: fixed'), 'attach has no fixed popup')
+  assert.ok(css.includes('attach-panel-in'), 'attach uses the same smooth enter motion')
 })

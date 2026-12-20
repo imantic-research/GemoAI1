@@ -1042,8 +1042,6 @@ export const en = {
   mascotAnimate: 'Wake the Gemo mascot',
   // v2.9 — نموذج واحد من الجذور (أمر «غيرهم بي Gemo-2.7»)
   modelGemo27Name: 'Gemo-2.7',
-  // v-next — وصف مضغوط بسطر واحد للنافذة المنبثقة (كان جملتين طويلتين).
-  modelGemo27Desc: '1M context · thinking & images',
   modelSectionModels: 'Models',
   settingsSectionAccount: 'Account',
   settingsSectionPersonality: 'Personality',
@@ -1101,12 +1099,9 @@ export const en = {
   /* v2.8 (أمر «+ لما اضغط عليها … رح تصير photo and document and camera») —
      قائمة «+» صارت مسارات إرفاق: صور الجهاز، مستند، كاميرا. */
   plusToolsLabel: 'Attach',
-  attachPhoto: 'Photos',
-  attachPhotoDesc: 'Pick images from your device',
-  attachDocument: 'Documents',
-  attachDocumentDesc: 'Attach files, ZIPs, and more',
+  attachPhoto: 'Photo',
+  attachDocument: 'Document',
   attachCamera: 'Camera',
-  attachCameraDesc: 'Take a photo and attach it',
   followUpsLabel: 'Suggested follow-up questions',
   chatInputPlaceholderUnified: 'Ask anything',
 

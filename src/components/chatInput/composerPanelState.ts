@@ -1,15 +1,15 @@
 import { create } from 'zustand'
 
 /**
- * v-next — لوحات المودل والجهد صارت داخلية داخل الـ composer:
- * لوحة واحدة معروضة في كل لحظة ('model' أو 'effort') ومكان عرضها (slot)
+ * v-next — لوحات المودل والجهد والإرفاق صارت داخلية داخل الـ composer:
+ * لوحة واحدة معروضة في كل لحظة ('model' أو 'effort' أو 'attach') ومكان عرضها (slot)
  * عنصر داخل الصندوق نفسه — بلا نافذة عائمة على document.body.
  *
  * `panel` = المحتوى المطبوخ حالياً (يبقى مثبَّتاً أثناء إغلاق الحركة)،
  * `open` = الهدف: false تشغّل انكماش السلايد ثم تُفرَّغ `panel` بعد CLEAR_MS
  * كي تظهر حركة الإغلاق ناعمة بدل اختفاء المحتوى فجأة.
  */
-export type ComposerPanelKind = 'model' | 'effort'
+export type ComposerPanelKind = 'model' | 'effort' | 'attach'
 
 type ComposerPanelState = {
   panel: ComposerPanelKind | null

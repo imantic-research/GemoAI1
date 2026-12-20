@@ -48,7 +48,7 @@ test('ui-polish-2: the sign-in art file is a real WebP from the user reference',
 test('ui-polish-2: mascot grows on desktop only, phone stays 48px', () => {
   const css = read('src/components/session/GemoMascot.module.css')
   const art = css.match(/\.art \{[^}]*\}/s)?.[0] ?? ''
-  assert.ok(art.includes('width: 72px') && art.includes('height: 72px'), 'desktop art is 72px')
+  assert.ok(art.includes('width: 84px') && art.includes('height: 84px'), 'desktop art is 84px')
   const mobile = css.match(/@media not all and \(min-width: 768px\) \{[\s\S]*\}/)?.[0] ?? ''
   assert.ok(mobile.includes('width: 48px') && mobile.includes('height: 48px'), 'phone art stays 48px')
   assert.ok(!css.includes('filter') && !css.includes('box-shadow'), 'still no filter/shadow over the image')
@@ -102,4 +102,19 @@ test('ui-polish-2: timeline phone rows are touch-friendly and narrow screens get
   assert.ok(narrow.includes('width: 20px') && narrow.includes('padding-inline-start: 24px'), 'the rail narrows with more text space')
   // عقد الحركات ما انلمست
   assert.ok(css.includes('tl-row-in') && css.includes('tl-list-in'), 'timeline animations contract kept')
+})
+
+test('ui-polish-2: sidebar selection keeps rows neutral and only marks select mode edges', () => {
+  const sider = read('src/components/sider/Sider.tsx')
+  assert.ok(sider.includes("tooltip={selecting ? t('selectExit') : undefined}"), 'the normal-mode Select tooltip is hidden')
+  const item = read('src/components/sider/SessionItem.tsx')
+  assert.ok(item.includes('selecting && styles.itemSelecting'), 'selection-mode edges are conditional')
+  assert.ok(item.includes('selecting && selected && styles.selected'), 'selected rows do not leak into normal mode')
+  const css = read('src/components/sider/SessionItem.module.css')
+  const selected = css.match(/\.item\.selected \{[^}]*\}/s)?.[0] ?? ''
+  assert.ok(selected.includes('background-color: transparent'), 'selected rows have no blue fill')
+  assert.ok(!selected.includes('brand-primary'), 'selected rows have no brand-blue highlight')
+  assert.ok(css.includes('.itemSelecting'), 'select-mode edges have their own state')
+  const checked = css.match(/\.checkboxChecked \{[^}]*\}/s)?.[0] ?? ''
+  assert.ok(!checked.includes('brand-primary'), 'checkboxes use neutral selection color')
 })

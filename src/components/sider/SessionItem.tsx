@@ -56,7 +56,12 @@ export const SessionItem = memo(function SessionItem({
 
   return (
     <div
-      className={clsx(styles.item, active && !selecting && styles.active, selected && styles.selected)}
+      className={clsx(
+        styles.item,
+        active && !selecting && styles.active,
+        selecting && styles.itemSelecting,
+        selecting && selected && styles.selected
+      )}
       onClick={() => {
         if (selecting) {
           onToggleSelect?.(session.id)

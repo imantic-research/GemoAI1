@@ -14,15 +14,15 @@
 .mascot {
   display: grid;
   place-items: center;
-  width: 80px;
-  height: 80px;
+  width: 92px;
+  height: 92px;
 }
 
 /* الصورة نفسها: مربعة المنشأ (1600×1600) فتُعرض بعرض المنطقة كاملًا. */
 .art {
   display: block;
-  width: 72px;
-  height: 72px;
+  width: 84px;
+  height: 84px;
   user-select: none;
 }
 

@@ -91,7 +91,8 @@ test('ui-polish: thinking row loses the brain icon and the popup loses excess te
 
 test('ui-polish: i18n strings are shorter and dead keys are removed', () => {
   const i18n = read('src/i18n/en.ts')
-  assert.ok(i18n.includes("modelGemo27Desc: '1M context · thinking & images'"), 'the model description is one compact line')
+  assert.ok(!i18n.includes('modelGemo27Desc'), 'the redundant model description is removed')
+  assert.ok(!i18n.includes('attachPhotoDesc') && !i18n.includes('attachDocumentDesc') && !i18n.includes('attachCameraDesc'), 'attach cards keep only their labels')
   assert.ok(i18n.includes("connectionOfflineToast: 'Offline — your chats are saved'"), 'the offline toast is short')
   assert.ok(!i18n.includes('modelGemo27Tag'), 'the unused tag key is removed')
   assert.ok(!i18n.includes('thinkingMenuHint'), 'the unused hint key is removed')

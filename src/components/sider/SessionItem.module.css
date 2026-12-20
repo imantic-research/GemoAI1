@@ -49,7 +49,6 @@
 }
 
 /* 智能体会话的专家小化身（Meta AI 图标） */
-}
 
 .action {
   display: none;
@@ -59,11 +58,13 @@
 
 /* ---------- 多选模式（2026 批量管理） ---------- */
 
-/* 选中态：品牌色浅底 + 细描边（比 active 更克制，避免与当前会话混淆） */
+.itemSelecting {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 28%, transparent);
+}
+
 .item.selected {
-  background-color: var(--dsw-alias-brand-primary-opacity-12, rgba(57, 100, 254, 0.12));
+  background-color: transparent;
   color: var(--dsw-alias-label-primary);
-  box-shadow: inset 0 0 0 1px var(--dsw-alias-brand-primary-opacity-45, rgba(57, 100, 254, 0.45));
 }
 
 /* 勾选框：18px 圆角方块，选中时品牌色填充 + 对勾 pop */
@@ -78,7 +79,7 @@
   border-radius: 6px;
   border: 1.5px solid var(--dsw-alias-label-dimmed, #d0d3d9);
   background: transparent;
-  color: #fff;
+  color: var(--dsw-alias-label-primary-inverted);
   transition:
     background-color 0.18s ease,
     border-color 0.18s ease,
@@ -86,8 +87,8 @@
 }
 
 .checkboxChecked {
-  border-color: var(--dsw-alias-brand-primary, #3964fe);
-  background: var(--dsw-alias-brand-primary, #3964fe);
+  border-color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-label-primary);
 
   > svg {
     width: 12px;

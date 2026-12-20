@@ -131,8 +131,9 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           <IconButton
             size="m"
             icon={<SelectModeIcon />}
-            tooltip={selecting ? t('selectExit') : t('selectChats')}
+            tooltip={selecting ? t('selectExit') : undefined}
             tooltipPlacement="bottom"
+            aria-label={selecting ? t('selectExit') : t('selectChats')}
             aria-pressed={selecting}
             onClick={() => (selecting ? exitSelect() : setSelecting(true))}
           />

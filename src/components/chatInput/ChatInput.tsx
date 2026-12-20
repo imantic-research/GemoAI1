@@ -55,6 +55,7 @@ import {
   closeComposerPanel,
   registerComposerPanelSlot,
   setComposerPanel,
+  toggleComposerPanel,
   useComposerPanel,
 } from './composerPanelState.js'
 import { useTranslate } from '../../i18n/index.js'
@@ -98,21 +99,11 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const togglesRef = useRef<HTMLDivElement>(null)
-  const plusButtonRef = useRef<HTMLButtonElement>(null)
-  const [plusOpen, setPlusOpen] = useState(false)
   const panelOpen = useComposerPanel((state) => state.open)
+  const panel = useComposerPanel((state) => state.panel)
+  const plusOpen = panelOpen && panel === 'attach'
   /* إقفال لوحة المودل/الجهد الداخلية عند مغادرة الصندوق (تبديل جلسة مثلاً). */
   useEffect(() => () => setComposerPanel(null), [])
-  const [plusPhase, setPlusPhase] = useState<'closed' | 'open' | 'closing'>('closed')
-  useEffect(() => {
-    if (plusOpen) {
-      setPlusPhase('open')
-      return
-    }
-    setPlusPhase((phase) => (phase === 'open' ? 'closing' : phase))
-    const timer = setTimeout(() => setPlusPhase('closed'), 180)
-    return () => clearTimeout(timer)
-  }, [plusOpen])
   const mirrorRef = useRef<HTMLDivElement>(null)
   const caretMarkerRef = useRef<HTMLSpanElement>(null)
   const composerRef = useRef<HTMLDivElement>(null)
@@ -427,7 +418,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   useEffect(() => {
     if (voiceActive) {
-      setPlusOpen(false)
+      closeComposerPanel()
     }
   }, [voiceActive])
 
@@ -627,17 +618,13 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       <div ref={togglesRef} className={styles.toggles}>
         <Tooltip content={t('plusToolsLabel')}>
           <button
-            ref={plusButtonRef}
             type="button"
             className={clsx(styles.plusButton, plusOpen && styles.plusButtonOpen)}
             aria-label={t('plusToolsLabel')}
             aria-haspopup="listbox"
             aria-expanded={plusOpen}
             disabled={importingHistory}
-            onClick={() => {
-              setPlusOpen((value) => !value)
-              closeComposerPanel()
-            }}
+            onClick={() => toggleComposerPanel('attach')}
           >
             <PlusIcon className={styles.plusIcon} aria-hidden />
           </button>
@@ -869,11 +856,9 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
       {}
       {}
-      {plusPhase !== 'closed' ? (
+      {panel === 'attach' ? (
         <PlusToolsPopover
-          anchor={plusButtonRef}
           positionAnchor={composerRef}
-          closing={plusPhase === 'closing'}
           onPick={(kind) => {
             if (useChatStore.getState().importingHistory || !ensureApiKey()) {
               return
@@ -886,7 +871,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               cameraInputRef.current?.click()
             }
           }}
-          onClose={() => setPlusOpen(false)}
+          onClose={closeComposerPanel}
         />
       ) : null}
       {dragging ? <DragMask /> : null}

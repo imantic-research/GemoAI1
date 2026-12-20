@@ -131,25 +131,25 @@
 
   /* v-next: بلا لون رمادي عند النقر/التمييز — التمييز بلون العلامة فقط */
   &.optionHighlight .optionName {
-    color: var(--dsw-alias-brand-text);
+    color: var(--dsw-alias-label-primary);
   }
 }
 
-/* الصف المختار: حبّة زرقاء فاتحة + اسم وعلامة صح بالأزرق (مرجع الصورة) */
 .optionSelected {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent);
+  background: transparent;
 
   &:hover:not([aria-disabled='true']) {
-    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+    background: transparent;
   }
 }
 
 .optionSelected .optionName {
-  color: var(--dsw-alias-brand-text);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
 }
 
 .optionSelected .optionCheck {
-  color: var(--dsw-alias-brand-text);
+  color: var(--dsw-alias-label-primary);
 }
 
 .optionSelected .optionTag {
@@ -303,10 +303,11 @@
 }
 
 .switchOn {
-  background: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-label-primary);
 }
 
 .switchOn .switchKnob {
+  background: var(--dsw-alias-label-primary-inverted);
   transform: translateX(16px);
 }
 
