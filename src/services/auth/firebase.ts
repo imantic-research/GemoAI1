@@ -10,14 +10,45 @@ import {
 } from 'firebase/auth'
 
 export const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyBUVoIyWk4LeDrGy-qsSQgnA2aEpoaW2jk',
+  apiKey: '',
   authDomain: 'gemo-e647e.firebaseapp.com',
   projectId: 'gemo-e647e',
   storageBucket: 'gemo-e647e.firebasestorage.app',
   messagingSenderId: '525265592216',
   appId: '1:525265592216:web:fc8cfd2579c5b6156315ed',
   measurementId: 'G-D1130JYY53',
-} as const
+}
+
+let configPromise: Promise<void> | null = null
+
+export const initFirebaseConfig = (): Promise<void> => {
+  if (configPromise) {
+    return configPromise
+  }
+  configPromise = (async () => {
+    if (FIREBASE_CONFIG.apiKey) {
+      return
+    }
+    try {
+      const response = await fetch('/v1/firebase-config', {
+        headers: { Accept: 'application/json' },
+      })
+      if (!response.ok) {
+        configPromise = null
+        return
+      }
+      const body = (await response.json()) as { apiKey?: unknown }
+      if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
+        FIREBASE_CONFIG.apiKey = body.apiKey.trim()
+      } else {
+        configPromise = null
+      }
+    } catch {
+      configPromise = null
+    }
+  })()
+  return configPromise
+}
 
 let authInstance: Auth | null = null
 

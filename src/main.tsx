@@ -6,6 +6,7 @@ import { setupAppearance } from './app/appearance.js'
 import { ensureKatex } from './services/markdown/katex.js'
 
 import { bindAuth } from './services/auth/store.js'
+import { initFirebaseConfig } from './services/auth/firebase.js'
 import { getToolEngineDiagnostics, setRegistryCountsProvider } from './services/tools/toolDiagnostics.js'
 import { listAllToolDefinitions, isDynamicTool } from './services/tools/toolRegistry.js'
 import { mcpDiagnostics } from './services/tools/mcpManager.js'
@@ -18,8 +19,6 @@ import './styles/tw.css'
 ensureKatex()
 setupTheme()
 setupAppearance()
-
-bindAuth()
 
 void Promise.all([
   import('./services/preview/previewServer.js'),
@@ -49,12 +48,18 @@ if (typeof window !== 'undefined') {
   })
 }
 
-if (typeof location !== 'undefined' && location.hash.includes('design-harness')) {
-  void import('./app/DesignHarness.js')
-} else {
-  createRoot(document.getElementById('root') as HTMLElement).render(
-    <AppErrorBoundary>
-      <App />
-    </AppErrorBoundary>
-  )
+const boot = async (): Promise<void> => {
+  await initFirebaseConfig()
+  bindAuth()
+  if (typeof location !== 'undefined' && location.hash.includes('design-harness')) {
+    void import('./app/DesignHarness.js')
+  } else {
+    createRoot(document.getElementById('root') as HTMLElement).render(
+      <AppErrorBoundary>
+        <App />
+      </AppErrorBoundary>
+    )
+  }
 }
+
+void boot()

@@ -25,7 +25,6 @@
     }
   ],
   "vars": {
-    "FIREBASE_API_KEY": "AIzaSyBUVoIyWk4LeDrGy-qsSQgnA2aEpoaW2jk",
     "FIREBASE_PROJECT_ID": "gemo-e647e",
     "MIMO_BASE_URL": "https://token-plan-sgp.xiaomimimo.com/v1",
     "DAILY_TOKEN_LIMIT": "1000000",

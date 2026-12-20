@@ -177,3 +177,16 @@ test('rate limit: a normal turn is never blocked, and a burst is', () => {
   assert.ok(blocked, 'a 40-request burst must be limited')
   assert.ok(blocked.retryAfterSeconds > 0 && blocked.retryAfterSeconds <= 60)
 })
+
+test('firebase bootstrap: keys stay in Worker secrets and never enter source or wrangler vars', () => {
+  const firebase = readFileSync(join(root, 'src/services/auth/firebase.ts'), 'utf8')
+  const wrangler = readFileSync(join(root, 'wrangler.jsonc'), 'utf8')
+  const main = readFileSync(join(root, 'src/main.tsx'), 'utf8')
+  const worker = readFileSync(join(root, 'worker/src/index.ts'), 'utf8')
+  assert.ok(firebase.includes("apiKey: ''"), 'the client starts without a committed key')
+  assert.ok(!/apiKey\s*:\s*['"][^'"]+['"]/.test(firebase), 'no hardcoded Firebase key remains')
+  assert.ok(!/"FIREBASE_API_KEY"\s*:/.test(wrangler), 'wrangler vars must not contain the key')
+  assert.ok(firebase.includes("fetch('/v1/firebase-config'"), 'the client fetches the key at runtime')
+  assert.ok(main.includes('await initFirebaseConfig()'), 'bootstrap waits for runtime config')
+  assert.ok(worker.includes("path === '/v1/firebase-config'"), 'the Worker exposes the runtime config route')
+})

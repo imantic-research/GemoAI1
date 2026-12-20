@@ -1067,6 +1067,13 @@ const handleRequest = async (
     }
 
     try {
+      if (path === '/v1/firebase-config' && request.method === 'GET') {
+        return json({
+          apiKey: env.FIREBASE_API_KEY,
+          projectId: env.FIREBASE_PROJECT_ID,
+        });
+      }
+
       // ---- Public models list (auth required: no metadata leaks) ----
       if (path === '/v1/models' && request.method === 'GET') {
         await requireAuth(request, env);
