@@ -82,6 +82,10 @@ export const FolderPlusIcon = defineHero('folder-plus')
 export const GlobeIcon = defineHero('globe-alt')
 export const HourglassIcon = defineHero('clock')
 export const ListChecksIcon = defineHero('clipboard-document-check')
+// v-next — أيقونات Lucide الرسمية لرأس السايدبار: اختيار المحادثات
+// (ListChecks) وطي اللوحة (PanelLeftClose).
+export const ListChecks = defineHero('list-checks')
+export const PanelLeftClose = defineHero('panel-left-close')
 export const LockIcon = defineHero('lock-closed')
 export const Lock = defineHero('lock-closed')
 export const LifeBuoyIcon = defineHero('lifebuoy')

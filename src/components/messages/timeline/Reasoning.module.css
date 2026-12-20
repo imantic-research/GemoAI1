@@ -17,10 +17,11 @@
   padding: 0;
   margin: 0;
   font: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   line-height: 20px;
-  color: var(--dsw-alias-label-secondary);
+  /* v-next: سطر التفكير رمادي هادئ (tertiary) ومريح للقراءة */
+  color: var(--dsw-alias-label-tertiary);
   border-radius: 8px;
   text-align: start;
   transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
@@ -41,6 +42,9 @@
   align-items: baseline;
   gap: 8px;
   color: inherit;
+  /* اللمعان الحي على سطر Thinking يكون بقاعدة رمادية وقمة هادئة */
+  --text-shimmer-base-color: var(--dsw-alias-label-tertiary);
+  --text-shimmer-peak-color: var(--dsw-alias-label-secondary);
 }
 
 .chevronWrap {

@@ -19,3 +19,12 @@
   font-style: normal;
   font-display: swap;
 }
+
+/* v-next — Montserrat للـ wordmark «Gemo» في رأس السايدبار (variable latin). */
+@font-face {
+  font-family: 'Montserrat';
+  src: url('../assets/fonts/montserrat.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}

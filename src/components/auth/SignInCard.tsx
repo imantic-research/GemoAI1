@@ -123,15 +123,6 @@ export const SignInCard = () => {
               </>
             )}
           </div>
-          <p className={styles.legal}>{t('authQuotaNote')}</p>
-
-          <div className={styles.legalRow} aria-hidden>
-            <span>{t('authFooterHelp')}</span>
-            <span className={styles.legalDot}>·</span>
-            <span>{t('authFooterTerms')}</span>
-            <span className={styles.legalDot}>·</span>
-            <span>{t('authFooterPrivacy')}</span>
-          </div>
         </div>
 
         <div className={styles.art} aria-hidden>

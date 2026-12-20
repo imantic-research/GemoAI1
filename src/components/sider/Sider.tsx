@@ -3,12 +3,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
   IconBellOutline16,
-  IconPanelLeftOutline16,
-  IconSelectListOutline16,
   IconUserOutline16,
   FlaskConicalIcon,
   MessageCircleIcon,
 } from '../base/icons.js'
+import { ListChecks, PanelLeftClose } from '../base/lucideMood.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { openPage, usePageNav } from '../../services/nav.js'
 import { useAuth } from '../../services/auth/store.js'
@@ -40,7 +39,7 @@ export const PluginsNavIcon = () => (
   <FlaskConicalIcon className={styles.modeIcon} width={15} height={15} />
 )
 
-const SelectModeIcon = () => <IconSelectListOutline16 />
+const SelectModeIcon = () => <ListChecks size={16} />
 
 export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   const t = useTranslate()
@@ -139,7 +138,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           />
           <IconButton
             size="m"
-            icon={<IconPanelLeftOutline16 />}
+            icon={<PanelLeftClose size={16} />}
             tooltip={t('collapseSiderbarButton')}
             tooltipPlacement="bottom"
             onClick={() => (mobile ? closeMobileSider() : setSiderCollapsed(true))}
