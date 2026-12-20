@@ -16,6 +16,8 @@ globalThis.localStorage ??= {
 const cors = await loadUnit('worker/src/cors')
 const jsonRepair = await loadUnit('src/services/tools/jsonRepair')
 const tokenEstimate = await loadUnit('src/services/tools/tokenEstimate')
+const attachments = await loadUnit('src/services/attachments')
+const filePreview = await loadUnit('src/components/files/filePreviewState')
 const capabilityCache = await loadUnit('src/services/providers/capabilityCache')
 
 const SELF = 'https://gemo.example/v1/models'
@@ -94,6 +96,22 @@ test('tokenEstimate: grows with text and is denser for CJK', () => {
   const latin = tokenEstimate.estimateTextTokens('a'.repeat(400))
   const cjk = tokenEstimate.estimateTextTokens('م'.repeat(400))
   assert.ok(cjk >= latin)
+})
+
+test('attachments: known image extensions take precedence over generic browser MIME types', () => {
+  const file = (name, type = '') => ({ name, type })
+  assert.equal(attachments.resolveMimeType(file('photo.avif', 'application/octet-stream')), 'image/avif')
+  assert.equal(attachments.resolveMimeType(file('vector.svg', 'text/plain')), 'image/svg+xml')
+  assert.equal(attachments.resolveMimeType(file('photo.tiff')), 'image/tiff')
+  assert.equal(attachments.resolveMimeType(file('notes.txt', 'text/plain')), 'text/plain')
+  assert.equal(attachments.isImage(attachments.resolveMimeType(file('photo.apng'))), true)
+})
+
+test('attachments: preview recognizes the same image formats as the composer', () => {
+  assert.equal(filePreview.detectPreviewKind('photo.apng'), 'image')
+  assert.equal(filePreview.detectPreviewKind('photo.tiff'), 'image')
+  assert.equal(filePreview.detectPreviewKind('vector.svgz', 'image/svg+xml'), 'image')
+  assert.equal(filePreview.detectPreviewKind('notes.txt', 'text/plain'), 'text')
 })
 
 const promptCompose = await loadUnit('src/services/policy/prompt/compose')

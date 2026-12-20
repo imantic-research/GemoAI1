@@ -70,3 +70,26 @@ test('composer inline panel: attach opens three cards inside the composer', () =
   assert.ok(!css.includes('position: fixed'), 'attach has no fixed popup')
   assert.ok(css.includes('attach-panel-in'), 'attach uses the same smooth enter motion')
 })
+
+test('composer attach cards: theme tokens and fixed geometry prevent theme drift and stretching', () => {
+  const css = read('src/components/chatInput/Mentions.module.css')
+  const card = css.match(/\.toolRow \{[^}]*\}/s)?.[0] ?? ''
+  assert.ok(card.includes('var(--dsw-alias-bg-elevated)'), 'cards use the composer surface token')
+  assert.ok(card.includes('transparent'), 'cards keep a translucent surface')
+  assert.ok(card.includes('height: 96px') && card.includes('min-height: 0'), 'desktop cards have stable height')
+  assert.ok(css.includes('grid-auto-rows: 78px') && css.includes('grid-auto-rows: 70px'), 'phone rows keep stable geometry')
+  const fileCard = read('src/components/files/FileCard.module.css')
+  assert.ok(fileCard.includes('var(--dsw-alias-bg-elevated)'), 'file cards use the same theme surface')
+  assert.ok(!fileCard.includes('var(--dsw-specific-input-major)'), 'the mismatched input token is removed')
+})
+
+test('composer attach panel: closing stays mounted, animates out, and restores focus', () => {
+  const tsx = read('src/components/chatInput/Mentions.tsx')
+  assert.ok(tsx.includes("const mounted = panel === 'attach' && slot !== null"), 'the delayed close keeps the panel mounted')
+  assert.ok(tsx.includes('styles.paletteClosing'), 'the closing state is rendered')
+  assert.ok(tsx.includes('aria-hidden={!open}'), 'the closing panel is hidden from assistive technology')
+  assert.ok(tsx.includes('previousFocus'), 'focus returns to the trigger')
+  const css = read('src/components/chatInput/Mentions.module.css')
+  assert.ok(css.includes('attach-panel-out'), 'the exit animation exists')
+  assert.ok(css.includes('pointer-events: none'), 'the closing panel cannot be clicked')
+})

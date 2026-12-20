@@ -82,7 +82,7 @@
 /* ---------- صف المرفقات ---------- */
 .attachments {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
   padding: 12px var(--gemo-pad-x) 0;
   overflow-x: auto;
@@ -98,13 +98,14 @@
   border-radius: 14px;
   border: 1px solid var(--dsw-alias-border-l2);
   overflow: hidden;
-  background-color: var(--dsw-alias-bg-skeleton);
+  background-color: color-mix(in srgb, var(--dsw-alias-bg-elevated) 72%, transparent);
 
   img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center;
   }
 
   &:hover .remove {
@@ -220,10 +221,10 @@
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 1px solid var(--dsw-alias-border-l2, rgba(255, 255, 255, 0.35));
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 8px;
-  background: rgba(15, 18, 25, 0.55);
-  color: #fff;
+  background: color-mix(in srgb, var(--dsw-alias-bg-elevated) 82%, transparent);
+  color: var(--dsw-alias-label-primary);
   cursor: pointer;
   backdrop-filter: blur(4px);
   transition:
@@ -231,7 +232,7 @@
     transform 0.15s var(--ds-ease-out, ease-out);
 
   &:hover {
-    background: rgba(15, 18, 25, 0.78);
+    background: var(--dsw-alias-interactive-bg-hover);
   }
 
   &:active {

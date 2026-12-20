@@ -21,7 +21,7 @@ export const openFilePreview = (source: FilePreviewSource) =>
 
 export const closeFilePreview = () => useFilePreview.setState({ source: null })
 
-const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|ico)$/i
+const IMAGE_EXT = /\.(png|apng|jpe?g|jfif|pjpeg|gif|webp|avif|bmp|dib|ico|tiff?|svgz)$/i
 const SVG_EXT = /\.svg$/i
 const PDF_EXT = /\.pdf$/i
 const MODEL3D_EXT = /\.(glb|gltf|obj|stl)$/i

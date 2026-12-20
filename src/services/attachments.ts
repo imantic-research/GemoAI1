@@ -132,13 +132,25 @@ export const cancelUpload = (id: string) => {
 
 const MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
+  apng: 'image/apng',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
+  jfif: 'image/jpeg',
+  pjpeg: 'image/jpeg',
   gif: 'image/gif',
   webp: 'image/webp',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
+  svgz: 'image/svg+xml',
+  bmp: 'image/bmp',
+  dib: 'image/bmp',
+  ico: 'image/x-icon',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
 }
 
-export const resolveMimeType = (file: File) => file.type || MIME_BY_EXT[getFileExt(file.name)] || ''
+export const resolveMimeType = (file: File) =>
+  MIME_BY_EXT[getFileExt(file.name)] || file.type || ''
 
 export const isImage = (mimeType: string) => mimeType.startsWith('image/')
 

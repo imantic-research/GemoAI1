@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { memo } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { useUploads, type UploadTask } from '../../services/attachments.js'
+import { resolveMimeType, useUploads, type UploadTask } from '../../services/attachments.js'
 import type { DraftAttachment } from '../../services/chat/drafts.js'
 import { IconCloseFill14, IconEyeOutline16, IconRefreshOutline16 } from '../base/icons.js'
 import { Tooltip } from '../base/Tooltip.js'
@@ -58,6 +58,7 @@ const AttachmentItem = ({
     void openFileView({
       name: item.file.name,
       size: item.file.size,
+      mime: resolveMimeType(item.file),
       file: item.file,
       entry: `draft-${item.id}`,
     })

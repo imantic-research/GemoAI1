@@ -19,10 +19,11 @@ export const PlusToolsPopover = ({
 }) => {
   const t = useTranslate()
   const panel = useComposerPanel((state) => state.panel)
+  const open = useComposerPanel((state) => state.open)
   const slot = useComposerPanel((state) => state.slot)
   const [activeIndex, setActiveIndex] = useState(-1)
   const menuRef = useRef<HTMLDivElement>(null)
-  const open = panel === 'attach' && slot !== null
+  const mounted = panel === 'attach' && slot !== null
 
   const rows = useMemo<
     {
@@ -40,9 +41,11 @@ export const PlusToolsPopover = ({
   )
 
   useEffect(() => {
-    if (!open) {
+    if (!mounted || !open) {
       return
     }
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     const frame = requestAnimationFrame(() => {
       menuRef.current?.focus({ preventScroll: true })
     })
@@ -56,8 +59,11 @@ export const PlusToolsPopover = ({
     return () => {
       cancelAnimationFrame(frame)
       document.removeEventListener('pointerdown', onPointerDown)
+      if (previousFocus?.isConnected) {
+        previousFocus.focus({ preventScroll: true })
+      }
     }
-  }, [open, positionAnchor, onClose])
+  }, [mounted, open, positionAnchor, onClose])
 
   const select = (index: number) => {
     const row = rows[index]
@@ -68,21 +74,27 @@ export const PlusToolsPopover = ({
     onClose()
   }
 
-  if (!open || !slot) {
+  if (!mounted || !slot) {
     return null
   }
 
   return createPortal(
     <div
       ref={menuRef}
-      className={styles.palette}
+      className={clsx(styles.palette, !open && styles.paletteClosing)}
       role="listbox"
       aria-label={t('plusToolsLabel')}
+      aria-hidden={!open}
       tabIndex={-1}
       onKeyDown={(event) => {
+        if (!open) {
+          return
+        }
         if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
+          onClose()
+        } else if (event.key === 'Tab') {
           onClose()
         } else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
           event.preventDefault()
@@ -96,7 +108,7 @@ export const PlusToolsPopover = ({
         } else if (event.key === 'End') {
           event.preventDefault()
           setActiveIndex(rows.length - 1)
-        } else if (event.key === 'Enter' || event.key === 'Tab') {
+        } else if (event.key === 'Enter') {
           event.preventDefault()
           select(activeIndex < 0 ? 0 : activeIndex)
         }
@@ -108,6 +120,7 @@ export const PlusToolsPopover = ({
           type="button"
           role="option"
           aria-selected={index === activeIndex}
+          tabIndex={open ? 0 : -1}
           className={clsx(styles.toolRow, index === activeIndex && styles.toolRowActive)}
           style={{ animationDelay: `${40 + index * 35}ms` }}
           onMouseEnter={() => setActiveIndex(index)}
