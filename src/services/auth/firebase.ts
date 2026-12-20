@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app'
+import { initializeApp } from '@firebase/app'
 import {
   getAuth,
   setPersistence,
@@ -7,7 +7,7 @@ import {
   OAuthProvider,
   GithubAuthProvider,
   type Auth,
-} from 'firebase/auth'
+} from '@firebase/auth'
 
 /**
  * v2.9 (أمر «صلح wrangler.jsonc كيف مخلي مفتاح في ملف هيك» + تحذير GitHub

@@ -15,7 +15,7 @@ import {
   type Auth,
   type AuthCredential,
   type User,
-} from 'firebase/auth'
+} from '@firebase/auth'
 import {
   getGemoAuth,
   googleProvider,
