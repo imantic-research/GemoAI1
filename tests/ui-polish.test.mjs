@@ -70,13 +70,13 @@ test('ui-polish: mascot and sign-in card use the new mark assets', () => {
 
 /* ---------- 2. الـcomposer ونافذة الموديل/Thinking ---------- */
 
-test('ui-polish: model trigger has no gray pill — transparent until hover/focus', () => {
+test('ui-polish: model trigger stays plain — transparent with no gray hover or open background', () => {
   const css = read('src/components/chatInput/ModelPicker.module.css')
   const trigger = css.slice(css.indexOf('.trigger {'), css.indexOf('.triggerLabel'))
   assert.ok(trigger.includes('background: transparent'), 'the default trigger background is transparent')
   assert.ok(!trigger.includes('border-radius: 999px'), 'the rounded gray frame is gone')
   assert.ok(!trigger.includes('gemo-control-bg'), 'the old gray control variables are not used')
-  assert.ok(trigger.includes('var(--dsw-alias-interactive-bg-hover)'), 'hover uses the theme hover token')
+  assert.ok(!trigger.includes('interactive-bg-hover'), 'no gray hover/open background — plain until focus')
 })
 
 test('ui-polish: thinking row loses the brain icon and the popup loses excess text', () => {

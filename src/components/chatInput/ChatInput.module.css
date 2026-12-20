@@ -416,6 +416,13 @@
   transition: none;
 }
 
+/* هواتف ضيقة: هوامش أضيق كي تبقى اللوحة بعرض مريح بلا تخريب */
+@media not all and (min-width: 360px) {
+  .inlinePanel {
+    padding: 0 10px;
+  }
+}
+
 .composerRow {
   display: flex;
   flex-wrap: wrap;
@@ -476,10 +483,6 @@
     color 0.16s var(--ds-ease-out, ease-out),
     transform 0.15s var(--ds-ease-out, ease-out);
 
-  &:hover:not(:disabled) {
-    background: var(--gemo-control-bg-hover);
-  }
-
   &:focus-visible {
     box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
   }
@@ -492,10 +495,6 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
-}
-
-.plusButtonOpen {
-  background: var(--gemo-control-bg-hover);
 }
 
 .plusButtonOpen .plusIcon {

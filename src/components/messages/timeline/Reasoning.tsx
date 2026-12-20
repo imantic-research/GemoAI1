@@ -50,25 +50,38 @@ export type ReasoningProps = {
 function Reasoning({ children, className, open, onOpenChange, isStreaming }: ReasoningProps) {
   const [internalOpen, setInternalOpen] = useState(false)
   const [wasAutoOpened, setWasAutoOpened] = useState(false)
+  const userToggledRef = useRef(false)
+  const prevStreamingRef = useRef(false)
 
   const isControlled = open !== undefined
   const isOpen = isControlled ? open : internalOpen
 
   const handleOpenChange = (newOpen: boolean) => {
+    userToggledRef.current = true
     if (!isControlled) {
       setInternalOpen(newOpen)
     }
     onOpenChange?.(newOpen)
   }
 
-  // Open automatically while reasoning streams and KEEP it open after the
-  // turn completes. Auto-collapsing on completion hid real reasoning content.
+  // v-next: يفتح تلقائيًا مع بداية بث التفكير، ويقفل تلقائيًا لما يخلص —
+  // إلا إذا فتحه أو قفله المستخدم يدويًا خلال البث (userToggledRef).
   useEffect(() => {
-    if (isStreaming && !wasAutoOpened) {
+    const rising = !!isStreaming && !prevStreamingRef.current
+    if (rising) {
+      userToggledRef.current = false
       if (!isControlled) setInternalOpen(true)
       setWasAutoOpened(true)
+    } else if (isStreaming && !wasAutoOpened) {
+      if (!isControlled) setInternalOpen(true)
+      setWasAutoOpened(true)
+    } else if (!isStreaming && prevStreamingRef.current && wasAutoOpened && !userToggledRef.current) {
+      if (!isControlled) setInternalOpen(false)
+      else onOpenChange?.(false)
+      setWasAutoOpened(false)
     }
-  }, [isStreaming, wasAutoOpened, isControlled])
+    prevStreamingRef.current = !!isStreaming
+  }, [isStreaming, wasAutoOpened, isControlled, onOpenChange])
 
   return (
     <ReasoningContext.Provider
@@ -165,7 +178,7 @@ function ReasoningContent({
   return (
     <div
       ref={contentRef}
-      className={clsx(styles.content, className)}
+      className={clsx(styles.content, isOpen && styles.contentOpen, className)}
       style={{
         maxHeight: isOpen ? contentRef.current?.scrollHeight : '0px',
       }}

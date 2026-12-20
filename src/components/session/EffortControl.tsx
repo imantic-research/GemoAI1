@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { RefreshCw } from '../base/lucideMood.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { useSettings } from '../../services/settings.js'
 import {
@@ -104,10 +103,6 @@ export const EffortControl = ({
       return
     }
     setModelEffort(active.id, modelId, level ?? undefined)
-  }
-
-  const resetEffort = () => {
-    selectLevel(null)
   }
 
   /* ---------- السحب المستمر للمقبض + النقر على المسار ---------- */
@@ -320,17 +315,6 @@ export const EffortControl = ({
             <span className={styles.sub}>
               {t('modelThinkingItem')}
             </span>
-            <button
-              type="button"
-              className={styles.reset}
-              aria-label={t('effortResetToAuto')}
-              title={t('effortResetToAuto')}
-              disabled={activeLevel === undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={resetEffort}
-            >
-              <RefreshCw aria-hidden />
-            </button>
           </div>
           <div
             ref={sliderRef}

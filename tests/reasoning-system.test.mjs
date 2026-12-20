@@ -741,7 +741,9 @@ test('root hiding branches are removed from the timeline, reasoning and history 
   assert.equal(timeline.includes('DONE_VISIBLE_ROWS'), false, 'completed rows are never folded away')
   assert.equal(timeline.includes('FoldRow'), false)
   const reasoningSrc = read('src/components/messages/timeline/Reasoning.tsx')
-  assert.equal(reasoningSrc.includes('setInternalOpen(false)'), false, 'reasoning is not auto-collapsed on completion')
+  // v-next (أمر المستخدم): ينقفل تلقائيًا عند انتهاء البث، مع احترام الفتح/الإغلاق اليدوي
+  assert.ok(reasoningSrc.includes('setInternalOpen(false)'), 'reasoning auto-collapses when streaming finishes')
+  assert.ok(reasoningSrc.includes('userToggledRef'), 'manual toggle during streaming is respected')
   const streamSrc = read('src/services/chat/store/stream/index.ts')
   assert.ok(streamSrc.includes("block.type === 'tool_step' || block.type === 'thinking'"), 'retry keeps reasoning')
   const replySrc = read('src/services/chat/reply.ts')
