@@ -6,6 +6,7 @@ import { setupAppearance } from './app/appearance.js'
 import { ensureKatex } from './services/markdown/katex.js'
 
 import { bindAuth } from './services/auth/store.js'
+import { startPwaUpdates } from './services/pwaRegister.js'
 import { hydrateProviderSecrets } from './services/providers/store.js'
 import { initFirebaseConfig } from './services/auth/firebase.js'
 import { initRouter } from './services/nav.js'
@@ -29,6 +30,10 @@ const boot = async (): Promise<void> => {
   // نقاط استئناف مهام الوكيل (gemocode:agent-checkpoints) ومفتاح إعدادات
   // المحرك القديم بعد ترحيله إلى gemocode:chat-runtime.
   purgeAgentLegacyStorage()
+  // v2.25 — تسجيل PWA منذ الإقلاع + رادار تحديثات sw.js (visibilitychange /
+  // pageshow / online / دوري). جذر «الهاتف بقي على التصميم القديم»: sw.js
+  // كان يُسجَّل كسولاً داخل خادم المعاينة فقط، ولا فحص تحديث استباقي.
+  startPwaUpdates()
   await initFirebaseConfig()
   // Unlock the device vault and migrate any legacy plaintext provider keys
   // before the first render reads a provider.

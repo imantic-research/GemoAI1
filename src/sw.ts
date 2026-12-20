@@ -23,8 +23,12 @@ const PREFIX = '/__gemo-preview/'
  *      and neither are cross-origin requests or non-GET methods.
  * ========================================================================== */
 
-const SHELL_CACHE = 'gemo-shell-v1'
-const RUNTIME_CACHE = 'gemo-runtime-v1'
+/* v2.25 — كاش محسوب بالإصدار: كل نشر يأخذ كاشين باسمه، وعند activate تُحذف
+ * كاشات الإصدارات القديمة تلقائياً عبر الـallowlist — جذر «الهاتف بقي على
+ * التصميم القديم»: كاش shell قديم لم يعد يُحفظ بين النشرات. */
+const BUILD_VERSION = __APP_VERSION__
+const SHELL_CACHE = `gemo-shell-${BUILD_VERSION}`
+const RUNTIME_CACHE = `gemo-runtime-${BUILD_VERSION}`
 const CACHE_ALLOWLIST = [SHELL_CACHE, RUNTIME_CACHE]
 
 /** Capped so a long-lived install cannot grow unbounded across releases.
@@ -395,6 +399,10 @@ self.addEventListener('message', (event) => {
   }
   if (data?.type === 'gemo-cache-trim') {
     event.waitUntil?.(trimRuntimeCache())
+  }
+  // v2.25 — تفعيل فوري لعامل جديد ينتظره (يُستدعى من صفحة تطلب التحديث).
+  if (data?.type === 'SKIP_WAITING') {
+    void self.skipWaiting()
   }
 })
 

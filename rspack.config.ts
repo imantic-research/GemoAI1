@@ -98,6 +98,9 @@ export const createConfig = ({
     }),
     new rspack.DefinePlugin({
       __API_ORIGIN__: JSON.stringify(apiOrigin),
+      // v2.25 — نسخة البناء تُحقن في sw.js لتسمية كاشاته (gemo-shell-<version>)
+      // فتنظف activate كاشات النشرات القديمة تلقائياً.
+      __APP_VERSION__: JSON.stringify(version),
     }),
     new rspack.CopyRspackPlugin({
       patterns: [

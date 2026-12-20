@@ -133,6 +133,7 @@ const build = async () => {
     'src/services/tools/streamingMetrics.ts',
     'src/services/tokens/usageTracker.ts',
     'src/services/memory/evaluation.ts',
+    'src/services/updatePolicy.ts',
   ]
   execFileSync(
     process.platform === 'win32' ? 'npx.cmd' : 'npx',
@@ -155,6 +156,7 @@ const load = (name) => import(`file://${resolve(outDir, `${name}.js`)}`)
 export const buildAndGet = async () => {
   await build()
   return {
+    updatePolicy: await load('services/updatePolicy'),
     memoryStore: await load('services/memory/store'),
     memoryExtract: await load('services/memory/extract'),
     sessionMemory: await load('services/memory/sessionMemory'),

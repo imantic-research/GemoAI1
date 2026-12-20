@@ -22,6 +22,9 @@ declare module '*.svg' {
 
 declare const __API_ORIGIN__: string
 
+/** نسخة البناء من package.json — تُحقن عبر DefinePlugin وتُسمي كاشات الـPWA (sw.ts). */
+declare const __APP_VERSION__: string
+
 
 declare module 'prismjs/components/*' {}
 

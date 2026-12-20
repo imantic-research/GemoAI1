@@ -163,7 +163,10 @@ const finalizeResponse = (
   for (const [key, value] of Object.entries(apiSecurityHeaders())) headers.set(key, value);
   for (const [key, value] of Object.entries(corsHeaders(origin))) headers.set(key, value);
   headers.set(REQUEST_ID_HEADER, requestId);
-  if (path.startsWith('/v1/')) {
+  // v2.25 — /version و/healthz أيضاً no-store: راصد التحديث في التطبيقات
+  // (versionCheck) يعتمد على نسخة طازجة، وغياب الترويسة كان يسمح للكاش
+  // الوسييط بخدمة نسخة قديمة فيُعلّق الجهاز على التصميم القديم.
+  if (path.startsWith('/v1/') || path === '/version' || path === '/healthz') {
     const streamNoTransform = (response.headers.get('Cache-Control') ?? '').includes('no-transform');
     headers.set('Cache-Control', streamNoTransform ? 'no-store, no-transform' : 'no-store');
     if ((response.headers.get('Content-Type') ?? '').includes('text/event-stream')) {
