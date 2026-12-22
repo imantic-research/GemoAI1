@@ -22,6 +22,8 @@ const loadTs = async (rel) => {
 const pulseMath = await loadTs('src/components/chatInput/pulseMath.ts')
 const morphMath = await loadTs('src/components/base/morphLoaderMath.ts')
 const snowMath = await loadTs('src/components/chatInput/snowMath.ts')
+const composerBidi = await loadTs('src/components/chatInput/composerBidi.ts')
+const recorderMod = await loadTs('src/services/speech/recorder.ts')
 
 test('ChatGPT ModelIntensitySlider files and ChatInput mount are fully removed', () => {
   for (const rel of [
@@ -52,12 +54,14 @@ test('pulseMath: attack/decay envelope peaks early and fades quietly', () => {
   assert.notEqual(Math.round(start.hueDeg), Math.round(violet.hueDeg))
 })
 
-test('pulseMath: wrapPhaseSec clamps invalid/negative inputs safely', () => {
+test('pulseMath: wrapPhaseSec clamps invalid/negative inputs safely and scales star pitch across viewports', () => {
   assert.equal(pulseMath.wrapPhaseSec(-1), 0)
   assert.equal(pulseMath.wrapPhaseSec(Number.NaN), 0)
   assert.ok(Math.abs(pulseMath.wrapPhaseSec(4.0) - 0.5) < 1e-6)
   assert.equal(pulseMath.computeStarPitch(390), 8.2)
   assert.equal(pulseMath.computeStarPitch(760), 10.4)
+  assert.equal(pulseMath.computeStarPitch(1100), 12.2)
+  assert.equal(pulseMath.computeStarPitch(1440), 13.8)
 })
 
 test('pulseMath: sampleStarCell produces valid positive star metrics inside ridge band', () => {
@@ -158,4 +162,58 @@ test('UI fixes: dot-free welcome, mobile New Chat icon, centered frosted effort 
   const chatInput = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(chatInput.includes('<ComposerSnowOverlay'), 'composer mounts falling snow overlay')
 })
+
+test('Wide seamless Gemini pulse, iPhone Notifications sheet, Arabic RTL composer, and cross-browser mic', () => {
+  // 1. Full-width seamless Gemini pulse (no cropped rectangle or clipped edges)
+  const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
+  assert.ok(pulseCss.includes('100vw'), 'pulse stretches smoothly across viewport width')
+  assert.ok(!pulseCss.includes('-webkit-mask-image'), 'avoids heavy stacked compositor masks')
+  const sessionCss = read('src/components/session/SessionView.module.css')
+  assert.ok(sessionCss.includes('overflow: hidden'), 'clips wide decorative pulse cleanly inside SessionView')
+
+  const env = pulseMath.computePulseEnvelope(0.45, false)
+  assert.equal(pulseMath.sampleStarCell(600, 10, 1200, 220, env, 1.2, false), null, 'top border feathers smoothly to zero')
+  assert.equal(pulseMath.sampleStarCell(600, 218, 1200, 220, env, 1.2, false), null, 'bottom border feathers smoothly to zero')
+
+  // 2. iPhone & Android Notifications sheet UI/UX + safe-area + RTL
+  const notifyCss = read('src/components/notifications/NotificationCenter.module.css')
+  assert.ok(notifyCss.includes('inset-inline-start: 3px'), 'segmented thumb uses logical RTL start property')
+  assert.ok(notifyCss.includes(":global([dir='rtl']) .segThumbEnd"), 'segmented thumb translates cleanly in RTL')
+  assert.ok(notifyCss.includes('env(safe-area-inset-bottom'), 'mobile sheet respects iPhone home indicator safe-area')
+  assert.ok(notifyCss.includes('.dialog::before'), 'mobile bottom sheet renders top grabber pill')
+  assert.ok(notifyCss.includes('sheet-up'), 'mobile sheet has smooth bottom-up slide animation')
+  assert.ok(notifyCss.includes('prefers-reduced-motion: reduce'), 'respects OS reduced motion')
+
+  const modalCss = read('src/components/base/Modal.module.css')
+  assert.ok(modalCss.includes('margin-inline-end: -10px'), 'Modal close button uses logical inline-end margin')
+
+  // 3. Arabic RTL composer helpers & CSS logical alignment
+  assert.equal(composerBidi.resolveComposerDir('مرحبا بكم'), 'rtl')
+  assert.equal(composerBidi.resolveComposerDir('1. أهلاً بالعالم'), 'rtl')
+  assert.equal(composerBidi.resolveComposerDir('Hello مرحبا'), 'ltr')
+  assert.equal(composerBidi.resolveComposerDir('', 'اسأل أي شيء'), 'rtl')
+  assert.equal(composerBidi.resolveComposerDir('', 'Ask anything', 'rtl'), 'rtl')
+  assert.equal(composerBidi.resolveComposerDir('', 'Ask anything', 'ltr'), 'auto')
+
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(chatInput.includes('resolveComposerDir'), 'ChatInput applies cross-browser bidi direction resolution')
+  const chatInputCss = read('src/components/chatInput/ChatInput.module.css')
+  assert.ok(chatInputCss.includes('unicode-bidi: plaintext'), 'composer aligns bidi paragraphs consistently across browsers')
+  assert.ok(chatInputCss.includes('text-align: start'), 'composer text aligns cleanly to start of active script')
+
+  // 4. Cross-browser mic capture, PCM resampling, and Safari/iOS live dictation
+  const input = new Float32Array([0, 0.5, 1, 0.5, 0, -0.5, -1, -0.5])
+  const resampled = recorderMod.resamplePcm(input, 48000, 16000)
+  assert.equal(resampled.length, 3, '48kHz to 16kHz downsamples to expected length')
+  assert.ok(resampled.every((v) => Number.isFinite(v)))
+
+  const recorderSrc = read('src/services/speech/recorder.ts')
+  assert.ok(recorderSrc.includes('webkitAudioContext'), 'supports webkitAudioContext for older Safari/iOS')
+  assert.ok(recorderSrc.includes('OverconstrainedError'), 'retries simple audio constraints when constrained media fails')
+
+  const speechSrc = read('src/services/speech/browserSpeech.ts')
+  assert.ok(speechSrc.includes('isSafariOrIOS'), 'detects Safari/iOS for hardware mic session handling')
+  assert.ok(speechSrc.includes('EMPTY_RESTART_MAX'), 'caps empty recognition restart loops')
+})
+
 

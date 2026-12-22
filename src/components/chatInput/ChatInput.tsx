@@ -53,6 +53,7 @@ import { ModelPicker } from './ModelPicker.js'
 import { ComposerLightPulse } from './ComposerLightPulse.js'
 import { ComposerSnowOverlay } from './ComposerSnowOverlay.js'
 import { EffortControl } from '../session/EffortControl.js'
+import { resolveComposerDir } from './composerBidi.js'
 import {
   closeComposerPanel,
   registerComposerPanelSlot,
@@ -482,6 +483,10 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streamingStop = streaming && sessionId && !draftReady
   const hasDraftContent = text.trim().length > 0 || attachments.length > 0
   const queuedThisSession = useQueuedSends((state) => (sessionId !== null && Object.hasOwn(state.items, sessionId)) || false)
+  const docDir = typeof document !== 'undefined' ? document.documentElement.dir || undefined : undefined
+  const placeholderText = t('chatInputPlaceholderUnified')
+  const composerDir = resolveComposerDir(text, placeholderText, docDir)
+  const voiceDir = resolveComposerDir(voice.interim || text, placeholderText, docDir)
 
   const send = () => {
     if (sendingRef.current) {
@@ -619,15 +624,16 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
       {voiceActive ? (
         <>
-          <div className={styles.voiceLine} role="status" aria-live="polite">
+          <div className={styles.voiceLine} dir={voiceDir} role="status" aria-live="polite">
             <span
+              dir={voiceDir}
               className={clsx(
                 styles.voiceLineText,
                 !(voice.interim || text) && styles.voiceLinePlaceholder
               )}
             >
               {recording
-                ? voice.interim || text || t('chatInputPlaceholderUnified')
+                ? voice.interim || text || placeholderText
                 : t('voiceRecorderTranscribing')}
             </span>
           </div>
@@ -679,7 +685,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         <textarea
           ref={textareaRef}
           data-chat-input
-          dir="auto"
+          dir={composerDir}
           className={clsx(styles.textarea, composing && styles.textareaComposing)}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={(event) => {
@@ -784,7 +790,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             إبراز عند فتح لوحات @ و/. */}
         <div
           ref={mirrorRef}
-          dir="auto"
+          dir={composerDir}
           className={clsx(styles.mirror, styles.mirrorHighlight, composing && styles.mirrorHidden)}
           aria-hidden
         >

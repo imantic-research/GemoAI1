@@ -6,6 +6,7 @@ import { useSettings } from '../../services/settings.js'
 import { startLevelProbe, startRecording, type Recording } from '../../services/speech/recorder.js'
 import {
   isBrowserDictationAvailable,
+  isSafariOrIOS,
   startBrowserDictation,
   type BrowserDictation,
 } from '../../services/speech/browserSpeech.js'
@@ -23,7 +24,18 @@ const describeRecordingError = (error: unknown): TranslationMessage => {
     if (error.name === 'NotAllowedError' || error.name === 'SecurityError') {
       return { key: 'voiceInputPermissionDenied' }
     }
-    if (error.name === 'NotFoundError') {
+    if (error.name === 'NotFoundError' || error.name === 'NotReadableError' || error.name === 'DevicesNotFoundError') {
+      return { key: 'voiceInputNoDevice' }
+    }
+    if (error.name === 'NotSupportedError') {
+      return { key: 'voiceInputNoEngine' }
+    }
+  }
+  if (typeof error === 'string') {
+    if (error === 'not-allowed' || error === 'service-not-allowed') {
+      return { key: 'voiceInputPermissionDenied' }
+    }
+    if (error === 'audio-capture') {
       return { key: 'voiceInputNoDevice' }
     }
   }
@@ -213,23 +225,9 @@ export const useVoiceInput = (onText: (text: string) => void) => {
 
       setMode('live')
       setStatus('recording')
-      let probe: { analyser: AnalyserNode; stop: () => void } | null = null
-      try {
-        probe = await startLevelProbe()
-        if (operationRef.current !== operation) {
-          probe.stop()
-          return
-        }
-        probeRef.current = probe
-      } catch (error) {
-        // فشل فتح الميكروفون قبل الإملاء → إذن مرفوض على الأرجح
-        if (operationRef.current === operation) {
-          setStatus('idle')
-          setMode('idle')
-          showToast(describeRecordingError(error))
-        }
-        return
-      }
+
+      // Start SpeechRecognition synchronously inside the click/tap gesture so Safari & mobile
+      // browsers preserve user activation, then optionally attach the level probe on non-Safari.
       const dictation = startBrowserDictation({
         lang: recognitionLang(),
         onInterim: (text) => {
@@ -257,7 +255,7 @@ export const useVoiceInput = (onText: (text: string) => void) => {
           if (operationRef.current !== operation) {
             return
           }
-          // تعطل محرك المتصفح → خطة بديلة صامتة: تسجيل + تحويل بالمزوّد.
+          // Fallback silently to WAV + ASR provider if browser speech engine fails (non-permission error).
           if (detail !== 'not-allowed' && detail !== 'service-not-allowed' && asrAvailable) {
             browserRef.current?.cancel()
             browserRef.current = null
@@ -267,12 +265,10 @@ export const useVoiceInput = (onText: (text: string) => void) => {
             void beginAsr(operation)
             return
           }
-          showToast({ key: 'voiceInputFailed' })
+          showToast(describeRecordingError(detail))
         },
       })
       if (!dictation) {
-        probe.stop()
-        probeRef.current = null
         if (asrAvailable) {
           void beginAsr(operation)
           return
@@ -283,6 +279,20 @@ export const useVoiceInput = (onText: (text: string) => void) => {
         return
       }
       browserRef.current = dictation
+
+      if (!isSafariOrIOS() && typeof navigator !== 'undefined' && navigator.mediaDevices && 'getUserMedia' in navigator.mediaDevices) {
+        void startLevelProbe()
+          .then((probe) => {
+            if (operationRef.current !== operation || !browserRef.current) {
+              probe.stop()
+              return
+            }
+            probeRef.current = probe
+          })
+          .catch(() => {
+            // Level probe is strictly decorative; live dictation continues cleanly if probe is denied/locked.
+          })
+      }
     },
     [providerHasAsr, recognitionLang, beginAsr]
   )

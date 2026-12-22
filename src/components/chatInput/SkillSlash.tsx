@@ -104,9 +104,9 @@ export const SkillSlashPalette = ({
             <FlaskConicalIcon size={18} strokeWidth={1.6} />
           </span>
           <span className={styles.skillText}>
-            <span className={styles.skillName}>{skill.name}</span>
+            <span className={styles.skillName} dir="auto">{skill.name}</span>
             {skill.description ? (
-              <span className={styles.skillDesc}>{skill.description}</span>
+              <span className={styles.skillDesc} dir="auto">{skill.description}</span>
             ) : null}
           </span>
         </button>

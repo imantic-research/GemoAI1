@@ -53,12 +53,17 @@
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
-/* 滑块：随选中页签平移（宽度 = 轨道的一半） */
+:global(body[data-ds-dark-theme]) .segmented {
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* 滑块：随选中页签平移（宽度 = 轨道的一半，支持 LTR/RTL） */
 .segThumb {
   position: absolute;
   top: 3px;
   bottom: 3px;
-  left: 3px;
+  inset-inline-start: 3px;
   width: calc(50% - 3px);
   border-radius: 8px;
   background: var(--dsw-alias-bg-elevated);
@@ -69,8 +74,20 @@
   transition: transform var(--ds-transition-duration) var(--ds-ease-out);
 }
 
+:global(body[data-ds-dark-theme]) .segThumb {
+  background: var(--dsw-alias-bg-layer-3);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 2px 6px 0 rgba(0, 0, 0, 0.28);
+}
+
 .segThumbEnd {
   transform: translateX(100%);
+}
+
+:global([dir='rtl']) .segThumbEnd {
+  transform: translateX(-100%);
 }
 
 .segTab {
@@ -130,6 +147,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
+  margin-inline-start: auto;
 }
 
 .toolbarDivider {
@@ -144,9 +162,11 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding-bottom: 8px;
 }
 
@@ -287,14 +307,17 @@
   align-items: flex-start;
   gap: 8px;
   box-sizing: border-box;
-  padding: 10px 30px 10px 8px;
+  padding-block: 10px;
+  padding-inline: 8px 34px;
   border-radius: 12px;
   cursor: pointer;
   outline: none;
   /* 交错入场：--stagger 由行内样式注入（index 封顶），15ms 步进 */
   animation: item-in 0.24s var(--ds-ease-out) both;
   animation-delay: calc(var(--stagger, 0) * 15ms);
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-out);
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-out),
+    transform 120ms var(--ds-ease-out);
 
   &:hover {
     background: var(--dsw-alias-interactive-bg-hover);
@@ -302,6 +325,11 @@
     .remove {
       opacity: 1;
     }
+  }
+
+  &:active {
+    background: var(--dsw-alias-interactive-bg-hover);
+    transform: scale(0.992);
   }
 
   &:focus-visible {
@@ -314,10 +342,17 @@
     opacity: 0;
     transform: translateY(4px);
   }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-/* 未读行：同底色，仅圆点 + 标题加粗标识（保持列表视觉统一） */
+/* 未读行：柔和品牌底色微调 + 圆点 + 标题加粗标识 */
 .itemUnread {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4.5%, transparent);
+
   .itemTitleText {
     font-weight: 600;
   }
@@ -416,8 +451,8 @@
 
 .itemTime {
   flex-shrink: 0;
-  margin-left: auto;
-  padding-left: 8px;
+  margin-inline-start: auto;
+  padding-inline-start: 8px;
   color: var(--dsw-alias-label-tertiary);
   font-size: 11px;
   line-height: 16px;
@@ -436,16 +471,16 @@
   unicode-bidi: plaintext;
 }
 
-/* 删除按钮：桌面悬停显示，触屏始终可见（60% 透明度） */
+/* 删除按钮：桌面悬停显示，触屏始终可见且尺寸易点按 */
 .remove {
   position: absolute;
   top: 8px;
-  right: 8px;
+  inset-inline-end: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -456,11 +491,16 @@
   outline: none;
   transition:
     opacity var(--ds-transition-duration) var(--ds-ease-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-out);
+    background-color var(--ds-transition-duration) var(--ds-ease-out),
+    transform 120ms ease;
 
   &:hover {
     background: var(--dsw-alias-interactive-bg-hover-danger);
     color: var(--dsw-alias-state-error-primary);
+  }
+
+  &:active {
+    transform: scale(0.92);
   }
 
   &:focus-visible {
@@ -471,7 +511,7 @@
 
 @media (hover: none) {
   .remove {
-    opacity: 0.6;
+    opacity: 0.72;
   }
 }
 
@@ -483,16 +523,21 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 136px;
+  min-height: 148px;
   padding: 24px 16px;
   text-align: center;
-  animation: empty-in 0.24s var(--ds-ease-out) both;
+  animation: empty-in 0.18s var(--ds-ease-out) both;
 }
 
 @keyframes empty-in {
   from {
     opacity: 0;
-    transform: scale(0.98);
+    transform: scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -543,33 +588,125 @@
   color: var(--dsw-alias-label-secondary);
 }
 
-/* ---------- 动效关闭（系统 reduce-motion 与应用内 motion-off 双保险） ---------- */
-
+/* ---------- 动效关闭（系统 reduce-motion 与应用内 motion-off/motion-reduced 双保险） ---------- */
 
 :global(body.motion-off) .dialog,
 :global(body.motion-off) .segThumb,
 :global(body.motion-off) .segTab,
 :global(body.motion-off) .item,
 :global(body.motion-off) .remove,
-:global(body.motion-off) .empty {
-  animation: none;
-  transition: none;
+:global(body.motion-off) .empty,
+:global(body.motion-off) .updateCard,
+:global(body.motion-off) .updateAction,
+:global(body.motion-reduced) .dialog,
+:global(body.motion-reduced) .segThumb,
+:global(body.motion-reduced) .segTab,
+:global(body.motion-reduced) .item,
+:global(body.motion-reduced) .remove,
+:global(body.motion-reduced) .empty,
+:global(body.motion-reduced) .updateCard,
+:global(body.motion-reduced) .updateAction {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .segThumb,
+  .segTab,
+  .item,
+  .remove,
+  .empty,
+  .updateCard,
+  .updateAction {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    opacity: 0.35;
+    transform: translateY(32px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media not all and (min-width: 768px) {
   .dialog {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
     align-self: flex-end;
     width: 100%;
     max-width: none;
     height: auto;
-    max-height: min(76dvh, 520px);
-    border-radius: 20px 20px 0 0;
+    max-height: min(84dvh, 620px);
+    padding-top: 10px;
+    border-radius: 24px 24px 0 0;
+    box-shadow:
+      0 -10px 36px rgba(0, 0, 0, 0.16),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
     /* 贴底 sheet：入场锚点改到底部中心 */
     transform-origin: center bottom;
   }
 
+  .dialog:not([class*='contentClosing']) {
+    animation: sheet-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .dialog::before {
+    content: '';
+    display: block;
+    flex: none;
+    width: 38px;
+    height: 4px;
+    margin: 0 auto 8px;
+    border-radius: 999px;
+    background: var(--dsw-alias-border-l3);
+    opacity: 0.72;
+  }
+
+  .dialogHeader {
+    padding-left: calc(18px + env(safe-area-inset-left, 0px));
+    padding-right: calc(18px + env(safe-area-inset-right, 0px));
+  }
+
+  .dialogMain {
+    padding-left: calc(18px + env(safe-area-inset-left, 0px));
+    padding-right: calc(18px + env(safe-area-inset-right, 0px));
+  }
+
   .toolbar {
-    gap: 6px;
+    gap: 8px;
+    padding: 10px 0 12px;
+  }
+
+  .segTab {
+    min-height: 36px;
+    font-size: 13px;
+  }
+
+  .toolbarActions :global(button) {
+    min-height: 34px;
+  }
+
+  .item {
+    padding-block: 12px;
+    padding-inline: 10px 44px;
+    min-height: 54px;
+  }
+
+  .remove {
+    top: 8px;
+    inset-inline-end: 6px;
+    width: 34px;
+    height: 34px;
+    opacity: 0.72;
   }
 
   .itemTag {
@@ -578,5 +715,27 @@
 
   .itemTime {
     font-size: 11px;
+  }
+
+  .footer {
+    padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media not all and (min-width: 420px) {
+  .segmented {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  .updateCard {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .updateAction {
+    width: 100%;
+    height: 38px;
   }
 }

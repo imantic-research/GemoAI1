@@ -61,8 +61,11 @@ export type StarCell = {
 }
 
 export function computeStarPitch(width: number): number {
-  const clamped = Math.max(240, Math.min(960, width))
-  return Math.round((clamped < 480 ? 8.2 : 10.4) * 10) / 10
+  const clamped = Math.max(240, width)
+  if (clamped < 480) return 8.2
+  if (clamped < 960) return 10.4
+  if (clamped < 1320) return 12.2
+  return 13.8
 }
 
 export function sampleStarCell(
@@ -79,24 +82,33 @@ export function sampleStarCell(
   }
   const unitX = x / width
   const unitY = y / height
-  // Gently curved two-lobe wave sitting cleanly above the composer's top edge
-  const ridge = (0.72 - 0.09 * Math.cos(unitX * Math.PI * 4)) * height
-  const sigma = Math.max(66 * scale, 42)
+  // Smooth organic multi-harmonic wave spanning wide above and around the composer
+  const ridge = (0.72 - 0.08 * Math.cos(unitX * Math.PI * 4) - 0.04 * Math.cos(unitX * Math.PI * 2)) * height
+  const sigma = Math.max(76 * scale, 48)
   const distance = (y - ridge) / sigma
-  const verticalEnv = Math.exp(-distance * distance * 0.78)
+  const verticalEnv = Math.exp(-distance * distance * 0.72)
   const lobe = 0.56 + 0.44 * Math.pow(Math.sin(unitX * Math.PI * 2), 2)
-  // Soft feather on left, right, and top edges (zero hard box outline)
+  // Deep smooth feather on left, right, top, and bottom edges (zero visible seam on any device)
   const edgeX = Math.sin(Math.max(0, Math.min(1, unitX)) * Math.PI)
-  const horizontalFeather = Math.pow(edgeX, 0.48)
-  const topFeather = Math.min(1, Math.max(0, (unitY - 0.02) / 0.34))
+  const horizontalFeather = Math.pow(edgeX, 1.35)
+  const topNorm = Math.min(1, Math.max(0, (unitY - 0.14) / 0.36))
+  const topFeather = topNorm * topNorm * (3 - 2 * topNorm)
+  const bottomFeather = unitY > 0.82 ? Math.max(0, (0.98 - unitY) / 0.16) : 1
 
-  const baseAlpha = isLightTheme ? 0.48 : 0.92
-  const opacity = envelope.strength * verticalEnv * lobe * horizontalFeather * topFeather * baseAlpha
+  const baseAlpha = isLightTheme ? 0.48 : 0.94
+  const opacity =
+    envelope.strength *
+    verticalEnv *
+    lobe *
+    horizontalFeather *
+    topFeather *
+    bottomFeather *
+    baseAlpha
   if (opacity <= 0.008) {
     return null
   }
 
-  const radius = (0.78 + verticalEnv * lobe * 1.68) * Math.max(0.88, Math.min(1.22, scale))
+  const radius = (0.78 + verticalEnv * lobe * 1.72) * Math.max(0.88, Math.min(1.24, scale))
   const hueNorm = normalizeUnitHue(envelope.hueNorm - (1 - unitY) * 0.14)
   return {
     opacity,

@@ -44,17 +44,62 @@ const workletUrlOnce = (): string => {
   return workletUrl
 }
 
-const startUserMedia = () =>
-  navigator.mediaDevices.getUserMedia({
-    audio: {
-      channelCount: 1,
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
-  })
+const getAudioContextCtor = (): typeof AudioContext | null => {
+  if (typeof window === 'undefined') {
+    return null
+  }
+  const w = window as unknown as {
+    AudioContext?: typeof AudioContext
+    webkitAudioContext?: typeof AudioContext
+  }
+  return w.AudioContext ?? w.webkitAudioContext ?? null
+}
+
+/** Resamples mono PCM frames from native hardware sample rate to 16 kHz. */
+export const resamplePcm = (input: Float32Array, fromRate: number, toRate: number): Float32Array => {
+  if (!Number.isFinite(fromRate) || !Number.isFinite(toRate) || fromRate <= 0 || toRate <= 0 || fromRate === toRate || input.length === 0) {
+    return input
+  }
+  const ratio = fromRate / toRate
+  const outLength = Math.max(1, Math.round(input.length / ratio))
+  const out = new Float32Array(outLength)
+  for (let i = 0; i < outLength; i += 1) {
+    const pos = i * ratio
+    const idx = Math.floor(pos)
+    const frac = pos - idx
+    const s0 = input[Math.min(idx, input.length - 1)]
+    const s1 = input[Math.min(idx + 1, input.length - 1)]
+    out[i] = s0 + (s1 - s0) * frac
+  }
+  return out
+}
+
+const startUserMedia = async () => {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    throw new DOMException('Microphone unavailable', 'NotSupportedError')
+  }
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: { ideal: 1 },
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    })
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === 'OverconstrainedError' || error.name === 'TypeError')) {
+      return navigator.mediaDevices.getUserMedia({ audio: true })
+    }
+    throw error
+  }
+}
 
 export const startRecording = async (onLimit: () => void): Promise<Recording> => {
+  const Ctor = getAudioContextCtor()
+  if (!Ctor) {
+    throw new DOMException('AudioContext unsupported', 'NotSupportedError')
+  }
   const stream = await startUserMedia()
   let context: AudioContext | undefined
   let source: MediaStreamAudioSourceNode | undefined
@@ -91,7 +136,11 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
   }
 
   try {
-    context = new AudioContext({ sampleRate: SAMPLE_RATE })
+    // Use native hardware sample rate so Firefox/Safari never throw mismatched-rate errors,
+    // then resample cleanly to 16 kHz PCM before VAD and WAV encoding.
+    context = new Ctor()
+    const inputRate = context.sampleRate || SAMPLE_RATE
+    const maxNativeSamples = MAX_SECONDS * inputRate
     source = context.createMediaStreamSource(stream)
     analyser = context.createAnalyser()
     analyser.fftSize = 1024
@@ -105,28 +154,30 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
       }
       chunks.push(samples)
       length += samples.length
-      if (length >= MAX_SECONDS * SAMPLE_RATE) {
+      if (length >= maxNativeSamples) {
         limited = true
         onLimit()
       }
     }
 
     let workletReady = false
-    try {
-      await context.audioWorklet.addModule(workletUrlOnce())
-      worklet = new AudioWorkletNode(context, 'gemo-capture', {
-        numberOfInputs: 1,
-        numberOfOutputs: 0,
-        channelCount: 1,
-      })
-      worklet.port.onmessage = (event: MessageEvent<Float32Array>) => {
-        onSamples(event.data)
+    if (context.audioWorklet) {
+      try {
+        await context.audioWorklet.addModule(workletUrlOnce())
+        worklet = new AudioWorkletNode(context, 'gemo-capture', {
+          numberOfInputs: 1,
+          numberOfOutputs: 0,
+          channelCount: 1,
+        })
+        worklet.port.onmessage = (event: MessageEvent<Float32Array>) => {
+          onSamples(event.data)
+        }
+        source.connect(analyser)
+        source.connect(worklet)
+        workletReady = true
+      } catch {
+        workletReady = false
       }
-      source.connect(analyser)
-      source.connect(worklet)
-      workletReady = true
-    } catch {
-      workletReady = false
     }
     if (!workletReady) {
       processor = context.createScriptProcessor(4096, 1, 1)
@@ -147,7 +198,17 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
         if (length === 0) {
           return null
         }
-        const speech = extractSpeech(chunks, length)
+        const total = Math.min(length, maxNativeSamples)
+        const flat = new Float32Array(total)
+        let written = 0
+        for (const chunk of chunks) {
+          if (written >= total) break
+          const take = Math.min(chunk.length, total - written)
+          flat.set(chunk.subarray(0, take), written)
+          written += take
+        }
+        const resampled = resamplePcm(flat, inputRate, SAMPLE_RATE)
+        const speech = extractSpeech([resampled], resampled.length)
         if (speech.length === 0) {
           return null
         }
@@ -166,10 +227,14 @@ export const startRecording = async (onLimit: () => void): Promise<Recording> =>
  * المستوى كي تعيش أنيميشن الصوت (Gradient/Soft glow) على الكلام الفعلي،
  * ثم تُهمل العينات (لا تخزين ولا رفع). */
 export const startLevelProbe = async (): Promise<{ analyser: AnalyserNode; stop: () => void }> => {
+  const Ctor = getAudioContextCtor()
+  if (!Ctor) {
+    throw new DOMException('AudioContext unsupported', 'NotSupportedError')
+  }
   const stream = await startUserMedia()
   let context: AudioContext | undefined
   try {
-    context = new AudioContext()
+    context = new Ctor()
     const source = context.createMediaStreamSource(stream)
     const analyser = context.createAnalyser()
     analyser.fftSize = 1024

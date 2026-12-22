@@ -96,18 +96,22 @@
 :global(body.motion-off) .content,
 :global(body.motion-off) .overlay,
 :global(body.motion-off) .contentClosing,
-:global(body.motion-off) .overlayClosing {
+:global(body.motion-off) .overlayClosing,
+:global(body.motion-reduced) .content,
+:global(body.motion-reduced) .overlay,
+:global(body.motion-reduced) .contentClosing,
+:global(body.motion-reduced) .overlayClosing {
   animation: none;
 }
 
-/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
-:global(body.motion-reduced) .content,
-  :global(body.motion-reduced) .overlay,
-  :global(body.motion-reduced) .contentClosing,
-  :global(body.motion-reduced) .overlayClosing{
+@media (prefers-reduced-motion: reduce) {
+  .content,
+  .overlay,
+  .contentClosing,
+  .overlayClosing {
     animation: none;
   }
-
+}
 
 .header {
   display: flex;
@@ -124,7 +128,7 @@
 }
 
 .close {
-  margin-right: -10px;
+  margin-inline-end: -10px;
 
   svg {
     width: 14px;

@@ -60,7 +60,7 @@ export const ComposerLightPulse = ({
       const rect = canvas.getBoundingClientRect()
       width = Math.max(1, Math.floor(rect.width))
       height = Math.max(1, Math.floor(rect.height))
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       const targetW = Math.floor(width * dpr)
       const targetH = Math.floor(height * dpr)
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -86,25 +86,22 @@ export const ComposerLightPulse = ({
       const effectiveStrength = envelope.strength * activeScale
       if (effectiveStrength <= 0.004) return
 
-      const scale = Math.max(0.75, Math.min(1.35, width / 420))
-      const gradCenterY = height * 0.86
-      const gradRadius = Math.max(width * 0.62, 180)
-      const grad = ctx.createRadialGradient(
-        width / 2,
-        gradCenterY,
-        0,
-        width / 2,
-        gradCenterY,
-        gradRadius
-      )
-      const glowAlpha = effectiveStrength * (dark ? 0.24 : 0.14)
-      grad.addColorStop(
-        0,
-        `hsla(${Math.round(envelope.hueDeg)}, ${dark ? 78 : 72}%, ${dark ? 62 : 66}%, ${glowAlpha.toFixed(3)})`
-      )
+      const scale = Math.max(0.75, Math.min(1.35, width / 560))
+      const glowAlpha = effectiveStrength * (dark ? 0.26 : 0.15)
+      const hue = Math.round(envelope.hueDeg)
+      const satGlow = dark ? 76 : 70
+      const lightGlow = dark ? 60 : 66
+
+      ctx.save()
+      ctx.translate(width / 2, height * 0.78)
+      ctx.scale(Math.max(width * 0.44, 160), Math.max(height * 0.62, 100))
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      grad.addColorStop(0, `hsla(${hue}, ${satGlow}%, ${lightGlow}%, ${glowAlpha.toFixed(3)})`)
+      grad.addColorStop(0.5, `hsla(${hue}, ${satGlow}%, ${lightGlow}%, ${(glowAlpha * 0.35).toFixed(3)})`)
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
       ctx.fillStyle = grad
-      ctx.fillRect(0, 0, width, height)
+      ctx.fillRect(-1.1, -1.1, 2.2, 2.2)
+      ctx.restore()
 
       // Alternating staggered rows of tiny four-point diamond star lights
       const pitch = computeStarPitch(width)
@@ -114,9 +111,12 @@ export const ComposerLightPulse = ({
 
       for (let row = 0; row <= rows; row += 1) {
         const y = row * pitch
+        if (y / height < 0.12) continue
         const offsetX = row % 2 === 0 ? 0 : pitch / 2
         for (let col = 0; col <= cols; col += 1) {
           const x = col * pitch + offsetX
+          const unitX = x / width
+          if (unitX < 0.02 || unitX > 0.98) continue
           const cell = sampleStarCell(x, y, width, height, scaledEnv, scale, !dark)
           if (!cell) continue
           const sat = dark ? 68 : 64

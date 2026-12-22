@@ -6,15 +6,17 @@
 
 .root {
   position: absolute;
-  inset-inline: -32px;
-  bottom: -14px;
-  top: -172px;
+  left: 50%;
+  width: max(calc(100% + 760px), 100vw);
+  max-width: 1920px;
+  bottom: -28px;
+  top: -240px;
   z-index: 0;
   pointer-events: none;
   user-select: none;
   overflow: visible;
-  opacity: 0.24;
-  transform: translateY(8px);
+  opacity: 0.28;
+  transform: translate(-50%, 8px);
   transition:
     opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
@@ -22,44 +24,40 @@
 
 .active {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate(-50%, 0);
 }
 
-/* Soft ambient indigo/violet pool rising behind and above the composer */
+/* Soft ambient indigo/violet pool rising seamlessly across full width above the composer */
 .ambientPool {
   position: absolute;
-  inset-inline: 0;
-  bottom: 0;
-  height: 100%;
+  inset: 0;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 68% 58% at 50% 80%,
+    ellipse 58% 64% at 50% 80%,
     rgba(99, 102, 241, 0.14) 0%,
     rgba(168, 85, 247, 0.08) 38%,
+    rgba(99, 102, 241, 0.02) 56%,
     transparent 70%
   );
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 100%);
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :global(body[data-ds-dark-theme]) .ambientPool {
   background: radial-gradient(
-    ellipse 72% 66% at 50% 78%,
-    rgba(49, 46, 129, 0.54) 0%,
-    rgba(88, 28, 135, 0.26) 36%,
-    rgba(23, 27, 62, 0.12) 56%,
-    transparent 74%
+    ellipse 60% 66% at 50% 78%,
+    rgba(49, 46, 129, 0.5) 0%,
+    rgba(88, 28, 135, 0.24) 36%,
+    rgba(23, 27, 62, 0.09) 55%,
+    transparent 70%
   );
 }
 
-/* Star canvas floats directly above the composer top edge (+22px overlap behind its border) */
+/* Star canvas spans the entire seamless ambient layer */
 .canvas {
   position: absolute;
-  inset-inline: 0;
-  top: 0;
+  inset: 0;
   width: 100%;
-  height: 196px;
+  height: 100%;
   display: block;
   pointer-events: none;
 }
@@ -67,19 +65,19 @@
 /* Subtle bottom glow bar breathing right beneath the composer capsule */
 .bottomGlow {
   position: absolute;
-  inset-inline: 22px;
-  bottom: 0;
-  height: 36px;
+  inset-inline: 12%;
+  bottom: 6px;
+  height: 42px;
   border-radius: 999px;
   pointer-events: none;
-  filter: blur(20px);
+  filter: blur(24px);
   opacity: 0;
   background: linear-gradient(
     90deg,
-    rgba(59, 130, 246, 0.55),
-    rgba(168, 85, 247, 0.62),
-    rgba(244, 63, 94, 0.46),
-    rgba(99, 102, 241, 0.55)
+    rgba(59, 130, 246, 0.52),
+    rgba(168, 85, 247, 0.58),
+    rgba(244, 63, 94, 0.42),
+    rgba(99, 102, 241, 0.52)
   );
   background-size: 200% 100%;
   transition: opacity 0.45s ease;
@@ -91,7 +89,7 @@
 }
 
 :global(body[data-ds-dark-theme]) .active .bottomGlow {
-  opacity: 0.54;
+  opacity: 0.52;
 }
 
 @keyframes pulse-bottom-drift {
@@ -122,13 +120,9 @@
 
 @media not all and (min-width: 520px) {
   .root {
-    inset-inline: -16px;
-    top: -152px;
-    bottom: -10px;
-  }
-
-  .canvas {
-    height: 174px;
+    width: max(calc(100% + 120px), 100vw);
+    top: -185px;
+    bottom: -18px;
   }
 }
 

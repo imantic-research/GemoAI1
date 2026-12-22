@@ -190,7 +190,7 @@
 .remove {
   position: absolute;
   top: 4px;
-  right: 4px;
+  inset-inline-end: 4px;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -217,7 +217,7 @@
 /* عين معاينة الصورة داخل المصغّرة */
 .attachmentPreview {
   position: absolute;
-  left: 6px;
+  inset-inline-start: 6px;
   bottom: 6px;
   display: flex;
   align-items: center;
@@ -267,6 +267,8 @@
   font: inherit;
   line-height: inherit;
   font-variant-ligatures: no-contextual;
+  text-align: start;
+  unicode-bidi: plaintext;
   word-break: break-word;
   white-space: pre-wrap;
   overflow: auto;
@@ -321,7 +323,7 @@
   background: color-mix(in srgb, currentColor 9%, transparent);
   border-radius: 5px;
   padding: 0 3px;
-  margin: 0 1px 0 -1px;
+  margin-inline: -1px 1px;
   font-weight: 580;
 }
 
@@ -349,6 +351,7 @@
   font-size: 16px;
   line-height: var(--line-height);
   color: var(--dsw-alias-label-primary);
+  text-align: start;
   cursor: default;
   animation: voiceLineIn 0.18s var(--ds-ease-out, ease-out) both;
 }
@@ -356,7 +359,10 @@
 .voiceLineText {
   display: -webkit-box;
   overflow: hidden;
+  width: 100%;
   min-width: 0;
+  text-align: start;
+  unicode-bidi: plaintext;
   overflow-wrap: anywhere;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
@@ -679,7 +685,8 @@
   gap: 6px;
   flex: none;
   height: 26px;
-  padding: 0 4px 0 9px;
+  padding-block: 0;
+  padding-inline: 9px 4px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
@@ -759,7 +766,8 @@
   gap: 6px;
   flex: none;
   height: 26px;
-  padding: 0 4px 0 9px;
+  padding-block: 0;
+  padding-inline: 9px 4px;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 999px;
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
@@ -886,6 +894,8 @@
   font-size: 12px;
   line-height: 1.35;
   color: var(--dsw-alias-label-secondary, rgba(120, 128, 140, 0.9));
+  text-align: start;
+  unicode-bidi: plaintext;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -916,7 +926,8 @@
   align-items: center;
   gap: 8px;
   margin: 12px var(--gemo-pad-x) 0;
-  padding: 5px 8px 5px 10px;
+  padding-block: 5px;
+  padding-inline: 10px 8px;
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
   background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent);
@@ -928,6 +939,8 @@
   font-size: 12px;
   line-height: 16px;
   color: var(--dsw-alias-label-primary);
+  text-align: start;
+  unicode-bidi: plaintext;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

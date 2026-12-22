@@ -14,11 +14,25 @@ type SpeechRecognitionLike = {
 type RecognitionCtor = new () => SpeechRecognitionLike
 
 const getRecognitionCtor = (): RecognitionCtor | null => {
+  if (typeof window === 'undefined') {
+    return null
+  }
   const w = window as unknown as {
     SpeechRecognition?: RecognitionCtor
     webkitSpeechRecognition?: RecognitionCtor
   }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
+}
+
+export const isSafariOrIOS = (): boolean => {
+  if (typeof navigator === 'undefined') {
+    return false
+  }
+  const ua = navigator.userAgent
+  if (/iphone|ipad|ipod/i.test(ua)) {
+    return true
+  }
+  return /safari/i.test(ua) && !/chrome|chromium|crios|edg|opr|fxios|firefox/i.test(ua)
 }
 
 export const isBrowserDictationAvailable = (): boolean => getRecognitionCtor() !== null
@@ -29,6 +43,15 @@ export type BrowserDictation = {
 }
 
 const NETWORK_RETRY_MAX = 2
+const EMPTY_RESTART_MAX = 4
+
+const mergeTranscript = (base: string, addition: string): string => {
+  const a = base.trim()
+  const b = addition.trim()
+  if (!a) return b
+  if (!b) return a
+  return `${a} ${b}`
+}
 
 export const startBrowserDictation = (handlers: {
   lang: string
@@ -46,12 +69,16 @@ export const startBrowserDictation = (handlers: {
   recognition.continuous = true
   recognition.interimResults = true
   recognition.maxAlternatives = 1
-  let finalText = ''
+  let committedFinal = ''
+  let sessionFinal = ''
   let interimText = ''
   let ended = false
   let manualStop = false
   let restartTimer: ReturnType<typeof setTimeout> | null = null
   let networkRetries = 0
+  let emptyRestarts = 0
+  let gotResultInRun = false
+
   const finish = (emitFinal = true) => {
     if (ended) {
       return
@@ -71,7 +98,8 @@ export const startBrowserDictation = (handlers: {
     if (!emitFinal) {
       return
     }
-    const text = `${finalText}${interimText}`.replace(/\s+/g, ' ').trim()
+    const mergedSession = mergeTranscript(sessionFinal, interimText)
+    const text = mergeTranscript(committedFinal, mergedSession).replace(/\s+/g, ' ').trim()
     if (text) {
       handlers.onFinal(text)
     }
@@ -80,6 +108,21 @@ export const startBrowserDictation = (handlers: {
     if (ended || manualStop || restartTimer) {
       return
     }
+    if (!gotResultInRun) {
+      emptyRestarts += 1
+      if (emptyRestarts > EMPTY_RESTART_MAX) {
+        finish()
+        return
+      }
+    } else {
+      emptyRestarts = 0
+    }
+    if (sessionFinal) {
+      committedFinal = mergeTranscript(committedFinal, sessionFinal)
+      sessionFinal = ''
+    }
+    interimText = ''
+    gotResultInRun = false
     restartTimer = setTimeout(() => {
       restartTimer = null
       if (ended || manualStop) {
@@ -88,12 +131,15 @@ export const startBrowserDictation = (handlers: {
       try {
         recognition.start()
       } catch {
+        finish()
       }
     }, 140)
   }
   recognition.onresult = (event) => {
-    interimText = ''
-    for (let i = event.resultIndex; i < event.results.length; i += 1) {
+    gotResultInRun = true
+    let nextFinal = ''
+    let nextInterim = ''
+    for (let i = 0; i < event.results.length; i += 1) {
       const result = event.results[i]
       if (!result) {
         continue
@@ -101,12 +147,15 @@ export const startBrowserDictation = (handlers: {
       const first = result[0]
       const transcript = first?.transcript ?? ''
       if (result.isFinal) {
-        finalText += transcript
+        nextFinal += transcript
       } else {
-        interimText += transcript
+        nextInterim += transcript
       }
     }
-    handlers.onInterim?.(interimText.replace(/^\s+/, ''))
+    sessionFinal = nextFinal
+    interimText = nextInterim
+    const livePreview = mergeTranscript(committedFinal, mergeTranscript(sessionFinal, interimText))
+    handlers.onInterim?.(livePreview.replace(/^\s+/, ''))
   }
   recognition.onerror = (event) => {
     const detail = event?.error ?? 'unknown'
