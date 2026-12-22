@@ -634,7 +634,10 @@ export const deriveActivityTimeline = (
         thinkingCarrier.step?.type === 'thinking' &&
         extra.step?.type === 'thinking'
       ) {
-        thinkingCarrier.step.blocks.push(...extra.step.blocks)
+        thinkingCarrier.step = {
+          ...thinkingCarrier.step,
+          blocks: [...thinkingCarrier.step.blocks, ...extra.step.blocks],
+        }
       }
       if (extra.endedAt && (!thinkingCarrier.endedAt || extra.endedAt > thinkingCarrier.endedAt)) {
         thinkingCarrier.endedAt = extra.endedAt
@@ -1020,3 +1023,69 @@ export const exitCodeOf = (detail: string, status: ActivityStatus): number | nul
   }
   return null
 }
+
+const pluralCount = (count: number, singular: string, plural: string): string =>
+  `${count} ${count === 1 ? singular : plural}`
+
+/**
+ * Concise transcript.rs-style group summary derived strictly from visible
+ * timeline items (returns empty string for thinking-only / empty groups so
+ * the caller can fall back to "Thinking…" / "Thought it through" / "Working…").
+ */
+export const deriveActivityGroupSummary = (items: ReadonlyArray<ActivityItem>): string => {
+  let commands = 0
+  let searches = 0
+  let fetches = 0
+  let failed = 0
+  const edited = new Set<string>()
+  let editedFallback = 0
+
+  const visit = (item: ActivityItem) => {
+    if (item.children?.length) {
+      for (const child of item.children) {
+        visit(child)
+      }
+      return
+    }
+    if (item.operation === 'thinking') {
+      return
+    }
+    if (item.status === 'failed') {
+      failed += 1
+    }
+    const step = item.event?.step
+    if (commandOfStep(step)) {
+      commands += 1
+      return
+    }
+    if (FILE_GROUP_OPERATIONS.has(item.operation)) {
+      if (item.description) {
+        edited.add(item.description)
+      } else {
+        editedFallback += 1
+      }
+      return
+    }
+    if (item.operation === 'web.search' || item.operation === 'research') {
+      searches += 1
+      return
+    }
+    if (item.operation === 'web.read') {
+      fetches += 1
+    }
+  }
+
+  for (const item of items) {
+    visit(item)
+  }
+
+  const parts: string[] = []
+  const fileCount = edited.size + editedFallback
+  if (commands > 0) parts.push(`ran ${pluralCount(commands, 'command', 'commands')}`)
+  if (fileCount > 0) parts.push(`edited ${pluralCount(fileCount, 'file', 'files')}`)
+  if (searches > 0) parts.push(`searched ${pluralCount(searches, 'time', 'times')}`)
+  if (fetches > 0) parts.push(`read ${pluralCount(fetches, 'page', 'pages')}`)
+  if (failed > 0) parts.push(`${failed} failed`)
+  return parts.join(' · ')
+}
+

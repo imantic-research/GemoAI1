@@ -4,6 +4,7 @@ import {
   BookOpenIcon,
   BrainIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   CircleXIcon,
   CopyIcon,
   DatabaseIcon,
@@ -45,6 +46,7 @@ import { copyText } from '../../../utils/clipboard.js'
 import { showToast } from '../../base/toastState.js'
 import {
   commandOfStep,
+  deriveActivityGroupSummary,
   deriveActivityHeader,
   deriveActivityLiveSub,
   deriveActivityTimeline,
@@ -62,21 +64,32 @@ import { DiffDetail } from './shared.js'
 import styles from './ActivityTimeline.module.css'
 
 /**
- * Unified activity timeline root rebuild:
- * - one header + live sub-status crossfade (220 ms) + one unified row model;
- * - deep research renders through the same SearchRow as normal search (no second rail);
- * - one Thinking row per reply with the unified 9-square loader;
- * - real timestamps, skipped (not failed) for interrupted work, stable ids;
- * - capped, thin-scrollbar list with gentle active-row scroll-into-view;
- * - every known operation has its own measured Lucide icon (15px).
+ * Unified activity timeline — transcript.rs tree-rail architecture:
+ * - leading chevron header aligned directly over the trunk (12.5px) with live
+ *   3.4s shimmer and derived work summary before and after settling;
+ * - solid opaque SVG RowRail on EVERY row (including thinking-only turns),
+ *   connecting straight out of the header chevron on the first row;
+ * - BrainIcon Thought chip with live ticking tabular mono timer (0.0s),
+ *   184px capped fading viewport, tail-pinned live while streaming, and clean
+ *   rail-free indent on the thought body;
+ * - compact h22 r5 file badge & mono command pills, hover-reveal trailing
+ *   chevron sitting directly after chip content, 140ms grid fold;
+ * - single motion switch via body.motion-off.
  */
 
 type Translate = ReturnType<typeof useTranslate>
 
-/* v2.19 — every operation keeps its own glyph at all times (the Thinking row
-   keeps its Brain icon, never replaced). The live row is shown by animating
-   its own glyph (.opIconLive) — the moving 9-square loader never appears in
-   timeline rows or in the header. A failed row turns its glyph red. */
+/* ═══════════════ transcript.rs geometry constants ═══════════════ */
+const TOOL_GROUP_HEADER_HEIGHT = 26
+const TOOL_TREE_ROW_HEIGHT = 32
+const ACTIVITY_TRUNK_X = 12.5
+const ACTIVITY_BEND_RADIUS = 6
+const ACTIVITY_BRANCH_END_X = 28
+const ACTIVITY_ICON_LEFT = 32
+const ACTIVITY_ICON_SIZE = 16
+const ACTIVITY_GUTTER_WIDTH = 48
+const ACTIVITY_TEXT_GAP = 8
+
 const GLYPH_ICONS: Record<ActivityIcon, ComponentType<LucideProps>> = {
   thinking: BrainIcon,
   plan: ListChecksIcon,
@@ -120,41 +133,41 @@ const RowGlyph = ({
   const Glyph = GLYPH_ICONS[icon] ?? TerminalSquareIcon
   return (
     <Glyph
-      size={15}
-      strokeWidth={1.8}
+      size={ACTIVITY_ICON_SIZE}
+      strokeWidth={1.75}
       aria-hidden
       className={clsx(styles.opIcon, active && styles.opIconLive, failed && styles.opIconFailed, className)}
     />
   )
 }
 
-/* Tree rail (Mistral Vibe geometry): trunk + elbow + branch, icon at the tip.
-   Every row draws one SVG so all segments share one coordinate space. */
-const RAIL_TRUNK_X = 12.5
-const RAIL_BEND_RADIUS = 6
-const RAIL_BRANCH_END_X = 27
-const RAIL_ROW_HEIGHT = 32
-
+/* Tree rail (transcript.rs geometry): single SVG per row so trunk + elbow +
+   branch share one coordinate space. Solid opaque stroke prevents darker
+   alpha double-blending where segments overlap at the bend. */
 const RowRail = ({ first, last, failed }: { first: boolean; last: boolean; failed: boolean }) => {
-  const branchY = RAIL_ROW_HEIGHT / 2
-  const bendY = branchY - RAIL_BEND_RADIUS
+  const branchY = TOOL_TREE_ROW_HEIGHT / 2
+  const bendY = branchY - ACTIVITY_BEND_RADIUS
   return (
     <svg
       aria-hidden
       className={clsx(styles.rowRail, failed && styles.rowRailFailed)}
-      width={RAIL_BRANCH_END_X}
-      height={RAIL_ROW_HEIGHT}
+      width={ACTIVITY_BRANCH_END_X}
+      height={TOOL_TREE_ROW_HEIGHT}
     >
-      <line x1={RAIL_TRUNK_X} y1={first ? -10 : 0} x2={RAIL_TRUNK_X} y2={bendY} strokeWidth={1} />
+      <line x1={ACTIVITY_TRUNK_X} y1={first ? -10 : 0} x2={ACTIVITY_TRUNK_X} y2={bendY} strokeWidth={1} />
       <path
-        d={`M${RAIL_TRUNK_X} ${bendY} Q${RAIL_TRUNK_X} ${branchY} ${RAIL_TRUNK_X + RAIL_BEND_RADIUS} ${branchY} H${RAIL_BRANCH_END_X}`}
+        d={`M${ACTIVITY_TRUNK_X} ${bendY} Q${ACTIVITY_TRUNK_X} ${branchY} ${ACTIVITY_TRUNK_X + ACTIVITY_BEND_RADIUS} ${branchY} H${ACTIVITY_BRANCH_END_X}`}
         fill="none"
         strokeWidth={1}
       />
-      {!last ? <line x1={RAIL_TRUNK_X} y1={bendY} x2={RAIL_TRUNK_X} y2="100%" strokeWidth={1} /> : null}
+      {!last ? <line x1={ACTIVITY_TRUNK_X} y1={bendY} x2={ACTIVITY_TRUNK_X} y2="100%" strokeWidth={1} /> : null}
     </svg>
   )
 }
+
+const singleLine = (text: string): string => text.split(/\s+/).filter(Boolean).join(' ')
+
+const basenameOf = (path: string): string => path.split(/[/\\]/).filter(Boolean).pop() ?? path
 
 const interpolate = (template: string, params?: Record<string, string>): string =>
   params ? template.replace(/\{(\w+)\}/g, (_, key) => params[key] ?? `{${key}}`) : template
@@ -397,20 +410,47 @@ const DetailBody = ({ item, failed }: { item: ActivityItem; failed: boolean }) =
   )
 }
 
-/* ---------------- Generic tool row ---------------- */
+/* ---------------- Generic tool row (compact chip + h22 r5 pill) ---------------- */
 
-const RowTitle = ({ item, t }: { item: ActivityItem; t: Translate }) => {
+const RowTitle = ({ item, t, commandPill }: { item: ActivityItem; t: Translate; commandPill?: string }) => {
   const label = labelOf(item, t)
   const resource = item.description ?? ''
-  if (resource && label.includes(resource)) {
-    const [before, after] = label.split(resource)
+  if (commandPill) {
     return (
-      <span className={styles.rowTitleText}>
-        {before}
-        <b className={styles.rowFile}>{resource}</b>
-        {after}
-      </span>
+      <>
+        <span className={styles.rowTitleText}>{label}</span>
+        <span className={styles.commandPill} title={commandPill}>
+          <span className={styles.commandPillText}>{commandPill}</span>
+        </span>
+      </>
     )
+  }
+  if (resource) {
+    const base = label.includes(resource) ? label.replace(resource, '').trim() : label
+    const isFileBadge = item.operation === 'file.op' || item.operation === 'file.download' || /[./\\]/.test(resource)
+    if (isFileBadge) {
+      return (
+        <>
+          {base ? <span className={styles.rowTitleText}>{base}</span> : null}
+          <span className={styles.fileBadge} title={resource}>
+            <span className={styles.fileBadgeIconWell} aria-hidden>
+              <FileTextIcon size={12} strokeWidth={1.8} />
+            </span>
+            <span className={styles.fileBadgeName}>{basenameOf(resource)}</span>
+          </span>
+        </>
+      )
+    }
+    if (label.includes(resource)) {
+      const [before, after] = label.split(resource)
+      return (
+        <span className={styles.rowTitleText}>
+          {before}
+          <b className={styles.rowFile}>{resource}</b>
+          {after}
+        </span>
+      )
+    }
   }
   return <span className={styles.rowTitleText}>{label}</span>
 }
@@ -440,56 +480,60 @@ const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const cancelled = item.status === 'cancelled' || item.status === 'skipped'
   const event = item.event
   const command = commandOfStep(event?.step)
+  const commandPill = command ? singleLine(command.split('\n')[0] ?? '') : undefined
   const hasCommandOutput = Boolean(command)
   const expandable =
-    Boolean(command) || (event !== undefined && (event.result !== undefined || event.error !== undefined || event.stage !== undefined))
+    Boolean(command) ||
+    (event !== undefined && (event.result !== undefined || event.error !== undefined || event.stage !== undefined))
   const statusText = statusTextOf(item, now, t)
   const detail = event?.result?.detail ?? ''
   const errorText = event?.error ?? ''
   const executionStatus = executionStatusOf(item.status)
   return (
     <li className={clsx(styles.row, active && styles.rowActive, failed && styles.rowFailed)} role="listitem">
-      <div
-        className={clsx(styles.rowMain, expandable && styles.rowClickable)}
-        onClick={expandable ? () => setOpen((value) => !value) : undefined}
-        onKeyDown={
-          expandable
-            ? (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  setOpen((value) => !value)
-                }
-              }
-            : undefined
-        }
-        role={expandable ? 'button' : undefined}
-        tabIndex={expandable ? 0 : undefined}
-        aria-expanded={expandable ? open : undefined}
-        aria-label={expandable ? t('actDetailsAria') : undefined}
-      >
+      <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={active} failed={failed} />
-        <RowTitle item={item} t={t} />
-        {expandable ? (
-          <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
-        ) : null}
-        {statusText ? (
-          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed, cancelled && styles.rowMetaFailed)}>
-            {statusText}
-          </span>
-        ) : null}
+      </span>
+      <div className={styles.rowContent}>
+        <button
+          type="button"
+          className={clsx(styles.rowMain, expandable && styles.rowClickable)}
+          disabled={!expandable}
+          onClick={expandable ? () => setOpen((value) => !value) : undefined}
+          aria-expanded={expandable ? open : undefined}
+          aria-label={expandable ? t('actDetailsAria') : undefined}
+        >
+          <RowTitle item={item} t={t} commandPill={commandPill} />
+          {statusText ? (
+            <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed, cancelled && styles.rowMetaFailed)}>
+              {statusText}
+            </span>
+          ) : null}
+          {expandable ? (
+            <span className={clsx(styles.chevWrap, open && styles.chevWrapOpen)} aria-hidden>
+              <ChevronRightIcon className={styles.chev} />
+            </span>
+          ) : null}
+        </button>
       </div>
-      {open && expandable ? (
-        hasCommandOutput ? (
-          <CommandOutput
-            command={command ?? ''}
-            detail={detail}
-            errorText={errorText}
-            status={executionStatus}
-            idPrefix={`exec-${item.id}`}
-          />
-        ) : (
-          <DetailBody item={item} failed={failed} />
-        )
+      {expandable ? (
+        <div className={clsx(styles.rowFold, open && styles.rowFoldOpen)} aria-hidden={!open}>
+          <div className={styles.rowFoldInner}>
+            <div className={styles.rowFoldPad}>
+              {hasCommandOutput ? (
+                <CommandOutput
+                  command={command ?? ''}
+                  detail={detail}
+                  errorText={errorText}
+                  status={executionStatus}
+                  idPrefix={`exec-${item.id}`}
+                />
+              ) : (
+                <DetailBody item={item} failed={failed} />
+              )}
+            </div>
+          </div>
+        </div>
       ) : null}
     </li>
   )
@@ -502,47 +546,50 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const children = item.children ?? []
   return (
     <li className={styles.row} role="listitem">
-      <div
-        className={clsx(styles.rowMain, styles.rowClickable)}
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            setOpen((value) => !value)
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-expanded={open}
-        aria-label={t('actDetailsAria')}
-      >
+      <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={item.status === 'active'} failed={item.status === 'failed'} />
-        <RowTitle item={item} t={t} />
-        <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
+      </span>
+      <div className={styles.rowContent}>
+        <button
+          type="button"
+          className={clsx(styles.rowMain, styles.rowClickable)}
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-label={t('actDetailsAria')}
+        >
+          <RowTitle item={item} t={t} />
+          <span className={clsx(styles.chevWrap, open && styles.chevWrapOpen)} aria-hidden>
+            <ChevronRightIcon className={styles.chev} />
+          </span>
+        </button>
       </div>
-      {open ? (
-        <ol className={styles.group}>
-          {children.map((child) => (
-            <ToolRow key={child.id} item={child} now={now} />
-          ))}
-        </ol>
-      ) : null}
+      <div className={clsx(styles.rowFold, open && styles.rowFoldOpen)} aria-hidden={!open}>
+        <div className={styles.rowFoldInner}>
+          <div className={styles.rowFoldPad}>
+            <ol className={styles.group}>
+              {children.map((child) => (
+                <ToolRow key={child.id} item={child} now={now} />
+              ))}
+            </ol>
+          </div>
+        </div>
+      </div>
     </li>
   )
 }
 
-/* ---------------- Thinking row — one per reply, prompt-kit Reasoning + loader ---------------- */
+/* ---------------- Thinking row — one per reply, transcript.rs Thought chip ---------------- */
 
 const ThinkingRow = ({
   step,
   streaming,
   messageId,
-  single = false,
+  defaultOpenSettled = false,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   streaming: boolean
   messageId: string
-  single?: boolean
+  defaultOpenSettled?: boolean
 }) => {
   const t = useTranslate()
   const active = streaming && step.blocks.some((block) => block.startedAt !== undefined && block.endedAt === undefined)
@@ -551,48 +598,75 @@ const ThinkingRow = ({
   const rawContent = step.blocks.map((block) => block.thinking).join('\n\n')
   const live = active
   const durationMs = thinkingSpanMs(step.blocks)
-  const duration = durationMs !== undefined ? formatDurationMs(durationMs) : undefined
-  const triggerLabel = live ? <TextShimmer text={t('messageThinking')} active /> : t('messageThinking')
-  // The header already shows the shared working/worked duration, so the row
-  // keeps the duration only for assistive tech (no repeated label on screen).
-  const triggerAria = duration
-    ? `${t('messageThinking')} · ${t('reasoningThoughtFor', { time: duration })}`
+
+  // Live 100ms timer while thought streams — freezes at live elapsed on settle
+  // without jumping backwards. Historical thoughts fall back to real span.
+  const [liveSecs, setLiveSecs] = useState(0)
+  const startedAtRef = useRef<number | null>(null)
+  useEffect(() => {
+    if (!active) {
+      return
+    }
+    const firstStart = step.blocks.find((block) => typeof block.startedAt === 'number' && block.startedAt > 0)?.startedAt
+    startedAtRef.current = firstStart ?? Date.now()
+    setLiveSecs(Math.max(0, (Date.now() - startedAtRef.current) / 1000))
+    const timer = setInterval(() => {
+      if (startedAtRef.current !== null) {
+        setLiveSecs(Math.max(0, (Date.now() - startedAtRef.current) / 1000))
+      }
+    }, 100)
+    return () => clearInterval(timer)
+  }, [active, step.blocks])
+
+  const shownSecs = active
+    ? liveSecs
+    : liveSecs > 0
+      ? liveSecs
+      : durationMs !== undefined
+        ? durationMs / 1000
+        : undefined
+  const timerLabel = shownSecs !== undefined ? `${shownSecs.toFixed(1)}s` : undefined
+  const chipLabel = 'Thought process'
+  const triggerAria = timerLabel
+    ? `${t('messageThinking')} · ${timerLabel}`
     : t('messageThinking')
 
-  if (single) {
-    // Thinking-only turn: ActivityTimeline's header already acts as the single
-    // accordion toggle ("Thinking · 3s" / "Thought for 3s"), so show the prose
-    // directly with no nested duplicate "Thinking ^" button.
-    return (
-      <li className={clsx(styles.row, styles.thinkingRow, styles.thinkingSingle, live && styles.rowActive)} role="listitem">
-        <div className={styles.thinkingBody}>
-          <Reasoning isStreaming={active} open>
-            <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active}>
-              {rawContent}
-            </ReasoningContent>
-          </Reasoning>
-        </div>
-      </li>
-    )
-  }
+  // On thinking-only turns, opening the group header reveals the prose in one
+  // click; on multi-step tool turns, settled thoughts wait for a chip toggle.
+  const [userOpen, setUserOpen] = useState<boolean | null>(null)
+  const prevActiveRef = useRef(active)
+  useEffect(() => {
+    if (active && !prevActiveRef.current) {
+      setUserOpen(null)
+    }
+    prevActiveRef.current = active
+  }, [active])
+  const open = userOpen !== null ? userOpen : active ? true : defaultOpenSettled
 
   return (
     <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
-      <span className={styles.rowLead} aria-hidden>
+      <span className={styles.rowIconTip} aria-hidden>
         <BrainIcon
-          size={15}
-          strokeWidth={1.8}
-          className={clsx(styles.leadIcon, live && styles.opIconLive)}
+          size={ACTIVITY_ICON_SIZE}
+          strokeWidth={1.75}
+          className={clsx(styles.opIcon, live && styles.opIconLive)}
         />
       </span>
       <div className={styles.thinkingBody}>
-        <Reasoning isStreaming={active}>
-          <ReasoningTrigger className={styles.thinkingSticky} aria-label={triggerAria}>
-            {triggerLabel}
+        <Reasoning isStreaming={active} open={open} onOpenChange={setUserOpen}>
+          <ReasoningTrigger className={clsx(styles.thinkingSticky, styles.thinkingTrigger)} aria-label={triggerAria}>
+            {live ? (
+              <TextShimmer text={chipLabel} active />
+            ) : (
+              <span>{chipLabel}</span>
+            )}
+            {timerLabel ? <span className={styles.thoughtTimer}>{timerLabel}</span> : null}
           </ReasoningTrigger>
-          <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active}>
-            {rawContent}
-          </ReasoningContent>
+          <div className={styles.thoughtBodyIndent}>
+            <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active}>
+              {rawContent}
+            </ReasoningContent>
+          </div>
         </Reasoning>
       </div>
     </li>
@@ -753,7 +827,6 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
   const skipped = item.status === 'skipped'
   const label = labelOf(item, t)
   const query = queries.length > 0 ? queries[tick % queries.length] : ''
-  // Both quick search and deep research open the same results card.
   const cardResults: SearchResultRow[] = isSearch
     ? step.results
     : (step.block.sourceMap ?? []).map((source) => ({
@@ -764,7 +837,6 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
         publishedAt: null,
       }))
   const expandable = !live && cardResults.length > 0
-  const clickable = expandable
   const openCitations = () => focusCitation(messageId, null)
   const toggle = () => {
     if (expandable) {
@@ -774,51 +846,57 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
   const statusText = statusTextOf(item, now, t)
   return (
     <li className={clsx(styles.row, live && styles.rowActive, failed && styles.rowFailed)} role="listitem">
-      <div
-        className={clsx(styles.rowMain, clickable && styles.rowClickable)}
-        onClick={toggle}
-        onKeyDown={
-          clickable
-            ? (event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault()
-                  toggle()
-                }
-              }
-            : undefined
-        }
-        role={clickable ? 'button' : undefined}
-        tabIndex={clickable ? 0 : undefined}
-        aria-expanded={expandable ? open : undefined}
-        aria-label={clickable ? t('searchResult') : undefined}
-        onDoubleClick={expandable ? openCitations : undefined}
-      >
+      <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={live} failed={failed} />
-        <span className={styles.rowTitleText}>
-          {live ? (
-            <span className={styles.searchLive}>
-              <span className={styles.searchIntro}>{label}</span>
-              {query ? (
-                <span key={tick} className={styles.searchQuery}>
-                  {query}
-                </span>
-              ) : null}
-            </span>
-          ) : skipped ? (
-            t('actStatusSkipped')
-          ) : (
-            interpolate(label, { count: String(count) })
-          )}
-        </span>
-        {statusText ? (
-          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>
-            {statusText}
+      </span>
+      <div className={styles.rowContent}>
+        <button
+          type="button"
+          className={clsx(styles.rowMain, expandable && styles.rowClickable)}
+          disabled={!expandable}
+          onClick={toggle}
+          aria-expanded={expandable ? open : undefined}
+          aria-label={expandable ? t('searchResult') : undefined}
+          onDoubleClick={expandable ? openCitations : undefined}
+        >
+          <span className={styles.rowTitleText}>
+            {live ? (
+              <span className={styles.searchLive}>
+                <span className={styles.searchIntro}>{label}</span>
+                {query ? (
+                  <span key={tick} className={styles.searchQuery}>
+                    {query}
+                  </span>
+                ) : null}
+              </span>
+            ) : skipped ? (
+              t('actStatusSkipped')
+            ) : (
+              interpolate(label, { count: String(count) })
+            )}
           </span>
-        ) : null}
-        {sourceItems.length > 0 ? <CitationStack citations={sourceItems} /> : null}
-        {expandable ? <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden /> : null}
+          {statusText ? (
+            <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>
+              {statusText}
+            </span>
+          ) : null}
+          {sourceItems.length > 0 ? <CitationStack citations={sourceItems} /> : null}
+          {expandable ? (
+            <span className={clsx(styles.chevWrap, open && styles.chevWrapOpen)} aria-hidden>
+              <ChevronRightIcon className={styles.chev} />
+            </span>
+          ) : null}
+        </button>
       </div>
-      {expandable && open ? <SearchResultsCard query={queries[0] ?? ''} results={cardResults} /> : null}
+      {expandable ? (
+        <div className={clsx(styles.rowFold, open && styles.rowFoldOpen)} aria-hidden={!open}>
+          <div className={styles.rowFoldInner}>
+            <div className={styles.rowFoldPad}>
+              <SearchResultsCard query={queries[0] ?? ''} results={cardResults} />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </li>
   )
 }
@@ -881,40 +959,43 @@ const PagesRow = ({ item, failedTip, now }: { item: ActivityItem; failedTip?: st
   const statusText = statusTextOf(item, now, t)
   return (
     <li className={clsx(styles.row, failed && styles.rowFailed)} role="listitem">
-      <div
-        className={clsx(styles.rowMain, styles.rowClickable)}
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            setOpen((value) => !value)
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-expanded={open}
-        aria-label={t('actDetailsAria')}
-      >
+      <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={item.status === 'active'} failed={failed} />
-        <span className={styles.rowTitleText}>{label}</span>
-        {statusText ? (
-          <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>{statusText}</span>
-        ) : null}
-        <ChevronDownIcon className={clsx(styles.chev, open && styles.chevOpen)} aria-hidden />
+      </span>
+      <div className={styles.rowContent}>
+        <button
+          type="button"
+          className={clsx(styles.rowMain, styles.rowClickable)}
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-label={t('actDetailsAria')}
+        >
+          <span className={styles.rowTitleText}>{label}</span>
+          {statusText ? (
+            <span className={clsx(styles.rowMeta, failed && styles.rowMetaFailed)}>{statusText}</span>
+          ) : null}
+          <span className={clsx(styles.chevWrap, open && styles.chevWrapOpen)} aria-hidden>
+            <ChevronRightIcon className={styles.chev} />
+          </span>
+        </button>
       </div>
-      {open ? (
-        <div className={clsx(styles.detail, styles.pagesList)}>
-          {(pages ?? []).map((page) => (
-            <PageLink key={page.id} page={page} failedTip={failedTip} />
-          ))}
-          {(patterns ?? []).map((pattern) => (
-            <span key={pattern.id} className={clsx(styles.findChip, pattern.status === 'failed' && styles.findChipFailed)}>
-              {pattern.status === 'failed' ? <CircleXIcon className={styles.chipFailIcon} /> : null}
-              <span className={styles.pageLinkText}>{pattern.pattern}</span>
-            </span>
-          ))}
+      <div className={clsx(styles.rowFold, open && styles.rowFoldOpen)} aria-hidden={!open}>
+        <div className={styles.rowFoldInner}>
+          <div className={styles.rowFoldPad}>
+            <div className={clsx(styles.detail, styles.pagesList)}>
+              {(pages ?? []).map((page) => (
+                <PageLink key={page.id} page={page} failedTip={failedTip} />
+              ))}
+              {(patterns ?? []).map((pattern) => (
+                <span key={pattern.id} className={clsx(styles.findChip, pattern.status === 'failed' && styles.findChipFailed)}>
+                  {pattern.status === 'failed' ? <CircleXIcon className={styles.chipFailIcon} /> : null}
+                  <span className={styles.pageLinkText}>{pattern.pattern}</span>
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
-      ) : null}
+      </div>
     </li>
   )
 }
@@ -999,7 +1080,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messageId])
   // Auto-open live while streaming so thinking/tool steps appear step-by-step
-  // in real time, and collapse gently on settle unless the user toggled it.
+  // in real time, and fold smoothly (140ms) on settle unless user toggled.
   useEffect(() => {
     const rising = streaming && !prevStreamingRef.current
     const falling = !streaming && prevStreamingRef.current
@@ -1027,6 +1108,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     () => deriveActivityHeader(steps, { streaming, outcome, now }),
     [steps, streaming, outcome, now]
   )
+  const groupSummary = useMemo(() => deriveActivityGroupSummary(model.items), [model.items])
   const liveSubRaw = useMemo(
     () => deriveActivityLiveSub(steps, { streaming, liveTitle, thinkingReason, thinkingEnabled }),
     [steps, streaming, liveTitle, thinkingReason, thinkingEnabled]
@@ -1040,26 +1122,22 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const headerTime = header.durationMs > 0 ? formatDurationMs(header.durationMs) : undefined
   const isThinkingOnly = Boolean(header.thinkingOnly)
   const headerLabel = (() => {
-    switch (header.phase) {
-      case 'working':
-        if (isThinkingOnly) {
-          return headerTime
-            ? t('actHeaderThinkingLive', { time: headerTime })
-            : t('messageThinking')
-        }
-        return t('actHeaderWorking', { time: headerTime ?? formatDurationMs(0) })
-      case 'worked':
-        if (isThinkingOnly && headerTime) {
-          return t('reasoningThoughtFor', { time: headerTime })
-        }
-        return headerTime ? t('actHeaderWorked', { time: headerTime }) : t('actHeaderCompleted')
-      case 'failed':
-        return t('actStatusFailed')
-      case 'cancelled':
-        return t('actStatusCancelled')
-      default:
-        return t('actHeaderCompleted')
+    if (header.phase === 'failed') {
+      return groupSummary || t('actStatusFailed')
     }
+    if (header.phase === 'cancelled') {
+      return groupSummary || t('actStatusCancelled')
+    }
+    if (groupSummary) {
+      return groupSummary
+    }
+    if (header.phase === 'working') {
+      return isThinkingOnly ? `${t('messageThinking')}…` : 'Working…'
+    }
+    if (isThinkingOnly) {
+      return headerTime ? t('reasoningThoughtFor', { time: headerTime }) : 'Thought it through'
+    }
+    return 'Worked'
   })()
   // Never echo the header label or redundant generic thinking words beside it.
   const liveSub = (() => {
@@ -1068,7 +1146,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     const normHead = headerLabel.trim().toLowerCase()
     if (normSub === normHead || normHead.startsWith(normSub)) return undefined
     if (isThinkingOnly) {
-      // Thinking-only headers already say "Thinking · 3s"; only show extra effort/context.
       const parts = liveSubRaw.split('·').map((part) => part.trim()).filter(Boolean)
       const extra = parts.filter(
         (part) => part.toLowerCase() !== 'reasoning' && part.toLowerCase() !== 'thinking'
@@ -1078,9 +1155,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     return liveSubRaw
   })()
 
-  // Follow the live output inside the capped list: while the user stays near
-  // the bottom, newly streamed text (thinking or rows) stays in view. Scrolling
-  // up stops the follow; the sticky Thinking trigger remains reachable.
+  // Follow the live output inside the capped list while the user stays near bottom.
   const followRef = useRef(true)
   useEffect(() => {
     if (!streaming) {
@@ -1109,8 +1184,6 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     return () => observer.disconnect()
   }, [streaming, open, model.items.length])
 
-  // Keep the active row visible INSIDE the capped list only — never scroll the
-  // page. Only react to a changed active row, not every second tick.
   useEffect(() => {
     if (!streaming || !activeId || !open) {
       return
@@ -1157,7 +1230,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
               step={step}
               streaming={streaming}
               messageId={messageId}
-              single={isThinkingOnly}
+              defaultOpenSettled={isThinkingOnly}
             />
           ) : null
         break
@@ -1196,25 +1269,30 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const shownEntries = hiddenEntries > 0 ? entries.slice(hiddenEntries) : entries
   const rows = shownEntries.map((entry, index) => (
     <div key={entry.id} className={styles.rowSlot} data-row-id={entry.id}>
-      {isThinkingOnly ? null : (
-        <RowRail
-          first={hiddenEntries === 0 && index === 0}
-          last={index === shownEntries.length - 1}
-          failed={entry.failed}
-        />
-      )}
+      <RowRail
+        first={hiddenEntries === 0 && index === 0}
+        last={index === shownEntries.length - 1}
+        failed={entry.failed}
+      />
       {entry.node}
     </div>
   ))
 
   return (
     <div
-      className={clsx(
-        styles.timeline,
-        variant === 'compact' && styles.chat,
-        isThinkingOnly && styles.thinkingOnly
-      )}
+      className={clsx(styles.timeline, variant === 'compact' && styles.chat)}
       aria-label={t('actTimelineAria')}
+      style={
+        {
+          '--tl-header-h': `${TOOL_GROUP_HEADER_HEIGHT}px`,
+          '--tl-row-h': `${TOOL_TREE_ROW_HEIGHT}px`,
+          '--tl-trunk-x': `${ACTIVITY_TRUNK_X}px`,
+          '--tl-icon-left': `${ACTIVITY_ICON_LEFT}px`,
+          '--tl-icon-size': `${ACTIVITY_ICON_SIZE}px`,
+          '--tl-gutter-w': `${ACTIVITY_GUTTER_WIDTH}px`,
+          '--tl-text-gap': `${ACTIVITY_TEXT_GAP}px`,
+        } as React.CSSProperties
+      }
     >
       <section className={styles.block}>
         <button
@@ -1224,13 +1302,21 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >
-          <TextShimmer
-            className={clsx(styles.headerLabel, header.phase === 'working' && styles.headerLive)}
-            text={headerLabel}
-            active={header.phase === 'working'}
-          />
+          <span className={styles.headerChevSlot} aria-hidden>
+            <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} />
+          </span>
+          <span className={styles.headerTextWrap}>
+            {header.phase === 'working' ? (
+              <TextShimmer
+                className={clsx(styles.headerLabel, styles.headerLive)}
+                text={headerLabel}
+                active
+              />
+            ) : (
+              <span className={styles.headerLabel}>{headerLabel}</span>
+            )}
+          </span>
           <LiveSub text={liveSub} />
-          <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} aria-hidden />
         </button>
         <div className={clsx(styles.collapse, open && styles.collapseOpen)} aria-hidden={!open}>
           <div className={styles.collapseInner}>

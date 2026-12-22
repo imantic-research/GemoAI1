@@ -9,21 +9,22 @@ import {
   type ReactNode,
 } from 'react'
 import clsx from 'clsx'
-import { ChevronDownIcon } from '../../base/lucideMood.js'
+import { ChevronRightIcon } from '../../base/lucideMood.js'
 import { Markdown } from '../../markdown/Markdown.js'
 import styles from './Reasoning.module.css'
 
 /**
- * prompt-kit Reasoning (latest) — from-the-roots redesign of the thinking UI.
- * https://www.prompt-kit.com/docs/reasoning
- *
- * Reasoning = context provider (open/closed) with live streaming behavior:
- * it opens automatically when reasoning starts streaming, tracks live content
- * height without clipping via ResizeObserver, collapses cleanly once done
- * unless manually toggled by the user, and stays pinned once toggled.
- * ReasoningTrigger = text button with a 180° chevron, ReasoningContent =
- * animated maxHeight driven by ResizeObserver, with the app Markdown.
+ * Reasoning disclosure aligned with the transcript.rs thought chip:
+ * - Initializes open when mounted mid-stream so fast thinking bursts never
+ *   flash collapsed or wait for a post-paint effect to appear.
+ * - Uses a crisp 140ms grid 0fr/1fr fold (matching TOOL_FOLD_MS).
+ * - Caps the thought body at 184px with an 18px gradient edge fade mask:
+ *   live streams stay pinned to the bottom tail; settled manually-opened
+ *   thoughts scroll smoothly with a hidden scrollbar.
  */
+
+const THOUGHT_MAX_H = 184
+const THOUGHT_FADE = 18
 
 type ReasoningContextType = {
   isOpen: boolean
@@ -49,10 +50,11 @@ export type ReasoningProps = {
 }
 
 function Reasoning({ children, className, open, onOpenChange, isStreaming }: ReasoningProps) {
-  const [internalOpen, setInternalOpen] = useState(false)
-  const [wasAutoOpened, setWasAutoOpened] = useState(false)
+  const streamingNow = Boolean(isStreaming)
+  const [internalOpen, setInternalOpen] = useState(streamingNow)
+  const [wasAutoOpened, setWasAutoOpened] = useState(streamingNow)
   const userToggledRef = useRef(false)
-  const prevStreamingRef = useRef(false)
+  const prevStreamingRef = useRef(streamingNow)
 
   const isControlled = open !== undefined
   const isOpen = isControlled ? open : internalOpen
@@ -65,10 +67,8 @@ function Reasoning({ children, className, open, onOpenChange, isStreaming }: Rea
     onOpenChange?.(newOpen)
   }
 
-  // v-next: يفتح تلقائيًا مع بداية بث التفكير، ويقفل تلقائيًا لما يخلص —
-  // إلا إذا فتحه أو قفله المستخدم يدويًا خلال البث (userToggledRef).
   useEffect(() => {
-    const rising = !!isStreaming && !prevStreamingRef.current
+    const rising = Boolean(isStreaming) && !prevStreamingRef.current
     if (rising) {
       userToggledRef.current = false
       if (!isControlled) setInternalOpen(true)
@@ -81,7 +81,7 @@ function Reasoning({ children, className, open, onOpenChange, isStreaming }: Rea
       else onOpenChange?.(false)
       setWasAutoOpened(false)
     }
-    prevStreamingRef.current = !!isStreaming
+    prevStreamingRef.current = Boolean(isStreaming)
   }, [isStreaming, wasAutoOpened, isControlled, onOpenChange])
 
   return (
@@ -107,15 +107,15 @@ function ReasoningTrigger({ children, className, ...props }: ReasoningTriggerPro
   return (
     <button
       type="button"
-      className={clsx(styles.trigger, className)}
+      className={clsx(styles.trigger, isOpen && styles.triggerOpen, className)}
       onClick={() => onOpenChange(!isOpen)}
       aria-expanded={isOpen}
       {...props}
     >
       <span className={styles.triggerLabel}>{children}</span>
-      <div className={clsx(styles.chevronWrap, isOpen && styles.chevronOpen)}>
-        <ChevronDownIcon className={styles.chevron} aria-hidden />
-      </div>
+      <span className={clsx(styles.chevronWrap, isOpen && styles.chevronOpen)} aria-hidden>
+        <ChevronRightIcon className={styles.chevron} />
+      </span>
     </button>
   )
 }
@@ -138,34 +138,56 @@ function ReasoningContent({
   loading = false,
   ...props
 }: ReasoningContentProps) {
+  const viewportRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
-  const innerRef = useRef<HTMLDivElement>(null)
   const { isOpen } = useReasoningContext()
+  const [contentH, setContentH] = useState(0)
+  const [fade, setFade] = useState({ top: false, bottom: false })
+  const followTailRef = useRef(true)
 
   useEffect(() => {
-    const outer = contentRef.current
-    const inner = innerRef.current
-    if (!outer || !inner) return
-
-    const syncHeight = () => {
-      if (!isOpen) {
-        outer.style.maxHeight = '0px'
-        return
-      }
-      outer.style.maxHeight = loading ? 'none' : `${inner.scrollHeight}px`
-    }
-
-    const observer = new ResizeObserver(syncHeight)
-    observer.observe(inner)
-    syncHeight()
-
+    const el = contentRef.current
+    if (!el) return
+    const measure = () => setContentH(el.offsetHeight)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
     return () => observer.disconnect()
-  }, [isOpen, loading, children])
+  }, [children, isOpen])
 
-  /* مسار Markdown: contentClassName يطبَّق على جذر Markdown نفسه؛
-     مسار النص الخام: على الحاوية الداخلية — نفس تقسيم prompt-kit مع
-     تكييف الجذر الصحيح لمسار التطبيق. (v0.7.6: لا طبقة ضبابية لذيل البث
-     بعد اليوم — الحركة الوحيدة هي ولادة الكلمات TextGenerateEffect.) */
+  const capped = contentH > THOUGHT_MAX_H
+  const scrollable = isOpen && capped
+
+  // While streaming, keep the bottom tail pinned so fresh reasoning tokens are
+  // always visible live. On manual open after settle, pin to the bottom tail
+  // once so the user opens right where the thought concluded.
+  useEffect(() => {
+    const el = viewportRef.current
+    if (!el || !isOpen) return
+    if (loading) {
+      if (followTailRef.current) {
+        el.scrollTop = el.scrollHeight
+        setFade({ top: el.scrollTop > 1, bottom: false })
+      }
+      return
+    }
+    el.scrollTop = el.scrollHeight
+    setFade({
+      top: el.scrollTop > 1,
+      bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1,
+    })
+  }, [isOpen, loading, contentH])
+
+  useEffect(() => {
+    if (!loading) {
+      followTailRef.current = true
+    }
+  }, [loading])
+
+  const mask = capped
+    ? `linear-gradient(to bottom, transparent 0, #000 ${fade.top ? THOUGHT_FADE : 0}px, #000 calc(100% - ${fade.bottom ? THOUGHT_FADE : 0}px), transparent 100%)`
+    : undefined
+
   const content = markdown ? (
     <Markdown
       className={contentClassName ?? undefined}
@@ -180,24 +202,43 @@ function ReasoningContent({
 
   return (
     <div
-      ref={contentRef}
-      className={clsx(styles.content, isOpen && styles.contentOpen, className)}
-      style={{
-        maxHeight: isOpen
-          ? loading
-            ? 'none'
-            : innerRef.current
-              ? `${innerRef.current.scrollHeight}px`
-              : 'none'
-          : '0px',
-      }}
+      className={clsx(styles.fold, isOpen && styles.foldOpen, className)}
+      aria-hidden={!isOpen}
       {...props}
     >
-      <div
-        ref={innerRef}
-        className={clsx(styles.contentInner, markdown ? undefined : contentClassName)}
-      >
-        {content}
+      <div className={styles.foldInner}>
+        <div
+          ref={viewportRef}
+          className={clsx(styles.viewport, scrollable && styles.viewportScrollable)}
+          style={{
+            height: capped ? `${THOUGHT_MAX_H}px` : undefined,
+            WebkitMaskImage: mask,
+            maskImage: mask,
+          }}
+          onScroll={
+            scrollable
+              ? (event) => {
+                  const el = event.currentTarget
+                  const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 8
+                  if (loading) {
+                    followTailRef.current = atBottom
+                  }
+                  setFade({
+                    top: el.scrollTop > 1,
+                    bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1,
+                  })
+                }
+              : undefined
+          }
+        >
+          <div
+            ref={contentRef}
+            dir="auto"
+            className={clsx(styles.contentInner, markdown ? undefined : contentClassName)}
+          >
+            {content}
+          </div>
+        </div>
       </div>
     </div>
   )

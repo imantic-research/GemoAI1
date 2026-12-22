@@ -148,6 +148,8 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         ) => {
           const blockIndexes = new Map<number, number>()
           let flushedFirstContent = false
+          let flushedFirstThinking = false
+          let flushedFirstText = false
           for await (const event of events) {
             // No hidden filter: any reasoning the provider streams is real
             // output and stays in the reply. The request side owns turning
@@ -225,26 +227,33 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
                 }
               }
             }
-            const isFirstVisibleDelta =
-              !flushedFirstContent &&
-              (event.type === 'content_block_start' ||
-                (event.type === 'content_block_delta' &&
-                  (event.delta.type === 'text_delta' || event.delta.type === 'thinking_delta')))
-            if (isFirstVisibleDelta || document.visibilityState === 'hidden') {
-              flushedFirstContent = true
+            const isFirstBlockStart = !flushedFirstContent && event.type === 'content_block_start'
+            const isFirstThinkingDelta =
+              !flushedFirstThinking &&
+              event.type === 'content_block_delta' &&
+              event.delta.type === 'thinking_delta' &&
+              event.delta.thinking.length > 0
+            const isFirstTextDelta =
+              !flushedFirstText &&
+              event.type === 'content_block_delta' &&
+              event.delta.type === 'text_delta' &&
+              event.delta.text.length > 0
+            if (isFirstBlockStart || isFirstThinkingDelta || isFirstTextDelta || document.visibilityState === 'hidden') {
+              if (event.type === 'content_block_start') flushedFirstContent = true
+              if (isFirstThinkingDelta) flushedFirstThinking = true
+              if (isFirstTextDelta) flushedFirstText = true
               flush(ctx)
             } else if (!ctx.frame) {
               ctx.frame = requestAnimationFrame(() => flush(ctx))
               // Safety fallback when rAF is throttled (background tab / heavy
-              // layout): 32ms keeps live streaming responsive without waiting
-              // 200ms for a stalled frame.
+              // layout): 16ms keeps live thinking/token streaming immediate.
               if (!ctx.flushFallbackTimer) {
                 ctx.flushFallbackTimer = globalThis.setTimeout(() => {
                   ctx.flushFallbackTimer = 0
                   if (ctx.frame) {
                     flush(ctx)
                   }
-                }, 32)
+                }, 16)
               }
             }
           }
