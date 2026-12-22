@@ -9,7 +9,9 @@ import { selectMessageVersion } from '../../services/chat/store/index.js'
 import type { Session } from '../../services/chat/types.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import { ScrollToBottomContext } from './scrollContext.js'
+import { TurnScrubber } from './TurnScrubber.js'
 import { UserMessage } from './UserMessage.js'
+import { extractUserTurns } from './messageEnhancements.js'
 import type { Message } from '../../services/chat/types.js'
 
 const getUploadRetryId = (messages: Message[], streaming: boolean) => {
@@ -175,6 +177,7 @@ export const MessageList = ({
 
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
+  const userTurns = useMemo(() => extractUserTurns(visibleMessages), [visibleMessages])
   return (
     <ScrollToBottomContext.Provider value={scrollToBottom}>
       <div className={styles.container}>
@@ -216,6 +219,7 @@ export const MessageList = ({
             })}
           </div>
         </div>
+        <TurnScrubber turns={userTurns} scrollRef={scrollRef} />
         {}
         {footer}
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CodeBlock } from '../components/markdown/CodeBlock.js'
 import { TextShimmer } from '../components/ui/TextShimmer.js'
@@ -8,6 +8,9 @@ import { Citations, toCitationItems, type CitationItem } from '../components/sea
 import { ActivityTimeline } from '../components/messages/timeline/ActivityTimeline.js'
 import { InteractiveCards, InteractiveProvider } from '../components/messages/InteractiveCards.js'
 import { QuestionDock } from '../components/messages/QuestionDock.js'
+import { UserMessage } from '../components/messages/UserMessage.js'
+import { TurnScrubber } from '../components/messages/TurnScrubber.js'
+import { extractUserTurns } from '../components/messages/messageEnhancements.js'
 import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
 import { buildReplyView, type Source } from '../services/chat/view.js'
 import { closeCitations, focusCitation } from '../components/search/citationsState.js'
@@ -202,6 +205,10 @@ const Harness = () => {
             disableLink
           />
         </div>
+      </Section>
+
+      <Section title="16 · Google AI 2026 — TurnScrubber rail + auto-folded long UserMessage">
+        <TurnAndFoldHarness />
       </Section>
 
       <div style={{ height: 80 }} />
@@ -482,6 +489,55 @@ const VibeQuestionHarness = () => (
     </InteractiveProvider>
   </div>
 )
+
+const demoLongPrompt = Array.from(
+  { length: 16 },
+  (_, i) => `Requirement ${i + 1}: keep the chat reading column calm, legible, and fast across desktop and mobile viewports.`
+).join('\n')
+
+const TurnAndFoldHarness = () => {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const msgs = [
+    { id: 't1', role: 'user' as const, content: 'Outline a minimal reading rhythm for long technical chats', createdAt: 1, files: [] },
+    { id: 't2', role: 'user' as const, content: demoLongPrompt, createdAt: 2, files: [] },
+    { id: 't3', role: 'user' as const, content: 'How should huge pasted snippets attach cleanly?', createdAt: 3, files: [] },
+    { id: 't4', role: 'user' as const, content: 'Keep RTL alignment accurate when mixing Arabic and code', createdAt: 4, files: [] },
+  ]
+  const turns = extractUserTurns(msgs)
+  return (
+    <div
+      style={{
+        position: 'relative',
+        maxWidth: 752,
+        height: 380,
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 16,
+        overflow: 'hidden',
+        background: 'var(--dsw-alias-bg-base)',
+      }}
+    >
+      <div
+        ref={scrollRef}
+        style={{ height: '100%', overflowY: 'auto', padding: '16px 44px 16px 20px', scrollbarWidth: 'none' }}
+      >
+        {msgs.map((m, idx) => (
+          <UserMessage
+            key={m.id}
+            sessionId="harness-turns"
+            message={m as never}
+            retryUploadId={null}
+            isFirst={idx === 0}
+            isLast={idx === msgs.length - 1}
+            busy={false}
+            versions={{ ids: [], index: -1 }}
+            onSelectVersion={() => {}}
+          />
+        ))}
+      </div>
+      <TurnScrubber turns={turns} scrollRef={scrollRef} />
+    </div>
+  )
+}
 
 const mount = () => {
   const host = document.createElement('div')

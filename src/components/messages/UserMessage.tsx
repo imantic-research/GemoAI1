@@ -6,7 +6,8 @@ import { MaterialEditIcon } from './MaterialActionIcons.js'
 import { editMessage, retryUpload } from '../../services/chat/store/index.js'
 import type { UserMessage as UserMessageType } from '../../services/chat/types.js'
 import { sentToolDef, SentToolMark } from './sentToolMarks.js'
-import { FlaskConicalIcon } from '../base/lucideMood.js'
+import { ChevronDownIcon, FlaskConicalIcon } from '../base/lucideMood.js'
+import { shouldFoldUserMessage } from './messageEnhancements.js'
 import { parseTextChips, RichChip } from '../../utils/textChips.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
@@ -45,10 +46,13 @@ export const UserMessage = memo(function UserMessage({
   const t = useTranslate()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(message.content)
+  const [expanded, setExpanded] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isMobile = useIsMobile()
   const canSend = !busy && (draft.trim() !== '' || message.files.length > 0)
   const suggestionSource = peekSuggestionSource(message.content)
+  const isFoldable = shouldFoldUserMessage(message.content)
+  const isFolded = isFoldable && !expanded
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current
@@ -66,6 +70,7 @@ export const UserMessage = memo(function UserMessage({
 
   return (
     <div
+      data-turn-id={message.id}
       className={clsx(styles.container, isFirst && styles.isFirst, animate && styles.enter)}
     >
       {message.files.length > 0 ? (
@@ -160,15 +165,34 @@ export const UserMessage = memo(function UserMessage({
                   </span>
                 </span>
               ) : null}
-              <span className={styles.bubbleText}>
-                {parseTextChips(message.content).map((segment, index) =>
-                  segment.kind === 'text' ? (
-                    segment.text
-                  ) : (
-                    <RichChip key={index} segment={segment} translucent />
-                  )
-                )}
-              </span>
+              <div className={clsx(isFolded && styles.bubbleFolded)}>
+                <span className={styles.bubbleText}>
+                  {parseTextChips(message.content).map((segment, index) =>
+                    segment.kind === 'text' ? (
+                      segment.text
+                    ) : (
+                      <RichChip key={index} segment={segment} translucent />
+                    )
+                  )}
+                </span>
+                {isFolded ? <span className={styles.bubbleFade} aria-hidden /> : null}
+              </div>
+              {isFoldable ? (
+                <button
+                  type="button"
+                  className={styles.foldToggle}
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded((prev) => !prev)}
+                >
+                  <span>{expanded ? t('showLess') : t('showMore')}</span>
+                  <ChevronDownIcon
+                    size={13}
+                    strokeWidth={2}
+                    className={clsx(styles.foldChevron, expanded && styles.foldChevronOpen)}
+                    aria-hidden
+                  />
+                </button>
+              ) : null}
             </div>
             </>
           ) : null}

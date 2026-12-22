@@ -1591,6 +1591,15 @@ export const en = {
   chatSearching: 'Searching your chats…',
   chatSearchEmpty: 'No chats match this search.',
 
+  // ---------- Turn scrubber, long message fold, paste-to-file, queue bar ----------
+  turnScrubberAria: 'Conversation turns',
+  turnScrubberItem: 'Jump to message {index}: {text}',
+  showMore: 'Show more',
+  showLess: 'Show less',
+  pasteConvertedToast: 'Large paste attached as {name} ({lines} lines)',
+  queuedSendNow: 'Send now',
+  queuedSendEdit: 'Edit',
+
   // ---------- v0.7.1 — العدّ التنازلي لتجدد حصة الصور ----------
 
   // ---------- v0.7.1 — مفتاح منظومة الأيقونات (Icon mood UI) ----------

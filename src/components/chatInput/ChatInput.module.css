@@ -901,21 +901,60 @@
   white-space: nowrap;
 }
 
+.queuedActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.queuedBtn {
+  flex: none;
+  padding: 2px 8px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.14s var(--ds-ease-out, ease-out),
+    color 0.14s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.queuedBtnPrimary {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
 .queuedCancel {
   flex: none;
   padding: 2px 8px;
   border: none;
-  border-radius: 8px;
+  border-radius: 7px;
   background: transparent;
   color: var(--gemo-accent, #d7b57f);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.16s var(--ds-ease-out, ease-out);
+  white-space: nowrap;
+  transition: background-color 0.14s var(--ds-ease-out, ease-out);
 
   &:hover {
     background: color-mix(in srgb, var(--gemo-accent, #d7b57f) 14%, transparent);
   }
+}
+
+:global(body.motion-off) .queuedBtn,
+:global(body.motion-off) .queuedCancel {
+  transition: none;
 }
 
 /* ---------- صف توصية النموذج ---------- */

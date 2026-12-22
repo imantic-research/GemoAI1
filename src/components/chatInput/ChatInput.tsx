@@ -4,7 +4,12 @@ import { PlusIcon, X } from '../base/lucideMood.js'
 import { useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store/index.js'
-import { discardQueuedSend, useQueuedSends } from '../../services/chat/store/sendQueue.js'
+import { dequeueQueuedSend, discardQueuedSend, useQueuedSends } from '../../services/chat/store/sendQueue.js'
+import {
+  createPastedTextFile,
+  previewQueuedDraft,
+  shouldConvertPasteToFile,
+} from '../messages/messageEnhancements.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { PlusToolsPopover } from './Mentions.js'
 import {
@@ -288,20 +293,16 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
     return () => observer.disconnect()
   }, [t])
 
-  const acceptFiles = (files: File[]) => {
+  const acceptFiles = (files: File[]): boolean => {
     if (files.length === 0 || useChatStore.getState().importingHistory || !ensureApiKey()) {
-      return
+      return false
     }
-    const addAll = (list: File[]) => {
-      if (list.length === 0) {
-        return
-      }
-      const error = addDraftFiles(sessionId, list, useSettings.getState().apiKey ?? '')
-      if (error) {
-        showToast(error)
-      }
+    const error = addDraftFiles(sessionId, files, useSettings.getState().apiKey ?? '')
+    if (error) {
+      showToast(error)
+      return false
     }
-    addAll(files)
+    return true
   }
   const retryFile = useCallback(
     (id: string) => {
@@ -571,14 +572,44 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       {queuedThisSession && sessionId ? (
         <div className={styles.queuedRow} role="status">
           <span className={styles.queuedDot} aria-hidden />
-          <span className={styles.queuedText}>{t('queuedSendChip')}</span>
-          <button
-            type="button"
-            className={styles.queuedCancel}
-            onClick={() => discardQueuedSend(sessionId)}
-          >
-            {t('queuedSendCancel')}
-          </button>
+          <span className={styles.queuedText} dir="auto">
+            {previewQueuedDraft(text, attachments.length) || t('queuedSendChip')}
+          </span>
+          <div className={styles.queuedActions}>
+            <button
+              type="button"
+              className={styles.queuedBtn}
+              onClick={() => {
+                const el = textareaRef.current
+                if (el) {
+                  el.focus({ preventScroll: true })
+                  el.setSelectionRange(el.value.length, el.value.length)
+                }
+              }}
+            >
+              {t('queuedSendEdit')}
+            </button>
+            <button
+              type="button"
+              className={clsx(styles.queuedBtn, styles.queuedBtnPrimary)}
+              onClick={() => {
+                if (streaming) {
+                  stopReply(sessionId)
+                } else {
+                  dequeueQueuedSend(sessionId)
+                }
+              }}
+            >
+              {t('queuedSendNow')}
+            </button>
+            <button
+              type="button"
+              className={styles.queuedCancel}
+              onClick={() => discardQueuedSend(sessionId)}
+            >
+              {t('queuedSendCancel')}
+            </button>
+          </div>
         </div>
       ) : null}
       {}
@@ -780,6 +811,18 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             if (files.length > 0) {
               event.preventDefault()
               acceptFiles(files)
+              return
+            }
+            const pasted = event.clipboardData.getData('text/plain')
+            if (pasted && shouldConvertPasteToFile(pasted)) {
+              event.preventDefault()
+              const { file, name, lines } = createPastedTextFile(pasted)
+              if (acceptFiles([file])) {
+                showToast({
+                  key: 'pasteConvertedToast',
+                  params: { name, lines },
+                })
+              }
             }
           }}
         />
