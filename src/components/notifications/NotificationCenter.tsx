@@ -134,9 +134,58 @@ const useNowTicker = (active: boolean) => {
 
 const STAGGER_MAX = 12
 
+const POPOVER_WIDTH = 340
+const POPOVER_MAX_H = 428
+const POPOVER_GAP = 10
+const VIEWPORT_PAD = 12
+
+const computePopoverStyle = (
+  anchor: { top: number; bottom: number; left: number; right: number } | null
+): CSSProperties | undefined => {
+  if (typeof window === 'undefined' || window.innerWidth < 768 || !anchor) {
+    return undefined
+  }
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const width = Math.min(POPOVER_WIDTH, vw - VIEWPORT_PAD * 2)
+  const isRtl = document.documentElement.dir === 'rtl' || getComputedStyle(document.body).direction === 'rtl'
+  // Place beside the bell button (never covering the sidebar rail); flip cleanly in RTL.
+  let left = isRtl ? anchor.left - width - POPOVER_GAP : anchor.right + POPOVER_GAP
+  if (left + width > vw - VIEWPORT_PAD) {
+    left = Math.max(VIEWPORT_PAD, anchor.left - width - POPOVER_GAP)
+  }
+  if (left < VIEWPORT_PAD) {
+    left = Math.min(Math.max(VIEWPORT_PAD, anchor.left), vw - width - VIEWPORT_PAD)
+  }
+  // Align cleanly near the bell: if the bell is in the lower half, anchor bottom near it; otherwise top near it.
+  const maxHeight = Math.min(POPOVER_MAX_H, vh - VIEWPORT_PAD * 2)
+  const bellMidY = (anchor.top + anchor.bottom) / 2
+  if (bellMidY > vh * 0.55) {
+    const bottom = Math.max(VIEWPORT_PAD, Math.min(vh - anchor.bottom, vh - maxHeight - VIEWPORT_PAD))
+    return {
+      position: 'fixed',
+      left: Math.round(left),
+      bottom: Math.round(bottom),
+      width,
+      maxHeight,
+      transformOrigin: isRtl ? 'bottom right' : 'bottom left',
+    }
+  }
+  const top = Math.max(VIEWPORT_PAD, Math.min(anchor.top - 8, vh - maxHeight - VIEWPORT_PAD))
+  return {
+    position: 'fixed',
+    left: Math.round(left),
+    top: Math.round(top),
+    width,
+    maxHeight,
+    transformOrigin: isRtl ? 'top right' : 'top left',
+  }
+}
+
 export const NotificationCenter = () => {
   const t = useTranslate()
   const open = useNotifications((state) => state.open)
+  const anchor = useNotifications((state) => state.anchor)
   const items = useNotifications((state) => state.items)
   const unread = useNotifications((state) => state.unread)
   const updateAvailable = usePwaUpdate((state) => state.available)
@@ -144,10 +193,18 @@ export const NotificationCenter = () => {
   const updateUpdating = usePwaUpdate((state) => state.updating)
   const updateVersion = usePwaUpdate((state) => state.remoteVersion)
   const [tab, setTab] = useState<NotificationTab>('all')
+  const [, setResizeTick] = useState(0)
   const now = useNowTicker(open)
+  useEffect(() => {
+    if (!open) return
+    const onResize = () => setResizeTick((n) => n + 1)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [open])
   if (!open) {
     return null
   }
+  const popoverStyle = computePopoverStyle(anchor)
   const visible = tab === 'unread' ? items.filter((item) => !item.read) : items
   const groups = groupByDay(visible, t)
   const staggerById = new Map<string, number>()
@@ -162,6 +219,7 @@ export const NotificationCenter = () => {
       overlayClassName={styles.overlay}
       headerClassName={styles.dialogHeader}
       mainClassName={styles.dialogMain}
+      style={popoverStyle}
       onClose={closeNotifications}
     >
       <div className={styles.toolbar}>

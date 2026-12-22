@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslate } from '../../i18n/index.js'
 import { IconCloseOutline16 } from './icons.js'
@@ -21,6 +21,7 @@ export const Modal = ({
   overlayClassName,
   mainClassName,
   headerClassName,
+  style,
   onClose,
 }: {
   title: ReactNode
@@ -31,6 +32,7 @@ export const Modal = ({
   overlayClassName?: string
   mainClassName?: string
   headerClassName?: string
+  style?: CSSProperties
   onClose: () => void
 }) => {
   const t = useTranslate()
@@ -76,6 +78,7 @@ export const Modal = ({
     >
       <div
         className={clsx(styles.content, className, closing && styles.contentClosing)}
+        style={style}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

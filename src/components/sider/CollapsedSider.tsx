@@ -87,7 +87,10 @@ export const CollapsedSider = () => {
             type="button"
             className={styles.railBtn}
             aria-label={t('notificationCenterTitle')}
-            onClick={() => openNotifications()}
+            onClick={(event) => {
+              const r = event.currentTarget.getBoundingClientRect()
+              openNotifications({ top: r.top, bottom: r.bottom, left: r.left, right: r.right })
+            }}
           >
             <span className={styles.railIconSlot}>
               <IconBellOutline16 />

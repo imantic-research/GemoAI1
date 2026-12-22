@@ -48,10 +48,18 @@ const writeStored = (items: AppNotification[]) => {
   }
 }
 
+export type NotificationAnchor = {
+  top: number
+  bottom: number
+  left: number
+  right: number
+}
+
 type NotificationState = {
   items: AppNotification[]
   unread: number
   open: boolean
+  anchor: NotificationAnchor | null
 }
 
 const recount = (items: AppNotification[]) => items.filter((item) => !item.read).length
@@ -62,6 +70,7 @@ export const useNotifications = create<NotificationState>(() => ({
   items: stored,
   unread: recount(stored),
   open: false,
+  anchor: null,
 }))
 
 const { getState, setState } = useNotifications
@@ -170,6 +179,7 @@ export const removeNotification = (id: string) => {
   })
 }
 
-export const openNotifications = () => setState({ open: true })
+export const openNotifications = (anchor?: NotificationAnchor | null) =>
+  setState({ open: true, anchor: anchor ?? null })
 
-export const closeNotifications = () => setState({ open: false })
+export const closeNotifications = () => setState({ open: false, anchor: null })

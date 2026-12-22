@@ -104,7 +104,7 @@ export const ReplyArea = memo(function ReplyArea({
             <TextShimmer className={styles.liveLabel} text={liveRowLabel} active />
           </div>
         ) : null}
-        {view.steps.length > 0 && hasResponse ? (
+        {view.steps.some((step) => step.type !== 'thinking') && hasResponse ? (
           <div className={styles.dividerRow}>
             <div className={styles.areaDivider} aria-hidden />
           </div>

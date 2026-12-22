@@ -17,8 +17,8 @@
   gap: 8px;
   min-width: 0;
   padding: 6px;
-  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
-  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 14px;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
@@ -43,8 +43,8 @@
 
 .cardSelected {
   border-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  box-shadow: inset 0 0 0 1px var(--dsw-alias-brand-primary);
 }
 
 .preview {

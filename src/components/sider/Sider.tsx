@@ -259,8 +259,9 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         <button
           type="button"
           className={clsx(styles.settings, styles.notifyButton)}
-          onClick={() => {
-            openNotifications()
+          onClick={(event) => {
+            const r = event.currentTarget.getBoundingClientRect()
+            openNotifications({ top: r.top, bottom: r.bottom, left: r.left, right: r.right })
             closeMobileSider()
           }}
         >

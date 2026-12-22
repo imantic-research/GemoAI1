@@ -166,23 +166,26 @@ const SettingsContent = () => {
                 className={clsx(styles.content, styles.pageContent, styles.sectionEnter)}
               >
             {section === 'general' ? (
-              <>
+              <div className={styles.narrowSection}>
                 <div className={styles.groupLabel}>{t('settingsGroupBehavior')}</div>
-                <WebSearchRow />
-                <ToolsRow />
-                <SoundRow />
-                <AutoSaveRow />
-                <BrowserNotificationsRow />
-                <EvolutionRow />
+                <div className={styles.settingsCard}>
+                  <WebSearchRow />
+                  <ToolsRow />
+                  <SoundRow />
+                  <AutoSaveRow />
+                  <BrowserNotificationsRow />
+                  <EvolutionRow />
+                </div>
                 <div className={styles.groupLabel}>{t('settingsGroupInputRegion')}</div>
-                <VoiceInputLangSetting />
-                <LocationSetting />
-              </>
+                <div className={styles.settingsCard}>
+                  <VoiceInputLangSetting />
+                  <LocationSetting />
+                </div>
+              </div>
             ) : null}
           {section === 'profile' ? (
-            // v0.7.0 (P1.11) — /settings/account محمي: بلا دخول يُعرض مطلب
-            // الدخول بدل محتوى حساب فارغ (الرابط يبقى كما هو).
-            user ? (
+            <div className={styles.narrowSection}>
+            {user ? (
               <ProfileCard />
             ) : (
               <div className={styles.accountGate}>
@@ -192,40 +195,47 @@ const SettingsContent = () => {
                   {t('settingsAccountSigninAction')}
                 </Button>
               </div>
-            )
+            )}
+            </div>
           ) : null}
-          {section === 'personality' ? <CustomInstructions /> : null}
+          {section === 'personality' ? (
+            <div className={styles.narrowSection}>
+              <CustomInstructions />
+            </div>
+          ) : null}
           {section === 'providers' ? (
             <ProviderCenter />
           ) : null}
-          {section === 'appearance' ? <AppearanceSettings /> : null}
+          {section === 'appearance' ? (
+            <div className={styles.narrowSection}>
+              <AppearanceSettings />
+            </div>
+          ) : null}
           {section === 'memory' ? <MemoryStudio /> : null}
           {section === 'usage' ? <UsageIntelligence /> : null}
           {section === 'data' ? (
-            <>
-              {/* v0.7.1 — بحث حقيقي في بيانات المحادثات داخل صفحة Data
-                  (أمر المستخدم: «Help/Terms/Privacy زيلهم من الشات وغيّره لي
-                  بحث في صفحة Data») */}
+            <div className={styles.narrowSection}>
+              {/* v0.7.1 — بحث حقيقي في بيانات المحادثات داخل صفحة Data */}
               <ChatSearch />
-              <ImportHistory historyImport={historyImport} disabled={historyBusy} />
-              <ExportHistory disabled={historyBusy} />
-              <SettingCell
-                label={t('deleteAllSessions')}
-                status={null}
-                action={
-                  <Button
-                    variant="dangerOutlined"
-                    size="m"
-                    className={styles.cellButton}
-                    disabled={historyBusy}
-                    onClick={historyDelete.open}
-                  >
-                    {t('delete')}
-                  </Button>
-                }
-              />
-              {/* v0.7.1 — روابط المساعدة/الشروط/الخصوصية انتقلت إلى أسفل صفحة
-                  Data بعد إخراجها من الشاشة (تبقى أيضاً في قائمة الحساب) */}
+              <div className={styles.settingsCard}>
+                <ImportHistory historyImport={historyImport} disabled={historyBusy} />
+                <ExportHistory disabled={historyBusy} />
+                <SettingCell
+                  label={t('deleteAllSessions')}
+                  status={null}
+                  action={
+                    <Button
+                      variant="dangerOutlined"
+                      size="m"
+                      className={styles.cellButton}
+                      disabled={historyBusy}
+                      onClick={historyDelete.open}
+                    >
+                      {t('delete')}
+                    </Button>
+                  }
+                />
+              </div>
               <div className={styles.dataLegalRow}>
                 <button type="button" className={styles.dataLegalLink} onClick={() => openPage('help')}>
                   {t('welcomeFooterHelp')}
@@ -239,7 +249,7 @@ const SettingsContent = () => {
                   {t('welcomeFooterPrivacy')}
                 </button>
               </div>
-            </>
+            </div>
           ) : null}
               </div>
             </div>

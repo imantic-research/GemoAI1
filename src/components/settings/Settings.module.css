@@ -121,14 +121,16 @@
   display: flex;
   flex: 1 0 0;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  padding-right: 48px;
+  padding-inline-end: 24px;
 }
 
 .label {
   font-size: 14px;
-  line-height: 22px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
 }
 
 .uploadButton {
@@ -238,17 +240,48 @@
 
 .groupLabel {
   flex-shrink: 0;
-  padding: 18px 0 4px;
+  padding: 18px 4px 8px;
   font-size: 12.5px;
   line-height: 18px;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: 0.01em;
   text-transform: none;
   color: var(--dsw-alias-label-secondary);
 }
 
 .groupLabel:first-child {
-  padding-top: 4px;
+  padding-top: 2px;
+}
+
+.settingsCard {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-base);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+:global(body[data-ds-dark-theme]) .settingsCard {
+  background: rgb(35, 36, 39);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.settingsCard > .cell {
+  min-height: 60px;
+  padding: 14px 18px;
+  box-shadow: none;
+}
+
+.settingsCard > .cell + .cell {
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  box-shadow: none;
+}
+
+.narrowSection {
+  max-width: 680px;
+  width: 100%;
 }
 
 /* ---------- الجولة 10 — متحكم سياسة الموافقات الثلاثي (انتقل من صندوق الإرسال
@@ -359,7 +392,7 @@
 
 .settingRow .text {
   gap: 2px;
-  padding-right: 8px;
+  padding-inline-end: 8px;
 }
 
 .error {
@@ -729,12 +762,12 @@
   flex-direction: column;
   width: 100%;
   box-sizing: border-box;
-  max-width: 1060px;
+  max-width: 1020px;
   margin: 0 auto;
   height: 100%;
   min-height: 0;
-  padding: 20px clamp(16px, 4vw, 36px) 20px;
-  gap: 18px;
+  padding: 24px clamp(16px, 4vw, 36px) 24px;
+  gap: 20px;
   overflow: hidden;
   scrollbar-width: none;
   animation: settingsPageEnter 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -753,7 +786,7 @@
 .detailWrap {
   display: flex;
   align-items: stretch;
-  gap: 28px;
+  gap: 32px;
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
@@ -766,15 +799,15 @@
   justify-content: space-between;
   gap: 12px;
   flex-shrink: 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
 
 .pageTitle {
   margin: 0;
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
   color: var(--dsw-alias-label-primary);
 }
 
@@ -785,7 +818,7 @@
   width: 36px;
   height: 36px;
   border: none;
-  border-radius: 10px;
+  border-radius: 999px;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
@@ -812,7 +845,7 @@
 .pageBody {
   display: flex;
   align-items: stretch;
-  gap: 28px;
+  gap: 32px;
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
@@ -821,8 +854,8 @@
 .pageNav {
   display: flex;
   flex-direction: column;
-  flex: 0 0 184px;
-  gap: 2px;
+  flex: 0 0 196px;
+  gap: 3px;
   margin: 0;
   padding: 2px 0 16px;
   max-height: none;
@@ -836,23 +869,37 @@
 
 .pageNav .navItem {
   width: 100%;
-  min-height: 36px;
+  min-height: 38px;
   margin: 0;
-  padding: 7px 12px;
-  border-radius: 9px;
+  padding: 8px 16px;
+  border-radius: 999px;
   font-size: 13.5px;
+  font-weight: 500;
   color: var(--dsw-alias-label-secondary);
   text-align: start;
 }
 
 .pageNav .navItem:hover {
   color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.pageNav .navItem.navItemActive {
+  background: rgb(232, 240, 254);
+  color: rgb(26, 115, 232);
+  font-weight: 600;
+}
+
+:global(body[data-ds-dark-theme]) .pageNav .navItem.navItemActive {
+  background: rgba(138, 180, 248, 0.14);
+  color: rgb(138, 180, 248);
 }
 
 .pageBody .pageContent {
   flex: 1 1 0% !important;
+  margin-inline-end: 0;
   margin-right: 0;
-  padding: 2px 2px 28px 0;
+  padding: 2px 4px 32px;
   min-width: 0;
   min-height: 0;
   max-height: none;
@@ -1102,7 +1149,7 @@
   }
 
   .settingRow .text {
-    padding-right: 12px;
+    padding-inline-end: 12px;
   }
 
   .label {

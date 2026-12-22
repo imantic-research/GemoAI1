@@ -165,8 +165,13 @@
 }
 
 .actions button[data-copied='true'] {
-  color: var(--dsw-alias-brand-primary);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+  color: var(--dsw-alias-label-primary);
+  background: transparent;
+}
+
+.actions button:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
 }
 
 @media (hover: hover) {
@@ -181,16 +186,12 @@
 }
 
 :global(body.motion-off) .actions button,
-:global(body.motion-off) .actions button svg,
-:global(body.motion-reduced) .actions button,
-:global(body.motion-reduced) .actions button svg {
+:global(body.motion-off) .actions button svg {
   transition: none;
 }
 
 :global(body.motion-off) .actions button:active:not(:disabled),
-:global(body.motion-reduced) .actions button:active:not(:disabled),
-:global(body.motion-off) .actions button:hover:not(:disabled) svg,
-:global(body.motion-reduced) .actions button:hover:not(:disabled) svg {
+:global(body.motion-off) .actions button:hover:not(:disabled) svg {
   transform: none;
 }
 
@@ -233,13 +234,22 @@
     color: var(--dsw-alias-label-primary);
   }
 
+  &:focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
+
   &:focus-visible {
     box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
   }
 
   &.feedbackActive {
-    color: var(--dsw-alias-brand-primary);
-    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+    color: var(--dsw-alias-label-primary);
+    background: transparent;
+  }
+
+  &.feedbackActive:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
   }
 }
 

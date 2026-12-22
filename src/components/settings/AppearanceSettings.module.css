@@ -6,13 +6,22 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 0;
-  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+  gap: 14px;
+  padding: 18px 20px;
+  margin-bottom: 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-base);
+  box-shadow: none !important;
+}
+
+:global(body[data-ds-dark-theme]) .section {
+  background: rgb(35, 36, 39);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
 .section:last-child {
-  border-bottom: none;
+  margin-bottom: 0;
 }
 
 .sectionHead {
@@ -96,16 +105,16 @@
   display: flex;
   flex-shrink: 0;
   gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
-  background: var(--dsw-specific-selector);
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .inlineSeg .seg {
   flex: none;
   min-height: 28px;
-  padding: 0 12px;
-  border-radius: 8px;
+  padding: 0 14px;
+  border-radius: 999px;
   font-size: 12.5px;
 }
 
@@ -134,8 +143,7 @@
 
 /* ---------- Density（v1.48.1 新增） ---------- */
 
-:global(body.motion-off) .seg,
-:global(body.motion-reduced) .seg {
+:global(body.motion-off) .seg {
   transition: none;
 }
 

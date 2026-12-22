@@ -1196,17 +1196,26 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const shownEntries = hiddenEntries > 0 ? entries.slice(hiddenEntries) : entries
   const rows = shownEntries.map((entry, index) => (
     <div key={entry.id} className={styles.rowSlot} data-row-id={entry.id}>
-      <RowRail
-        first={hiddenEntries === 0 && index === 0}
-        last={index === shownEntries.length - 1}
-        failed={entry.failed}
-      />
+      {isThinkingOnly ? null : (
+        <RowRail
+          first={hiddenEntries === 0 && index === 0}
+          last={index === shownEntries.length - 1}
+          failed={entry.failed}
+        />
+      )}
       {entry.node}
     </div>
   ))
 
   return (
-    <div className={clsx(styles.timeline, variant === 'compact' && styles.chat)} aria-label={t('actTimelineAria')}>
+    <div
+      className={clsx(
+        styles.timeline,
+        variant === 'compact' && styles.chat,
+        isThinkingOnly && styles.thinkingOnly
+      )}
+      aria-label={t('actTimelineAria')}
+    >
       <section className={styles.block}>
         <button
           type="button"
