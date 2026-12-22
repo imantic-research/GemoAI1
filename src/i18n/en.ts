@@ -693,8 +693,8 @@ export const en = {
   modelEffortXHigh: 'Extra High',
   modelEffortMax: 'Max',
   thinkingAlwaysOnNote: 'Always on for this model',
-  thinkingReasonToolWork: 'Deciding which tools to use and in what order',
-  thinkingReasonChat: 'Working through your question',
+  thinkingReasonToolWork: 'Choosing tools',
+  thinkingReasonChat: 'Reasoning',
   notificationEffortDisabled:
     'This model rejected the reasoning effort setting — effort selection was hidden and the request retried without it.',
 
@@ -1350,9 +1350,10 @@ export const en = {
   memoryLayerHint: 'Four layers: working = this session (24h), episodic = session summaries, semantic = durable facts, procedural = collaboration preferences and methods.',
 
   /* الجولة 15 — رأس الخط الزمني الموحّد + تبويبات Command/Output */
-  actHeaderWorking: 'Working for {time}',
+  actHeaderWorking: 'Working · {time}',
   actHeaderWorked: 'Worked for {time}',
-  actHeaderCompleted: 'Completed',
+  actHeaderCompleted: 'Done',
+  actHeaderThinkingLive: 'Thinking · {time}',
   timelineTabCommand: 'Command',
   timelineTabOutput: 'Output',
   timelineOutputStatus: 'status:',

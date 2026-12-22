@@ -91,13 +91,11 @@
   }
 }
 
-:global(body.motion-off) .content,
-:global(body.motion-reduced) .content {
+:global(body.motion-off) .content {
   transition: none;
 }
 
-:global(body.motion-off) .contentOpen .contentInner,
-:global(body.motion-reduced) .contentOpen .contentInner {
+:global(body.motion-off) .contentOpen .contentInner {
   animation: none;
 }
 

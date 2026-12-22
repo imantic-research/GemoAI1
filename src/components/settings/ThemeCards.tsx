@@ -13,12 +13,12 @@ const OPTIONS: ThemeOption[] = [
   {
     value: 'light',
     labelKey: 'avatarMenuSettingsDialogThemeSelectLightOption',
-    palette: { bg: '#f4f5f7', bar: '#d4d7dd', barSoft: '#e2e5ea', toggle: '#181a20', knob: '#f4f5f7' },
+    palette: { bg: '#f8f9fa', bar: '#dadce0', barSoft: '#e8eaed', toggle: '#1f1f1f', knob: '#ffffff' },
   },
   {
     value: 'dark',
     labelKey: 'avatarMenuSettingsDialogThemeSelectDarkOption',
-    palette: { bg: '#151517', bar: '#4a4a52', barSoft: '#33333a', toggle: '#e3e4e8', knob: '#151517' },
+    palette: { bg: '#1b1c1e', bar: '#52555d', barSoft: '#35373d', toggle: '#e8eaed', knob: '#1b1c1e' },
   },
   {
     value: 'soft',
@@ -29,11 +29,11 @@ const OPTIONS: ThemeOption[] = [
     value: 'system',
     labelKey: 'avatarMenuSettingsDialogThemeSelectSystemOption',
     palette: {
-      bg: 'linear-gradient(90deg, #f4f5f7 50%, #151517 50%)',
-      bar: '#9a9ba3',
-      barSoft: '#c4c6cc',
-      toggle: '#3d3e45',
-      knob: '#f4f5f7',
+      bg: 'linear-gradient(90deg, #f8f9fa 50%, #1b1c1e 50%)',
+      bar: '#9aa0a6',
+      barSoft: '#c4c7cc',
+      toggle: '#3d4047',
+      knob: '#f8f9fa',
     },
   },
 ]

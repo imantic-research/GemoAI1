@@ -159,6 +159,7 @@ export const NotificationCenter = () => {
       title={t('notificationCenterTitle')}
       closable
       className={styles.dialog}
+      overlayClassName={styles.overlay}
       headerClassName={styles.dialogHeader}
       mainClassName={styles.dialogMain}
       onClose={closeNotifications}
@@ -208,31 +209,31 @@ export const NotificationCenter = () => {
       <div key={tab} className={styles.list}>
         {updateAvailable ? (
           <div className={styles.updateCard}>
-            <div className={styles.updateCardBody}>
-              <div className={styles.updateCardMeta}>
-                <span className={styles.updateCardTag}>{t('notificationTypeSystem')}</span>
+            <span className={styles.iconTile} aria-hidden>
+              <IconBellOutline16 />
+            </span>
+            <div className={styles.itemBody}>
+              <div className={styles.itemTitleRow}>
+                <span className={styles.itemTitleText}>
+                  {updateDeferred ? t('updateDeferredLabel') : t('updateAvailableLabel')}
+                </span>
                 {updateVersion ? (
-                  <>
-                    <span className={styles.updateMetaDot} aria-hidden>·</span>
-                    <span className={styles.updateCardVersion}>v{updateVersion.split('-')[0]}</span>
-                  </>
+                  <span className={styles.itemTime}>v{updateVersion.split('-')[0]}</span>
                 ) : null}
               </div>
-              <div className={styles.updateCardTitle}>
-                {updateDeferred ? t('updateDeferredLabel') : t('updateAvailableLabel')}
-              </div>
-              <div className={styles.updateCardDesc}>{t('updateAvailableSub')}</div>
+              <div className={styles.itemText}>{t('updateAvailableSub')}</div>
+              {updateDeferred ? null : (
+                <button
+                  type="button"
+                  className={styles.pillAction}
+                  disabled={updateUpdating}
+                  onClick={applyPwaUpdate}
+                >
+                  <span>{updateUpdating ? t('updateUpdatingAction') : t('updateNowAction')}</span>
+                  <span className={styles.pillArrow} aria-hidden>→</span>
+                </button>
+              )}
             </div>
-            {updateDeferred ? null : (
-              <button
-                type="button"
-                className={styles.updateAction}
-                disabled={updateUpdating}
-                onClick={applyPwaUpdate}
-              >
-                {updateUpdating ? t('updateUpdatingAction') : t('updateNowAction')}
-              </button>
-            )}
           </div>
         ) : null}
         {visible.length === 0 && !updateAvailable ? (
@@ -311,29 +312,24 @@ const NotificationRow = ({
       }}
       role="button"
       tabIndex={0}
+      aria-label={`${t(typeLabelKey(notification.type))}: ${t(notification.title.key as TranslationKey, notification.title.params)}`}
     >
       <span
-        className={clsx(styles.unreadDot, notification.read && styles.unreadDotOff)}
-        aria-hidden
-      />
-      <span
         className={clsx(
-          styles.icon,
+          styles.iconTile,
           notification.level === 'error' && styles.iconError,
           notification.level === 'success' && styles.iconSuccess
         )}
+        aria-hidden
       >
         {notification.level === 'error' ? <IconToastError16 /> : typeIcon(notification.type)}
       </span>
       <div className={styles.itemBody}>
-        <div className={styles.itemTitle}>
-          <span className={styles.itemTag}>{t(typeLabelKey(notification.type))}</span>
-          {/* dir="auto" + unicode-bidi: plaintext — Arabic session titles and
-              server messages keep their own direction, so the surrounding
-              quotes/punctuation are never reordered into the wrong word. */}
+        <div className={styles.itemTitleRow}>
           <span className={styles.itemTitleText} dir="auto">
             {t(notification.title.key as TranslationKey, notification.title.params)}
           </span>
+          {!notification.read ? <span className={styles.unreadDot} aria-hidden /> : null}
           <span className={styles.itemTime} title={fullTime}>
             {relative}
           </span>

@@ -886,12 +886,14 @@ export type ActivityHeader = {
   durationMs: number
   /** لا توجد أحداث ملموسة — لا رأس إطلاقاً */
   empty: boolean
+  /** كل الخطوات المرئية تفكير فقط (يُبسّط العنوان إلى Thinking / Thought for …) */
+  thinkingOnly?: boolean
 }
 
 /**
  * رأس الجدول من الأحداث الحقيقية: البث = working (تُحدَّث بالنبضة)، النهاية =
- * worked (مدة ≥ 2s) أو completed (أقصر)، والنتيجة الفعلية للرسالة (خطأ/إيقاف
- * مستخدم) تسبق كليهما — لا نجاح مُصنَّع ولا مدة مختلقة.
+ * worked (مع مدة حقيقية) أو completed (بلا مدة)، والنتيجة الفعلية للرسالة
+ * (خطأ/إيقاف مستخدم) تسبق كليهما — لا نجاح مُصنَّع ولا مدة مختلقة.
  */
 export const deriveActivityHeader = (
   steps: Step[],
@@ -899,6 +901,7 @@ export const deriveActivityHeader = (
   now?: number }
 ): ActivityHeader => {
   const { streaming, outcome, now = Date.now() } = options
+  const thinkingOnly = steps.length > 0 && steps.every((step) => step.type === 'thinking')
   let first = Number.POSITIVE_INFINITY
   let last = 0
   for (const step of steps) {
@@ -927,11 +930,11 @@ export const deriveActivityHeader = (
   }
   if (!Number.isFinite(first) || last <= 0) {
     /* v2.2 — لا اكتمال كاذب لرد منقطع: رد أُلغي/فشل قبل أول طابع زمني
-       (قطع المستخدم قبل أول بلوك) يعرض نتيجته الفعلية، لا «Completed». */
+       (قطع المستخدم قبل أول بلوك) يعرض نتيجته الفعلية، لا «Done». */
     if (!streaming && outcome) {
-      return { phase: outcome, durationMs: 0, empty: true }
+      return { phase: outcome, durationMs: 0, empty: true, thinkingOnly }
     }
-    return { phase: streaming ? 'working' : 'completed', durationMs: 0, empty: true }
+    return { phase: streaming ? 'working' : 'completed', durationMs: 0, empty: true, thinkingOnly }
   }
   const durationMs = Math.max(0, (streaming ? now : last) - first)
   const phase: ActivityHeaderPhase = streaming
@@ -940,10 +943,10 @@ export const deriveActivityHeader = (
       ? 'failed'
       : outcome === 'cancelled'
         ? 'cancelled'
-        : durationMs >= 2000
+        : durationMs > 0
           ? 'worked'
           : 'completed'
-  return { phase, durationMs, empty: false }
+  return { phase, durationMs, empty: false, thinkingOnly }
 }
 
 /** مفاتيح الإدخال التي تحمل الأمر الفعلي (بترتيب الأولوية) */

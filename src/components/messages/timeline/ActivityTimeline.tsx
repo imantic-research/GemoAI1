@@ -537,10 +537,12 @@ const ThinkingRow = ({
   step,
   streaming,
   messageId,
+  single = false,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   streaming: boolean
   messageId: string
+  single?: boolean
 }) => {
   const t = useTranslate()
   const active = streaming && step.blocks.some((block) => block.startedAt !== undefined && block.endedAt === undefined)
@@ -556,6 +558,24 @@ const ThinkingRow = ({
   const triggerAria = duration
     ? `${t('messageThinking')} · ${t('reasoningThoughtFor', { time: duration })}`
     : t('messageThinking')
+
+  if (single) {
+    // Thinking-only turn: ActivityTimeline's header already acts as the single
+    // accordion toggle ("Thinking · 3s" / "Thought for 3s"), so show the prose
+    // directly with no nested duplicate "Thinking ^" button.
+    return (
+      <li className={clsx(styles.row, styles.thinkingRow, styles.thinkingSingle, live && styles.rowActive)} role="listitem">
+        <div className={styles.thinkingBody}>
+          <Reasoning isStreaming={active} open>
+            <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active}>
+              {rawContent}
+            </ReasoningContent>
+          </Reasoning>
+        </div>
+      </li>
+    )
+  }
+
   return (
     <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
       <span className={styles.rowLead} aria-hidden>
@@ -965,11 +985,38 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   renderPassThrough: (step: Step) => ReactNode
 }) {
   const t = useTranslate()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(streaming)
+  const userToggledRef = useRef(false)
+  const wasAutoOpenedRef = useRef(streaming)
+  const prevStreamingRef = useRef(streaming)
   const [visibleCount, setVisibleCount] = useState(TIMELINE_PAGE_SIZE)
   useEffect(() => {
     setVisibleCount(TIMELINE_PAGE_SIZE)
+    userToggledRef.current = false
+    wasAutoOpenedRef.current = streaming
+    prevStreamingRef.current = streaming
+    setOpen(streaming)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messageId])
+  // Auto-open live while streaming so thinking/tool steps appear step-by-step
+  // in real time, and collapse gently on settle unless the user toggled it.
+  useEffect(() => {
+    const rising = streaming && !prevStreamingRef.current
+    const falling = !streaming && prevStreamingRef.current
+    if (rising) {
+      userToggledRef.current = false
+      wasAutoOpenedRef.current = true
+      setOpen(true)
+    } else if (falling && wasAutoOpenedRef.current && !userToggledRef.current) {
+      wasAutoOpenedRef.current = false
+      setOpen(false)
+    }
+    prevStreamingRef.current = streaming
+  }, [streaming])
+  const toggleOpen = () => {
+    userToggledRef.current = true
+    setOpen((value) => !value)
+  }
   const now = useNowTick(streaming)
   const listRef = useRef<HTMLOListElement>(null)
   const model: TimelineModel = useMemo(
@@ -980,7 +1027,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     () => deriveActivityHeader(steps, { streaming, outcome, now }),
     [steps, streaming, outcome, now]
   )
-  const liveSub = useMemo(
+  const liveSubRaw = useMemo(
     () => deriveActivityLiveSub(steps, { streaming, liveTitle, thinkingReason, thinkingEnabled }),
     [steps, streaming, liveTitle, thinkingReason, thinkingEnabled]
   )
@@ -991,13 +1038,21 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const firstThinkingId = thinkingItems[0]?.id
   const activeId = model.active?.id ?? null
   const headerTime = header.durationMs > 0 ? formatDurationMs(header.durationMs) : undefined
+  const isThinkingOnly = Boolean(header.thinkingOnly)
   const headerLabel = (() => {
     switch (header.phase) {
       case 'working':
-        // One stable label; the changing detail rides beside it in LiveSub.
+        if (isThinkingOnly) {
+          return headerTime
+            ? t('actHeaderThinkingLive', { time: headerTime })
+            : t('messageThinking')
+        }
         return t('actHeaderWorking', { time: headerTime ?? formatDurationMs(0) })
       case 'worked':
-        return t('actHeaderWorked', { time: headerTime ?? '' })
+        if (isThinkingOnly && headerTime) {
+          return t('reasoningThoughtFor', { time: headerTime })
+        }
+        return headerTime ? t('actHeaderWorked', { time: headerTime }) : t('actHeaderCompleted')
       case 'failed':
         return t('actStatusFailed')
       case 'cancelled':
@@ -1005,6 +1060,22 @@ export const ActivityTimeline = memo(function ActivityTimeline({
       default:
         return t('actHeaderCompleted')
     }
+  })()
+  // Never echo the header label or redundant generic thinking words beside it.
+  const liveSub = (() => {
+    if (!liveSubRaw || !streaming) return undefined
+    const normSub = liveSubRaw.trim().toLowerCase()
+    const normHead = headerLabel.trim().toLowerCase()
+    if (normSub === normHead || normHead.startsWith(normSub)) return undefined
+    if (isThinkingOnly) {
+      // Thinking-only headers already say "Thinking · 3s"; only show extra effort/context.
+      const parts = liveSubRaw.split('·').map((part) => part.trim()).filter(Boolean)
+      const extra = parts.filter(
+        (part) => part.toLowerCase() !== 'reasoning' && part.toLowerCase() !== 'thinking'
+      )
+      return extra.length > 0 ? extra.join(' · ') : undefined
+    }
+    return liveSubRaw
   })()
 
   // Follow the live output inside the capped list: while the user stays near
@@ -1082,7 +1153,12 @@ export const ActivityTimeline = memo(function ActivityTimeline({
       case 'thinking':
         row =
           thinkingEnabled && step?.type === 'thinking' && item.id === firstThinkingId ? (
-            <ThinkingRow step={step} streaming={streaming} messageId={messageId} />
+            <ThinkingRow
+              step={step}
+              streaming={streaming}
+              messageId={messageId}
+              single={isThinkingOnly}
+            />
           ) : null
         break
       case 'web.search':
@@ -1135,7 +1211,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
         <button
           type="button"
           className={clsx(styles.header, styles.headerButton)}
-          onClick={() => setOpen((value) => !value)}
+          onClick={toggleOpen}
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >

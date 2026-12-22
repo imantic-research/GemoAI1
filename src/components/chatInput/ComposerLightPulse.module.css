@@ -25,16 +25,16 @@
   transform: translate(-50%, 0);
 }
 
-/* Soft ambient indigo/violet pool rising seamlessly across full width above the composer */
+/* Soft ambient Google Gemini blue-to-violet pool rising above the composer */
 .ambientPool {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
     ellipse 58% 64% at 50% 80%,
-    rgba(99, 102, 241, 0.14) 0%,
-    rgba(168, 85, 247, 0.08) 38%,
-    rgba(99, 102, 241, 0.02) 56%,
+    rgba(66, 133, 244, 0.12) 0%,
+    rgba(155, 114, 203, 0.08) 38%,
+    rgba(217, 101, 112, 0.025) 56%,
     transparent 70%
   );
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
@@ -43,9 +43,9 @@
 :global(body[data-ds-dark-theme]) .ambientPool {
   background: radial-gradient(
     ellipse 60% 66% at 50% 78%,
-    rgba(49, 46, 129, 0.52) 0%,
-    rgba(88, 28, 135, 0.25) 36%,
-    rgba(23, 27, 62, 0.09) 55%,
+    rgba(66, 133, 244, 0.24) 0%,
+    rgba(138, 100, 214, 0.16) 36%,
+    rgba(39, 44, 68, 0.08) 55%,
     transparent 70%
   );
 }
@@ -73,38 +73,38 @@
   will-change: transform, opacity;
   background: linear-gradient(
     90deg,
-    rgba(59, 130, 246, 0.56),
-    rgba(168, 85, 247, 0.62),
-    rgba(244, 63, 94, 0.44),
-    rgba(99, 102, 241, 0.56)
+    rgba(66, 133, 244, 0.48),
+    rgba(155, 114, 203, 0.52),
+    rgba(217, 101, 112, 0.36),
+    rgba(66, 133, 244, 0.46)
   );
   transition: opacity 0.45s ease;
 }
 
 .active .bottomGlow {
-  opacity: 0.32;
+  opacity: 0.26;
   animation: pulse-bottom-drift 3.5s ease-in-out infinite;
 }
 
 :global(body[data-ds-dark-theme]) .active .bottomGlow {
-  opacity: 0.56;
+  opacity: 0.48;
   animation: pulse-bottom-drift-dark 3.5s ease-in-out infinite;
 }
 
 @keyframes pulse-bottom-drift {
   0%,
   100% {
-    opacity: 0.22;
+    opacity: 0.18;
     transform: translate3d(-2%, 0, 0) scaleX(0.95);
   }
 
   30% {
-    opacity: 0.42;
+    opacity: 0.34;
     transform: translate3d(2%, -2px, 0) scaleX(1.04);
   }
 
   65% {
-    opacity: 0.28;
+    opacity: 0.22;
     transform: translate3d(0, 0, 0) scaleX(0.99);
   }
 }
@@ -112,17 +112,17 @@
 @keyframes pulse-bottom-drift-dark {
   0%,
   100% {
-    opacity: 0.32;
+    opacity: 0.28;
     transform: translate3d(-2%, 0, 0) scaleX(0.95);
   }
 
   30% {
-    opacity: 0.68;
+    opacity: 0.58;
     transform: translate3d(2%, -2px, 0) scaleX(1.04);
   }
 
   65% {
-    opacity: 0.44;
+    opacity: 0.38;
     transform: translate3d(0, 0, 0) scaleX(0.99);
   }
 }
@@ -144,7 +144,7 @@
 }
 
 :global(body.motion-off) .root {
-  opacity: 0.22 !important;
+  opacity: 0 !important;
 }
 
 :global(body.motion-off) .bottomGlow {

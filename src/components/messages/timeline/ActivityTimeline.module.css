@@ -65,11 +65,12 @@
 }
 
 .headerLabel {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 500;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.005em;
   line-height: 20px;
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .headerLive {
@@ -761,6 +762,12 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
+.thinkingSingle {
+  margin-top: 2px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--dsw-alias-border-l2);
+}
+
 /* v2.19 — the Thinking trigger sticks to the top of the scrolling list so it
    stays clickable to collapse even while reading deep in the reasoning. */
 .thinkingSticky {
@@ -775,7 +782,7 @@
   border-radius: 8px;
   /* Opaque, full-width bar so scrolled reasoning text never reads through or
      beside the trigger. */
-  background: var(--dsw-alias-bg-base, #131417);
+  background: var(--dsw-alias-bg-base);
 }
 
 .leadIcon {

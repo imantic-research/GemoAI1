@@ -375,7 +375,7 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
       // in the same row instead of repeating as a second "Thought for …" row.
       if (mergedThinking) {
         mergedThinking.blocks.push(block)
-      } else if (block.thinking) {
+      } else if (block.thinking || (streaming && block.startedAt !== undefined && block.endedAt === undefined)) {
         mergedThinking = { type: 'thinking', key: `thinking-${index}`, blocks: [block] }
         steps.push(mergedThinking)
       }

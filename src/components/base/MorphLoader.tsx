@@ -192,12 +192,6 @@ export const MorphLoader = ({
       data-morph-stage={frame.stageIndex}
       aria-hidden="true"
     >
-      <div
-        className={styles.glowHalo}
-        style={{
-          background: `radial-gradient(circle, ${frame.stops[0]} 0%, ${frame.stops[1]} 45%, transparent 74%)`,
-        }}
-      />
       <svg
         className={styles.svg}
         width={size}

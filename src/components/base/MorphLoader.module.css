@@ -46,29 +46,10 @@
   opacity: 0;
 }
 
-.glowHalo {
-  position: absolute;
-  inset: -34%;
-  border-radius: 50%;
-  filter: blur(22px);
-  opacity: 0.34;
-  pointer-events: none;
-  transition: background 0.3s ease;
-}
-
-:global(body[data-ds-dark-theme]) .glowHalo {
-  opacity: 0.44;
-}
-
 .svg {
   position: relative;
   display: block;
   overflow: visible;
-  filter: drop-shadow(0 6px 18px rgba(15, 23, 42, 0.14));
-}
-
-:global(body[data-ds-dark-theme]) .svg {
-  filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.42));
 }
 
 .label {
@@ -120,8 +101,7 @@
 
 /* ---------- Motion switch (controlled strictly by Settings → Reduce Motion) ---------- */
 :global(body.motion-off) .introOverlay,
-:global(body.motion-off) .iconStage,
-:global(body.motion-off) .glowHalo {
+:global(body.motion-off) .iconStage {
   transition: none !important;
   animation: none !important;
 }

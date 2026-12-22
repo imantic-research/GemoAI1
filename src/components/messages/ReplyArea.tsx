@@ -88,7 +88,7 @@ export const ReplyArea = memo(function ReplyArea({
             )}
           />
         ) : null}
-        {streaming ? (
+        {streaming && view.steps.length === 0 ? (
           <div className={styles.liveRow} aria-live="polite" data-phase={isThinkingActive ? 'thinking' : 'responding'}>
             <Loader
               size="sm"
@@ -102,14 +102,6 @@ export const ReplyArea = memo(function ReplyArea({
               className={styles.liveOrb}
             />
             <TextShimmer className={styles.liveLabel} text={liveRowLabel} active />
-            {hasThinking && !hasResponse ? (
-              <>
-                <span className={styles.liveDot} aria-hidden>
-                  ·
-                </span>
-                <span className={styles.liveReason}>{thinkingReason}</span>
-              </>
-            ) : null}
           </div>
         ) : null}
         {view.steps.length > 0 && hasResponse ? (

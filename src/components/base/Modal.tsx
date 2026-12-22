@@ -18,6 +18,7 @@ export const Modal = ({
   footer,
   closable = false,
   className,
+  overlayClassName,
   mainClassName,
   headerClassName,
   onClose,
@@ -27,6 +28,7 @@ export const Modal = ({
   footer?: ReactNode
   closable?: boolean
   className?: string
+  overlayClassName?: string
   mainClassName?: string
   headerClassName?: string
   onClose: () => void
@@ -69,7 +71,7 @@ export const Modal = ({
 
   return createPortal(
     <div
-      className={clsx(styles.overlay, closing && styles.overlayClosing)}
+      className={clsx(styles.overlay, overlayClassName, closing && styles.overlayClosing)}
       onMouseDown={(event) => event.target === event.currentTarget && requestClose()}
     >
       <div

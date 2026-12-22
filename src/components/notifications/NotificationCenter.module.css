@@ -1,5 +1,11 @@
-/* 通知中心（v1.40.0 重建）：居中弹层（移动端贴底-sheet），分段式 All / Unread，
-   列表按天分组 + 15ms 交错入场；动画全部走 design token，reduced-motion 安全。 */
+/* Notifications popover redesigned after Google AI Studio:
+ * crisp floating rounded surface, soft hairline border, rounded-square icon
+ * tiles, bold title + calm multi-line description, outlined pill CTA button.
+ * Controlled strictly by Settings → Reduce Motion (body.motion-off). */
+
+.overlay {
+  /* Mobile keeps Modal's dimmed backdrop; desktop floats cleanly above the sidebar bell */
+}
 
 .dialog {
   --modal-header-gap: 4px;
@@ -7,19 +13,46 @@
   flex-direction: column;
   width: min(440px, calc(100vw - 32px));
   height: auto;
-  max-height: min(500px, calc(100vh - 32px));
-  max-height: min(500px, calc(100dvh - 32px));
-  padding: 14px 0 0;
-  border-radius: 20px;
-  /* 面板入场（Modal 的 200ms 缩放 + 淡入）锚点跟随定位形态：
-     桌面居中弹层从中心生长，移动端贴底 sheet 从底部生长 */
+  max-height: min(560px, calc(100vh - 88px));
+  max-height: min(560px, calc(100dvh - 88px));
+  padding: 18px 0 0;
+  border-radius: 22px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-elevated);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.05),
+    0 16px 44px rgba(0, 0, 0, 0.14);
   transform-origin: center;
 }
 
-/* 标题栏：与下方内容区（18px 内边距）对齐；
-   关闭钮的负外边距也以它为基准，不再贴出圆角边缘 */
+@media (min-width: 768px) {
+  .overlay {
+    background-color: transparent !important;
+    backdrop-filter: none !important;
+    align-items: flex-end !important;
+    justify-content: flex-start !important;
+    padding: 0 20px 64px !important;
+  }
+
+  .dialog {
+    transform-origin: bottom left;
+  }
+
+  :global([dir='rtl']) .dialog {
+    transform-origin: bottom right;
+  }
+}
+
+:global(body[data-ds-dark-theme]) .dialog {
+  background: rgb(38, 39, 43);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.25),
+    0 18px 48px rgba(0, 0, 0, 0.44);
+}
+
 .dialogHeader {
-  padding: 2px 18px 0;
+  padding: 0 22px 2px;
 }
 
 .dialogMain {
@@ -27,10 +60,10 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 0 18px;
+  padding: 0 14px;
 }
 
-/* ---------- 工具行：分段切换 + 全部已读 / 清空 ---------- */
+/* ---------- Toolbar: calm segmented switch + subtle actions ---------- */
 
 .toolbar {
   display: flex;
@@ -38,48 +71,41 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 8px 0 10px;
-  box-shadow: inset 0 -1px 0 0 var(--dsw-alias-border-l2);
+  padding: 8px 8px 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
 
 .segmented {
   position: relative;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  width: 196px;
+  width: 176px;
   max-width: 100%;
   padding: 3px;
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
 :global(body[data-ds-dark-theme]) .segmented {
-  background: rgba(0, 0, 0, 0.28);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.07);
 }
 
-/* 滑块：随选中页签平移（宽度 = 轨道的一半，支持 LTR/RTL） */
 .segThumb {
   position: absolute;
   top: 3px;
   bottom: 3px;
   inset-inline-start: 3px;
   width: calc(50% - 3px);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-elevated);
-  box-shadow:
-    inset 0 0 0 1px var(--dsw-alias-border-l1),
-    0 1px 3px 0 rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-base);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
   transform: translateX(0);
   transition: transform var(--ds-transition-duration) var(--ds-ease-out);
 }
 
 :global(body[data-ds-dark-theme]) .segThumb {
-  background: var(--dsw-alias-bg-layer-3);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-    0 2px 6px 0 rgba(0, 0, 0, 0.28);
+  background: rgb(56, 58, 64);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
 }
 
 .segThumbEnd {
@@ -100,7 +126,7 @@
   min-height: 28px;
   padding: 0 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: 999px;
   background: none;
   color: var(--dsw-alias-label-secondary);
   font: inherit;
@@ -126,7 +152,6 @@
   font-weight: 600;
 }
 
-/* 未读计数：只在 Unread 页签上出现（数据源 = store.unread，与铃铛角标一致） */
 .segCount {
   display: inline-flex;
   align-items: center;
@@ -135,8 +160,8 @@
   padding: 0 5px;
   border-radius: 999px;
   box-sizing: border-box;
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-interactive-bg-active);
+  color: var(--dsw-alias-label-primary);
   font-size: 10.5px;
   line-height: 16px;
   font-weight: 600;
@@ -146,174 +171,174 @@
 .toolbarActions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   margin-inline-start: auto;
 }
 
 .toolbarDivider {
   width: 1px;
-  height: 14px;
+  height: 12px;
   background: var(--dsw-alias-border-l2);
 }
 
-/* ---------- 列表：按天分组 + 交错入场 ---------- */
+/* ---------- Airy Google AI Studio list ---------- */
 
 .list {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 3px;
+  gap: 6px;
   min-height: 0;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
-  padding-bottom: 8px;
-}
-
-.updateCard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 10px 0 6px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
-  background: var(--dsw-alias-interactive-bg-hover);
-  animation: item-in 0.2s var(--ds-ease-out) both;
-}
-
-.updateCardBody {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.updateCardMeta {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  line-height: 16px;
-}
-
-.updateCardTag {
-  font-weight: 600;
-  color: #1a73e8;
-}
-
-:global(body[data-ds-dark-theme]) .updateCardTag {
-  color: #8ab4f8;
-}
-
-.updateMetaDot {
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.updateCardVersion {
-  color: var(--dsw-alias-label-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.updateCardTitle {
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 19px;
-  color: var(--dsw-alias-label-primary);
-}
-
-.updateCardDesc {
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.updateAction {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 32px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 999px;
-  background: #1a73e8;
-  color: #fff;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 140ms ease, transform 120ms ease;
-
-  &:hover:not(:disabled) {
-    background: #1765cc;
-  }
-
-  &:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-
-  &:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-
-  &:focus-visible {
-    outline: 2px solid #1a73e8;
-    outline-offset: 2px;
-  }
-}
-
-:global(body[data-ds-dark-theme]) .updateAction {
-  background: #8ab4f8;
-  color: #202124;
-
-  &:hover:not(:disabled) {
-    background: #aecbfa;
-  }
-
-  &:focus-visible {
-    outline-color: #8ab4f8;
-  }
+  padding: 12px 4px 12px;
 }
 
 .group {
   display: flex;
   flex-direction: column;
+  gap: 4px;
 }
 
-/* 分组标题吸顶，滚动时内容从下方经过 */
 .groupHeader {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  padding: 10px 10px 6px;
+  padding: 6px 12px 4px;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 16px;
   font-weight: 500;
   user-select: none;
-  background: var(--dsw-alias-bg-layer-2);
-  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l1);
+}
+
+/* Google AI Studio rounded-square icon tile */
+.iconTile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgb(241, 243, 244);
+  color: rgb(31, 31, 31);
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+:global(body[data-ds-dark-theme]) .iconTile {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgb(232, 234, 237);
+}
+
+.iconError {
+  background: rgba(217, 48, 37, 0.1);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+:global(body[data-ds-dark-theme]) .iconError {
+  background: rgba(242, 139, 130, 0.14);
+}
+
+.iconSuccess {
+  background: rgba(30, 142, 62, 0.1);
+  color: var(--dsw-alias-state-success-primary);
+}
+
+:global(body[data-ds-dark-theme]) .iconSuccess {
+  background: rgba(129, 201, 149, 0.14);
+}
+
+/* Update item matches normal notification layout seamlessly */
+.updateCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 12px 14px;
+  border-radius: 16px;
+  animation: item-in 0.2s var(--ds-ease-out) both;
+}
+
+/* Clean outlined pill CTA ("Try in Playground →" style) */
+.pillAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  height: 36px;
+  margin-top: 10px;
+  padding: 0 18px;
+  border: 1px solid rgb(218, 220, 224);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 120ms ease;
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    border-color: var(--dsw-alias-border-l3);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary);
+    outline-offset: 2px;
+  }
+}
+
+:global(body[data-ds-dark-theme]) .pillAction {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.pillArrow {
+  font-size: 15px;
+  line-height: 1;
+  transition: transform 140ms ease;
+}
+
+.pillAction:hover:not(:disabled) .pillArrow {
+  transform: translateX(2px);
+}
+
+:global([dir='rtl']) .pillArrow {
+  transform: scaleX(-1);
+}
+
+:global([dir='rtl']) .pillAction:hover:not(:disabled) .pillArrow {
+  transform: scaleX(-1) translateX(2px);
 }
 
 .item {
   position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 14px;
   box-sizing: border-box;
-  padding-block: 10px;
-  padding-inline: 8px 34px;
-  border-radius: 12px;
+  padding-block: 12px;
+  padding-inline: 12px 36px;
+  border-radius: 16px;
   cursor: pointer;
   outline: none;
-  /* 交错入场：--stagger 由行内样式注入（index 封顶），15ms 步进 */
-  animation: item-in 0.24s var(--ds-ease-out) both;
+  animation: item-in 0.22s var(--ds-ease-out) both;
   animation-delay: calc(var(--stagger, 0) * 15ms);
   transition:
     background-color var(--ds-transition-duration) var(--ds-ease-out),
@@ -328,8 +353,8 @@
   }
 
   &:active {
-    background: var(--dsw-alias-interactive-bg-hover);
-    transform: scale(0.992);
+    background: var(--dsw-alias-interactive-bg-active);
+    transform: scale(0.994);
   }
 
   &:focus-visible {
@@ -349,57 +374,17 @@
   }
 }
 
-/* 未读行：柔和品牌底色微调 + 圆点 + 标题加粗标识 */
-.itemUnread {
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4.5%, transparent);
-
-  .itemTitleText {
-    font-weight: 600;
-  }
+.itemUnread .itemTitleText {
+  font-weight: 600;
 }
 
-/* 未读圆点列：已读也占位，保证各行图标对齐不跳动 */
 .unreadDot {
   flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  margin-top: 13px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--dsw-alias-brand-primary);
-  box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
-}
-
-.unreadDotOff {
-  visibility: hidden;
-  box-shadow: none;
-}
-
-.icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 30px;
-  height: 30px;
-  margin-top: 1px;
-  border-radius: 50%;
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  color: var(--dsw-alias-label-secondary);
-
-  svg {
-    width: 15px;
-    height: 15px;
-  }
-}
-
-.iconError {
-  background: var(--dsw-alias-interactive-bg-hover-danger);
-  color: var(--dsw-alias-state-error-primary);
-}
-
-.iconSuccess {
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  color: var(--dsw-alias-brand-primary);
+  align-self: center;
 }
 
 .itemBody {
@@ -408,43 +393,23 @@
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  padding-top: 1px;
 }
 
-/* 标题行：类型标签 + 标题 + 右对齐的相对时间 */
-.itemTitle {
+.itemTitleRow {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 13px;
+  gap: 8px;
+  font-size: 14.5px;
   line-height: 20px;
   color: var(--dsw-alias-label-primary);
 }
 
-/* 类型标签固定最小宽度，让各行标题起始位置对齐 */
-.itemTag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 62px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 18px;
-  align-self: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Titles wrap instead of clipping mid-word: a cut word reads as garble,
-   especially with mixed Arabic/English. unicode-bidi: plaintext lets each
-   title pick its direction from its first strong character. */
 .itemTitleText {
   flex: 1;
   min-width: 0;
+  font-weight: 500;
+  letter-spacing: -0.005em;
   unicode-bidi: plaintext;
   overflow-wrap: anywhere;
 }
@@ -452,29 +417,25 @@
 .itemTime {
   flex-shrink: 0;
   margin-inline-start: auto;
-  padding-inline-start: 8px;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
+  font-size: 11.5px;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
 
-/* Body: always the full text, wrapped at word boundaries; no ellipsis cutoff
-   and plaintext bidi so Arabic provider/server messages read in order. */
 .itemText {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
   color: var(--dsw-alias-label-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
 }
 
-/* 删除按钮：桌面悬停显示，触屏始终可见且尺寸易点按 */
 .remove {
   position: absolute;
-  top: 8px;
+  top: 10px;
   inset-inline-end: 8px;
   display: flex;
   align-items: center;
@@ -515,7 +476,7 @@
   }
 }
 
-/* ---------- 空态 ---------- */
+/* ---------- Empty state ---------- */
 
 .empty {
   display: flex;
@@ -523,8 +484,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 148px;
-  padding: 24px 16px;
+  min-height: 168px;
+  padding: 28px 20px;
   text-align: center;
   animation: empty-in 0.18s var(--ds-ease-out) both;
 }
@@ -545,12 +506,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 4px;
-  border-radius: 50%;
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  color: var(--dsw-alias-brand-primary);
+  width: 48px;
+  height: 48px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: rgb(241, 243, 244);
+  color: var(--dsw-alias-label-secondary);
 
   svg {
     width: 20px;
@@ -558,28 +519,32 @@
   }
 }
 
+:global(body[data-ds-dark-theme]) .emptyIcon {
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .emptyTitle {
-  font-size: 13px;
+  font-size: 14.5px;
   line-height: 20px;
   font-weight: 600;
   color: var(--dsw-alias-label-primary);
 }
 
 .emptyBody {
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 19px;
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* ---------- 页脚：任务完成提醒开关 ---------- */
+/* ---------- Footer ---------- */
 
 .footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 0 14px;
-  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l1);
+  padding: 12px 8px 16px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
 }
 
 .footerLabel {
@@ -588,7 +553,7 @@
   color: var(--dsw-alias-label-secondary);
 }
 
-/* ---------- 动效关闭（系统 reduce-motion 与应用内 motion-off/motion-reduced 双保险） ---------- */
+/* ---------- Motion switch (Settings → Reduce Motion only) ---------- */
 
 :global(body.motion-off) .dialog,
 :global(body.motion-off) .segThumb,
@@ -597,7 +562,8 @@
 :global(body.motion-off) .remove,
 :global(body.motion-off) .empty,
 :global(body.motion-off) .updateCard,
-:global(body.motion-off) .updateAction {
+:global(body.motion-off) .pillAction,
+:global(body.motion-off) .pillArrow {
   animation: none !important;
   transition: none !important;
 }
@@ -623,13 +589,13 @@
     width: 100%;
     max-width: none;
     height: auto;
-    max-height: min(84dvh, 620px);
+    max-height: min(84dvh, 640px);
     padding-top: 10px;
     border-radius: 24px 24px 0 0;
+    border-bottom: none;
     box-shadow:
       0 -10px 36px rgba(0, 0, 0, 0.16),
       inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    /* 贴底 sheet：入场锚点改到底部中心 */
     transform-origin: center bottom;
   }
 
@@ -655,13 +621,13 @@
   }
 
   .dialogMain {
-    padding-left: calc(18px + env(safe-area-inset-left, 0px));
-    padding-right: calc(18px + env(safe-area-inset-right, 0px));
+    padding-left: calc(12px + env(safe-area-inset-left, 0px));
+    padding-right: calc(12px + env(safe-area-inset-right, 0px));
   }
 
   .toolbar {
     gap: 8px;
-    padding: 10px 0 12px;
+    padding: 10px 6px 12px;
   }
 
   .segTab {
@@ -676,19 +642,15 @@
   .item {
     padding-block: 12px;
     padding-inline: 10px 44px;
-    min-height: 54px;
+    min-height: 60px;
   }
 
   .remove {
-    top: 8px;
+    top: 10px;
     inset-inline-end: 6px;
     width: 34px;
     height: 34px;
     opacity: 0.72;
-  }
-
-  .itemTag {
-    display: none;
   }
 
   .itemTime {
@@ -696,7 +658,7 @@
   }
 
   .footer {
-    padding: 12px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 6px calc(14px + env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -706,14 +668,9 @@
     flex: 1 1 100%;
   }
 
-  .updateCard {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-  }
-
-  .updateAction {
+  .pillAction {
     width: 100%;
+    justify-content: center;
     height: 38px;
   }
 }

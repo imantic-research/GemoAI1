@@ -108,10 +108,10 @@ export const ComposerLightPulse = ({
       const visibleW = Math.max(1, clipRight - clipLeft)
       const centerX = clipLeft + visibleW / 2
       const scale = Math.max(0.75, Math.min(1.35, visibleW / 560))
-      const glowAlpha = effectiveStrength * (dark ? 0.28 : 0.16)
+      const glowAlpha = effectiveStrength * (dark ? 0.22 : 0.12)
       const hue = Math.round(envelope.hueDeg)
-      const satGlow = dark ? 78 : 70
-      const lightGlow = dark ? 62 : 66
+      const satGlow = dark ? 74 : 66
+      const lightGlow = dark ? 64 : 62
 
       ctx.save()
       ctx.translate(centerX, height * 0.78)
@@ -148,8 +148,8 @@ export const ComposerLightPulse = ({
           const shimmer = forceStill ? 1 : computeStarShimmer(row, col, elapsedSec)
           const opacity = Math.min(1, cell.opacity * edgeFeather * shimmer)
           if (opacity <= 0.008) continue
-          const sat = dark ? 72 : 64
-          const light = dark ? 74 : 56
+          const sat = dark ? 68 : 58
+          const light = dark ? 76 : 54
           ctx.fillStyle = `hsla(${Math.round(cell.hueDeg)}, ${sat}%, ${light}%, ${opacity.toFixed(3)})`
           drawFourPointStar(ctx, x, y, cell.radius * (0.94 + 0.06 * shimmer))
         }

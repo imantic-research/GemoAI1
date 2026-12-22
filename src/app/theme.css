@@ -36,95 +36,94 @@ body {
   --dsw-static-amber-500: rgb(245, 158, 11);
   --dsw-static-amber-600: rgb(221, 134, 41);
   --dsw-static-amber-900: rgb(39, 36, 31);
-  --dsw-static-blue-100: rgb(228, 237, 253);
-  --dsw-static-blue-200: rgb(211, 226, 255);
-  --dsw-static-blue-300: rgb(183, 200, 254);
-  --dsw-static-blue-400: rgb(103, 158, 254);
-  --dsw-static-blue-450: rgb(86, 134, 254);
-  --dsw-static-blue-500: rgb(57, 100, 254);
-  --dsw-static-blue-50: rgb(237, 243, 254);
-  --dsw-static-blue-600: rgb(72, 104, 178);
-  --dsw-static-blue-800: rgb(52, 65, 91);
-  --dsw-static-blue-900: rgb(40, 49, 66);
-  --dsw-static-green-100: rgb(230, 250, 237);
-  --dsw-static-green-400: rgb(78, 209, 126);
-  --dsw-static-green-500: rgb(34, 197, 94);
-  --dsw-static-green-900: rgb(35, 60, 44);
-  --dsw-static-neutral-850: rgb(33, 33, 35);
+  --dsw-static-blue-100: rgb(210, 227, 252);
+  --dsw-static-blue-200: rgb(174, 203, 250);
+  --dsw-static-blue-300: rgb(138, 180, 248);
+  --dsw-static-blue-400: rgb(138, 180, 248);
+  --dsw-static-blue-450: rgb(74, 134, 238);
+  --dsw-static-blue-500: rgb(26, 115, 232);
+  --dsw-static-blue-50: rgb(232, 240, 254);
+  --dsw-static-blue-600: rgb(23, 78, 166);
+  --dsw-static-blue-800: rgb(48, 63, 92);
+  --dsw-static-blue-900: rgb(37, 47, 68);
+  --dsw-static-green-100: rgb(230, 244, 234);
+  --dsw-static-green-400: rgb(129, 201, 149);
+  --dsw-static-green-500: rgb(30, 142, 62);
+  --dsw-static-green-900: rgb(30, 58, 39);
+  /* Google AI Studio balanced neutral-graphite dark elevation scale */
+  --dsw-static-neutral-850: rgb(42, 43, 47);
   --dsw-static-neutral-bluish-00: rgb(255, 255, 255);
-  --dsw-static-neutral-bluish-1000: rgb(15, 17, 21);
-  --dsw-static-neutral-bluish-100: rgb(235, 238, 242);
-  --dsw-static-neutral-bluish-150: rgb(233, 236, 242);
-  --dsw-static-neutral-bluish-200: rgb(225, 229, 238);
-  --dsw-static-neutral-bluish-300: rgb(207, 211, 214);
-  --dsw-static-neutral-bluish-400: rgb(173, 178, 184);
-  --dsw-static-neutral-bluish-50: rgb(249, 250, 251);
-  --dsw-static-neutral-bluish-600: rgb(129, 133, 140);
-  /* T1-#12 — درجتان وسطيتان (650/675) للوضع الفاتح: caption القديمة (400)
-     كانت 2.13:1 على الأبيض (فشل AA الصريح) وtertiary (600) كانت 3.71:1
-     (تصلح للنص الكبير فقط). القياس النهائي: 675 = 5.38:1، 650 = 4.98:1. */
-  --dsw-static-neutral-bluish-650: rgb(108, 112, 118);
-  --dsw-static-neutral-bluish-675: rgb(102, 107, 113);
-  --dsw-static-neutral-bluish-60: rgb(245, 246, 247);
-  --dsw-static-neutral-bluish-700: rgb(97, 102, 107);
-  --dsw-static-neutral-bluish-750: rgb(67, 69, 74);
-  --dsw-static-neutral-bluish-75: rgb(241, 243, 245);
-  --dsw-static-neutral-bluish-800: rgb(53, 54, 56);
-  --dsw-static-neutral-bluish-850: rgb(44, 44, 46);
-  --dsw-static-neutral-bluish-900: rgb(27, 27, 28);
-  --dsw-static-neutral-bluish-950: rgb(21, 21, 23);
+  --dsw-static-neutral-bluish-1000: rgb(31, 31, 31);
+  --dsw-static-neutral-bluish-100: rgb(241, 243, 244);
+  --dsw-static-neutral-bluish-150: rgb(232, 234, 237);
+  --dsw-static-neutral-bluish-200: rgb(218, 220, 224);
+  --dsw-static-neutral-bluish-300: rgb(189, 193, 198);
+  --dsw-static-neutral-bluish-400: rgb(154, 160, 166);
+  --dsw-static-neutral-bluish-50: rgb(248, 249, 250);
+  --dsw-static-neutral-bluish-600: rgb(138, 143, 148);
+  /* AA-compliant light ink steps matching Google AI Studio hierarchy */
+  --dsw-static-neutral-bluish-650: rgb(110, 114, 119);
+  --dsw-static-neutral-bluish-675: rgb(95, 99, 104);
+  --dsw-static-neutral-bluish-60: rgb(244, 245, 247);
+  --dsw-static-neutral-bluish-700: rgb(68, 71, 70);
+  --dsw-static-neutral-bluish-750: rgb(59, 61, 67);
+  --dsw-static-neutral-bluish-75: rgb(241, 243, 244);
+  --dsw-static-neutral-bluish-800: rgb(49, 51, 56);
+  --dsw-static-neutral-bluish-850: rgb(42, 43, 47);
+  --dsw-static-neutral-bluish-900: rgb(35, 36, 39);
+  --dsw-static-neutral-bluish-950: rgb(27, 28, 30);
   --dsw-static-neutral-100: rgb(245, 245, 245);
   --dsw-static-neutral-300: rgb(212, 212, 212);
-  --dsw-static-neutral-550: rgb(101, 103, 107);
-  --dsw-static-red-400: rgb(242, 90, 90);
-  --dsw-static-red-600: rgb(236, 19, 19);
+  --dsw-static-neutral-550: rgb(95, 99, 104);
+  --dsw-static-red-400: rgb(242, 139, 130);
+  --dsw-static-red-600: rgb(217, 48, 37);
 }
 
 body[data-ds-dark-theme] {
   --dsw-static-amber-100: rgb(254, 245, 231);
-  --dsw-static-amber-400: rgb(247, 173, 49);
-  --dsw-static-amber-500: rgb(245, 158, 11);
-  --dsw-static-amber-600: rgb(221, 134, 41);
-  --dsw-static-amber-900: rgb(39, 36, 31);
-  --dsw-static-blue-100: rgb(228, 237, 253);
-  --dsw-static-blue-200: rgb(211, 226, 255);
-  --dsw-static-blue-300: rgb(183, 200, 254);
-  --dsw-static-blue-400: rgb(103, 158, 254);
-  --dsw-static-blue-450: rgb(86, 134, 254);
-  --dsw-static-blue-500: rgb(57, 100, 254);
-  --dsw-static-blue-50: rgb(237, 243, 254);
-  --dsw-static-blue-600: rgb(72, 104, 178);
-  --dsw-static-blue-800: rgb(52, 65, 91);
-  --dsw-static-blue-900: rgb(40, 49, 66);
-  --dsw-static-green-100: rgb(230, 250, 237);
-  --dsw-static-green-400: rgb(78, 209, 126);
-  --dsw-static-green-500: rgb(34, 197, 94);
-  --dsw-static-green-900: rgb(35, 60, 44);
-  --dsw-static-neutral-850: rgb(33, 33, 35);
+  --dsw-static-amber-400: rgb(253, 214, 99);
+  --dsw-static-amber-500: rgb(249, 171, 0);
+  --dsw-static-amber-600: rgb(227, 116, 0);
+  --dsw-static-amber-900: rgb(48, 41, 30);
+  --dsw-static-blue-100: rgb(210, 227, 252);
+  --dsw-static-blue-200: rgb(174, 203, 250);
+  --dsw-static-blue-300: rgb(138, 180, 248);
+  --dsw-static-blue-400: rgb(138, 180, 248);
+  --dsw-static-blue-450: rgb(74, 134, 238);
+  --dsw-static-blue-500: rgb(26, 115, 232);
+  --dsw-static-blue-50: rgb(232, 240, 254);
+  --dsw-static-blue-600: rgb(96, 152, 245);
+  --dsw-static-blue-800: rgb(48, 63, 92);
+  --dsw-static-blue-900: rgb(37, 47, 68);
+  --dsw-static-green-100: rgb(230, 244, 234);
+  --dsw-static-green-400: rgb(129, 201, 149);
+  --dsw-static-green-500: rgb(52, 168, 83);
+  --dsw-static-green-900: rgb(30, 58, 39);
+  --dsw-static-neutral-850: rgb(42, 43, 47);
   --dsw-static-neutral-bluish-00: rgb(255, 255, 255);
-  --dsw-static-neutral-bluish-1000: rgb(15, 17, 21);
-  --dsw-static-neutral-bluish-100: rgb(235, 238, 242);
-  --dsw-static-neutral-bluish-150: rgb(233, 236, 242);
-  --dsw-static-neutral-bluish-200: rgb(225, 229, 238);
-  --dsw-static-neutral-bluish-300: rgb(207, 211, 214);
-  --dsw-static-neutral-bluish-400: rgb(173, 178, 184);
-  --dsw-static-neutral-bluish-50: rgb(249, 250, 251);
-  --dsw-static-neutral-bluish-600: rgb(129, 133, 140);
-  --dsw-static-neutral-bluish-650: rgb(108, 112, 118);
-  --dsw-static-neutral-bluish-675: rgb(102, 107, 113);
-  --dsw-static-neutral-bluish-60: rgb(249, 250, 251);
-  --dsw-static-neutral-bluish-700: rgb(97, 102, 107);
-  --dsw-static-neutral-bluish-750: rgb(67, 69, 74);
-  --dsw-static-neutral-bluish-75: rgb(241, 243, 245);
-  --dsw-static-neutral-bluish-800: rgb(53, 54, 56);
-  --dsw-static-neutral-bluish-850: rgb(44, 44, 46);
-  --dsw-static-neutral-bluish-900: rgb(27, 27, 28);
-  --dsw-static-neutral-bluish-950: rgb(21, 21, 23);
+  --dsw-static-neutral-bluish-1000: rgb(31, 31, 31);
+  --dsw-static-neutral-bluish-100: rgb(241, 243, 244);
+  --dsw-static-neutral-bluish-150: rgb(232, 234, 237);
+  --dsw-static-neutral-bluish-200: rgb(218, 220, 224);
+  --dsw-static-neutral-bluish-300: rgb(189, 193, 198);
+  --dsw-static-neutral-bluish-400: rgb(154, 160, 166);
+  --dsw-static-neutral-bluish-50: rgb(232, 234, 237);
+  --dsw-static-neutral-bluish-600: rgb(138, 143, 148);
+  --dsw-static-neutral-bluish-650: rgb(110, 114, 119);
+  --dsw-static-neutral-bluish-675: rgb(95, 99, 104);
+  --dsw-static-neutral-bluish-60: rgb(244, 245, 247);
+  --dsw-static-neutral-bluish-700: rgb(68, 71, 70);
+  --dsw-static-neutral-bluish-750: rgb(59, 61, 67);
+  --dsw-static-neutral-bluish-75: rgb(241, 243, 244);
+  --dsw-static-neutral-bluish-800: rgb(49, 51, 56);
+  --dsw-static-neutral-bluish-850: rgb(42, 43, 47);
+  --dsw-static-neutral-bluish-900: rgb(35, 36, 39);
+  --dsw-static-neutral-bluish-950: rgb(27, 28, 30);
   --dsw-static-neutral-100: rgb(245, 245, 245);
   --dsw-static-neutral-300: rgb(212, 212, 212);
-  --dsw-static-neutral-550: rgb(101, 103, 107);
-  --dsw-static-red-400: rgb(242, 90, 90);
-  --dsw-static-red-600: rgb(236, 19, 19);
+  --dsw-static-neutral-550: rgb(95, 99, 104);
+  --dsw-static-red-400: rgb(242, 139, 130);
+  --dsw-static-red-600: rgb(217, 48, 37);
 }
 
 body {
@@ -140,45 +139,34 @@ body {
   --dsw-alias-bg-elevated: var(--dsw-static-neutral-bluish-00);
   --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-00);
   --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-00);
-  --dsw-alias-bg-skeleton: rgba(0, 0, 0, 0.04);
+  --dsw-alias-bg-skeleton: rgba(31, 31, 31, 0.045);
   --dsw-alias-border-inverted: rgba(0, 0, 0, 0);
-  --dsw-alias-border-l1: rgba(0, 0, 0, 0.04);
-  --dsw-alias-border-l2-darkmode-thin: rgba(0, 0, 0, 0.1);
-  --dsw-alias-border-l2: rgba(0, 0, 0, 0.1);
-  --dsw-alias-border-l3: rgba(0, 0, 0, 0.12);
+  --dsw-alias-border-l1: rgba(31, 31, 31, 0.06);
+  --dsw-alias-border-l2-darkmode-thin: rgba(31, 31, 31, 0.09);
+  --dsw-alias-border-l2: rgba(31, 31, 31, 0.11);
+  --dsw-alias-border-l3: rgba(31, 31, 31, 0.16);
   --dsw-alias-brand-primary-invert: var(--dsw-static-blue-600);
   --dsw-alias-brand-primary: var(--dsw-static-blue-500);
   --dsw-alias-brand-text: var(--dsw-static-blue-500);
-  /* v1.48.7（用户命令 «صلح تباهت موجود في سايد بار لما اغير Accent color»）：
-     侧栏激活会话行的文字色独立成变量 —— 旧实现直接用 brand-primary-invert，
-     蓝 accent 下是 blue-600（深色可读），但紫/绿/红 accent 下 invert=#ffffff，
-     白字落在 16% 的浅色水洗底上 = 整行「发白看不见」（用户实测）。现在：
-     浅色主题永远用深色 accent 文字（蓝=blue-600，紫/绿/红=brand-text），
-     暗色主题永远用近白文字 —— 任何 accent 下都清晰可读。 */
-  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-static-blue-600);
-  /* 品牌色填充上的前景色与品牌色阴影（自定义主题色时由 appearance.ts 按对比度重算） */
+  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-static-neutral-bluish-1000);
   --dsw-alias-on-accent: var(--dsw-static-neutral-bluish-00);
-  --dsw-alias-brand-primary-shadow: 0 1px 3px rgba(57, 100, 254, 0.24);
-  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgba(57, 100, 254, 0.3);
-  --dsw-alias-brand-primary-opacity-12: rgba(57, 100, 254, 0.12);
-  --dsw-alias-brand-primary-opacity-18: rgba(57, 100, 254, 0.18);
-  /* 骨架屏扫光带 / 进度条等需要清晰可见的品牌色透明层 */
-  --dsw-alias-brand-primary-opacity-45: rgba(57, 100, 254, 0.45);
+  --dsw-alias-brand-primary-shadow: 0 1px 3px rgba(26, 115, 232, 0.2);
+  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgba(26, 115, 232, 0.26);
+  --dsw-alias-brand-primary-opacity-12: rgba(26, 115, 232, 0.1);
+  --dsw-alias-brand-primary-opacity-18: rgba(26, 115, 232, 0.16);
+  --dsw-alias-brand-primary-opacity-45: rgba(26, 115, 232, 0.42);
   --dsw-alias-interactive-bg-selected: var(--dsw-static-blue-50);
-  --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-700);
+  --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-1000);
   --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-00);
   --dsw-alias-button-ghost-active-border: var(--dsw-static-blue-300);
   --dsw-alias-button-ghost-active-fill: var(--dsw-static-blue-50);
   --dsw-alias-button-ghost-active-hover: var(--dsw-static-blue-100);
   --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
-  --dsw-alias-button-primary-hover: var(--dsw-static-blue-450);
-  --dsw-alias-interactive-bg-active: rgba(38, 49, 72, 0.1);
-  --dsw-alias-interactive-bg-hover-danger: rgba(236, 19, 19, 0.05);
-  --dsw-alias-interactive-bg-hover: rgba(38, 49, 72, 0.06);
-  --dsw-alias-interactive-bg-hover-accent: rgba(38, 49, 72, 0.14);
-  /* T1-#12 (AA) — caption وtertiary في الفاتح كانا دون 4.5:1 على الخلفيات
-     الفاتحة (2.13:1 و3.71:1)؛ الدرجهات الجديدة تجتاز AA للنص الصغير مع
-     حفظ التدرج البصري: secondary(5.80) > tertiary(5.38) > caption(4.98). */
+  --dsw-alias-button-primary-hover: rgb(23, 101, 204);
+  --dsw-alias-interactive-bg-active: rgba(31, 31, 31, 0.09);
+  --dsw-alias-interactive-bg-hover-danger: rgba(217, 48, 37, 0.06);
+  --dsw-alias-interactive-bg-hover: rgba(31, 31, 31, 0.05);
+  --dsw-alias-interactive-bg-hover-accent: rgba(31, 31, 31, 0.12);
   --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-650);
   --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-200);
   --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
@@ -187,29 +175,27 @@ body {
   --dsw-alias-label-secondary: var(--dsw-static-neutral-bluish-700);
   --dsw-alias-label-tertiary: var(--dsw-static-neutral-bluish-675);
   --dsw-alias-markdown-citation: var(--dsw-static-neutral-bluish-100);
-  --dsw-alias-markdown-code-block-banner: var(--dsw-static-neutral-bluish-50);
+  --dsw-alias-markdown-code-block-banner: var(--dsw-static-neutral-bluish-100);
   --dsw-alias-markdown-code-block: var(--dsw-static-neutral-bluish-50);
   --dsw-alias-markdown-inline-code: var(--dsw-static-neutral-bluish-100);
   --dsw-alias-markdown-placeholder: var(--dsw-static-neutral-bluish-60);
   --dsw-alias-markdown-tag: var(--dsw-static-neutral-bluish-75);
   --dsw-alias-state-error-primary: var(--dsw-static-red-600);
   --dsw-alias-state-error-secondary: var(--dsw-static-red-400);
-  /* v9.6.1 Color Harmony：成功态语义色（统一散落各处的硬编码绿 —— 全部走这一处） */
-  --dsw-alias-state-success-primary: rgb(22, 137, 78);
+  --dsw-alias-state-success-primary: rgb(24, 128, 56);
   --dsw-alias-state-success-secondary: var(--dsw-static-green-500);
-  --dsw-alias-state-success-bg: rgba(34, 197, 94, 0.1);
-  --dsw-alias-state-success-border: rgba(34, 197, 94, 0.32);
+  --dsw-alias-state-success-bg: rgba(30, 142, 62, 0.09);
+  --dsw-alias-state-success-border: rgba(30, 142, 62, 0.28);
   --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-800);
-  --dsw-specific-bubble: var(--dsw-static-blue-50);
+  --dsw-specific-bubble: rgb(239, 243, 249);
   --dsw-specific-input-major: var(--dsw-static-neutral-bluish-00);
   --dsw-specific-login-input: var(--dsw-static-neutral-bluish-50);
   --dsw-specific-menu: var(--dsw-alias-bg-layer-3);
   --dsw-alias-tooltip-bg: var(--dsw-static-neutral-bluish-850);
   --dsw-specific-selector: var(--dsw-static-neutral-bluish-75);
   --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-50);
-  --dsw-specific-sidebar-nav-item-active-accent: var(--dsw-static-blue-100);
-  --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-75);
-  /* 智能体会话的 Claude 风格用户气泡：浅色主题下的炭黑 */
+  --dsw-specific-sidebar-nav-item-active-accent: rgb(228, 231, 235);
+  --dsw-specific-sidebar-nav-item-hover: rgb(241, 243, 244);
   --app-agent-bubble: #2b2b2b;
 }
 
@@ -225,33 +211,33 @@ body[data-ds-dark-theme] {
   --dsw-alias-bg-layer-2: var(--dsw-static-neutral-bluish-850);
   --dsw-alias-bg-layer-3: var(--dsw-static-neutral-bluish-800);
   --dsw-alias-bg-skeleton: rgba(255, 255, 255, 0.08);
-  --dsw-alias-border-inverted: rgba(255, 255, 255, 0.06);
-  --dsw-alias-border-l1: rgba(255, 255, 255, 0.06);
-  --dsw-alias-border-l2-darkmode-thin: rgba(255, 255, 255, 0.06);
+  --dsw-alias-border-inverted: rgba(255, 255, 255, 0.07);
+  --dsw-alias-border-l1: rgba(255, 255, 255, 0.07);
+  --dsw-alias-border-l2-darkmode-thin: rgba(255, 255, 255, 0.09);
   --dsw-alias-border-l2: rgba(255, 255, 255, 0.12);
-  --dsw-alias-border-l3: rgba(255, 255, 255, 0.16);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.18);
   --dsw-alias-brand-primary-invert: var(--dsw-static-neutral-bluish-00);
-  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-static-neutral-bluish-00);
+  --dsw-specific-sidebar-nav-item-active-text: var(--dsw-static-neutral-bluish-50);
   --dsw-alias-brand-primary: var(--dsw-static-blue-450);
   --dsw-alias-brand-text: var(--dsw-static-blue-400);
   --dsw-alias-on-accent: var(--dsw-static-neutral-bluish-00);
-  --dsw-alias-brand-primary-shadow: 0 1px 3px rgba(86, 134, 254, 0.24);
-  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgba(86, 134, 254, 0.3);
-  --dsw-alias-brand-primary-opacity-12: rgba(99, 131, 255, 0.16);
-  --dsw-alias-brand-primary-opacity-18: rgba(99, 131, 255, 0.24);
-  --dsw-alias-brand-primary-opacity-45: rgba(99, 131, 255, 0.5);
-  --dsw-alias-interactive-bg-selected: rgba(99, 131, 255, 0.14);
+  --dsw-alias-brand-primary-shadow: 0 1px 3px rgba(74, 134, 238, 0.24);
+  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgba(74, 134, 238, 0.3);
+  --dsw-alias-brand-primary-opacity-12: rgba(138, 180, 248, 0.14);
+  --dsw-alias-brand-primary-opacity-18: rgba(138, 180, 248, 0.22);
+  --dsw-alias-brand-primary-opacity-45: rgba(138, 180, 248, 0.45);
+  --dsw-alias-interactive-bg-selected: rgba(138, 180, 248, 0.14);
   --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-50);
   --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-750);
   --dsw-alias-button-ghost-active-border: var(--dsw-static-blue-600);
   --dsw-alias-button-ghost-active-fill: var(--dsw-static-blue-900);
   --dsw-alias-button-ghost-active-hover: var(--dsw-static-blue-800);
   --dsw-alias-button-primary-fill: var(--dsw-alias-brand-primary);
-  --dsw-alias-button-primary-hover: var(--dsw-static-blue-500);
-  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.14);
-  --dsw-alias-interactive-bg-hover-danger: rgba(242, 90, 90, 0.15);
-  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.08);
-  --dsw-alias-interactive-bg-hover-accent: rgba(255, 255, 255, 0.24);
+  --dsw-alias-button-primary-hover: var(--dsw-static-blue-600);
+  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.13);
+  --dsw-alias-interactive-bg-hover-danger: rgba(242, 139, 130, 0.14);
+  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.07);
+  --dsw-alias-interactive-bg-hover-accent: rgba(255, 255, 255, 0.18);
   --dsw-alias-label-caption: var(--dsw-static-neutral-bluish-600);
   --dsw-alias-label-dimmed: var(--dsw-static-neutral-bluish-750);
   --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
@@ -267,11 +253,10 @@ body[data-ds-dark-theme] {
   --dsw-alias-markdown-tag: var(--dsw-static-neutral-bluish-850);
   --dsw-alias-state-error-primary: var(--dsw-static-red-400);
   --dsw-alias-state-error-secondary: var(--dsw-static-red-400);
-  /* v9.6.1 Color Harmony：暗色成功态（提亮一档保证对比度） */
   --dsw-alias-state-success-primary: var(--dsw-static-green-400);
   --dsw-alias-state-success-secondary: var(--dsw-static-green-400);
-  --dsw-alias-state-success-bg: rgba(52, 211, 153, 0.13);
-  --dsw-alias-state-success-border: rgba(52, 211, 153, 0.32);
+  --dsw-alias-state-success-bg: rgba(129, 201, 149, 0.13);
+  --dsw-alias-state-success-border: rgba(129, 201, 149, 0.3);
   --dsw-alias-toast-bg: var(--dsw-static-neutral-bluish-750);
   --dsw-specific-bubble: var(--dsw-static-neutral-bluish-850);
   --dsw-specific-input-major: var(--dsw-static-neutral-bluish-850);
@@ -282,8 +267,7 @@ body[data-ds-dark-theme] {
   --dsw-specific-sidebar-fill: var(--dsw-static-neutral-bluish-900);
   --dsw-specific-sidebar-nav-item-active-accent: var(--dsw-static-neutral-bluish-800);
   --dsw-specific-sidebar-nav-item-hover: var(--dsw-static-neutral-bluish-850);
-  /* 智能体会话的 Claude 风格用户气泡：深色主题下稍亮一档，与背景拉开 */
-  --app-agent-bubble: #3b3c42;
+  --app-agent-bubble: #3b3d43;
 }
 
 /* ==================================================================
@@ -319,7 +303,7 @@ body[data-ds-dark-theme][data-ds-soft-theme] {
 
 body {
   --dsw-shadow-lv3:
-    0 0 1px 0 rgba(0, 0, 0, 0.2), 0 0 4px 0 rgba(0, 0, 0, 0.02), 0 12px 32px 0 rgba(0, 0, 0, 0.08);
+    0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 8px 28px 0 rgba(0, 0, 0, 0.08);
 }
 
 body {
