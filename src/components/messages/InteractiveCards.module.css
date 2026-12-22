@@ -1,0 +1,606 @@
+/* Question UI — update-r6 rebuilt pixel-faithful on the Mistral Le Chat card.
+ *
+ * The question is the header (15.5px/600) with a bare close X. Options are
+ * title-only numbered rows (24px chip + one line) that fill softly on hover
+ * and selection — no descriptions, no badges, no preselection. The
+ * "Type your answer…" row ends with the inline send button (34px rounded
+ * square, muted idle → brand ready). Single-step cards have no footer band at
+ * all; the card hugs its content. Multi-step keeps quiet pills + prev/next.
+ * Exit: the card fades down while QuestionDock collapses its height. */
+
+/* update-r6 (أمر «صندوق الاسئلة تداخل و مخرب … صلحه من جذور»): جذر الفيض
+ * الحقيقي الذي أشارت إليه الدائرة الصفراء — سطر «اكتب جوابك…» عنصر div
+ * والـdivs في هذا التطبيق content-box افتراضياً (لا preflight)، فكان
+ * width:100% + الحشوة 10×2 = +20px خارج البطاقة وزر الإرسال يكسر حافة
+ * البطاقة اليمنى. إصلاح جذري واحد: كل عنصر داخل البطاقة border-box،
+ * فكل الصفوف والأزرار والمدخلات تنتهي عند حافة المحتوى نفسها. */
+.card,
+.card *,
+.dockExit > * > * {
+  box-sizing: border-box;
+}
+
+.card {
+  /* v2.24 (أمر «شوف صور كيف تصميم مخرب … بي أصفر دائرة صلحها»): الجذر المقيس
+     للبروز الأيمن — البطاقة كانت content-box، فعرضها 100% + حشوة 12×2 +
+     حد 1×2 = عرض الحوض +26px في كل الأجهزة (تحت/الحافة المقصوصة في الصورة).
+     border-box يجعل حافتها تطابق حافة صندوق الإرسال حرفياً بلا زيادة. */
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-l1));
+  box-shadow:
+    0 1px 2px color-mix(in srgb, #000 7%, transparent),
+    0 10px 30px color-mix(in srgb, #000 10%, transparent);
+  animation: card-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Docked above the composer (v2.19): full dock width, a bit more presence,
+   rises out of the send box. */
+.cardDocked {
+  max-width: 100%;
+  margin: 0;
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--dsw-alias-border-l2) 82%, var(--dsw-alias-label-primary) 6%);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, #000 8%, transparent),
+    0 16px 44px color-mix(in srgb, #000 18%, transparent);
+  animation: none;
+}
+
+/* v2.22 — the answered snapshot during the dock's exit: quiet fade + settle. */
+.cardExit {
+  pointer-events: none;
+  animation: card-out 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  /* v2.24 — حشوة منطقية: في RTL كانت الحشوة الفيزيائية تقلب الجهتين
+     (السؤال يزاح يميناً وX يلتصق يساراً) — inline يتبع اتجاه الواجهة. */
+  padding-block-start: 2px;
+  padding-inline: 10px 4px;
+  min-width: 0;
+}
+
+.question {
+  flex: 1;
+  min-width: 0;
+  padding-top: 3px;
+  font-size: 15.5px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: 0.004em;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.closeButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  /* v2.23 — هدف لمس 32px (أمر «بي دقه عاليه»): الـ X البارية نفسها،
+     بمساحة لمس مريحة على الجوال بلا أي تغيير بصري آخر. */
+  width: 32px;
+  height: 32px;
+  margin-block-start: -2px;
+  margin-inline-end: -4px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.stage {
+  height: var(--stage-h, auto);
+  margin-top: 8px;
+  overflow: hidden;
+  transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stepInner {
+  animation: step-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* ---------- Option row (Mistral: chip + one title line) ---------- */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  animation: row-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition:
+    background-color 0.16s var(--ds-ease-in-out),
+    color 0.16s var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--dsw-alias-brand-primary) 65%, transparent);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.rowSelected {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6.5%, transparent);
+  color: var(--dsw-alias-label-primary);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 7.5%, transparent);
+  }
+}
+
+.rowKey {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: none;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+  transition:
+    background-color 0.16s var(--ds-ease-in-out),
+    color 0.16s var(--ds-ease-in-out);
+}
+
+.rowKeyOn {
+  color: var(--dsw-alias-absolute-white, #fff);
+  background: var(--dsw-alias-brand-primary);
+}
+
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  font-size: 14.5px;
+  line-height: 21px;
+  font-weight: 500;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* The trailing send arrow: hidden until the row is hovered or selected —
+   the quiet Mistral hint that a click sends. */
+.rowSend {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--dsw-alias-label-secondary);
+  opacity: 0;
+  transform: translateX(-2px);
+  transition:
+    opacity 0.16s var(--ds-ease-in-out),
+    transform 0.16s var(--ds-ease-in-out);
+}
+
+.row:hover:not(:disabled) .rowSend,
+.rowSelected .rowSend,
+.row:focus-visible .rowSend {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Inline "Type your answer…" row ---------- */
+
+.freeTextRow,
+.otherRowActive {
+  align-items: center;
+  cursor: text;
+
+  &:hover:not(:disabled) {
+    background: transparent;
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-within {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent);
+  }
+}
+
+.freeTextRowActive {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 4.5%, transparent);
+}
+
+.freeTextKey {
+  font-size: 12px;
+}
+
+/* v2.23 — قراءة «حقل إدخال» صريحة: سطر «اكتب جوابك…» كان يتخفى كخيارٍ
+   رابع (نفس شكل الصفوف المرقّمة بلا أي دلالة حقل). الآن للمدخل خط قاعدة
+   رفيع يمتد تحت النص وحده — يوقظ عند التركيز بلون التطبيق — فيُقرأ حقل
+   كتابة من أول نظرة (مرجع ميسترال) بينما يبقى الصف في مكانه نفسه. */
+.freeTextInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0 1px 7px;
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 21px;
+  min-height: 22px;
+  outline: none;
+  transition: border-color 0.18s var(--ds-ease-in-out);
+
+  &::placeholder {
+    color: var(--dsw-alias-label-tertiary);
+  }
+
+  &:focus {
+    border-bottom-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 62%, transparent);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+/* زر الإرسال الداخلي يجلس فوق خط القاعدة (محاذاة بصرية مع المدخل) */
+.freeTextRow .inlineSend {
+  align-self: flex-end;
+  margin-bottom: 1px;
+}
+
+/* ---------- Inline send button (inside the answer row, Mistral style) ----- */
+
+.inlineSend {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  transition:
+    background-color 0.16s var(--ds-ease-in-out),
+    color 0.16s var(--ds-ease-in-out),
+    transform 0.12s var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+    color: var(--dsw-alias-label-secondary);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.inlineSendReady {
+  background: var(--dsw-alias-brand-primary);
+  color: var(--dsw-alias-absolute-white, #fff);
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-brand-primary);
+    color: var(--dsw-alias-absolute-white, #fff);
+    filter: brightness(1.08);
+  }
+}
+
+.inlineSendDanger {
+  background: var(--dsw-alias-status-danger, #ef4444);
+  color: var(--dsw-alias-absolute-white, #fff);
+
+  &:disabled {
+    background: color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 18%, transparent);
+    color: color-mix(in srgb, var(--dsw-alias-status-danger, #ef4444) 70%, transparent);
+  }
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-status-danger, #ef4444);
+    color: var(--dsw-alias-absolute-white, #fff);
+  }
+}
+
+/* Last multi-select step without a free-text row: a quiet right-aligned send. */
+.slimSendRow {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 2px 0;
+}
+
+/* Tiny queued-while-streaming note — one quiet line, no band. */
+.waitRow {
+  padding: 6px 12px 0;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  text-align: end;
+}
+
+/* ---------- Multi-step footer: quiet pills + prev/next only ---------- */
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  margin-top: 6px;
+  padding: 0 4px;
+}
+
+.pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  margin-inline-start: 4px;
+}
+
+.pill {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 100px;
+  background: color-mix(in srgb, var(--dsw-alias-label-tertiary) 28%, transparent);
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.pillAnswered {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 55%, transparent);
+}
+
+.pillCurrent {
+  transform: scale(1.3);
+  background: var(--dsw-alias-brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 16%, transparent);
+}
+
+.navRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.navPrev {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    color: var(--dsw-alias-label-primary);
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+}
+
+.navPrev:dir(rtl) {
+  transform: scaleX(-1);
+}
+
+.nextButton {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover:not(:disabled) {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes card-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+}
+
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--slide-x, 26px));
+  }
+}
+
+/* v2.24 — الهاتف/آيفون: مقاس واحد مضبوط ليس أكبر من اللازم (أمر «مره على
+   مقاسه و ماهوا كبير تمام … حتي علي هاتف و ايفون»): حشوة أضيق وصفوف لمس
+   42px، ومُدخل بحجم 16px كي لا يُكبّر Safari على iOS الصفحة عند التركيز
+   (أي input أصغر من 16px يفتح تكبيراً تلقائياً فيكسر التتبع والمقاس). */
+@media not all and (min-width: 768px) {
+  .card {
+    padding: 10px 10px 8px;
+    border-radius: 16px;
+  }
+
+  .cardDocked {
+    border-radius: 16px;
+  }
+
+  .header {
+    padding-block-start: 1px;
+    padding-inline: 8px 2px;
+  }
+
+  .question {
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .stage {
+    margin-top: 6px;
+  }
+
+  .row {
+    min-height: 42px;
+    gap: 10px;
+    padding: 7px 8px;
+  }
+
+  .rowTitle {
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .freeTextInput {
+    font-size: 16px;
+    line-height: 22px;
+    min-height: 24px;
+  }
+}
+
+@media not all and (min-width: 381px) {
+  .card {
+    padding: 10px 8px 8px;
+  }
+
+  .row {
+    gap: 8px;
+    padding: 7px 6px;
+  }
+
+  .rowKey {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* Motion System: full stop when motion is off or reduced */
+:global(body.motion-reduced) .card,
+:global(body.motion-reduced) .row,
+:global(body.motion-reduced) .rowSend,
+:global(body.motion-reduced) .stepInner,
+:global(body.motion-reduced) .stage,
+:global(body.motion-off) .card,
+:global(body.motion-off) .row,
+:global(body.motion-off) .rowSend,
+:global(body.motion-off) .stepInner,
+:global(body.motion-off) .stage {
+  animation: none;
+  transition: none;
+}

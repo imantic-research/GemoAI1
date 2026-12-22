@@ -1,0 +1,191 @@
+/* Appearance（v1.44.0 四卡骨架 · v1.48.1 六卡统一重排）：
+   Motion（干净标题行）→ Typography（三路字体 + Font Size + 更深预览盒）
+   → Sounds（事件卡 + 音量行只在开启后渲染）→ Density → Background → Accent。
+   视觉身份不变：同暗底、同灰框、同字体、无 blur；间距只用 4/8/16/24 档。 */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+.section:last-child {
+  border-bottom: none;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 开关挂在标题行右端（全行垂直居中 —— v1.22.2 错位根除保持） */
+.sectionSwitch {
+  flex-shrink: 0;
+}
+
+.sectionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* v1.48.1：标题下的说明行 —— 小一号灰字（Motion / Sounds / Density /
+   Background / Accent 六卡统一使用） */
+.sectionDesc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- Segmented（三路字体 / Font Size / Density 共用同一档位骨架） ---------- */
+
+.segGroup {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--dsw-specific-selector);
+}
+
+.seg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+  flex: 1;
+  min-height: 30px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &.segActive {
+    background: var(--dsw-alias-button-elevated-fill);
+    color: var(--dsw-alias-label-primary);
+    box-shadow: var(--dsw-shadow-lv3);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* v1.48.1：行内小档位组（Density 挂在标题行右端 —— 紧凑不占整行） */
+.inlineSeg {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--dsw-specific-selector);
+}
+
+.inlineSeg .seg {
+  flex: none;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+/* ---------- Segmented（Density 档位骨架，Typography 段已于 r9 移除） ---------- */
+
+/* ---------- Sounds ---------- */
+
+/* 关闭态的说明小行（音量/事件卡都不渲染 —— 保持区块不为空） */
+.soundOffNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+
+  svg {
+    flex-shrink: 0;
+    opacity: 0.7;
+  }
+}
+
+/* ---------- Density（v1.48.1 新增） ---------- */
+
+:global(body.motion-off) .seg,
+:global(body.motion-reduced) .seg {
+  transition: none;
+}
+
+/* ================= الجولة 13 — الهاتف (≤640px) =================
+   «في appearance settings في الهواتف مره سييئه جدا — عيد تصميم مقاساتها بي
+   دقه في الهاتف ماتلمس تبع بيسي»: نفس لغة تصميم الديسكتوب (نفس البطاقات،
+   نفس الأيقونات، نفس نظام الألوان) لكن بمقاسات هاتف حقيقية:
+   • المسافات والارتفاعات سائلة clamp() على عرض الشاشة لا أرقام ثابتة.
+   • كل عنصر تحكم قابل للمس ≥ 44px (إرشادات أهداف اللمس).
+   • متحكم الكثافة ينتقل من نهاية سطر العنوان الضيقة إلى صف كامل بعرض البطاقة.
+   • خيارات الخلفية من عمودين نصف مقصوصين إلى صفوف كاملة العرض (سوابق أفقية
+     كما في صفوف الإعدادات) بدل الانكسار 2+1 المبعثر.
+   • نقاط لون العلامة تكبر لأصابع حقيقية مع نقرات أوسع.
+   ديسكتوب (>640px) لا يمسّ إطلاقاً — كل شيء داخل هذا المقبس. */
+@media (max-width: 640px) {
+  .section {
+    gap: clamp(12px, 3.2vw, 16px);
+    padding: clamp(14px, 4vw, 20px) 0;
+  }
+
+  .sectionHead {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .sectionText {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .sectionDesc {
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  /* الكثافة: صف كامل بعرض البطاقة — شريحتان متساويتان بارتفاع لمس مريح */
+  .inlineSeg {
+    flex: 1 0 100%;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 13px;
+  }
+
+  .inlineSeg .seg {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+}

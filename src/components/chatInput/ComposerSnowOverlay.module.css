@@ -1,0 +1,61 @@
+/* Falling snow inside the composer card while the Effort slider is open.
+ * Strictly decorative: pointer-events: none so it never blocks typing or dragging. */
+
+.root {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.active {
+  opacity: 1;
+}
+
+.frostVeil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 86% 72% at 50% 0%,
+    rgba(186, 230, 253, 0.22) 0%,
+    rgba(224, 242, 254, 0.08) 46%,
+    transparent 76%
+  );
+}
+
+:global(body[data-ds-dark-theme]) .frostVeil {
+  background: radial-gradient(
+    ellipse 88% 74% at 50% 0%,
+    rgba(125, 211, 252, 0.14) 0%,
+    rgba(56, 189, 248, 0.06) 44%,
+    transparent 78%
+  );
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+:global(body.motion-off) .root,
+:global(body.motion-reduced) .root {
+  transition: none !important;
+  opacity: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    transition: none !important;
+    opacity: 0 !important;
+  }
+}

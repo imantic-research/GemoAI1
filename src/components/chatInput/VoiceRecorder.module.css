@@ -1,0 +1,233 @@
+/* v3.4 — شريط التسجيل المدمج (مرجع كلود):
+ * نفس صف أدوات الصندوق — [×] [··· نقاط ···] [إيقاف] [إرسال].
+ * يقرأ متغيرات .host الموروثة (--gemo-control-size / --gemo-control-bg …)
+ * فتتطابق ألوانه ومقاساته مع بقية الأزرار في كل الثيمات. */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px 12px;
+  animation: voiceBarIn 0.2s var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes voiceBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- الموجة النقطية ---------- */
+.wave {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+}
+
+.dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  transform: scale(0.55);
+  opacity: 0.6;
+  will-change: transform, opacity;
+}
+
+.transcribing .dot {
+  opacity: 0.3;
+}
+
+/* ---------- أزرار الدائرة الرمادية (× والإيقاف) ---------- */
+.circleButton,
+.stopButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--gemo-control-size, 38px);
+  height: var(--gemo-control-size, 38px);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--gemo-control-bg, color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent));
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out),
+    opacity 0.15s var(--ds-ease-out, ease-out);
+}
+
+.circleButton svg {
+  width: 20px;
+  height: 20px;
+}
+
+.circleButton:hover,
+.stopButton:hover:not(:disabled) {
+  background: var(--gemo-control-bg-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent));
+}
+
+.circleButton:active,
+.stopButton:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.circleButton:focus-visible,
+.stopButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.stopButton:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.square {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 3.5px;
+  background: currentColor;
+}
+
+.spin {
+  display: block;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  animation: voiceSpin 700ms linear infinite;
+}
+
+@keyframes voiceSpin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- الإرسال (نفس قرص الإرسال الأسود) ---------- */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: var(--gemo-control-size, 38px);
+}
+
+.sendButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--gemo-control-size, 38px);
+  height: var(--gemo-control-size, 38px);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--gemo-control-primary, var(--dsw-alias-label-primary));
+  color: var(--gemo-control-on-primary, var(--dsw-alias-label-primary-inverted));
+  cursor: pointer;
+  outline: none;
+  box-shadow: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    transform 0.15s var(--ds-ease-out, ease-out),
+    opacity 0.15s var(--ds-ease-out, ease-out);
+}
+
+.sendButton:hover:not(:disabled) {
+  background: var(--gemo-control-primary-hover, color-mix(in srgb, var(--dsw-alias-label-primary) 86%, transparent));
+}
+
+.sendButton:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.sendButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.sendButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sendIcon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  transform: translateY(0.5px);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- الهاتف ---------- */
+@media not all and (min-width: 768px) {
+  .bar {
+    gap: 8px;
+    padding: 8px 10px 10px;
+  }
+
+  .actions {
+    gap: 6px;
+  }
+
+  .wave {
+    gap: 3px;
+  }
+}
+
+@media not all and (min-width: 381px) {
+  .bar {
+    gap: 6px;
+    padding: 6px 8px 8px;
+  }
+
+  .actions {
+    gap: 5px;
+  }
+
+  .wave {
+    gap: 2px;
+  }
+
+  .dot {
+    width: 4px;
+    height: 4px;
+  }
+}
+
+/* ---------- إيقاف الحركة ---------- */
+:global(body.motion-off) .bar,
+:global(body.motion-off) .spin {
+  animation: none;
+}

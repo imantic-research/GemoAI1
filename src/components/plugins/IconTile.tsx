@@ -1,0 +1,170 @@
+import clsx from 'clsx'
+import { FlaskConicalIcon } from '../base/icons.js'
+import styles from './IconTile.module.css'
+
+export type TileSize = 24 | 34 | 36 | 38 | 44 | 52
+
+export type IconTone = { color: string; inverted: string }
+
+const DEFAULT_TONE: IconTone = { color: '#3964fe', inverted: '#94a7ff' }
+
+const tileVars = (tone: IconTone): React.CSSProperties =>
+  ({
+    '--tile-color': tone.color,
+    '--tile-color-inverted': tone.inverted,
+  }) as React.CSSProperties
+
+const McpGlyph = ({ id, name }: { id?: string; name: string }) => {
+  const key = (id ?? name).toLowerCase()
+  if (key.includes('context7')) {
+    return (
+      <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
+        <path
+          d="M7.5 6.8h9.1c-.2 4.6-1.9 7.9-4.9 9.8"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path d="M13.5 11.4h2.8" stroke="#2dd4bf" strokeWidth="1.7" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (key.includes('deepwiki')) {
+    return (
+      <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
+        <path
+          d="M12 6.5C10 5.1 7.2 4.7 4.2 5.5v11.8c3-.8 5.8-.4 7.8 1.1 2-1.5 4.8-1.9 7.8-1.1V5.5c-3-.8-5.8-.4-7.8 1zM12 6.5v11.9"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+  if (key.includes('microsoft') || key.includes('learn')) {
+    return (
+      <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
+        <rect x="3.5" y="3.5" width="7.6" height="7.6" rx="1.7" stroke="#F25022" strokeWidth="1.5" />
+        <rect x="12.9" y="3.5" width="7.6" height="7.6" rx="1.7" stroke="#7FBA00" strokeWidth="1.5" />
+        <rect x="3.5" y="12.9" width="7.6" height="7.6" rx="1.7" stroke="#00A4EF" strokeWidth="1.5" />
+        <rect x="12.9" y="12.9" width="7.6" height="7.6" rx="1.7" stroke="#FFB900" strokeWidth="1.5" />
+      </svg>
+    )
+  }
+  if (key.includes('cloudflare')) {
+    return (
+      <svg viewBox="0 0 24 24" width={19} height={19} fill="none" aria-hidden>
+        <path
+          d="M17.6 19H9.1a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
+        />
+        <path d="M8.4 13.2h3.3M8.4 16.4h7.1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (key.includes('zapier')) {
+    return (
+      <svg viewBox="0 0 24 24" width={19} height={19} fill="none" aria-hidden>
+        <path
+          d="M12 3.3v17.4M3.3 12h17.4M6 6l12 12M18 6 6 18"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </svg>
+    )
+  }
+  if (key.includes('hugging')) {
+    return (
+      <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
+        <circle cx="12" cy="12" r="9" stroke="#E8A000" strokeWidth="1.6" />
+        <path d="M8 14.5c1 .9 2.2 1.3 4 1.3s3-.4 4-1.3" stroke="#E8A000" strokeWidth="1.6" strokeLinecap="round" />
+        <circle cx="9.4" cy="10.5" r=".9" fill="#E8A000" />
+        <circle cx="14.6" cy="10.5" r=".9" fill="#E8A000" />
+      </svg>
+    )
+  }
+  if (key.includes('firecrawl')) {
+    return (
+      <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
+        <path
+          d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    )
+  }
+  return (
+    <svg viewBox="0 0 24 24" width={18} height={18} fill="none" aria-hidden>
+      <rect x="3.4" y="4.3" width="17.2" height="6.3" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="3.4" y="13.4" width="17.2" height="6.3" rx="2" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M6.7 7.45h.01M6.7 16.55h.01"
+        stroke="currentColor"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+const MCP_TONE = (id?: string, name?: string): IconTone => {
+  const key = (id ?? name ?? '').toLowerCase()
+  if (key.includes('context7')) {
+    return { color: '#17181D', inverted: '#E7E9EE' }
+  }
+  if (key.includes('deepwiki')) {
+    return { color: '#2563EB', inverted: '#7CA9F8' }
+  }
+  if (key.includes('microsoft') || key.includes('learn')) {
+    return { color: '#0078D4', inverted: '#7CB9F2' }
+  }
+  if (key.includes('cloudflare')) {
+    return { color: '#F6821F', inverted: '#FFA85C' }
+  }
+  if (key.includes('zapier')) {
+    return { color: '#FF4F00', inverted: '#FF8A5C' }
+  }
+  if (key.includes('firecrawl')) {
+    return { color: '#F59E0B', inverted: '#FBBF24' }
+  }
+  return DEFAULT_TONE
+}
+
+export const McpIconTile = ({
+  id,
+  name,
+  size = 38,
+}: {
+  id?: string
+  name: string
+  size?: TileSize
+}) => (
+  <span
+    className={clsx(styles.tile, styles[`tile_${size}`])}
+    style={tileVars(MCP_TONE(id, name))}
+    aria-hidden
+  >
+    <McpGlyph id={id} name={name} />
+  </span>
+)
+
+/**
+ * SkillIconTile — v0.6.1 design pass (أمر الجذور «ازل من جذور نظام تصميم تبع
+ * الايقونات و استعمل ايقونه هذه»): نظام «لون/أيقونة لكل مهارة» (SKILL_STYLE)
+ * حُذف من الجذر نهائياً — كل مهارة تحمل القارورة FlaskConical نفسها داخل
+ * squircle مسطّح (Flat بلا ظلال ولا تدرجات)، نفس لغة مرجع Mistral.
+ * المقاسات: 24/34/38/44/52 — الأيقونة داخل كل مقاس تُضبط من IconTile.module.css.
+ */
+export const SkillIconTile = ({ size = 38 }: { size?: TileSize }) => (
+  <span className={clsx(styles.tile, styles.skillTile, styles[`tile_${size}`])} aria-hidden>
+    <FlaskConicalIcon aria-hidden />
+  </span>
+)

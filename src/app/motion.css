@@ -1,0 +1,132 @@
+/**
+ * 全局动效系统（v2.2 · Motion System，OpenCode 对齐）
+ * ─────────────────────────────────────
+ * 一个文件管全站运动语言：页面与消息入场 / 弹层出入 / 骨架微光。
+ *
+ * v2.2（2026-12，用户命令 «غيّر تأثير توليد النص بأحدث OpenCode»）：
+ * - Text Shine / Text Sweep 两个类（零 استخدام، dead CSS）أُزيلتا من
+ *   الجذور — لمعان النص الحي مصدره الوحيد الآن مكوّن TextShimmer المعاد
+ *   بناؤه من الجذور على OpenCode (typography/text-shimmer).
+ * - كشف نص البث يقوده usePacedText (paced-text-machine) لا شجرة العرض.
+ * - blur دخول الطبقات (motion-pop) أُزيل — الحركة opacity/transform فقط.
+ *
+ * 规范要点：
+ * - 绝不改字形、字号、行高 —— 文字效果只动 transform / opacity / mask；
+ * - 时长表：Hover/Press 120–180ms · Popup 160–220ms · Sidebar 200–280ms ·
+ *   Composer 180–260ms · Message Reveal 180–300ms · Page 200–300ms ·
+ *   Text Shimmer 1.2s · Thinking Loop 1.5–2.5s · Skeleton Shimmer 1.4–2s。
+ * - 只动 transform / opacity / filter —— 不触发 reflow 的属性。
+ * 可达性（v0.7.8 一元化）：唯一开关是设置里的 Reduce Motion ——
+ * body.motion-off（用户显式全关）停用一切；开关 ON 时全站动画全开。
+ */
+
+/* ---------- 入场：页面切换（淡入 + 上移 8px · 200–300ms） ---------- */
+
+.motion-page {
+  animation: motion-page-in 0.26s var(--ds-ease-out, ease-out);
+}
+
+@keyframes motion-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 入场：新消息浮现（180–300ms） ---------- */
+
+.motion-message {
+  animation: motion-message-in 0.24s var(--ds-ease-out, ease-out);
+}
+
+@keyframes motion-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.995);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 弹层：菜单 / 浮层弹出（160–220ms · 升起 + 淡入） ----------
+ * v2.2 — blur(4px) 入场滤镜移除：大面积/高频弹层上的模糊是昂贵的合成器
+ * 路径（OpenCode 的弹层也是 opacity+transform فقط），“模糊聚焦”观感由
+ * 遮罩层本身承担。 */
+
+.motion-pop {
+  animation: motion-pop-in 0.18s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+@keyframes motion-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 骨架微光（Skeleton Shimmer 1.4–2s） ---------- */
+
+.motion-shimmer {
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 7%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: motion-shimmer-sweep 1.7s ease-in-out infinite;
+}
+
+@keyframes motion-shimmer-sweep {
+  from {
+    background-position: 160% 0;
+  }
+
+  to {
+    background-position: -60% 0;
+  }
+}
+
+/* ---------- v1.48.4：流式硬光标已从系统移除 ----------
+ * 聊天正文的生成信号由块入场淡入（markdown.css ds-block-in）+ 活动头部
+ * SquaresLoader/TextShimmer 承担；motion.css 里旧的 .motion-cursor（蓝色呼吸竖条）
+ * 已无任何引用，随系统清理一并删除（用户命令 «زيلها تراه مخرب»）。
+ */
+/* ---------- 可达性：两种降级开关都完全停止 ---------- */
+
+/* 可达性：动效总开关（body.motion-off）完全停止 — العقد الوحيد */
+body.motion-off .motion-page,
+body.motion-off .motion-message,
+body.motion-off .motion-pop,
+body.motion-off .motion-shimmer {
+  animation: none;
+}
+
+/* ---------- v1.0.7 全站通配兜底：一个类停掉一切 ----------
+ * 动效关闭（body.motion-off）时，
+ * 全站任意元素的动画与过渡立即结束（duration 归零 + 迭代收敛），滚动回归瞬时。
+ * 这是「从根上」的修复：不再依赖逐个类名单 —— 64 个 CSS 文件、弹层、后台任务、
+ * 后续新增样式全部一次覆盖；低性能 / 无障碍设备上再无残留动画拖垮页面。 */
+body.motion-off *,
+body.motion-off *::before,
+body.motion-off *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---------- v1.48.4：旧 .motion-cursor 减弱档例外随光标移除一并删除 ---------- */

@@ -1,0 +1,489 @@
+/**
+ * EffortControl — Inline reasoning-effort capsule slider inside the composer.
+ * Preserves all inline-panel contracts (no floating frame, full composer width,
+ * motion-off / motion-reduced / prefers-reduced-motion compliance) while
+ * upgrading the rail into a recessed frosted glass capsule with a subtle
+ * drifting frost shimmer and delicate crystalline ice-dust glints.
+ */
+
+.menu {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 2px 10px;
+  outline: none;
+  animation: effort-panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes effort-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- Head: centered effort label with frosted snow shimmer ---------- */
+.head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px 0;
+  min-height: 22px;
+  text-align: center;
+}
+
+.value {
+  display: inline-block;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
+  transform-origin: center center;
+  color: var(--dsw-alias-label-primary);
+  background: linear-gradient(
+    110deg,
+    var(--dsw-alias-label-primary) 0%,
+    var(--dsw-alias-label-primary) 34%,
+    #7dd3fc 50%,
+    var(--dsw-alias-label-primary) 66%,
+    var(--dsw-alias-label-primary) 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 12px color-mix(in srgb, #bae6fd 26%, transparent);
+  animation:
+    effort-value-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both,
+    effort-text-frost 1.15s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
+}
+
+:global(body[data-ds-dark-theme]) .value {
+  background: linear-gradient(
+    110deg,
+    #f8fafc 0%,
+    #f8fafc 32%,
+    #e0f2fe 46%,
+    #7dd3fc 54%,
+    #f8fafc 68%,
+    #f8fafc 100%
+  );
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 0 14px rgba(125, 211, 252, 0.32);
+}
+
+@keyframes effort-value-in {
+  from {
+    opacity: 0.2;
+    transform: translateY(5px) scale(0.96);
+    filter: blur(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes effort-text-frost {
+  0% {
+    background-position: 130% 0;
+  }
+
+  100% {
+    background-position: -130% 0;
+  }
+}
+
+/* ---------- Recessed frosted glass capsule slider ---------- */
+
+.slider {
+  position: relative;
+  height: 32px;
+  margin: 10px 4px 0;
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.rail {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition:
+    border-color 0.24s ease,
+    background-color 0.24s ease;
+}
+
+:global(body[data-ds-dark-theme]) .rail {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.railFill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--fill-px, var(--fill, 0%));
+  min-width: 30px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fill-color, var(--dsw-alias-brand-primary)) 82%, #e0f2fe),
+    var(--fill-color, var(--dsw-alias-brand-primary))
+  );
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--fill-color, #3b82f6) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition:
+    width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.3s ease,
+    box-shadow 0.28s ease;
+}
+
+/* Soft frosted crystal sheen drifting continuously along the filled capsule */
+.frostSheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 12%,
+    rgba(255, 255, 255, 0.18) 32%,
+    rgba(240, 249, 255, 0.56) 48%,
+    rgba(255, 255, 255, 0.16) 64%,
+    transparent 84%
+  );
+  background-size: 220% 100%;
+  animation: effort-frost-sweep 3s ease-in-out infinite;
+}
+
+@keyframes effort-frost-sweep {
+  0% {
+    background-position: 140% 0;
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 0.92;
+  }
+
+  100% {
+    background-position: -140% 0;
+    opacity: 0.35;
+  }
+}
+
+/* Tiny crystalline snow-dust glints inside the filled track */
+.frostFlakes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.flake {
+  position: absolute;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 4px rgba(224, 242, 254, 0.95);
+  opacity: 0;
+  animation: effort-snow-drift var(--flake-dur, 2.8s) linear infinite;
+  animation-delay: var(--flake-delay, 0s);
+}
+
+.flake:nth-child(1) {
+  left: 14%;
+  top: 24%;
+  --flake-dur: 2.6s;
+  --flake-delay: 0s;
+}
+
+.flake:nth-child(2) {
+  left: 34%;
+  top: 62%;
+  width: 2px;
+  height: 2px;
+  --flake-dur: 3.1s;
+  --flake-delay: 0.7s;
+}
+
+.flake:nth-child(3) {
+  left: 56%;
+  top: 30%;
+  --flake-dur: 2.4s;
+  --flake-delay: 1.3s;
+}
+
+.flake:nth-child(4) {
+  left: 74%;
+  top: 56%;
+  width: 2px;
+  height: 2px;
+  --flake-dur: 3.3s;
+  --flake-delay: 0.4s;
+}
+
+.flake:nth-child(5) {
+  left: 88%;
+  top: 36%;
+  --flake-dur: 2.9s;
+  --flake-delay: 1.8s;
+}
+
+@keyframes effort-snow-drift {
+  0% {
+    opacity: 0;
+    transform: translate(-4px, -3px) scale(0.7);
+  }
+
+  28% {
+    opacity: 0.9;
+    transform: translate(2px, 0) scale(1.15);
+  }
+
+  70% {
+    opacity: 0.65;
+    transform: translate(9px, 3px) scale(0.9);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(14px, 5px) scale(0.5);
+  }
+}
+
+/* Pearlescent thumb gliding cleanly inside the 32px capsule */
+.knob {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 0;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f5f9 82%, #e2e8f0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.22),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+  cursor: grab;
+  transform: translate(-50%, -50%) scale(var(--knob-scale, 1));
+  transition:
+    inset-inline-start 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s ease;
+}
+
+:global([dir='rtl']) .knob {
+  transform: translate(50%, -50%) scale(var(--knob-scale, 1));
+}
+
+.sliderDragging .railFill,
+.sliderDragging .knob {
+  transition: none;
+}
+
+.sliderDragging .knob {
+  cursor: grabbing;
+  --knob-scale: 1.09;
+}
+
+/* High effort levels: crisp luminous halo */
+.sliderHigh .knob {
+  --knob-scale: 1.05;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, rgba(255, 255, 255, 0.72) 55%, var(--fill-color)),
+    0 0 14px color-mix(in srgb, var(--fill-color) 62%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+@keyframes effort-knob-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--fill-color) 55%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  55% {
+    box-shadow:
+      0 0 0 8px color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 0 18px color-mix(in srgb, #e0f2fe 70%, var(--fill-color)),
+      0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  100% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+}
+
+@keyframes effort-fill-flash {
+  0% {
+    filter: brightness(1);
+  }
+
+  35% {
+    filter: brightness(1.24) saturate(1.12);
+  }
+
+  100% {
+    filter: brightness(1);
+  }
+}
+
+.sliderPulse .knob {
+  animation: effort-knob-pulse 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sliderPulse .railFill {
+  animation: effort-fill-flash 0.5s ease-out;
+}
+
+/* Discrete detent dots inside the capsule */
+.stops {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.stop {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  outline: none;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.28));
+  }
+}
+
+:global([dir='rtl']) .stop {
+  transform: translate(50%, -50%);
+}
+
+.dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 28%, transparent);
+  transition:
+    background-color 0.16s var(--ds-ease-in-out, ease-in-out),
+    opacity 0.14s ease,
+    transform 0.16s ease;
+}
+
+.stopPassed .dot {
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.5);
+}
+
+.stopSelected .dot {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+/* ---------- Narrow phones (<360px) ---------- */
+@media not all and (min-width: 360px) {
+  .head {
+    gap: 6px;
+  }
+
+  .value {
+    font-size: 13px;
+  }
+
+  .slider {
+    height: 30px;
+    margin: 9px 3px 0;
+  }
+
+  .knob {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* ---------- Motion switch & OS reduced motion ---------- */
+:global(body.motion-off) .menu,
+:global(body.motion-off) .value,
+:global(body.motion-off) .railFill,
+:global(body.motion-off) .knob,
+:global(body.motion-off) .frostSheen,
+:global(body.motion-off) .flake,
+:global(body.motion-reduced) .menu,
+:global(body.motion-reduced) .value,
+:global(body.motion-reduced) .railFill,
+:global(body.motion-reduced) .knob,
+:global(body.motion-reduced) .frostSheen,
+:global(body.motion-reduced) .flake {
+  animation: none !important;
+  transition: none !important;
+}
+
+:global(body.motion-off) .value,
+:global(body.motion-reduced) .value {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  text-shadow: none;
+}
+
+:global(body.motion-off) .flake,
+:global(body.motion-reduced) .flake {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .value,
+  .railFill,
+  .knob,
+  .frostSheen,
+  .flake {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .value {
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    text-shadow: none;
+  }
+
+  .flake {
+    opacity: 0;
+  }
+}

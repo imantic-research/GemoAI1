@@ -1,0 +1,203 @@
+/* Inline attach strip inside the composer: sleek compact bar with crisp
+ * straight bottom hairline divider (no rounded bottom corners, no double border,
+ * no tall bloated cards crowding the "Ask anything" input row). */
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 58px;
+  gap: 0;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 2.5%, transparent);
+  outline: none;
+  animation: attach-panel-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.paletteClosing {
+  pointer-events: none;
+  animation: attach-panel-out 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes attach-panel-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes attach-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.toolRow {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 58px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  cursor: pointer;
+  animation: attach-card-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    color 0.16s var(--ds-ease-out, ease-out);
+}
+
+/* Crisp straight hairline dividers only — zero rounded bottom edge */
+.toolRow + .toolRow {
+  border-inline-start: 1px solid var(--dsw-alias-border-l2);
+}
+
+@keyframes attach-card-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.toolRow:hover,
+.toolRowActive {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+}
+
+.toolRow:active {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, transparent);
+}
+
+.paletteClosing .toolRow {
+  animation: none;
+}
+
+.toolRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-text, #3964fe);
+  outline-offset: -2px;
+}
+
+.toolIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--dsw-alias-label-primary);
+  opacity: 0.88;
+  transition:
+    transform 0.18s var(--ds-ease-out, ease-out),
+    opacity 0.18s ease;
+}
+
+.toolIcon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.toolRow:hover .toolIcon,
+.toolRowActive .toolIcon {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.toolName {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global(body.motion-off) .palette,
+:global(body.motion-off) .toolRow,
+:global(body.motion-off) .toolIcon,
+:global(body.motion-reduced) .palette,
+:global(body.motion-reduced) .toolRow,
+:global(body.motion-reduced) .toolIcon {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .palette,
+  .toolRow,
+  .toolIcon {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media not all and (min-width: 480px) {
+  .palette {
+    grid-auto-rows: 52px;
+  }
+
+  .toolRow {
+    height: 52px;
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .toolIcon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .toolName {
+    font-size: 12px;
+    line-height: 16px;
+  }
+}
+
+@media not all and (min-width: 360px) {
+  .palette {
+    grid-auto-rows: 56px;
+  }
+
+  .toolRow {
+    flex-direction: column;
+    height: 56px;
+    gap: 4px;
+    padding: 6px 4px;
+  }
+
+  .toolIcon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .toolName {
+    font-size: 10.5px;
+    line-height: 13px;
+  }
+}

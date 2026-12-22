@@ -1,0 +1,276 @@
+/* Mermaid block — v2.20 (Mistral Vibe reference, brand removed).
+ * Inline: diagram/code + expand on the leading edge, Copy on the trailing
+ * edge, a clean elevated canvas below. Fullscreen: Copy on the leading edge,
+ * collapse / diagram / code on the trailing edge. */
+
+.mermaid {
+  position: relative;
+  direction: ltr;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-l1));
+  box-shadow: none;
+  overflow: hidden;
+  animation: mb-in 0.22s ease both;
+}
+
+@keyframes mb-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---------- Header ---------- */
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+}
+
+.toolbar > button,
+.toolbar > .viewToggle {
+  flex: none;
+}
+
+.toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.toolbarEnd {
+  margin-inline-start: 0;
+}
+
+.viewToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.toolButton {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease;
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:active {
+    background: var(--dsw-alias-interactive-bg-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 1px;
+  }
+}
+
+.toolButtonOn {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+
+.toolButtonDone {
+  color: var(--dsw-alias-status-success, #16a34a);
+}
+
+/* ---------- Body / canvas ---------- */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.canvas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  max-height: 500px;
+  padding: 28px 24px 32px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent) transparent;
+}
+
+.canvas :global(.md-mermaid-diagram) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  text-align: center;
+}
+
+.canvas :global(.md-mermaid-diagram > svg) {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.canvas :global(.md-mermaid-status) {
+  min-height: 160px;
+}
+
+.codeCanvas {
+  min-height: 200px;
+  max-height: 460px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.codeCanvas > pre {
+  margin: 0;
+}
+
+/* ---------- Fullscreen sheet ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  padding: 14px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 74%, transparent);
+  backdrop-filter: blur(5px);
+  animation: mb-fade 0.16s ease both;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-elevated, var(--dsw-alias-bg-l1));
+  box-shadow: 0 24px 80px color-mix(in srgb, #000 38%, transparent);
+  overflow: hidden;
+  animation: mb-sheet-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.headerSheet {
+  flex: none;
+  min-height: 52px;
+  padding: 10px 12px;
+}
+
+.sheetBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetBody > .canvas {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+  padding: 36px 40px;
+}
+
+.sheetBody > .codeCanvas {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 0;
+}
+
+.sheetBody > .codeCanvas > pre {
+  min-height: 100%;
+}
+
+@keyframes mb-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mb-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .backdrop {
+    padding: 8px;
+  }
+
+  .sheet {
+    border-radius: 14px;
+  }
+
+  .canvas {
+    padding: 20px 14px 24px;
+    min-height: 160px;
+  }
+
+  .sheetBody > .canvas {
+    padding: 20px 14px;
+  }
+
+  .header {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+}
+
+:global(body.motion-off) .mermaid,
+:global(body.motion-off) .backdrop,
+:global(body.motion-off) .sheet,
+:global(body.motion-reduced) .mermaid,
+:global(body.motion-reduced) .backdrop,
+:global(body.motion-reduced) .sheet {
+  animation: none;
+}

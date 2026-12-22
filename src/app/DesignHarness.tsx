@@ -1,0 +1,493 @@
+import { useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { CodeBlock } from '../components/markdown/CodeBlock.js'
+import { TextShimmer } from '../components/ui/TextShimmer.js'
+import { SkillSlashPalette } from '../components/chatInput/SkillSlash.js'
+import { Markdown } from '../components/markdown/Markdown.js'
+import { Citations, toCitationItems, type CitationItem } from '../components/search/Citations.js'
+import { ActivityTimeline } from '../components/messages/timeline/ActivityTimeline.js'
+import { InteractiveCards, InteractiveProvider } from '../components/messages/InteractiveCards.js'
+import { QuestionDock } from '../components/messages/QuestionDock.js'
+import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
+import { buildReplyView, type Source } from '../services/chat/view.js'
+import { closeCitations, focusCitation } from '../components/search/citationsState.js'
+import { useSkillBank } from '../services/tools/skills.js'
+import { useIntegrations } from '../services/integrations/store.js'
+import '../app/theme.css'
+import '../app/fonts.css'
+import '../app/global.css'
+import '../app/motion.css'
+import '../styles/tw.css'
+
+const demoHtml = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; display: grid; place-items: center; height: 100vh;
+         background: linear-gradient(160deg, #f7f6f2, #eef1f6); color: #1f2430; }
+  .card { background: #fff; border-radius: 18px; box-shadow: 0 10px 30px rgba(20,30,60,.12);
+          padding: 36px 44px; max-width: 520px; }
+  h1 { margin: 0 0 10px; font-size: 26px; }
+  p { margin: 0; color: #667; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Composer Dock</h1>
+  <p>A floating composer panel preview rendered inside the new Code|Preview tab.</p>
+</div>
+</body>
+</html>`
+
+const demoMermaid = `flowchart LR
+  A["1. قراءة الطلب"] --> B["2. استرجاع السياق"]
+  B --> C["3. الأدوات والمهارات"]
+  C --> D["4. التنفيذ"]
+  D --> E["5. الرد النهائي"]
+  style A fill:#f59e0b,color:#111
+  style B fill:#a78bfa,color:#111
+  style C fill:#ec4899,color:#111
+  style D fill:#60a5fa,color:#111
+  style E fill:#cbd5e1,color:#111`
+
+/* v2.23 — JSON مضغوط بسطر واحد: التمرير يطبّعه بمسافتين قبل العرض
+   (المفاتيح أزرق، النقطتان خافتة، القيم الحرفية بنفسجي). */
+const demoMinifiedJson =
+  '{"model":"Gemo-2.7","stream":true,"limits":{"context":131072,"output":[8192,16384]},"flags":{"thinking":true,"vision":false,"null":null}}'
+
+const demoTs = `import { useState } from 'react'
+
+export function useCounter(initial = 0) {
+  const [count, setCount] = useState(initial)
+  return {
+    count,
+    increment: () => setCount((n) => n + 1),
+    reset: () => setCount(initial),
+  }
+}`
+
+/** شريحتا الأدوات/المهارة في الرسالة المرسلة — نفس عائلة التصميم الحية. */
+const chipStyles = `
+.gemo-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.gemo-tool-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 24%, transparent);
+  border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 8%, transparent);
+  color: var(--dsw-alias-brand-primary, #3964fe); font-size: 11.5px; font-weight: 600; }
+.gemo-skill-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #202430) 16%, transparent);
+  border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-label-primary, #202430) 6%, transparent);
+  color: var(--dsw-alias-label-secondary, #6e7480); font-size: 11.5px; font-weight: 600; }
+/* لوحة «/» داخل الـ harness: تُعرض عبر portal على body — ثابتة عادة؛
+   نجعلها داخل التدفق كي لا تغطي المحتوى في اللقطات الكاملة. */
+body:has(#design-harness-root) [class*="palette"] {
+  position: relative !important;
+  left: auto !important;
+  bottom: auto !important;
+  width: 460px !important;
+}
+`
+
+const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <section style={{ marginTop: 28 }}>
+    <h2 style={{ font: '600 13px/18px var(--ds-font-family, sans-serif)', color: '#888', margin: '0 0 10px' }}>{title}</h2>
+    {children}
+  </section>
+)
+
+const Harness = () => {
+  useEffect(() => {
+    const style = document.createElement('style')
+    style.textContent = chipStyles
+    document.head.appendChild(style)
+    return () => style.remove()
+  }, [])
+
+  // مهارات مفعّلة للعرض (مصدر لوحة «/» الحقيقي)
+  const enabled = useIntegrations((state) =>
+    state.skills.every((skill) => skill.enabled)
+      ? state.skills
+      : state.skills.filter((skill) => skill.enabled)
+  )
+  useSkillBank((state) => state.skills)
+  const demoSkills = enabled.slice(0, 4)
+  const fallbackSkills = [
+    { id: 'skill-gemo-writer', name: 'Gemo Writer', description: 'Use when the user needs emails, posts, articles or stories written from scratch.', enabled: true, builtIn: true, category: 'writing' as const, prompt: '', createdAt: 0 },
+    { id: 'skill-deep-research', name: 'Deep Research', description: 'Explore complex topics with structured, multi-source research.', enabled: true, builtIn: true, category: 'analysis' as const, prompt: '', createdAt: 0 },
+  ]
+  const skills = demoSkills.length > 0 ? demoSkills : fallbackSkills
+
+  return (
+    <div style={{ padding: 24, display: 'flex', flexDirection: 'column', maxWidth: 860, margin: '0 auto' }}>
+      <h1 style={{ font: '600 18px/24px sans-serif', margin: 0 }}>Design Harness — v2.24.0</h1>
+
+      <Section title="1 · TextShimmer (ShiningText gradient sweep: one layer, 1.2s linear, RTL-safe)">
+        <div style={{ fontSize: 15, fontWeight: 550 }}>
+          <TextShimmer text="Working for 10s" active />
+        </div>
+      </Section>
+
+
+      <Section title="3 · Code Block — html file · Code|Preview tabs + copy + fullscreen">
+        <CodeBlock code={demoHtml} infostring="tsx input_box.html" loading={false} />
+      </Section>
+
+      <Section title="4 · Code Block — plain code (no tabs)">
+        <CodeBlock code={demoTs} infostring="ts" loading={false} />
+      </Section>
+
+      <Section title="5 · Sent chips in chat (tools = blue · skill = gray)">
+        <div className="gemo-chip-row">
+          <span className="gemo-tool-chip">◎ Image</span>
+          <span className="gemo-tool-chip">◎ Deep Research</span>
+          <span className="gemo-skill-chip">⚗ Gemo Writer</span>
+        </div>
+      </Section>
+
+      <Section title="6 · Slash palette (/) — enabled skills">
+        <SkillSlashPalette
+          skills={skills as never}
+          activeIndex={0}
+          position={{ bottom: 460, left: 24, width: 460 }}
+          onHover={() => {}}
+          onSelect={() => {}}
+          onClose={() => {}}
+        />
+      </Section>
+
+      <Section title="7 · v2.14 Citations (beUI 2026) — markers + collapsible Sources + favicons">
+        <CitationsHarness />
+      </Section>
+
+      <Section title="8 · v2.14 Research timeline — unified search row + live ticker">
+        <ResearchHarness />
+      </Section>
+
+      <Section title="9 · v2.18 Vibe timeline — distinct operation icons, live loader, tree rail, search results card">
+        <VibeTimelineHarness />
+      </Section>
+
+      <Section title="10 · v2.19 Question card — Mistral reference: numbered rows, free-text row, circular send">
+        <VibeQuestionHarness />
+      </Section>
+
+      <Section title="11 · v2.20 Mermaid block — brand removed, Copy in its place, reversed buttons, single canvas">
+        <CodeBlock code={demoMermaid} infostring="mermaid" loading={false} />
+      </Section>
+
+      <Section title="12 · v2.21 Question dock from a real chat fence (the inline copy is deleted)">
+        <FenceQuestionHarness />
+      </Section>
+
+      <Section title="13 · v2.19 Question dock — rises out of the composer">
+        <QuestionDockHarness />
+      </Section>
+
+      <Section title="14 · v2.20 Fence meta through Markdown — filename after the language keeps Preview tabs">
+        <div style={{ maxWidth: 620 }}>
+          <Markdown
+            content={'```html demo-page.html\n<p>Fence metadata survives parsing.</p>\n```'}
+            loading={false}
+            cacheKey="harness-fence-meta"
+            disableLink
+          />
+        </div>
+      </Section>
+
+      <Section title="15 · v2.23 JSON quality — minified fence normalized to a 2-space pretty print + JSON palette">
+        <div style={{ maxWidth: 620 }}>
+          <Markdown
+            content={'```json\n' + demoMinifiedJson + '\n```'}
+            loading={false}
+            cacheKey="harness-v223-json"
+            disableLink
+          />
+        </div>
+      </Section>
+
+      <div style={{ height: 80 }} />
+    </div>
+  )
+}
+
+/* ---------- v2.14 visual harness ---------------------------------------------- */
+
+const demoSources: Source[] = [
+  { url: 'https://motion.dev/docs/react', title: 'Motion documentation', siteName: 'motion.dev', publishedAt: null, snippet: 'Layout-aware motion for the modern web.', siteIcon: null, index: 1 },
+  { url: 'https://www.w3.org/WAI/ARIA/apg/', title: 'WAI accessibility patterns', siteName: 'w3.org', publishedAt: null, snippet: 'ARIA authoring practices guide.', siteIcon: null, index: 2 },
+  { url: 'https://developers.cloudflare.com/workers/', title: 'Cloudflare Workers docs', siteName: 'cloudflare.com', publishedAt: null, snippet: 'Serverless at the edge.', siteIcon: null, index: 3 },
+  { url: 'https://react.dev/reference/react', title: 'React reference', siteName: 'react.dev', publishedAt: null, snippet: 'The React API reference.', siteIcon: null, index: 4 },
+]
+
+const demoAnswer = [
+  'Use layout-aware motion for newly appended results [citation:1] and preserve accessible',
+  ' disclosure behavior [citation:2] as the list grows. Deployment targets edge workers',
+  ' on Cloudflare [citation:3], built with the React reference [citation:4].',
+].join(' ')
+
+const CitationsHarness = () => {
+  const citations: CitationItem[] = toCitationItems(demoSources)
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <div style={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 14 }}>
+        <Markdown
+          content={demoAnswer}
+          loading={false}
+          cacheKey="harness-answer"
+          citationIdPrefix="harness-a"
+          disableLink={false}
+          sources={demoSources}
+        />
+        <div style={{ height: 10 }} />
+        <Citations entry="harness-a" citations={citations} />
+      </div>
+      <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+        <button type="button" onClick={() => focusCitation('harness-a', 'https://react.dev/reference/react')}>
+          focus marker 4 (row light-up)
+        </button>
+        <button type="button" onClick={() => closeCitations('harness-a')}>collapse</button>
+      </div>
+    </div>
+  )
+}
+
+const ResearchHarness = () => {
+  const [streaming, setStreaming] = useState(true)
+  useEffect(() => {
+    const timer = setInterval(() => setStreaming(false), 6000)
+    return () => clearInterval(timer)
+  }, [])
+  const reply = {
+    id: 'harness-reply',
+    role: 'assistant' as const,
+    createdAt: Date.now(),
+    model: null,
+    thinking: false,
+    status: 'done' as const,
+    blocks: [
+      {
+        type: 'research_progress' as const,
+        id: 'research_harness',
+        phase: 'searching' as const,
+        queries: ['gemo ai 2026 release notes', 'gemo citations beui design', 'cloudflare workers streaming limits'],
+        searched: 2,
+        read: 0,
+        sources: 9,
+        startedAt: Date.now() - 24_000,
+        sourceMap: demoSources.map((source) => ({
+          title: source.title,
+          url: source.url,
+          site: source.siteName,
+          citedBy: 1,
+        })),
+      },
+      {
+        type: 'server_tool_use' as const,
+        id: 'srv_harness_1',
+        name: 'web_search' as const,
+        input: { action: 'search' as const, queries: ['gemo ai 2026 release notes'] },
+        caller: { type: 'direct' as const },
+        kind: 'search' as const,
+      },
+      {
+        type: 'web_search_tool_result' as const,
+        tool_use_id: 'srv_harness_1',
+        kind: 'search' as const,
+        content: demoSources.map((source) => ({
+          type: 'web_search_result' as const,
+          title: source.title,
+          url: source.url,
+          snippet: source.snippet ?? '',
+          site_icon: null,
+          site_name: source.siteName,
+          encrypted_content: '',
+          page_age: null,
+        })),
+      },
+    ],
+  }
+  const view = buildReplyView(reply as never, streaming)
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <div style={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 14 }}>
+        <ActivityTimeline
+          steps={view.steps}
+          streaming={streaming}
+          variant="compact"
+          liveTitle="Thinking"
+          messageId="harness-b"
+          outcome={undefined}
+          renderPassThrough={() => null}
+        />
+        <Citations entry="harness-b" citations={toCitationItems(view.sources)} defaultOpen />
+      </div>
+    </div>
+  )
+}
+
+const vibeSources: Source[] = [
+  { url: 'https://www.bbc.com/news', title: 'World | Latest News & Updates | BBC News', siteName: 'BBC News', publishedAt: null, snippet: 'Latest world news.', siteIcon: null, index: 1 },
+  { url: 'https://www.aljazeera.com/news/', title: 'Breaking News, World News and Video from Al Jazeera', siteName: 'Al Jazeera', publishedAt: null, snippet: 'World news coverage.', siteIcon: null, index: 2 },
+  { url: 'https://abcnews.go.com/international', title: 'International News | World News, Videos & Photos - ABC News', siteName: 'abcnews.com', publishedAt: null, snippet: 'International news.', siteIcon: null, index: 3 },
+  { url: 'https://www.npr.org/sections/news/', title: 'News: U.S. and World News Headlines : NPR', siteName: 'NPR', publishedAt: null, snippet: 'News headlines.', siteIcon: null, index: 4 },
+  { url: 'https://www.reuters.com/world/', title: 'Reuters world news', siteName: 'reuters.com', publishedAt: '2026-12-18', snippet: 'World news from Reuters.', siteIcon: null, index: 5 },
+]
+
+const VibeTimelineHarness = () => {
+  const [streaming, setStreaming] = useState(true)
+  useEffect(() => {
+    const off = setTimeout(() => setStreaming(false), 20000)
+    return () => clearTimeout(off)
+  }, [])
+  const now = Date.now()
+  const reply = {
+    id: 'harness-vibe',
+    role: 'assistant' as const,
+    createdAt: now,
+    model: null,
+    thinking: true,
+    status: 'done' as const,
+    blocks: [
+      { type: 'thinking' as const, thinking: 'I should check the latest news and compose a concise answer.', startedAt: now - 1400, endedAt: now - 400 },
+      { type: 'server_tool_use' as const, id: 'srv_vibe', name: 'web_search' as const, input: { action: 'search' as const, queries: ['top world news today'] }, caller: { type: 'direct' as const }, kind: 'search' as const },
+      {
+        type: 'web_search_tool_result' as const,
+        tool_use_id: 'srv_vibe',
+        kind: 'search' as const,
+        content: vibeSources.map((source) => ({
+          type: 'web_search_result' as const,
+          title: source.title,
+          url: source.url,
+          snippet: source.snippet ?? '',
+          site_icon: null,
+          site_name: source.siteName,
+          encrypted_content: '',
+          page_age: null,
+        })),
+      },
+      {
+        type: 'thinking' as const,
+                        thinking:
+          'Now answer with the key points and cite the sources.\n\n```ts\nconst answer = craft({ concise: true, cited: true })\n```\n\nCheck each source before citing it.\n\n' +
+          'Paragraph one of the live reasoning keeps streaming so the list grows past its cap. '.repeat(6) +
+          '\n\n' +
+          'Paragraph two keeps the trigger reachable while the reader scrolls down. '.repeat(6),
+        startedAt: now - 300,
+      },
+    ],
+  }
+  const view = buildReplyView(reply as never, streaming)
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <div style={{ border: '1px solid rgba(0,0,0,0.08)', borderRadius: 14, padding: 14 }}>
+        <ActivityTimeline
+          steps={view.steps}
+          streaming={streaming}
+          variant="full"
+          liveTitle="Thinking"
+          thinkingReason="Working through your question · Medium"
+          messageId="harness-vibe"
+          outcome={undefined}
+          renderPassThrough={() => null}
+        />
+      </div>
+    </div>
+  )
+}
+
+const singleQuestionSpec: InteractiveSpec = {
+  kind: 'clarify',
+  question: 'Pick one example to try, or write your own.',
+  options: [
+    { id: 'concise', title: 'Remember that I prefer concise answers' },
+    { id: 'monday', title: 'Add to Knowledge that my weekly team meeting is on Monday' },
+    { id: 'sundays', title: 'Keep in mind that I go hiking on Sundays' },
+  ],
+  allowCustom: true,
+  skippable: true,
+}
+
+const multiStepSpec: InteractiveSpec = {
+  kind: 'clarify',
+  question: 'Two quick questions',
+  options: [],
+  steps: [
+    {
+      id: 'q1',
+      question: 'What should I call you?',
+      select: 'single',
+      options: [
+        { id: 'name', title: 'Use my name', description: 'Tell me what to call you' },
+        { id: 'skip', title: 'Skip for now', description: 'Answer without a name' },
+      ],
+      other: true,
+      freeText: false,
+    },
+    {
+      id: 'q2',
+      question: 'Which answer style do you prefer?',
+      select: 'single',
+      options: [
+        { id: 'short', title: 'Short and direct' },
+        { id: 'detail', title: 'Detailed with examples' },
+      ],
+      other: true,
+      freeText: false,
+    },
+  ],
+  allowCustom: true,
+  skippable: true,
+}
+
+const FenceQuestionHarness = () => {
+  const fence = [
+    'Here is what I found.',
+    '',
+    '```gemo-interactive',
+    JSON.stringify(singleQuestionSpec),
+    '```',
+  ].join('\n')
+  const spec = interactiveCardsOf(fence)[0] ?? singleQuestionSpec
+  return (
+    <div style={{ maxWidth: 620 }}>
+      <QuestionDock sessionId="harness-fence-session" messageId="harness-fence-msg" spec={spec} />
+    </div>
+  )
+}
+
+const QuestionDockHarness = () => (
+  <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <QuestionDock sessionId="harness-dock-session" messageId="harness-dock-msg" spec={singleQuestionSpec} />
+    <div
+      style={{
+        border: '1px solid var(--dsw-alias-border-l2)',
+        borderRadius: 20,
+        padding: '14px 16px',
+        color: 'var(--dsw-alias-label-tertiary)',
+        fontSize: 14,
+      }}
+    >
+      Ask anything…
+    </div>
+  </div>
+)
+
+const VibeQuestionHarness = () => (
+  <div style={{ maxWidth: 620, display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <InteractiveProvider sessionId="harness-session" messageId="harness-card-1">
+      <InteractiveCards spec={singleQuestionSpec} loading={false} docked />
+    </InteractiveProvider>
+    <InteractiveProvider sessionId="harness-session" messageId="harness-card-2">
+      <InteractiveCards spec={multiStepSpec} loading={false} docked />
+    </InteractiveProvider>
+  </div>
+)
+
+const mount = () => {
+  const host = document.createElement('div')
+  host.id = 'design-harness-root'
+  document.body.appendChild(host)
+  createRoot(host).render(<Harness />)
+}
+
+mount()

@@ -1,0 +1,38 @@
+- generic [active]:
+  - generic:
+    - generic [ref=e1]:
+      - generic [ref=e2]:
+        - generic [ref=e4]:
+          - generic [ref=e5]:
+            - generic [ref=e6]: Gemo
+            - generic [ref=e8]:
+              - button "Select chats" [ref=e9] [cursor=pointer]
+              - button "Close sidebar" [ref=e14] [cursor=pointer]
+          - button [ref=e18] [cursor=pointer]
+          - navigation "Main navigation" [ref=e22]:
+            - button "Skills Center" [ref=e23] [cursor=pointer]
+            - status "loading" [ref=e32]
+          - generic [ref=e53]:
+            - button "Notifications" [ref=e54] [cursor=pointer]
+            - button "Sign in" [ref=e60] [cursor=pointer]
+        - generic [aria-hidden]:
+          - navigation:
+            - button
+            - generic:
+              - generic:
+                - button
+              - generic:
+                - button
+              - generic:
+                - button
+              - generic:
+                - button
+            - generic:
+              - generic:
+                - button
+      - main [ref=e66]:
+        - status [ref=e69]:
+          - status [ref=e70]:
+            - generic [ref=e74]: Loading chats...
+    - status "Gemo AI" [ref=e75] [cursor=pointer]:
+      - button "Skip" [ref=e80]

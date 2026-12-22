@@ -1,0 +1,267 @@
+/* v1.18.0（用户命令根治）：ملفات Gemo بلا حاوية — الحاوية الخارجية حُذفت كليًا
+   (خلفية + إطار + زوايا + حشوة = صفر). الملفات مباشرة داخل رسالة Gemo:
+   أيقوناتها وأسماؤها وأنواعها وأحجامها + معاينة/تنزيل لكل ملف، ومسافات نظيفة.
+   أزرار المجموعة (لوحة الملفات / التشغيل الحي / ZIP) تبقى كأيقونات هادئة
+   أعلى القائمة بلا أي صندوق. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 12px;
+}
+
+/* رأس الأدوات: أيقونات هادئة فقط — لا خلفية ولا إطار ولا حشوة صندوق */
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 2px;
+}
+
+.count {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary, #61666d);
+  font-variant-numeric: tabular-nums;
+}
+
+.zipButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover-accent, rgba(38, 49, 72, 0.08));
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* ZIP 完成的轻反馈（图标短暂变绿） */
+.zipButtonDone {
+  color: var(--dsw-static-green-600, #16a34a);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+}
+
+/* 文件行：stagger 滑入（每行延迟 45ms，最多 8 行后归并） */
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-specific-input-major);
+  opacity: 0;
+  animation: fileRowIn 0.34s var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+/* v1.54.0（参考图）：行即卡 —— hover 只提亮底色与描边，不整行变色块 */
+.fileRow:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-color: var(--dsw-alias-border-l3);
+}
+
+@keyframes fileRowIn {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 36px 文件图标瓦：参考图的小方瓦（类型图标自带品牌色），中性细底衬托 */
+.fileIconBox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--dsw-alias-interactive-bg-hover-accent, rgba(38, 49, 72, 0.06));
+  overflow: hidden;
+}
+
+:global(body[data-ds-dark-theme]) .fileIconBox {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* 文件文字：名称（中等字重）+ 「类型 · 大小」小字灰色 */
+.fileText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.fileName {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14.5px;
+  line-height: 20px;
+  font-weight: 550;
+  color: var(--dsw-alias-label-primary);
+}
+
+.fileDir {
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
+  font-weight: 450;
+}
+
+.fileMeta {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
+  font-variant-numeric: tabular-nums;
+}
+
+/* v1.54.0（参考图 «Open»）：主动作常显 —— 不再是 hover 才浮现的图标；
+   品牌色轻底 + 细描边，与卡片同圆角语言。 */
+.openButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+  height: 32px;
+  margin-inline-start: 2px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent);
+    border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, transparent);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+
+  svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+/* 行内操作：仅图标的安静按钮，Hover 显底 */
+.fileAction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary, #8a8f99);
+  cursor: pointer;
+  outline: none;
+  opacity: 0.65;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    opacity 0.16s ease;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .fileRow:hover & {
+    opacity: 1;
+  }
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover-accent, rgba(38, 49, 72, 0.1));
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+  }
+}
+
+/* 预览按钮缺失时保持下载对齐 */
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .fileRow{
+    animation: none;
+    opacity: 1;
+  }
+
+/* ---------- v9.7.2 打开实时项目（多文件 Web 项目入口） ---------- */
+
+.liveButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--dsw-alias-brand-primary, #3964fe);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 9%, transparent);
+}
+
+.liveButton:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 16%, transparent);
+}
+
+.liveLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+}

@@ -1,0 +1,157 @@
+.frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  background-color: var(--dsw-alias-bg-base);
+  transition: background-color 0.35s var(--ds-ease-in-out);
+}
+
+
+.main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  transition: background-color 0.35s var(--ds-ease-in-out);
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+}
+
+/** 桌面侧栏收起/展开动画（v1.22.5 用户规格 «يتسكر مثل الصورة»）：
+ *  宽度 261px ↔ 66px（图标轨）平滑过渡（0.32s cubic-bezier，Motion System
+ *  Sidebar 档）；只动 width / opacity / transform，不触发 reflow 抖动。
+ *  body.motion-off 全局兜底自动退化为瞬切。 */
+.siderRail {
+  position: relative;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 261px;
+  height: 100%;
+  overflow: hidden;
+  transition: width 0.32s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+/* 收起目标宽度由组件注入（--rail-w），保证 TS/CSS 单一真源 */
+.siderRailClosed {
+  width: var(--rail-w, 66px);
+}
+
+.siderRailInner {
+  width: 261px;
+  height: 100%;
+  transition:
+    opacity 0.2s ease,
+    transform 0.3s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.siderRailInnerClosed {
+  opacity: 0;
+  transform: translateX(-16px);
+  pointer-events: none;
+}
+
+/* 收起态图标轨：延迟淡入 —— 等宽度让位到位再出现，一次连续变形 */
+.collapsedRail {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateX(-10px);
+  pointer-events: none;
+  transition:
+    opacity 0.22s ease,
+    transform 0.3s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.collapsedRailOpen {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition-delay: 0.12s;
+}
+
+/* ---------- v1.22.5：收起时的主区「曲线」（用户规格 «منحني السايد بار من الصورة»） ----------
+ * 主区变成圆角浮动卡片：与图标轨留空隙、四周内缩、大圆角、细环 + 柔影 ——
+ * 参考图中「深色边框包住圆角内容面板」的关系。展开时零内边距、零圆角，
+ * padding/radius/shadow 全部参与过渡，与侧栏宽度同一根曲线同时变形。
+ * v1.22.6（用户命令 «الثيمات الدارك لازم تكون نفسها لما يكون مفتوح نفسه لما يغلق»）：
+ * 卡片底色从 --dsw-alias-bg-layer-3 换成 --dsw-alias-bg-base —— layer-3 在深色主题
+ * 是 bluish-800（明显偏亮的灰面板），收起瞬间深色主题像「破了」；bg-base 与展开态
+ * 的主区底色逐像素一致（深色 = bluish-950，浅色 = 白），收起/展开只变形状不变主题。
+ * 壁纸模式已移除（v1.40.0）：主区恒用主题底色。 */
+.mainCard {
+  padding: 10px 12px 12px 8px;
+  border-radius: 20px;
+  background-color: var(--dsw-alias-bg-base);
+  box-shadow:
+    inset 0 0 0 1px var(--dsw-alias-border-l1),
+    0 16px 40px -26px rgba(20, 24, 34, 0.4);
+  overflow: hidden;
+  transition:
+    background-color 0.35s var(--ds-ease-in-out),
+    padding 0.32s cubic-bezier(0.32, 0.72, 0.24, 1),
+    border-radius 0.32s cubic-bezier(0.32, 0.72, 0.24, 1),
+    box-shadow 0.32s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.saveError {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-bg-base);
+  font-size: 14px;
+}
+
+.loadingView {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.loadingState {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 14px;
+  text-align: center;
+}
+
+@media not all and (min-width: 768px) {
+  /* v1.60.0 — الهاتف/أندرويد من الجذور:
+   * ① ارتفاع الإطار = dvh (مع 100vh كاحتياط للمحرّكات القديمة) لا 100vh الثابت؛
+   *    dvh يستبعد شريط النظام/العنوان الديناميكي فلا يمتد التطبيق تحته ولا يترك
+   *    فراغاً أزرق تحته.
+   * ② box-sizing حتى لا يُضاف أي حشو إلى الارتفاع.
+   * ③ أثناء لوحة المفاتيح يبقى متغيّر visualViewport هو المتحكّم (نفس المنطق).
+   * ④ الوصول إلى حافة الشاشة يبقى للطبقة الداكنة (.frame base) — شريط تنقّل
+   *    أندرويد يأخذ لونه من theme-color/المانيفست (كان #0059f8 الأزرق الساطع). */
+  .frame {
+    position: fixed;
+    top: var(--app-viewport-top, 0px);
+    bottom: auto;
+    box-sizing: border-box;
+    height: var(--app-viewport-height, 100vh);
+    height: var(--app-viewport-height, 100dvh);
+  }
+}

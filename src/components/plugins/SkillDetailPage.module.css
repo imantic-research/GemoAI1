@@ -1,0 +1,313 @@
+/**
+ * Skill 详情页 — v0.7.0 (P1.8):
+ * - الصفحة يسارية: عمود محتوى بعرض 65ch محاذاة يسار (لا توسيط)؛
+ * - Hero: أيقونة + الاسم + الوصف + الحالة في عمود يساري؛
+ * - 底部操作条：吸底 غير شفاف (خلفية صلبة بلا backdrop-filter) مع padding
+ *   سفلي يشمل المساحة الآمنة للهواتف (env safe-area)؛
+ * - 胶囊按钮纵排 —— 次级在上，主级在下。
+ */
+
+.container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.page {
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  /* P1.8 — مساحة سفلية كافية تحت الشريط السفلي غير الشفاف */
+  padding: 20px 24px 150px;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 14px 18px 132px;
+  }
+}
+
+/* ---------- 页头：back 箭头 + «Skill» ---------- */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  min-height: 36px;
+}
+
+.backButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.backButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.backButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+}
+
+.headerTitle {
+  margin: 0;
+  font-family: 'Geist', var(--dsw-font-family);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* ---------- P1.8 — Hero يساري: أيقونة + عمود نص (لا توسيط) ---------- */
+
+.hero {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 22px 0 22px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  text-align: start;
+}
+
+.heroText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.heroIcon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 6px;
+}
+
+.name {
+  margin: 0;
+  font-family: 'Geist', var(--dsw-font-family);
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--dsw-alias-label-primary);
+}
+
+.summary {
+  margin: 0;
+  /* P1.8 — الوصف بعرض قراءة مريح: 65 حرفاً */
+  max-width: 65ch;
+  font-size: 13.5px;
+  line-height: 21px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.stateBadge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.stateOn {
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent);
+}
+
+.stateOff {
+  color: var(--dsw-alias-label-tertiary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* ---------- SKILL.md 全文 ---------- */
+
+.instructions {
+  padding: 18px 0 8px;
+}
+
+/* P1.8 — نص المهارة أيضاً بعمود 65ch */
+.instructions :global(.ds-markdown),
+.instructions > * {
+  max-width: 65ch;
+}
+
+.sectionTitle {
+  margin: 0 0 10px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.empty {
+  padding: 48px 0;
+  text-align: center;
+  font-size: 14px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- P1.8 — 吸底操作条 غير شفاف: خلفية صلبة + padding سفلي آمن ---------- */
+
+.actionBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: auto;
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--dsw-alias-border-l2);
+  /* غير شفاف نهائياً — لا backdrop-filter ولا color-mix شفاف (P1.8) */
+  background: var(--dsw-alias-bg-base, #101014);
+}
+
+.actionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center; /* «لازمهم في وسط» — 水平垂直强制居中 */
+  width: 100%;
+  height: 48px;
+  padding: 0 20px;
+  text-align: center;
+  border-radius: 999px; /* Pill-shaped / fully rounded（用户规格） */
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+.actionButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.35));
+}
+
+/* 次级（Disable/Enable skill）：سطح خفيف فوق الشريط الصلب */
+.secondaryButton {
+  background: color-mix(in srgb, #ffffff 9%, transparent);
+  border-color: color-mix(in srgb, #ffffff 18%, transparent);
+  color: #f5f5f5;
+}
+
+.secondaryButton:hover {
+  background: color-mix(in srgb, #ffffff 14%, transparent);
+  border-color: color-mix(in srgb, #ffffff 24%, transparent);
+}
+
+/* 主级（Try skill）：زر مصمت فاتح فوق الشريط الداكن */
+.primaryButton {
+  background: color-mix(in srgb, #ffffff 92%, transparent);
+  border-color: color-mix(in srgb, #ffffff 46%, transparent);
+  color: #141414;
+}
+
+.primaryButton:hover {
+  background: #ffffff;
+}
+
+/* 浅色主题：تبقى الأزرار نفسها فوق الشريط الصلب الفاتح */
+body:not([data-ds-dark-theme]) .secondaryButton {
+  background: color-mix(in srgb, #000000 6%, transparent);
+  border-color: color-mix(in srgb, #000000 12%, transparent);
+  color: #1a1a1a;
+}
+
+body:not([data-ds-dark-theme]) .secondaryButton:hover {
+  background: color-mix(in srgb, #000000 10%, transparent);
+}
+
+body:not([data-ds-dark-theme]) .primaryButton {
+  background: color-mix(in srgb, #17181d 92%, transparent);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+body:not([data-ds-dark-theme]) .primaryButton:hover {
+  background: color-mix(in srgb, #26272e 94%, transparent);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    gap: 12px;
+    padding-top: 16px;
+  }
+
+  .heroIcon {
+    margin-top: 4px;
+  }
+}
+
+/* v2.6 — مقاسات تفاصيل المهارة على الهواتف: رأس مضغوط، اسم 20px، وشريط
+   إجراءات بلمسة 46px مع مساحة آمنة — بلا خروج عن الشاشة ولا أزرار دقيقة. */
+@media (max-width: 480px) {
+  .page {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 14px
+      calc(128px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .header {
+    margin-bottom: 10px;
+  }
+
+  .backButton {
+    width: 40px;
+    height: 40px;
+  }
+
+  .hero {
+    padding: 12px 0 16px;
+  }
+
+  .name {
+    font-size: 20px;
+    line-height: 27px;
+  }
+
+  .summary {
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .actionBar {
+    padding: 10px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+  }
+
+  .actionButton {
+    height: 46px;
+    font-size: 14.5px;
+  }
+}

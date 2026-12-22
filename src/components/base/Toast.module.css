@@ -1,0 +1,82 @@
+/* v-next — تصميم التنبيهات (notifications) على كل الأجهزة:
+ * شريحة عائمة حديثة بحواف 16px وزجاج ضبابي خفيف وظل ناعم، وحشو أضيق
+ * وخط أصغر بقليل — كلام أقل (انظر i18n) وجودة عرض أعلى على الديسكتوب
+ * والهاتف معاً. الألوان تبقى من متغيرات الثيم (dsw) فتطابق الثيمين. */
+
+.toast {
+  position: fixed;
+  top: calc(16px + env(safe-area-inset-top));
+  right: 0;
+  left: 0;
+  z-index: 2000;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(calc(100vw - 28px), 420px);
+  margin: 0 auto;
+  padding: 10px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--dsw-alias-border-inverted);
+  font-size: 13.5px;
+  line-height: 20px;
+  text-align: center;
+  word-break: break-word;
+  white-space: pre-wrap;
+  /* Mixed Arabic/English server messages keep each phrase's order. */
+  unicode-bidi: plaintext;
+  color: var(--dsw-static-neutral-100);
+  background-color: color-mix(in srgb, var(--dsw-alias-toast-bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.06),
+    0 8px 24px rgba(0, 0, 0, 0.12);
+  animation: enter 0.2s var(--ds-ease-in-out);
+  pointer-events: none;
+}
+
+/* With an icon: icon on the left, text left-aligned, block stays centered */
+.error {
+  display: flex;
+  text-align: left;
+}
+
+.icon {
+  display: flex;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-right: 7px;
+  /* Center with the first text line: (20 - 16) / 2 */
+  margin-top: 2px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* The whole toast ignores clicks; only the link is clickable */
+.link {
+  color: var(--dsw-static-blue-400);
+  text-decoration: none;
+  pointer-events: auto;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* الهاتف: شريحة أضيق ولمس أنظف دون قصّ النص */
+@media not all and (min-width: 768px) {
+  .toast {
+    top: calc(12px + env(safe-area-inset-top));
+    max-width: calc(100vw - 24px);
+    padding: 9px 14px;
+    font-size: 13px;
+    line-height: 19px;
+    border-radius: 14px;
+  }
+}

@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { test } from 'node:test'
+import { transformSync } from 'esbuild'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+
+const loadTs = async (rel) => {
+  const source = read(rel)
+  const { code } = transformSync(source, {
+    loader: 'ts',
+    format: 'esm',
+    target: 'node20',
+  })
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
+}
+
+const pulseMath = await loadTs('src/components/chatInput/pulseMath.ts')
+const morphMath = await loadTs('src/components/base/morphLoaderMath.ts')
+const snowMath = await loadTs('src/components/chatInput/snowMath.ts')
+
+test('ChatGPT ModelIntensitySlider files and ChatInput mount are fully removed', () => {
+  for (const rel of [
+    'src/components/chatInput/ModelIntensitySlider.tsx',
+    'src/components/chatInput/ModelIntensitySlider.module.css',
+    'src/components/chatInput/modelIntensity.ts',
+    'tests/model-intensity-slider.test.mjs',
+  ]) {
+    assert.equal(existsSync(resolve(root, rel)), false, `${rel} must be deleted`)
+  }
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(!chatInput.includes('ModelIntensitySlider'), 'ChatInput no longer imports or mounts ModelIntensitySlider')
+})
+
+test('pulseMath: attack/decay envelope peaks early and fades quietly', () => {
+  const start = pulseMath.computePulseEnvelope(0, false)
+  const peak = pulseMath.computePulseEnvelope(0.45, false)
+  const violet = pulseMath.computePulseEnvelope(0.85, false)
+  const quiet = pulseMath.computePulseEnvelope(2.4, false)
+  const still = pulseMath.computePulseEnvelope(0, true)
+
+  assert.equal(start.strength, 0)
+  assert.ok(peak.strength > 0.95, `peak strength=${peak.strength}`)
+  assert.ok(violet.strength > 0.5 && violet.strength < peak.strength)
+  assert.ok(quiet.strength > 0.25 && quiet.strength < 0.45, `quiet floor=${quiet.strength}`)
+  assert.ok(still.strength > 0.3 && still.strength < 0.6, `still strength=${still.strength}`)
+  // Hue sweeps from red/coral (~36 deg) through magenta/violet toward blue (~252 deg)
+  assert.notEqual(Math.round(start.hueDeg), Math.round(violet.hueDeg))
+})
+
+test('pulseMath: wrapPhaseSec clamps invalid/negative inputs safely', () => {
+  assert.equal(pulseMath.wrapPhaseSec(-1), 0)
+  assert.equal(pulseMath.wrapPhaseSec(Number.NaN), 0)
+  assert.ok(Math.abs(pulseMath.wrapPhaseSec(4.0) - 0.5) < 1e-6)
+  assert.equal(pulseMath.computeStarPitch(390), 8.2)
+  assert.equal(pulseMath.computeStarPitch(760), 10.4)
+})
+
+test('pulseMath: sampleStarCell produces valid positive star metrics inside ridge band', () => {
+  const env = pulseMath.computePulseEnvelope(0.45, false)
+  const darkCell = pulseMath.sampleStarCell(200, 95, 400, 170, env, 1, false)
+  const lightCell = pulseMath.sampleStarCell(200, 95, 400, 170, env, 1, true)
+  const edgeCell = pulseMath.sampleStarCell(0, 95, 400, 170, env, 1, false)
+
+  assert.ok(darkCell && darkCell.opacity > 0 && darkCell.radius > 0)
+  assert.ok(lightCell && lightCell.opacity < darkCell.opacity, 'light theme stays softer than dark')
+  assert.equal(edgeCell, null, 'left edge feathers smoothly to invisible')
+})
+
+test('morphLoaderMath: samples all 4 stages into valid closed SVG paths', () => {
+  assert.equal(morphMath.MORPH_STAGES.length, 4)
+  assert.deepEqual(
+    morphMath.MORPH_STAGES.map((s) => s.id),
+    ['sparkle', 'triangle', 'gear', 'hexagon']
+  )
+
+  const frames = [0, 0.33, 0.66, 1].map((p) => morphMath.sampleMorphFrame(p, 64, 96))
+  for (const frame of frames) {
+    assert.ok(frame.d.startsWith('M') && frame.d.endsWith('Z'), 'closed SVG path')
+    assert.ok(!frame.d.includes('NaN'), 'no NaN coordinates')
+    assert.equal(frame.stops.length, 3)
+  }
+  assert.equal(frames[0].stageIndex, 0)
+  assert.equal(frames[3].stageIndex, 3)
+  assert.ok(frames[3].rotationDeg > frames[0].rotationDeg)
+})
+
+test('ComposerLightPulse, EffortControl, and MorphLoader satisfy hit-test, cancel, and reduced-motion contracts', () => {
+  const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
+  assert.ok(pulseCss.includes('pointer-events: none'), 'pulse layer cannot intercept input')
+  assert.ok(pulseCss.includes('prefers-reduced-motion: reduce'))
+  assert.ok(pulseCss.includes('body.motion-off'))
+
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(chatInput.includes('sendingRef'), 'prevents duplicate rapid submissions')
+  assert.ok(chatInput.includes('<ComposerLightPulse'))
+  assert.ok(chatInput.includes('data-composer-pressed'))
+
+  const effortCss = read('src/components/session/EffortControl.module.css')
+  assert.ok(effortCss.includes('effort-frost-sweep'), 'frost sheen animation present')
+  assert.ok(effortCss.includes('effort-snow-drift'), 'crystalline snow-dust animation present')
+  assert.ok(effortCss.includes('prefers-reduced-motion: reduce'))
+
+  const morphTsx = read('src/components/base/MorphLoader.tsx')
+  assert.ok(morphTsx.includes("event.key === 'Escape'"), 'intro is skippable by keyboard')
+  assert.ok(morphTsx.includes('role="status"'))
+  assert.ok(morphTsx.includes('isReducedMotion'))
+  const morphCss = read('src/components/base/MorphLoader.module.css')
+  assert.ok(morphCss.includes('prefers-reduced-motion: reduce'))
+  assert.ok(morphCss.includes('body.motion-off'))
+})
+
+test('snowMath: creates deterministic flakes, steps downward, and wraps cleanly', () => {
+  const flakes = snowMath.createSnowflakes(24, 600, 180)
+  assert.equal(flakes.length, 24)
+  assert.ok(flakes.every((f) => Number.isFinite(f.x) && Number.isFinite(f.y) && f.speedY > 0))
+  assert.ok(flakes.some((f) => f.crystal) && flakes.some((f) => !f.crystal))
+
+  const beforeY = flakes[0].y
+  snowMath.stepSnowflakes(flakes, 0.05, 600, 180, 1.2)
+  assert.ok(flakes[0].y !== beforeY, 'flake advances vertically')
+
+  // Wrap past bottom and horizontal edges
+  flakes[0].y = 200
+  flakes[0].x = -20
+  snowMath.stepSnowflakes(flakes, 0.05, 600, 180, 2.0)
+  assert.ok(flakes[0].y < 0, 'flake wraps back above top edge')
+  assert.ok(flakes[0].x >= 0 && flakes[0].x <= 600, 'wrapped flake resets horizontally within bounds')
+})
+
+test('UI fixes: dot-free welcome, mobile New Chat icon, centered frosted effort label, and non-blocking snow', () => {
+  const welcome = read('src/components/session/Welcome.tsx')
+  assert.ok(!welcome.includes('DottedBackground'), 'dotted background is completely removed from Welcome')
+
+  const mobileHeader = read('src/components/session/MobileHeader.tsx')
+  const ternaryIndex = mobileHeader.indexOf('title === undefined')
+  const conditionalEnd = mobileHeader.indexOf(')}', ternaryIndex)
+  const newChatIndex = mobileHeader.lastIndexOf('IconNewChatOutline20')
+  assert.ok(ternaryIndex !== -1 && conditionalEnd > ternaryIndex, 'title conditional exists')
+  assert.ok(newChatIndex > conditionalEnd, 'newChat icon renders unconditionally after title block')
+
+  const effortTsx = read('src/components/session/EffortControl.tsx')
+  assert.ok(!effortTsx.includes('hintDot'), 'colored dot beside effort label is removed')
+  const effortCss = read('src/components/session/EffortControl.module.css')
+  assert.ok(effortCss.includes('justify-content: center'), 'effort label is centered')
+  assert.ok(effortCss.includes('effort-text-frost'), 'effort label has frosted snow shimmer animation')
+  assert.ok(effortCss.includes('-webkit-text-fill-color: currentColor'), 'reduced motion resets gradient clip to solid readable text')
+
+  const snowCss = read('src/components/chatInput/ComposerSnowOverlay.module.css')
+  assert.ok(snowCss.includes('pointer-events: none'), 'snow overlay never intercepts input')
+  assert.ok(snowCss.includes('prefers-reduced-motion: reduce'))
+  assert.ok(snowCss.includes('body.motion-off'))
+
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(chatInput.includes('<ComposerSnowOverlay'), 'composer mounts falling snow overlay')
+})
+

@@ -1,0 +1,66 @@
+const pad = (value: number, length = 2): string => String(value).padStart(length, '0')
+
+const toDate = (value: string | number | Date): Date | null => {
+  const date = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+export const formatDate = (
+  value: string | number | Date,
+  separator: '/' | '-' = '-'
+): string | null => {
+  const date = toDate(value)
+  if (!date) {
+    return null
+  }
+  return [pad(date.getFullYear(), 4), pad(date.getMonth() + 1), pad(date.getDate())].join(separator)
+}
+
+export const monthKey = (value: string | number | Date): string | null => {
+  const date = toDate(value)
+  return date ? `${date.getFullYear()}-${pad(date.getMonth() + 1)}` : null
+}
+
+export type DiffLine = { kind: 'same' | 'add' | 'del'; text: string }
+
+export const diffLines = (before: string, after: string): DiffLine[] => {
+  const a = before.split('\n')
+  const b = after.split('\n')
+  if (a.length * b.length > 400_000) {
+    return [
+      ...a.map((text) => ({ kind: 'del' as const, text })),
+      ...b.map((text) => ({ kind: 'add' as const, text })),
+    ]
+  }
+  const table: number[][] = Array.from({ length: a.length + 1 }, () => Array.from({ length: b.length + 1 }, () => 0))
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      table[i]![j] = a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!)
+    }
+  }
+  const result: DiffLine[] = []
+  let i = 0
+  let j = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      result.push({ kind: 'same', text: a[i]! })
+      i += 1
+      j += 1
+    } else if (table[i + 1]![j]! >= table[i]![j + 1]!) {
+      result.push({ kind: 'del', text: a[i]! })
+      i += 1
+    } else {
+      result.push({ kind: 'add', text: b[j]! })
+      j += 1
+    }
+  }
+  while (i < a.length) {
+    result.push({ kind: 'del', text: a[i]! })
+    i += 1
+  }
+  while (j < b.length) {
+    result.push({ kind: 'add', text: b[j]! })
+    j += 1
+  }
+  return result
+}

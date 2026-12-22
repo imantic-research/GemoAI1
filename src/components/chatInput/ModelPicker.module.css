@@ -1,0 +1,481 @@
+/**
+ * v3.6 — نافذة النموذج المدمجة (مرجع كلود، الصورة الأولى):
+ * رقاقة اسم النموذج وحدها في الصندوق، والقائمة العائمة فوقه (268px، زاوية
+ * 16px): قسم Models + صفوف نماذج مضغوطة (30px) مع علامة صح زرقاء للصف
+ * المختار + صف «Effort ›» لقيمة الجهد + صف Thinking بمفتاح تبديل حقيقي
+ * (36×20). مقاسات عالمية مضغوطة بدل الأحجام الكبيرة السابقة.
+ */
+
+/* ---------- زر اسم النموذج (v-next: بلا إطار رمادي) ----------
+ * الأمر «زيل الإطار المحطط حول Gemo-2.7»: الحالة الافتراضية شفافة تماماً —
+ * اسم الموديل نص هادئ داخل composer، والإطار الخفيف يظهر عند الحover/التركيز
+ * فقط. كل الألوان من متغيرات الثيم (dsw) فتطابق الثيمين بلا اختلاف. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  max-width: 220px;
+  height: var(--gemo-control-size, 38px);
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    color 0.16s var(--ds-ease-out, ease-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+.triggerOpen {
+  color: var(--dsw-alias-label-primary);
+}
+
+.triggerLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media not all and (min-width: 768px) {
+  .trigger {
+    max-width: 46vw;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+}
+
+@media not all and (min-width: 381px) {
+  .trigger {
+    max-width: 40vw;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  .triggerLabel {
+    max-width: 92px;
+  }
+}
+
+/* ---------- اللوحة الداخلية داخل الـ composer (v-next) ----------
+ * بلا نافذة عائمة: المحتوى يُعرض في slot داخل الصندوق نفسه — بلا حد،
+ * بلا ظل، بلا خلفية منفصلة. التمدد/الانكماش بحركة grid على .inlinePanel
+ * في ChatInput.module.css فيتمطط الصندوق نفسه. */
+.menu {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 2px 0 6px;
+  outline: none;
+}
+
+.menuSection {
+  padding: 3px 8px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: 1px;
+  max-height: 300px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* صفّا Effort وThinking ثابتان تحت قائمة النماذج: لا يتمرران معها. */
+.menuFooter {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 1px;
+}
+
+.searchWrap {
+  padding: 2px 4px 5px;
+}
+
+.searchInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12.5px;
+  outline: none;
+
+  &:focus {
+    border-color: var(--dsw-alias-label-tertiary);
+  }
+}
+
+.emptyRow {
+  padding: 7px 7px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.menuDivider {
+  display: block;
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--dsw-alias-border-l2);
+}
+
+/* ---------- صفوف النماذج ---------- */
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 30px;
+  padding: 5px 7px;
+  border: none;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.14s var(--ds-ease-in-out, ease-in-out);
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
+    outline: none;
+  }
+
+  /* v-next: بلا لون رمادي عند النقر/التمييز — التمييز بلون العلامة فقط */
+  &.optionHighlight .optionName {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.optionSelected {
+  background: transparent;
+
+  &:hover:not([aria-disabled='true']) {
+    background: transparent;
+  }
+}
+
+.optionSelected .optionName {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.optionSelected .optionCheck {
+  color: var(--dsw-alias-label-primary);
+}
+
+.optionSelected .optionTag {
+  background: var(--dsw-alias-bg-elevated);
+  color: var(--dsw-alias-label-secondary);
+}
+
+.optionText {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+  flex: 1;
+}
+
+.optionHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.optionName {
+  overflow: hidden;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.optionDesc {
+  color: var(--dsw-alias-label-caption);
+  font-size: 10.5px;
+  line-height: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.optionTag {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+.optionTagMax {
+  background: color-mix(in srgb, #7c5cff 12%, transparent);
+  color: #6a4ce0;
+}
+
+.optionTagFlash {
+  background: color-mix(in srgb, #0ea5e9 12%, transparent);
+  color: #0284c7;
+}
+
+.optionTagLite {
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  color: #b45309;
+}
+
+:global(body[data-ds-dark-theme]) .optionTagMax {
+  color: #a892ff;
+}
+
+:global(body[data-ds-dark-theme]) .optionTagFlash {
+  color: #6fc7f5;
+}
+
+:global(body[data-ds-dark-theme]) .optionTagLite {
+  color: #f3c26a;
+}
+
+.optionCheck {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--dsw-alias-label-primary);
+}
+
+.optionCheckHidden {
+  visibility: hidden;
+}
+
+.checkDraw {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.2;
+}
+
+/* ---------- صفا Effort و Thinking ---------- */
+.rowWrap {
+  display: block;
+}
+
+.optionCompact {
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 7px;
+}
+
+.effortValue {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.rowChevron {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+:global([dir='rtl']) .rowChevron {
+  transform: scaleX(-1);
+}
+
+/* ---------- مفتاح التبديل: 36×20 ---------- */
+.switch {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
+  transition: background-color 0.18s var(--ds-ease-out, ease-out);
+}
+
+.switchKnob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 0.18s var(--ds-ease-out, ease-out);
+}
+
+.switchOn {
+  background: var(--dsw-alias-label-primary);
+}
+
+.switchOn .switchKnob {
+  background: var(--dsw-alias-label-primary-inverted);
+  transform: translateX(16px);
+}
+
+.switchDisabled {
+  opacity: 0.45;
+}
+
+:global([dir='rtl']) .switchKnob {
+  left: auto;
+  right: 3px;
+}
+
+:global([dir='rtl']) .switchOn .switchKnob {
+  transform: translateX(-16px);
+}
+
+:global(body.motion-off) .switch,
+:global(body.motion-off) .switchKnob,
+:global(body.motion-reduced) .switch,
+:global(body.motion-reduced) .switchKnob {
+  transition: none;
+}
+
+/* ---------- الهاتف: قائمة أصغر (خطوط وأيقونات ومسافات) مع بقاء منطقة اللمس 44px ---------- */
+@media not all and (min-width: 480px) {
+  .menuSection {
+    padding: 2px 7px;
+    font-size: 9.5px;
+  }
+
+  .menuList {
+    gap: 0;
+  }
+
+  .menuDivider {
+    margin: 3px 6px;
+  }
+
+  .option {
+    gap: 6px;
+    min-height: 44px;
+    padding: 3px 7px;
+  }
+
+  .optionCompact {
+    gap: 6px;
+    min-height: 44px;
+    padding: 3px 7px;
+  }
+
+  .optionName {
+    font-size: 11.5px;
+    line-height: 15px;
+  }
+
+  .optionDesc {
+    font-size: 9.5px;
+    line-height: 12.5px;
+  }
+
+  .effortValue {
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  .optionCheck {
+    width: 14px;
+    height: 14px;
+  }
+
+  .checkDraw {
+    width: 12px;
+    height: 12px;
+  }
+
+  .rowChevron {
+    width: 12px;
+    height: 12px;
+  }
+
+  .switch {
+    width: 30px;
+    height: 17px;
+  }
+
+  .switchKnob {
+    top: 2.5px;
+    left: 2.5px;
+    width: 12px;
+    height: 12px;
+  }
+
+  .switchOn .switchKnob {
+    transform: translateX(13px);
+  }
+
+  :global([dir='rtl']) .switchKnob {
+    left: auto;
+    right: 2.5px;
+  }
+
+  :global([dir='rtl']) .switchOn .switchKnob {
+    transform: translateX(-13px);
+  }
+}
+
+/* شاشات ضيقة جدًا: خطوط ومسافات أصغر بدقة بلا تكبير يسبب قص */
+@media not all and (min-width: 360px) {
+  .menuSection {
+    padding: 2px 6px;
+  }
+
+  .optionName {
+    font-size: 11px;
+    line-height: 15px;
+  }
+
+  .optionDesc {
+    font-size: 9px;
+    line-height: 12px;
+  }
+
+  .optionCompact {
+    min-height: 40px;
+  }
+}

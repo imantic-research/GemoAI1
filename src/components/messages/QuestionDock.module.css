@@ -1,0 +1,83 @@
+/* Question dock — the live question card sits right above the composer and
+   rises out of it (Mistral Le Chat reference). On answer, the card fades
+   (card-out inside InteractiveCards) while the dock collapses its measured
+   height so the composer glides up in one motion (v2.22). */
+
+.dock {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  /* update-r6 — فرج أهدأ بين البطاقة وصندوق الإرسال (أمر «تداخل»): كانت
+     البطاقة تلتصق بالصندوق وظلها يندمج معه فيقرآن كتلة واحدة. */
+  margin-bottom: 10px;
+  animation: dock-rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* v2.23 — التتبع 1:1: البطاقة تملأ عرض الحوض كاملاً (وهو الآن بعرض عمود
+   الرسائل نفسه)، فحافتاها تطابقان حافتي صندوق الإرسال حرفياً — لا سقف
+   640px يزيحها يميناً عن الرقائق والنص في الشاشات العريضة. */
+.dock > * {
+  /* v2.24 — min-width: 0 يمنع أي طفل عريض من توسيع الحوض أفقيًا (الهاتف/آيفون) */
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* v2.22 — exit pass: the height was snapshotted into --exit-h; animate it to
+   zero together with the bottom margin, overflow hidden clips the fading
+   card. After DOCK_EXIT_MS the dock unmounts entirely. */
+.dockExit {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: var(--exit-h, 0px);
+  margin-bottom: 10px;
+  overflow: hidden;
+  animation: dock-collapse 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.dockExit > * {
+  width: 100%;
+  max-width: 100%;
+}
+
+@keyframes dock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.975);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dock-collapse {
+  to {
+    height: 0;
+    margin-bottom: 0;
+  }
+}
+
+:global(body.motion-off) .dock,
+:global(body.motion-reduced) .dock {
+  animation: none;
+}
+
+/* No motion: the exit collapses at once instead of animating. */
+:global(body.motion-off) .dockExit,
+:global(body.motion-reduced) .dockExit {
+  animation: none;
+  height: 0;
+  margin-bottom: 0;
+}
+
+@media not all and (min-width: 768px) {
+  .dock,
+  .dockExit {
+    margin-bottom: 6px;
+  }
+}

@@ -1,0 +1,54 @@
+/* v9.5 结构性修复（输入框与流式回答重叠的根因）：
+ * 滚动层与输入框彻底分离 —— container 只做纵向 flex，
+ * .scroll 是唯一滚动层（桌面 + 移动同一结构，不再分叉），
+ * footer（输入区）是 flex 尾部，永远在滚动内容「之后」排布：
+ * 高度变化（compact 收缩 / 回答增长）只会推挤布局，绝不覆盖。
+ * v1.15.0（用户命令「消息箱长大不得破坏底部输入区」）：滚动层再加固 ——
+ * overflow-x 先 hidden（旧引擎回退）再 clip（现代引擎，避免再生成横向滚动容器），
+ * 任何超宽子元素（超长代码行 / 长词 / 卡片）在滚动层边缘被裁剪，
+ * 布局宽度永不膨胀，输入区与底部控件永不位移。 */
+.container {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overflow-y: auto;
+  /* الجولة 14 — «خط سكرول لما تصير ما تعمله وإذا موجود زيله»: خط التمرير
+     على حافة المحادثة أُزيل نهائياً — لا مقبض في السكون ولا أثناء التمرير.
+     gutter يبقى ثابتاً حتى لا يقفز عرض المحتوى. */
+  scrollbar-gutter: stable;
+  scrollbar-width: none;
+  overscroll-behavior-y: contain;
+}
+
+.scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.column {
+  width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
+  max-width: calc(100% - 40px);
+  margin: 0 auto;
+  padding-bottom: 24px;
+}
+
+/* 消息箱本身：永不成为布局宽度的来源（子元素超宽一律向下换行 / 内部滚动） */
+.column > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* v0.7.1（用户命令 «في شات في الجزأ العلوي في مثل الضوء الخافت أو مائل بأزرق
+ * زيله»）：顶部毛玻璃幕布（.topFade — blur + 8% 品牌蓝洗色）从根部整体删除。
+ * 内容在顶缘干净离开，与 Claude 同款行为；不留任何死样式。 */

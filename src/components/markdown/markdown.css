@@ -1,0 +1,668 @@
+.ds-markdown {
+  font: var(--dsw-font-markdown-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* الجولة 16 — إصلاح قص النص المختلط من جذوره: dir="auto" على الجذر يحسب
+   الاتجاه مرة واحدة لكل المحتوى، فتُنفّذ الفقرات الإنجليزية داخل سياق عربي
+   من اليمين وتفيض يميناً/يساراً خارج الصندوق (حروف مقصوصة كـ«odge/egacy»).
+   unicode-bidi: plaintext يجعل كل فقرة/عنصر قائمة/عنوان يتبنى اتجاهه من
+   أول حرف قوي فيها — فقرة إنجليزية ← LTR كامل بلا فيض، عربية ← RTL كامل. */
+.ds-markdown p,
+.ds-markdown li,
+.ds-markdown h1,
+.ds-markdown h2,
+.ds-markdown h3,
+.ds-markdown h4,
+.ds-markdown h5,
+.ds-markdown h6 {
+  unicode-bidi: plaintext;
+}
+
+/* v2.24 (جودة الإخراج) — طباعة 2026: الفقرات وعناصر القائمة تتفادى يتيم
+   السطر الأخير (text-wrap: pretty) فوق توازن العناوين، فيبقى النص مضغوطاً
+   ومقروءاً في العربية والإنجليزية وبلا فجوة معلّقة في النهاية. */
+.ds-markdown p,
+.ds-markdown li {
+  text-wrap: pretty;
+}
+
+.ds-markdown strong {
+  font-weight: 600;
+}
+
+.ds-markdown img {
+  max-width: 100%;
+}
+
+.ds-markdown {
+  h1 {
+    font: var(--dsw-font-markdown-h1);
+  }
+  h2 {
+    font: var(--dsw-font-markdown-h2);
+  }
+  h3 {
+    font: var(--dsw-font-markdown-h3);
+  }
+  h4 {
+    font: var(--dsw-font-markdown-h4);
+  }
+  h5,
+  h6 {
+    font: var(--dsw-font-markdown-base-strong);
+  }
+}
+
+/* v2.23 (أمر «زيد حسن markdown system 2026 تصاميم») — طباعة 2026: العناوين
+   تُوازن أسطرها (text-wrap: balance) فلا يبقى سطر يتيم قصير تحت عنوان
+   طويل، مع تقارب بصري خفيف (letter-spacing سالب) للعناوين الكبيرة —
+   المعيار الحالي في واجهات الدردشة الحديثة. */
+.ds-markdown h1,
+.ds-markdown h2,
+.ds-markdown h3,
+.ds-markdown h4 {
+  text-wrap: balance;
+}
+
+.ds-markdown h1,
+.ds-markdown h2 {
+  letter-spacing: -0.012em;
+}
+.ds-markdown {
+  h1 strong,
+  h2 strong,
+  h3 strong,
+  h4 strong,
+  h5 strong,
+  h6 strong {
+    font-weight: inherit;
+  }
+}
+.ds-markdown {
+  h1,
+  h2,
+  h3 {
+    margin: 26px 0 12px 0;
+  }
+}
+.ds-markdown {
+  h4,
+  h5,
+  h6,
+  .ds-markdown-paragraph {
+    margin: 13px 0;
+  }
+}
+
+.ds-markdown .ds-markdown-paragraph,
+.ds-markdown li {
+  line-height: 1.72;
+}
+
+.ds-markdown {
+  h4 + ul,
+  h5 + ul,
+  h6 + ul,
+  h4 + ol,
+  h5 + ol,
+  h6 + ol {
+    margin-top: 8px;
+  }
+  h4:has(+ ul),
+  h5:has(+ ul),
+  h6:has(+ ul),
+  h4:has(+ ol),
+  h5:has(+ ol),
+  h6:has(+ ol) {
+    margin-bottom: 8px;
+  }
+}
+
+.ds-markdown a:not(.ds-a) {
+  color: var(--dsw-alias-brand-text);
+  transition: box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+  position: relative;
+  text-decoration: none;
+  border-left: 3px solid rgba(255 255 255 / 0);
+  border-right: 3px solid rgba(255 255 255 / 0);
+  border-top: 2px solid rgba(255 255 255 / 0);
+  border-bottom: 2px solid rgba(255 255 255 / 0);
+  margin-left: -3px;
+  margin-right: -3px;
+  &:hover,
+  :focus {
+    outline: none;
+    text-decoration: underline var(--dsw-alias-brand-text);
+  }
+}
+
+.ds-markdown a:not(.ds-a):focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-text);
+}
+
+.ds-markdown li > ul,
+.ds-markdown li > ol {
+  margin-top: 4px;
+}
+
+.ds-markdown ul,
+.ds-markdown ol {
+  margin: 16px 0;
+  padding-left: 18px;
+}
+.ds-markdown li:not(:first-child) {
+  margin-top: 6px;
+}
+.ds-markdown li::marker {
+  line-height: 28px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.ds-markdown ul > .ds-markdown-task-list-item {
+  list-style: none;
+}
+.ds-markdown ul > .ds-markdown-task-list-item > .ds-markdown-task-checkbox {
+  margin-left: -18px;
+}
+/* v1.24.3：مربع مهام مرسوم CSS بدل رموز نصية ☑/□ — جودة أعلى وسلوك متسق
+   مع الوضع الليلي (متغيرات النظام) وRTL */
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 1.5px solid var(--dsw-alias-label-secondary);
+  border-radius: 4px;
+  background: transparent;
+  box-sizing: border-box;
+}
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox[data-checked='true'] {
+  background: var(--dsw-alias-brand-primary, #2563eb);
+  border-color: var(--dsw-alias-brand-primary, #2563eb);
+}
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox[data-checked='true']::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(-45deg) translate(0.5px, -0.5px);
+}
+.ds-markdown .ds-markdown-task-list-item > .ds-markdown-task-checkbox + .ds-markdown-paragraph {
+  display: inline;
+}
+
+.ds-markdown ul ol,
+.ds-markdown ol ol {
+  list-style-position: inside;
+  padding-left: 0;
+  li p {
+    display: inline;
+  }
+}
+
+/* v2.23 — الفاصل الأفقي يتلاشى عند الحافتين (شريط شعاعي هادئ) بدل خط
+   صلب بعرض العمود: نفس مكان الـ hr ودوره، بصري 2026 أكثر نعومة. */
+.ds-markdown hr {
+  display: block;
+  border: none;
+  height: 1px;
+  margin: 32px 0;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--dsw-alias-border-l2) 18%,
+    var(--dsw-alias-border-l2) 82%,
+    transparent
+  );
+}
+
+/* ---------- الجولة 14 — «تبع تعمل إطار حول اي نص تعمله… ماتعملها ابدا»:
+   الاقتباس لم يعد بطاقة مُحاطة بإطار (خامة ملونة + زوايا) — يكتفى بالقاعدة
+   اليسرى الهادئة والإزاحة واللون الثانوي، فالنص يبقى نصاً بلا صندوق.
+   v2.23 — القاعدة تُصبغ بصبغة التطبيق الهادئة (brand 32%) بدل الرمادي
+   العام: توقيع لوني هادئ يتبع الـ Accent المختار، بلا أي إطار. */
+.ds-markdown blockquote {
+  margin: 16px 0;
+  padding: 2px 16px;
+  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
+  border-radius: 0;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* 引用内首尾段落不留多余空隙（保持紧凑） */
+.ds-markdown blockquote > .ds-markdown-paragraph {
+  margin: 8px 0;
+}
+
+/* ---------- v2.2.0-update (R5) — إعادة تصميم جداول الماركداون في الشات ----------
+ * بطاقة مستقلة (حد + استدارة + سطح مرتفع) بدل صفوف عائمة على خلفية
+ * الرسالة؛ رأس بصبغة Accent يتبع لون التطبيق، صفوف مقلّمة خفيفة، تفاوت
+ * تفاعلي أوضح، وخلايا ناقصة تنكمش بدل أن تتمدد. كله عبر رموز الثيم فقط
+ * (border-l1/l2/l3، bg-elevated، brand-primary، label-*) فيتكامل مع
+ * الفاتح والداكن وأي Accent يختاره المستخدم، وبخصائص منطقية (inline-start)
+ * تخدم الاتجاهين RTL/LTR بلا تكرار فيزيائي. */
+.ds-markdown table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  max-width: max-content;
+  min-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.ds-markdown th {
+  text-align: start;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  font: var(--dsw-font-markdown-table-head);
+  font-weight: 600;
+  max-width: min(30vw, 320px);
+  min-width: 90px;
+  text-wrap: balance;
+  color: var(--dsw-alias-label-secondary);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);
+}
+.ds-markdown td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l1));
+  font: var(--dsw-font-markdown-table);
+  max-width: min(30vw, 320px);
+  min-width: 90px;
+  vertical-align: top;
+}
+/* الخلايا الفارغة (خاصة حشوة نقص الأعمدة) تنكمش بدل أن ترث الحد الأدنى
+ * فتُوسّع الجدول بلا معنى */
+.ds-markdown td:empty {
+  min-width: 0;
+  width: 0;
+  padding-inline: 6px;
+}
+/* صفوف مقلّمة خفيفة: تمييز قراءة للجداول الطويلة بلا إثارة */
+.ds-markdown tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 2.5%, transparent);
+}
+/* آخر صف: بلا حد سفلي — نهاية نظيفة داخل البطاقة */
+.ds-markdown tbody tr:last-child td {
+  border-bottom: none;
+}
+/* تحويم الصف: طبقة تفاعل أوضح قليلًا من التقليم (مساعدة تتبع السطر) */
+.ds-markdown tbody tr:hover td {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+}
+
+/* v1.2.0: shadcn/ui CodeBlock ([data-slot=code-block]) يأتي بتاته الكامل — عزل تنسيق code المضمّن */
+.ds-markdown pre:not([data-slot="code-block"] pre) {
+  margin: 16px 0;
+  font-family: var(--ds-font-family-code);
+  overflow: auto;
+}
+
+/* v1.2.0：shadcn/ui CodeBlock（[data-slot=code-block]）自带完整排版 —— 隔离行内 code 样式 */
+.ds-markdown code:not([data-slot="code-block"] code) {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  font: var(--dsw-font-markdown-code);
+  font-family: var(--ds-font-family-code);
+  font-size: 0.86em !important;
+  background-color: var(--dsw-alias-markdown-inline-code);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent);
+  border-radius: 5px;
+  padding: 0 5px;
+  unicode-bidi: isolate;
+  direction: ltr;
+}
+.ds-markdown {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    code {
+      font: inherit;
+      font-family: var(--ds-font-family-code);
+    }
+  }
+}
+
+.ds-markdown {
+  table code {
+    font-size: 13px;
+  }
+}
+
+.ds-markdown-math.katex-display {
+  display: block;
+  text-align: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  padding: 4px;
+}
+
+.ds-markdown > * .ds-markdown-math {
+  margin: 16px 0;
+}
+
+.ds-markdown > * .ds-markdown-math:first-child {
+  margin-top: 0;
+}
+
+.ds-markdown > * .ds-markdown-math:last-child {
+  margin-bottom: 0;
+}
+
+.ds-markdown li > .ds-markdown-paragraph {
+  margin: 8px 0;
+}
+
+.ds-markdown li > *:first-child {
+  margin-top: 0;
+}
+
+.ds-markdown li > *:last-child:not(.md-code-block) {
+  margin-bottom: 0;
+}
+
+.ds-markdown .ds-markdown-paragraph:first-child {
+  margin-top: 0 !important;
+}
+
+.ds-markdown .ds-markdown-paragraph:last-child {
+  margin-bottom: 0 !important;
+}
+
+.ds-markdown > *:first-child {
+  margin-top: 0 !important;
+}
+
+.ds-markdown > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+.ds-markdown-html {
+  font-family: var(--ds-font-family-code);
+}
+
+/* v0.7.3 — اقتباسات المصادر انتقلت إلى ثلاثية prompt-kit Source
+   (قرص h-5 rounded-full بفافيكون + بطاقة تعويم w-80): أنماط
+   ds-markdown-cite القديمة أُزيلت من الجذور مع مكوّنها. */
+
+.ds-markdown .md-code-block {
+  margin: 16px 0;
+}
+
+.md-code-block {
+  --dsl-code-block-border-radius: 12px;
+  --dsl-code-block-content-font: var(--dsw-font-markdown-code-block);
+
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-markdown-code-block);
+  border-radius: var(--dsl-code-block-border-radius);
+}
+
+.md-code-block:not(:last-child) {
+  margin-bottom: 11px;
+}
+
+/* v1.58.0（用户截图 «صندوق كود مقطوع» — RTL 页面里代码块从左端被截断的根修）:
+ * 代码块整体是 **LTR 盒** —— RTL（阿语）页面里旧盒继承 RTL，横向滚动的锚定边
+ * 在右端，长行代码的左侧开头被裁掉且滚动条初始在右。ChatGPT 同款：代码块
+ * 永远 LTR（标题左 / 动作右 / 滚动从左起），正文方向与容器方向互不干扰。 */
+.md-code-block {
+  direction: ltr;
+}
+
+.md-code-block > pre {
+  font: var(--dsl-code-block-content-font);
+  padding: 16px;
+  margin: 0 !important;
+  /* v1.58.0: white-space 交给外壳（CodeBlockContent data-wrap 通道）——
+   * 旧的强制 pre-wrap + break-all 与外壳 overflow-auto 冲突，产生
+   * 「既换行又横向溢出」的混合态，是截断观感的另一半根因。 */
+}
+
+/* Clean table scroll wrapper with subtle hairline frame */
+.markdown-table-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  margin: 14px 0;
+  max-width: 100%;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
+  border-radius: 12px;
+  background: transparent;
+  scrollbar-width: thin;
+  scrollbar-color: var(--dsw-alias-label-dimmed) transparent;
+}
+
+@media (max-width: 640px) {
+  .ds-markdown {
+    font-size: 15px;
+  }
+
+  .ds-markdown h1,
+  .ds-markdown h2,
+  .ds-markdown h3 {
+    margin: 22px 0 10px 0;
+  }
+
+  .ds-markdown th,
+  .ds-markdown td {
+    padding: 8px 10px;
+    max-width: 72vw;
+    min-width: 72px;
+  }
+
+  .ds-markdown ul,
+  .ds-markdown ol {
+    padding-left: 16px;
+  }
+}
+
+.markdown-table-wrapper::-webkit-scrollbar {
+  height: 8px;
+}
+
+.markdown-table-wrapper::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: var(--dsw-alias-border-l3);
+}
+
+.markdown-table-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* جداول داخل blockquote: بطاقة أضيق حتى لا تكسر الهامش */
+blockquote .markdown-table-wrapper {
+  margin: 12px 0;
+}
+
+/* Mermaid — v2.18: the card, canvas padding and fullscreen sheet live in
+ * MermaidBlock.module.css. Only the diagram box and the status line are
+ * global so the compact Thinking card and the preview modal share them. */
+.md-mermaid-diagram {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  text-align: center;
+
+  > svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0 auto;
+  }
+}
+
+.md-mermaid-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 120px;
+  padding: 16px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13.5px;
+  text-align: center;
+}
+
+.md-mermaid-status::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--dsw-alias-label-secondary) 30%, transparent);
+  border-top-color: var(--dsw-alias-label-secondary);
+  animation: md-mermaid-spin 0.8s linear infinite;
+}
+
+@keyframes md-mermaid-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+body.motion-off .md-mermaid-status::before {
+  animation: none;
+}
+
+/* ---------- v9.6.1 长回答导航锚点：标题滚动定位时预留头部空间 ---------- */
+.ds-markdown h1,
+.ds-markdown h2,
+.ds-markdown h3,
+.ds-markdown h4 {
+  scroll-margin-top: 20px;
+}
+
+/* ---------- v9.6.1 Code Diff（```diff 逐行渲染：符号槽 + 行背景 + 统计胶囊） ---------- */
+
+.md-diff-pre {
+  margin: 0 !important;
+  padding: 10px 0 !important;
+  white-space: normal;
+  word-break: normal;
+}
+
+.md-diff-line {
+  display: flex;
+  align-items: flex-start;
+  min-height: 21px;
+  padding: 0 16px 0 0;
+  font-family: var(--ds-font-family-code);
+  font-size: inherit;
+  line-height: 21px;
+}
+
+.md-diff-gutter {
+  flex: none;
+  width: 28px;
+  text-align: center;
+  user-select: none;
+  color: var(--dsw-alias-label-dimmed);
+  font-weight: 600;
+}
+
+.md-diff-text {
+  flex: 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.md-diff-add {
+  background: color-mix(in srgb, var(--dsw-alias-state-success-secondary, #22c55e) 10%, transparent);
+}
+.md-diff-add .md-diff-gutter,
+.md-diff-add .md-diff-text {
+  color: var(--dsw-alias-state-success-primary, #168d4e);
+}
+
+.md-diff-del {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 9%, transparent);
+}
+.md-diff-del .md-diff-gutter,
+.md-diff-del .md-diff-text {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+.md-diff-meta {
+  color: var(--dsw-alias-brand-text);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 6%, transparent);
+  font-size: 0.92em;
+}
+
+/* 标题栏里的 +N −M 统计胶囊 */
+.md-diff-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  font-weight: 650;
+}
+.md-diff-statAdd {
+  color: var(--dsw-alias-state-success-primary, #168d4e);
+}
+.md-diff-statDel {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+/* ---------- 流式输出（Claude Code / ChatGPT 质感） ----------
+ * v1.48.4（用户命令 «لما يكتب و يضهر بي ازرق في شات هاذك … زيلها تراه مخرب»）：
+ * 行尾蓝色竖条光标已整个移除 —— 蓝色硬块在深色正文里始终读作「坏了的界面」，
+ * 且与逐字释出的淡入节奏互相打架。生成中的视觉信号由三处承担：
+ * ① 新块不做整块入场（v0.7.6: ds-block-in أُزيل) — ولادة الكلمات وحدها تعبّر عن «الكتابة»؛
+   * ② رأس النشاط: SquaresLoader 9 مربعات + TextShimmer (ShiningText sweep)؛
+ * ③ 输入框上方的 Stop 胶囊。不再在正文里放任何硬光标。 */
+/* v2.2 (OpenCode من الجذور): لا حركة على عقد نص المتن إطلاقاً — لا ولادة
+ * كلمات ولا دخول كتل ولا blur. الكشف يقوده usePacedText (paced-text-machine):
+ * الدفعات الصغيرة تُعرض فوراً في نفس الإطار، والتراكم الكبير يُكشف بشرائح
+ * 12ms (v2.24: ضعف السرعة) عند حدود الكلمات، فلا spike تحليل/تخطيط ولا
+ * وميض أثناء البث. */
+/* v2.2: إشارات التوليد الحية ثلاث فقط:
+ * ① رأس الخط الزمني (SquaresLoader + TextShimmer المعاد بناؤه على OpenCode)؛
+ * ② زر الإيقاف في صندوق الإرسال؛
+ * ③ سطر الحالة الحي في منطقة الرد (لا في صندوق الإرسال). لا مؤشر صلب في
+ *    المتن إطلاقاً. */
+
+/* v0.7.6 — ذيل البث المضبّب أُزيل من الجذور (أمر المستخدم: «في انميشن شادوا
+ * فيه تحت خط زيله في صندوق التفكير … مهم في تأثر مش انميشن بل تأثر يعمل شوي
+ * ضبابي متلاشي اسود تحت الجملة»).
+ * السبب: طبقة ::before بـ backdrop-filter blur(2.6px) + mask متدرّج على
+ * آخر عنصر في كل رسالة/تفكير — تُقرأ ظلاً أسود ضبابياً تحت السطر الأخير.
+ * الحذف كامل ولا عودة له. */
+
+/* v1.0.8 Interactive Response Engine：gemo-interactive 围栏流式闭合前的极轻占位 */
+.ds-markdown .ds-markdown-interactive-pending {
+  min-height: 10px;
+  margin: 6px 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  animation: ds-interactive-pending 1.2s var(--ds-ease-in-out) infinite;
+}
+
+@keyframes ds-interactive-pending {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 0.9;
+  }
+}
+
+body.motion-reduced .ds-markdown .ds-markdown-interactive-pending {
+  animation: none;
+}

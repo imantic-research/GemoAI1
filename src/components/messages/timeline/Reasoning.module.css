@@ -1,0 +1,233 @@
+/* Thinking (prompt-kit Reasoning) — v2.18 refinements: a quiet trigger with a
+   rotating chevron and a compact, readable reasoning column that inherits the
+   thread typography. No glass, no tail gradients, no boxes around prose. */
+
+.reasoning {
+  min-width: 0;
+}
+
+.trigger {
+  display: flex;
+  cursor: pointer;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+  /* v-next: سطر التفكير رمادي هادئ (tertiary) ومريح للقراءة */
+  color: var(--dsw-alias-label-tertiary);
+  border-radius: 8px;
+  text-align: start;
+  transition: color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-text);
+    outline-offset: 2px;
+  }
+}
+
+.triggerLabel {
+  min-width: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  color: inherit;
+}
+
+/* اللمعان الحي على سطر Thinking: جذر TextShimmer يعرّف متغيراته على نفسه،
+   فالتoverride لازم يستهدف الجذر مباشرة (data-active) بتخصيص أعلى. */
+.triggerLabel [data-active] {
+  --text-shimmer-base-color: var(--dsw-alias-label-tertiary);
+  --text-shimmer-peak-color: var(--dsw-alias-label-secondary);
+}
+
+.chevronWrap {
+  display: flex;
+  flex-shrink: 0;
+  transform: rotate(0deg);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.9;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- الفتح: سلايد-تلاشي ناعم عند كل فتح ---------- */
+.content {
+  overflow: hidden;
+  transition: max-height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.contentOpen .contentInner {
+  animation: reasoning-content-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes reasoning-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .content,
+:global(body.motion-reduced) .content {
+  transition: none;
+}
+
+:global(body.motion-off) .contentOpen .contentInner,
+:global(body.motion-reduced) .contentOpen .contentInner {
+  animation: none;
+}
+
+/* نص التفكير: 13.5px/1.62 مضغوط ومحكم، يبدأ من عمود نص التفعيل نفسه. */
+.contentInner {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13.5px;
+  line-height: 1.62;
+  padding: 3px 0 8px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* v0.7.7 — خط واحد ثابت داخل صندوق التفكير (13.5px/1.62) مهما كان نوع
+   المحتوى (نص خام أو Markdown) — لا قفزات حجم بين الفقرات والقوائم. */
+.contentInner :global(.ds-markdown) {
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.contentInner :global(.ds-markdown .ds-markdown-paragraph) {
+  margin: 0 0 8px !important;
+}
+
+.contentInner :global(.ds-markdown .ds-markdown-paragraph:last-child) {
+  margin-bottom: 0 !important;
+}
+
+.contentInner :global(.ds-markdown > *:last-child) {
+  margin-bottom: 0 !important;
+}
+
+.contentInner :global(.ds-markdown strong) {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.contentInner :global(.ds-markdown h1),
+.contentInner :global(.ds-markdown h2),
+.contentInner :global(.ds-markdown h3),
+.contentInner :global(.ds-markdown h4),
+.contentInner :global(.ds-markdown h5),
+.contentInner :global(.ds-markdown h6) {
+  margin: 10px 0 4px !important;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.contentInner :global(.ds-markdown > :first-child) {
+  margin-top: 0 !important;
+}
+
+.contentInner :global(.ds-markdown ul),
+.contentInner :global(.ds-markdown ol) {
+  margin: 6px 0;
+  padding-inline-start: 18px;
+}
+
+.contentInner :global(.ds-markdown li:not(:first-child)) {
+  margin-top: 3px;
+}
+
+.contentInner :global(.ds-markdown blockquote) {
+  margin: 7px 0;
+  padding: 0 12px;
+}
+
+.contentInner :global(.ds-markdown hr) {
+  margin: 12px 0;
+}
+
+.contentInner :global(.ds-markdown table) {
+  font-size: 12.5px;
+}
+
+.contentInner :global(.ds-markdown code:not([data-slot='code-block'] code)) {
+  font-size: 0.92em;
+}
+
+/* ---------- Compact code blocks inside Thinking ----------
+ * The regular chat code block is a 380px preview box. Inside reasoning that
+ * box swallows the whole thinking panel, so inside .contentInner the same
+ * block drops to its content with a 220px inner scroll, a thinner header and
+ * 12px code. Mermaid diagrams keep a shorter canvas. */
+.contentInner :global([data-slot='code-block']) {
+  margin: 8px 0;
+  border-radius: 10px;
+}
+
+.contentInner :global([data-slot='code-block'] > div:first-child) {
+  min-height: 34px;
+  padding: 4px 6px;
+  gap: 8px;
+}
+
+.contentInner :global([data-slot='code-block'] > div:last-child) {
+  height: auto;
+}
+
+.contentInner :global([data-slot='code-block'] > div:last-child pre) {
+  max-height: 220px;
+  padding: 10px 12px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.contentInner :global([data-slot='code-block'] iframe) {
+  height: 220px;
+}
+
+.contentInner :global([data-kind='mermaid'] .md-mermaid-status) {
+  min-height: 90px;
+}
+
+/* Mermaid canvas inside thinking: tighter padding, capped height. */
+.contentInner :global([data-kind='mermaid'] > div:last-child) {
+  max-height: 280px;
+  padding: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.contentInner :global([data-kind='mermaid'] [data-mermaid-canvas]) {
+  min-height: 0;
+  max-height: 280px;
+  padding: 10px 12px 14px;
+  overflow: auto;
+}

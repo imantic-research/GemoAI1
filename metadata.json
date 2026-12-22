@@ -1,0 +1,6 @@
+{
+  "name": "Gemo AI",
+  "description": "Gemo AI — Intelligent conversational workspace with adaptive response intelligence, deep context continuity, and Material UI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

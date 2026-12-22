@@ -1,0 +1,153 @@
+/* Google Gemini-inspired Composer Ambient Gradient & Four-Point Light Pulse
+ * (Open UI shots/1973 + snippets/095).
+ * Anchored cleanly to the composer box so the star wave always floats ABOVE
+ * the top edge regardless of textarea growth or expanded Effort/Model panels.
+ * Strictly decorative: pointer-events: none everywhere. */
+
+.root {
+  position: absolute;
+  inset-inline: -32px;
+  bottom: -14px;
+  top: -172px;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  overflow: visible;
+  opacity: 0.24;
+  transform: translateY(8px);
+  transition:
+    opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Soft ambient indigo/violet pool rising behind and above the composer */
+.ambientPool {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 100%;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 68% 58% at 50% 80%,
+    rgba(99, 102, 241, 0.14) 0%,
+    rgba(168, 85, 247, 0.08) 38%,
+    transparent 70%
+  );
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 34%, #000 100%);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:global(body[data-ds-dark-theme]) .ambientPool {
+  background: radial-gradient(
+    ellipse 72% 66% at 50% 78%,
+    rgba(49, 46, 129, 0.54) 0%,
+    rgba(88, 28, 135, 0.26) 36%,
+    rgba(23, 27, 62, 0.12) 56%,
+    transparent 74%
+  );
+}
+
+/* Star canvas floats directly above the composer top edge (+22px overlap behind its border) */
+.canvas {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  width: 100%;
+  height: 196px;
+  display: block;
+  pointer-events: none;
+}
+
+/* Subtle bottom glow bar breathing right beneath the composer capsule */
+.bottomGlow {
+  position: absolute;
+  inset-inline: 22px;
+  bottom: 0;
+  height: 36px;
+  border-radius: 999px;
+  pointer-events: none;
+  filter: blur(20px);
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(59, 130, 246, 0.55),
+    rgba(168, 85, 247, 0.62),
+    rgba(244, 63, 94, 0.46),
+    rgba(99, 102, 241, 0.55)
+  );
+  background-size: 200% 100%;
+  transition: opacity 0.45s ease;
+}
+
+.active .bottomGlow {
+  opacity: 0.28;
+  animation: pulse-bottom-drift 3.5s ease-in-out infinite;
+}
+
+:global(body[data-ds-dark-theme]) .active .bottomGlow {
+  opacity: 0.54;
+}
+
+@keyframes pulse-bottom-drift {
+  0% {
+    opacity: 0.28;
+    background-position: 0% 50%;
+    transform: scaleX(0.96);
+  }
+
+  22% {
+    opacity: 0.62;
+    background-position: 65% 50%;
+    transform: scaleX(1.02);
+  }
+
+  58% {
+    opacity: 0.42;
+    background-position: 100% 50%;
+    transform: scaleX(1);
+  }
+
+  100% {
+    opacity: 0.28;
+    background-position: 0% 50%;
+    transform: scaleX(0.96);
+  }
+}
+
+@media not all and (min-width: 520px) {
+  .root {
+    inset-inline: -16px;
+    top: -152px;
+    bottom: -10px;
+  }
+
+  .canvas {
+    height: 174px;
+  }
+}
+
+/* ---------- Reduced motion (app switch + OS preference) ---------- */
+:global(body.motion-off) .root,
+:global(body.motion-off) .ambientPool,
+:global(body.motion-off) .bottomGlow,
+:global(body.motion-reduced) .root,
+:global(body.motion-reduced) .ambientPool,
+:global(body.motion-reduced) .bottomGlow {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root,
+  .ambientPool,
+  .bottomGlow {
+    transition: none !important;
+    animation: none !important;
+  }
+}

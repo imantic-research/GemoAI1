@@ -1,0 +1,116 @@
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  /* 行级硬约束：徽记 / 勾选框 / 菜单按钮永远不可能把行撑出容器 ——
+     溢出即裁剪（标题自身已有单行省略号），横向滚动条无从出现 */
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  height: 40px;
+  padding-block: 9px;
+  padding-inline: 10px 6px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+
+  &.active {
+    background-color: var(--dsw-specific-sidebar-nav-item-active-accent);
+    /* v1.48.7（用户命令 «صلح تباهت موجود في سايد بار لما اغير Accent color»）：
+       激活行的文字不再借 brand-primary-invert（紫/绿/红 accent 下它=#ffffff，
+       白字落在浅色水洗底上=整行发白）。新变量按深浅主题给「可读的激活文字」：
+       浅色=深 accent 文字，暗色=近白 —— 任何 accent 下都清晰。 */
+    color: var(--dsw-specific-sidebar-nav-item-active-text, var(--dsw-alias-brand-primary-invert));
+  }
+
+  @media (hover: hover) {
+    &:not(.active):hover {
+      background-color: var(--dsw-specific-sidebar-nav-item-hover);
+    }
+
+    &:hover,
+    &.active {
+      .action {
+        display: flex;
+      }
+    }
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 18px;
+}
+
+/* 智能体会话的专家小化身（Meta AI 图标） */
+
+.action {
+  display: none;
+  flex-shrink: 0;
+  margin-inline-start: 4px;
+}
+
+/* ---------- 多选模式（2026 批量管理） ---------- */
+
+.itemSelecting {
+  box-shadow: none;
+}
+
+.item.selected {
+  background-color: var(--dsw-specific-sidebar-nav-item-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.renameInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--dsw-alias-brand-primary);
+  background-color: var(--dsw-specific-input-major);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+@media (hover: none) {
+  .action {
+    display: flex;
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .item {
+    height: 44px;
+    padding-block: 11px;
+    padding-inline: 12px 6px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+
+  .title {
+    line-height: 22px;
+  }
+
+  .renameInput {
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 16px;
+    font-size: 16px;
+  }
+}
+
+/* Long conversation lists: off-screen rows skip layout/paint until scrolled. */
+.item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}

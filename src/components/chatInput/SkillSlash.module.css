@@ -1,0 +1,140 @@
+/**
+ * Slash Skills — لوحة «/» للمهارات المفعّلة (v0.7.4).
+ * نفس لغة تصميم لوحة الأدوات: بطاقة 300px بحدود خفيفة، صف أيقونة + اسم +
+ * وصف بسطر واحد، ظهور متدرّج 28ms للصف، لا ظلال ثقيلة ولا زخارف.
+ */
+
+.palette {
+  position: fixed;
+  z-index: 80;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-elevated, #fff);
+  box-shadow:
+    0 2px 8px -2px rgba(20, 24, 34, 0.08),
+    0 14px 36px -10px rgba(20, 24, 34, 0.2);
+  animation: slash-palette-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  overflow: hidden;
+}
+
+@keyframes slash-palette-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.paletteClosing {
+  animation: slash-palette-out 0.12s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes slash-palette-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+:global(body.motion-off) .palette,
+:global(body.motion-reduced) .palette {
+  animation: none;
+}
+
+/* ---------- صف المهارة ---------- */
+
+.skillRow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  animation: slash-skill-row-in 0.26s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  transition: background 0.14s var(--ds-ease-in-out, ease-in-out);
+}
+
+@keyframes slash-skill-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(body.motion-off) .skillRow,
+:global(body.motion-reduced) .skillRow {
+  animation: none;
+}
+
+.skillRow:hover,
+.skillRowActive {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(20, 24, 34, 0.05));
+}
+
+.skillRow:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary, #3964fe);
+  outline-offset: -2px;
+}
+
+.skillIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  color: var(--dsw-alias-brand-primary, #3964fe);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 10%, transparent);
+}
+
+.skillText {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.skillName {
+  font-size: 13.5px;
+  font-weight: 570;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skillDesc {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

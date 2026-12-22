@@ -1,0 +1,81 @@
+/* TextShimmer — ShiningText sweep, rebuilt from the roots.
+   One gradient clipped to the text, one background-position sweep. No overlay
+   layers, so live labels can never render doubled or overlap neighbouring text.
+
+   Reference recipe (ShiningText):
+   linear-gradient(110deg, #404040, 35%, #fff, 50%, #404040, 75%, #404040)
+   with background-size 200% 100% and background-position 200% → -200%.
+
+   Theme: base = the theme's weak label color, peak = the strong label color.
+   No hard-coded colors, so every theme (light/dark/tinted) stays coherent. */
+
+.root {
+  --text-shimmer-step: 45ms;
+  --text-shimmer-duration: 1200ms;
+  --text-shimmer-base-color: var(--dsw-alias-label-secondary, #6e7480);
+  --text-shimmer-peak-color: var(--dsw-alias-label-primary, #1f2430);
+  display: inline-block;
+  max-width: 100%;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 220ms ease-out;
+}
+
+.root[data-active='true'] {
+  background-image: linear-gradient(
+    110deg,
+    var(--text-shimmer-base-color) 0%,
+    var(--text-shimmer-base-color) 35%,
+    var(--text-shimmer-peak-color) 50%,
+    var(--text-shimmer-base-color) 65%,
+    var(--text-shimmer-base-color) 100%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: text-shimmer-window var(--text-shimmer-duration) linear infinite;
+}
+
+.root[data-active='true'][data-dir='rtl'] {
+  animation-name: text-shimmer-text;
+}
+
+.root.fading {
+  transition: color 220ms ease-out;
+}
+
+@keyframes text-shimmer-window {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes text-shimmer-text {
+  from {
+    background-position: -200% 0;
+  }
+
+  to {
+    background-position: 200% 0;
+  }
+}
+
+/* Single motion switch (body.motion-off): sweep stops, label stays readable. */
+:global(body.motion-off) .root[data-active='true'] {
+  animation: none;
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+  color: inherit;
+  transition: none;
+}

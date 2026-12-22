@@ -1,0 +1,103 @@
+.anchor {
+  display: inline-flex;
+}
+
+.menu {
+  position: fixed;
+  z-index: 900;
+  box-sizing: border-box;
+  min-width: 124px;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: var(--dsw-specific-menu);
+  box-shadow:
+    0 0 1px rgba(0, 0, 0, 0.2),
+    0 0 4px rgba(0, 0, 0, 0.02),
+    0 12px 32px rgba(0, 0, 0, 0.08);
+  transform-origin: top center;
+}
+
+/* v9.6.1 出入场：升起 + 轻缩 + 淡入（160ms）→ 反向收拢（120ms）
+ * 与 motion.css 的 .motion-pop 同语言（Popup 160–220ms 规范） */
+.menuIn {
+  animation: menu-pop-in 0.16s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.menuOut {
+  animation: menu-pop-out 0.12s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes menu-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menu-pop-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(2px) scale(0.985);
+  }
+}
+
+:global(body.motion-off) .menuIn,
+:global(body.motion-off) .menuOut {
+  animation: none;
+}
+
+/* v1.0.7 Motion Full: reduce-motion kill gated by body.motion-reduced (appearance.ts) */
+:global(body.motion-reduced) .menuIn,
+  :global(body.motion-reduced) .menuOut{
+    animation: none;
+  }
+
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 24px;
+  color: var(--dsw-alias-label-primary);
+  /* v1.10.0 根修：显式透明底 + 键盘焦点环（全局 button 重置的双保险），
+   * 不再漏浏览器 UA 皮，深浅主题同一张菜单面板 */
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
+}
+
+.icon {
+  display: flex;
+  font-size: 16px;
+}
+
+.danger {
+  color: var(--dsw-alias-state-error-primary);
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover-danger);
+  }
+}

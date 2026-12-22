@@ -1,0 +1,217 @@
+/* v0.8.1 — «النقاط خرجت»: الحاوية تقصّ أي فائض من الخلفية المنقطة، فلا
+ * تصل النقاط إلى السايدبار ولا تفتح تمريراً أفقياً. */
+.container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+/* v3.4 (أمر «صندوق تبع شات … يصير دائما الأسفل و بي دقه» + «شد ايقونه و
+   حطه في وسط و صغر فيه»):
+   - الصندوق يبقى ملتصقاً بأسفل الشاشة دائماً (كما في جلسة المحادثة)؛
+   - منطقة البطل (التميمة + التحية + البطاقات) تتوسط المساحة المتبقية
+     أعلاه فقط — فلا يقفز الصندوق من الوسط إلى الأسفل عند أول رسالة. */
+.welcome {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 800px;
+  height: 100%;
+  margin: auto;
+  padding: 24px 32px 18px;
+}
+
+.hero {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  padding-top: 12px;
+}
+
+/* التميمة في الوسط فوق التحية — مقاسها الأصغر في GemoMascot.module.css */
+.heroMascot {
+  flex: none;
+  margin-bottom: 8px;
+}
+
+/* ---------- v1.43.0 入场动画（fade + rise 16px، stagger 70ms） ---------- */
+.enterTitle {
+  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.07s both;
+}
+
+.enterComposer {
+  animation: welcomeRise 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.21s both;
+}
+
+@keyframes welcomeRise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- كتلة التحية ---------- */
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 0 24px;
+}
+
+.title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* ---------- v2.6 — خط اليد تحت التحية ---------- */
+.flourish {
+  display: block;
+  width: 148px;
+  max-width: 58%;
+  height: 14px;
+  margin-top: 2px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.flourishLine,
+.flourishTail {
+  fill: none;
+  stroke: #d9764b;
+  stroke-dasharray: 170;
+  stroke-dashoffset: 170;
+  animation: flourishDraw 720ms cubic-bezier(0.22, 1, 0.36, 1) 380ms forwards;
+}
+
+.flourishLine {
+  opacity: 0.9;
+}
+
+.flourishTail {
+  opacity: 0.5;
+  animation-delay: 760ms;
+}
+
+:global(body[data-ds-dark-theme]) .flourishLine,
+:global(body[data-ds-dark-theme]) .flourishTail {
+  stroke: #f0a17d;
+}
+
+/* v2.7 — الخط تحت الاسم بالضبط */
+.nameUnder {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.flourishUnder {
+  position: absolute;
+  left: 0;
+  bottom: -5px;
+  display: block;
+  width: 100%;
+  height: 13px;
+  margin: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+@keyframes flourishDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.composer {
+  flex: none;
+  width: 100%;
+}
+
+/* ---------- Motion Studio 关闭 / 减弱动效：全部停帧 ---------- */
+:global(body.motion-off) .enterTitle,
+:global(body.motion-off) .enterComposer {
+  animation: none;
+}
+
+:global(body.motion-off) .flourishLine,
+:global(body.motion-off) .flourishTail {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+@media (max-width: 439px) {
+  .title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+}
+
+/* 窄屏（<768px）：نفس قاعدة «الصندوق دائماً في الأسفل» */
+@media not all and (min-width: 768px) {
+  .container {
+    flex-direction: column;
+  }
+
+  .welcome {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0 16px;
+    justify-content: flex-end;
+  }
+
+  .hero {
+    padding-top: 8px;
+  }
+
+  .heroMascot {
+    margin-bottom: 4px;
+  }
+
+  .titleBlock {
+    flex-shrink: 0;
+    margin: 0 0 12px;
+  }
+
+  .title {
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .flourish {
+    width: 118px;
+    height: 12px;
+  }
+
+  .flourishUnder {
+    bottom: -4px;
+    height: 11px;
+  }
+
+  .composer {
+    flex-shrink: 0;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+}

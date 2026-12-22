@@ -1,0 +1,351 @@
+/* Code Block — v0.7.5 (تصميم الصورة بالحرفية + إصلاح الجودة):
+ * صندوق موحّد مسطح كالمرجع: رأس [أيقونة + اسم ملف | تبويبات Code/Preview |
+ * نسخ + ملء الشاشة] ثم الجسم (كود / معاينة / فرق / ميريمايد) — لا ظلال، لا
+ * فواصل، لا زخارف؛ الفصل بالخلفية الأفتح من الصفحة فقط، والكود يخرج
+ * مرتباً بعرض الصندوق كاملاً (حماية data-slot="code-block" في TSX). */
+
+.block {
+  --cb-radius: 12px;
+  direction: ltr;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--dsw-alias-border-l2, rgba(20, 24, 34, 0.1));
+  border-radius: var(--cb-radius);
+  background: var(--dsw-alias-markdown-code-block, #f7f8fa);
+  overflow: hidden;
+  /* v0.8.1 — «زيل الحركة تبع إنه يعمل تمطّط»: الحركة صارت تعتيماً خالصاً.
+     لا إزاحة ولا تحجيم (كان translateY 4px يقرأ كتمطّط/اهتزاز)، وهذا يمنع
+     أي حركة على الحدود أو الارتفاع أثناء البث. */
+  animation: cb-in 0.22s ease both;
+}
+
+@keyframes cb-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* المفتاح الوحيد للحركة */
+:global(body.motion-off) .block {
+  animation: none;
+}
+
+/* ---------- الرأس (كالمرجع: نفس سطح الصندوق، بلا خط فاصل) ---------- */
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 8px 6px 14px;
+}
+
+.langLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--ds-font-family-code, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary, #6e7480);
+}
+
+/* v0.7.7 — بلا اسم ملف في الرأس (كالمرجع): التبويبات يساراً والأزرار يميناً. */
+
+/* ---------- التبويبات (Code | Preview) — كبسولة كالمرجع، بلا حدود مضافة ---------- */
+
+.tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--dsw-alias-interactive-bg-hover, rgba(20, 24, 34, 0.05));
+}
+
+.tab {
+  appearance: none;
+  border: none;
+  border-radius: 6px;
+  padding: 0 10px;
+  height: 24px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #6e7480);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 24px;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    color 0.14s ease;
+
+  &:hover {
+    color: var(--dsw-alias-label-primary, #1f2430);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--dsw-alias-bg-elevated, #ffffff);
+    color: var(--dsw-alias-label-primary, #1f2430);
+  }
+}
+
+/* لسان «Code» ثابت للكتل بلا معاينة: نفس شكل التبويب النشط بلا تفاعل */
+.tabStatic {
+  background: var(--dsw-alias-bg-elevated, #ffffff);
+  color: var(--dsw-alias-label-primary, #1f2430);
+  cursor: default;
+}
+
+/* ---------- الأزرار (نسخ + ملء الشاشة) ---------- */
+
+.actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.actionButton {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary, #6e7480);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover, rgba(20, 24, 34, 0.05));
+    color: var(--dsw-alias-label-primary, #1f2430);
+  }
+
+  &:active {
+    background: var(--dsw-alias-interactive-bg-active, rgba(20, 24, 34, 0.09));
+  }
+}
+
+/* نص + أيقونة (زر Copy في رأس Mermaid) */
+.actionButtonLabel {
+  width: auto;
+  gap: 5px;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* ---------- الجسم: الكود (مرتباً بعرض الصندوق كاملاً كالمرجع) ---------- */
+
+/* v0.8.1 — «مقاسه خليه مثل تبع preview نفسها بي دقة»: جسم الصندوق صار
+ * بارتفاع ثابت (380px = ارتفاع المعاينة نفسه)، فالصندوق لا يغيّر مقاسه مهما
+ * كان طول الكود أو سرعة البث — الكود الأطول يمرّر داخلياً. */
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 380px;
+  min-height: 0;
+}
+
+.pre {
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 16px 20px 18px;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  min-height: 0;
+  max-height: none;
+  font-family: var(--ds-font-family-code, ui-monospace, monospace);
+  font-size: 13px;
+  font-variant-ligatures: contextual;
+  line-height: 1.7;
+  tab-size: 2;
+}
+
+.code {
+  display: block;
+  white-space: pre;
+  /* حماية مضاعفة: حتى لو خرق سطرٌ خارجي قاعدة، يبقى الكود كتلة بعرض
+     الصندوق لا بطاقة رمادية بحجم المحتوى (عيب الصورة 1) */
+  width: 100%;
+  background: none;
+  padding: 0;
+}
+
+/* ---------- الجسم: المعاينة ---------- */
+
+.previewFrame {
+  display: block;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 380px;
+  border: none;
+  background: #ffffff;
+}
+
+/* الفرق (diff) يملأ الجسم الثابت بدل أن يحدد ارتفاعه */
+.body > :global(.md-diff-pre) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+}
+
+.previewSurface {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  min-height: 0;
+  height: 380px;
+  background: #ffffff;
+}
+
+.previewImage {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.previewMarkdown {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 18px;
+  overflow: auto;
+  background: var(--dsw-alias-bg-base, #ffffff);
+}
+
+/* ---------- عرض كامل (v0.8.1 — «مش نافذة منبثقة بل نافذة كاملة») ----------
+ * الزر صار يفتح الصندوق على الشاشة كلها: لا طبقة معتمة حول نافذة صغيرة،
+ * ولا حواف مستديرة، ولا هامش — الرأس ثابت أعلى الشاشة والجسم يأخذ الباقي. */
+
+.fullscreenLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: block;
+  padding: 0;
+  background: var(--dsw-alias-bg-base, #fff);
+  animation: cb-fs-in 0.16s ease both;
+}
+
+@keyframes cb-fs-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.fullscreenPanel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border: none;
+  border-radius: 0;
+  background: var(--dsw-alias-markdown-code-block, #f7f8fa);
+  overflow: hidden;
+  animation: cb-fs-panel-in 0.16s ease both;
+}
+
+/* رأس العرض الكامل: تبويبات في الوسط وأزرار على اليمين — نفس ترتيب المرجع */
+.fullscreenPanel > .header {
+  position: relative;
+  flex: none;
+  min-height: 52px;
+  padding: 8px 12px;
+  /* الفصل بلون السطح (رأس أفتح/أغمق من الجسم) لا بخط — الرأس مسطّح كالمرجع */
+  background: var(--dsw-alias-bg-base, #fff);
+}
+
+.fullscreenPanel > .header > .tabs {
+  margin: 0 auto;
+}
+
+.fullscreenPanel > .header > .actions {
+  position: absolute;
+  inset-inline-end: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  margin: 0;
+}
+
+@keyframes cb-fs-panel-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.fullscreenBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  height: auto;
+
+  /* الكود والمعاينة يملآن ارتفاع الشاشة بعد الرأس، والتمرير داخلي */
+  > pre {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  > iframe {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+
+  > div {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+}
+
+
+@media (max-width: 640px) {
+  .header {
+    padding: 4px 6px 4px 12px;
+  }
+
+  .actionButton {
+    width: 38px;
+    height: 38px;
+  }
+
+  .body {
+    height: 300px;
+  }
+
+  .previewFrame,
+  .previewSurface {
+    height: 300px;
+  }
+}
