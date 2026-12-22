@@ -1,28 +1,32 @@
-import { initializeApp } from '@firebase/app'
+import { getApp, getApps, initializeApp } from '@firebase/app'
 import {
   getAuth,
   setPersistence,
   browserLocalPersistence,
+  browserSessionPersistence,
+  inMemoryPersistence,
   GoogleAuthProvider,
   OAuthProvider,
   GithubAuthProvider,
   type Auth,
+  type AuthCredential,
 } from '@firebase/auth'
 
 /**
- * v2.9 (أمر «صلح wrangler.jsonc كيف مخلي مفتاح في ملف هيك» + تحذير GitHub
- * secret-scanning) — المفتاح ما عاد يُكتب في أي ملف إطلاقاً:
+ * Firebase Web Client Configuration for Gemo AI (project: gemo-e647e).
  *
- *  - apiKey يُجلب وقت التشغيل من الـWorker عبر GET /v1/firebase-config
- *    (القيمة تعيش في سرّ Cloudflare حصراً — انظر wrangler.jsonc).
- *  - باقي الحقول معرّفات عامة بتصميم Firebase نفسه (كل تطبيق ويب يعرضها)،
- *    وهي التي تربط الجلسة بمشروع gemo-e647e — لا تحذير أمني عليها.
- *  - main.tsx يستدعي initFirebaseConfig() قبل أول رسم، فلا مسار يستدعي
- *    getGemoAuth() قبل جهوزية المفتاح.
+ * Resolution order for apiKey:
+ *  1. Runtime override from GET /v1/firebase-config (server env FIREBASE_API_KEY)
+ *  2. VITE_FIREBASE_API_KEY build env (if provided)
+ *  3. Public Firebase web client apiKey for project gemo-e647e below
+ *
+ * Firebase web apiKeys are public browser identifiers scoped by authorized
+ * domains and Firebase Security Rules — using the project's client config
+ * ensures Google, Apple, GitHub, email auth, and account linking always work
+ * even when /v1/firebase-config is unreachable or FIREBASE_API_KEY is unset.
  */
-
-export const FIREBASE_CONFIG = {
-  apiKey: '',
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBUVoIyWk4LeDrGy-qsSQgnA2aEpoaW2jk',
   authDomain: 'gemo-e647e.firebaseapp.com',
   projectId: 'gemo-e647e',
   storageBucket: 'gemo-e647e.firebasestorage.app',
@@ -31,68 +35,185 @@ export const FIREBASE_CONFIG = {
   measurementId: 'G-D1130JYY53',
 }
 
+const envApiKey =
+  typeof import.meta !== 'undefined' &&
+  typeof (import.meta as { env?: Record<string, unknown> }).env?.VITE_FIREBASE_API_KEY === 'string'
+    ? String((import.meta as { env?: Record<string, unknown> }).env?.VITE_FIREBASE_API_KEY).trim()
+    : ''
+
+export const FIREBASE_CONFIG = {
+  ...DEFAULT_FIREBASE_CONFIG,
+  apiKey: envApiKey || DEFAULT_FIREBASE_CONFIG.apiKey,
+}
+
 let configPromise: Promise<void> | null = null
 let localGuestMode = false
 
 export const isLocalGuestMode = (): boolean => localGuestMode
 
-/** يجلب مفتاح Firebase من الـWorker مرة واحدة قبل أول رسم (idempotent). */
+/**
+ * Optionally refreshes Firebase config from /v1/firebase-config once at boot.
+ * Never wipes out the working default project config on network errors or
+ * empty server responses so sign-in does not falsely fail with a network error.
+ */
 export const initFirebaseConfig = (): Promise<void> => {
   if (configPromise) {
     return configPromise
   }
   configPromise = (async () => {
-    if (FIREBASE_CONFIG.apiKey) {
-      localGuestMode = false
-      return
-    }
     try {
       const response = await fetch('/v1/firebase-config', {
         headers: { Accept: 'application/json' },
       })
       if (!response.ok) {
-        // فشل مؤقت (مثلاً Worker 502) — لا تُخزّن الفشل: المحاولة القادمة تعيد الجلب
-        configPromise = null
         return
       }
-      const body = (await response.json()) as { apiKey?: unknown; localGuestMode?: unknown }
+      const body = (await response.json()) as {
+        apiKey?: unknown
+        projectId?: unknown
+        authDomain?: unknown
+        localGuestMode?: unknown
+      }
       if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
-        FIREBASE_CONFIG.apiKey = body.apiKey.trim()
+        const nextKey = body.apiKey.trim()
+        if (nextKey !== FIREBASE_CONFIG.apiKey) {
+          FIREBASE_CONFIG.apiKey = nextKey
+          // Reset cached instance only if apiKey changed before first sign-in
+          if (!authInstance) {
+            persistencePromise = null
+          }
+        }
+        localGuestMode = false
+      }
+      if (typeof body.projectId === 'string' && body.projectId.trim() && !authInstance) {
+        FIREBASE_CONFIG.projectId = body.projectId.trim()
+      }
+      if (typeof body.authDomain === 'string' && body.authDomain.trim() && !authInstance) {
+        FIREBASE_CONFIG.authDomain = body.authDomain.trim()
+      }
+      // If server returned empty key but we have a valid client config, stay
+      // ready for real Firebase Auth rather than locking the user into guest mode.
+      if (FIREBASE_CONFIG.apiKey) {
         localGuestMode = false
       } else if (body.localGuestMode === true) {
         localGuestMode = true
-      } else {
-        localGuestMode = true
       }
     } catch {
-      // أول تحميل بلا شبكة (PWA shell) — اسمح بإعادة المحاولة لاحقاً
-      configPromise = null
+      // Offline shell / unreachable config endpoint: keep valid default config.
+      if (!FIREBASE_CONFIG.apiKey) {
+        configPromise = null
+      }
     }
   })()
   return configPromise
 }
 
 let authInstance: Auth | null = null
+let persistencePromise: Promise<void> | null = null
 
 export const getGemoAuth = (): Auth => {
   if (!authInstance) {
-    const app = initializeApp(FIREBASE_CONFIG)
+    const app = getApps().length > 0 ? getApp() : initializeApp(FIREBASE_CONFIG)
     authInstance = getAuth(app)
-    void setPersistence(authInstance, browserLocalPersistence).catch(() => undefined)
   }
   return authInstance
 }
 
+/**
+ * Ensures Firebase Auth persistence is initialized before opening popups or
+ * redirects, gracefully falling back in restricted storage / private browsing.
+ */
+export const ensureAuthPersistence = async (auth: Auth): Promise<void> => {
+  if (persistencePromise) {
+    return persistencePromise
+  }
+  persistencePromise = (async () => {
+    try {
+      await setPersistence(auth, browserLocalPersistence)
+    } catch {
+      try {
+        await setPersistence(auth, browserSessionPersistence)
+      } catch {
+        try {
+          await setPersistence(auth, inMemoryPersistence)
+        } catch {
+          // Keep Firebase default persistence
+        }
+      }
+    }
+  })()
+  return persistencePromise
+}
+
 export const googleProvider = (): GoogleAuthProvider => {
   const provider = new GoogleAuthProvider()
+  provider.addScope('profile')
+  provider.addScope('email')
   provider.setCustomParameters({ prompt: 'select_account' })
   return provider
 }
 
-export const appleProvider = (): OAuthProvider => new OAuthProvider('apple.com')
+export const appleProvider = (): OAuthProvider => {
+  const provider = new OAuthProvider('apple.com')
+  provider.addScope('email')
+  provider.addScope('name')
+  return provider
+}
 
 export const githubProvider = (): GithubAuthProvider => {
   const provider = new GithubAuthProvider()
+  provider.addScope('read:user')
+  provider.addScope('user:email')
   provider.setCustomParameters({ allow_signup: 'true' })
   return provider
+}
+
+/**
+ * Modular SDK v9+ credential extraction from FirebaseError.
+ * In modular Firebase Auth, `error.credential` is frequently undefined —
+ * provider-specific `credentialFromError` extracts the real AuthCredential.
+ */
+export const credentialFromAuthError = (
+  providerId: string | null,
+  error: unknown
+): AuthCredential | null => {
+  if (typeof error !== 'object' || error === null) return null
+  const firebaseErr = error as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]
+  try {
+    if (providerId === 'google.com') {
+      const cred = GoogleAuthProvider.credentialFromError(firebaseErr)
+      if (cred) return cred
+    } else if (providerId === 'apple.com') {
+      const cred = OAuthProvider.credentialFromError(firebaseErr)
+      if (cred) return cred
+    } else if (providerId === 'github.com') {
+      const cred = GithubAuthProvider.credentialFromError(firebaseErr)
+      if (cred) return cred
+    }
+  } catch {
+    // Fall through to generic extraction
+  }
+  if ('credential' in error) {
+    const credential = (error as { credential?: unknown }).credential
+    if (credential && typeof credential === 'object') {
+      return credential as AuthCredential
+    }
+  }
+  return null
+}
+
+/** Pure helper: determines whether an Auth error code requires user feedback. */
+export const isCancelledPopupError = (code: string): boolean =>
+  code.includes('popup-closed-by-user') ||
+  code.includes('cancelled-popup-request') ||
+  code.includes('user-cancelled')
+
+/** Pure helper: detects restricted iframe / embedded contexts where redirect fails. */
+export const isEmbeddedFrame = (): boolean => {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
 }

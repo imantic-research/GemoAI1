@@ -39,7 +39,8 @@ const CODE_STACKS: Record<CodeFontChoice, string> = {
    «تقليل الحركة» مفعّل ماتت كل الحركات والزر في التطبيق مطفأ — عقدان متعارضان.
    الكتل أُزيلت، وهذا الدال يقرأ المفتاح وحده. */
 export const isMotionOff = (): boolean =>
-  typeof window !== 'undefined' && useSettings.getState().reduceMotion
+  typeof document !== 'undefined' &&
+  (useSettings.getState().reduceMotion || document.body.classList.contains('motion-off'))
 
 /* v2.3 — منظومة الأيقونات الواحدة من الجذور: سمة data-icon-mood أُزالت مع
    مفتاحها — أيقونات Streamline Freehand Duotone صارت دائمة في كل الصفحات

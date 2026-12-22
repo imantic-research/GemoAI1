@@ -3,28 +3,37 @@ import { useEffect, useRef } from 'react'
 import {
   computePulseEnvelope,
   computeStarPitch,
+  computeStarShimmer,
+  computeVisibleEdgeFeather,
   drawFourPointStar,
   sampleStarCell,
   STILL_PHASE_SEC,
 } from './pulseMath.js'
+import { isMotionOff } from '../../app/appearance.js'
 import styles from './ComposerLightPulse.module.css'
-
-const isReducedMotion = (): boolean => {
-  if (typeof document === 'undefined') return false
-  if (
-    document.body.classList.contains('motion-off') ||
-    document.body.classList.contains('motion-reduced')
-  ) {
-    return true
-  }
-  return (
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  )
-}
 
 const isDarkTheme = (): boolean =>
   typeof document !== 'undefined' && document.body.hasAttribute('data-ds-dark-theme')
+
+const findClipBounds = (el: HTMLElement): { left: number; right: number } => {
+  const rect = el.getBoundingClientRect()
+  let left = 0
+  let right = window.innerWidth
+  let node = el.parentElement
+  while (node && node !== document.body) {
+    const ox = getComputedStyle(node).overflowX
+    if (ox === 'hidden' || ox === 'clip') {
+      const parentRect = node.getBoundingClientRect()
+      left = Math.max(left, parentRect.left)
+      right = Math.min(right, parentRect.right)
+    }
+    node = node.parentElement
+  }
+  return {
+    left: Math.max(0, left - rect.left),
+    right: Math.min(rect.width, right - rect.left),
+  }
+}
 
 export const ComposerLightPulse = ({
   active,
@@ -54,13 +63,15 @@ export const ComposerLightPulse = ({
     let width = 0
     let height = 0
     let dpr = 1
+    let clipLeft = 0
+    let clipRight = 0
     let rafId: number | null = null
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
       width = Math.max(1, Math.floor(rect.width))
       height = Math.max(1, Math.floor(rect.height))
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      dpr = Math.min(window.devicePixelRatio || 1, 2)
       const targetW = Math.floor(width * dpr)
       const targetH = Math.floor(height * dpr)
       if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -68,11 +79,19 @@ export const ComposerLightPulse = ({
         canvas.height = targetH
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const bounds = findClipBounds(canvas)
+      clipLeft = bounds.left
+      clipRight = bounds.right > bounds.left ? bounds.right : width
     }
 
     const renderFrame = (now: number, forceStill: boolean) => {
       if (width <= 0 || height <= 0) return
       ctx.clearRect(0, 0, width, height)
+
+      // When Reduce Motion is ON in Settings, keep canvas completely still & clean
+      if (forceStill && isMotionOff()) {
+        return
+      }
 
       const dark = isDarkTheme()
       const elapsedSec = Math.max(0, (now - pulseStartRef.current) / 1000)
@@ -82,47 +101,57 @@ export const ComposerLightPulse = ({
       )
 
       // When unfocused, show only a whisper of the calm cool pool (no busy wave)
-      const activeScale = activeRef.current ? 1 : 0.22
+      const activeScale = activeRef.current ? 1 : 0.24
       const effectiveStrength = envelope.strength * activeScale
       if (effectiveStrength <= 0.004) return
 
-      const scale = Math.max(0.75, Math.min(1.35, width / 560))
-      const glowAlpha = effectiveStrength * (dark ? 0.26 : 0.15)
+      const visibleW = Math.max(1, clipRight - clipLeft)
+      const centerX = clipLeft + visibleW / 2
+      const scale = Math.max(0.75, Math.min(1.35, visibleW / 560))
+      const glowAlpha = effectiveStrength * (dark ? 0.28 : 0.16)
       const hue = Math.round(envelope.hueDeg)
-      const satGlow = dark ? 76 : 70
-      const lightGlow = dark ? 60 : 66
+      const satGlow = dark ? 78 : 70
+      const lightGlow = dark ? 62 : 66
 
       ctx.save()
-      ctx.translate(width / 2, height * 0.78)
-      ctx.scale(Math.max(width * 0.44, 160), Math.max(height * 0.62, 100))
+      ctx.translate(centerX, height * 0.78)
+      ctx.scale(Math.max(visibleW * 0.48, 160), Math.max(height * 0.64, 100))
       const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
       grad.addColorStop(0, `hsla(${hue}, ${satGlow}%, ${lightGlow}%, ${glowAlpha.toFixed(3)})`)
-      grad.addColorStop(0.5, `hsla(${hue}, ${satGlow}%, ${lightGlow}%, ${(glowAlpha * 0.35).toFixed(3)})`)
+      grad.addColorStop(
+        0.48,
+        `hsla(${Math.round((hue + 28) % 360)}, ${satGlow}%, ${lightGlow}%, ${(glowAlpha * 0.36).toFixed(3)})`
+      )
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
       ctx.fillStyle = grad
       ctx.fillRect(-1.1, -1.1, 2.2, 2.2)
       ctx.restore()
 
       // Alternating staggered rows of tiny four-point diamond star lights
-      const pitch = computeStarPitch(width)
+      const pitch = computeStarPitch(visibleW)
       const rows = Math.ceil(height / pitch)
-      const cols = Math.ceil(width / pitch)
+      const startCol = Math.max(0, Math.floor(clipLeft / pitch) - 1)
+      const endCol = Math.min(Math.ceil(width / pitch), Math.ceil(clipRight / pitch) + 1)
       const scaledEnv = { ...envelope, strength: effectiveStrength }
 
       for (let row = 0; row <= rows; row += 1) {
         const y = row * pitch
         if (y / height < 0.12) continue
         const offsetX = row % 2 === 0 ? 0 : pitch / 2
-        for (let col = 0; col <= cols; col += 1) {
+        for (let col = startCol; col <= endCol; col += 1) {
           const x = col * pitch + offsetX
-          const unitX = x / width
-          if (unitX < 0.02 || unitX > 0.98) continue
+          if (x < clipLeft || x > clipRight) continue
+          const edgeFeather = computeVisibleEdgeFeather(x, clipLeft, clipRight, 110)
+          if (edgeFeather <= 0.01) continue
           const cell = sampleStarCell(x, y, width, height, scaledEnv, scale, !dark)
           if (!cell) continue
-          const sat = dark ? 68 : 64
-          const light = dark ? 72 : 56
-          ctx.fillStyle = `hsla(${Math.round(cell.hueDeg)}, ${sat}%, ${light}%, ${cell.opacity.toFixed(3)})`
-          drawFourPointStar(ctx, x, y, cell.radius)
+          const shimmer = forceStill ? 1 : computeStarShimmer(row, col, elapsedSec)
+          const opacity = Math.min(1, cell.opacity * edgeFeather * shimmer)
+          if (opacity <= 0.008) continue
+          const sat = dark ? 72 : 64
+          const light = dark ? 74 : 56
+          ctx.fillStyle = `hsla(${Math.round(cell.hueDeg)}, ${sat}%, ${light}%, ${opacity.toFixed(3)})`
+          drawFourPointStar(ctx, x, y, cell.radius * (0.94 + 0.06 * shimmer))
         }
       }
     }
@@ -135,7 +164,7 @@ export const ComposerLightPulse = ({
     }
 
     const tick = (now: number) => {
-      if (document.hidden || isReducedMotion()) {
+      if (document.hidden || isMotionOff()) {
         stopLoop()
         renderFrame(now, true)
         return
@@ -146,33 +175,34 @@ export const ComposerLightPulse = ({
 
     const syncLoop = () => {
       resize()
-      if (document.hidden || isReducedMotion()) {
+      if (document.hidden || isMotionOff()) {
         stopLoop()
         renderFrame(performance.now(), true)
         return
       }
       if (rafId === null) {
+        pulseStartRef.current = performance.now()
         rafId = requestAnimationFrame(tick)
       }
     }
 
     const resizeObserver = new ResizeObserver(() => {
       resize()
-      if (isReducedMotion()) {
+      if (isMotionOff()) {
         renderFrame(performance.now(), true)
       }
     })
     resizeObserver.observe(canvas)
+    // Also watch parent clip container (e.g. sidebar collapse/expand)
+    if (canvas.parentElement?.parentElement) {
+      resizeObserver.observe(canvas.parentElement.parentElement)
+    }
 
     const bodyObserver = new MutationObserver(syncLoop)
     bodyObserver.observe(document.body, {
       attributes: true,
       attributeFilter: ['class', 'data-ds-dark-theme'],
     })
-
-    const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    const onMqChange = () => syncLoop()
-    mq?.addEventListener?.('change', onMqChange)
 
     const onVisibility = () => syncLoop()
     document.addEventListener('visibilitychange', onVisibility)
@@ -183,7 +213,6 @@ export const ComposerLightPulse = ({
       stopLoop()
       resizeObserver.disconnect()
       bodyObserver.disconnect()
-      mq?.removeEventListener?.('change', onMqChange)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [active, pulseKey])

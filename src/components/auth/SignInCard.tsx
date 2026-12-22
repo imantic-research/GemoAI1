@@ -50,11 +50,21 @@ export const SignInCard = () => {
           </div>
 
           <div className={styles.providers}>
-            <button type="button" className={styles.providerButton} onClick={() => void signInWithGoogle()}>
+            <button
+              type="button"
+              className={styles.providerButton}
+              disabled={busy}
+              onClick={() => void signInWithGoogle()}
+            >
               <GoogleMark />
               <span>{mode === 'signup' ? t('authContinueGoogleSignup') : t('authContinueGoogle')}</span>
             </button>
-            <button type="button" className={styles.providerButton} onClick={() => void signInWithApple()}>
+            <button
+              type="button"
+              className={styles.providerButton}
+              disabled={busy}
+              onClick={() => void signInWithApple()}
+            >
               <AppleMark />
               <span>{mode === 'signup' ? t('authContinueAppleSignup') : t('authContinueApple')}</span>
             </button>

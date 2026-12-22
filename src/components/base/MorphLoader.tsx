@@ -5,23 +5,10 @@ import {
   LOOP_DURATION_MS,
   sampleMorphFrame,
 } from './morphLoaderMath.js'
+import { isMotionOff } from '../../app/appearance.js'
 import styles from './MorphLoader.module.css'
 
 const EXIT_MS = 360
-
-const isReducedMotion = (): boolean => {
-  if (typeof document === 'undefined') return false
-  if (
-    document.body.classList.contains('motion-off') ||
-    document.body.classList.contains('motion-reduced')
-  ) {
-    return true
-  }
-  return (
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  )
-}
 
 export const MorphLoader = ({
   mode = 'inline',
@@ -46,7 +33,7 @@ export const MorphLoader = ({
 }) => {
   const gradId = useId().replace(/:/g, '')
   const [frameProgress, setFrameProgress] = useState<number>(() =>
-    error || isReducedMotion() ? 1 : 0
+    error || isMotionOff() ? 1 : 0
   )
   const [exiting, setExiting] = useState(false)
   const [done, setDone] = useState(false)
@@ -64,7 +51,7 @@ export const MorphLoader = ({
       finishedRef.current = true
       setAnnounced('Ready')
 
-      if (instant || isReducedMotion()) {
+      if (instant || isMotionOff()) {
         setDone(true)
         onCompleteRef.current?.()
         return
@@ -86,10 +73,10 @@ export const MorphLoader = ({
     }
   }, [])
 
-  // For intro mode: skip immediately under reduced motion
+  // For intro mode: skip immediately when Reduce Motion is enabled in Settings
   useEffect(() => {
     if (mode !== 'intro') return
-    if (isReducedMotion()) {
+    if (isMotionOff()) {
       finishIntro(true)
     }
   }, [mode, finishIntro])
@@ -107,22 +94,30 @@ export const MorphLoader = ({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [mode, done, finishIntro])
 
-  // Smooth rAF morph loop
+  // Smooth rAF morph loop driven strictly by Settings → Reduce Motion
   useEffect(() => {
     if (done) return
-    if (error || isReducedMotion()) {
+    if (error) {
       setFrameProgress(1)
       return
     }
 
     let rafId: number | null = null
-    const start = performance.now()
+    let start = performance.now()
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
+    }
 
     const tick = (now: number) => {
       if (finishedRef.current) return
-      if (document.hidden || isReducedMotion()) {
+      if (document.hidden || isMotionOff()) {
+        stopLoop()
         setFrameProgress(1)
-        if (mode === 'intro') {
+        if (mode === 'intro' && isMotionOff()) {
           finishIntro(true)
         }
         return
@@ -149,9 +144,35 @@ export const MorphLoader = ({
       rafId = requestAnimationFrame(tick)
     }
 
-    rafId = requestAnimationFrame(tick)
+    const syncLoop = () => {
+      if (document.hidden || isMotionOff()) {
+        stopLoop()
+        setFrameProgress(1)
+        if (mode === 'intro' && isMotionOff()) {
+          finishIntro(true)
+        }
+        return
+      }
+      if (rafId === null && !finishedRef.current) {
+        start = performance.now()
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    const bodyObserver = new MutationObserver(syncLoop)
+    bodyObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class'],
+    })
+
+    const onVisibility = () => syncLoop()
+    document.addEventListener('visibilitychange', onVisibility)
+
+    syncLoop()
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId)
+      stopLoop()
+      bodyObserver.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [mode, error, done, finishIntro])
 

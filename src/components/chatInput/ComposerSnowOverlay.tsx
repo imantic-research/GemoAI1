@@ -1,21 +1,8 @@
 import clsx from 'clsx'
 import { useEffect, useRef } from 'react'
 import { createSnowflakes, drawCrystalFlake, stepSnowflakes, type Snowflake } from './snowMath.js'
+import { isMotionOff } from '../../app/appearance.js'
 import styles from './ComposerSnowOverlay.module.css'
-
-const isReducedMotion = (): boolean => {
-  if (typeof document === 'undefined') return false
-  if (
-    document.body.classList.contains('motion-off') ||
-    document.body.classList.contains('motion-reduced')
-  ) {
-    return true
-  }
-  return (
-    typeof window !== 'undefined' &&
-    (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
-  )
-}
 
 const isDarkTheme = (): boolean =>
   typeof document !== 'undefined' && document.body.hasAttribute('data-ds-dark-theme')
@@ -24,7 +11,6 @@ export const ComposerSnowOverlay = ({ active }: { active: boolean }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
-    if (!active || isReducedMotion()) return
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -37,22 +23,53 @@ export const ComposerSnowOverlay = ({ active }: { active: boolean }) => {
     let lastTs = performance.now()
     const startTs = lastTs
 
+    const clearCanvas = () => {
+      if (width > 0 && height > 0) {
+        ctx.clearRect(0, 0, width, height)
+      }
+    }
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
-      width = Math.max(1, Math.floor(rect.width))
-      height = Math.max(1, Math.floor(rect.height))
+      const nextW = Math.max(1, Math.floor(rect.width))
+      const nextH = Math.max(1, Math.floor(rect.height))
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.floor(width * dpr)
-      canvas.height = Math.floor(height * dpr)
+      const targetW = Math.floor(nextW * dpr)
+      const targetH = Math.floor(nextH * dpr)
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW
+        canvas.height = targetH
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const count = width < 480 ? 34 : 52
-      flakes = createSnowflakes(count, width, height)
+
+      const count = nextW < 480 ? 36 : 56
+      if (flakes.length !== count || width === 0 || height === 0) {
+        flakes = createSnowflakes(count, nextW, nextH)
+      } else {
+        // Preserve active flake positions proportionally so typing/panel resize never teleports snow
+        const sx = nextW / width
+        const sy = nextH / height
+        for (let i = 0; i < flakes.length; i += 1) {
+          const f = flakes[i]!
+          f.x = Math.max(0, Math.min(nextW, f.x * sx))
+          f.y = Math.max(-8, Math.min(nextH + 6, f.y * sy))
+        }
+      }
+      width = nextW
+      height = nextH
+    }
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId)
+        rafId = null
+      }
     }
 
     const render = (now: number) => {
-      if (document.hidden || isReducedMotion()) {
-        ctx.clearRect(0, 0, width, height)
-        rafId = null
+      if (!active || document.hidden || isMotionOff()) {
+        stopLoop()
+        clearCanvas()
         return
       }
       const dt = (now - lastTs) / 1000
@@ -63,15 +80,16 @@ export const ComposerSnowOverlay = ({ active }: { active: boolean }) => {
       ctx.clearRect(0, 0, width, height)
 
       const dark = isDarkTheme()
-      const rgb = dark ? '224, 242, 254' : '125, 185, 232'
-      const alphaScale = dark ? 0.92 : 0.65
+      const rgb = dark ? '224, 242, 254' : '116, 178, 228'
+      const glowRgb = dark ? '186, 230, 253' : '147, 197, 253'
+      const alphaScale = dark ? 0.94 : 0.72
 
       ctx.lineWidth = 0.85
       ctx.lineCap = 'round'
 
       for (let i = 0; i < flakes.length; i += 1) {
         const f = flakes[i]!
-        // Gentle top & bottom edge fade so flakes appear smoothly out of frost
+        // Gentle top & bottom edge fade so flakes emerge and dissolve smoothly in the frost
         const edgeFade = Math.min(
           1,
           Math.max(0, Math.min(f.y / 18, (height - f.y) / 22))
@@ -81,8 +99,14 @@ export const ComposerSnowOverlay = ({ active }: { active: boolean }) => {
 
         if (f.crystal && f.radius > 1.35) {
           ctx.strokeStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`
-          drawCrystalFlake(ctx, f.x, f.y, f.radius * 1.45)
+          drawCrystalFlake(ctx, f.x, f.y, f.radius * 1.55)
         } else {
+          if (f.radius > 1.9) {
+            ctx.fillStyle = `rgba(${glowRgb}, ${(alpha * 0.28).toFixed(3)})`
+            ctx.beginPath()
+            ctx.arc(f.x, f.y, f.radius * 1.85, 0, Math.PI * 2)
+            ctx.fill()
+          }
           ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`
           ctx.beginPath()
           ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2)
@@ -93,15 +117,44 @@ export const ComposerSnowOverlay = ({ active }: { active: boolean }) => {
       rafId = requestAnimationFrame(render)
     }
 
-    resize()
-    const observer = new ResizeObserver(resize)
-    observer.observe(canvas)
-    rafId = requestAnimationFrame(render)
+    const syncLoop = () => {
+      if (!active || document.hidden || isMotionOff()) {
+        stopLoop()
+        clearCanvas()
+        return
+      }
+      resize()
+      lastTs = performance.now()
+      if (rafId === null) {
+        rafId = requestAnimationFrame(render)
+      }
+    }
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (active && !isMotionOff()) {
+        resize()
+      }
+    })
+    resizeObserver.observe(canvas)
+
+    // React instantly to Settings → Reduce Motion toggle and theme switches
+    const bodyObserver = new MutationObserver(syncLoop)
+    bodyObserver.observe(document.body, {
+      attributes: true,
+      attributeFilter: ['class', 'data-ds-dark-theme'],
+    })
+
+    const onVisibility = () => syncLoop()
+    document.addEventListener('visibilitychange', onVisibility)
+
+    syncLoop()
 
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId)
-      observer.disconnect()
-      ctx.clearRect(0, 0, width, height)
+      stopLoop()
+      resizeObserver.disconnect()
+      bodyObserver.disconnect()
+      document.removeEventListener('visibilitychange', onVisibility)
+      clearCanvas()
     }
   }, [active])
 

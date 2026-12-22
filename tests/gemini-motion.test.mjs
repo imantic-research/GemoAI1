@@ -73,6 +73,13 @@ test('pulseMath: sampleStarCell produces valid positive star metrics inside ridg
   assert.ok(darkCell && darkCell.opacity > 0 && darkCell.radius > 0)
   assert.ok(lightCell && lightCell.opacity < darkCell.opacity, 'light theme stays softer than dark')
   assert.equal(edgeCell, null, 'left edge feathers smoothly to invisible')
+
+  // Edge feathering inside clipped pane next to sidebar
+  assert.equal(pulseMath.computeVisibleEdgeFeather(100, 100, 900, 100), 0)
+  assert.equal(pulseMath.computeVisibleEdgeFeather(500, 100, 900, 100), 1)
+  assert.equal(pulseMath.computeVisibleEdgeFeather(900, 100, 900, 100), 0)
+  const shimmer = pulseMath.computeStarShimmer(2, 5, 1.0)
+  assert.ok(shimmer > 0.7 && shimmer < 1.2)
 })
 
 test('morphLoaderMath: samples all 4 stages into valid closed SVG paths', () => {
@@ -93,11 +100,15 @@ test('morphLoaderMath: samples all 4 stages into valid closed SVG paths', () => 
   assert.ok(frames[3].rotationDeg > frames[0].rotationDeg)
 })
 
-test('ComposerLightPulse, EffortControl, and MorphLoader satisfy hit-test, cancel, and reduced-motion contracts', () => {
+test('ComposerLightPulse, EffortControl, and MorphLoader obey the single Settings Reduce Motion contract (body.motion-off)', () => {
   const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
   assert.ok(pulseCss.includes('pointer-events: none'), 'pulse layer cannot intercept input')
-  assert.ok(pulseCss.includes('prefers-reduced-motion: reduce'))
+  assert.ok(!pulseCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
   assert.ok(pulseCss.includes('body.motion-off'))
+
+  const pulseTsx = read('src/components/chatInput/ComposerLightPulse.tsx')
+  assert.ok(pulseTsx.includes('isMotionOff'), 'pulse reads Settings Reduce Motion contract')
+  assert.ok(!pulseTsx.includes('prefers-reduced-motion'), 'pulse does not lock to OS setting')
 
   const chatInput = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(chatInput.includes('sendingRef'), 'prevents duplicate rapid submissions')
@@ -107,14 +118,16 @@ test('ComposerLightPulse, EffortControl, and MorphLoader satisfy hit-test, cance
   const effortCss = read('src/components/session/EffortControl.module.css')
   assert.ok(effortCss.includes('effort-frost-sweep'), 'frost sheen animation present')
   assert.ok(effortCss.includes('effort-snow-drift'), 'crystalline snow-dust animation present')
-  assert.ok(effortCss.includes('prefers-reduced-motion: reduce'))
+  assert.ok(!effortCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
+  assert.ok(effortCss.includes('body.motion-off'))
 
   const morphTsx = read('src/components/base/MorphLoader.tsx')
   assert.ok(morphTsx.includes("event.key === 'Escape'"), 'intro is skippable by keyboard')
   assert.ok(morphTsx.includes('role="status"'))
-  assert.ok(morphTsx.includes('isReducedMotion'))
+  assert.ok(morphTsx.includes('isMotionOff'))
+  assert.ok(!morphTsx.includes('prefers-reduced-motion'), 'morph loader does not lock to OS setting')
   const morphCss = read('src/components/base/MorphLoader.module.css')
-  assert.ok(morphCss.includes('prefers-reduced-motion: reduce'))
+  assert.ok(!morphCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
   assert.ok(morphCss.includes('body.motion-off'))
 })
 
@@ -156,8 +169,11 @@ test('UI fixes: dot-free welcome, mobile New Chat icon, centered frosted effort 
 
   const snowCss = read('src/components/chatInput/ComposerSnowOverlay.module.css')
   assert.ok(snowCss.includes('pointer-events: none'), 'snow overlay never intercepts input')
-  assert.ok(snowCss.includes('prefers-reduced-motion: reduce'))
+  assert.ok(!snowCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
   assert.ok(snowCss.includes('body.motion-off'))
+  const snowTsx = read('src/components/chatInput/ComposerSnowOverlay.tsx')
+  assert.ok(snowTsx.includes('MutationObserver'), 'snow overlay reacts live to Settings Reduce Motion toggle')
+  assert.ok(!snowTsx.includes('prefers-reduced-motion'), 'snow overlay does not lock to OS setting')
 
   const chatInput = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(chatInput.includes('<ComposerSnowOverlay'), 'composer mounts falling snow overlay')
@@ -182,7 +198,8 @@ test('Wide seamless Gemini pulse, iPhone Notifications sheet, Arabic RTL compose
   assert.ok(notifyCss.includes('env(safe-area-inset-bottom'), 'mobile sheet respects iPhone home indicator safe-area')
   assert.ok(notifyCss.includes('.dialog::before'), 'mobile bottom sheet renders top grabber pill')
   assert.ok(notifyCss.includes('sheet-up'), 'mobile sheet has smooth bottom-up slide animation')
-  assert.ok(notifyCss.includes('prefers-reduced-motion: reduce'), 'respects OS reduced motion')
+  assert.ok(!notifyCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
+  assert.ok(notifyCss.includes('body.motion-off'), 'respects Settings Reduce Motion toggle')
 
   const modalCss = read('src/components/base/Modal.module.css')
   assert.ok(modalCss.includes('margin-inline-end: -10px'), 'Modal close button uses logical inline-end margin')

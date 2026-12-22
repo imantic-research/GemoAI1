@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import {
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signInWithCredential,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -14,21 +16,35 @@ import {
   onAuthStateChanged,
   type Auth,
   type AuthCredential,
+  type AuthProvider,
   type User,
 } from '@firebase/auth'
 import {
   getGemoAuth,
+  ensureAuthPersistence,
   googleProvider,
   appleProvider,
   githubProvider,
   initFirebaseConfig,
   isLocalGuestMode,
+  isEmbeddedFrame,
+  credentialFromAuthError,
   FIREBASE_CONFIG,
 } from './firebase.js'
+import {
+  emailAuthErrorKey,
+  errorCodeOf,
+  isValidEmailFormat,
+  linkFailureOf,
+  popupFailureToastKey,
+  type LinkResult,
+  type PopupProvider,
+} from './authErrors.js'
 import { openSignIn, useSignInDialog } from '../../components/auth/signInDialogState.js'
 import { showToast } from '../../components/base/toastState.js'
 import { setDisplayName as setLocalDisplayName, setAvatar as setLocalAvatar } from '../settings.js'
-import type { TranslationKey } from '../../i18n/index.js'
+
+export type { LinkResult } from './authErrors.js'
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn'
 
@@ -44,7 +60,7 @@ export type GemoUser = {
 type AuthState = {
   status: AuthStatus
   user: GemoUser | null
-  /** آخر ID token صالح في الذاكرة (يُقرأ متزامناً من مسار الطلبات) */
+  /** Latest valid ID token in memory (read synchronously by request paths) */
   token: string
 }
 
@@ -57,10 +73,17 @@ export const useAuth = create<AuthState>(() => ({
 const { getState, setState } = useAuth
 
 /**
- * يحضّر Firebase auth بأمان: إن لم يصل مفتاح الإعداد بعد (Worker كان متوقفاً
- * عند التحميل) يعيد جلبه ثم يبني auth، ويعيد null بدل رمي خطأ يضيع بصمت —
- * كل مسارات الدخول/الربط تستخدمه فتظهر للمستخدم رسالة صادقة بدلاً من لا شيء.
+ * Prevents transient onAuthStateChanged updates from flashing another user's
+ * account/token into the UI while inspecting a conflicting credential during
+ * account-link takeover flows.
  */
+let suppressAuthSync = false
+let authUnsubscribe: (() => void) | null = null
+let activeVisibilityHandler: (() => void) | null = null
+let tokenTimer: ReturnType<typeof setInterval> | null = null
+let tokenAt = 0
+let redirectChecked = false
+
 const ensureFirebaseAuth = async (): Promise<Auth | null> => {
   try {
     if (!FIREBASE_CONFIG.apiKey) {
@@ -69,8 +92,11 @@ const ensureFirebaseAuth = async (): Promise<Auth | null> => {
     if (isLocalGuestMode() || !FIREBASE_CONFIG.apiKey) {
       return null
     }
-    return getGemoAuth()
-  } catch {
+    const auth = getGemoAuth()
+    await ensureAuthPersistence(auth)
+    return auth
+  } catch (error) {
+    console.warn('[auth] failed to initialize Firebase Auth:', errorCodeOf(error) || error)
     return null
   }
 }
@@ -84,13 +110,19 @@ const toGemoUser = (user: User): GemoUser => ({
   providers: user.providerData.map((entry) => entry.providerId),
 })
 
-let tokenTimer: ReturnType<typeof setInterval> | null = null
+const detachVisibilityListener = () => {
+  if (activeVisibilityHandler && typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', activeVisibilityHandler)
+    activeVisibilityHandler = null
+  }
+}
 
 const keepTokenFresh = async (user: User | null) => {
   if (tokenTimer) {
     clearInterval(tokenTimer)
     tokenTimer = null
   }
+  detachVisibilityListener()
   if (!user) {
     tokenAt = 0
     setState({ token: '' })
@@ -110,18 +142,44 @@ const keepTokenFresh = async (user: User | null) => {
       setState({ token: '' })
     }
   }
-  await refresh(true)
+  await refresh(false)
   tokenTimer = setInterval(() => void refresh(true), 45 * 60 * 1000)
-  document.addEventListener(
-    'visibilitychange',
-    () => {
-      if (document.visibilityState === 'visible') void refresh(false)
-    },
-    { passive: true },
-  )
+  if (typeof document !== 'undefined') {
+    activeVisibilityHandler = () => {
+      if (document.visibilityState === 'visible') {
+        void refresh(false)
+      }
+    }
+    document.addEventListener('visibilitychange', activeVisibilityHandler, { passive: true })
+  }
 }
 
-/** ربط Firebase بالمتجر — يُستدعى مرة واحدة من main.tsx قبل أول رسم */
+const handlePendingRedirectResult = async (auth: Auth): Promise<void> => {
+  if (redirectChecked) return
+  redirectChecked = true
+  try {
+    const result = await getRedirectResult(auth)
+    if (result?.user) {
+      setState({ status: 'signedIn', user: toGemoUser(result.user) })
+      void keepTokenFresh(result.user)
+      useSignInDialog.getState().close()
+    }
+  } catch (error) {
+    const code = errorCodeOf(error)
+    if (!code) return
+    const key = popupFailureToastKey('Google', code)
+    if (code.includes('unauthorized-domain') && typeof window !== 'undefined') {
+      console.warn('[auth] unauthorized domain for redirect:', window.location.hostname)
+    } else if (key) {
+      console.warn('[auth] redirect sign-in failed:', code)
+    }
+    if (key) {
+      showToast({ key, type: 'error' })
+    }
+  }
+}
+
+/** Binds Firebase Auth state to the Zustand store (idempotent). */
 export const bindAuth = (): Promise<void> =>
   new Promise((resolve) => {
     let settled = false
@@ -132,15 +190,22 @@ export const bindAuth = (): Promise<void> =>
       }
     }
     void ensureFirebaseAuth()
-      .then((auth) => {
+      .then(async (auth) => {
         if (!auth) {
           setState({ status: 'signedOut', user: null, token: '' })
           settle()
           return
         }
-        onAuthStateChanged(
+        // Check for completed redirect auth first (Safari/iOS/popup-blocked fallback)
+        await handlePendingRedirectResult(auth)
+
+        authUnsubscribe?.()
+        authUnsubscribe = onAuthStateChanged(
           auth,
           (user) => {
+            if (suppressAuthSync) {
+              return
+            }
             if (user) {
               setState({ status: 'signedIn', user: toGemoUser(user) })
               void keepTokenFresh(user)
@@ -151,9 +216,10 @@ export const bindAuth = (): Promise<void> =>
             settle()
           },
           () => {
+            if (suppressAuthSync) return
             setState({ status: 'signedOut', user: null, token: '' })
             settle()
-          },
+          }
         )
       })
       .catch(() => {
@@ -163,10 +229,8 @@ export const bindAuth = (): Promise<void> =>
     setTimeout(() => settle(), 6000)
   })
 
-/** توكن متزامن من الذاكرة — مسار الطلبات (getProviderContext) يقرأه مباشرة */
+/** Synchronous in-memory ID token for request paths. */
 export const currentToken = (): string => getState().token
-
-let tokenAt = 0
 
 export const hasFreshCachedToken = (maxAgeMs = 50 * 60 * 1000): boolean =>
   Boolean(getState().token && tokenAt > 0 && Date.now() - tokenAt < maxAgeMs)
@@ -199,7 +263,7 @@ export const ensureFreshToken = async (maxAgeMs = 50 * 60 * 1000): Promise<strin
   }
 }
 
-/** إجبار تحديث التوكن (عند 401 من الـ Worker) */
+/** Force-refresh token on 401 from backend. */
 export const refreshToken = async (): Promise<string> => {
   const auth = await ensureFirebaseAuth()
   if (!auth) return ''
@@ -211,6 +275,7 @@ export const refreshToken = async (): Promise<string> => {
     tokenAt = Date.now()
     return token
   } catch {
+    tokenAt = 0
     setState({ token: '' })
     return ''
   }
@@ -218,136 +283,134 @@ export const refreshToken = async (): Promise<string> => {
 
 type AuthAction = () => Promise<void>
 
-type PopupProvider = 'Google' | 'Apple' | 'Github'
-
-const popupFailureToastKey = (
-  provider: PopupProvider,
-  error: unknown,
-): TranslationKey | null => {
-  const code = errorCodeOf(error)
-  if (!code) return `authFailed${provider}`
-  if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) return null
-  if (code.includes('popup-blocked')) return 'authErrPopupBlocked'
-  if (code.includes('unauthorized-domain')) return 'authErrUnauthorizedDomain'
-  if (code.includes('operation-not-allowed') || code.includes('configuration-not-found')) {
-    return 'authErrProviderDisabled'
-  }
-  if (code.includes('network-request-failed') || code.includes('network')) return 'authErrNetwork'
-  console.warn('[auth] popup sign-in failed:', code)
-  return `authFailed${provider}`
-}
-
 const reportPopupFailure = (provider: PopupProvider, error: unknown): void => {
-  const key = popupFailureToastKey(provider, error)
-  if (key) showToast({ key, type: 'error' })
+  const code = errorCodeOf(error)
+  if (code.includes('unauthorized-domain') && typeof window !== 'undefined') {
+    console.warn(
+      `[auth] ${provider} popup blocked: hostname "${window.location.hostname}" is not in Firebase Authorized Domains.`
+    )
+  } else if (code && !code.includes('popup-closed-by-user') && !code.includes('cancelled-popup-request')) {
+    console.warn(`[auth] ${provider} popup sign-in failed:`, code)
+  }
+  const key = popupFailureToastKey(provider, code)
+  if (key) {
+    showToast({ key, type: 'error' })
+    const dialog = useSignInDialog.getState()
+    if (dialog.open) {
+      dialog.setFormError(key)
+    }
+  }
 }
 
-export const signInWithGoogle: AuthAction = async () => {
-  const auth = await ensureFirebaseAuth()
-  if (!auth) {
-    showToast({ key: 'authErrNetwork', type: 'error' })
-    return
-  }
+const runOAuthPopupSignIn = async (
+  providerName: PopupProvider,
+  createProvider: () => AuthProvider
+): Promise<void> => {
+  const dialog = useSignInDialog.getState()
+  if (dialog.busy) return
+  dialog.setBusy(true)
+  dialog.setFormError(null)
   try {
-    await signInWithPopup(auth, googleProvider())
-    useSignInDialog.getState().close()
-  } catch (error) {
-    reportPopupFailure('Google', error)
+    const auth = await ensureFirebaseAuth()
+    if (!auth) {
+      dialog.setFormError('authErrNotConfigured')
+      showToast({ key: 'authErrNotConfigured', type: 'error' })
+      return
+    }
+    const provider = createProvider()
+    try {
+      const cred = await signInWithPopup(auth, provider)
+      setState({ status: 'signedIn', user: toGemoUser(cred.user) })
+      void keepTokenFresh(cred.user)
+      dialog.close()
+    } catch (error) {
+      const code = errorCodeOf(error)
+      // Fallback to redirect ONLY when popup is blocked in a top-level browsing context
+      if (code.includes('popup-blocked') && !isEmbeddedFrame()) {
+        try {
+          await signInWithRedirect(auth, provider)
+          return
+        } catch (redirectError) {
+          reportPopupFailure(providerName, redirectError)
+          return
+        }
+      }
+      reportPopupFailure(providerName, error)
+    }
+  } finally {
+    dialog.setBusy(false)
   }
 }
 
-export const signInWithApple: AuthAction = async () => {
-  const auth = await ensureFirebaseAuth()
-  if (!auth) {
-    showToast({ key: 'authErrNetwork', type: 'error' })
-    return
-  }
-  try {
-    await signInWithPopup(auth, appleProvider())
-    useSignInDialog.getState().close()
-  } catch (error) {
-    reportPopupFailure('Apple', error)
-  }
-}
+export const signInWithGoogle: AuthAction = () => runOAuthPopupSignIn('Google', googleProvider)
 
-export const signInWithGithub: AuthAction = async () => {
-  const auth = await ensureFirebaseAuth()
-  if (!auth) {
-    showToast({ key: 'authErrNetwork', type: 'error' })
-    return
-  }
-  try {
-    await signInWithPopup(auth, githubProvider())
-    useSignInDialog.getState().close()
-  } catch (error) {
-    reportPopupFailure('Github', error)
-  }
-}
+export const signInWithApple: AuthAction = () => runOAuthPopupSignIn('Apple', appleProvider)
 
-const oauthProviderOf = (providerId: string) => {
+export const signInWithGithub: AuthAction = () => runOAuthPopupSignIn('Github', githubProvider)
+
+const oauthProviderOf = (providerId: string): AuthProvider | null => {
   if (providerId === 'google.com') return googleProvider()
   if (providerId === 'apple.com') return appleProvider()
   if (providerId === 'github.com') return githubProvider()
   return null
 }
 
-export type LinkResult =
-  | 'linked'
-  | 'moved'
-  | 'already-used'
-  | 'conflict'
-  | 'already-linked'
-  | 'requires-reauth'
-  | 'popup-blocked'
-  | 'provider-disabled'
-  | 'network'
-  | 'cancelled'
-  | 'failed'
-
-const errorCodeOf = (error: unknown): string =>
-  typeof error === 'object' && error !== null && 'code' in error
-    ? String((error as { code?: string }).code)
-    : ''
-
-const credentialFromError = (error: unknown): AuthCredential | null => {
-  if (typeof error !== 'object' || error === null || !('credential' in error)) return null
-  const credential = (error as { credential?: unknown }).credential
-  return credential && typeof credential === 'object' ? (credential as AuthCredential) : null
-}
-
-const restoreSession = async (auth: Auth, current: User): Promise<void> => {
+const restoreSession = async (auth: Auth, current: User): Promise<boolean> => {
   try {
     await updateCurrentUser(auth, current)
+    setState({ status: 'signedIn', user: toGemoUser(current) })
+    return true
   } catch (restoreError) {
-    console.warn('[auth] takeover: restore session failed:', errorCodeOf(restoreError))
+    console.warn('[auth] restore session failed:', errorCodeOf(restoreError))
     void keepTokenFresh(null)
     setState({ status: 'signedOut', user: null, token: '' })
+    return false
+  }
+}
+
+const syncUserFrom = (auth: Auth, linked: User | null) => {
+  const live = auth.currentUser ?? linked
+  if (live) {
+    setState({ status: 'signedIn', user: toGemoUser(live) })
   }
 }
 
 let pendingMove: { providerId: string; credential: AuthCredential; uid: string } | null = null
 
-const takeoverIdentityFromOtherAccount = async (
+const inspectConflictingIdentity = async (
   auth: Auth,
   current: User,
   providerId: string,
-  credential: AuthCredential,
+  credential: AuthCredential
 ): Promise<LinkResult> => {
-  let owner: User
+  suppressAuthSync = true
   try {
-    const signedIn = await signInWithCredential(auth, credential)
-    owner = signedIn.user
-  } catch (error) {
-    console.warn('[auth] takeover: credential sign-in failed:', errorCodeOf(error))
-    return 'already-used'
+    let owner: User
+    try {
+      const signedIn = await signInWithCredential(auth, credential)
+      owner = signedIn.user
+    } catch (error) {
+      console.warn('[auth] takeover inspect failed:', errorCodeOf(error))
+      return 'already-used'
+    }
+    if (owner.uid === current.uid) {
+      try {
+        await owner.reload()
+      } catch {
+        // Ignore transient reload error
+      }
+      syncUserFrom(auth, owner)
+      return 'linked'
+    }
+    pendingMove = { providerId, credential, uid: current.uid }
+    await restoreSession(auth, current)
+    return 'conflict'
+  } finally {
+    if (auth.currentUser?.uid !== current.uid) {
+      await restoreSession(auth, current)
+    }
+    suppressAuthSync = false
   }
-  if (owner.uid === current.uid) {
-    syncUserFrom(auth, owner)
-    return 'linked'
-  }
-  pendingMove = { providerId, credential, uid: current.uid }
-  await restoreSession(auth, current)
-  return 'conflict'
 }
 
 export const confirmProviderMove = async (providerId: string): Promise<LinkResult> => {
@@ -358,77 +421,94 @@ export const confirmProviderMove = async (providerId: string): Promise<LinkResul
   pendingMove = null
   if (!current) return 'failed'
   if (!pending || pending.providerId !== providerId) return 'failed'
-  if (pending.uid !== current.uid || auth.currentUser?.uid !== current.uid) return 'requires-reauth'
+  if (pending.uid !== current.uid) return 'requires-reauth'
+
   const credential = pending.credential
-  let owner: User
+  suppressAuthSync = true
+  let owner: User | null = null
+  let unlinked = false
+
   try {
-    const signedIn = await signInWithCredential(auth, credential)
-    owner = signedIn.user
-  } catch (error) {
-    console.warn('[auth] move: credential sign-in failed:', errorCodeOf(error))
-    return 'already-used'
-  }
-  if (owner.uid === current.uid) {
-    syncUserFrom(auth, owner)
-    return 'linked'
-  }
-  try {
-    await unlink(owner, providerId)
-  } catch (error) {
-    console.warn('[auth] move: unlink from previous owner failed:', errorCodeOf(error))
-    await restoreSession(auth, current)
-    return 'already-used'
-  }
-  await restoreSession(auth, current)
-  let outcome: LinkResult = 'moved'
-  if (auth.currentUser?.uid !== current.uid) {
-    outcome = 'requires-reauth'
-  } else {
+    try {
+      const signedIn = await signInWithCredential(auth, credential)
+      owner = signedIn.user
+    } catch (error) {
+      console.warn('[auth] move: credential sign-in failed:', errorCodeOf(error))
+      await restoreSession(auth, current)
+      return 'already-used'
+    }
+
+    if (owner.uid === current.uid) {
+      syncUserFrom(auth, owner)
+      return 'linked'
+    }
+
+    try {
+      await unlink(owner, providerId)
+      unlinked = true
+    } catch (error) {
+      const code = errorCodeOf(error)
+      console.warn('[auth] move: unlink from previous owner failed:', code)
+      await restoreSession(auth, current)
+      return code.includes('requires-recent-login') ? 'requires-reauth' : 'already-used'
+    }
+
+    const restored = await restoreSession(auth, current)
+    if (!restored || auth.currentUser?.uid !== current.uid) {
+      return 'requires-reauth'
+    }
+
     try {
       await current.getIdToken(true)
-      await linkWithCredential(current, credential)
-      syncUserFrom(auth, null)
+      const linked = await linkWithCredential(current, credential)
+      try {
+        await linked.user.reload()
+      } catch {
+        // Ignore transient reload error
+      }
+      syncUserFrom(auth, linked.user)
+      return 'moved'
     } catch (error) {
-      console.warn('[auth] move: final link failed:', errorCodeOf(error))
-      outcome = 'failed'
+      const code = errorCodeOf(error)
+      if (code.includes('provider-already-linked')) {
+        try {
+          await current.reload()
+        } catch {
+          // Ignore transient reload error
+        }
+        syncUserFrom(auth, current)
+        return 'moved'
+      }
+      console.warn('[auth] move: final link failed:', code)
+      if (unlinked && owner) {
+        let recovered = true
+        try {
+          const back = await signInWithCredential(auth, credential)
+          if (back.user.uid !== current.uid) {
+            await linkWithCredential(back.user, credential).catch(() => undefined)
+          }
+        } catch (recoverError) {
+          recovered = false
+          console.warn('[auth] move: recover failed:', errorCodeOf(recoverError))
+        }
+        await restoreSession(auth, current)
+        if (!recovered) {
+          showToast({ key: 'linkedMoveRecoverFailed', type: 'error' })
+          return 'failed'
+        }
+      }
+      showToast({ key: 'linkedFailed', type: 'error' })
+      return code.includes('requires-recent-login') ? 'requires-reauth' : 'failed'
     }
-  }
-  if (outcome === 'moved') return outcome
-  let recovered = true
-  try {
-    const back = await signInWithCredential(auth, credential)
-    await linkWithCredential(back.user, credential)
-  } catch (recoverError) {
-    recovered = false
-    console.warn('[auth] move: recover failed:', errorCodeOf(recoverError))
-  }
-  await restoreSession(auth, current)
-  if (recovered) {
-    if (outcome === 'failed') showToast({ key: 'linkedFailed', type: 'error' })
-    return outcome
-  }
-  showToast({ key: 'linkedMoveRecoverFailed', type: 'error' })
-  return 'failed'
-}
-
-const linkFailureOf = (code: string): LinkResult => {
-  if (code.includes('credential-already-in-use') || code.includes('account-exists-with-different-credential')) {
-    return 'already-used'
-  }
-  if (code.includes('provider-already-linked')) return 'already-linked'
-  if (code.includes('requires-recent-login')) return 'requires-reauth'
-  if (code.includes('user-token-expired') || code.includes('invalid-user-token')) return 'requires-reauth'
-  if (code.includes('popup-blocked')) return 'popup-blocked'
-  if (code.includes('operation-not-allowed') || code.includes('unauthorized-domain') || code.includes('configuration-not-found')) return 'provider-disabled'
-  if (code.includes('network')) return 'network'
-  if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) return 'cancelled'
-  return 'failed'
-}
-
-const syncUserFrom = (auth: Auth, linked: User | null) => {
-  const live = auth.currentUser ?? linked
-  if (live) {
-    setState({ user: toGemoUser(live) })
+  } finally {
+    if (auth.currentUser?.uid !== current.uid) {
+      await restoreSession(auth, current)
+    }
+    suppressAuthSync = false
+    if (auth.currentUser) {
+      syncUserFrom(auth, auth.currentUser)
+      void keepTokenFresh(auth.currentUser)
+    }
   }
 }
 
@@ -438,55 +518,79 @@ export const linkProvider = async (providerId: string): Promise<LinkResult> => {
   const current = auth.currentUser
   const provider = oauthProviderOf(providerId)
   if (!current || !provider) return 'failed'
+
   try {
     await current.getIdToken(true)
   } catch {
+    // Allow linkWithPopup to report requires-reauth explicitly if needed
   }
   if (auth.currentUser?.uid !== current.uid) return 'requires-reauth'
-  try {
+
+  const attemptLink = async (): Promise<LinkResult> => {
     const cred = await linkWithPopup(current, provider)
+    try {
+      await cred.user.reload()
+    } catch {
+      // Ignore transient reload error
+    }
     syncUserFrom(auth, cred.user)
     return 'linked'
+  }
+
+  try {
+    return await attemptLink()
   } catch (error) {
-    const first = linkFailureOf(errorCodeOf(error))
+    const code = errorCodeOf(error)
+    const first = linkFailureOf(code)
     if (first === 'already-linked') {
-      syncUserFrom(auth, null)
+      try {
+        await current.reload()
+      } catch {
+        // Ignore
+      }
+      syncUserFrom(auth, current)
       return 'linked'
     }
     if (first === 'already-used') {
-      const credential = credentialFromError(error)
+      const credential = credentialFromAuthError(providerId, error)
       if (credential) {
-        return await takeoverIdentityFromOtherAccount(auth, current, providerId, credential)
+        return await inspectConflictingIdentity(auth, current, providerId, credential)
       }
+      return first
+    }
+    if (first === 'provider-disabled' && code.includes('unauthorized-domain') && typeof window !== 'undefined') {
+      console.warn(
+        `[auth] link unauthorized domain: add "${window.location.hostname}" in Firebase Authorized Domains.`
+      )
       return first
     }
     if (first !== 'requires-reauth') {
       if (first === 'failed') {
-        console.warn('[auth] linkWithPopup failed:', errorCodeOf(error))
+        console.warn('[auth] linkWithPopup failed:', code)
       }
       return first
     }
+
+    // One clean token-refresh retry on expired token / recent-login errors
     try {
       await current.getIdToken(true)
       if (auth.currentUser?.uid !== current.uid) return 'requires-reauth'
-      const retryCred = await linkWithPopup(current, provider)
-      syncUserFrom(auth, retryCred.user)
-      return 'linked'
+      return await attemptLink()
     } catch (retryError) {
-      const code = errorCodeOf(retryError)
-      const result = linkFailureOf(code)
+      const retryCode = errorCodeOf(retryError)
+      const result = linkFailureOf(retryCode)
       if (result === 'already-linked') {
-        syncUserFrom(auth, null)
+        syncUserFrom(auth, current)
         return 'linked'
       }
       if (result === 'already-used') {
-        const credential = credentialFromError(retryError)
+        const credential = credentialFromAuthError(providerId, retryError)
         if (credential) {
-          return await takeoverIdentityFromOtherAccount(auth, current, providerId, credential)
+          return await inspectConflictingIdentity(auth, current, providerId, credential)
         }
       }
       if (result === 'failed') {
-        console.warn('[auth] linkWithPopup retry failed:', code)
+        console.warn('[auth] linkWithPopup retry failed:', retryCode)
       }
       return result
     }
@@ -502,12 +606,24 @@ export const unlinkProvider = async (providerId: string): Promise<UnlinkResult> 
   if (!current) return 'failed'
   if (current.providerData.length <= 1) return 'last-provider'
   try {
-    await unlink(current, providerId)
-    syncUserFrom(auth, null)
+    const updated = await unlink(current, providerId)
+    try {
+      await updated.reload()
+    } catch {
+      // Ignore transient reload error
+    }
+    syncUserFrom(auth, updated)
     return 'unlinked'
   } catch (error) {
     const code = errorCodeOf(error)
-    if (code.includes('requires-recent-login') || code.includes('user-token-expired') || code.includes('invalid-user-token')) {
+    if (code.includes('cannot-unlink-last-provider')) {
+      return 'last-provider'
+    }
+    if (
+      code.includes('requires-recent-login') ||
+      code.includes('user-token-expired') ||
+      code.includes('invalid-user-token')
+    ) {
       return 'requires-reauth'
     }
     if (code) {
@@ -519,9 +635,10 @@ export const unlinkProvider = async (providerId: string): Promise<UnlinkResult> 
 
 export const signInWithEmail: AuthAction = async () => {
   const dialog = useSignInDialog.getState()
+  if (dialog.busy) return
   const email = dialog.email.trim()
   const password = dialog.password
-  if (!email || !password || password.length < 6) {
+  if (!isValidEmailFormat(email) || password.length < 6) {
     dialog.setFormError('authEmailFormInvalid')
     return
   }
@@ -530,7 +647,7 @@ export const signInWithEmail: AuthAction = async () => {
   const auth = await ensureFirebaseAuth()
   if (!auth) {
     dialog.setBusy(false)
-    dialog.setFormError('authErrNetwork')
+    dialog.setFormError('authErrNotConfigured')
     return
   }
   try {
@@ -538,16 +655,27 @@ export const signInWithEmail: AuthAction = async () => {
       const credential = await createUserWithEmailAndPassword(auth, email, password)
       const name = dialog.name.trim()
       if (name) {
-        await updateProfile(credential.user, { displayName: name })
-        setLocalDisplayName(name)
+        try {
+          await updateProfile(credential.user, { displayName: name })
+          setLocalDisplayName(name)
+        } catch {
+          // Account creation succeeded; displayName can be edited later in Profile
+        }
       }
       setState({ status: 'signedIn', user: toGemoUser(credential.user) })
+      void keepTokenFresh(credential.user)
     } else {
-      await signInWithEmailAndPassword(auth, email, password)
+      const credential = await signInWithEmailAndPassword(auth, email, password)
+      setState({ status: 'signedIn', user: toGemoUser(credential.user) })
+      void keepTokenFresh(credential.user)
     }
     dialog.close()
   } catch (error) {
-    dialog.setFormError(await authErrorKey(error))
+    const code = errorCodeOf(error)
+    if (code.includes('unauthorized-domain') && typeof window !== 'undefined') {
+      console.warn(`[auth] unauthorized domain: ${window.location.hostname}`)
+    }
+    dialog.setFormError(emailAuthErrorKey(code))
   } finally {
     dialog.setBusy(false)
   }
@@ -561,6 +689,8 @@ export const signOutFromGemo: AuthAction = async () => {
   }
   try {
     await firebaseSignOut(auth)
+    void keepTokenFresh(null)
+    setState({ status: 'signedOut', user: null, token: '' })
     showToast({ key: 'authSignedOut' })
     await wipeLocalAccountData()
     window.setTimeout(() => window.location.replace('/'), 350)
@@ -585,19 +715,27 @@ export const wipeLocalAccountData = async (): Promise<void> => {
       localStorage.removeItem(key)
     }
   } catch {
+    // Ignore storage access restrictions
   }
 
   try {
     sessionStorage.clear()
   } catch {
+    // Ignore
   }
 
   if (typeof indexedDB !== 'undefined') {
-    const databases = ['chat-demo', 'gemo-preview-server', 'firebaseLocalStorageDb', 'firebaseLocalStorageDb-lock']
+    const databases = [
+      'chat-demo',
+      'gemo-preview-server',
+      'firebaseLocalStorageDb',
+      'firebaseLocalStorageDb-lock',
+    ]
     for (const name of databases) {
       try {
         await indexedDB.deleteDatabase(name)
       } catch {
+        // Ignore
       }
     }
   }
@@ -608,6 +746,7 @@ export const wipeLocalAccountData = async (): Promise<void> => {
       await Promise.all(names.map((name) => caches.delete(name)))
     }
   } catch {
+    // Ignore
   }
 }
 
@@ -638,32 +777,17 @@ export const deleteGemoAccount = async (): Promise<DeleteAccountResult> => {
   if (!current) return 'failed'
   try {
     await deleteUser(current)
+    void keepTokenFresh(null)
     setLocalDisplayName(null)
     setLocalAvatar(null)
     await wipeLocalAccountData()
     window.setTimeout(() => window.location.replace('/'), 350)
     return 'deleted'
   } catch (error) {
-    const code = typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: string }).code)
-      : ''
+    const code = errorCodeOf(error)
     if (code.includes('requires-recent-login')) return 'requires-reauth'
     return 'failed'
   }
-}
-
-const authErrorKey = async (error: unknown): Promise<TranslationKey> => {
-  const code = typeof error === 'object' && error !== null && 'code' in error
-    ? String((error as { code?: string }).code)
-    : ''
-  if (code.includes('invalid-email') || code.includes('missing-email')) return 'authErrInvalidEmail'
-  if (code.includes('weak-password')) return 'authErrWeakPassword'
-  if (code.includes('email-already-in-use')) return 'authErrEmailInUse'
-  if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return 'authErrInvalidCredentials'
-  if (code.includes('operation-not-allowed') || code.includes('unauthorized-domain') || code.includes('configuration-not-found')) return 'authErrProviderDisabled'
-  if (code.includes('too-many-requests')) return 'authErrTooManyRequests'
-  if (code.includes('network')) return 'authErrNetwork'
-  return 'authErrUnknown'
 }
 
 export const ensureSignedIn = (): boolean => {

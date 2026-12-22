@@ -133,3 +133,35 @@ export function drawFourPointStar(
   ctx.closePath()
   ctx.fill()
 }
+
+/**
+ * Smoothly feathers stars near the visible edges of the active pane (e.g. next
+ * to an open sidebar) so the wide seamless pulse never clips sharply.
+ */
+export function computeVisibleEdgeFeather(
+  canvasX: number,
+  visibleLeft: number,
+  visibleRight: number,
+  featherPx: number = 96
+): number {
+  const span = Math.max(1, visibleRight - visibleLeft)
+  const f = Math.max(12, Math.min(featherPx, span * 0.24))
+  const leftT = Math.max(0, Math.min(1, (canvasX - visibleLeft) / f))
+  const rightT = Math.max(0, Math.min(1, (visibleRight - canvasX) / f))
+  const smooth = (t: number) => t * t * (3 - 2 * t)
+  return smooth(leftT) * smooth(rightT)
+}
+
+/**
+ * Gentle per-star twinkle multiplier (~0.80..1.16) so the Gemini star field
+ * shimmers organically instead of breathing as one flat mask.
+ */
+export function computeStarShimmer(
+  row: number,
+  col: number,
+  elapsedSec: number
+): number {
+  const phase = row * 1.73 + col * 2.39
+  return 0.96 + 0.16 * Math.sin(elapsedSec * 2.1 + phase)
+}
+

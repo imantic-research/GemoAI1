@@ -437,53 +437,25 @@
   }
 }
 
-/* ---------- Motion switch & OS reduced motion ---------- */
+/* ---------- Motion switch (controlled strictly by Settings → Reduce Motion) ---------- */
 :global(body.motion-off) .menu,
 :global(body.motion-off) .value,
 :global(body.motion-off) .railFill,
 :global(body.motion-off) .knob,
 :global(body.motion-off) .frostSheen,
-:global(body.motion-off) .flake,
-:global(body.motion-reduced) .menu,
-:global(body.motion-reduced) .value,
-:global(body.motion-reduced) .railFill,
-:global(body.motion-reduced) .knob,
-:global(body.motion-reduced) .frostSheen,
-:global(body.motion-reduced) .flake {
+:global(body.motion-off) .flake {
   animation: none !important;
   transition: none !important;
 }
 
-:global(body.motion-off) .value,
-:global(body.motion-reduced) .value {
+:global(body.motion-off) .value {
   background: none;
   -webkit-text-fill-color: currentColor;
   text-shadow: none;
 }
 
-:global(body.motion-off) .flake,
-:global(body.motion-reduced) .flake {
+:global(body.motion-off) .frostSheen,
+:global(body.motion-off) .flake {
   opacity: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .menu,
-  .value,
-  .railFill,
-  .knob,
-  .frostSheen,
-  .flake {
-    animation: none !important;
-    transition: none !important;
-  }
-
-  .value {
-    background: none;
-    -webkit-text-fill-color: currentColor;
-    text-shadow: none;
-  }
-
-  .flake {
-    opacity: 0;
-  }
-}

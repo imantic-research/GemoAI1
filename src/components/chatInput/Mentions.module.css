@@ -140,21 +140,9 @@
 
 :global(body.motion-off) .palette,
 :global(body.motion-off) .toolRow,
-:global(body.motion-off) .toolIcon,
-:global(body.motion-reduced) .palette,
-:global(body.motion-reduced) .toolRow,
-:global(body.motion-reduced) .toolIcon {
+:global(body.motion-off) .toolIcon {
   animation: none;
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .palette,
-  .toolRow,
-  .toolIcon {
-    animation: none;
-    transition: none;
-  }
 }
 
 @media not all and (min-width: 480px) {

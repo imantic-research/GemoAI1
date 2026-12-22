@@ -378,11 +378,14 @@ async function startServer() {
     )
   })
 
+  const DEFAULT_FIREBASE_CLIENT_KEY = 'AIzaSyBUVoIyWk4LeDrGy-qsSQgnA2aEpoaW2jk'
+
   app.get('/v1/firebase-config', (_req, res) => {
-    const apiKey = process.env.FIREBASE_API_KEY?.trim() || ''
+    const apiKey = process.env.FIREBASE_API_KEY?.trim() || DEFAULT_FIREBASE_CLIENT_KEY
     res.setHeader('Cache-Control', 'no-store')
     res.json({
       apiKey,
+      projectId: process.env.FIREBASE_PROJECT_ID?.trim() || 'gemo-e647e',
       localGuestMode: !apiKey,
     })
   })

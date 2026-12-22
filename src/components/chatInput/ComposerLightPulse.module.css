@@ -1,7 +1,5 @@
-/* Google Gemini-inspired Composer Ambient Gradient & Four-Point Light Pulse
- * (Open UI shots/1973 + snippets/095).
- * Anchored cleanly to the composer box so the star wave always floats ABOVE
- * the top edge regardless of textarea growth or expanded Effort/Model panels.
+/* Google Gemini-inspired Composer Ambient Gradient & Four-Point Light Pulse.
+ * Controlled strictly by Settings → Reduce Motion (body.motion-off) on ALL devices.
  * Strictly decorative: pointer-events: none everywhere. */
 
 .root {
@@ -15,7 +13,7 @@
   pointer-events: none;
   user-select: none;
   overflow: visible;
-  opacity: 0.28;
+  opacity: 0.3;
   transform: translate(-50%, 8px);
   transition:
     opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
@@ -45,8 +43,8 @@
 :global(body[data-ds-dark-theme]) .ambientPool {
   background: radial-gradient(
     ellipse 60% 66% at 50% 78%,
-    rgba(49, 46, 129, 0.5) 0%,
-    rgba(88, 28, 135, 0.24) 36%,
+    rgba(49, 46, 129, 0.52) 0%,
+    rgba(88, 28, 135, 0.25) 36%,
     rgba(23, 27, 62, 0.09) 55%,
     transparent 70%
   );
@@ -62,59 +60,70 @@
   pointer-events: none;
 }
 
-/* Subtle bottom glow bar breathing right beneath the composer capsule */
+/* Subtle bottom glow bar breathing right beneath the composer capsule (compositor-only) */
 .bottomGlow {
   position: absolute;
   inset-inline: 12%;
-  bottom: 6px;
-  height: 42px;
+  bottom: 4px;
+  height: 44px;
   border-radius: 999px;
   pointer-events: none;
-  filter: blur(24px);
+  filter: blur(26px);
   opacity: 0;
+  will-change: transform, opacity;
   background: linear-gradient(
     90deg,
-    rgba(59, 130, 246, 0.52),
-    rgba(168, 85, 247, 0.58),
-    rgba(244, 63, 94, 0.42),
-    rgba(99, 102, 241, 0.52)
+    rgba(59, 130, 246, 0.56),
+    rgba(168, 85, 247, 0.62),
+    rgba(244, 63, 94, 0.44),
+    rgba(99, 102, 241, 0.56)
   );
-  background-size: 200% 100%;
   transition: opacity 0.45s ease;
 }
 
 .active .bottomGlow {
-  opacity: 0.28;
+  opacity: 0.32;
   animation: pulse-bottom-drift 3.5s ease-in-out infinite;
 }
 
 :global(body[data-ds-dark-theme]) .active .bottomGlow {
-  opacity: 0.52;
+  opacity: 0.56;
+  animation: pulse-bottom-drift-dark 3.5s ease-in-out infinite;
 }
 
 @keyframes pulse-bottom-drift {
-  0% {
-    opacity: 0.28;
-    background-position: 0% 50%;
-    transform: scaleX(0.96);
-  }
-
-  22% {
-    opacity: 0.62;
-    background-position: 65% 50%;
-    transform: scaleX(1.02);
-  }
-
-  58% {
-    opacity: 0.42;
-    background-position: 100% 50%;
-    transform: scaleX(1);
-  }
-
+  0%,
   100% {
+    opacity: 0.22;
+    transform: translate3d(-2%, 0, 0) scaleX(0.95);
+  }
+
+  30% {
+    opacity: 0.42;
+    transform: translate3d(2%, -2px, 0) scaleX(1.04);
+  }
+
+  65% {
     opacity: 0.28;
-    background-position: 0% 50%;
-    transform: scaleX(0.96);
+    transform: translate3d(0, 0, 0) scaleX(0.99);
+  }
+}
+
+@keyframes pulse-bottom-drift-dark {
+  0%,
+  100% {
+    opacity: 0.32;
+    transform: translate3d(-2%, 0, 0) scaleX(0.95);
+  }
+
+  30% {
+    opacity: 0.68;
+    transform: translate3d(2%, -2px, 0) scaleX(1.04);
+  }
+
+  65% {
+    opacity: 0.44;
+    transform: translate3d(0, 0, 0) scaleX(0.99);
   }
 }
 
@@ -126,22 +135,24 @@
   }
 }
 
-/* ---------- Reduced motion (app switch + OS preference) ---------- */
+/* ---------- Motion switch (controlled strictly by Settings → Reduce Motion) ---------- */
 :global(body.motion-off) .root,
-:global(body.motion-off) .ambientPool,
-:global(body.motion-off) .bottomGlow,
-:global(body.motion-reduced) .root,
-:global(body.motion-reduced) .ambientPool,
-:global(body.motion-reduced) .bottomGlow {
+:global(body.motion-off) .ambientPool {
   transition: none !important;
   animation: none !important;
+  transform: translate(-50%, 0);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .root,
-  .ambientPool,
-  .bottomGlow {
-    transition: none !important;
-    animation: none !important;
-  }
+:global(body.motion-off) .root {
+  opacity: 0.22 !important;
+}
+
+:global(body.motion-off) .bottomGlow {
+  transition: none !important;
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+:global(body.motion-off) .canvas {
+  opacity: 0 !important;
 }

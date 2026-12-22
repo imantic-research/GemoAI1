@@ -597,31 +597,9 @@
 :global(body.motion-off) .remove,
 :global(body.motion-off) .empty,
 :global(body.motion-off) .updateCard,
-:global(body.motion-off) .updateAction,
-:global(body.motion-reduced) .dialog,
-:global(body.motion-reduced) .segThumb,
-:global(body.motion-reduced) .segTab,
-:global(body.motion-reduced) .item,
-:global(body.motion-reduced) .remove,
-:global(body.motion-reduced) .empty,
-:global(body.motion-reduced) .updateCard,
-:global(body.motion-reduced) .updateAction {
+:global(body.motion-off) .updateAction {
   animation: none !important;
   transition: none !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dialog,
-  .segThumb,
-  .segTab,
-  .item,
-  .remove,
-  .empty,
-  .updateCard,
-  .updateAction {
-    animation: none !important;
-    transition: none !important;
-  }
 }
 
 @keyframes sheet-up {

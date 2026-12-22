@@ -1,4 +1,5 @@
 /* Falling snow inside the composer card while the Effort slider is open.
+ * Controlled strictly by Settings → Reduce Motion (body.motion-off) on ALL devices.
  * Strictly decorative: pointer-events: none so it never blocks typing or dragging. */
 
 .root {
@@ -23,8 +24,8 @@
   pointer-events: none;
   background: radial-gradient(
     ellipse 86% 72% at 50% 0%,
-    rgba(186, 230, 253, 0.22) 0%,
-    rgba(224, 242, 254, 0.08) 46%,
+    rgba(186, 230, 253, 0.24) 0%,
+    rgba(224, 242, 254, 0.09) 46%,
     transparent 76%
   );
 }
@@ -32,8 +33,8 @@
 :global(body[data-ds-dark-theme]) .frostVeil {
   background: radial-gradient(
     ellipse 88% 74% at 50% 0%,
-    rgba(125, 211, 252, 0.14) 0%,
-    rgba(56, 189, 248, 0.06) 44%,
+    rgba(125, 211, 252, 0.16) 0%,
+    rgba(56, 189, 248, 0.07) 44%,
     transparent 78%
   );
 }
@@ -47,15 +48,8 @@
   pointer-events: none;
 }
 
-:global(body.motion-off) .root,
-:global(body.motion-reduced) .root {
+/* ---------- Motion switch (controlled strictly by Settings → Reduce Motion) ---------- */
+:global(body.motion-off) .root {
   transition: none !important;
   opacity: 0 !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .root {
-    transition: none !important;
-    opacity: 0 !important;
-  }
 }

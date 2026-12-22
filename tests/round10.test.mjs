@@ -93,7 +93,7 @@ test('الجهد: يظهر فقط عند تفعيل التفكير + لوحة ع
   assert.ok(!control.includes('styles.track') && !control.includes('setPointerCapture'), 'the old slider is gone')
   const css = read('src/components/session/EffortControl.module.css')
   assert.ok(!css.includes('position: fixed'), 'the effort panel renders inline inside the composer too')
-  assert.ok(css.includes('body.motion-off') && css.includes('body.motion-reduced'), 'motion switches respected')
+  assert.ok(css.includes('body.motion-off') && !css.includes('prefers-reduced-motion: reduce'), 'single motion-off switch respected')
 })
 
 test('الأيقونة: أصول جديدة بلون علامة السبلاش', () => {

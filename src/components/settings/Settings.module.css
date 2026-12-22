@@ -1049,34 +1049,15 @@
 :global(body.motion-off) .page,
 :global(body.motion-off) .sectionEnter,
 :global(body.motion-off) .mobileListEnter,
-:global(body.motion-off) .mobileDetailEnter,
-:global(body.motion-reduced) .page,
-:global(body.motion-reduced) .sectionEnter,
-:global(body.motion-reduced) .mobileListEnter,
-:global(body.motion-reduced) .mobileDetailEnter {
+:global(body.motion-off) .mobileDetailEnter {
   animation: none;
 }
 
 :global(body.motion-off) .mobileRow,
 :global(body.motion-off) .mobileBack,
-:global(body.motion-off) .pageClose {
+:global(body.motion-off) .pageClose,
+:global(body.motion-off) .navItem {
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page,
-  .sectionEnter,
-  .mobileListEnter,
-  .mobileDetailEnter {
-    animation: none;
-  }
-
-  .mobileRow,
-  .mobileBack,
-  .pageClose,
-  .navItem {
-    transition: none;
-  }
 }
 
 /* الهاتف: صفحة الإعدادات عمود واحد مضبوط بلا فراغات عملاقة */

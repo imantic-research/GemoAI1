@@ -124,23 +124,11 @@
   }
 }
 
-:global(body.motion-off) .notice,
-:global(body.motion-reduced) .notice {
+:global(body.motion-off) .notice {
   animation: none;
 }
 
 :global(body.motion-off) .action,
 :global(body.motion-off) .dismiss {
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .notice {
-    animation: none;
-  }
-
-  .action,
-  .dismiss {
-    transition: none;
-  }
 }

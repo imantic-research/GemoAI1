@@ -96,21 +96,8 @@
 :global(body.motion-off) .content,
 :global(body.motion-off) .overlay,
 :global(body.motion-off) .contentClosing,
-:global(body.motion-off) .overlayClosing,
-:global(body.motion-reduced) .content,
-:global(body.motion-reduced) .overlay,
-:global(body.motion-reduced) .contentClosing,
-:global(body.motion-reduced) .overlayClosing {
+:global(body.motion-off) .overlayClosing {
   animation: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .content,
-  .overlay,
-  .contentClosing,
-  .overlayClosing {
-    animation: none;
-  }
 }
 
 .header {

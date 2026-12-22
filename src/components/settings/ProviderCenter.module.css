@@ -1074,8 +1074,7 @@
 /* ---------- Motion safety ---------- */
 
 :global(body.motion-off) .panel,
-:global(body.motion-off) .spinner,
-:global(body.motion-reduced) .panel {
+:global(body.motion-off) .spinner {
   animation: none;
 }
 
@@ -1086,22 +1085,6 @@
 :global(body.motion-off) .advancedSummary,
 :global(body.motion-off) .advancedChevron {
   transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .panel,
-  .spinner {
-    animation: none;
-  }
-
-  .item,
-  .input,
-  .modelOption,
-  .modelChevron,
-  .advancedSummary,
-  .advancedChevron {
-    transition: none;
-  }
 }
 
 /* ---------- Tablet & Mobile (<880px): clean horizontal tabs + open panel ---------- */
