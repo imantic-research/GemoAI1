@@ -108,24 +108,41 @@ export const ComposerLightPulse = ({
       const visibleW = Math.max(1, clipRight - clipLeft)
       const centerX = clipLeft + visibleW / 2
       const scale = Math.max(0.75, Math.min(1.35, visibleW / 560))
-      const glowAlpha = effectiveStrength * (dark ? 0.22 : 0.12)
+      const glowAlpha = effectiveStrength * (dark ? 0.25 : 0.14)
       const hue = Math.round(envelope.hueDeg)
-      const satGlow = dark ? 74 : 66
-      const lightGlow = dark ? 64 : 62
+      const satGlow = dark ? 76 : 68
+      const lightGlow = dark ? 64 : 60
 
-      ctx.save()
-      ctx.translate(centerX, height * 0.78)
-      ctx.scale(Math.max(visibleW * 0.48, 160), Math.max(height * 0.64, 100))
-      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-      grad.addColorStop(0, `hsla(${hue}, ${satGlow}%, ${lightGlow}%, ${glowAlpha.toFixed(3)})`)
-      grad.addColorStop(
-        0.48,
-        `hsla(${Math.round((hue + 28) % 360)}, ${satGlow}%, ${lightGlow}%, ${(glowAlpha * 0.36).toFixed(3)})`
-      )
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
-      ctx.fillStyle = grad
-      ctx.fillRect(-1.1, -1.1, 2.2, 2.2)
-      ctx.restore()
+      // Helper: draw an ellipse radial gradient clamped cleanly inside the visible pane
+      const drawPool = (cx: number, cy: number, rx: number, ry: number, h: number, alpha: number) => {
+        ctx.save()
+        ctx.translate(cx, cy)
+        ctx.scale(Math.max(rx, 80), Math.max(ry, 60))
+        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+        grad.addColorStop(0, `hsla(${h % 360}, ${satGlow}%, ${lightGlow}%, ${alpha.toFixed(3)})`)
+        grad.addColorStop(
+          0.46,
+          `hsla(${(h + 24) % 360}, ${satGlow}%, ${lightGlow}%, ${(alpha * 0.34).toFixed(3)})`
+        )
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = grad
+        ctx.fillRect(-1, -1, 2, 2)
+        ctx.restore()
+      }
+
+      // Main rising center aurora kept strictly inside clipLeft..clipRight & top 0..height
+      const maxCenterRx = Math.min(visibleW * 0.48, (clipRight - centerX) * 0.98, (centerX - clipLeft) * 0.98)
+      const centerY = height * 0.72
+      const maxCenterRy = Math.min(height * 0.68, centerY * 0.96)
+      drawPool(centerX, centerY, maxCenterRx, maxCenterRy, hue, glowAlpha)
+
+      // Left & right Gemini wing glows (blue/indigo left, violet/rose right) inside safe margins
+      const wingOffset = Math.min(visibleW * 0.27, 290)
+      const wingRx = Math.max(80, Math.min(visibleW * 0.22, wingOffset * 0.86))
+      const wingRy = Math.min(height * 0.54, height * 0.64)
+      const wingY = height * 0.64
+      drawPool(centerX - wingOffset, wingY, wingRx, wingRy, (hue + 210) % 360, glowAlpha * 0.68)
+      drawPool(centerX + wingOffset, wingY, wingRx, wingRy, (hue + 38) % 360, glowAlpha * 0.62)
 
       // Alternating staggered rows of tiny four-point diamond star lights
       const pitch = computeStarPitch(visibleW)
@@ -136,20 +153,20 @@ export const ComposerLightPulse = ({
 
       for (let row = 0; row <= rows; row += 1) {
         const y = row * pitch
-        if (y / height < 0.12) continue
+        if (y / height < 0.06) continue
         const offsetX = row % 2 === 0 ? 0 : pitch / 2
         for (let col = startCol; col <= endCol; col += 1) {
           const x = col * pitch + offsetX
           if (x < clipLeft || x > clipRight) continue
-          const edgeFeather = computeVisibleEdgeFeather(x, clipLeft, clipRight, 110)
+          const edgeFeather = computeVisibleEdgeFeather(x, clipLeft, clipRight, 76)
           if (edgeFeather <= 0.01) continue
           const cell = sampleStarCell(x, y, width, height, scaledEnv, scale, !dark)
           if (!cell) continue
           const shimmer = forceStill ? 1 : computeStarShimmer(row, col, elapsedSec)
           const opacity = Math.min(1, cell.opacity * edgeFeather * shimmer)
           if (opacity <= 0.008) continue
-          const sat = dark ? 68 : 58
-          const light = dark ? 76 : 54
+          const sat = dark ? 72 : 62
+          const light = dark ? 78 : 54
           ctx.fillStyle = `hsla(${Math.round(cell.hueDeg)}, ${sat}%, ${light}%, ${opacity.toFixed(3)})`
           drawFourPointStar(ctx, x, y, cell.radius * (0.94 + 0.06 * shimmer))
         }

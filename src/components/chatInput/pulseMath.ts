@@ -82,20 +82,20 @@ export function sampleStarCell(
   }
   const unitX = x / width
   const unitY = y / height
-  // Smooth organic multi-harmonic wave spanning wide above and around the composer
-  const ridge = (0.72 - 0.08 * Math.cos(unitX * Math.PI * 4) - 0.04 * Math.cos(unitX * Math.PI * 2)) * height
-  const sigma = Math.max(76 * scale, 48)
+  // Smooth organic multi-harmonic wave rising higher above and enveloping both sides
+  const ridge = (0.64 - 0.10 * Math.cos(unitX * Math.PI * 4) - 0.05 * Math.cos(unitX * Math.PI * 2)) * height
+  const sigma = Math.max(96 * scale, 60)
   const distance = (y - ridge) / sigma
-  const verticalEnv = Math.exp(-distance * distance * 0.72)
-  const lobe = 0.56 + 0.44 * Math.pow(Math.sin(unitX * Math.PI * 2), 2)
-  // Deep smooth feather on left, right, top, and bottom edges (zero visible seam on any device)
+  const verticalEnv = Math.exp(-distance * distance * 0.62)
+  const lobe = 0.64 + 0.36 * Math.pow(Math.sin(unitX * Math.PI * 2), 2)
+  // Smooth feather on left, right, top, and bottom edges (richer sides, zero hard cut)
   const edgeX = Math.sin(Math.max(0, Math.min(1, unitX)) * Math.PI)
-  const horizontalFeather = Math.pow(edgeX, 1.35)
-  const topNorm = Math.min(1, Math.max(0, (unitY - 0.14) / 0.36))
+  const horizontalFeather = Math.pow(edgeX, 0.85)
+  const topNorm = Math.min(1, Math.max(0, (unitY - 0.06) / 0.36))
   const topFeather = topNorm * topNorm * (3 - 2 * topNorm)
   const bottomFeather = unitY > 0.82 ? Math.max(0, (0.98 - unitY) / 0.16) : 1
 
-  const baseAlpha = isLightTheme ? 0.48 : 0.94
+  const baseAlpha = isLightTheme ? 0.56 : 0.98
   const opacity =
     envelope.strength *
     verticalEnv *
@@ -108,8 +108,8 @@ export function sampleStarCell(
     return null
   }
 
-  const radius = (0.78 + verticalEnv * lobe * 1.72) * Math.max(0.88, Math.min(1.24, scale))
-  const hueNorm = normalizeUnitHue(envelope.hueNorm - (1 - unitY) * 0.14)
+  const radius = (0.82 + verticalEnv * lobe * 1.82) * Math.max(0.9, Math.min(1.26, scale))
+  const hueNorm = normalizeUnitHue(envelope.hueNorm - (1 - unitY) * 0.16)
   return {
     opacity,
     radius,

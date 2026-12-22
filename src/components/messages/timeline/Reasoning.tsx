@@ -145,15 +145,22 @@ function ReasoningContent({
   const [fade, setFade] = useState({ top: false, bottom: false })
   const followTailRef = useRef(true)
 
+  const updateFade = (top: boolean, bottom: boolean) => {
+    setFade((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }))
+  }
+
   useEffect(() => {
     const el = contentRef.current
     if (!el) return
-    const measure = () => setContentH(el.offsetHeight)
+    const measure = () => {
+      const next = el.offsetHeight
+      setContentH((prev) => (prev === next ? prev : next))
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [children, isOpen])
+  }, [isOpen])
 
   const capped = contentH > THOUGHT_MAX_H
   const scrollable = isOpen && capped
@@ -167,15 +174,14 @@ function ReasoningContent({
     if (loading) {
       if (followTailRef.current) {
         el.scrollTop = el.scrollHeight
-        setFade({ top: el.scrollTop > 1, bottom: false })
+        updateFade(el.scrollTop > 1, false)
       }
       return
     }
-    el.scrollTop = el.scrollHeight
-    setFade({
-      top: el.scrollTop > 1,
-      bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1,
-    })
+    if (followTailRef.current) {
+      el.scrollTop = el.scrollHeight
+    }
+    updateFade(el.scrollTop > 1, el.scrollTop + el.clientHeight < el.scrollHeight - 1)
   }, [isOpen, loading, contentH])
 
   useEffect(() => {

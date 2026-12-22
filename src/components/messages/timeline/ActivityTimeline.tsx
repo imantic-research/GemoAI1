@@ -472,7 +472,7 @@ const statusTextOf = (item: ActivityItem, now: number | undefined, t: Translate)
   return undefined
 }
 
-const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
+const ToolRow = ({ item, now, nested = false }: { item: ActivityItem; now?: number; nested?: boolean }) => {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const active = item.status === 'active'
@@ -489,8 +489,12 @@ const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const detail = event?.result?.detail ?? ''
   const errorText = event?.error ?? ''
   const executionStatus = executionStatusOf(item.status)
+  const RowTag = nested ? 'li' : 'div'
   return (
-    <li className={clsx(styles.row, active && styles.rowActive, failed && styles.rowFailed)} role="listitem">
+    <RowTag
+      className={clsx(styles.row, active && styles.rowActive, failed && styles.rowFailed)}
+      {...(nested ? { role: 'listitem' } : {})}
+    >
       <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={active} failed={failed} />
       </span>
@@ -535,7 +539,7 @@ const ToolRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
           </div>
         </div>
       ) : null}
-    </li>
+    </RowTag>
   )
 }
 
@@ -545,7 +549,7 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
   const [open, setOpen] = useState(false)
   const children = item.children ?? []
   return (
-    <li className={styles.row} role="listitem">
+    <div className={styles.row}>
       <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={item.status === 'active'} failed={item.status === 'failed'} />
       </span>
@@ -568,13 +572,13 @@ const GroupRow = ({ item, now }: { item: ActivityItem; now?: number }) => {
           <div className={styles.rowFoldPad}>
             <ol className={styles.group}>
               {children.map((child) => (
-                <ToolRow key={child.id} item={child} now={now} />
+                <ToolRow key={child.id} item={child} now={now} nested />
               ))}
             </ol>
           </div>
         </div>
       </div>
-    </li>
+    </div>
   )
 }
 
@@ -600,15 +604,17 @@ const ThinkingRow = ({
   const durationMs = thinkingSpanMs(step.blocks)
 
   // Live 100ms timer while thought streams — freezes at live elapsed on settle
-  // without jumping backwards. Historical thoughts fall back to real span.
+  // without jumping backwards. Depends only on primitive start timestamp so
+  // streamed token deltas never tear down and restart the interval.
+  const firstThinkingStart =
+    step.blocks.find((block) => typeof block.startedAt === 'number' && block.startedAt > 0)?.startedAt ?? null
   const [liveSecs, setLiveSecs] = useState(0)
   const startedAtRef = useRef<number | null>(null)
   useEffect(() => {
     if (!active) {
       return
     }
-    const firstStart = step.blocks.find((block) => typeof block.startedAt === 'number' && block.startedAt > 0)?.startedAt
-    startedAtRef.current = firstStart ?? Date.now()
+    startedAtRef.current = firstThinkingStart ?? startedAtRef.current ?? Date.now()
     setLiveSecs(Math.max(0, (Date.now() - startedAtRef.current) / 1000))
     const timer = setInterval(() => {
       if (startedAtRef.current !== null) {
@@ -616,7 +622,7 @@ const ThinkingRow = ({
       }
     }, 100)
     return () => clearInterval(timer)
-  }, [active, step.blocks])
+  }, [active, firstThinkingStart])
 
   const shownSecs = active
     ? liveSecs
@@ -644,24 +650,26 @@ const ThinkingRow = ({
   const open = userOpen !== null ? userOpen : active ? true : defaultOpenSettled
 
   return (
-    <li className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)} role="listitem">
-      <span className={styles.rowIconTip} aria-hidden>
-        <BrainIcon
-          size={ACTIVITY_ICON_SIZE}
-          strokeWidth={1.75}
-          className={clsx(styles.opIcon, live && styles.opIconLive)}
-        />
-      </span>
+    <div className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)}>
       <div className={styles.thinkingBody}>
         <Reasoning isStreaming={active} open={open} onOpenChange={setUserOpen}>
-          <ReasoningTrigger className={clsx(styles.thinkingSticky, styles.thinkingTrigger)} aria-label={triggerAria}>
-            {live ? (
-              <TextShimmer text={chipLabel} active />
-            ) : (
-              <span>{chipLabel}</span>
-            )}
-            {timerLabel ? <span className={styles.thoughtTimer}>{timerLabel}</span> : null}
-          </ReasoningTrigger>
+          <div className={styles.thinkingSticky}>
+            <span className={styles.thinkingIconTip} aria-hidden>
+              <BrainIcon
+                size={ACTIVITY_ICON_SIZE}
+                strokeWidth={1.75}
+                className={clsx(styles.opIcon, live && styles.opIconLive)}
+              />
+            </span>
+            <ReasoningTrigger className={styles.thinkingTrigger} aria-label={triggerAria}>
+              {live ? (
+                <TextShimmer text={chipLabel} active />
+              ) : (
+                <span>{chipLabel}</span>
+              )}
+              {timerLabel ? <span className={styles.thoughtTimer}>{timerLabel}</span> : null}
+            </ReasoningTrigger>
+          </div>
           <div className={styles.thoughtBodyIndent}>
             <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active}>
               {rawContent}
@@ -669,7 +677,7 @@ const ThinkingRow = ({
           </div>
         </Reasoning>
       </div>
-    </li>
+    </div>
   )
 }
 
@@ -845,7 +853,7 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
   }
   const statusText = statusTextOf(item, now, t)
   return (
-    <li className={clsx(styles.row, live && styles.rowActive, failed && styles.rowFailed)} role="listitem">
+    <div className={clsx(styles.row, live && styles.rowActive, failed && styles.rowFailed)}>
       <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={live} failed={failed} />
       </span>
@@ -897,7 +905,7 @@ const SearchRow = ({ item, messageId, now }: { item: ActivityItem; messageId: st
           </div>
         </div>
       ) : null}
-    </li>
+    </div>
   )
 }
 
@@ -958,7 +966,7 @@ const PagesRow = ({ item, failedTip, now }: { item: ActivityItem; failedTip?: st
           : t('toolFindIntro')
   const statusText = statusTextOf(item, now, t)
   return (
-    <li className={clsx(styles.row, failed && styles.rowFailed)} role="listitem">
+    <div className={clsx(styles.row, failed && styles.rowFailed)}>
       <span className={styles.rowIconTip} aria-hidden>
         <RowGlyph icon={item.icon} active={item.status === 'active'} failed={failed} />
       </span>
@@ -996,7 +1004,7 @@ const PagesRow = ({ item, failedTip, now }: { item: ActivityItem; failedTip?: st
           </div>
         </div>
       </div>
-    </li>
+    </div>
   )
 }
 
@@ -1268,14 +1276,14 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const hiddenEntries = Math.max(0, entries.length - visibleCount)
   const shownEntries = hiddenEntries > 0 ? entries.slice(hiddenEntries) : entries
   const rows = shownEntries.map((entry, index) => (
-    <div key={entry.id} className={styles.rowSlot} data-row-id={entry.id}>
+    <li key={entry.id} className={styles.rowSlot} data-row-id={entry.id} role="listitem">
       <RowRail
         first={hiddenEntries === 0 && index === 0}
         last={index === shownEntries.length - 1}
         failed={entry.failed}
       />
       {entry.node}
-    </div>
+    </li>
   ))
 
   return (
@@ -1302,7 +1310,13 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >
-          <span className={styles.headerChevSlot} aria-hidden>
+          <span
+            className={clsx(
+              styles.headerChevSlot,
+              open && variant === 'full' && shownEntries.length > 0 && styles.headerChevConnected
+            )}
+            aria-hidden
+          >
             <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} />
           </span>
           <span className={styles.headerTextWrap}>

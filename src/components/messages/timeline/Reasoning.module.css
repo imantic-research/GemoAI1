@@ -120,7 +120,7 @@
    No rail line — quiet indent aligned to the right edge of the 16px BrainIcon. */
 .viewport {
   overflow: hidden;
-  padding: 2px 4px 6px 4px;
+  padding: 2px 4px 6px 0;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CodeBlock } from '../components/markdown/CodeBlock.js'
 import { TextShimmer } from '../components/ui/TextShimmer.js'
@@ -103,11 +103,10 @@ const Harness = () => {
     return () => style.remove()
   }, [])
 
-  // مهارات مفعّلة للعرض (مصدر لوحة «/» الحقيقي)
-  const enabled = useIntegrations((state) =>
-    state.skills.every((skill) => skill.enabled)
-      ? state.skills
-      : state.skills.filter((skill) => skill.enabled)
+  const allSkills = useIntegrations((state) => state.skills)
+  const enabled = useMemo(
+    () => (allSkills.every((skill) => skill.enabled) ? allSkills : allSkills.filter((skill) => skill.enabled)),
+    [allSkills]
   )
   useSkillBank((state) => state.skills)
   const demoSkills = enabled.slice(0, 4)
@@ -385,6 +384,7 @@ const VibeTimelineHarness = () => {
           streaming={streaming}
           variant="full"
           liveTitle="Thinking"
+          thinkingEnabled
           thinkingReason="Working through your question · Medium"
           messageId="harness-vibe"
           outcome={undefined}

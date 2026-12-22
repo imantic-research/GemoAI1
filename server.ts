@@ -311,6 +311,9 @@ const buildInteractionsPayload = (body: Record<string, unknown>) => {
   const generationConfig: Record<string, unknown> = {}
   if (thinkingLevel) {
     generationConfig.thinking_level = thinkingLevel
+    if (thinkingLevel !== 'minimal') {
+      generationConfig.thinking_summaries = 'auto'
+    }
   }
   const maxTokensRaw =
     typeof body.max_output_tokens === 'number'
@@ -336,21 +339,14 @@ const buildInteractionsPayload = (body: Record<string, unknown>) => {
 const extractThoughtText = (value: unknown): string => {
   if (typeof value === 'string') return value
   if (Array.isArray(value)) {
-    return value
-      .map((item) => {
-        if (typeof item === 'string') return item
-        if (item && typeof item === 'object' && (item as Record<string, unknown>).type === 'text') {
-          const text = (item as Record<string, unknown>).text
-          return typeof text === 'string' ? text : ''
-        }
-        return ''
-      })
-      .join('')
+    return value.map((item) => extractThoughtText(item)).join('')
   }
   if (value && typeof value === 'object') {
     const rec = value as Record<string, unknown>
     if (typeof rec.text === 'string') return rec.text
-    if (typeof rec.content === 'string') return rec.content
+    if (rec.content !== undefined) return extractThoughtText(rec.content)
+    if (rec.summary !== undefined) return extractThoughtText(rec.summary)
+    if (rec.delta !== undefined) return extractThoughtText(rec.delta)
   }
   return ''
 }
@@ -729,7 +725,15 @@ async function startServer() {
     res.setHeader('Cache-Control', 'no-cache, no-transform')
     res.setHeader('Connection', 'keep-alive')
     res.setHeader('X-Accel-Buffering', 'no')
+    res.socket?.setNoDelay?.(true)
     res.flushHeaders?.()
+
+    const flushSse = () => {
+      const flushable = res as Response & { flush?: () => void }
+      if (typeof flushable.flush === 'function') {
+        flushable.flush()
+      }
+    }
 
     let clientClosed = false
     res.on('close', () => {
@@ -741,26 +745,67 @@ async function startServer() {
     const writeChunk = (data: unknown) => {
       if (!clientClosed && !res.writableEnded) {
         res.write(`data: ${JSON.stringify(data)}\n\n`)
+        flushSse()
       }
     }
 
+    if (!clientClosed && !res.writableEnded) {
+      res.write(': connected\n\n')
+      flushSse()
+    }
+
     try {
-      const stream = await ai.interactions.create({
-        ...(payload as Parameters<typeof ai.interactions.create>[0]),
-        stream: true,
-        store: false,
-      })
+      let stream: AsyncIterable<unknown>
+      try {
+        stream = (await ai.interactions.create({
+          ...(payload as Parameters<typeof ai.interactions.create>[0]),
+          stream: true,
+          store: false,
+        })) as AsyncIterable<unknown>
+      } catch (primaryErr) {
+        const status = (primaryErr as { status?: unknown })?.status
+        const message = primaryErr instanceof Error ? primaryErr.message : String(primaryErr)
+        const isTransientHydrogen =
+          payload.model === 'gemini-4-hydrogen' &&
+          (status === 503 || /\b503\b|high demand|overloaded|unavailable/i.test(message))
+        if (!isTransientHydrogen) throw primaryErr
+        stream = (await ai.interactions.create({
+          ...({ ...payload, model: 'gemini-helium' } as Parameters<typeof ai.interactions.create>[0]),
+          stream: true,
+          store: false,
+        })) as AsyncIterable<unknown>
+      }
 
       let toolIndex = 0
       const emittedToolCallIds = new Set<string>()
+      const emittedThoughtSteps = new Set<number>()
       let finalUsage: Record<string, number> | undefined
+
+      const emitThought = (stepIdx: number, raw: unknown) => {
+        const thought = extractThoughtText(raw)
+        if (!thought) return
+        emittedThoughtSteps.add(stepIdx)
+        writeChunk({
+          id: responseId,
+          object: 'chat.completion.chunk',
+          created,
+          model: displayModel,
+          choices: [{ index: 0, delta: { reasoning_content: thought }, finish_reason: null }],
+        })
+      }
 
       for await (const rawEvent of stream as AsyncIterable<unknown>) {
         if (clientClosed) break
         const event = rawEvent as Record<string, unknown>
         const eventType = typeof event.event_type === 'string' ? event.event_type : ''
+        const stepIdx = typeof event.index === 'number' ? event.index : -1
 
-        if (eventType === 'step.delta') {
+        if (eventType === 'step.start') {
+          const step = (event.step ?? {}) as Record<string, unknown>
+          if (step.type === 'thought') {
+            emitThought(stepIdx, step.summary ?? step.content ?? step.text)
+          }
+        } else if (eventType === 'step.delta') {
           const delta = (event.delta ?? {}) as Record<string, unknown>
           const deltaType = typeof delta.type === 'string' ? delta.type : ''
           if (deltaType === 'text' && typeof delta.text === 'string' && delta.text) {
@@ -772,16 +817,7 @@ async function startServer() {
               choices: [{ index: 0, delta: { content: delta.text }, finish_reason: null }],
             })
           } else if (deltaType === 'thought_summary' || deltaType === 'thought') {
-            const thought = extractThoughtText(delta.text ?? delta.summary ?? delta.content)
-            if (thought) {
-              writeChunk({
-                id: responseId,
-                object: 'chat.completion.chunk',
-                created,
-                model: displayModel,
-                choices: [{ index: 0, delta: { reasoning_content: thought }, finish_reason: null }],
-              })
-            }
+            emitThought(stepIdx, delta.content ?? delta.text ?? delta.summary ?? delta.delta)
           } else if (deltaType === 'function_call') {
             const id =
               typeof delta.id === 'string' && delta.id
@@ -822,6 +858,9 @@ async function startServer() {
           }
         } else if (eventType === 'step.stop') {
           const step = (event.step ?? {}) as Record<string, unknown>
+          if (step.type === 'thought' && !emittedThoughtSteps.has(stepIdx)) {
+            emitThought(stepIdx, step.summary ?? step.content ?? step.text)
+          }
           if (step.type === 'function_call') {
             const id =
               typeof step.id === 'string' && step.id
