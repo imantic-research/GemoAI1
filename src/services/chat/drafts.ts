@@ -25,7 +25,7 @@ export type DraftSkill = { id: string; name: string }
 /* v2.14 — حقل tool (شريحة Deep Research القديمة في الصندوق) أُزيل من
    الجذور مع اللوحة نفسها: لا حالة أداة في المسودة بعد اليوم — تبقى
    النص والمرفقات والمهارة فقط. */
-type Draft = {
+export type Draft = {
   text: string
   attachments: DraftAttachment[]
   skill: DraftSkill | null
@@ -253,6 +253,54 @@ export const clearDraft = (sessionId: string | null) => {
   dropStoredDraftText(sessionId)
   getDraft(sessionId).attachments.forEach((attachment) => releaseAttachment(attachment, true))
   updateDraft(sessionId, () => EMPTY_DRAFT)
+}
+
+/**
+ * Snapshot the live draft for the send queue and clear the textarea immediately
+ * so the queued message does not duplicate inside the composer. Uploads and
+ * preview URLs remain alive until the queued message is sent or discarded.
+ */
+export const takeDraftForQueue = (sessionId: string | null): Draft => {
+  const current = getDraft(sessionId)
+  const snapshot: Draft = {
+    text: current.text,
+    attachments: [...current.attachments],
+    skill: current.skill,
+  }
+  dropStoredDraftText(sessionId)
+  updateDraft(sessionId, (draft) => ({
+    ...EMPTY_DRAFT,
+    skill: draft.skill,
+  }))
+  return snapshot
+}
+
+export const restoreDraftSnapshot = (sessionId: string | null, snapshot: Draft): void => {
+  if (!snapshot.text && snapshot.attachments.length === 0) {
+    return
+  }
+  updateDraft(sessionId, (draft) => {
+    const mergedText = draft.text
+      ? snapshot.text
+        ? `${snapshot.text}\n${draft.text}`
+        : draft.text
+      : snapshot.text
+    const seen = new Set(draft.attachments.map((item) => item.id))
+    const mergedAttachments = [
+      ...snapshot.attachments.filter((item) => !seen.has(item.id)),
+      ...draft.attachments,
+    ]
+    persistDraftText(sessionId, mergedText)
+    return {
+      text: mergedText,
+      attachments: mergedAttachments,
+      skill: draft.skill ?? snapshot.skill,
+    }
+  })
+}
+
+export const releaseDraftSnapshot = (snapshot: Draft, cancel = false): void => {
+  snapshot.attachments.forEach((attachment) => releaseAttachment(attachment, cancel))
 }
 
 export const carryDraftFlags = (from: string | null, to: string | null) => {

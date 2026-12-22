@@ -1,10 +1,16 @@
 import clsx from 'clsx'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Clock } from 'lucide-react'
 import { PlusIcon, X } from '../base/lucideMood.js'
 import { useSettings } from '../../services/settings.js'
 import { useIsMobile } from '../../app/viewport.js'
 import { sendMessage, stopReply, useChatStore } from '../../services/chat/store/index.js'
-import { dequeueQueuedSend, discardQueuedSend, useQueuedSends } from '../../services/chat/store/sendQueue.js'
+import {
+  dequeueQueuedSend,
+  discardQueuedSend,
+  editQueuedSend,
+  useQueuedSends,
+} from '../../services/chat/store/sendQueue.js'
 import {
   createPastedTextFile,
   previewQueuedDraft,
@@ -484,6 +490,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const streamingStop = streaming && sessionId && !draftReady
   const hasDraftContent = text.trim().length > 0 || attachments.length > 0
   const queuedThisSession = useQueuedSends((state) => (sessionId !== null && Object.hasOwn(state.items, sessionId)) || false)
+  const queuedDraft = useQueuedSends((state) => (sessionId !== null ? state.snapshots[sessionId] : undefined))
   const docDir = typeof document !== 'undefined' ? document.documentElement.dir || undefined : undefined
   const placeholderText = t('chatInputPlaceholderUnified')
   const composerDir = resolveComposerDir(text, placeholderText, docDir)
@@ -548,43 +555,36 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         active={(composerFocused || panelOpen) && !pulseMuted}
         pulseKey={pulseKey}
       />
-    <div
-      ref={composerRef}
-      className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
-      onPointerDown={() => {
-        setComposerPressed(true)
-        triggerPulse()
-      }}
-      onPointerUp={() => setComposerPressed(false)}
-      onPointerCancel={() => setComposerPressed(false)}
-      onPointerLeave={() => setComposerPressed(false)}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          textareaRef.current?.focus({ preventScroll: true })
-        }
-      }}
-    >
-      <ComposerSnowOverlay active={panelOpen && panel === 'effort'} />
-      {}
-      {}
-      <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
-      {}
       {queuedThisSession && sessionId ? (
-        <div className={styles.queuedRow} role="status">
-          <span className={styles.queuedDot} aria-hidden />
-          <span className={styles.queuedText} dir="auto">
-            {previewQueuedDraft(text, attachments.length) || t('queuedSendChip')}
-          </span>
+        <div className={styles.queuedTray} role="status" aria-live="polite">
+          <div className={styles.queuedLead}>
+            <span className={styles.queuedIcon} aria-hidden>
+              <Clock size={14} strokeWidth={1.9} />
+            </span>
+            <span className={styles.queuedLabel}>{t('queuedSendLabel')}</span>
+            <span className={styles.queuedSep} aria-hidden>
+              ·
+            </span>
+            <span className={styles.queuedText} dir="auto">
+              {previewQueuedDraft(
+                queuedDraft?.text ?? text,
+                queuedDraft?.attachments.length ?? attachments.length
+              ) || t('queuedSendChip')}
+            </span>
+          </div>
           <div className={styles.queuedActions}>
             <button
               type="button"
               className={styles.queuedBtn}
               onClick={() => {
-                const el = textareaRef.current
-                if (el) {
-                  el.focus({ preventScroll: true })
-                  el.setSelectionRange(el.value.length, el.value.length)
-                }
+                editQueuedSend(sessionId)
+                requestAnimationFrame(() => {
+                  const el = textareaRef.current
+                  if (el) {
+                    el.focus({ preventScroll: true })
+                    el.setSelectionRange(el.value.length, el.value.length)
+                  }
+                })
               }}
             >
               {t('queuedSendEdit')}
@@ -612,6 +612,26 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           </div>
         </div>
       ) : null}
+    <div
+      ref={composerRef}
+      className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
+      onPointerDown={() => {
+        setComposerPressed(true)
+        triggerPulse()
+      }}
+      onPointerUp={() => setComposerPressed(false)}
+      onPointerCancel={() => setComposerPressed(false)}
+      onPointerLeave={() => setComposerPressed(false)}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          textareaRef.current?.focus({ preventScroll: true })
+        }
+      }}
+    >
+      <ComposerSnowOverlay active={panelOpen && panel === 'effort'} />
+      {}
+      {}
+      <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />
       {}
       {/* v0.6.1 second pass（«مثل Set up my Knowledge تبع كلود بي دقه، شغاله موحده مش وهمي»）:
           工具 / 技能 chip 从底部工具行迁入发送框内部 —— 位于附件行之下、输入行之上的

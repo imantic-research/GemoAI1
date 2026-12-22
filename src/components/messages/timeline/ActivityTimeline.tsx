@@ -1078,8 +1078,17 @@ export const ActivityTimeline = memo(function ActivityTimeline({
   const userToggledRef = useRef(false)
   const wasAutoOpenedRef = useRef(streaming)
   const prevStreamingRef = useRef(streaming)
+  const autoCollapseTimerRef = useRef<number | null>(null)
+  const clearAutoCollapseTimer = () => {
+    if (autoCollapseTimerRef.current !== null) {
+      window.clearTimeout(autoCollapseTimerRef.current)
+      autoCollapseTimerRef.current = null
+    }
+  }
   const [visibleCount, setVisibleCount] = useState(TIMELINE_PAGE_SIZE)
+  useEffect(() => clearAutoCollapseTimer, [])
   useEffect(() => {
+    clearAutoCollapseTimer()
     setVisibleCount(TIMELINE_PAGE_SIZE)
     userToggledRef.current = false
     wasAutoOpenedRef.current = streaming
@@ -1088,21 +1097,29 @@ export const ActivityTimeline = memo(function ActivityTimeline({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messageId])
   // Auto-open live while streaming so thinking/tool steps appear step-by-step
-  // in real time, and fold smoothly (140ms) on settle unless user toggled.
+  // in real time; pause briefly on settle before folding smoothly unless toggled.
   useEffect(() => {
     const rising = streaming && !prevStreamingRef.current
     const falling = !streaming && prevStreamingRef.current
     if (rising) {
+      clearAutoCollapseTimer()
       userToggledRef.current = false
       wasAutoOpenedRef.current = true
       setOpen(true)
     } else if (falling && wasAutoOpenedRef.current && !userToggledRef.current) {
-      wasAutoOpenedRef.current = false
-      setOpen(false)
+      clearAutoCollapseTimer()
+      autoCollapseTimerRef.current = window.setTimeout(() => {
+        autoCollapseTimerRef.current = null
+        if (!userToggledRef.current) {
+          wasAutoOpenedRef.current = false
+          setOpen(false)
+        }
+      }, 420)
     }
     prevStreamingRef.current = streaming
   }, [streaming])
   const toggleOpen = () => {
+    clearAutoCollapseTimer()
     userToggledRef.current = true
     setOpen((value) => !value)
   }

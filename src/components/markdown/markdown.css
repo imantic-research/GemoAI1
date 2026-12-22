@@ -149,7 +149,7 @@
 .ds-markdown ul,
 .ds-markdown ol {
   margin: 16px 0;
-  padding-left: 18px;
+  padding-inline-start: 18px;
 }
 .ds-markdown li:not(:first-child) {
   margin-top: 6px;
@@ -161,9 +161,18 @@
 
 .ds-markdown ul > .ds-markdown-task-list-item {
   list-style: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-inline-start: -16px;
 }
 .ds-markdown ul > .ds-markdown-task-list-item > .ds-markdown-task-checkbox {
-  margin-left: -18px;
+  flex: none;
+  margin-inline-start: 0;
+  margin-top: 6px;
+}
+.ds-markdown ul > .ds-markdown-task-list-item > .ds-markdown-paragraph {
+  margin: 0;
 }
 /* v1.24.3：مربع مهام مرسوم CSS بدل رموز نصية ☑/□ — جودة أعلى وسلوك متسق
    مع الوضع الليلي (متغيرات النظام) وRTL */
@@ -171,10 +180,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
-  margin-right: 8px;
-  vertical-align: -2px;
+  width: 15px;
+  height: 15px;
   border: 1.5px solid var(--dsw-alias-label-secondary);
   border-radius: 4px;
   background: transparent;
@@ -199,7 +206,7 @@
 .ds-markdown ul ol,
 .ds-markdown ol ol {
   list-style-position: inside;
-  padding-left: 0;
+  padding-inline-start: 0;
   li p {
     display: inline;
   }
@@ -229,7 +236,7 @@
 .ds-markdown blockquote {
   margin: 16px 0;
   padding: 2px 16px;
-  border-left: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
+  border-inline-start: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
   border-radius: 0;
   background: none;
   color: var(--dsw-alias-label-secondary);
@@ -238,6 +245,45 @@
 /* 引用内首尾段落不留多余空隙（保持紧凑） */
 .ds-markdown blockquote > .ds-markdown-paragraph {
   margin: 8px 0;
+}
+
+/* GitHub-style callouts ([!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]) —
+   hairline all-around frame + quiet tint + crisp icon (no thick left stripe). */
+.ds-markdown-callout {
+  --callout-accent: var(--dsw-alias-brand-primary, #3964fe);
+  margin: 14px 0;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--callout-accent) 16%, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--callout-accent) 4%, transparent);
+}
+.ds-markdown-callout[data-kind='tip'] {
+  --callout-accent: var(--dsw-alias-state-success-primary, #168d4e);
+}
+.ds-markdown-callout[data-kind='important'] {
+  --callout-accent: #8250df;
+}
+.ds-markdown-callout[data-kind='warning'] {
+  --callout-accent: #c27803;
+}
+.ds-markdown-callout[data-kind='caution'] {
+  --callout-accent: var(--dsw-alias-state-error-primary, #e5484d);
+}
+.ds-markdown-callout-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--callout-accent);
+}
+.ds-markdown-callout-body > .ds-markdown-paragraph:first-child {
+  margin-top: 0;
+}
+.ds-markdown-callout-body > .ds-markdown-paragraph:last-child {
+  margin-bottom: 0;
 }
 
 /* ---------- v2.2.0-update (R5) — إعادة تصميم جداول الماركداون في الشات ----------
@@ -256,6 +302,9 @@
   font-variant-numeric: tabular-nums;
 }
 .ds-markdown th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   text-align: start;
   padding: 9px 14px;
   border-bottom: 1px solid var(--dsw-alias-border-l2);
@@ -265,7 +314,7 @@
   min-width: 90px;
   text-wrap: balance;
   color: var(--dsw-alias-label-secondary);
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-elevated, transparent));
 }
 .ds-markdown td {
   padding: 9px 14px;
@@ -428,18 +477,87 @@
    * 「既换行又横向溢出」的混合态，是截断观感的另一半根因。 */
 }
 
+/* Table card outer shell pins the subtle export toolbar while contents scroll */
+.markdown-table-card {
+  position: relative;
+  margin: 14px 0;
+  max-width: 100%;
+}
+
+.markdown-table-actions {
+  position: absolute;
+  top: 6px;
+  inset-inline-end: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
+  background: color-mix(in srgb, var(--dsw-alias-bg-elevated, #1a1a1f) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--ds-ease-out, ease-out);
+}
+
+.markdown-table-card:hover .markdown-table-actions,
+.markdown-table-card:focus-within .markdown-table-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.markdown-table-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 140ms var(--ds-ease-out, ease-out),
+    color 140ms var(--ds-ease-out, ease-out);
+}
+
+.markdown-table-action:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.markdown-table-action:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 1px;
+}
+
 /* Clean table scroll wrapper with subtle hairline frame */
 .markdown-table-wrapper {
   overflow-x: auto;
+  max-height: min(62vh, 520px);
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
-  margin: 14px 0;
+  margin: 0;
   max-width: 100%;
   border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
   border-radius: 12px;
   background: transparent;
   scrollbar-width: thin;
   scrollbar-color: var(--dsw-alias-label-dimmed) transparent;
+}
+
+@media (hover: none) {
+  .markdown-table-actions {
+    opacity: 0.92;
+    pointer-events: auto;
+  }
 }
 
 @media (max-width: 640px) {
@@ -462,7 +580,7 @@
 
   .ds-markdown ul,
   .ds-markdown ol {
-    padding-left: 16px;
+    padding-inline-start: 16px;
   }
 }
 
@@ -480,6 +598,7 @@
 }
 
 /* جداول داخل blockquote: بطاقة أضيق حتى لا تكسر الهامش */
+blockquote .markdown-table-card,
 blockquote .markdown-table-wrapper {
   margin: 12px 0;
 }
@@ -605,7 +724,7 @@ body.motion-off .md-mermaid-status::before {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: 8px;
+  margin-inline-start: 8px;
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   font-weight: 650;

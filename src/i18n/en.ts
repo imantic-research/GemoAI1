@@ -1597,6 +1597,7 @@ export const en = {
   showMore: 'Show more',
   showLess: 'Show less',
   pasteConvertedToast: 'Large paste attached as {name} ({lines} lines)',
+  queuedSendLabel: 'Queued',
   queuedSendNow: 'Send now',
   queuedSendEdit: 'Edit',
 

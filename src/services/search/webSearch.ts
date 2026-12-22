@@ -8,7 +8,7 @@ export type WebHit = {
 
 import { API_ORIGIN } from '../api/client.js'
 
-const MAX_HITS = 18
+const MAX_HITS = 24
 const FETCH_TIMEOUT = 12_000
 const MAX_PER_DOMAIN = 3
 const MAX_RETRIES = 2
@@ -74,9 +74,42 @@ const stripHtml = (text: string) =>
 
 const hostname = (url: string) => {
   try {
-    return new URL(url).hostname.replace(/^www\./, '')
+    return new URL(url).hostname.replace(/^(?:www|m)\./, '')
   } catch {
     return ''
+  }
+}
+
+const TRACKING_QUERY_PARAMS = new Set([
+  'fbclid',
+  'gclid',
+  'dclid',
+  'msclkid',
+  'mc_cid',
+  'mc_eid',
+  'igshid',
+  'ref',
+  'ref_src',
+  'spm',
+])
+
+/** Canonicalize URLs for deduplication so tracking params/hashes/www never waste slots. */
+export const normalizeCanonicalUrl = (rawUrl: string): string => {
+  try {
+    const parsed = new URL(rawUrl.trim())
+    parsed.hash = ''
+    parsed.hostname = parsed.hostname.toLowerCase().replace(/^(?:www|m)\./, '')
+    for (const key of Array.from(parsed.searchParams.keys())) {
+      const lower = key.toLowerCase()
+      if (lower.startsWith('utm_') || TRACKING_QUERY_PARAMS.has(lower)) {
+        parsed.searchParams.delete(key)
+      }
+    }
+    parsed.searchParams.sort()
+    const path = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, '') : parsed.pathname
+    return `${parsed.protocol}//${parsed.hostname}${path}${parsed.search}`
+  } catch {
+    return rawUrl.trim().replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase()
   }
 }
 
@@ -531,6 +564,102 @@ const searchOpenAlex = async (query: string, signal?: AbortSignal): Promise<WebH
           url: landing,
           snippet: `OpenAlex${venue ? ` — ${venue}` : ''}${work.publication_year ? ` (${work.publication_year})` : ''}${work.cited_by_count ? ` · cited ${work.cited_by_count}×` : ''}`,
           siteName: 'openalex.org',
+          publishedAt: work.publication_year ? `${work.publication_year}-01-01` : undefined,
+        },
+      ]
+    })
+  } catch {
+    return []
+  } finally {
+    done()
+  }
+}
+
+const searchEuropePmc = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
+  const { signal: timed, done } = withTimeout(signal)
+  try {
+    const url =
+      `https://www.ebi.ac.uk/europepmc/webservices/rest/search?format=json&pageSize=3&sort_cited=y` +
+      `&query=${encodeURIComponent(query)}`
+    const response = await fetchWithRetry(url, { signal: timed, headers: { accept: 'application/json' } }, signal)
+    if (!response?.ok) {
+      return []
+    }
+    const body = (await response.json()) as {
+      resultList?: {
+        result?: {
+          title?: string
+          pmid?: string
+          doi?: string
+          journalTitle?: string
+          firstPublicationDate?: string
+          pubYear?: string
+          citedByCount?: number
+          source?: string
+          id?: string
+        }[]
+      }
+    }
+    return (body.resultList?.result ?? []).flatMap((item) => {
+      if (!item.title || !item.id) {
+        return []
+      }
+      const link = item.doi
+        ? `https://doi.org/${item.doi}`
+        : `https://europepmc.org/article/${encodeURIComponent(item.source ?? 'MED')}/${encodeURIComponent(item.id)}`
+      const year = item.pubYear ?? item.firstPublicationDate?.slice(0, 4)
+      return [
+        {
+          title: stripHtml(item.title).slice(0, 160),
+          url: link,
+          snippet: `Europe PMC${item.journalTitle ? ` — ${item.journalTitle}` : ''}${year ? ` (${year})` : ''}${item.citedByCount ? ` · cited ${item.citedByCount}×` : ''}`,
+          siteName: 'europepmc.org',
+          publishedAt: item.firstPublicationDate || (item.pubYear ? `${item.pubYear}-01-01` : undefined),
+        },
+      ]
+    })
+  } catch {
+    return []
+  } finally {
+    done()
+  }
+}
+
+const parseXmlTag = (block: string, tag: string): string => {
+  const match = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${tag}>`, 'i'))
+  return match ? stripHtml(match[1]).replace(/\s+/g, ' ').trim() : ''
+}
+
+const searchArxiv = async (query: string, signal?: AbortSignal): Promise<WebHit[]> => {
+  if (isArabic(query)) {
+    return []
+  }
+  const { signal: timed, done } = withTimeout(signal)
+  try {
+    const url =
+      `https://export.arxiv.org/api/query?search_query=all:${encodeURIComponent(query)}` +
+      `&start=0&max_results=3&sortBy=relevance&sortOrder=descending`
+    const response = await fetchWithRetry(url, { signal: timed }, signal, 1)
+    if (!response?.ok) {
+      return []
+    }
+    const xml = await response.text()
+    const entries = xml.match(/<entry>[\s\S]*?<\/entry>/gi) ?? []
+    return entries.flatMap((entry) => {
+      const id = parseXmlTag(entry, 'id')
+      const title = parseXmlTag(entry, 'title')
+      if (!id || !title || !id.startsWith('http')) {
+        return []
+      }
+      const summary = parseXmlTag(entry, 'summary').slice(0, 260)
+      const published = parseXmlTag(entry, 'published')
+      return [
+        {
+          title: title.slice(0, 160),
+          url: id.replace(/^http:\/\//i, 'https://'),
+          snippet: summary || `arXiv preprint${published ? ` (${published.slice(0, 10)})` : ''}`,
+          siteName: 'arxiv.org',
+          publishedAt: published || undefined,
         },
       ]
     })
@@ -569,7 +698,68 @@ const significantTerms = (query: string): string[] =>
     .filter((term) => term.length > 1 && !QUERY_STOPWORDS.has(term))
 
 const RECENCY_HALF_LIFE_DAYS = 365 // بعد سنة تقريباً، تنخفض مكافأة الحداثة للنصف
-const RECENCY_WEIGHT = 0.15 // وزن صغير مقصود: لا يطغى على تطابق الكلمات
+const BASE_RECENCY_WEIGHT = 0.15
+const BOOSTED_RECENCY_WEIGHT = 0.32
+
+const RECENCY_INTENT_RE =
+  /\b(?:latest|newest|recent|today|now|current|currently|breaking|news|update|updates|release|released|2025|2026|2027)\b|احدث|أحدث|الاخير|الأخير|الاخيره|الأخيرة|اليوم|الآن|الان|جديد|اخبار|أخبار|تحديث|تحديثات|اصدار|إصدار/i
+
+/** Detect whether the user query specifically favors fresh, recent sources. */
+export const isRecencySensitiveQuery = (query: string): boolean => RECENCY_INTENT_RE.test(query)
+
+/** Infer a plausible ISO year-start date from snippet/title when publishedAt is missing. */
+export const inferYearFromText = (text: string): string | undefined => {
+  const maxYear = new Date().getUTCFullYear() + 1
+  const matches = text.match(/\b(199\d|20[0-2]\d)\b/g)
+  if (!matches) {
+    return undefined
+  }
+  let best = 0
+  for (const raw of matches) {
+    const year = Number(raw)
+    if (year >= 1995 && year <= maxYear && year > best) {
+      best = year
+    }
+  }
+  return best > 0 ? `${best}-01-01` : undefined
+}
+
+const HIGH_AUTHORITY_DOMAINS = [
+  'arxiv.org',
+  'nature.com',
+  'science.org',
+  'ieee.org',
+  'acm.org',
+  'who.int',
+  'nih.gov',
+  'europepmc.org',
+  'openalex.org',
+  'crossref.org',
+  'developer.mozilla.org',
+  'react.dev',
+  'wikipedia.org',
+  'reuters.com',
+  'apnews.com',
+  'bbc.com',
+  'aljazeera.net',
+  'aljazeera.com',
+  'github.com',
+  'stackoverflow.com',
+]
+
+const authorityBonus = (url: string): number => {
+  const host = hostname(url)
+  if (!host) {
+    return 0
+  }
+  if (host.endsWith('.gov') || host.endsWith('.edu') || host.endsWith('.ac.uk')) {
+    return 0.14
+  }
+  if (HIGH_AUTHORITY_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`))) {
+    return 0.1
+  }
+  return 0
+}
 
 const recencyBonus = (publishedAt?: string): number => {
   if (!publishedAt) {
@@ -584,7 +774,7 @@ const recencyBonus = (publishedAt?: string): number => {
   return Math.pow(0.5, ageDays / RECENCY_HALF_LIFE_DAYS)
 }
 
-const relevanceScore = (hit: WebHit, terms: string[]): number => {
+const relevanceScore = (hit: WebHit, terms: string[], recencyWeight = BASE_RECENCY_WEIGHT): number => {
   const title = normalizeArabicForMatch(hit.title)
   const snippet = normalizeArabicForMatch(hit.snippet)
   let textScore = 0
@@ -598,7 +788,9 @@ const relevanceScore = (hit: WebHit, terms: string[]): number => {
     }
     textScore = textScore / (terms.length * 2)
   }
-  return textScore + RECENCY_WEIGHT * recencyBonus(hit.publishedAt)
+  const effectiveDate = hit.publishedAt ?? inferYearFromText(`${hit.title} ${hit.snippet}`)
+  const thinPenalty = !hit.snippet.trim() || hit.snippet.trim() === hit.title.trim() ? 0.08 : 0
+  return textScore + recencyWeight * recencyBonus(effectiveDate) + authorityBonus(hit.url) - thinPenalty
 }
 
 const simplifyQuery = (query: string): string =>
@@ -631,14 +823,12 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
     return running
   }
   const task = (async () => {
-    // Search backend: 11 independent public engines run in parallel; a slow
-    // engine never holds the answer past the merge deadline — everything that
-    // settled within ENGINE_MERGE_DEADLINE_MS is merged right away.
-    const ENGINE_MERGE_DEADLINE_MS = 4500
+    // 13 independent public engines run in parallel; slow engines never hold
+    // results past the merge deadline, and strong pools settle early once ready.
+    const ENGINE_MERGE_DEADLINE_MS = 5200
+    const EARLY_SETTLE_AFTER_MS = 2600
+    const EARLY_SETTLE_MIN_HITS = 12
     const runAll = async (searchQuery: string): Promise<WebHit[][]> => {
-      // v2.13 — محرك الـ Worker أولاً (SERP حقيقي من السيرفر) ثم المحركات
-      // العامة؛ محرك Reddit أُزيل من الجذور: المتصفح محجوب عنه بـ CORS/403
-      // دائماً فكان حملاً شبكياً ميتاً بلا نتيجة واحدة.
       const engines: Array<Promise<WebHit[]>> = [
         searchViaWorker(searchQuery, signal),
         searchWikipedia(searchQuery, signal),
@@ -651,16 +841,35 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
         searchOpenLibrary(searchQuery, signal),
         searchCrossref(searchQuery, signal),
         searchOpenAlex(searchQuery, signal),
+        searchEuropePmc(searchQuery, signal),
+        searchArxiv(searchQuery, signal),
       ]
       const pools: WebHit[][] = engines.map(() => [])
       await new Promise<void>((resolve) => {
         let remaining = engines.length
-        const timer = setTimeout(resolve, ENGINE_MERGE_DEADLINE_MS)
+        let settled = false
+        let earlyWindowPassed = false
+        const done = () => {
+          if (settled) {
+            return
+          }
+          settled = true
+          clearTimeout(timer)
+          clearTimeout(earlyTimer)
+          resolve()
+        }
+        const totalHits = () => pools.reduce((sum, pool) => sum + pool.length, 0)
+        const timer = setTimeout(done, ENGINE_MERGE_DEADLINE_MS)
+        const earlyTimer = setTimeout(() => {
+          earlyWindowPassed = true
+          if (totalHits() >= EARLY_SETTLE_MIN_HITS) {
+            done()
+          }
+        }, EARLY_SETTLE_AFTER_MS)
         const finish = () => {
           remaining -= 1
-          if (remaining <= 0) {
-            clearTimeout(timer)
-            resolve()
+          if (remaining <= 0 || (earlyWindowPassed && totalHits() >= EARLY_SETTLE_MIN_HITS)) {
+            done()
           }
         }
         engines.forEach((engine, index) => {
@@ -676,7 +885,7 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
     }
     let pools = await runAll(trimmed)
     let merged = mergePools(pools, trimmed)
-    if (merged.length < 4 && !signal?.aborted) {
+    if (merged.length < 6 && !signal?.aborted) {
       const simplified = simplifyQuery(trimmed)
       if (simplified && simplified !== trimmed.toLowerCase()) {
         const retryPools = await runAll(simplified)
@@ -714,23 +923,36 @@ const searchCache = new Map<string, { at: number; hits: WebHit[] }>()
 const searchInflight = new Map<string, Promise<WebHit[]>>()
 
 const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
-  const byUrl = new Map<string, WebHit>()
+  const byCanonicalUrl = new Map<string, WebHit>()
   for (const pool of pools) {
     for (const hit of pool) {
       if (!hit.snippet || !hit.url.startsWith('http')) {
         continue
       }
-      if (!byUrl.has(hit.url)) {
-        byUrl.set(hit.url, hit)
+      const canonical = normalizeCanonicalUrl(hit.url)
+      const prev = byCanonicalUrl.get(canonical)
+      if (!prev) {
+        byCanonicalUrl.set(canonical, hit)
+      } else {
+        // Keep the richer duplicate (longer snippet or explicit publication date).
+        const prevScore = prev.snippet.length + (prev.publishedAt ? 60 : 0)
+        const nextScore = hit.snippet.length + (hit.publishedAt ? 60 : 0)
+        if (nextScore > prevScore) {
+          byCanonicalUrl.set(canonical, hit)
+        }
       }
     }
   }
   const terms = significantTerms(query)
+  const recencyWeight = isRecencySensitiveQuery(query) ? BOOSTED_RECENCY_WEIGHT : BASE_RECENCY_WEIGHT
   const ordered = pools.map((pool) =>
     pool
-      .filter((hit) => byUrl.has(hit.url))
-      .slice()
-      .sort((a, b) => relevanceScore(b, terms) - relevanceScore(a, terms))
+      .map((hit) => {
+        const canonical = normalizeCanonicalUrl(hit.url)
+        return { canonical, hit: byCanonicalUrl.get(canonical) }
+      })
+      .filter((entry): entry is { canonical: string; hit: WebHit } => Boolean(entry.hit))
+      .sort((a, b) => relevanceScore(b.hit, terms, recencyWeight) - relevanceScore(a.hit, terms, recencyWeight))
   )
   const seen = new Set<string>()
   const perDomain = new Map<string, number>()
@@ -742,18 +964,18 @@ const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
       if (merged.length >= MAX_HITS) {
         break
       }
-      const hit = pool.shift()
-      if (!hit || seen.has(hit.url)) {
+      const entry = pool.shift()
+      if (!entry || seen.has(entry.canonical)) {
         continue
       }
-      const domain = hostname(hit.url)
+      const domain = hostname(entry.hit.url)
       const count = perDomain.get(domain) ?? 0
       if (count >= MAX_PER_DOMAIN) {
         continue
       }
-      seen.add(hit.url)
+      seen.add(entry.canonical)
       perDomain.set(domain, count + 1)
-      merged.push(hit)
+      merged.push(entry.hit)
       added = true
     }
   }

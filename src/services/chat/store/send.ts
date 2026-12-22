@@ -1,6 +1,14 @@
 import { createId } from '../../../utils/id.js'
 import { appendBranch, getVisibleMessages } from '../branches.js'
-import { carryDraftFlags, clearSentDraft, getDraft, prepareDraftMessage } from '../drafts.js'
+import {
+  carryDraftFlags,
+  clearSentDraft,
+  getDraft,
+  prepareDraftMessage,
+  releaseDraftSnapshot,
+  takeDraftForQueue,
+  type Draft,
+} from '../drafts.js'
 import { enqueueQueuedSend, setQueuedSendFlusher } from './sendQueue.js'
 import { pruneSentUploads, useUploads } from '../../attachments.js'
 import { useSettings } from '../../settings.js'
@@ -152,16 +160,16 @@ export const sendPlainMessageToNewSession = (
 }
 
 
-export const sendMessage = (targetSessionId: string | null) => {
+export const sendMessage = (targetSessionId: string | null, queuedDraft?: Draft) => {
   if (get().importingHistory || !get().ready) {
     return false
   }
-  const prepared = prepareDraftMessage(getDraft(targetSessionId), useUploads.getState().tasks)
+  const draftState = queuedDraft ?? getDraft(targetSessionId)
+  const prepared = prepareDraftMessage(draftState, useUploads.getState().tasks)
   if (!prepared) {
     return false
   }
   const { text, files } = prepared
-  const draftState = getDraft(targetSessionId)
   // v2.14 — لوحة أوسمة الصندوق أُزيلت من الجذور؛ التحليل نصي فقط.
   const parsed = parseTurnMentions(text)
   const messageText = parsed.messageText
@@ -181,7 +189,8 @@ export const sendMessage = (targetSessionId: string | null) => {
     return false
   }
   if (sessionId !== null && getStreamController(sessionId)) {
-    enqueueQueuedSend(sessionId)
+    const snapshot = queuedDraft ?? takeDraftForQueue(sessionId)
+    enqueueQueuedSend(sessionId, snapshot)
     return true
   }
   if (sessionId === null) {
@@ -209,11 +218,19 @@ export const sendMessage = (targetSessionId: string | null) => {
     if (targetSessionId === null) {
       carryDraftFlags(null, sessionId)
     }
-    clearSentDraft(targetSessionId)
+    if (queuedDraft) {
+      releaseDraftSnapshot(queuedDraft, false)
+    } else {
+      clearSentDraft(targetSessionId)
+    }
     return true
   }
   if (gateTurn(sessionId, messageText)) {
-    clearSentDraft(targetSessionId)
+    if (queuedDraft) {
+      releaseDraftSnapshot(queuedDraft, false)
+    } else {
+      clearSentDraft(targetSessionId)
+    }
     return true
   }
   const history = getVisibleMessages(current)
@@ -255,7 +272,11 @@ export const sendMessage = (targetSessionId: string | null) => {
     ])
   }
   persist(sessionId)
-  clearSentDraft(targetSessionId)
+  if (queuedDraft) {
+    releaseDraftSnapshot(queuedDraft, false)
+  } else {
+    clearSentDraft(targetSessionId)
+  }
   pruneSentUploads(files.map((file) => file.id))
   playSound('sent')
   void streamReply(sessionId, reply, {
@@ -443,10 +464,10 @@ export const retryUpload = (sessionId: string, messageId: string) => {
   })
 }
 
-setQueuedSendFlusher((sessionId) => {
+setQueuedSendFlusher((sessionId, snapshot) => {
   if (cloudChannelActive() && !ensureSignedIn()) {
     showToast({ key: 'authNeedToSignIn', type: 'error' })
     return
   }
-  sendMessage(sessionId)
+  sendMessage(sessionId, snapshot)
 })

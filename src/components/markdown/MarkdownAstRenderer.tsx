@@ -1,7 +1,9 @@
-import { createElement, memo, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { createElement, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
+import { AlertCircle, AlertTriangle, Check, Copy, Info, Lightbulb, ShieldAlert } from 'lucide-react'
 import type {
   BlockContent,
+  Blockquote as BlockquoteNode,
   DefinitionContent,
   List as ListNode,
   PhrasingContent,
@@ -12,6 +14,13 @@ import { Citation } from '../search/Citations.js'
 import { CodeBlock } from './CodeBlock.js'
 import { ImageAsLink, Link } from './Link.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
+import {
+  extractTableMatrix,
+  parseCalloutBlockquote,
+  tableToCsv,
+  tableToMarkdown,
+  type CalloutKind,
+} from './markdownHelpers.js'
 import { isPluginEnabled, useIntegrations } from '../../services/integrations/store.js'
 import { INTERACTIVE_FENCE, parseInteractiveSpec, type InteractiveSpec } from '../../services/chat/interactive.js'
 
@@ -75,47 +84,150 @@ const List = memo(function List({ node, loading }: { node: ListNode; loading: bo
   )
 })
 
-const Table = memo(function Table({ node }: { node: TableNode }) {
-  const columnCount = node.children[0]?.children.length
+const CALLOUT_ICONS: Record<CalloutKind, typeof Info> = {
+  note: Info,
+  tip: Lightbulb,
+  important: AlertCircle,
+  warning: AlertTriangle,
+  caution: ShieldAlert,
+}
+
+const copyPlainText = async (value: string): Promise<boolean> => {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value)
+      return true
+    }
+  } catch {
+  }
+  return false
+}
+
+const Blockquote = memo(function Blockquote({
+  node,
+  loading,
+}: {
+  node: BlockquoteNode
+  loading: boolean
+}) {
+  const callout = useMemo(() => parseCalloutBlockquote(node), [node])
+  if (!callout) {
+    return (
+      <blockquote>
+        <MarkdownBlockContentOrDefinitionContent nodes={node.children} loading={loading} />
+      </blockquote>
+    )
+  }
+  const Icon = CALLOUT_ICONS[callout.kind]
   return (
-    <div className="markdown-table-wrapper">
-      <table>
-        {node.children[0] ? (
-          <thead>
-            <tr>
-              {node.children[0].children.map((cell, cellIndex) => {
+    <aside className="ds-markdown-callout" data-kind={callout.kind} role="note">
+      <div className="ds-markdown-callout-head">
+        <Icon size={14} strokeWidth={2} aria-hidden />
+        <span>{callout.title}</span>
+      </div>
+      {callout.bodyNodes.length > 0 ? (
+        <div className="ds-markdown-callout-body">
+          <MarkdownBlockContentOrDefinitionContent nodes={callout.bodyNodes} loading={loading} />
+        </div>
+      ) : null}
+    </aside>
+  )
+})
+
+const Table = memo(function Table({ node, loading }: { node: TableNode; loading: boolean }) {
+  const columnCount = node.children[0]?.children.length ?? 0
+  const [copiedFormat, setCopiedFormat] = useState<'md' | 'csv' | null>(null)
+  const copyTimerRef = useRef<number | null>(null)
+
+  const handleCopy = useCallback(
+    (format: 'md' | 'csv') => {
+      const matrix = extractTableMatrix(node)
+      const payload = format === 'csv' ? tableToCsv(matrix) : tableToMarkdown(matrix)
+      if (!payload) {
+        return
+      }
+      void copyPlainText(payload).then((ok) => {
+        if (!ok) {
+          return
+        }
+        setCopiedFormat(format)
+        if (copyTimerRef.current !== null) {
+          window.clearTimeout(copyTimerRef.current)
+        }
+        copyTimerRef.current = window.setTimeout(() => {
+          copyTimerRef.current = null
+          setCopiedFormat(null)
+        }, 1600)
+      })
+    },
+    [node]
+  )
+
+  return (
+    <div className="markdown-table-card">
+      {!loading && columnCount > 0 ? (
+        <div className="markdown-table-actions" role="group" aria-label="Table actions">
+          <button
+            type="button"
+            className="markdown-table-action"
+            onClick={() => handleCopy('md')}
+            aria-label="Copy table as Markdown"
+            title="Copy Markdown"
+          >
+            {copiedFormat === 'md' ? <Check size={12} strokeWidth={2.2} /> : <Copy size={12} strokeWidth={1.9} />}
+            <span>{copiedFormat === 'md' ? 'Copied' : 'Markdown'}</span>
+          </button>
+          <button
+            type="button"
+            className="markdown-table-action"
+            onClick={() => handleCopy('csv')}
+            aria-label="Copy table as CSV"
+            title="Copy CSV"
+          >
+            {copiedFormat === 'csv' ? <Check size={12} strokeWidth={2.2} /> : <Copy size={12} strokeWidth={1.9} />}
+            <span>{copiedFormat === 'csv' ? 'Copied' : 'CSV'}</span>
+          </button>
+        </div>
+      ) : null}
+      <div className="markdown-table-wrapper">
+        <table>
+          {node.children[0] ? (
+            <thead>
+              <tr>
+                {node.children[0].children.map((cell, cellIndex) => {
+                  return (
+                    <th key={cellIndex}>
+                      <MarkdownPhrasingContent nodes={cell.children} />
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+          ) : null}
+          {node.children[1] ? (
+            <tbody>
+              {node.children.slice(1).map((row, rowIndex) => {
+                const curColumnCount = row.children.length || 0
                 return (
-                  <th key={cellIndex}>
-                    <MarkdownPhrasingContent nodes={cell.children} />
-                  </th>
+                  <tr key={rowIndex}>
+                    {row.children.map((cell, cellIndex) => {
+                      return (
+                        <td key={cellIndex}>
+                          <MarkdownPhrasingContent nodes={cell.children} />
+                        </td>
+                      )
+                    })}
+                    {}
+                    {Array.from({ length: Math.max(0, columnCount - curColumnCount) }).map((_, idx) => (
+                      <td key={`ptd_${idx}`} />
+                    ))}
+                  </tr>
                 )
               })}
-            </tr>
-          </thead>
-        ) : null}
-        {node.children[1] ? (
-          <tbody>
-            {node.children.slice(1).map((row, rowIndex) => {
-              const curColumnCount = row.children.length || 0
-              return (
-                <tr key={rowIndex}>
-                  {row.children.map((cell, cellIndex) => {
-                    return (
-                      <td key={cellIndex}>
-                        <MarkdownPhrasingContent nodes={cell.children} />
-                      </td>
-                    )
-                  })}
-                  {}
-                  {Array.from({ length: columnCount - curColumnCount }).map((_, idx) => (
-                    <td key={`ptd_${idx}`} />
-                  ))}
-                </tr>
-              )
-            })}
-          </tbody>
-        ) : null}
-      </table>
+            </tbody>
+          ) : null}
+        </table>
+      </div>
     </div>
   )
 })
@@ -228,11 +340,7 @@ const MarkdownBlockContentOrDefinitionContent = memo(
         case 'thematicBreak':
           return <hr key={index} />
         case 'blockquote':
-          return (
-            <blockquote key={index}>
-              <MarkdownBlockContentOrDefinitionContent nodes={node.children} loading={loading} />
-            </blockquote>
-          )
+          return <Blockquote key={index} node={node} loading={loading} />
         case 'html':
           return <Html key={index} value={node.value} />
         case 'heading':
@@ -281,7 +389,7 @@ const MarkdownBlockContentOrDefinitionContent = memo(
             />
           )
         case 'table':
-          return <Table node={node} key={index} />
+          return <Table node={node} key={index} loading={loading} />
         case 'list':
           return <List key={index} node={node} loading={loading} />
         default:

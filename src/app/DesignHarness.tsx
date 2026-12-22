@@ -11,6 +11,8 @@ import { QuestionDock } from '../components/messages/QuestionDock.js'
 import { UserMessage } from '../components/messages/UserMessage.js'
 import { TurnScrubber } from '../components/messages/TurnScrubber.js'
 import { extractUserTurns } from '../components/messages/messageEnhancements.js'
+import { ChatInput } from '../components/chatInput/ChatInput.js'
+import { enqueueQueuedSend } from '../services/chat/store/sendQueue.js'
 import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
 import { buildReplyView, type Source } from '../services/chat/view.js'
 import { closeCitations, focusCitation } from '../components/search/citationsState.js'
@@ -209,6 +211,14 @@ const Harness = () => {
 
       <Section title="16 · Google AI 2026 — TurnScrubber rail + auto-folded long UserMessage">
         <TurnAndFoldHarness />
+      </Section>
+
+      <Section title="17 · Queued Send Tray — framed above composer, Arabic RTL-safe, zero duplicate text">
+        <QueuedSendTrayHarness />
+      </Section>
+
+      <Section title="18 · Markdown Polish — table copy actions, hairline callouts, unboxed quote, RTL list">
+        <MarkdownPolishHarness />
       </Section>
 
       <div style={{ height: 80 }} />
@@ -538,6 +548,52 @@ const TurnAndFoldHarness = () => {
     </div>
   )
 }
+
+const QueuedSendTrayHarness = () => {
+  useEffect(() => {
+    enqueueQueuedSend('harness-queued-session', {
+      text: 'مميي',
+      attachments: [],
+      skill: null,
+    })
+  }, [])
+  return (
+    <div style={{ maxWidth: 752, padding: '16px 0' }}>
+      <ChatInput sessionId="harness-queued-session" />
+    </div>
+  )
+}
+
+const demoPolishMarkdown = [
+  '> [!NOTE]',
+  '> Results combine 13 parallel engines with canonical URL deduplication and dynamic freshness weighting.',
+  '',
+  '> [!TIP]',
+  '> Hover the table below to copy clean **Markdown** or **CSV** directly.',
+  '',
+  '> Plain blockquotes remain calm and unboxed with a hairline inline-start rule.',
+  '',
+  '| Engine | Focus | Date signal |',
+  '| --- | --- | --- |',
+  '| Europe PMC | Biomedical literature | `firstPublicationDate` |',
+  '| arXiv | AI, CS & physics preprints | Atom `<published>` |',
+  '| OpenAlex | Citation-ranked scholarly graph | `publication_year` |',
+  '',
+  '- [x] ترتيب القائمة العربية باتجاه منطقي سليم',
+  '- [x] فصل شريط الإرسال المؤجّل فوق صندوق الكتابة',
+  '- [ ] تحسينات إضافية حسب المراجعة البصرية',
+].join('\n')
+
+const MarkdownPolishHarness = () => (
+  <div style={{ maxWidth: 752 }}>
+    <Markdown
+      content={demoPolishMarkdown}
+      loading={false}
+      cacheKey="harness-md-polish"
+      disableLink
+    />
+  </div>
+)
 
 const mount = () => {
   const host = document.createElement('div')
