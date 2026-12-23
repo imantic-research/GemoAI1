@@ -498,7 +498,7 @@ test('worker stream: one upstream read of many frames becomes one coalesced clie
   const chunkText = new TextDecoder().decode(first.value)
   assert.ok(chunkText.includes('"content":"A \\"quoted\\" \\\\ line\\n"'), 'escaped content is intact')
   assert.ok(chunkText.includes('مرحبا'), 'second frame is in the same coalesced chunk')
-  assert.ok(chunkText.includes('"model":"DeepSeek-V4.1-Flash-1017"'), 'model is unified to the default public id')
+  assert.ok(chunkText.includes('"model":"gpt-6-luna"'), 'model is unified to the default public id')
   assert.equal((chunkText.match(/data: \[DONE\]/g) ?? []).length, 1, 'exactly one [DONE]')
   assert.ok(chunkText.includes('"finish_reason":"stop"'))
   const second = await deadline(reader.read(), 2_000, 'stream end')

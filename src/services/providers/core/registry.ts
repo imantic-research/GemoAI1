@@ -1,10 +1,10 @@
 /**
  * Provider Core — model/provider registry (single source of truth).
  *
- * v3.0 — ثلاثة نماذج حية على Gemo Cloud (أمر المستخدم: «احذف قديم ورح
- * نستعمل هؤلاء: Qwen3.8-27B / DeepSeek-V4.1-Flash-1017 / Qwen4-»):
+ * v3.1 — أربعة نماذج حية على Gemo Cloud عبر Coarena Model API
+ * (أمر المستخدم: مفتاح Coarena ونموذج gpt-6-luna الافتراضي):
  * أسماء النماذج الحقيقية كما تظهر عند المزوّد، بلا أي طبقة تسمية وسيطة.
- * قدرة كل نموذج موثّقة من بطاقات النماذج الرسمية على ModelScope.
+ * قدرة كل نموذج موثّقة من GET /api/v1/models مباشرة عند المزوّد.
  *
  * Built-in provider ids, the live Gemo Cloud models, and explicit
  * tool-calling facts live here. Other provider modules import from this file
@@ -17,10 +17,10 @@ export const GEMO_CLOUD_PROVIDER_ID = 'gemo-cloud'
 export const GEMO_CLOUD_BASE_URL = '/v1'
 
 /**
- * النموذج الافتراضي — نفس محرّك Gemo-2.7 السابق (DeepSeek-V4.1-Flash-1017)
- * حتى تبقى تجربة كل المستخدمين الحاليين متطابقة بعد التحديث.
+ * النموذج الافتراضي — gpt-6-luna (طلب المستخدم الصريح) حتى تتحول كل
+ * الجلسات القديمة إليه تلقائياً بعد التحديث.
  */
-export const GEMO_DEFAULT_MODEL_ID = 'DeepSeek-V4.1-Flash-1017'
+export const GEMO_DEFAULT_MODEL_ID = 'gpt-6-luna'
 
 /**
  * v2.9 legacy — المعرف العام السابق؛ يبقى معروفاً هنا فقط لإعادة توجيه
@@ -41,24 +41,28 @@ export const LEGACY_MODEL_RENAMES: Readonly<Record<string, string>> = {
   'mimo-v2.6-flash': GEMO_DEFAULT_MODEL_ID,
   'mimo-v2.6-pro': GEMO_DEFAULT_MODEL_ID,
   'mimo-v2.6-pro-ultraspeed': GEMO_DEFAULT_MODEL_ID,
+  // v3.0 — نماذج ModelScope المتقاعدة (استُبدلت بمزوّد Coarena في v3.1).
+  'deepseek-v4.1-flash-1017': GEMO_DEFAULT_MODEL_ID,
+  'qwen3.8-27b': GEMO_DEFAULT_MODEL_ID,
+  'qwen4-35b-a3b': GEMO_DEFAULT_MODEL_ID,
 }
 
 /** Legacy provider ids that are cleaned out of persisted localStorage. */
 export const LEGACY_PROVIDER_IDS = ['official-intern-ai', 'deepseek'] as const
 
-/** كتالوج Gemo Cloud الحي — ثلاثة نماذج (بيانات القدرات من بطاقات النماذج). */
+/** كتالوج Gemo Cloud الحي — أربعة نماذج (بيانات القدرات من بطاقات النماذج). */
 export const GEMO_CLOUD_MODEL_DEFINITIONS: readonly ModelDefinition[] = [
   {
-    id: 'DeepSeek-V4.1-Flash-1017',
-    name: 'DeepSeek-V4.1-Flash-1017',
+    id: 'gpt-6-luna',
+    name: 'GPT-6 Luna',
     capabilities: {
-      contextWindow: 1_048_576,
-      maxOutputTokens: null,
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
       vision: 'supported',
       toolCalling: 'supported',
       reasoning: 'supported',
       streaming: 'supported',
-      structuredOutput: 'unknown',
+      structuredOutput: 'supported',
       imageGeneration: 'unsupported',
       audio: 'unsupported',
       embeddings: 'unsupported',
@@ -70,23 +74,23 @@ export const GEMO_CLOUD_MODEL_DEFINITIONS: readonly ModelDefinition[] = [
       toolCalling: 'registry',
       reasoning: 'reasoning',
       streaming: 'metadata',
-      structuredOutput: 'none',
+      structuredOutput: 'metadata',
       imageGeneration: 'metadata',
       audio: 'metadata',
       embeddings: 'metadata',
     },
   },
   {
-    id: 'Qwen3.8-27B',
-    name: 'Qwen3.8-27B',
+    id: 'gpt-6-1-terra',
+    name: 'GPT-6.1 Terra',
     capabilities: {
-      contextWindow: 1_048_576,
-      maxOutputTokens: null,
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
       vision: 'supported',
       toolCalling: 'supported',
       reasoning: 'supported',
       streaming: 'supported',
-      structuredOutput: 'unknown',
+      structuredOutput: 'supported',
       imageGeneration: 'unsupported',
       audio: 'unsupported',
       embeddings: 'unsupported',
@@ -98,23 +102,23 @@ export const GEMO_CLOUD_MODEL_DEFINITIONS: readonly ModelDefinition[] = [
       toolCalling: 'registry',
       reasoning: 'metadata',
       streaming: 'metadata',
-      structuredOutput: 'none',
+      structuredOutput: 'metadata',
       imageGeneration: 'metadata',
       audio: 'metadata',
       embeddings: 'metadata',
     },
   },
   {
-    id: 'Qwen4-35B-A3B',
-    name: 'Qwen4-35B-A3B',
+    id: 'gpt-6-1-sol',
+    name: 'GPT-6.1 Sol',
     capabilities: {
-      contextWindow: 1_048_576,
-      maxOutputTokens: null,
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
       vision: 'supported',
       toolCalling: 'supported',
       reasoning: 'supported',
       streaming: 'supported',
-      structuredOutput: 'unknown',
+      structuredOutput: 'supported',
       imageGeneration: 'unsupported',
       audio: 'unsupported',
       embeddings: 'unsupported',
@@ -126,7 +130,35 @@ export const GEMO_CLOUD_MODEL_DEFINITIONS: readonly ModelDefinition[] = [
       toolCalling: 'registry',
       reasoning: 'metadata',
       streaming: 'metadata',
-      structuredOutput: 'none',
+      structuredOutput: 'metadata',
+      imageGeneration: 'metadata',
+      audio: 'metadata',
+      embeddings: 'metadata',
+    },
+  },
+  {
+    id: 'gpt-6-2-sol',
+    name: 'GPT-6.2 Sol',
+    capabilities: {
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
+      vision: 'supported',
+      toolCalling: 'supported',
+      reasoning: 'supported',
+      streaming: 'supported',
+      structuredOutput: 'supported',
+      imageGeneration: 'unsupported',
+      audio: 'unsupported',
+      embeddings: 'unsupported',
+    },
+    evidence: {
+      contextWindow: 'metadata',
+      maxOutputTokens: 'metadata',
+      vision: 'metadata',
+      toolCalling: 'registry',
+      reasoning: 'metadata',
+      streaming: 'metadata',
+      structuredOutput: 'metadata',
       imageGeneration: 'metadata',
       audio: 'metadata',
       embeddings: 'metadata',
@@ -150,6 +182,10 @@ const TOOL_CALLING_FACTS: Readonly<Record<string, boolean>> = {
   'intern-s2': true,
   'deepseek-v4.1-flash-1017': true,
   'qwen4-35b-a3b': true,
+  'gpt-6-luna': true,
+  'gpt-6-1-terra': true,
+  'gpt-6-1-sol': true,
+  'gpt-6-2-sol': true,
 }
 
 /** Normalized model id used for fact lookups. */

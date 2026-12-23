@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.0 — Coarena provider switch: gpt-6-luna default
+
+_2026-12-23_
+
 ## 2.26.0 — Three live models on ModelScope + cloud daily limit (2026-12-23)
 
 Root rewrite ordered by the project owner («تغيرات عملاقة ودقيقة»):

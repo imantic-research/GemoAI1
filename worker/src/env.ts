@@ -4,9 +4,9 @@ export interface Env {
   FIREBASE_API_KEY: string;
   FIREBASE_PROJECT_ID: string;
   /**
-   * v3.0 — مزوّد واحد: https://api-inference.modelscope.ai/v1 (ModelScope
-   * API-Inference، بروتوكول متوافق مع OpenAI). إعداد عام قابل للفحص،
-   * ليس سراً؛ المفتاح وحده هو السر (GEMO_API_KEY).
+   * v3.1 — مزوّد واحد: https://coarena.ai/api/v1 (Coarena Model API،
+   * بروتوكول متوافق مع OpenAI). إعداد عام قابل للفحص، ليس سراً؛
+   * المفتاح وحده هو السر (GEMO_API_KEY).
    */
   GEMO_BASE_URL: string;
   /** Provider key — Worker secret only, never in a file, log or response. */

@@ -94,6 +94,13 @@ const MODEL_OVERRIDES: Record<string, CapabilityOverride> = {
     offStrategy: 'thinking-disabled',
     fields: ['reasoning_content', 'reasoning', 'reasoning_text'],
   }),
+  // v3.1 — نماذج Coarena Model API (مستويات الجهد موثّقة من
+  // GET /api/v1/models مباشرة 2026-12-24): luna/terra/sol-1 من none إلى
+  // xhigh، وsol-2 من low إلى max. لغة OpenAI القياسية reasoning_effort.
+  'gpt-6-luna': openAiCompat('openai', GPT52),
+  'gpt-6-1-terra': openAiCompat('openai', GPT52),
+  'gpt-6-1-sol': openAiCompat('openai', GPT52),
+  'gpt-6-2-sol': openAiCompat('openai', CLAUDE_ADAPTIVE_47),
   'atria-dawn': openAiCompat('atria-dawn', MINIMAL_LOW_MEDIUM_HIGH),
   'atria-dawn-preview': openAiCompat('atria-dawn', MINIMAL_LOW_MEDIUM_HIGH),
   'kimi-k3.1-pro': openAiCompat('kimi', MINIMAL_LOW_MEDIUM_HIGH, {

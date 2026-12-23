@@ -41,7 +41,7 @@ writeFileSync(
       vars: {
         FIREBASE_PROJECT_ID: 'gemo-test',
         FIREBASE_API_KEY: 'invalid-test-key',
-        GEMO_BASE_URL: process.env.GEMO_BASE_URL ?? 'https://api-inference.modelscope.ai/v1',
+        GEMO_BASE_URL: process.env.GEMO_BASE_URL ?? 'https://coarena.ai/api/v1',
         GEMO_VERSION: '2.26.0',
       },
     },

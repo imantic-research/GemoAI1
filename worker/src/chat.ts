@@ -7,7 +7,7 @@
  *
  * Root cause measured live (2026-12): a long-lived Cloudflare→provider SSE
  * connection (measured on discovery-api.intern-ai.org.cn; kept as the design
- * driver after the ModelScope switch, same edge behavior) drops at random
+ * driver after every provider switch (ModelScope then Coarena), same edge behavior) drops at random
  * points — 3 of 5 sampled streams died mid-answer (at 1.0s, 1.6s and 36.2s),
  * while the exact same requests completed 6/6 directly and 4/4 through a
  * byte-identical local replica of this proxy. The worker's own code was

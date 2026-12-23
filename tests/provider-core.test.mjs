@@ -48,7 +48,7 @@ test('protocol: anthropic hosts resolve to anthropic-messages + x-api-key auth',
 
 test('capabilities: every axis exists and the default Gemo model uses the registry definition', () => {
   const { capabilities: caps, evidence } = capabilities.resolveModelCapabilities({
-    model: { id: registry.GEMO_DEFAULT_MODEL_ID, contextLength: 1_048_576, outputModalities: ['text'], inputModalities: ['text', 'image'] },
+    model: { id: registry.GEMO_DEFAULT_MODEL_ID, contextLength: 1_050_000, outputModalities: ['text'], inputModalities: ['text', 'image'] },
     reasoning: 'supported',
   })
   for (const axis of [
@@ -58,8 +58,8 @@ test('capabilities: every axis exists and the default Gemo model uses the regist
     assert.ok(axis in caps, `missing capability axis: ${axis}`)
     assert.ok(axis in evidence, `missing capability evidence: ${axis}`)
   }
-  assert.equal(caps.contextWindow, 1_048_576)
-  assert.equal(caps.maxOutputTokens, null, 'no fabricated output cap — upstream declares none')
+  assert.equal(caps.contextWindow, 1_050_000)
+  assert.equal(caps.maxOutputTokens, 128_000, 'the documented Coarena output cap rides along')
   assert.equal(caps.vision, 'supported')
   assert.equal(caps.reasoning, 'supported')
   assert.equal(caps.toolCalling, 'supported')

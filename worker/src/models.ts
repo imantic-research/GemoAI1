@@ -1,22 +1,22 @@
 /**
- * v3.0 (أمر المستخدم: «احذف قديم ورح نستعمل هؤلاء: Qwen3.8-27B /
- * DeepSeek-V4.1-Flash-1017 / Qwen4-») — كتالوج ثلاثة نماذج حية من الجذور.
+ * v3.1 (أمر المستخدم: مفتاح Coarena — «gpt-6-luna») — كتالوج أربعة نماذج
+ * حية من الجذور على Coarena Model API.
  *
- * كل نظام التسمية القديم (Gemo-2.7 كمعرف عام وحيد) أُزيل من الواجهة:
- * المنتقي يعرض الآن الأسماء الحقيقية للنماذج كما هي عند المزوّد.
- * المعرفات القديمة كلها تبقى مُتاحة كأسماء بديلة تُوجَّه للنموذج الافتراضي
- * حتى لا تنكسر أي جلسة أو مسودة قديمة تشير إليها.
+ * كل نظام التسمية القديم أُزيل من الواجهة: المنتقي يعرض الأسماء الحقيقية
+ * للنماذج كما هي عند المزوّد. المعرفات القديمة كلها تبقى مُتاحة كأسماء
+ * بديلة تُوجَّه للنموذج الافتراضي حتى لا تنكسر أي جلسة أو مسودة قديمة
+ * تشير إليها.
  *
- * المزوّد: https://api-inference.modelscope.ai/v1 (ModelScope API-Inference،
- * متوافق مع بروتوكول OpenAI) عبر سرّ GEMO_API_KEY على الـWorker حصراً —
- * لا مفتاح في الملفات ولا في المستودع ولا في الواجهة.
+ * المزوّد: https://coarena.ai/api/v1 (Coarena Model API، متوافق مع بروتوكول
+ * OpenAI) عبر سرّ GEMO_API_KEY على الـWorker حصراً — لا مفتاح في الملفات
+ * ولا في المستودع ولا في الواجهة.
  *
- * نوافذ السياق وحقول القدرات موثّقة من بطاقات النماذج الرسمية على
- * ModelScope (تحقق مباشر 2026-12-23):
- *  - DeepSeek-V4.1-Flash-1017: context_window 1M، max_tokens ≥ 256K.
- *  - Qwen3.8-27B: سياق 262,144 أصلياً و1M في النسخة المستضافة (وهي ما
- *    يقدمه هذا الـAPI)، إدخال صور وفيديو، تفكير قابل للتحكم بـ reasoning_effort.
- *  - Qwen4-35B-A3B: سياق 1,048,576 أصلياً، Vision Encoder مدمج (Image Input).
+ * نوافذ السياق وحقول القدرات موثّقة من GET /api/v1/models مباشرة عند
+ * المزوّد (تحقق مباشر 2026-12-24):
+ *  - gpt-6-luna: context_length 1,050,000 / max_input 922,000 / vision /
+ *    tools / reasoning (efforts: none→xhigh). النموذج الافتراضي المطلوب.
+ *  - gpt-6-1-terra / gpt-6-1-sol / gpt-6-2-sol: نفس النوافذ، والثلاثة
+ *    مع luna هي نماذج الطبقة المجانية كاملة عند Coarena.
  */
 
 export interface PublicModel {
@@ -33,48 +33,60 @@ export interface PublicModel {
 }
 
 /**
- * النموذج الافتراضي — نفس محرّك Gemo-2.7 السابق حتى تبقى تجربة المستخدمين
- * الحاليين متطابقة: كل معرف قديم يهبط هنا.
+ * النموذج الافتراضي — gpt-6-luna (طلب المستخدم الصريح). كل معرف قديم
+ * يهبط هنا.
  */
-export const DEFAULT_MODEL_ID = 'DeepSeek-V4.1-Flash-1017';
+export const DEFAULT_MODEL_ID = 'gpt-6-luna';
 
-/** الكتالوج الحي — ثلاثة نماذج، بلا أي طبقة تسمية وسيطة. */
+/** الكتالوج الحي — أربعة نماذج مجانية، بلا أي طبقة تسمية وسيطة. */
 export const GEMO_MODELS: readonly PublicModel[] = [
   {
-    id: 'DeepSeek-V4.1-Flash-1017',
+    id: 'gpt-6-luna',
     object: 'model',
-    created: 1797334361, // go-live v3.0 — يطابق ظهور النموذج في كتالوج المزوّد
+    created: 1790708002, // ظهور النموذج في كتالوج Coarena
     owned_by: 'gemo',
-    display_name: 'DeepSeek-V4.1-Flash-1017',
-    upstream_id: 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
-    context_window: 1_048_576,
+    display_name: 'GPT-6 Luna',
+    upstream_id: 'gpt-6-luna',
+    context_window: 1_050_000,
     input_modalities: ['text', 'image'],
     description:
-      'Fast flagship engine with a 1M-token context, built-in deep thinking and image understanding — the default Gemo model.',
+      'GPT-6 Luna by OpenAI — 1M context, vision and tool calling, reasoning with five effort levels — the default Gemo model.',
   },
   {
-    id: 'Qwen3.8-27B',
+    id: 'gpt-6-1-terra',
     object: 'model',
-    created: 1797238246,
+    created: 1793044743,
     owned_by: 'gemo',
-    display_name: 'Qwen3.8-27B',
-    upstream_id: 'Qwen/Qwen3.8-27B',
-    context_window: 1_048_576,
+    display_name: 'GPT-6.1 Terra',
+    upstream_id: 'gpt-6-1-terra',
+    context_window: 1_050_000,
     input_modalities: ['text', 'image'],
     description:
-      'Qwen3.8-27B — 1M hosted context, native image and video understanding, thinking on by default and tunable with reasoning_effort.',
+      'GPT-6.1 Terra — 1M context, vision and tool calling, reasoning from none to xhigh effort.',
   },
   {
-    id: 'Qwen4-35B-A3B',
+    id: 'gpt-6-1-sol',
     object: 'model',
-    created: 1797238247,
+    created: 1790707987,
     owned_by: 'gemo',
-    display_name: 'Qwen4-35B-A3B',
-    upstream_id: 'Qwen/Qwen4-35B-A3B',
-    context_window: 1_048_576,
+    display_name: 'GPT-6.1 Sol',
+    upstream_id: 'gpt-6-1-sol',
+    context_window: 1_050_000,
     input_modalities: ['text', 'image'],
     description:
-      'Qwen4-35B-A3B — efficient hybrid-attention architecture with a 1M native context, Vision Encoder and multi-token prediction for agile long-horizon work.',
+      'GPT-6.1 Sol — 1M context, vision and tool calling, reasoning from low to xhigh effort.',
+  },
+  {
+    id: 'gpt-6-2-sol',
+    object: 'model',
+    created: 1794942014,
+    owned_by: 'gemo',
+    display_name: 'GPT-6.2 Sol',
+    upstream_id: 'gpt-6-2-sol',
+    context_window: 1_050_000,
+    input_modalities: ['text', 'image'],
+    description:
+      'GPT-6.2 Sol — the newest free-tier engine: 1M context, vision and tool calling, reasoning up to max effort.',
   },
 ];
 
@@ -100,10 +112,10 @@ export const MODEL_RENAMES: Readonly<Record<string, string>> = {
   // موديلات الصور المتقاعدة — الطلبات القديمة تُوجَّه للمحادثة النصية.
   'gemo-image': DEFAULT_MODEL_ID,
   'gemo-image-pro': DEFAULT_MODEL_ID,
-  // أسماء upstream العارية (بلا مالك) تقبل كما هي.
-  'deepseek-v4.1-flash-1017': 'DeepSeek-V4.1-Flash-1017',
-  'qwen3.8-27b': 'Qwen3.8-27B',
-  'qwen4-35b-a3b': 'Qwen4-35B-A3B',
+  // v3.0 — نماذج ModelScope المتقاعدة (استُبدلت بمزوّد Coarena).
+  'deepseek-v4.1-flash-1017': DEFAULT_MODEL_ID,
+  'qwen3.8-27b': DEFAULT_MODEL_ID,
+  'qwen4-35b-a3b': DEFAULT_MODEL_ID,
 };
 
 /** المعرف العام المعياري لطلبٍ ما (معروضاً في المنتقي وإطارات SSE). */
@@ -114,7 +126,7 @@ export const publicIdForModel = (requested: string | undefined): string => {
   return byUpstream.get(key)?.id ?? byId.get(key)?.id ?? DEFAULT_MODEL_ID;
 };
 
-/** المعرف الحقيقي عند المزوّد (ModelScope) للنموذج المطلوب. */
+/** المعرف الحقيقي عند المزوّد (Coarena) للنموذج المطلوب. */
 export const resolveUpstreamModel = (requested: string | undefined): string => {
   const key = (requested ?? '').trim().toLowerCase();
   const renamed = MODEL_RENAMES[key];

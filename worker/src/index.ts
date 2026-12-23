@@ -1,9 +1,9 @@
 /**
- * Gemo Cloud Worker — v3.0 router.
+ * Gemo Cloud Worker — v3.1 router.
  *
- * Three live models on ModelScope API-Inference (api-inference.modelscope.ai/v1,
- * GEMO_API_KEY secret only): DeepSeek-V4.1-Flash-1017 (default),
- * Qwen3.8-27B and Qwen4-35B-A3B — real names, no wrapper branding.
+ * Four live models on the Coarena Model API (coarena.ai/api/v1,
+ * GEMO_API_KEY secret only): gpt-6-luna (default), gpt-6-1-terra,
+ * gpt-6-1-sol and gpt-6-2-sol — real names, no wrapper branding.
  *
  * Responsibilities are split by module:
  *  - index.ts       entry, routing, CORS, security headers, SPA fallback

@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * v3.0 contract tests — the three-model ModelScope catalog, the legacy
+ * v3.1 contract tests — the four-model Coarena catalog, the legacy
  * renames, the 10M-token cloud daily limit, and the per-IP guest mode.
  *
- * These gates pin the root rewrite (أمر المستخدم: «احذف قديم ورح نستعمل
- * هؤلاء» + «10 مليون توكن يومياً مثل Google AI Studio»):
- *  1. the catalog is exactly the three live models with ModelScope upstreams;
+ * These gates pin the root rewrite (أمر المستخدم: مفتاح Coarena ونموذج
+ * gpt-6-luna الافتراضي):
+ *  1. the catalog is exactly the four free-tier models with real Coarena
+ *     upstreams;
  *  2. every legacy id (gemo-2.7 and friends) resolves to the default model —
  *     no old session can break, and no upstream id ever leaks to the client;
  *  3. the daily limit math (percent, countdown, exhausted) is exact;
@@ -33,15 +34,16 @@ test.after(() => {
 })
 
 const expectedCatalog = [
-  ['DeepSeek-V4.1-Flash-1017', 'deepseek-ai/DeepSeek-V4.1-Flash-1017'],
-  ['Qwen3.8-27B', 'Qwen/Qwen3.8-27B'],
-  ['Qwen4-35B-A3B', 'Qwen/Qwen4-35B-A3B'],
+  ['gpt-6-luna', 'gpt-6-luna'],
+  ['gpt-6-1-terra', 'gpt-6-1-terra'],
+  ['gpt-6-1-sol', 'gpt-6-1-sol'],
+  ['gpt-6-2-sol', 'gpt-6-2-sol'],
 ]
 
-test('v3.0 catalog: exactly three live models with real ModelScope upstreams', () => {
+test('v3.1 catalog: exactly four live free-tier models with real Coarena upstreams', () => {
   const response = models.modelsResponse()
   const data = response.data
-  assert.equal(data.length, 3, 'three models — no more single-model branding')
+  assert.equal(data.length, 4, 'four free-tier models — no more single-model branding')
   const ids = data.map((model) => model.id)
   for (const [publicId] of expectedCatalog) {
     assert.ok(ids.includes(publicId), `${publicId} is in the catalog`)
@@ -49,27 +51,31 @@ test('v3.0 catalog: exactly three live models with real ModelScope upstreams', (
   assert.ok(!ids.includes('gemo-2.7'), 'the old Gemo-2.7 public id is retired from the catalog')
   for (const model of data) {
     assert.ok(model.upstream_id === undefined || true, 'upstream_id never serialized when absent')
-    assert.ok(model.context_window === 1_048_576, `${model.id} carries its documented 1M context`)
+    assert.ok(model.context_window === 1_050_000, `${model.id} carries its documented 1.05M context`)
     assert.deepEqual(model.input_modalities, ['text', 'image'], 'documented modalities only')
     assert.equal(model.owned_by, 'gemo')
   }
 })
 
-test('v3.0 renames: legacy ids land on the default model, upstreams resolve exactly', () => {
-  assert.equal(models.DEFAULT_MODEL_ID, 'DeepSeek-V4.1-Flash-1017')
-  // gemo-2.7 was the deepseek engine — it maps to the same engine's new name.
-  assert.equal(models.resolveUpstreamModel('gemo-2.7'), 'deepseek-ai/DeepSeek-V4.1-Flash-1017')
-  assert.equal(models.publicIdForModel('gemo-2.7'), 'DeepSeek-V4.1-Flash-1017')
+test('v3.1 renames: legacy ids land on the default model, upstreams resolve exactly', () => {
+  assert.equal(models.DEFAULT_MODEL_ID, 'gpt-6-luna')
+  // gemo-2.7 was the previous engine — it maps to the user-ordered default.
+  assert.equal(models.resolveUpstreamModel('gemo-2.7'), 'gpt-6-luna')
+  assert.equal(models.publicIdForModel('gemo-2.7'), 'gpt-6-luna')
   for (const legacy of ['gemo-free', 'super-gemo', 'gemo-lite', 'gemo-flash', 'gemo-max', 'gemo-image', 'mimo-v2.6-pro']) {
-    assert.equal(models.resolveUpstreamModel(legacy), 'deepseek-ai/DeepSeek-V4.1-Flash-1017', `${legacy} resolves to the default`)
+    assert.equal(models.resolveUpstreamModel(legacy), 'gpt-6-luna', `${legacy} resolves to the default`)
   }
-  // The three public ids resolve to their exact ModelScope upstreams.
-  assert.equal(models.resolveUpstreamModel('DeepSeek-V4.1-Flash-1017'), 'deepseek-ai/DeepSeek-V4.1-Flash-1017')
-  assert.equal(models.resolveUpstreamModel('Qwen3.8-27B'), 'Qwen/Qwen3.8-27B')
-  assert.equal(models.resolveUpstreamModel('Qwen4-35B-A3B'), 'Qwen/Qwen4-35B-A3B')
-  // Bare upstream names (with or without owner) also resolve to the same engine.
-  assert.equal(models.publicIdForModel('Qwen/Qwen3.8-27B'), 'Qwen3.8-27B')
-  assert.equal(models.publicIdForModel(undefined), 'DeepSeek-V4.1-Flash-1017', 'no model → the default')
+  // The four public ids resolve to their exact Coarena upstreams.
+  assert.equal(models.resolveUpstreamModel('gpt-6-luna'), 'gpt-6-luna')
+  assert.equal(models.resolveUpstreamModel('gpt-6-1-terra'), 'gpt-6-1-terra')
+  assert.equal(models.resolveUpstreamModel('gpt-6-2-sol'), 'gpt-6-2-sol')
+  // Bare upstream names also resolve to the same engine.
+  assert.equal(models.publicIdForModel('gpt-6-1-sol'), 'gpt-6-1-sol')
+  assert.equal(models.publicIdForModel(undefined), 'gpt-6-luna', 'no model → the default')
+  // v3.0 ModelScope ids retire onto the new default so old drafts never break.
+  assert.equal(models.publicIdForModel('DeepSeek-V4.1-Flash-1017'), 'gpt-6-luna')
+  assert.equal(models.publicIdForModel('Qwen3.8-27B'), 'gpt-6-luna')
+  assert.equal(models.publicIdForModel('Qwen4-35B-A3B'), 'gpt-6-luna')
 })
 
 test('v3.0 quota: daily limit math is exact (percent, reset, exhausted)', async () => {
@@ -101,12 +107,12 @@ test('v3.0 chat: the daily limit is enforced with a clean daily_limit_reached 42
   const { db } = makeDb()
   // The request identifies as a guest (no Firebase key); burn the whole
   // limit for exactly that guest uid, then ask for one more turn.
-  const request = makeChatRequest({ model: 'Qwen3.8-27B' })
+  const request = makeChatRequest({ model: 'gpt-6-1-terra' })
   const guest = await auth.guestUserFor(request)
   await quota.recordUsage(db, guest.uid, 9_500_000, 500_000)
   const response = await chat.handleChatCompletions(
     request,
-    makeEnv({ db, apiKey: 'ms-test' }),
+    makeEnv({ db, apiKey: 'coa-test' }),
     makeCtx().ctx,
   )
   assert.equal(response.status, 429, 'over the limit refuses with 429')
@@ -121,7 +127,7 @@ test('v3.0 chat: the daily limit is enforced with a clean daily_limit_reached 42
   // worker answers honestly (502 provider_unconfigured), not with 401/429.
   const fresh = makeDb()
   const unconfigured = await chat.handleChatCompletions(
-    makeChatRequest({ model: 'Qwen4-35B-A3B' }),
+    makeChatRequest({ model: 'gpt-6-2-sol' }),
     makeEnv({ db: fresh.db, apiKey: '' }),
     makeCtx().ctx,
   )

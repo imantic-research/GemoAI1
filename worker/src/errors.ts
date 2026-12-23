@@ -47,6 +47,25 @@ export const classifyUpstreamFailure = (
   upstreamBody: string | null,
   options: { retryAfterSeconds?: number | null } = {},
 ): ProviderFailure => {
+  // Coarena Model API sends structured codes on a 400 (verified live
+  // 2026-12-24): model_region_restricted — the requested model is not served
+  // in the Worker egress region. It is an access refusal, not a server fault,
+  // so it must be classified honestly as provider_forbidden, not
+  // provider_error (which would read as a provider outage).
+  const bodyCode = extractErrorCode(upstreamBody);
+  if (upstreamStatus === 400 && bodyCode === 'model_region_restricted') {
+    const detail = sanitizeUpstreamDetail(upstreamBody);
+    return {
+      kind: 'provider_forbidden',
+      message:
+        'The model provider refused access: this model is not available in the server region on the Coarena Model API. ' +
+        'Pick another model in the selector — this is a provider-side region policy, not your Gemo session.' +
+        (detail ? ` Provider said: ${detail}` : ''),
+      status: 502,
+      upstreamStatus,
+    };
+  }
+
   let kind: ProviderErrorKind;
   let clientStatus: number;
   switch (upstreamStatus) {
@@ -98,9 +117,23 @@ export const sanitizeUpstreamDetail = (body: string | null): string | null => {
   const scrubbed = body
     .replace(/tp-[A-Za-z0-9]+/g, 'tp-***')
     .replace(/sk-[A-Za-z0-9]+/g, 'sk-***')
+    .replace(/coa-[A-Za-z0-9]+/g, 'coa-***')
+    .replace(/ms-[A-Za-z0-9]+/g, 'ms-***')
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer ***');
   const clipped = scrubbed.trim().slice(0, 300);
   return clipped.length > 0 ? clipped : null;
+};
+
+/** Extract `error.code` from a JSON upstream body (null when absent). */
+export const extractErrorCode = (body: string | null): string | null => {
+  if (!body) return null;
+  try {
+    const parsed = JSON.parse(body) as { error?: { code?: unknown } };
+    const code = parsed?.error?.code;
+    return typeof code === 'string' && code.trim() ? code.trim() : null;
+  } catch {
+    return null;
+  }
 };
 
 /** Uniform JSON error response for provider failures. */
