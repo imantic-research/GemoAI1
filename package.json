@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "gemo-ai",
   "private": true,
-  "version": "0.0.0",
+  "version": "2.26.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -9,7 +9,15 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
+    "type": "tsc --noEmit",
     "lint": "tsc --noEmit",
+    "test:unit": "node --test tests/",
+    "verify:release": "node scripts/verify-release.mjs",
+    "bump": "node scripts/bump.mjs",
+    "deploy:dry": "node scripts/deploy-prod.mjs --dry-run",
+    "deploy": "node scripts/deploy-prod.mjs",
+    "db:migrate": "npx wrangler d1 execute gemo-db --file=./migrations/0001_init.sql --local --yes && npx wrangler d1 execute gemo-db --file=./migrations/0002_usage_windows.sql --local --yes",
+    "db:migrate:remote": "npx wrangler d1 execute gemo-db --file=./migrations/0001_init.sql --remote --yes && npx wrangler d1 execute gemo-db --file=./migrations/0002_usage_windows.sql --remote --yes",
     "audit:icons": "node scripts/audit-hero-icons.mjs"
   },
   "dependencies": {

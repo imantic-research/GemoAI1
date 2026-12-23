@@ -70,6 +70,12 @@ const describeReplyNotice = (reply: AssistantMessage): Notice | null => {
       }
     }
     const serverType = reply.error.serverType ?? ''
+    // v3.0 — الحد اليومي الكلاودي (10M توكن/يوم): الرسالة من السيرفر تحمل
+    // العدّاد والخطة، فتُعرض كما هي مع زر فتح صفحة الاستخدام (switchModel
+    // يفتح منتقي النماذج؛ صفحة الاستخدام أقرب مسار للعدّاد).
+    if (/^daily_limit_reached$/.test(serverType)) {
+      return { text: translate('replyDailyLimitReached'), detail: message || undefined }
+    }
     if (/^provider_(auth|forbidden|unconfigured)$/.test(serverType)) {
       return { text: translate('replyProviderKeyError'), detail: message || undefined }
     }

@@ -1,0 +1,54 @@
+// wrangler.jsonc — Gemo Cloud Worker v3.0 (gemo-chat).
+//
+// الإنتاج الحي: https://gemo-chat.imanticresearch.workers.dev
+// الاسم مقصود وثابت كي لا يتغير الرابط العام أبداً («ما تخرب أي شي»)؛
+// الهوية الداخلية (WORKER_NAME في observability.ts) مطابقة له.
+//
+// النشر:  npm run build && npx wrangler deploy
+// الأسرار (مرة واحدة لكل بيئة):
+//   npx wrangler secret put GEMO_API_KEY        // ModelScope ms-…
+//   npx wrangler secret put FIREBASE_API_KEY    // اختياري: بدونه يعمل وضع الضيف
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gemo-chat",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-17",
+
+  // SPA static assets — the Worker keeps /v1/* for itself (API first), every
+  // other path falls through to the built React app in dist/. The explicit
+  // ASSETS binding lets the Worker serve the SPA shell itself, and
+  // single-page-application handling makes every client-side route
+  // (/chat/:id, /settings/usage, …) return the shell on refresh and deep
+  // links instead of a redirect or a plain 404.
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/v1/*", "/healthz", "/version"]
+  },
+
+  // D1 — production database (existing data: users, usage_daily,
+  // usage_windows, rate_limits, feature_flags).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gemo-db",
+      "database_id": "6c63663e-f7a3-40d0-b676-c8667518ef53"
+    }
+  ],
+
+  // Public (non-secret) settings. GEMO_VERSION is overridden per deploy by
+  // scripts/deploy-prod.mjs so /version always reports the real build.
+  "vars": {
+    "GEMO_BASE_URL": "https://api-inference.modelscope.ai/v1",
+    "FIREBASE_PROJECT_ID": "gemo-e647e",
+    "ENVIRONMENT": "production",
+    "GEMO_VERSION": "2.26.0"
+  },
+
+  "observability": {
+    "enabled": true
+  },
+
+  "workers_dev": true
+}

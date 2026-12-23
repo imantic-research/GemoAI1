@@ -101,7 +101,7 @@ test('ui-polish-2: timeline phone rows are touch-friendly and narrow screens get
   const narrow = css.slice(css.indexOf('@media (max-width: 420px)'))
   assert.ok(narrow.includes('width: 20px') && narrow.includes('padding-inline-start: 24px'), 'the rail narrows with more text space')
   // عقد الحركات ما انلمست
-  assert.ok(css.includes('tl-row-in') && css.includes('tl-list-in'), 'timeline animations contract kept')
+  assert.ok(css.includes('timeline-phase-in') && css.includes('tl-list-in'), 'timeline animations contract kept (v2.24 phase-based entry)')
 })
 
 test('ui-polish-2: sidebar selection is visible without checkbox chrome or edge collisions', () => {
@@ -150,6 +150,8 @@ test('ui-polish-2: message actions use Google Material icons and restrained moti
     assert.ok(css.includes('gap: 6px'), `${rel} tightens the action row`)
     assert.ok(css.includes('flex: none'), `${rel} prevents action buttons and icons from shrinking`)
     assert.ok(css.includes('transform: scale(0.92)'), `${rel} has a subtle press state`)
-    assert.ok(css.includes('body.motion-off') && css.includes('body.motion-reduced'), `${rel} respects Reduce Motion`)
+    // v0.7.7 «Reduce Motion واحد»: the single motion-off switch is the contract now —
+    // the legacy motion-reduced class is cleaned from <body> at boot (appearance.ts).
+    assert.ok(css.includes('body.motion-off'), `${rel} respects the single Reduce Motion switch`)
   }
 })

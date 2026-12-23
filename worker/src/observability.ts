@@ -1,7 +1,9 @@
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
-/** Non-secret build identity, surfaced by /version for deploy verification. */
-export const WORKER_NAME = 'gemo-ai';
+/** Non-secret build identity, surfaced by /version for deploy verification.
+ * v3.0 — يطابق اسم السكربت المنشور فعلياً (gemo-chat) حتى يكون تشخيص
+ * النشر صادقاً: كل سجل استعلام وكل استجابة /version تحمل الهوية الصحيحة. */
+export const WORKER_NAME = 'gemo-chat';
 
 export const requestIdFor = (request: Request): string => {
   const incoming = request.headers.get('x-request-id');

@@ -11,7 +11,6 @@ import {
   getActiveModelInfo,
   useModelEfforts,
   GEMO_CLOUD_PROVIDER_ID,
-  GEMO_MODEL_ID,
 } from '../../services/providers/store.js'
 import { isChatCapableModel } from '../../services/providers/modelModality.js'
 import {
@@ -59,37 +58,29 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   const currentId = getActiveModelId()
   const currentModelMeta = active ? (getActiveModelInfo(currentId) ?? undefined) : undefined
   const models = active
-    ? isCloud
-      ? [
-          {
-            id: GEMO_MODEL_ID,
-            name: t('modelGemo27Name'),
+    ? (() => {
+        /* v3.0 — نفس المسار لكل المزوّدين بما فيهم Gemo Cloud: النماذج
+           المكتشفة الحية (الثلاثة من الووركر) مع وسم الرؤية لمن يدعمها.
+           النماذج غير الصالحة للمحادثة تُستبعد إن وُجد بديل. */
+        const ready = active.models.filter((model) => model.ready !== false)
+        const chat = ready.filter((model) => isChatCapableModel(model))
+        const pool = chat.length > 0 ? chat : ready
+        const list = pool.map((model) => ({
+          id: model.id,
+          name: model.name || model.id,
+          tag: model.inputModalities?.includes('image') ? t('modelTagVision') : '',
+          desc: '',
+        }))
+        if (currentId && !list.some((model) => model.id === currentId)) {
+          list.unshift({
+            id: currentId,
+            name: currentModelMeta?.name || currentId,
             tag: '',
             desc: '',
-          },
-        ]
-      : (() => {
-          /* كل نماذج المحادثة المتاحة (بلا قطع عند 8) — القائمة تطول وتُمرَّر.
-             النماذج غير الصالحة للمحادثة (تضمين/صور) تُستبعد إن وُجد بديل. */
-          const ready = active.models.filter((model) => model.ready !== false)
-          const chat = ready.filter((model) => isChatCapableModel(model))
-          const pool = chat.length > 0 ? chat : ready
-          const list = pool.map((model) => ({
-            id: model.id,
-            name: model.name || model.id,
-            tag: model.inputModalities?.includes('image') ? t('modelTagVision') : '',
-            desc: '',
-          }))
-          if (currentId && !list.some((model) => model.id === currentId)) {
-            list.unshift({
-              id: currentId,
-              name: currentModelMeta?.name || currentId,
-              tag: '',
-              desc: '',
-            })
-          }
-          return list
-        })()
+          })
+        }
+        return list
+      })()
     : []
   const capabilityContext = active
     ? { providerKind: active.kind, baseUrl: active.baseUrl }
@@ -163,8 +154,8 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
 
   if (!active) return null
 
-  // معرّف واحد للسحابة مهما كان المخزّن القديم في localStorage.
-  const displayId = isCloud ? GEMO_MODEL_ID : currentId
+  // v3.0 — معرف العرض هو النموذج المختار نفسه (متعدد النماذج على السحابة).
+  const displayId = currentId
   const selectedModelIndex = Math.max(0, visibleModels.findIndex((model) => model.id === displayId))
   const current = models.find((model) => model.id === displayId)
 

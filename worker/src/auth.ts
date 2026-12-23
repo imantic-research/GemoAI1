@@ -23,6 +23,28 @@ export class AuthError extends Error {
   }
 }
 
+/**
+ * v3.0 — وضع الضيف: عندما لا يكون مفتاح Firebase مُعدّاً على الـWorker
+ * لا توجد هوية قابلة للتحقق، فتُشتق هوية ضيف مستقرة من عنوان IP
+ * (SHA-256 مقصوص) — نفس الفلسفة التي تعمل بها الواجهة في «الوضع المحلي».
+ * هذا يبقي التطبيق يعمل كاملاً (تحدث + عدّاد استخدام حقيقي في D1 لكل ضيف)
+ * ويُستبدل تلقائياً بمصادقة Firebase الحقيقية بمجرد تعيين المفتاح.
+ */
+export const guestUserFor = async (request: Request): Promise<FirebaseUser> => {
+  const cf = request.headers.get('CF-Connecting-IP')?.trim()
+    ?? request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
+    ?? 'unknown';
+  const agent = request.headers.get('User-Agent')?.slice(0, 128) ?? '';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`gemo-guest:${cf}:${agent}`));
+  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return {
+    uid: `guest:${hex.slice(0, 24)}`,
+    email: null,
+    displayName: 'Guest',
+    photoUrl: null,
+  };
+};
+
 export const extractBearerToken = (request: Request): string => {
   const header = request.headers.get('Authorization') ?? '';
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());

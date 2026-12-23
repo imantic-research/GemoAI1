@@ -12,9 +12,9 @@ import { useTranslate } from '../../i18n/index.js'
 import { useAuth, signOutFromGemo, currentToken } from '../../services/auth/store.js'
 import { openPage } from '../../services/nav.js'
 import {
-  applyServerUsageWindow,
-  formatWindowDuration,
-  useUsageWindow,
+  applyServerDailyLimit,
+  formatTokenCount,
+  useDailyLimit,
   useUsageRenewCountdown,
 } from '../../services/usage/store.js'
 import { openSettings } from '../settings/settingsDialogState.js'
@@ -30,9 +30,10 @@ import styles from './AccountMenu.module.css'
  * v2.9 (أوامر المستخدم: «غيره تضهر بي ساعات 5 و تمشي و تنزل» و «صلح ايقونه
  * memory غالطه فيه») — نافذة الحساب من الجذور:
  *
- * 1) الاستخدام اليومي صار نافذة 5 ساعات بأسلوب Claude: يُعرض «الوقت المتبقي»
- *    (مثل 4h 12m) مع شريط ينزل مع الاستخدام ويتجدد عند منتصف الليل UTC —
- *    لا نسبة % بعد الآن ولا أي حد يُفرض؛ العرض صادق من D1 عبر /v1/quota.
+ * 1) v3.0 — الاستخدام اليومي صار الحد اليومي الكلاودي (10M توكن/يوم، بأسلوب
+ *    Google AI Studio): يُعرض المتبقي (مثل 9.4M) مع شريط ونسبة تقدم وعدّاد
+ *    تجدد حي حتى منتصف الليل UTC — من D1 عبر /v1/quota، ويعمل لوضع الضيف
+ *    أيضاً (بلا تسجيل دخول) لأن الووركر يعرّف الضيف من الـIP.
  * 2) قسم حصة الصور أُزيل كلياً مع ميزة توليد الصور.
  * 3) v3.0 (أمر «هذه ايقونه و اسمها brain»): أيقونة Memory صارت دماغ
  *    Lucide الرسمي (brain — نفس الـ SVG المرسل حرفياً) بعد أن كانت
@@ -40,6 +41,15 @@ import styles from './AccountMenu.module.css'
  */
 
 type QuotaBody = {
+  daily?: {
+    planLabel?: unknown
+    usedTokens?: unknown
+    limitTokens?: unknown
+    remainingTokens?: unknown
+    percentRemaining?: unknown
+    resetsInSeconds?: unknown
+    resetAt?: unknown
+  }
   window?: {
     usedSeconds?: unknown
     limitSeconds?: unknown
@@ -103,10 +113,10 @@ export const AccountMenu = ({
     maxHeight: 380,
   })
   useDismiss(open, [anchorRef, floatingRef], () => onOpenChange(false))
-  // نافذة الـ5 ساعات اليومية من الـWorker (GET /v1/quota بتوكن Firebase).
-  const usageWindow = useUsageWindow()
+  // v3.0 — الحد اليومي الكلاودي من الـWorker (GET /v1/quota؛ وضع الضيف مقبول).
+  const dailyLimit = useDailyLimit()
   const [windowState, setWindowState] = useState<'loading' | 'ready' | 'hidden'>('loading')
-  // العدّ التنازلي الحي حتى تجدد النافذة (من resetsInSeconds على السيرفر)
+  // العدّ التنازلي الحي حتى تجدد الحد (من resetsInSeconds على السيرفر)
   const renewCountdown = useUsageRenewCountdown()
   useEffect(() => {
     if (!open) {
@@ -115,20 +125,16 @@ export const AccountMenu = ({
     }
     let cancelled = false
     const load = async () => {
-      const token = currentToken()
-      if (!token) {
-        if (!cancelled) setWindowState('hidden')
-        return
-      }
       try {
+        const token = currentToken()
         const response = await fetch('/v1/quota', {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
         })
         if (!response.ok) throw new Error('quota unavailable')
         const body = (await response.json()) as QuotaBody
         if (cancelled) return
-        applyServerUsageWindow(body.window, body.resetsInSeconds)
-        setWindowState(body.window ? 'ready' : 'hidden')
+        applyServerDailyLimit(body.daily)
+        setWindowState(body.daily ? 'ready' : 'hidden')
       } catch {
         if (!cancelled) setWindowState('hidden')
       }
@@ -151,8 +157,7 @@ export const AccountMenu = ({
 
   if (!open || !user) return null
 
-  const remainingRatio =
-    (usageWindow.remainingSeconds / Math.max(1, usageWindow.limitSeconds)) * 100
+  const remainingRatio = Math.max(0, Math.min(100, dailyLimit.percentRemaining))
 
   return createPortal(
     <div
@@ -191,10 +196,12 @@ export const AccountMenu = ({
                 <span className={styles.usageTitle}>{t('accountDailyUsage')}</span>
                 <span
                   className={styles.usageValue}
-                  title={t('accountUsageWindowNote')}
+                  title={t('accountDailyLimitNote', {
+                    tokens: formatTokenCount(dailyLimit.limitTokens),
+                  })}
                 >
-                  {t('accountUsageWindowLeft', {
-                    time: formatWindowDuration(usageWindow.remainingSeconds),
+                  {t('accountDailyLimitLeft', {
+                    tokens: formatTokenCount(dailyLimit.remainingTokens),
                   })}
                 </span>
               </div>
@@ -202,8 +209,8 @@ export const AccountMenu = ({
                 className={styles.usageBar}
                 role="progressbar"
                 aria-valuemin={0}
-                aria-valuemax={usageWindow.limitSeconds}
-                aria-valuenow={usageWindow.remainingSeconds}
+                aria-valuemax={dailyLimit.limitTokens}
+                aria-valuenow={dailyLimit.remainingTokens}
               >
                 <span
                   className={styles.usageFill}
@@ -212,7 +219,7 @@ export const AccountMenu = ({
                   }}
                 />
               </div>
-              {/* v2.9 — «Renews in 4h 12m»: حتى تتجدد نافذة اليوم من جديد */}
+              {/* v3.0 — «Renews in 7h 12m»: حتى يتجدد الحد اليومي من جديد */}
               <div className={styles.usageRenew}>
                 {t('accountUsageRenew', { time: renewCountdown })}
               </div>

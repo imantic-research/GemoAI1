@@ -6,7 +6,7 @@ one authenticated `/v1` API. Every page has a real URL (`/chat/:id`,
 `/settings/providers`, `/skills/…`), so Back/Forward, refresh and sharing
 links all behave like a normal website.
 
-**Current version: 2.24.0** — verified by `npm run verify:release`.
+**Current version: 2.26.0** — verified by `npm run verify:release`.
 
 ## Requirements
 
@@ -45,7 +45,7 @@ npm run verify:release  # version 0.7.3 consistency across the app
 | `src/components` | UI (`base/` + CSS Modules, `ui/` + Tailwind, `markdown/`, …) |
 | `src/services` | chat store, engine, providers, memory, integrations, routing (`nav.ts`) |
 | `src/i18n` | `en.ts` — all UI strings |
-| `worker/src` | Cloudflare Worker: `/v1` proxy (single model Gemo-2.7), auth, usage window (5h/day, D1), flags |
+| `worker/src` | Cloudflare Worker: `/v1` proxy (three live models on ModelScope), auth (Firebase or per-IP guest), 10M-token daily limit (D1, resets 00:00 UTC), flags |
 | `migrations/` | D1 schema (`npm run db:migrate`, `npm run db:migrate:remote`) |
 | `public/` | static files copied as-is (`_headers`, `manifest.webmanifest`) |
 | `scripts/` | live test suites (`test-*`), mocks, deploy and release-integrity utilities |
@@ -57,7 +57,7 @@ npm run verify:release  # version 0.7.3 consistency across the app
 | `/` | main chat (new conversation) |
 | `/chat/:id` | a specific conversation |
 | `/settings` | general settings |
-| `/settings/:section` | providers / appearance / account / usage / memory / data |
+| `/settings/:section` | providers / appearance / profile / usage / memory / data |
 | `/skills` | skills center (Gemo skills + Bank) |
 | `/skills/:id` | skill details |
 | `/projects/:id` | a project conversation |
@@ -73,7 +73,7 @@ All secrets are Worker-side. The full list, with placeholders, is in
 `.env.example`. In production use Worker secrets:
 
 ```bash
-# The single live provider (Gemo-2.7 = deepseek-v4.1-flash-1017)
+# The single live provider (ModelScope: DeepSeek-V4.1-Flash-1017 / Qwen3.8-27B / Qwen4-35B-A3B)
 npx wrangler secret put GEMO_API_KEY
 # Firebase web key — served to the SPA at runtime via GET /v1/firebase-config
 npx wrangler secret put FIREBASE_API_KEY
@@ -81,9 +81,10 @@ npx wrangler secret put BROWSER_RUN_API_TOKEN
 npx wrangler secret put ADMIN_TOKEN
 ```
 
-There are no daily token limits any more: usage is shown as an honest 5-hour
-daily window (`usage_windows` in D1) that drains with real generation time and
-resets at 00:00 UTC — display only, nothing is ever blocked.
+Usage is cloud-backed, Google-AI-Studio-style: every user gets **10 million
+tokens per day** (prompt + completion, counted in D1 `usage_daily`), refreshing
+at 00:00 UTC. The Usage page (Antigravity-style design) shows the plan card,
+the daily-limit ring with a live countdown, and honest local statistics.
 
 Never commit a key, and never put one in the SPA.
 

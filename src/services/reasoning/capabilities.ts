@@ -109,6 +109,14 @@ const MODEL_OVERRIDES: Record<string, CapabilityOverride> = {
     offStrategy: 'enable-thinking-false',
     fields: ['reasoning_content', 'reasoning', 'reasoning_text', 'thinking'],
   }),
+  // v3.0 — Qwen4-35B-A3B (موثّق في بطاقة النموذج): مستويات التفكير
+  // "xhigh", "high", "low", "off" (الافتراضي high)، ومفتاح
+  // enable_thinking=False مطابق لـ reasoning_effort="off".
+  'qwen4-35b-a3b': openAiCompat('qwen', ['low', 'high', 'xhigh'], {
+    dialect: 'alibaba',
+    offStrategy: 'enable-thinking-false',
+    fields: ['reasoning_content', 'reasoning', 'reasoning_text', 'thinking'],
+  }),
   'agents-a1': openAiCompat('agents', MINIMAL_LOW_MEDIUM_HIGH),
   'sage-a1.5': openAiCompat('sage', MINIMAL_LOW_MEDIUM_HIGH),
   'sage-a1.5-taiyi': openAiCompat('sage', [], {
@@ -353,6 +361,25 @@ const ruleCapabilities = (id: string): ModelReasoningCapabilities | null => {
       canDisable: true,
       offStrategy: 'enable-thinking-false',
       efforts: LOW_MEDIUM_HIGH,
+      supportsBudget: false,
+      adaptiveThinking: false,
+      supportsStreaming: true,
+      fields: ['reasoning_content', 'reasoning', 'reasoning_text', 'thinking'],
+      alwaysThinks: false,
+      source: 'registry',
+    }
+  }
+  // v3.0 — عائلة Qwen4: مستويات xhigh/high/low/off حسب البطاقة الرسمية.
+  if (/^qwen(4|-4)/i.test(id)) {
+    return {
+      modelId: id,
+      family: 'qwen',
+      protocol: 'openai-chat',
+      dialect: 'alibaba',
+      supportsThinking: true,
+      canDisable: true,
+      offStrategy: 'enable-thinking-false',
+      efforts: ['low', 'high', 'xhigh'],
       supportsBudget: false,
       adaptiveThinking: false,
       supportsStreaming: true,

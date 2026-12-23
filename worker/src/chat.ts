@@ -5,8 +5,9 @@
  *
  * v2.12 — Seamless stream continuity (the root fix for mid-answer cut-offs).
  *
- * Root cause measured live (2026-12): the Cloudflare→provider network path
- * (discovery-api.intern-ai.org.cn) drops long-lived SSE connections at random
+ * Root cause measured live (2026-12): a long-lived Cloudflare→provider SSE
+ * connection (measured on discovery-api.intern-ai.org.cn; kept as the design
+ * driver after the ModelScope switch, same edge behavior) drops at random
  * points — 3 of 5 sampled streams died mid-answer (at 1.0s, 1.6s and 36.2s),
  * while the exact same requests completed 6/6 directly and 4/4 through a
  * byte-identical local replica of this proxy. The worker's own code was
@@ -33,8 +34,9 @@ import { AuthError } from './auth';
 import { timeoutSignal } from './abort';
 import { classifyUpstreamFailure, providerErrorResponse } from './errors';
 import { errorPayload, json, requireAuth } from './http';
+import { checkRateLimit } from './rateLimit';
 import type { Env } from './env';
-import { GEMO_MODEL_ID, resolveUpstreamModel } from './models';
+import { DEFAULT_MODEL_ID, publicIdForModel, resolveUpstreamModel } from './models';
 import { translateModelFrame } from './frames';
 import { providerEndpoint, resolveProviderProtocol } from '../../src/services/providers/core/protocol';
 import { SseDecoder } from '../../src/engine/sse';
@@ -49,7 +51,7 @@ import {
   readRetryAfterSeconds,
   stripOutputCaps,
 } from './upstream';
-import { estimatePromptTokens, recordUsage, recordWindowSeconds } from './quota';
+import { estimatePromptTokens, getDailyLimit, recordUsage, recordWindowSeconds } from './quota';
 import { UPSTREAM_CONNECT_TIMEOUT_MS, UPSTREAM_IDLE_TIMEOUT_MS } from './limits';
 
 const extractUsageFromLine = (line: string): { prompt: number; completion: number } | null => {
@@ -133,6 +135,8 @@ export type GemoStreamOptions = {
   originalMessages?: unknown[];
   /** Upper bound of upstream rounds in one client response (first + recoveries). */
   maxRounds?: number;
+  /** v3.0 — المعرف العام للنموذج المطلوب (يُختم على كل إطار قبل العميل). */
+  publicModelId?: string;
 };
 
 type UsagePair = { prompt: number; completion: number };
@@ -174,6 +178,8 @@ const streamRound = async (
     clientCancelledRef: { value: boolean };
     seamRef: { seam: ContinuationSeam | null };
     emittedRef: { length: number };
+    /** v3.0 — المعرف العام الذي يراه العميل في كل إطار. */
+    publicModelId: string;
     state: {
       contentText: string;
       reasoningText: string;
@@ -186,7 +192,7 @@ const streamRound = async (
   },
   write: (bytes: Uint8Array) => void,
 ): Promise<RoundOutcome> => {
-  const { idleTimeoutMs, signal, activeReader, clientCancelledRef, seamRef, emittedRef, state } = options
+  const { idleTimeoutMs, signal, activeReader, clientCancelledRef, seamRef, emittedRef, publicModelId, state } = options
   const decoder = new SseDecoder()
   const encoder = new TextEncoder()
   let reader: ReadableStreamDefaultReader<Uint8Array> | null = null
@@ -270,7 +276,7 @@ const streamRound = async (
         state.usageTotal = addUsage(state.usageTotal, found)
         state.sawUsage = true
       }
-      queueOut(`data: ${translateModelFrame(data, GEMO_MODEL_ID)}\n\n`)
+      queueOut(`data: ${translateModelFrame(data, publicModelId)}\n\n`)
       return
     }
     // CPU-lean frame analysis (v2.12.1). The Worker runs under the platform
@@ -286,8 +292,8 @@ const streamRound = async (
     let out = data
     {
       const modelMatch = /"model"\s*:\s*"([^"]*)"/.exec(data)
-      if (modelMatch && modelMatch[1] !== GEMO_MODEL_ID) {
-        out = data.replace(modelMatch[0], `"model":"${GEMO_MODEL_ID}"`)
+      if (modelMatch && modelMatch[1] !== publicModelId) {
+        out = data.replace(modelMatch[0], `"model":"${publicModelId}"`)
       }
       const finishMatch = /"finish_reason"\s*:\s*"([^"]*)"/.exec(data)
       if (finishMatch && finishMatch[1]) {
@@ -524,6 +530,7 @@ export const proxyGemoStream = (
             clientCancelledRef: { get value() { return clientCancelled } },
             seamRef,
             emittedRef,
+            publicModelId: options.publicModelId ?? DEFAULT_MODEL_ID,
             state,
           },
           writeChunk,
@@ -662,6 +669,26 @@ export const handleChatCompletions = async (
     throw error;
   }
 
+  // v3.0 — في وضع الضيف (بلا Firebase) يُطبَّق سقف لطيف لكل IP على المسار
+  // نفسه كي لا يُستنزف المفتاح العام آلياً؛ المستخدمون المُوثّقون بلا سقف هنا.
+  if (user.uid.startsWith('guest:')) {
+    const guestLimit = await checkRateLimit(env, request, 'chat-guest', user.uid);
+    if (!guestLimit.allowed) {
+      return json(
+        {
+          error: {
+            message:
+              'Too many requests from this network in a minute. Please slow down and retry shortly.',
+            type: 'rate_limited',
+            code: 429,
+          },
+        },
+        429,
+        { 'Retry-After': String(Math.max(1, guestLimit.retryAfterSeconds)) },
+      );
+    }
+  }
+
   let payload: {
     model?: string;
     stream?: boolean;
@@ -678,6 +705,7 @@ export const handleChatCompletions = async (
   }
 
   const estimated = estimatePromptTokens(payload.messages);
+  const publicModelId = publicIdForModel(payload.model);
   const upstreamModel = resolveUpstreamModel(payload.model);
 
   if (!env.GEMO_API_KEY) {
@@ -688,6 +716,38 @@ export const handleChatCompletions = async (
       status: 502,
       upstreamStatus: 0,
     });
+  }
+
+  // v3.0 — الحد اليومي (10M توكن/يوم، يتجدد 00:00 UTC): فحص واحد قبل
+  // الطلب العلوي — قراءة مفهرسة رخيصة على D1 (مثل فلسفة Google AI Studio)،
+  // لا تضيف إلا ملي ثوانٍ قليلة ولا تلمس مسار البث نفسه.
+  try {
+    const daily = await getDailyLimit(env.DB, user.uid);
+    if (daily.exhausted) {
+      const hours = Math.floor(daily.resetsInSeconds / 3600);
+      const minutes = Math.floor((daily.resetsInSeconds % 3600) / 60);
+      return json(
+        {
+          error: {
+            message:
+              `You have reached your daily limit of ${daily.limitTokens.toLocaleString('en-US')} tokens ` +
+              `on the ${daily.planLabel} plan. Your limit refreshes in ${hours}h ${minutes}m (00:00 UTC). ` +
+              'Open Settings → Usage to watch the reset countdown.',
+            type: 'daily_limit_reached',
+            code: 429,
+            resetsInSeconds: daily.resetsInSeconds,
+            plan: daily.plan,
+            limitTokens: daily.limitTokens,
+            usedTokens: daily.usedTokens,
+          },
+        },
+        429,
+        { 'Retry-After': String(daily.resetsInSeconds) },
+      );
+    }
+  } catch {
+    // D1 unavailable: never block the user on the counter — the honest
+    // accounting below still records what it can.
   }
 
   const startedAt = Date.now();
@@ -844,6 +904,7 @@ export const handleChatCompletions = async (
           signal: request.signal,
           reopen,
           originalMessages: payload.messages,
+          publicModelId,
         },
       );
     } catch (error) {
@@ -884,7 +945,7 @@ export const handleChatCompletions = async (
   await record(usage);
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>;
-    parsed.model = GEMO_MODEL_ID;
+    parsed.model = publicModelId;
     return json(parsed, upstreamResponse.status);
   } catch {
     /* keep the upstream body untouched when it is not JSON */

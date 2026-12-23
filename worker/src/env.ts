@@ -3,7 +3,11 @@ export interface Env {
   DB: D1Database;
   FIREBASE_API_KEY: string;
   FIREBASE_PROJECT_ID: string;
-  /** Single provider base URL (public setting, not a secret). */
+  /**
+   * v3.0 — مزوّد واحد: https://api-inference.modelscope.ai/v1 (ModelScope
+   * API-Inference، بروتوكول متوافق مع OpenAI). إعداد عام قابل للفحص،
+   * ليس سراً؛ المفتاح وحده هو السر (GEMO_API_KEY).
+   */
   GEMO_BASE_URL: string;
   /** Provider key — Worker secret only, never in a file, log or response. */
   GEMO_API_KEY: string;

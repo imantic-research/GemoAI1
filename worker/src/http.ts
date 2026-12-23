@@ -1,4 +1,4 @@
-import { extractBearerToken, verifyFirebaseIdToken } from './auth';
+import { AuthError, extractBearerToken, guestUserFor, verifyFirebaseIdToken } from './auth';
 import type { Env } from './env';
 
 export const json = (data: unknown, status = 200, headers: Record<string, string> = {}): Response =>
@@ -15,5 +15,17 @@ export const errorPayload = (message: string, code: string, status: number): Res
     status,
   );
 
-export const requireAuth = async (request: Request, env: Env) =>
-  verifyFirebaseIdToken(env.FIREBASE_API_KEY, extractBearerToken(request));
+/**
+ * v3.0 — مصادقة بمستويين:
+ *  - مع FIREBASE_API_KEY: التحقق الكامل من رمز Firebase (كما كان).
+ *  - بلا مفتاح (وضع الضيف): هوية ضيف مستقرة من IP — التطبيق يعمل كاملاً،
+ *    والحد اليومي وعدادات D1 تنطبق على كل ضيف كما على أي مستخدم.
+ * رمز مرفق بلا مفتاح مُعدّ لا يُرفض بوجه العميل — يُتابع كضيف.
+ */
+export const requireAuth = async (request: Request, env: Env) => {
+  const apiKey = env.FIREBASE_API_KEY?.trim();
+  if (!apiKey) {
+    return guestUserFor(request);
+  }
+  return verifyFirebaseIdToken(apiKey, extractBearerToken(request));
+};

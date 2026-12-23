@@ -8,3 +8,6 @@ coverage/
 !.env.example
 .playwright-cli/
 .aistudio/
+
+# wrangler local dev secrets (preview only)
+.dev.vars

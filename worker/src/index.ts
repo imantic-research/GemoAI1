@@ -1,18 +1,20 @@
 /**
- * Gemo Cloud Worker — v2.9.1 router.
+ * Gemo Cloud Worker — v3.0 router.
  *
- * Single live model: Gemo-2.7 = deepseek-v4.1-flash-1017 via
- * https://discovery-api.intern-ai.org.cn/v1 (GEMO_API_KEY secret only).
+ * Three live models on ModelScope API-Inference (api-inference.modelscope.ai/v1,
+ * GEMO_API_KEY secret only): DeepSeek-V4.1-Flash-1017 (default),
+ * Qwen3.8-27B and Qwen4-35B-A3B — real names, no wrapper branding.
  *
  * Responsibilities are split by module:
  *  - index.ts       entry, routing, CORS, security headers, SPA fallback
  *  - chat.ts        /v1/chat/completions proxy + SSE reframing + cancellation
+ *                   + the 10M-token daily limit (D1, resets 00:00 UTC)
  *  - routes/*       account (me/quota/flags), browser-run, admin flags,
  *                   web-search + web-open (unified search proxy, v2.13)
  *  - frames.ts      wire frame model-name translation
- *  - http.ts        JSON/error/auth helpers
+ *  - http.ts        JSON/error/auth helpers (Firebase or per-IP guest mode)
  *  - auth.ts        Firebase ID-token verification + bounded cache
- *  - quota.ts       usage accounting + 5-hour daily window (display only)
+ *  - quota.ts       usage accounting + the cloud daily token limit
  *  - flags.ts       feature flags
  *  - browserRun.ts  Browser Run proxy
  *  - providerTest.ts provider reachability probe (shared Provider Core protocol)
@@ -94,9 +96,15 @@ const handleRequest = async (
     // ---- Public Firebase bootstrap: the web API key lives in a Worker
     //      secret and is served at runtime — it is never committed to git. ----
     if (path === '/v1/firebase-config' && request.method === 'GET') {
+      const apiKey = env.FIREBASE_API_KEY ?? '';
       return json({
-        apiKey: env.FIREBASE_API_KEY,
+        apiKey,
         projectId: env.FIREBASE_PROJECT_ID,
+        // v3.0 — وضع الضيف الكامل: عندما لا يكون مفتاح Firebase مُعدّاً
+        // يعلن السيرفر ذلك صراحة، فتدخل الواجهة «الوضع المحلي» (بلا حائط
+        // تسجيل دخول) ويتولى requireAuth تعريف الضيف من الـIP. بمجرد
+        // تعيين المفتاح يعود تسجيل الدخول الحقيقي تلقائياً.
+        localGuestMode: !apiKey.trim(),
       });
     }
 
@@ -106,7 +114,7 @@ const handleRequest = async (
       return json(modelsResponse());
     }
 
-    // ---- Chat proxy (single live model: Gemo-2.7) ----
+    // ---- Chat proxy (three live Gemo models) ----
     if (path === '/v1/chat/completions' && request.method === 'POST') {
       return await handleChatCompletions(request, env, ctx);
     }

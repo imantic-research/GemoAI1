@@ -16,7 +16,10 @@ import type {
   ModelCapabilities,
   ModelModalityInput,
 } from './contracts.js'
-import { GEMO_CLOUD_MODEL_DEFINITION, knownToolCalling } from './registry.js'
+import { GEMO_CLOUD_MODEL_DEFINITIONS, knownToolCalling } from './registry.js'
+
+const registeredGemoModel = (id: string) =>
+  GEMO_CLOUD_MODEL_DEFINITIONS.find((definition) => definition.id === id)
 
 const positive = (value: number | null | undefined): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : null
@@ -51,8 +54,9 @@ export const resolveModelCapabilities = (
   const evidence: CapabilityEvidence = {}
 
   // Registered model definition wins for every axis (single source of truth).
-  if (model.id === GEMO_CLOUD_MODEL_DEFINITION.id) {
-    const base = GEMO_CLOUD_MODEL_DEFINITION.capabilities
+  const registered = registeredGemoModel(model.id)
+  if (registered) {
+    const base = registered.capabilities
     const reasoning = input.reasoning ?? base.reasoning
     const vision = input.vision ?? base.vision
     return {
@@ -65,9 +69,9 @@ export const resolveModelCapabilities = (
         vision,
       },
       evidence: {
-        ...GEMO_CLOUD_MODEL_DEFINITION.evidence,
-        reasoning: input.reasoning ? 'reasoning' : GEMO_CLOUD_MODEL_DEFINITION.evidence.reasoning,
-        vision: input.vision ? 'probe' : GEMO_CLOUD_MODEL_DEFINITION.evidence.vision,
+        ...registered.evidence,
+        reasoning: input.reasoning ? 'reasoning' : registered.evidence.reasoning,
+        vision: input.vision ? 'probe' : registered.evidence.vision,
       },
     }
   }
@@ -97,10 +101,8 @@ export const resolveModelCapabilities = (
   evidence.structuredOutput = 'none'
 
   const imageGen = modalityState(outputs, (list) => list.includes('image'))
-  const imageGeneration =
-    model.id === GEMO_CLOUD_MODEL_DEFINITION.id
-      ? GEMO_CLOUD_MODEL_DEFINITION.capabilities.imageGeneration
-      : imageGen.state
+  // Registered Gemo models returned earlier — this path is metadata-only.
+  const imageGeneration = imageGen.state
   evidence.imageGeneration = imageGen.evidence
 
   const audio =

@@ -74,6 +74,14 @@ export const initFirebaseConfig = (): Promise<void> => {
         authDomain?: unknown
         localGuestMode?: unknown
       }
+      // v3.0 — إعلان السيرفر الصريح يسبق كل شيء: عندما يقول الووركر
+      // «localGuestMode: true» فهو صاحب قرار النشر بلا مصادقة (لا يوجد
+      // FIREBASE_API_KEY على السيرفر) — حتى لو حملت الحزمة مفتاح الويب
+      // الافتراضي. لا يُفعَّل إلا بإعلان صريح، فالأوضاع الأخرى تبقى كما
+      // كانت (مفتاح من السيرفر أو الافتراضي المدمج = دخول حقيقي).
+      if (body.localGuestMode === true) {
+        localGuestMode = true
+      }
       if (typeof body.apiKey === 'string' && body.apiKey.trim()) {
         const nextKey = body.apiKey.trim()
         if (nextKey !== FIREBASE_CONFIG.apiKey) {
@@ -91,12 +99,11 @@ export const initFirebaseConfig = (): Promise<void> => {
       if (typeof body.authDomain === 'string' && body.authDomain.trim() && !authInstance) {
         FIREBASE_CONFIG.authDomain = body.authDomain.trim()
       }
-      // If server returned empty key but we have a valid client config, stay
-      // ready for real Firebase Auth rather than locking the user into guest mode.
-      if (FIREBASE_CONFIG.apiKey) {
+      // If server returned empty key (and no explicit guest declaration) but we
+      // have a valid client config, stay ready for real Firebase Auth rather
+      // than locking the user into guest mode.
+      if (!localGuestMode && FIREBASE_CONFIG.apiKey) {
         localGuestMode = false
-      } else if (body.localGuestMode === true) {
-        localGuestMode = true
       }
     } catch {
       // Offline shell / unreachable config endpoint: keep valid default config.

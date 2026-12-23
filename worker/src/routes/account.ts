@@ -6,6 +6,7 @@ import {
 } from '../flags';
 import { json, requireAuth } from '../http';
 import {
+  getDailyLimit,
   getQuota,
   getWindow,
   secondsUntilUtcMidnight,
@@ -25,28 +26,48 @@ const evaluateAllFlagsSafe = async (
   }
 };
 
-/** POST /v1/me — upsert the user and return quota + usage window. */
+/** POST /v1/me — upsert the user and return quota + daily limit + usage window. */
 export const handleMe = async (request: Request, env: Env): Promise<Response> => {
   const user = await requireAuth(request, env);
   await touchUser(env.DB, user.uid, user.email, user.displayName);
   const quota = await getQuota(env.DB, user.uid);
   const window = await getWindow(env.DB, user.uid);
+  const daily = await getDailyLimit(env.DB, user.uid);
   return json({
     uid: user.uid,
     email: user.email,
     displayName: user.displayName,
     quota,
+    daily,
     window,
     resetsInSeconds: secondsUntilUtcMidnight(),
   });
 };
 
-/** GET /v1/quota — display-only usage snapshot. */
+/**
+ * GET /v1/quota — the Usage page snapshot (v3.0): the cloud daily token limit
+ * (plan, remaining percent, countdown to the UTC-midnight refresh) plus the
+ * legacy counters for compatibility.
+ */
 export const handleQuota = async (request: Request, env: Env): Promise<Response> => {
   const user = await requireAuth(request, env);
   const quota = await getQuota(env.DB, user.uid);
   const window = await getWindow(env.DB, user.uid);
+  const daily = await getDailyLimit(env.DB, user.uid);
   return json({
+    /** v3.0 — الحد اليومي المعروض بنمط Antigravity/AI Studio. */
+    daily: {
+      plan: daily.plan,
+      planLabel: daily.planLabel,
+      usedTokens: daily.usedTokens,
+      limitTokens: daily.limitTokens,
+      remainingTokens: daily.remainingTokens,
+      percentRemaining: daily.percentRemaining,
+      resetsInSeconds: daily.resetsInSeconds,
+      resetAt: daily.resetAt,
+      exhausted: daily.exhausted,
+    },
+    /** Legacy counters (kept so old clients keep rendering). */
     quota,
     window,
     resetsInSeconds: secondsUntilUtcMidnight(),

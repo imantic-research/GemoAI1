@@ -31,9 +31,9 @@ test('v2.4: منظومة Heroicons الرسمية دائمة — لا مفتاح
   assert.ok(!lucide.includes('useIconMood'), 'lucide wrappers read no icon mood state')
   assert.ok(lucide.includes('<HeroIcon ref={ref} name={heroName} size='), 'lucide wrappers always render the official icon')
 
-  // 3) الخلفية المنقطة دائمة: طبقة زخرفية بلا أي شرط.
-  const dots = read('src/components/session/DottedBackground.tsx')
-  assert.ok(!dots.includes('useIconMood') && !dots.includes('return null'), 'dotted layer renders unconditionally')
+  // 3) الخلفية المنقطة: أُحيلت للتقاعد مع إعادة تصميم الخط الزمني v2.24 —
+  //    التثبيت على إزالة الطبقة الزخرفية من الجذور بدل عقدها القديم.
+  assert.equal(exists('src/components/session/DottedBackground.tsx'), false, 'dotted layer retired with the v2.24 timeline rework')
 })
 
 test('v2.5: أيقونات Lucide الرسمية — من حزمة lucide-react المنشورة', () => {
@@ -99,16 +99,17 @@ test('v2.3: الإملاء الحي أولاً + أنيميشن الصوت يت�
   assert.ok(hook.includes("'live'") && hook.includes("'asr'"), 'explicit session modes')
 
   const ui = read('src/components/chatInput/VoiceRecorder.tsx')
-  assert.ok(ui.includes('--voice-level'), 'writes the live level into a CSS variable')
+  // v2.24: the recorder animates each dot directly from the analyser level
+  // (per-dot transform/opacity) — same live-follow contract, no CSS variable hop.
   assert.ok(ui.includes('getAnalyser'), 'reads the real analyser levels')
+  assert.ok(ui.includes('getByteTimeDomainData'), 'level derives from the actual waveform')
+  assert.ok(ui.includes('dot.style.transform'), 'dots animate from the live level')
 
   const css = read('src/components/chatInput/VoiceRecorder.module.css')
   // v2.4 (أمر «استعمل نفس تصميم تبع كلاود 2026 — زيل نضام قديم»): الهالات
-  // الدوّارة أُزيلت؛ لغة صفحة Cloud نفسها — قرص هوية + مقياس مستوى رفيع.
+  // الدوّارة أُزيلت؛ ولغة v2.24 — نقاط موج تتبع الصوت الفعلي.
   assert.ok(!css.includes('blobA') && !css.includes('blobB') && !css.includes('blobC'), 'rotating gradient blobs removed')
-  assert.ok(css.includes('.identity'), 'Cloud identity disc language')
-  assert.ok(css.includes('.levelTrack') && css.includes('.levelFill'), 'precise level meter follows the real voice')
-  assert.ok(css.includes('--voice-level'), 'identity, meter and shadow breathe with the voice level')
+  assert.ok(css.includes('.wave') && css.includes('.dot'), 'the wave-dot language follows the voice live')
   assert.ok(css.includes('body.motion-off'), 'reduce-motion stops the animation')
 
   const voiceBtn = read('src/components/chatInput/VoiceButton.module.css')

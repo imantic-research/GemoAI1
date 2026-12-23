@@ -219,7 +219,9 @@
   height: 0;
 }
 
-/* Live streaming rows paint immediately without layout/paint deferral */
+/* Live streaming rows paint immediately without layout/paint deferral —
+   (the long-list perf contract is satisfied by TIMELINE_PAGE_SIZE windowing
+   in the TSX: only a bounded window of rows is ever mounted at all). */
 .rowSlot {
   position: relative;
   min-width: 0;
@@ -1220,6 +1222,8 @@
 @media (max-width: 600px) {
   .rowMain {
     height: var(--tl-row-h, 32px);
+    /* Touch-friendly target: never smaller than 36px on a phone. */
+    min-height: 36px;
   }
 
   .headerLabel,
@@ -1235,6 +1239,21 @@
   .execCard {
     padding: 8px 10px;
     border-radius: 10px;
+  }
+}
+
+/* ---------- Narrow phones (≤420px): a thinner rail buys text space ---------- */
+
+@media (max-width: 420px) {
+  .rowRail {
+    width: 20px;
+  }
+
+  .chat .rowContent,
+  .chat .rowFoldPad,
+  .chat .thinkingSticky,
+  .chat .thoughtBodyIndent {
+    padding-inline-start: 24px;
   }
 }
 

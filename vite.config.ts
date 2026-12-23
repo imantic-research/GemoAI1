@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-const buildId = '2.25.0-studio';
+const buildId = '2.26.0';
 
 export default defineConfig(() => {
   return {
@@ -14,7 +14,7 @@ export default defineConfig(() => {
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
-        closeBundle(error?: Error): void {
+        async closeBundle(error?: Error): Promise<void> {
           if (error) {
             return;
           }
@@ -28,6 +28,25 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(manifestSrc)) {
             fs.copyFileSync(manifestSrc, path.resolve(distDir, 'manifest.webmanifest'));
           }
+          // v3.0 — ختم هوية البناء في dist/version.json: الـWorker يقدمها من
+          // /version فيقارنها الواجهة مع meta[name=application-version] ويعرض
+          // تنبيه التحديث عند توفر نسخة جديدة (نفس آلية versionCheck.ts).
+          fs.writeFileSync(path.resolve(distDir, 'version.json'), JSON.stringify({version: buildId}));
+          // v3.0 — بناء عامل الخدمة (PWA offline shell + خادم المعاينة) كحزمة
+          // واحدة IIFE في dist/sw.js: عامل الخدمة لا يدعم استيرادات ES
+          // المتقاطعة، فحزمة مستقلة هي الجذر الصحيح (كانت تُبنى في مسار
+          // rspack القديم وضاعت عند التحول إلى vite).
+          const esbuild = await import('esbuild');
+          await esbuild.build({
+            entryPoints: [path.resolve(__dirname, 'src/sw.ts')],
+            bundle: true,
+            format: 'iife',
+            outfile: path.resolve(distDir, 'sw.js'),
+            define: {__GEMO_BUILD_ID__: JSON.stringify(buildId)},
+            minify: true,
+            legalComments: 'none',
+            logLevel: 'silent',
+          });
         },
       },
     ],

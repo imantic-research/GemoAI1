@@ -46,9 +46,9 @@ test('protocol: anthropic hosts resolve to anthropic-messages + x-api-key auth',
   assert.equal(protocol.providerEndpoint('https://api.anthropic.com/v1', 'anthropic-messages', 'models'), 'https://api.anthropic.com/v1/models')
 })
 
-test('capabilities: every axis exists and Gemo-2.7 uses the registry definition', () => {
+test('capabilities: every axis exists and the default Gemo model uses the registry definition', () => {
   const { capabilities: caps, evidence } = capabilities.resolveModelCapabilities({
-    model: { id: registry.GEMO_MODEL_ID, contextLength: 1_048_576, outputModalities: ['text'], inputModalities: ['text', 'image'] },
+    model: { id: registry.GEMO_DEFAULT_MODEL_ID, contextLength: 1_048_576, outputModalities: ['text'], inputModalities: ['text', 'image'] },
     reasoning: 'supported',
   })
   for (const axis of [

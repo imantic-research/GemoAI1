@@ -98,7 +98,9 @@ test('v2.23 markdown 2026: balanced headings, fading hr, accent blockquote bar',
     'the hr fades out at both edges'
   )
   assert.ok(
-    css.includes('border-left: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent)'),
+    // v2.24: border-inline-start (logical property) so the accent bar flips
+    // correctly in RTL — same quiet brand tint as before.
+    css.includes('border-inline-start: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent)'),
     'the blockquote bar carries the quiet accent tint'
   )
   assert.equal(

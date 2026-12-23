@@ -9,8 +9,8 @@ import type { DiscoveredModel, Provider, ProviderContext } from './types.js'
 import {
   GEMO_CLOUD_BASE_URL,
   GEMO_CLOUD_PROVIDER_ID,
-  GEMO_MODEL_ID,
-  gemoCloudDiscoveredModel,
+  GEMO_DEFAULT_MODEL_ID,
+  gemoCloudDiscoveredModels,
 } from './core/registry.js'
 import {
   normalizeProviderBaseUrl,
@@ -31,7 +31,8 @@ export const providerHost = (baseUrl: string): string => {
   }
 }
 
-export const gemoCloudSnapshot = (): DiscoveredModel[] => [gemoCloudDiscoveredModel() as DiscoveredModel]
+export const gemoCloudSnapshot = (): DiscoveredModel[] =>
+  gemoCloudDiscoveredModels() as DiscoveredModel[]
 
 export const builtinProviders = (): Provider[] => [
   {
@@ -45,7 +46,7 @@ export const builtinProviders = (): Provider[] => [
     createdAt: 0,
     models: gemoCloudSnapshot(),
     modelsFetchedAt: null,
-    defaultModel: GEMO_MODEL_ID,
+    defaultModel: GEMO_DEFAULT_MODEL_ID,
   },
 ]
 

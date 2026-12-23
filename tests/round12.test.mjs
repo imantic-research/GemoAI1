@@ -3,13 +3,14 @@
 // عمود الشات (لا تصل إلى السايدبار)، صندوق الكود بمقاس ثابت وبلا تمطّط،
 // والعرض الكامل نافذة كاملة لا منبثقة.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+const exists = (rel) => existsSync(resolve(root, rel))
 
 test('v2.5: أيقونات Lucide Icons for React الرسمية — بلا رسم يدوي', () => {
   const hero = read('src/components/base/heroIcons.tsx')
@@ -21,12 +22,9 @@ test('v2.5: أيقونات Lucide Icons for React الرسمية — بلا رس
   assert.ok(hero.includes("FALLBACK_ICON = 'puzzle-piece'"), 'missing names fall back to a visible icon')
 })
 
-test('v0.8.1: النقاط لا تخرج من عمود الشات إلى السايدبار', () => {
-  const dots = read('src/components/session/DottedBackground.module.css').replace(/\/\*[\s\S]*?\*\//g, '')
-  assert.ok(!dots.includes('100vw'), 'no viewport-wide layer')
-  assert.ok(dots.includes('inset: 0') && dots.includes('width: 100%'), 'layer follows the chat column')
-  const welcomeCss = read('src/components/session/Welcome.module.css')
-  assert.ok(/\.container \{[^}]*overflow: hidden/s.test(welcomeCss), 'welcome container clips the layer')
+test('v2.24: طبقة النقاط المتقاعدة لا تعود إلى عمود الشات', () => {
+  // DottedBackground retired with the v2.24 timeline rework — pin removal.
+  assert.equal(exists('src/components/session/DottedBackground.module.css'), false, 'styles retired')
 })
 
 test('v0.8.1: صندوق الكود بمقاس المعاينة نفسه وبلا حركة تمطّط', () => {

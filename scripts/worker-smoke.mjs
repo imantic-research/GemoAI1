@@ -41,8 +41,8 @@ writeFileSync(
       vars: {
         FIREBASE_PROJECT_ID: 'gemo-test',
         FIREBASE_API_KEY: 'invalid-test-key',
-        GEMO_BASE_URL: process.env.GEMO_BASE_URL ?? 'https://discovery-api.intern-ai.org.cn/v1',
-        GEMO_VERSION: '2.9.1',
+        GEMO_BASE_URL: process.env.GEMO_BASE_URL ?? 'https://api-inference.modelscope.ai/v1',
+        GEMO_VERSION: '2.26.0',
       },
     },
     null,
@@ -162,8 +162,8 @@ try {
   check(
     'GET /version → identity from env',
     version.status === 200 &&
-      versionBody.name === 'gemo-ai' &&
-      versionBody.version === '2.9.1' &&
+      versionBody.name === 'gemo-chat' &&
+      versionBody.version === '2.26.0' &&
       versionBody.runtime === 'workers',
     `${versionBody.name}@${versionBody.version}`,
   )

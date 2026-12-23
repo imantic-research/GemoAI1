@@ -167,8 +167,9 @@ test('content-type gate: a 200 without text/event-stream is classified as an hon
   )
 })
 
-test('forwarded frame carries the unified model name Gemo-2.7', () => {
-  assert.ok(workerChat().includes('translateModelFrame(data, GEMO_MODEL_ID)'))
+test('forwarded frame carries the requested public model name (v3.0 multi-model)', () => {
+  assert.ok(workerChat().includes('translateModelFrame(data, publicModelId)'))
+  assert.ok(workerChat().includes('publicModelId: options.publicModelId ?? DEFAULT_MODEL_ID'))
 })
 
 test('translateModelFrame: a delta without model passes through untouched', () => {

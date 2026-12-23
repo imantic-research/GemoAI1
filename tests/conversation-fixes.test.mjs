@@ -479,9 +479,12 @@ test('3D viewer removal: no viewer, preview kind, translations, or Three.js conf
   const pkg = read('package.json')
   assert.equal(pkg.includes('"three":'), false)
   assert.equal(pkg.includes('@types/three'), false)
-  const rspack = read('rspack.config.ts')
-  assert.equal(rspack.includes('static/three'), false)
-  assert.equal(rspack.includes('node_modules/three'), false)
+  // v2.24: the build moved to vite.config.ts and rspack.config.ts is fully gone —
+  // pin that no 3D asset path sneaks back through either config.
+  assert.equal(exists('rspack.config.ts'), false, 'rspack config retired with the vite switch')
+  const vite = read('vite.config.ts')
+  assert.equal(vite.includes('static/three'), false)
+  assert.equal(vite.includes('node_modules/three'), false)
 })
 
 test('approval: waiting for the user does not count as tool execution time', () => {
@@ -497,22 +500,13 @@ test('approval: waiting for the user does not count as tool execution time', () 
   assert.ok(engineStream.includes('fenceMsFor(catalogTool) +'), 'tool fence stays the base timeout')
 })
 
-test('chat UI: pattern dots follow themes and reduce-motion hides them', () => {
-  const tsx = read('src/components/session/DottedBackground.tsx')
-  const css = read('src/components/session/DottedBackground.module.css')
-  assert.ok(tsx.includes('useSettings'), 'background reads the shared motion preference')
-  assert.ok(tsx.includes('reduceMotion'), 'background exposes the reduce-motion state')
-  assert.ok(tsx.includes('data-reduce-motion'), 'background exposes a static-state hook')
-  assert.ok(css.includes('.reduceMotion'), 'reduce-motion class exists')
-  assert.ok(css.includes('display: none'), 'reduce-motion hides the dots')
-  assert.ok(css.includes('background-size: 11px 11px'), 'new dot grid is used')
-  assert.ok(css.includes('@keyframes dots-reveal') && css.includes('translateY(12px)'), 'bottom reveal is restored')
-  assert.ok(css.includes('mask-image: linear-gradient(to bottom'), 'the mask has a deliberate vertical direction')
-  assert.ok(css.includes('rgba(0, 0, 0, 0.58) 0%') && css.includes('transparent 100%'), 'the top stays faint while the bottom fades out')
-  assert.ok(css.includes('body.motion-off'), 'global motion switch hides the dots')
-  assert.ok(read('src/components/session/MobileHeader.module.css').includes('z-index: 1'), 'mobile header stays above the pattern')
-  assert.equal(tsx.includes('framer-motion'), false, 'no new animation dependency is required')
-  assert.equal(tsx.includes('styled-components'), false, 'no new styling dependency is required')
+test('chat UI: pattern dots background retired with the v2.24 timeline rework', () => {
+  // The dotted background component was removed entirely (timeline tree rail
+  // redesign); pin the removal so it cannot quietly reappear.
+  assert.equal(exists('src/components/session/DottedBackground.tsx'), false)
+  assert.equal(exists('src/components/session/DottedBackground.module.css'), false)
+  const i18n = read('src/i18n/en.ts')
+  assert.equal(i18n.includes('dotsBackground'), false, 'no orphaned translations remain')
 })
 
 test('chat stream: cancelled scheduled continuation releases the active stream', () => {

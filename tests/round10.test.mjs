@@ -126,7 +126,7 @@ test('v0.7.3: Reasoning/Source/TextShimmer من جذور prompt-kit', () => {
   assert.ok(reasoning.includes('ReasoningContext') && reasoning.includes('wasAutoOpened'), 'prompt-kit auto open/close logic')
   assert.ok(reasoning.includes('ResizeObserver'), 'max-height animated via ResizeObserver (prompt-kit)')
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
-  assert.ok(timeline.includes('<Reasoning isStreaming={active}>'), 'thinking row uses the new Reasoning')
+  assert.ok(timeline.includes('<Reasoning isStreaming={active} open={open}'), 'thinking row uses the new Reasoning (controlled open since v2.24)')
   assert.ok(timeline.includes('reasoningThoughtFor'), 'Thought for {time} label')
   assert.ok(timeline.includes('TextShimmer'), 'prompt-kit TextShimmer in the timeline')
   // v2.14 — عقد المصادر الجديد (beUI 2026 «Citations»): العلامة المرقّمة
@@ -312,7 +312,7 @@ test('v0.7.7: Reduce Motion واحد + صندوق الإدخال ينمو + كو
 
   // 4) الخط الزمني له حركة فتح/تحديث، وصندوق التفكير يرث خطاً واحداً.
   const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css')
-  assert.ok(timelineCss.includes('tl-row-in') && timelineCss.includes('tl-list-in'), 'timeline entry animations')
+  assert.ok(timelineCss.includes('timeline-phase-in') && timelineCss.includes('tl-list-in'), 'timeline entry animations (v2.24: phase-based entry + list reveal)')
   const reasoningCss = read('src/components/messages/timeline/Reasoning.module.css')
   assert.ok(reasoningCss.includes(':global(.ds-markdown)') && reasoningCss.includes('font: inherit'), 'reasoning markdown inherits one font size')
 })

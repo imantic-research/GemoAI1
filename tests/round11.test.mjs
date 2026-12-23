@@ -12,28 +12,13 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const exists = (rel) => existsSync(resolve(root, rel))
 
-test('v0.8.0: الخلفية المنقطة دائمة بعد v2.3 (لا مفتاح تفعيل) ومتكاملة مع الثيمات', () => {
-  assert.ok(exists('src/components/session/DottedBackground.tsx'), 'DottedBackground component required')
-  const tsx = read('src/components/session/DottedBackground.tsx')
-  assert.ok(!tsx.includes('useIconMood'), 'v2.3: no icon mood gate — the layer is unconditional')
-  assert.ok(tsx.includes('aria-hidden'), 'decorative layer is hidden from assistive tech')
-
-  const css = read('src/components/session/DottedBackground.module.css')
-  assert.ok(css.includes('radial-gradient'), 'halftone dots via radial-gradient')
-  assert.ok(css.includes('background-size: 11px 11px'), '11px dot grid from the new design')
-  assert.ok(css.includes('rgba(29, 31, 32, 0.904)'), 'requested dark pattern fallback')
-  assert.ok(css.includes('rgba(255, 255, 255, 0.712)'), 'requested light dot fallback')
-  assert.ok(css.includes('--dsw-alias-bg-base') && css.includes('--dsw-alias-label-primary'), 'pattern follows theme tokens')
-  assert.ok(css.includes('body.motion-off') && css.includes('.reduceMotion'), 'reduce motion hides the pattern')
-  assert.ok(css.includes('display: none'), 'reduce motion removes the decorative layer')
-  const dotsRules = css.replace(/\/\*[\s\S]*?\*\//g, '')
-  assert.ok(!dotsRules.includes('100vw'), 'dots never use viewport width (they escaped into the sidebar)')
-  assert.ok(dotsRules.includes('inset: 0') && css.includes('width: 100%'), 'dots follow the chat column only')
-
+test('v2.24: الخلفية المنقطة أُحيلت للتقاعد مع إعادة تصميم الخط الزمني', () => {
+  // The dotted background layer was retired with the v2.24 timeline tree-rail
+  // rework; pin the removal so the decorative layer cannot quietly reappear.
+  assert.equal(exists('src/components/session/DottedBackground.tsx'), false, 'component retired')
+  assert.equal(exists('src/components/session/DottedBackground.module.css'), false, 'styles retired')
   const welcome = read('src/components/session/Welcome.tsx')
-  assert.ok(welcome.includes('<DottedBackground />'), 'welcome screen renders the layer')
-  const welcomeCss = read('src/components/session/Welcome.module.css')
-  assert.ok(welcomeCss.includes('z-index: 1'), 'content sits above the dotted layer')
+  assert.ok(!welcome.includes('DottedBackground'), 'welcome screen no longer renders the layer')
 })
 
 test('v0.8.0: تميمة Gemo بلا أي تأثير', () => {

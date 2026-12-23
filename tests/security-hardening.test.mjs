@@ -85,13 +85,14 @@ test('long lists: conversations paging + timeline windowing + off-screen skip', 
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
   assert.ok(timeline.includes('TIMELINE_PAGE_SIZE') && timeline.includes('entries.slice(hiddenEntries)'), 'the timeline mounts only a window of rows')
   assert.ok(timeline.includes('timelineShowEarlier'), 'earlier steps load on demand')
-  for (const cssRel of [
-    'src/components/sider/SessionItem.module.css',
-    'src/components/messages/timeline/ActivityTimeline.module.css',
-  ]) {
-    const css = read(cssRel)
-    assert.ok(css.includes('content-visibility: auto') && css.includes('contain-intrinsic-size'), `${cssRel} skips off-screen layout/paint`)
-  }
+  // v2.24: the timeline keeps NO content-visibility on its rows — live
+  // streaming rows must paint without deferral (timeline-stream contract), and
+  // the bounded TIMELINE_PAGE_SIZE window already caps what is ever mounted.
+  const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css')
+  assert.ok(!timelineCss.replace(/\/\*[\s\S]*?\*\//g, '').includes('content-visibility: auto'), 'live timeline rows never defer paint')
+  // The sider's long session list still skips off-screen layout/paint.
+  const css = read('src/components/sider/SessionItem.module.css')
+  assert.ok(css.includes('content-visibility: auto') && css.includes('contain-intrinsic-size'), 'sider skips off-screen layout/paint')
   const list = read('src/components/messages/MessageList.tsx')
   assert.ok(list.includes('WINDOW_INITIAL') && list.includes('messages.slice(hiddenCount)'), 'long conversations already mount a window of messages')
 })
@@ -106,7 +107,8 @@ test('PWA update: waiting worker + versioned caches, no automatic skipWaiting', 
   assert.ok(!/addEventListener\('install'[\s\S]*?void self\.skipWaiting\(\)/.test(sw), 'install never activates the new worker automatically')
   assert.ok(sw.includes("data?.type === 'gemo-skip-waiting'"), 'skipWaiting only runs after the page asks')
   assert.ok(sw.includes('OLD_CACHE_PREFIXES') && sw.includes('caches.delete(name)'), 'activate removes previous build caches')
-  const config = read('rspack.config.ts')
+  // v2.24: the build moved from rspack to vite — same shared build id define.
+  const config = read('vite.config.ts')
   assert.ok(config.includes('__GEMO_BUILD_ID__'), 'the SPA and the service worker share one build id')
 })
 

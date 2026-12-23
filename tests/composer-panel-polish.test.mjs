@@ -44,9 +44,12 @@ test('panel polish: thinking timeline auto-opens smoothly and auto-closes on fin
   const tsx = read('src/components/messages/timeline/Reasoning.tsx')
   assert.ok(tsx.includes('wasAutoOpened'), 'the auto-open state contract stays')
   assert.ok(tsx.includes('prevStreamingRef') && tsx.includes('userToggledRef'), 'rising/falling edges with manual-toggle guard')
-  assert.ok(tsx.includes('styles.contentOpen'), 'the open class drives the enter animation')
+  // v2.24 timeline rework: the open state drives the 140ms grid fold
+  // (0fr → 1fr) instead of the old contentOpen class — same contract,
+  // better mechanics (no max-height flash).
+  assert.ok(tsx.includes('styles.foldOpen'), 'the open class drives the fold animation')
   const css = read('src/components/messages/timeline/Reasoning.module.css')
-  assert.ok(css.includes('reasoning-content-in'), 'the thinking content has a slide-fade open animation')
+  assert.ok(css.includes('grid-template-rows 140ms'), 'the thinking content has a crisp open animation')
   assert.ok(css.includes('body.motion-off'), 'the motion switch is respected')
 })
 

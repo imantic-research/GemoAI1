@@ -15,7 +15,8 @@ import {
 } from './operationRegistry.js'
 import {
   GEMO_CLOUD_PROVIDER_ID,
-  GEMO_MODEL_ID,
+  GEMO_DEFAULT_MODEL_ID,
+  LEGACY_MODEL_RENAMES,
   LEGACY_PROVIDER_IDS,
 } from './core/registry.js'
 import { providerKindFor } from './core/protocol.js'
@@ -30,7 +31,7 @@ import {
   providerContextFor,
 } from './providerRecord.js'
 
-export { GEMO_CLOUD_BASE_URL, GEMO_CLOUD_PROVIDER_ID, GEMO_MODEL_ID } from './core/registry.js'
+export { GEMO_CLOUD_BASE_URL, GEMO_CLOUD_PROVIDER_ID, GEMO_DEFAULT_MODEL_ID } from './core/registry.js'
 export { normalizeBaseUrl } from './providerRecord.js'
 export {
   getModelEffort,
@@ -73,15 +74,19 @@ const readProviders = (): Provider[] | null => {
       const local = byId.get(preset.id)
       const mergedBase: Provider = { ...preset, ...local }
       if (preset.id === GEMO_CLOUD_PROVIDER_ID) {
-        // v2.9 — قائمة المدمج من الكود دائماً: أي قائمة قديمة محلية
-        // (gemo-free / super-gemo / gemo-image …) لا تعود تظهر إطلاقاً.
+        // v3.0 — قائمة النماذج المدمجة من الكود دائماً (ثلاثة نماذج حية)،
+        // ومعرف النموذج المحفوظ القديم (gemo-2.7 وأخواتها) يُعاد توجيهه
+        // إلى مكافئه الجديد حتى لا تفقد أي جلسة نموذجها المختار.
         mergedBase.models = gemoCloudSnapshot()
         mergedBase.name = preset.name
+        if (mergedBase.defaultModel) {
+          mergedBase.defaultModel = LEGACY_MODEL_RENAMES[mergedBase.defaultModel] ?? mergedBase.defaultModel
+        }
         if (
           !mergedBase.defaultModel ||
           !mergedBase.models.some((model) => model.id === mergedBase.defaultModel)
         ) {
-          mergedBase.defaultModel = GEMO_MODEL_ID
+          mergedBase.defaultModel = GEMO_DEFAULT_MODEL_ID
         }
       }
       const merged = mergedBase
@@ -454,7 +459,7 @@ export const getActiveModelId = (): string => {
     return provider.defaultModel
   }
   return (
-    provider.models.find((model) => chatUsable(model.id))?.id ?? provider.models[0]?.id ?? GEMO_MODEL_ID
+    provider.models.find((model) => chatUsable(model.id))?.id ?? provider.models[0]?.id ?? GEMO_DEFAULT_MODEL_ID
   )
 }
 

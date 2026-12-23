@@ -1,14 +1,22 @@
 /**
- * v2.9 (أمر المستخدم: «نموذ رح نستعملوا deepseek-v4.1-flash-1017 = Gemo-2.7 …
- * كل شي قديم زيله من جذور») — نظام نموذج واحد من الجذور.
+ * v3.0 (أمر المستخدم: «احذف قديم ورح نستعمل هؤلاء: Qwen3.8-27B /
+ * DeepSeek-V4.1-Flash-1017 / Qwen4-») — كتالوج ثلاثة نماذج حية من الجذور.
  *
- * كل المستويات القديمة (Gemo Free / Super Gemo / Gemo Lite) وسلاسل OpenRouter
- * والمسار الاحتياطي MiMo وموديلات توليد الصور (gemo-image / gemo-image-pro)
- * والربط `AI` (Workers AI) والمنطق المتأخر (chain cooldowns) أُزيلت كلياً:
- * لم يعد هناك سلسلة ولا تعتيم ولا صور — نموذج واحد حي واحد فقط.
+ * كل نظام التسمية القديم (Gemo-2.7 كمعرف عام وحيد) أُزيل من الواجهة:
+ * المنتقي يعرض الآن الأسماء الحقيقية للنماذج كما هي عند المزوّد.
+ * المعرفات القديمة كلها تبقى مُتاحة كأسماء بديلة تُوجَّه للنموذج الافتراضي
+ * حتى لا تنكسر أي جلسة أو مسودة قديمة تشير إليها.
  *
- * المزوّد: https://discovery-api.intern-ai.org.cn/v1 عبر سرّ GEMO_API_KEY
- * على الـWorker حصراً — لا مفتاح في الملفات ولا في المستودع ولا في الواجهة.
+ * المزوّد: https://api-inference.modelscope.ai/v1 (ModelScope API-Inference،
+ * متوافق مع بروتوكول OpenAI) عبر سرّ GEMO_API_KEY على الـWorker حصراً —
+ * لا مفتاح في الملفات ولا في المستودع ولا في الواجهة.
+ *
+ * نوافذ السياق وحقول القدرات موثّقة من بطاقات النماذج الرسمية على
+ * ModelScope (تحقق مباشر 2026-12-23):
+ *  - DeepSeek-V4.1-Flash-1017: context_window 1M، max_tokens ≥ 256K.
+ *  - Qwen3.8-27B: سياق 262,144 أصلياً و1M في النسخة المستضافة (وهي ما
+ *    يقدمه هذا الـAPI)، إدخال صور وفيديو، تفكير قابل للتحكم بـ reasoning_effort.
+ *  - Qwen4-35B-A3B: سياق 1,048,576 أصلياً، Vision Encoder مدمج (Image Input).
  */
 
 export interface PublicModel {
@@ -20,59 +28,99 @@ export interface PublicModel {
   upstream_id: string;
   context_window: number;
   description: string;
+  /** مدخلات إضافية موثّقة من بطاقة النموذج (نص دائماً + صور عند توثيقها). */
+  input_modalities: readonly string[];
 }
 
-/** المعرف العام المعروض للعميل — العلامة الموحدة الوحيدة. */
-export const GEMO_MODEL_ID = 'gemo-2.7';
-export const GEMO_MODEL_NAME = 'Gemo-2.7';
-
-/** المعرف الحقيقي عند المزوّد (مؤكد حيًا: رد 200 مع reasoning_content). */
-export const GEMO_UPSTREAM_MODEL = 'deepseek-v4.1-flash-1017';
-
 /**
- * المعرفات المتقاعدة — كلها تُوجَّه إلى النموذج الوحيد حتى لا تنكسر أي جلسة
- * قديمة أو مسودة قديمة تشير إلى اسم لم يعد موجوداً؛ لا بديل صامت لمزوّد
- * آخر — نفس النموذج الوحيد هو الجواب دائماً.
+ * النموذج الافتراضي — نفس محرّك Gemo-2.7 السابق حتى تبقى تجربة المستخدمين
+ * الحاليين متطابقة: كل معرف قديم يهبط هنا.
  */
-export const MODEL_RENAMES: Readonly<Record<string, string>> = {
-  [GEMO_MODEL_ID]: GEMO_UPSTREAM_MODEL,
-  'gemo-free': GEMO_UPSTREAM_MODEL,
-  'super-gemo': GEMO_UPSTREAM_MODEL,
-  'gemo-lite': GEMO_UPSTREAM_MODEL,
-  'gemo-flash': GEMO_UPSTREAM_MODEL,
-  'gemo-max': GEMO_UPSTREAM_MODEL,
-  'mimo-v2.6-flash': GEMO_UPSTREAM_MODEL,
-  'mimo-v2.6-pro': GEMO_UPSTREAM_MODEL,
-  'mimo-v2.6-pro-ultraspeed': GEMO_UPSTREAM_MODEL,
-  // موديلات الصور المتقاعدة — الطلبات القديمة تُوجَّه للمحادثة النصية.
-  'gemo-image': GEMO_UPSTREAM_MODEL,
-  'gemo-image-pro': GEMO_UPSTREAM_MODEL,
-};
+export const DEFAULT_MODEL_ID = 'DeepSeek-V4.1-Flash-1017';
 
-/** كتالوج واحد صادق: Gemo-2.7 فقط — سياق 1M توكن (من بيانات المزوّد
- * الحية في /models). لا حقل سقف مخرجات إطلاقاً: المزوّد نفسه لا يعلن
- * واحداً، فإعلان رقم من عندنا كان حداً وهمياً يقصّ الردود الطويلة
- * (أمر المستخدم: «ماكس توكن أنا عاد مش عامل max token — بلا حدود»). */
+/** الكتالوج الحي — ثلاثة نماذج، بلا أي طبقة تسمية وسيطة. */
 export const GEMO_MODELS: readonly PublicModel[] = [
   {
-    id: GEMO_MODEL_ID,
+    id: 'DeepSeek-V4.1-Flash-1017',
     object: 'model',
-    created: 1797238246, // v2.9 go-live
+    created: 1797334361, // go-live v3.0 — يطابق ظهور النموذج في كتالوج المزوّد
     owned_by: 'gemo',
-    display_name: GEMO_MODEL_NAME,
-    upstream_id: GEMO_UPSTREAM_MODEL,
+    display_name: 'DeepSeek-V4.1-Flash-1017',
+    upstream_id: 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
     context_window: 1_048_576,
+    input_modalities: ['text', 'image'],
     description:
-      'Gemo-2.7 — one fast live engine with a 1M-token context, built-in deep thinking and image understanding.',
+      'Fast flagship engine with a 1M-token context, built-in deep thinking and image understanding — the default Gemo model.',
+  },
+  {
+    id: 'Qwen3.8-27B',
+    object: 'model',
+    created: 1797238246,
+    owned_by: 'gemo',
+    display_name: 'Qwen3.8-27B',
+    upstream_id: 'Qwen/Qwen3.8-27B',
+    context_window: 1_048_576,
+    input_modalities: ['text', 'image'],
+    description:
+      'Qwen3.8-27B — 1M hosted context, native image and video understanding, thinking on by default and tunable with reasoning_effort.',
+  },
+  {
+    id: 'Qwen4-35B-A3B',
+    object: 'model',
+    created: 1797238247,
+    owned_by: 'gemo',
+    display_name: 'Qwen4-35B-A3B',
+    upstream_id: 'Qwen/Qwen4-35B-A3B',
+    context_window: 1_048_576,
+    input_modalities: ['text', 'image'],
+    description:
+      'Qwen4-35B-A3B — efficient hybrid-attention architecture with a 1M native context, Vision Encoder and multi-token prediction for agile long-horizon work.',
   },
 ];
 
-/** المعرف العام دائماً Gemo-2.7 مهما كان المعرّف العلوي الحقيقي. */
-export const publicIdForUpstream = (): string => GEMO_MODEL_ID;
+const byId = new Map(GEMO_MODELS.map((model) => [model.id.toLowerCase(), model]));
+const byUpstream = new Map(GEMO_MODELS.map((model) => [model.upstream_id.toLowerCase(), model]));
 
+/**
+ * المعرفات المتقاعدة — كلها تُوجَّه إلى النموذج الافتراضي حتى لا تنكسر أي
+ * جلسة قديمة أو مسودة قديمة تشير إلى اسم لم يعد معروضاً؛ لا بديل صامت
+ * لمزوّد آخر — كتالوج Gemo الحي هو الجواب دائماً.
+ */
+export const MODEL_RENAMES: Readonly<Record<string, string>> = {
+  // v2.9 — المعرف العام الموحّد السابق وكل تسمياته المتقاعدة.
+  'gemo-2.7': DEFAULT_MODEL_ID,
+  'gemo-free': DEFAULT_MODEL_ID,
+  'super-gemo': DEFAULT_MODEL_ID,
+  'gemo-lite': DEFAULT_MODEL_ID,
+  'gemo-flash': DEFAULT_MODEL_ID,
+  'gemo-max': DEFAULT_MODEL_ID,
+  'mimo-v2.6-flash': DEFAULT_MODEL_ID,
+  'mimo-v2.6-pro': DEFAULT_MODEL_ID,
+  'mimo-v2.6-pro-ultraspeed': DEFAULT_MODEL_ID,
+  // موديلات الصور المتقاعدة — الطلبات القديمة تُوجَّه للمحادثة النصية.
+  'gemo-image': DEFAULT_MODEL_ID,
+  'gemo-image-pro': DEFAULT_MODEL_ID,
+  // أسماء upstream العارية (بلا مالك) تقبل كما هي.
+  'deepseek-v4.1-flash-1017': 'DeepSeek-V4.1-Flash-1017',
+  'qwen3.8-27b': 'Qwen3.8-27B',
+  'qwen4-35b-a3b': 'Qwen4-35B-A3B',
+};
+
+/** المعرف العام المعياري لطلبٍ ما (معروضاً في المنتقي وإطارات SSE). */
+export const publicIdForModel = (requested: string | undefined): string => {
+  const key = (requested ?? '').trim().toLowerCase();
+  const renamed = MODEL_RENAMES[key];
+  if (renamed) return renamed;
+  return byUpstream.get(key)?.id ?? byId.get(key)?.id ?? DEFAULT_MODEL_ID;
+};
+
+/** المعرف الحقيقي عند المزوّد (ModelScope) للنموذج المطلوب. */
 export const resolveUpstreamModel = (requested: string | undefined): string => {
   const key = (requested ?? '').trim().toLowerCase();
-  return MODEL_RENAMES[key] ?? GEMO_UPSTREAM_MODEL;
+  const renamed = MODEL_RENAMES[key];
+  const publicId = renamed ?? (byUpstream.get(key)?.id ?? byId.get(key)?.id ?? DEFAULT_MODEL_ID);
+  const model = byId.get(publicId.toLowerCase());
+  return model?.upstream_id ?? byId.get(DEFAULT_MODEL_ID.toLowerCase())!.upstream_id;
 };
 
 export const modelsResponse = (): unknown => ({
@@ -88,8 +136,8 @@ export const modelsResponse = (): unknown => ({
     description: model.description,
     context_window: model.context_window,
     context_length: model.context_window,
-    // مؤكد من بيانات المزوّد الحية: إدخال نص + صور (url/base64)، إخراج نص.
-    input_modalities: ['text', 'image'],
+    // موثّق من بطاقات النماذج: إدخال نص + صور، إخراج نص.
+    input_modalities: [...model.input_modalities],
     output_modalities: ['text'],
   })),
 });

@@ -98,6 +98,9 @@ export const en = {
   replySignInAction: 'Sign in again',
   replyInsufficientBalance: 'Insufficient account balance. Please top up and try again.',
   replyRateLimited: 'Too many requests. Please try again later.',
+  // v3.0 — الحد اليومي (10M توكن/يوم): رسالة نظيفة مثل Google AI Studio.
+  replyDailyLimitReached:
+    'You’ve reached your daily token limit. It renews at 00:00 UTC — open Settings → Usage to watch the countdown.',
   completionServerBusyToast: 'Server busy, please try again later.',
   replyRefused: "Sorry, that's beyond my current scope. Let's talk about something else.",
   deepSearchSearching: 'Web search',
@@ -568,9 +571,22 @@ export const en = {
   skillCategoryAnalysis: 'Analysis',
   skillCategoryLearning: 'Learning',
 
-  // ---------- Usage Intelligence ----------
+  // ---------- Usage Intelligence (v3.0 — Antigravity / AI Studio style) ----------
   settingDialogAsideUsageOptionLabel: 'Usage',
-  usageTitle: 'Usage Intelligence',
+  usageTitle: 'Usage',
+  usageRefresh: 'Refresh',
+  usagePlanTitle: 'Your plan: {plan}',
+  usagePlanBody:
+    'Gemo Free includes a daily base quota of {tokens} tokens for every live model, on the house. Your limits reset every day at 00:00 UTC.',
+  usageUpgrade: 'Upgrade',
+  usageModelsSection: 'Gemo Models',
+  usageDailyLimitRemaining: 'Daily Limit Remaining',
+  usageLimitOk:
+    'You have {tokens} tokens left today. If you reach the limit, you can keep going after it refreshes, or upgrade to a higher tier during this time.',
+  usageLimitExhausted:
+    'You’ve reached your daily limit. Your limit will reset in {time}. If you are on a supported paid plan, you can use AI credits or upgrade to a higher tier during this time.',
+  usageLimitTokensUsed: 'tokens used today',
+  usageSyncedNote: 'Synced live from your Gemo Cloud account · renews daily at 00:00 UTC',
   usageRequests: 'Requests',
   usagePromptTokens: 'Prompt tokens',
   usageCompletionTokens: 'Completion tokens',
@@ -1030,7 +1046,6 @@ export const en = {
   welcomeTitleGemo: 'Welcome to Gemo AI',
   mascotAnimate: 'Wake the Gemo mascot',
   // v2.9 — نموذج واحد من الجذور (أمر «غيرهم بي Gemo-2.7»)
-  modelGemo27Name: 'Gemo-2.7',
   modelSectionModels: 'Models',
   modelPickerSearch: 'Search models',
   modelPickerEmpty: 'No models available — refresh the provider in Settings',
@@ -1086,10 +1101,10 @@ export const en = {
   accountMenuAccount: 'Account',
   accountMenuHelp: 'Get help',
   accountMenuSignOut: 'Sign out',
-  accountDailyUsage: 'Today’s usage',
-  // v2.9 — نافذة الـ5 ساعات اليومية (بأسلوب Claude) بدل نسبة التوكنات
-  accountUsageWindowLeft: '{time} left',
-  accountUsageWindowNote: '5-hour daily usage window · resets at 00:00 UTC',
+  accountDailyUsage: 'Daily limit',
+  // v3.0 — الحد اليومي الكلاودي (10M توكن/يوم بأسلوب Google AI Studio)
+  accountDailyLimitLeft: '{tokens} left',
+  accountDailyLimitNote: 'Daily token limit: {tokens} · renews at 00:00 UTC',
   accountUsageRenew: 'Renews in {time}',
   memoryTitle: 'Memory',
 

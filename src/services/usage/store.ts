@@ -289,10 +289,11 @@ export const getUsageByDay = (records: UsageRecord[], days: number): DayUsage[] 
 }
 
 // ---------------------------------------------------------------------------
-// v2.9 — نافذة الاستخدام اليومية (5 ساعات، بأسلوب Claude): عدّاد عرض فقط.
-// يُعرض «الوقت المتبقي اليوم» وينزل مع زمن التوليد الفعلي ويتجدد عند منتصف
-// الليل UTC. لا يوجد أي حد يُفرض على أحد في أي مكان في النظام — العرض
-// صادق من D1 عبر GET /v1/quota (حقل window).
+// v2.9 → v3.0 — حالة الاستخدام على مستوى السيرفر: نافذة الـ5 ساعات (legacy،
+// ما زالت تُسجَّل في D1 وتُعرَض في قائمة الحساب) + الحد اليومي الجديد
+// (10M توكن/يوم، بأسلوب Google AI Studio / Antigravity) الذي يعرضه مركز
+// الاستخدام. المصدر الوحيد للحالتين: GET /v1/quota (D1 عبر الووركر) —
+// كلاهما يتجدد عند منتصف الليل UTC.
 // ---------------------------------------------------------------------------
 
 export type UsageWindowState = {
@@ -355,30 +356,132 @@ export const applyServerUsageWindow = (
   }))
 }
 
+// ---------------------------------------------------------------------------
+// v3.0 — الحد اليومي على مستوى الكلاود (10M توكن/يوم، يتجدد 00:00 UTC):
+// نفس أسلوب Google AI Studio / Antigravity — نسبة متبقية + لحظة تجدد،
+// والسيرفر (D1) هو المصدر الوحيد عبر GET /v1/quota (حقل daily).
+// ---------------------------------------------------------------------------
+
+export type DailyLimitState = {
+  plan: 'free'
+  planLabel: string
+  usedTokens: number
+  limitTokens: number
+  remainingTokens: number
+  /** 0..100 */
+  percentRemaining: number
+  /** لحظة التجدد (epoch ms) — من resetsInSeconds على السيرفر */
+  resetAt: number
+  /** true بعد أول استجابة ناجحة من السيرفر */
+  synced: boolean
+}
+
+export const DAILY_LIMIT_TOKENS_DEFAULT = 10_000_000
+
+const initialDailyLimit = (): DailyLimitState => ({
+  plan: 'free',
+  planLabel: 'Gemo Free',
+  usedTokens: 0,
+  limitTokens: DAILY_LIMIT_TOKENS_DEFAULT,
+  remainingTokens: DAILY_LIMIT_TOKENS_DEFAULT,
+  percentRemaining: 100,
+  resetAt: nextUtcMidnight(),
+  synced: false,
+})
+
+export const useDailyLimit = create<DailyLimitState>(() => initialDailyLimit())
+
+/** يطبّق لقطة الحد اليومي (حقل daily من /v1/quota) على المتجر. */
+export const applyServerDailyLimit = (
+  daily: {
+    plan?: unknown
+    planLabel?: unknown
+    usedTokens?: unknown
+    limitTokens?: unknown
+    remainingTokens?: unknown
+    percentRemaining?: unknown
+    resetsInSeconds?: unknown
+    resetAt?: unknown
+  } | null | undefined,
+): void => {
+  if (!daily) {
+    return
+  }
+  const numberOr = (value: unknown, fallback: number | null): number | null =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback
+  const limitTokens = numberOr(daily.limitTokens, null)
+  const usedTokens = numberOr(daily.usedTokens, null)
+  const remainingTokens = numberOr(daily.remainingTokens, null)
+  const resetsInSeconds = numberOr(daily.resetsInSeconds, null)
+  const resetAt = numberOr(daily.resetAt, null)
+  const percent = numberOr(daily.percentRemaining, null)
+  useDailyLimit.setState((state) => {
+    const nextLimit = limitTokens ?? state.limitTokens
+    const nextUsed = usedTokens ?? state.usedTokens
+    const nextRemaining =
+      remainingTokens ?? Math.max(0, nextLimit - nextUsed)
+    return {
+      plan: 'free',
+      planLabel: typeof daily.planLabel === 'string' && daily.planLabel ? daily.planLabel : state.planLabel,
+      usedTokens: nextUsed,
+      limitTokens: nextLimit,
+      remainingTokens: nextRemaining,
+      percentRemaining: Math.max(
+        0,
+        Math.min(
+          100,
+          percent ?? Math.round((nextRemaining / Math.max(1, nextLimit)) * 100)
+        )
+      ),
+      resetAt:
+        resetAt ??
+        (resetsInSeconds && resetsInSeconds > 0
+          ? Date.now() + resetsInSeconds * 1000
+          : state.resetAt),
+      synced: true,
+    }
+  })
+}
+
+/** «9.4M» / «850K» / «742» */
+export const formatTokenCount = (tokens: number): string => {
+  if (tokens >= 1_000_000) {
+    return `${(tokens / 1_000_000).toFixed(1)}M`
+  }
+  if (tokens >= 1_000) {
+    return `${(tokens / 1_000).toFixed(1)}K`
+  }
+  return String(Math.max(0, Math.round(tokens)))
+}
+
 let windowRefreshInFlight: Promise<void> | null = null
 
-/** يجلب النافذة الحقيقية من السيرفر (بلا أي تخزين محلي — السيرفر المصدر الوحيد). */
+/**
+ * يجلب النافذة والحد اليومي الحقيقيين من السيرفر (بلا أي تخزين محلي —
+ * السيرفر المصدر الوحيد). نداء واحد يغذي الحالتين معاً.
+ */
 export const refreshUsageWindow = async (): Promise<void> => {
   if (windowRefreshInFlight) {
     return windowRefreshInFlight
   }
   windowRefreshInFlight = (async () => {
-    const token = currentToken()
-    if (!token) {
-      return
-    }
     try {
+      // وضع الضيف: بلا توكن، الووركر يعرّف الضيف من الـIP — العدّاد حقيقي
+      // على السيرفر حتى بدون تسجيل دخول.
+      const token = currentToken()
       const response = await fetch('/v1/quota', {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       if (!response.ok) {
         return
       }
       const body = (await response.json()) as {
+        daily?: Parameters<typeof applyServerDailyLimit>[0]
         window?: { usedSeconds?: unknown; limitSeconds?: unknown; remainingSeconds?: unknown }
         resetsInSeconds?: unknown
       }
       applyServerUsageWindow(body.window, body.resetsInSeconds)
+      applyServerDailyLimit(body.daily)
     } catch {
       // الشبكة أو السيرفر غير متاح — نبقي آخر حالة معروفة
     } finally {
