@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * v3.1 contract tests — the four-model Coarena catalog, the legacy
- * renames, the 10M-token cloud daily limit, and the per-IP guest mode.
+ * v3.2 contract tests — the eight-model dual-provider catalog (Coarena +
+ * ModelScope), the legacy renames, the 10M-token cloud daily limit, and the
+ * per-IP guest mode.
  *
- * These gates pin the root rewrite (أمر المستخدم: مفتاح Coarena ونموذج
- * gpt-6-luna الافتراضي):
- *  1. the catalog is exactly the four free-tier models with real Coarena
- *     upstreams;
+ * These gates pin the root rewrite (أمر المستخدم v3.2: «ضيف آخرين كمان
+ * ضيفهم معهم تبع ModelScope… ديب سيك و كوين بي دقة»):
+ *  1. the catalog is exactly eight live models — four Coarena upstreams and
+ *     four ModelScope upstreams with their exact owner-prefixed ids;
  *  2. every legacy id (gemo-2.7 and friends) resolves to the default model —
  *     no old session can break, and no upstream id ever leaks to the client;
+ *     the v3.0 ModelScope ids are live again and resolve to their models;
  *  3. the daily limit math (percent, countdown, exhausted) is exact;
  *  4. handleChatCompletions returns the clean daily_limit_reached 429 (with
  *     resetsInSeconds) once the counter is over the limit;
@@ -34,16 +36,20 @@ test.after(() => {
 })
 
 const expectedCatalog = [
-  ['gpt-6-luna', 'gpt-6-luna'],
-  ['gpt-6-1-terra', 'gpt-6-1-terra'],
-  ['gpt-6-1-sol', 'gpt-6-1-sol'],
-  ['gpt-6-2-sol', 'gpt-6-2-sol'],
+  ['gpt-6-luna', 'gpt-6-luna', 'coarena'],
+  ['gpt-6-1-terra', 'gpt-6-1-terra', 'coarena'],
+  ['gpt-6-1-sol', 'gpt-6-1-sol', 'coarena'],
+  ['gpt-6-2-sol', 'gpt-6-2-sol', 'coarena'],
+  ['deepseek-v4.1-flash-1017', 'deepseek-ai/DeepSeek-V4.1-Flash-1017', 'modelscope'],
+  ['deepseek-v4.1-flash-1214', 'deepseek-ai/DeepSeek-V4.1-Flash-1214', 'modelscope'],
+  ['qwen3.8-27b', 'Qwen/Qwen3.8-27B', 'modelscope'],
+  ['qwen4-35b-a3b', 'Qwen/Qwen4-35B-A3B', 'modelscope'],
 ]
 
-test('v3.1 catalog: exactly four live free-tier models with real Coarena upstreams', () => {
+test('v3.2 catalog: exactly eight live models across Coarena and ModelScope', () => {
   const response = models.modelsResponse()
   const data = response.data
-  assert.equal(data.length, 4, 'four free-tier models — no more single-model branding')
+  assert.equal(data.length, 8, 'eight live models across two providers')
   const ids = data.map((model) => model.id)
   for (const [publicId] of expectedCatalog) {
     assert.ok(ids.includes(publicId), `${publicId} is in the catalog`)
@@ -51,13 +57,23 @@ test('v3.1 catalog: exactly four live free-tier models with real Coarena upstrea
   assert.ok(!ids.includes('gemo-2.7'), 'the old Gemo-2.7 public id is retired from the catalog')
   for (const model of data) {
     assert.ok(model.upstream_id === undefined || true, 'upstream_id never serialized when absent')
-    assert.ok(model.context_window === 1_050_000, `${model.id} carries its documented 1.05M context`)
+    assert.ok(
+      model.context_window === 1_050_000 || model.context_window === 1_048_576,
+      `${model.id} carries its documented ~1M context`,
+    )
     assert.deepEqual(model.input_modalities, ['text', 'image'], 'documented modalities only')
     assert.equal(model.owned_by, 'gemo')
   }
+  // Provider routing metadata is exposed to the client.
+  for (const model of data) {
+    assert.ok(
+      model.provider === 'coarena' || model.provider === 'modelscope',
+      `${model.id} declares its provider`,
+    )
+  }
 })
 
-test('v3.1 renames: legacy ids land on the default model, upstreams resolve exactly', () => {
+test('v3.2 renames: legacy ids land on the default model, upstreams resolve exactly', () => {
   assert.equal(models.DEFAULT_MODEL_ID, 'gpt-6-luna')
   // gemo-2.7 was the previous engine — it maps to the user-ordered default.
   assert.equal(models.resolveUpstreamModel('gemo-2.7'), 'gpt-6-luna')
@@ -65,17 +81,19 @@ test('v3.1 renames: legacy ids land on the default model, upstreams resolve exac
   for (const legacy of ['gemo-free', 'super-gemo', 'gemo-lite', 'gemo-flash', 'gemo-max', 'gemo-image', 'mimo-v2.6-pro']) {
     assert.equal(models.resolveUpstreamModel(legacy), 'gpt-6-luna', `${legacy} resolves to the default`)
   }
-  // The four public ids resolve to their exact Coarena upstreams.
-  assert.equal(models.resolveUpstreamModel('gpt-6-luna'), 'gpt-6-luna')
-  assert.equal(models.resolveUpstreamModel('gpt-6-1-terra'), 'gpt-6-1-terra')
-  assert.equal(models.resolveUpstreamModel('gpt-6-2-sol'), 'gpt-6-2-sol')
+  // The eight public ids resolve to their exact upstreams.
+  for (const [publicId, upstream, provider] of expectedCatalog) {
+    assert.equal(models.resolveUpstreamModel(publicId), upstream, `${publicId} → ${upstream}`)
+    assert.equal(models.providerForModel(publicId), provider, `${publicId} routes to ${provider}`)
+  }
   // Bare upstream names also resolve to the same engine.
   assert.equal(models.publicIdForModel('gpt-6-1-sol'), 'gpt-6-1-sol')
   assert.equal(models.publicIdForModel(undefined), 'gpt-6-luna', 'no model → the default')
-  // v3.0 ModelScope ids retire onto the new default so old drafts never break.
-  assert.equal(models.publicIdForModel('DeepSeek-V4.1-Flash-1017'), 'gpt-6-luna')
-  assert.equal(models.publicIdForModel('Qwen3.8-27B'), 'gpt-6-luna')
-  assert.equal(models.publicIdForModel('Qwen4-35B-A3B'), 'gpt-6-luna')
+  // v3.0 ModelScope ids are live again (case-insensitive) — «بي دقة».
+  assert.equal(models.publicIdForModel('DeepSeek-V4.1-Flash-1017'), 'deepseek-v4.1-flash-1017')
+  assert.equal(models.publicIdForModel('Qwen3.8-27B'), 'qwen3.8-27b')
+  assert.equal(models.publicIdForModel('Qwen4-35B-A3B'), 'qwen4-35b-a3b')
+  assert.equal(models.resolveUpstreamModel('Qwen3.8-27B'), 'Qwen/Qwen3.8-27B')
 })
 
 test('v3.0 quota: daily limit math is exact (percent, reset, exhausted)', async () => {
@@ -161,6 +179,88 @@ test('v3.0 guest mode: no FIREBASE_API_KEY derives a stable per-IP uid', async (
   assert.ok(guest2.uid.startsWith('guest:'), 'a stale token in guest mode degrades to guest, not 401')
 })
 
+test('v3.2 routing: each model hits its own provider URL, key and upstream id', async () => {
+  const { db } = makeDb()
+  const calls = []
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), authorization: init?.headers?.Authorization ?? '', body: init?.body ?? '' })
+    return new Response(
+      JSON.stringify({
+        id: 'chatcmpl-route-test',
+        object: 'chat.completion',
+        created: 1798000000,
+        model: 'route-test',
+        choices: [
+          {
+            index: 0,
+            message: { role: 'assistant', content: 'WORKS' },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: { prompt_tokens: 5, completion_tokens: 1, total_tokens: 6 },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    )
+  }
+  try {
+    const env = makeEnv({
+      db,
+      apiKey: 'coa-test-key',
+      scopeKey: 'ms-test-key',
+      baseUrl: 'https://coarena.test/api/v1',
+      scopeBaseUrl: 'https://modelscope.test/v1',
+    })
+    // ModelScope model → ModelScope endpoint + GEMO_SCOPE_KEY + exact upstream id.
+    const msResponse = await chat.handleChatCompletions(
+      makeChatRequest({ model: 'qwen3.8-27b' }),
+      env,
+      makeCtx().ctx,
+    )
+    assert.equal(msResponse.status, 200, 'the ModelScope turn succeeds through the proxy')
+    await msResponse.text()
+    assert.equal(calls.length, 1)
+    assert.ok(
+      calls[0].url.startsWith('https://modelscope.test/v1/'),
+      `ModelScope model routes to the ModelScope base URL (got ${calls[0].url})`,
+    )
+    assert.equal(calls[0].authorization, 'Bearer ms-test-key', 'the ModelScope secret is used')
+    assert.ok(
+      JSON.parse(calls[0].body).model === 'Qwen/Qwen3.8-27B',
+      'the exact owner-prefixed upstream id is sent',
+    )
+
+    // Coarena model → Coarena endpoint + GEMO_API_KEY.
+    const coaResponse = await chat.handleChatCompletions(
+      makeChatRequest({ model: 'gpt-6-luna' }),
+      env,
+      makeCtx().ctx,
+    )
+    assert.equal(coaResponse.status, 200, 'the Coarena turn succeeds through the proxy')
+    await coaResponse.text()
+    assert.equal(calls.length, 2)
+    assert.ok(
+      calls[1].url.startsWith('https://coarena.test/api/v1/'),
+      `Coarena model routes to the Coarena base URL (got ${calls[1].url})`,
+    )
+    assert.equal(calls[1].authorization, 'Bearer coa-test-key', 'the Coarena secret is used')
+
+    // A ModelScope model with only the Coarena secret configured names the
+    // missing secret precisely — the routing gate is per-provider.
+    const missingScope = await chat.handleChatCompletions(
+      makeChatRequest({ model: 'deepseek-v4.1-flash-1214' }),
+      makeEnv({ db: makeDb().db, apiKey: 'coa-test-key', scopeKey: '', baseUrl: 'https://coarena.test/api/v1' }),
+      makeCtx().ctx,
+    )
+    assert.equal(missingScope.status, 502)
+    const missingBody = await missingScope.json()
+    assert.equal(missingBody.error.type, 'provider_unconfigured')
+    assert.match(missingBody.error.message, /GEMO_SCOPE_KEY/, 'the error names the ModelScope secret')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
 /* ------------------------------- helpers ---------------------------------- */
 
 /** Minimal D1 surface used by quota.ts: prepare().bind().first()/run(). */
@@ -237,7 +337,13 @@ const makeChatRequest = (overrides = {}) =>
     }),
   })
 
-const makeEnv = ({ db, apiKey, baseUrl = 'http://127.0.0.1:1/v1' }) => ({
+const makeEnv = ({
+  db,
+  apiKey,
+  scopeKey = '',
+  baseUrl = 'http://127.0.0.1:1/v1',
+  scopeBaseUrl = 'http://127.0.0.1:2/v1',
+}) => ({
   DB: db,
   // No FIREBASE_API_KEY: the chat path runs in guest mode, so the request
   // above (any bearer token) still identifies a guest instead of failing.
@@ -245,6 +351,8 @@ const makeEnv = ({ db, apiKey, baseUrl = 'http://127.0.0.1:1/v1' }) => ({
   FIREBASE_PROJECT_ID: 'gemo-test',
   GEMO_BASE_URL: baseUrl,
   GEMO_API_KEY: apiKey,
+  GEMO_SCOPE_BASE_URL: scopeBaseUrl,
+  GEMO_SCOPE_KEY: scopeKey,
 })
 
 const makeCtx = () => {

@@ -4,13 +4,18 @@ export interface Env {
   FIREBASE_API_KEY: string;
   FIREBASE_PROJECT_ID: string;
   /**
-   * v3.1 — مزوّد واحد: https://coarena.ai/api/v1 (Coarena Model API،
-   * بروتوكول متوافق مع OpenAI). إعداد عام قابل للفحص، ليس سراً؛
-   * المفتاح وحده هو السر (GEMO_API_KEY).
+   * v3.2 — مزوّدان حيّان:
+   *   Coarena   https://coarena.ai/api/v1              (سرّ GEMO_API_KEY)
+   *   ModelScope https://api-inference.modelscope.ai/v1 (سرّ GEMO_SCOPE_KEY)
+   * الإعدادان العامان قابلان للفحص وليسا سراً؛ المفاتيح وحدها أسرار.
    */
   GEMO_BASE_URL: string;
-  /** Provider key — Worker secret only, never in a file, log or response. */
+  /** Provider key (Coarena) — Worker secret only, never in a file, log or response. */
   GEMO_API_KEY: string;
+  /** ModelScope API-Inference base URL (public, OpenAI-compatible protocol). */
+  GEMO_SCOPE_BASE_URL: string;
+  /** ModelScope token — Worker secret only (deepseek/qwen models route here). */
+  GEMO_SCOPE_KEY: string;
   CF_ACCOUNT_ID?: string;
   BROWSER_RUN_API_TOKEN?: string;
   ADMIN_TOKEN?: string;

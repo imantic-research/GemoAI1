@@ -36,7 +36,11 @@ import { classifyUpstreamFailure, providerErrorResponse } from './errors';
 import { errorPayload, json, requireAuth } from './http';
 import { checkRateLimit } from './rateLimit';
 import type { Env } from './env';
-import { DEFAULT_MODEL_ID, publicIdForModel, resolveUpstreamModel } from './models';
+import {
+  DEFAULT_MODEL_ID,
+  resolveModelRecord,
+  type ModelProvider,
+} from './models';
 import { translateModelFrame } from './frames';
 import { providerEndpoint, resolveProviderProtocol } from '../../src/services/providers/core/protocol';
 import { SseDecoder } from '../../src/engine/sse';
@@ -705,14 +709,28 @@ export const handleChatCompletions = async (
   }
 
   const estimated = estimatePromptTokens(payload.messages);
-  const publicModelId = publicIdForModel(payload.model);
-  const upstreamModel = resolveUpstreamModel(payload.model);
+  const modelRecord = resolveModelRecord(payload.model);
+  const publicModelId = modelRecord.id;
+  const upstreamModel = modelRecord.upstream_id;
 
-  if (!env.GEMO_API_KEY) {
+  // v3.2 — توجيه متعدد المزوّدين: بطاقة النموذج تحدد الـendpoint والمفتاح.
+  // Coarena (gpt-6-*) ← GEMO_BASE_URL + GEMO_API_KEY؛
+  // ModelScope (deepseek/qwen) ← GEMO_SCOPE_BASE_URL + GEMO_SCOPE_KEY.
+  const modelProvider: ModelProvider = modelRecord.provider;
+  const isModelScope = modelProvider === 'modelscope';
+  const upstreamBaseUrl = isModelScope
+    ? (env.GEMO_SCOPE_BASE_URL || 'https://api-inference.modelscope.ai/v1')
+    : env.GEMO_BASE_URL;
+  const upstreamApiKey = isModelScope ? env.GEMO_SCOPE_KEY : env.GEMO_API_KEY;
+  const upstreamSecretName = isModelScope ? 'GEMO_SCOPE_KEY' : 'GEMO_API_KEY';
+
+  if (!upstreamApiKey) {
     return providerErrorResponse({
       kind: 'provider_unconfigured',
       message:
-        'The model provider is not configured on the server (missing GEMO_API_KEY). Set the Worker secret with `wrangler secret put GEMO_API_KEY` and retry.',
+        `The model provider for "${publicModelId}" (${modelProvider}) is not configured on the server ` +
+        `(missing ${upstreamSecretName}). Set the Worker secret with ` +
+        '`wrangler secret put ' + upstreamSecretName + '` and retry.',
       status: 502,
       upstreamStatus: 0,
     });
@@ -767,13 +785,13 @@ export const handleChatCompletions = async (
 
   // Output caps are stripped: the provider's own limits are the only limits.
   const upstreamBody: Record<string, unknown> = { ...stripOutputCaps(payload), model: upstreamModel };
-  const upstreamProtocol = resolveProviderProtocol({ baseUrl: env.GEMO_BASE_URL });
-  const upstreamUrl = providerEndpoint(env.GEMO_BASE_URL, upstreamProtocol, 'chat', {
+  const upstreamProtocol = resolveProviderProtocol({ baseUrl: upstreamBaseUrl });
+  const upstreamUrl = providerEndpoint(upstreamBaseUrl, upstreamProtocol, 'chat', {
     model: upstreamModel,
     stream: true,
   });
   const upstreamHeaders = (stream: boolean): Record<string, string> => ({
-    Authorization: `Bearer ${env.GEMO_API_KEY}`,
+    Authorization: `Bearer ${upstreamApiKey}`,
     'Content-Type': 'application/json',
     ...(stream ? { Accept: 'text/event-stream' } : {}),
   });

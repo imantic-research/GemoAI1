@@ -1,8 +1,57 @@
 # Changelog
 
+## 3.2.0 — Dual provider: ModelScope DeepSeek & Qwen join Coarena
+
+_2026-12-24_
+
+Ordered by the project owner («ضيف آخرين كمان ضيفهم معهم تبع ModelScope…
+ديب سيك و كوين بي دقه»): the DeepSeek and Qwen models return as live
+first-class models next to the Coarena GPT family, with their **exact**
+ModelScope ids.
+
+### Models — 8 live models across two providers
+- **Coarena** (`https://coarena.ai/api/v1`, secret `GEMO_API_KEY`):
+  gpt-6-luna (default), gpt-6-1-terra, gpt-6-1-sol, gpt-6-2-sol — unchanged.
+- **ModelScope** (`https://api-inference.modelscope.ai/v1`, secret
+  `GEMO_SCOPE_KEY`) — ids verified live (chat + SSE) on 2026-12-24:
+  - `deepseek-v4.1-flash-1017` → `deepseek-ai/DeepSeek-V4.1-Flash-1017`
+  - `deepseek-v4.1-flash-1214` → `deepseek-ai/DeepSeek-V4.1-Flash-1214` (new)
+  - `qwen3.8-27b` → `Qwen/Qwen3.8-27B`
+  - `qwen4-35b-a3b` → `Qwen/Qwen4-35B-A3B`
+  The remaining ModelScope DeepSeek/Qwen listings were probed and rejected
+  (400 "has no provider supported" / 403 "account does not have access"),
+  so they are not exposed.
+- The three ids that were retired as renames in v3.1 are live again; every
+  old session referencing them resolves to the real models (case-insensitive).
+
+### Worker — per-model provider routing
+- `models.ts` now carries `provider` + `upstream_id` per model and exposes
+  `resolveModelRecord`; `chat.ts` picks the endpoint and secret from the
+  model card (Coarena → `GEMO_BASE_URL`/`GEMO_API_KEY`, ModelScope →
+  `GEMO_SCOPE_BASE_URL`/`GEMO_SCOPE_KEY`) and names the missing secret
+  precisely in the unconfigured error.
+- Root cause of the old ModelScope 401: the user token had been copied into
+  the secrets file corrupted (missing characters). The correct token
+  verifies live; it is set as `GEMO_SCOPE_KEY` on the Worker.
+
+### Frontend
+- `registry.ts` catalog gains the four ModelScope models (1M context,
+  vision, tools, reasoning); `deepseek-v4.1-flash-1214` gets the DeepSeek
+  reasoning dialect (reasoning_content, effort low→max).
+
 ## 3.1.0 — Coarena provider switch: gpt-6-luna default
 
 _2026-12-23_
+
+- Switched the live provider to Coarena Model API
+  (`https://coarena.ai/api/v1`): gpt-6-luna (default), gpt-6-1-terra,
+  gpt-6-1-sol, gpt-6-2-sol — the root fix for the ModelScope 401.
+- Smart Placement enabled: Coarena applies a per-region model policy, so the
+  Worker executes near the provider origin and egresses from an allowed
+  region for every user.
+- CI Workers Builds build_command set via the Builds API (deploys were
+  shipping without dist/); /version reads the real build stamp from
+  version.json.
 
 ## 2.26.0 — Three live models on ModelScope + cloud daily limit (2026-12-23)
 

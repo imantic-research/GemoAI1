@@ -11,6 +11,7 @@
 // يفشل deploy لأن «assets.directory» (dist/) غير مرفوع إلى Git (مولّد محلياً).
 // الأسرار (مرة واحدة لكل بيئة):
 //   npx wrangler secret put GEMO_API_KEY        // Coarena coa-…
+//   npx wrangler secret put GEMO_SCOPE_KEY      // ModelScope ms-… (v3.2)
 //   npx wrangler secret put FIREBASE_API_KEY    // اختياري: بدونه يعمل وضع الضيف
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -54,9 +55,10 @@
   // scripts/deploy-prod.mjs so /version always reports the real build.
   "vars": {
     "GEMO_BASE_URL": "https://coarena.ai/api/v1",
+    "GEMO_SCOPE_BASE_URL": "https://api-inference.modelscope.ai/v1",
     "FIREBASE_PROJECT_ID": "gemo-e647e",
     "ENVIRONMENT": "production",
-    "GEMO_VERSION": "3.1.0"
+    "GEMO_VERSION": "3.2.0"
   },
 
   "observability": {

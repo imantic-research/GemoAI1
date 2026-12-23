@@ -21,6 +21,17 @@ jobs:
             -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
             -d '{"model":"gpt-6-luna","messages":[{"role":"user","content":"Reply with exactly: LUNA-VERIFY-OK"}],"max_tokens":40}' | head -c 1500
 
+      - name: Direct ModelScope chat tests (DeepSeek + Qwen, v3.2)
+        env:
+          KEY: ${{ secrets.MODELSCOPE_API_KEY }}
+        run: |
+          for M in "deepseek-ai/DeepSeek-V4.1-Flash-1017" "deepseek-ai/DeepSeek-V4.1-Flash-1214" "Qwen/Qwen3.8-27B" "Qwen/Qwen4-35B-A3B"; do
+            echo "--- direct ModelScope chat: $M ---"
+            curl -s -m 90 -w "\nHTTP:%{http_code}\n" -X POST "https://api-inference.modelscope.ai/v1/chat/completions" \
+              -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+              -d "{\"model\":\"$M\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with exactly: SCOPE-VERIFY-OK\"}],\"max_tokens\":40}" | head -c 800
+          done
+
       - name: Live worker end-to-end test (US egress)
         env:
           KEY: ${{ secrets.COARENA_API_KEY }}
@@ -35,10 +46,17 @@ jobs:
           echo
           echo "--- worker /v1/models ---"
           curl -s -m 30 "https://gemo-chat.imanticresearch.workers.dev/v1/models" -H "Authorization: Bearer $TOK" | jq -r '.data[].id' || true
-          echo "--- worker chat: gpt-6-luna (non-stream) ---"
+          echo "--- worker chat: gpt-6-luna (non-stream, Coarena) ---"
           curl -s -m 90 -w "\nHTTP:%{http_code}\n" -X POST "https://gemo-chat.imanticresearch.workers.dev/v1/chat/completions" \
             -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
             -d '{"model":"gpt-6-luna","messages":[{"role":"user","content":"Reply with exactly: WORKER-E2E-OK"}],"max_tokens":40}' | head -c 2000
+          echo "--- worker chat: ModelScope models (non-stream, v3.2) ---"
+          for M in "qwen3.8-27b" "qwen4-35b-a3b" "deepseek-v4.1-flash-1017" "deepseek-v4.1-flash-1214"; do
+            echo ">>> $M"
+            curl -s -m 90 -w "\nHTTP:%{http_code}\n" -X POST "https://gemo-chat.imanticresearch.workers.dev/v1/chat/completions" \
+              -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+              -d "{\"model\":\"$M\",\"messages\":[{\"role\":\"user\",\"content\":\"Reply with exactly: WORKER-E2E-OK\"}],\"max_tokens\":60}" | head -c 1200
+          done
           echo "--- worker chat: gpt-6-luna (SSE stream) ---"
           curl -s -N -m 90 -X POST "https://gemo-chat.imanticresearch.workers.dev/v1/chat/completions" \
             -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \

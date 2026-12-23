@@ -85,7 +85,9 @@ test('capabilities: unknown models stay unknown (no shared defaults)', () => {
 test('capabilities: provider metadata drives modalities; known facts drive tool calling', () => {
   const { capabilities: caps } = capabilities.resolveModelCapabilities({
     model: {
-      id: 'deepseek-v4.1-flash-1017',
+      // A non-registered id with a known tool-calling fact — the metadata
+      // path must drive modalities (registered Gemo ids short-circuit above).
+      id: 'kimi-k3.1-pro',
       contextLength: 1_000_000,
       maxOutputTokens: 32_768,
       inputModalities: ['text', 'image', 'audio'],

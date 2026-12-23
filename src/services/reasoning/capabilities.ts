@@ -94,6 +94,13 @@ const MODEL_OVERRIDES: Record<string, CapabilityOverride> = {
     offStrategy: 'thinking-disabled',
     fields: ['reasoning_content', 'reasoning', 'reasoning_text'],
   }),
+  // v3.2 — DeepSeek V4.1 Flash 1214 (ModelScope): نفس عائلة 1017 —
+  // reasoning_content + مستويات الجهد نفسها (موثّق من العائلة والاختبار الحي).
+  'deepseek-v4.1-flash-1214': openAiCompat('deepseek', DEEPSEEK_V41, {
+    dialect: 'deepseek',
+    offStrategy: 'thinking-disabled',
+    fields: ['reasoning_content', 'reasoning', 'reasoning_text'],
+  }),
   // v3.1 — نماذج Coarena Model API (مستويات الجهد موثّقة من
   // GET /api/v1/models مباشرة 2026-12-24): luna/terra/sol-1 من none إلى
   // xhigh، وsol-2 من low إلى max. لغة OpenAI القياسية reasoning_effort.

@@ -1,10 +1,12 @@
 /**
  * Provider Core — model/provider registry (single source of truth).
  *
- * v3.1 — أربعة نماذج حية على Gemo Cloud عبر Coarena Model API
- * (أمر المستخدم: مفتاح Coarena ونموذج gpt-6-luna الافتراضي):
- * أسماء النماذج الحقيقية كما تظهر عند المزوّد، بلا أي طبقة تسمية وسيطة.
- * قدرة كل نموذج موثّقة من GET /api/v1/models مباشرة عند المزوّد.
+ * v3.2 — كتالوج متعدد المزوّدين (أمر المستخدم: «ضيف آخرين كمان… تبع
+ * ModelScope… ديب سيك و كوين بي دقة»): ثمانية نماذج حية —
+ *   Coarena  (coarena.ai/api/v1): gpt-6-luna (الافتراضي) + terra/sol×2
+ *   ModelScope (api-inference.modelscope.ai/v1): DeepSeek V4.1 Flash
+ *   1017/1214 + Qwen3.8-27B + Qwen4-35B-A3B — المعرفات «بدقة» كما هي عند
+ *   المزوّد، وقدرة كل نموذج موثّقة من البطاقات الرسمية.
  *
  * Built-in provider ids, the live Gemo Cloud models, and explicit
  * tool-calling facts live here. Other provider modules import from this file
@@ -41,16 +43,15 @@ export const LEGACY_MODEL_RENAMES: Readonly<Record<string, string>> = {
   'mimo-v2.6-flash': GEMO_DEFAULT_MODEL_ID,
   'mimo-v2.6-pro': GEMO_DEFAULT_MODEL_ID,
   'mimo-v2.6-pro-ultraspeed': GEMO_DEFAULT_MODEL_ID,
-  // v3.0 — نماذج ModelScope المتقاعدة (استُبدلت بمزوّد Coarena في v3.1).
-  'deepseek-v4.1-flash-1017': GEMO_DEFAULT_MODEL_ID,
-  'qwen3.8-27b': GEMO_DEFAULT_MODEL_ID,
-  'qwen4-35b-a3b': GEMO_DEFAULT_MODEL_ID,
 }
+
+// v3.2 — نماذج ModelScope (deepseek-v4.1-flash-1017 / qwen3.8-27b /
+// qwen4-35b-a3b) عادت حية بمعرفاتها الدقيقة، فأُزيلت من قائمة التقاعد:
 
 /** Legacy provider ids that are cleaned out of persisted localStorage. */
 export const LEGACY_PROVIDER_IDS = ['official-intern-ai', 'deepseek'] as const
 
-/** كتالوج Gemo Cloud الحي — أربعة نماذج (بيانات القدرات من بطاقات النماذج). */
+/** كتالوج Gemo Cloud الحي — ثمانية نماذج عبر مزوّدين (بيانات القدرات من بطاقات النماذج). */
 export const GEMO_CLOUD_MODEL_DEFINITIONS: readonly ModelDefinition[] = [
   {
     id: 'gpt-6-luna',
@@ -164,6 +165,119 @@ export const GEMO_CLOUD_MODEL_DEFINITIONS: readonly ModelDefinition[] = [
       embeddings: 'metadata',
     },
   },
+  // ---- ModelScope (v3.2 — «ديب سيك و كوين بي دقة») ----
+  {
+    id: 'deepseek-v4.1-flash-1017',
+    name: 'DeepSeek V4.1 Flash 1017',
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 131_072,
+      vision: 'supported',
+      toolCalling: 'supported',
+      reasoning: 'supported',
+      streaming: 'supported',
+      structuredOutput: 'supported',
+      imageGeneration: 'unsupported',
+      audio: 'unsupported',
+      embeddings: 'unsupported',
+    },
+    evidence: {
+      contextWindow: 'metadata',
+      maxOutputTokens: 'metadata',
+      vision: 'metadata',
+      toolCalling: 'registry',
+      reasoning: 'reasoning',
+      streaming: 'metadata',
+      structuredOutput: 'metadata',
+      imageGeneration: 'metadata',
+      audio: 'metadata',
+      embeddings: 'metadata',
+    },
+  },
+  {
+    id: 'deepseek-v4.1-flash-1214',
+    name: 'DeepSeek V4.1 Flash 1214',
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 131_072,
+      vision: 'supported',
+      toolCalling: 'supported',
+      reasoning: 'supported',
+      streaming: 'supported',
+      structuredOutput: 'supported',
+      imageGeneration: 'unsupported',
+      audio: 'unsupported',
+      embeddings: 'unsupported',
+    },
+    evidence: {
+      contextWindow: 'metadata',
+      maxOutputTokens: 'metadata',
+      vision: 'metadata',
+      toolCalling: 'registry',
+      reasoning: 'reasoning',
+      streaming: 'metadata',
+      structuredOutput: 'metadata',
+      imageGeneration: 'metadata',
+      audio: 'metadata',
+      embeddings: 'metadata',
+    },
+  },
+  {
+    id: 'qwen3.8-27b',
+    name: 'Qwen3.8-27B',
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 131_072,
+      vision: 'supported',
+      toolCalling: 'supported',
+      reasoning: 'supported',
+      streaming: 'supported',
+      structuredOutput: 'supported',
+      imageGeneration: 'unsupported',
+      audio: 'unsupported',
+      embeddings: 'unsupported',
+    },
+    evidence: {
+      contextWindow: 'metadata',
+      maxOutputTokens: 'metadata',
+      vision: 'metadata',
+      toolCalling: 'registry',
+      reasoning: 'reasoning',
+      streaming: 'metadata',
+      structuredOutput: 'metadata',
+      imageGeneration: 'metadata',
+      audio: 'metadata',
+      embeddings: 'metadata',
+    },
+  },
+  {
+    id: 'qwen4-35b-a3b',
+    name: 'Qwen4-35B-A3B',
+    capabilities: {
+      contextWindow: 1_048_576,
+      maxOutputTokens: 131_072,
+      vision: 'supported',
+      toolCalling: 'supported',
+      reasoning: 'supported',
+      streaming: 'supported',
+      structuredOutput: 'supported',
+      imageGeneration: 'unsupported',
+      audio: 'unsupported',
+      embeddings: 'unsupported',
+    },
+    evidence: {
+      contextWindow: 'metadata',
+      maxOutputTokens: 'metadata',
+      vision: 'metadata',
+      toolCalling: 'registry',
+      reasoning: 'reasoning',
+      streaming: 'metadata',
+      structuredOutput: 'metadata',
+      imageGeneration: 'metadata',
+      audio: 'metadata',
+      embeddings: 'metadata',
+    },
+  },
 ]
 
 /** القدرات المرجعية للنموذج الافتراضي (استخدامات قديمة متوقعة). */
@@ -181,6 +295,7 @@ const TOOL_CALLING_FACTS: Readonly<Record<string, boolean>> = {
   'sage-a1.5': true,
   'intern-s2': true,
   'deepseek-v4.1-flash-1017': true,
+  'deepseek-v4.1-flash-1214': true,
   'qwen4-35b-a3b': true,
   'gpt-6-luna': true,
   'gpt-6-1-terra': true,

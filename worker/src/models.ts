@@ -1,23 +1,31 @@
 /**
- * v3.1 (أمر المستخدم: مفتاح Coarena — «gpt-6-luna») — كتالوج أربعة نماذج
- * حية من الجذور على Coarena Model API.
+ * v3.2 (أمر المستخدم: «ضيف آخرين كمان ضيفهم معهم تبع ModelScope… لي كانوا
+ * تبع ديب سيك و كوين بي دقه») — كتالوج متعدد المزوّدين: ثمانية نماذج حية.
  *
- * كل نظام التسمية القديم أُزيل من الواجهة: المنتقي يعرض الأسماء الحقيقية
- * للنماذج كما هي عند المزوّد. المعرفات القديمة كلها تبقى مُتاحة كأسماء
- * بديلة تُوجَّه للنموذج الافتراضي حتى لا تنكسر أي جلسة أو مسودة قديمة
- * تشير إليها.
+ *   Coarena  (https://coarena.ai/api/v1، سرّ GEMO_API_KEY):
+ *     gpt-6-luna (الافتراضي) / gpt-6-1-terra / gpt-6-1-sol / gpt-6-2-sol
+ *   ModelScope (https://api-inference.modelscope.ai/v1، سرّ GEMO_SCOPE_KEY):
+ *     deepseek-v4.1-flash-1017 / deepseek-v4.1-flash-1214 /
+ *     qwen3.8-27b / qwen4-35b-a3b
  *
- * المزوّد: https://coarena.ai/api/v1 (Coarena Model API، متوافق مع بروتوكول
- * OpenAI) عبر سرّ GEMO_API_KEY على الـWorker حصراً — لا مفتاح في الملفات
- * ولا في المستودع ولا في الواجهة.
+ * معرفات ModelScope «بدقة» كما هي عند المزوّد (تم التحقق المباشر
+ * 2026-12-24: GET /v1/models ثم chat/completions بثبات وغيره على كل نموذج
+ * من الأربعة؛ بقية عائلات DeepSeek/Qwen في الكتالوج ترجع 400 «has no
+ * provider supported» أو 403 «account does not have access» — لذلك لم تُضف):
+ *   - deepseek-ai/DeepSeek-V4.1-Flash-1017  (سياق 1M، نص+صور، تفكير)
+ *   - deepseek-ai/DeepSeek-V4.1-Flash-1214  (نفس العائلة)
+ *   - Qwen/Qwen3.8-27B                       (سياق 1M مستضاف، نص+صور)
+ *   - Qwen/Qwen4-35B-A3B                     (سياق 1M أصلي، Vision Encoder)
  *
- * نوافذ السياق وحقول القدرات موثّقة من GET /api/v1/models مباشرة عند
- * المزوّد (تحقق مباشر 2026-12-24):
- *  - gpt-6-luna: context_length 1,050,000 / max_input 922,000 / vision /
- *    tools / reasoning (efforts: none→xhigh). النموذج الافتراضي المطلوب.
- *  - gpt-6-1-terra / gpt-6-1-sol / gpt-6-2-sol: نفس النوافذ، والثلاثة
- *    مع luna هي نماذج الطبقة المجانية كاملة عند Coarena.
+ * جذر مشكلة 401 السابقة (v3.0): المفتاح المزوّد من المستخدم سُحب إلى ملف
+ * الأسرار بنسخة تالفة الحروف؛ المفتاح الصحيح يعمل مباشرة — وقد أعيد ضبطه
+ * كسرّ GEMO_SCOPE_KEY على الـWorker.
+ *
+ * كل المعرفات القديمة (v2.9 Gemo وغيرها) تبقى أسماء بديلة تُوجَّه للنموذج
+ * الافتراضي حتى لا تنكسر أي جلسة أو مسودة قديمة.
  */
+
+export type ModelProvider = 'coarena' | 'modelscope';
 
 export interface PublicModel {
   id: string;
@@ -25,7 +33,10 @@ export interface PublicModel {
   created: number;
   owned_by: 'gemo';
   display_name: string;
+  /** The exact model id at its provider (owner-prefixed for ModelScope). */
   upstream_id: string;
+  /** Which provider endpoint and secret this model routes to. */
+  provider: ModelProvider;
   context_window: number;
   description: string;
   /** مدخلات إضافية موثّقة من بطاقة النموذج (نص دائماً + صور عند توثيقها). */
@@ -33,12 +44,12 @@ export interface PublicModel {
 }
 
 /**
- * النموذج الافتراضي — gpt-6-luna (طلب المستخدم الصريح). كل معرف قديم
- * يهبط هنا.
+ * النموذج الافتراضي — gpt-6-luna (طلب المستخدم الصريح في v3.1، ثابت في
+ * v3.2). كل معرف قديم يهبط هنا.
  */
 export const DEFAULT_MODEL_ID = 'gpt-6-luna';
 
-/** الكتالوج الحي — أربعة نماذج مجانية، بلا أي طبقة تسمية وسيطة. */
+/** الكتالوج الحي — ثمانية نماذج عبر مزوّدين، بلا أي طبقة تسمية وسيطة. */
 export const GEMO_MODELS: readonly PublicModel[] = [
   {
     id: 'gpt-6-luna',
@@ -47,6 +58,7 @@ export const GEMO_MODELS: readonly PublicModel[] = [
     owned_by: 'gemo',
     display_name: 'GPT-6 Luna',
     upstream_id: 'gpt-6-luna',
+    provider: 'coarena',
     context_window: 1_050_000,
     input_modalities: ['text', 'image'],
     description:
@@ -59,6 +71,7 @@ export const GEMO_MODELS: readonly PublicModel[] = [
     owned_by: 'gemo',
     display_name: 'GPT-6.1 Terra',
     upstream_id: 'gpt-6-1-terra',
+    provider: 'coarena',
     context_window: 1_050_000,
     input_modalities: ['text', 'image'],
     description:
@@ -71,6 +84,7 @@ export const GEMO_MODELS: readonly PublicModel[] = [
     owned_by: 'gemo',
     display_name: 'GPT-6.1 Sol',
     upstream_id: 'gpt-6-1-sol',
+    provider: 'coarena',
     context_window: 1_050_000,
     input_modalities: ['text', 'image'],
     description:
@@ -83,10 +97,64 @@ export const GEMO_MODELS: readonly PublicModel[] = [
     owned_by: 'gemo',
     display_name: 'GPT-6.2 Sol',
     upstream_id: 'gpt-6-2-sol',
+    provider: 'coarena',
     context_window: 1_050_000,
     input_modalities: ['text', 'image'],
     description:
       'GPT-6.2 Sol — the newest free-tier engine: 1M context, vision and tool calling, reasoning up to max effort.',
+  },
+  // ---- ModelScope (طلب المستخدم v3.2: نماذج DeepSeek و Qwen «بي دقة») ----
+  {
+    id: 'deepseek-v4.1-flash-1017',
+    object: 'model',
+    created: 1797334361, // من كتالوج ModelScope
+    owned_by: 'gemo',
+    display_name: 'DeepSeek V4.1 Flash 1017',
+    upstream_id: 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
+    provider: 'modelscope',
+    context_window: 1_048_576,
+    input_modalities: ['text', 'image'],
+    description:
+      'DeepSeek V4.1 Flash 1017 (ModelScope) — fast 1M-context engine with built-in deep thinking and image understanding.',
+  },
+  {
+    id: 'deepseek-v4.1-flash-1214',
+    object: 'model',
+    created: 1792403736, // من كتالوج ModelScope
+    owned_by: 'gemo',
+    display_name: 'DeepSeek V4.1 Flash 1214',
+    upstream_id: 'deepseek-ai/DeepSeek-V4.1-Flash-1214',
+    provider: 'modelscope',
+    context_window: 1_048_576,
+    input_modalities: ['text', 'image'],
+    description:
+      'DeepSeek V4.1 Flash 1214 (ModelScope) — the newest V4.1 Flash build: 1M context, deep thinking and image understanding.',
+  },
+  {
+    id: 'qwen3.8-27b',
+    object: 'model',
+    created: 1787158178, // من كتالوج ModelScope
+    owned_by: 'gemo',
+    display_name: 'Qwen3.8-27B',
+    upstream_id: 'Qwen/Qwen3.8-27B',
+    provider: 'modelscope',
+    context_window: 1_048_576,
+    input_modalities: ['text', 'image'],
+    description:
+      'Qwen3.8-27B (ModelScope) — 1M hosted context, native image and video understanding, thinking on by default and tunable with reasoning_effort.',
+  },
+  {
+    id: 'qwen4-35b-a3b',
+    object: 'model',
+    created: 1796379554, // من كتالوج ModelScope
+    owned_by: 'gemo',
+    display_name: 'Qwen4-35B-A3B',
+    upstream_id: 'Qwen/Qwen4-35B-A3B',
+    provider: 'modelscope',
+    context_window: 1_048_576,
+    input_modalities: ['text', 'image'],
+    description:
+      'Qwen4-35B-A3B (ModelScope) — efficient hybrid-attention architecture with a 1M native context, Vision Encoder and multi-token prediction.',
   },
 ];
 
@@ -95,8 +163,9 @@ const byUpstream = new Map(GEMO_MODELS.map((model) => [model.upstream_id.toLower
 
 /**
  * المعرفات المتقاعدة — كلها تُوجَّه إلى النموذج الافتراضي حتى لا تنكسر أي
- * جلسة قديمة أو مسودة قديمة تشير إلى اسم لم يعد معروضاً؛ لا بديل صامت
- * لمزوّد آخر — كتالوج Gemo الحي هو الجواب دائماً.
+ * جلسة قديمة أو مسودة قديمة تشير إلى اسم لم يعد معروضاً. نماذج ModelScope
+ * الأربعة صارت حية في v3.2 فأُزيلت من هنا (كل صيغ كتابتها القديمة
+ * تُحلّ بحساسية الأحرف عبر byId/byUpstream مباشرة).
  */
 export const MODEL_RENAMES: Readonly<Record<string, string>> = {
   // v2.9 — المعرف العام الموحّد السابق وكل تسمياته المتقاعدة.
@@ -112,10 +181,18 @@ export const MODEL_RENAMES: Readonly<Record<string, string>> = {
   // موديلات الصور المتقاعدة — الطلبات القديمة تُوجَّه للمحادثة النصية.
   'gemo-image': DEFAULT_MODEL_ID,
   'gemo-image-pro': DEFAULT_MODEL_ID,
-  // v3.0 — نماذج ModelScope المتقاعدة (استُبدلت بمزوّد Coarena).
-  'deepseek-v4.1-flash-1017': DEFAULT_MODEL_ID,
-  'qwen3.8-27b': DEFAULT_MODEL_ID,
-  'qwen4-35b-a3b': DEFAULT_MODEL_ID,
+};
+
+/** بطاقة النموذج الكاملة لطلبٍ ما (مع إعادة التوجيه والاحتياط لللافتراضي). */
+export const resolveModelRecord = (requested: string | undefined): PublicModel => {
+  const key = (requested ?? '').trim().toLowerCase();
+  const renamed = MODEL_RENAMES[key];
+  if (renamed) return byId.get(renamed.toLowerCase()) ?? byId.get(DEFAULT_MODEL_ID.toLowerCase())!;
+  return (
+    byUpstream.get(key) ??
+    byId.get(key) ??
+    byId.get(DEFAULT_MODEL_ID.toLowerCase())!
+  );
 };
 
 /** المعرف العام المعياري لطلبٍ ما (معروضاً في المنتقي وإطارات SSE). */
@@ -126,14 +203,13 @@ export const publicIdForModel = (requested: string | undefined): string => {
   return byUpstream.get(key)?.id ?? byId.get(key)?.id ?? DEFAULT_MODEL_ID;
 };
 
-/** المعرف الحقيقي عند المزوّد (Coarena) للنموذج المطلوب. */
-export const resolveUpstreamModel = (requested: string | undefined): string => {
-  const key = (requested ?? '').trim().toLowerCase();
-  const renamed = MODEL_RENAMES[key];
-  const publicId = renamed ?? (byUpstream.get(key)?.id ?? byId.get(key)?.id ?? DEFAULT_MODEL_ID);
-  const model = byId.get(publicId.toLowerCase());
-  return model?.upstream_id ?? byId.get(DEFAULT_MODEL_ID.toLowerCase())!.upstream_id;
-};
+/** المعرف الحقيقي عند المزوّد للنموذج المطلوب. */
+export const resolveUpstreamModel = (requested: string | undefined): string =>
+  resolveModelRecord(requested).upstream_id;
+
+/** المزوّد الذي يخدم النموذج المطلوب (يحدد الـendpoint والمفتاح). */
+export const providerForModel = (requested: string | undefined): ModelProvider =>
+  resolveModelRecord(requested).provider;
 
 export const modelsResponse = (): unknown => ({
   object: 'list',
@@ -148,6 +224,8 @@ export const modelsResponse = (): unknown => ({
     description: model.description,
     context_window: model.context_window,
     context_length: model.context_window,
+    // المزوّد الذي يخدم هذا النموذج (شفافية كاملة للواجهة).
+    provider: model.provider,
     // موثّق من بطاقات النماذج: إدخال نص + صور، إخراج نص.
     input_modalities: [...model.input_modalities],
     output_modalities: ['text'],
