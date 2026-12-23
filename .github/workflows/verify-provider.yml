@@ -1,0 +1,45 @@
+name: Provider verification (temporary)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Where am I
+        run: |
+          curl -s https://ipinfo.io | jq -r '.country, .ip' || true
+
+      - name: Direct Coarena chat test (gpt-6-luna)
+        env:
+          KEY: ${{ secrets.COARENA_API_KEY }}
+        run: |
+          echo "--- direct /chat/completions gpt-6-luna ---"
+          curl -s -m 60 -w "\nHTTP:%{http_code}\n" -X POST "https://coarena.ai/api/v1/chat/completions" \
+            -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
+            -d '{"model":"gpt-6-luna","messages":[{"role":"user","content":"Reply with exactly: LUNA-VERIFY-OK"}],"max_tokens":40}' | head -c 1500
+
+      - name: Live worker end-to-end test (US egress)
+        env:
+          KEY: ${{ secrets.COARENA_API_KEY }}
+        run: |
+          set -e
+          echo "--- mint Firebase anon token ---"
+          TOK=$(curl -s -m 30 -X POST "https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=AIzaSyBUVoIyWk4LeDrGy-qsSQgnA2aEpoaW2jk" \
+            -H "Content-Type: application/json" -d '{"returnSecureToken":true}' | jq -r '.idToken')
+          echo "token length: ${#TOK}"
+          echo "--- worker /version ---"
+          curl -s -m 30 "https://gemo-chat.imanticresearch.workers.dev/version"
+          echo
+          echo "--- worker /v1/models ---"
+          curl -s -m 30 "https://gemo-chat.imanticresearch.workers.dev/v1/models" -H "Authorization: Bearer $TOK" | jq -r '.data[].id' || true
+          echo "--- worker chat: gpt-6-luna (non-stream) ---"
+          curl -s -m 90 -w "\nHTTP:%{http_code}\n" -X POST "https://gemo-chat.imanticresearch.workers.dev/v1/chat/completions" \
+            -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+            -d '{"model":"gpt-6-luna","messages":[{"role":"user","content":"Reply with exactly: WORKER-E2E-OK"}],"max_tokens":40}' | head -c 2000
+          echo "--- worker chat: gpt-6-luna (SSE stream) ---"
+          curl -s -N -m 90 -X POST "https://gemo-chat.imanticresearch.workers.dev/v1/chat/completions" \
+            -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+            -d '{"model":"gpt-6-luna","stream":true,"messages":[{"role":"user","content":"Count 1 to 5"}],"max_tokens":60}' | head -c 2500
