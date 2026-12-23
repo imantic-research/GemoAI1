@@ -11,3 +11,6 @@ coverage/
 
 # wrangler local dev secrets (preview only)
 .dev.vars
+
+# wrangler local state (dev/tmp) — never commit
+.wrangler/
