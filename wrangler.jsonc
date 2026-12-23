@@ -41,6 +41,15 @@
     }
   ],
 
+  // v3.1 — Smart Placement: مطلوب من الجذور بعد التحول إلى Coarena. بلا هذا
+  // الووركر ينفّذ عند أقرب نقطة edge للمستخدم، وخروج subrequest إلى المزوّد
+  // يصير من منطقة المستخدم — والمزوّد يطبّق سياسة مناطق على نماذج OpenAI
+  // (HK وغيرها محجوبة). Smart Placement ينقل التنفيذ قرب أصل المزوّد
+  // (CloudFront) فيصبح الخروج دائماً من منطقة مسموحة لكل المستخدمين.
+  "placement": {
+    "mode": "smart"
+  },
+
   // Public (non-secret) settings. GEMO_VERSION is overridden per deploy by
   // scripts/deploy-prod.mjs so /version always reports the real build.
   "vars": {
