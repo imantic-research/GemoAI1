@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-const buildId = '2.26.0';
+const buildId = '3.1.0';
 
 export default defineConfig(() => {
   return {
