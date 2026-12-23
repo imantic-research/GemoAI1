@@ -50,6 +50,13 @@ Root rewrite ordered by the project owner («تغيرات عملاقة ودقي�
   (`gemo-chat`); `dist/version.json` is stamped by the build so the SPA
   update check works on Cloudflare deploys.
 - SSE frames keep the requested public model id on every model switch.
+- **CI fix (root cause)**: the GitHub check "Workers Builds: gemo-chat" was
+  failing (`assets.directory ./dist does not exist`) because the Cloudflare
+  build config had an **empty build command** — CI ran `npx wrangler deploy`
+  without ever building the SPA, and `dist/` is git-ignored (generated).
+  Fixed via the Builds API: `production.build_command = "npm run build"`
+  (previews too), so CI now runs `bun install` → `vite build` →
+  `wrangler deploy` and the check is green.
 
 ### Upgrading
 ```bash

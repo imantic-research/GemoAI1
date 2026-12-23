@@ -5,6 +5,10 @@
 // الهوية الداخلية (WORKER_NAME في observability.ts) مطابقة له.
 //
 // النشر:  npm run build && npx wrangler deploy
+//
+// CI (Workers Builds على GitHub): تم ضبط build_command = «npm run build»
+// و deploy_command = «npx wrangler deploy» عبر Builds API — بدون أمر البناء
+// يفشل deploy لأن «assets.directory» (dist/) غير مرفوع إلى Git (مولّد محلياً).
 // الأسرار (مرة واحدة لكل بيئة):
 //   npx wrangler secret put GEMO_API_KEY        // ModelScope ms-…
 //   npx wrangler secret put FIREBASE_API_KEY    // اختياري: بدونه يعمل وضع الضيف
