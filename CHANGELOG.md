@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.2.1 — Sign-out no longer hangs on "Loading chats..."
+
+_2026-12-30_
+
+- Root fix: sign-out deleted IndexedDB while this page still held the chat
+  database open. `deleteDatabase('chat-demo')` stayed blocked, so
+  `wipeLocalAccountData()` never resolved, the reload never ran, and new tabs
+  queued behind the pending delete showed "Loading chats..." forever.
+- Sign-out now closes the chat database first, deletes each local database
+  with a bounded wait (`onblocked` / timeout), and always returns to `/`.
+- The chat database closes itself on `versionchange` and resets on
+  `terminate`, so a delete or upgrade from another tab is not blocked.
+- Other Gemo tabs receive a sign-out notice over BroadcastChannel, close
+  their connection and return to the signed-out app.
+- Opening the local database now has an 8 s timeout. If storage stays
+  blocked, the UI shows the load error and Retry instead of an endless
+  spinner.
+- Version identity synced to 3.2.1 (package.json, lockfile, index.html meta,
+  Vite build id, wrangler var, README) so `/version` and the SPA meta agree.
+
 ## 3.2.0 — Dual provider: ModelScope DeepSeek & Qwen join Coarena
 
 _2026-12-24_

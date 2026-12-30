@@ -43,7 +43,15 @@ const openDb = (): Promise<IDBDatabase> => {
         db.createObjectStore(SECRET_STORE)
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onsuccess = () => {
+      const db = request.result
+      // Another tab asked to delete or upgrade the vault: let it proceed.
+      db.onversionchange = () => {
+        db.close()
+        dbPromise = null
+      }
+      resolve(db)
+    }
     request.onerror = () => reject(request.error ?? new Error('vault open failed'))
     request.onblocked = () => reject(new Error('vault open blocked'))
   })

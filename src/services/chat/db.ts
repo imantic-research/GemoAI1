@@ -34,6 +34,12 @@ export type StoredStreamSnapshot = {
 }
 
 let dbPromise: Promise<IDBPDatabase<ChatDB>> | null = null
+let liveDb: IDBPDatabase<ChatDB> | null = null
+
+/** Upper bound for opening the local database. A tab stuck behind a blocked
+ *  delete/upgrade must never stay on "Loading chats..." forever; after this
+ *  the store reports the error and offers Retry. */
+const DB_OPEN_TIMEOUT_MS = 8000
 
 const storedSummary = (session: Session): StoredSessionSummary => ({
   ...toSessionSummary(session),
@@ -53,31 +59,99 @@ const abortTransaction = (tx: { abort(): void }) => {
   }
 }
 
-const getDB = () =>
-  (dbPromise ??= openDB<ChatDB>('chat-demo', DB_VERSION, {
-    upgrade(db, _oldVersion, _newVersion, tx) {
-      for (const name of ['sessions', 'files', 'sessionsStaging', 'filesStaging', 'streamSnapshots'] as const) {
-        if (!db.objectStoreNames.contains(name)) {
-          db.createObjectStore(name, { keyPath: 'id' })
+const resetDbConnection = () => {
+  const db = liveDb
+  liveDb = null
+  dbPromise = null
+  if (db) {
+    try {
+      db.close()
+    } catch {
+      // Already closed
+    }
+  }
+}
+
+const openChatDb = (): Promise<IDBPDatabase<ChatDB>> => {
+  let settled = false
+  return new Promise<IDBPDatabase<ChatDB>>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      dbPromise = null
+      reject(new Error('Local chat storage did not open in time'))
+    }, DB_OPEN_TIMEOUT_MS)
+    openDB<ChatDB>('chat-demo', DB_VERSION, {
+      upgrade(db, _oldVersion, _newVersion, tx) {
+        for (const name of ['sessions', 'files', 'sessionsStaging', 'filesStaging', 'streamSnapshots'] as const) {
+          if (!db.objectStoreNames.contains(name)) {
+            db.createObjectStore(name, { keyPath: 'id' })
+          }
         }
+        const summaries = db.objectStoreNames.contains('sessionSummaries')
+          ? tx.objectStore('sessionSummaries')
+          : db.createObjectStore('sessionSummaries', { keyPath: 'id' })
+        if (!summaries.indexNames.contains('fileIds')) {
+          summaries.createIndex('fileIds', 'fileIds', { multiEntry: true })
+        }
+        if (!db.objectStoreNames.contains('memoryEntries')) {
+          db.createObjectStore('memoryEntries')
+        }
+        if (!db.objectStoreNames.contains('sessionMemory')) {
+          db.createObjectStore('sessionMemory')
+        }
+      },
+      // Another tab asked to delete or upgrade this database: close our
+      // connection so its request completes and new tabs are not queued
+      // behind a pending delete.
+      blocking() {
+        resetDbConnection()
+      },
+      terminated() {
+        liveDb = null
+        dbPromise = null
+      },
+    }).then(
+      (db) => {
+        if (settled) {
+          try {
+            db.close()
+          } catch {
+            // Already closed
+          }
+          return
+        }
+        settled = true
+        clearTimeout(timer)
+        liveDb = db
+        resolve(db)
+      },
+      (error: unknown) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        dbPromise = null
+        reject(error)
       }
-      const summaries = db.objectStoreNames.contains('sessionSummaries')
-        ? tx.objectStore('sessionSummaries')
-        : db.createObjectStore('sessionSummaries', { keyPath: 'id' })
-      if (!summaries.indexNames.contains('fileIds')) {
-        summaries.createIndex('fileIds', 'fileIds', { multiEntry: true })
-      }
-      if (!db.objectStoreNames.contains('memoryEntries')) {
-        db.createObjectStore('memoryEntries')
-      }
-      if (!db.objectStoreNames.contains('sessionMemory')) {
-        db.createObjectStore('sessionMemory')
-      }
-    },
-  }).catch((error: unknown) => {
-    dbPromise = null
-    throw error
-  }))
+    )
+  })
+}
+
+const getDB = (): Promise<IDBPDatabase<ChatDB>> => (dbPromise ??= openChatDb())
+
+/** Close the open database so a delete/upgrade in this tab is not blocked. */
+export const closeChatDB = async (): Promise<void> => {
+  const pending = dbPromise
+  resetDbConnection()
+  if (!pending) {
+    return
+  }
+  try {
+    await pending
+  } catch {
+    // Nothing to close
+  }
+}
 
 export const loadSessionSummaries = async (): Promise<SessionSummary[]> =>
   (await (await getDB()).getAll('sessionSummaries')).map(toSessionSummary)

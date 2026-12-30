@@ -182,6 +182,7 @@ const handlePendingRedirectResult = async (auth: Auth): Promise<void> => {
 /** Binds Firebase Auth state to the Zustand store (idempotent). */
 export const bindAuth = (): Promise<void> =>
   new Promise((resolve) => {
+    listenForSignedOut()
     let settled = false
     const settle = () => {
       if (!settled) {
@@ -681,6 +682,87 @@ export const signInWithEmail: AuthAction = async () => {
   }
 }
 
+const SIGN_OUT_SYNC_CHANNEL = 'gemo-auth-sync'
+const SIGN_OUT_RELOAD_FALLBACK_MS = 1800
+const DB_DELETE_TIMEOUT_MS = 1200
+
+let authSyncChannel: BroadcastChannel | null = null
+let authSyncListening = false
+
+const getAuthSyncChannel = (): BroadcastChannel | null => {
+  if (typeof BroadcastChannel === 'undefined') return null
+  if (!authSyncChannel) {
+    try {
+      authSyncChannel = new BroadcastChannel(SIGN_OUT_SYNC_CHANNEL)
+    } catch {
+      return null
+    }
+  }
+  return authSyncChannel
+}
+
+/** Tell other Gemo tabs that the account signed out, so they close their
+ *  database connections and return to the signed-out app too. */
+const announceSignedOut = (): void => {
+  const channel = getAuthSyncChannel()
+  if (!channel) return
+  try {
+    channel.postMessage({ type: 'signed-out' })
+  } catch {
+    // Channel unavailable
+  }
+}
+
+const listenForSignedOut = (): void => {
+  if (authSyncListening) return
+  const channel = getAuthSyncChannel()
+  if (!channel) return
+  authSyncListening = true
+  channel.onmessage = (event: MessageEvent) => {
+    const data = event.data as { type?: unknown } | null
+    if (data?.type !== 'signed-out') return
+    void (async () => {
+      try {
+        const { closeChatDB } = await import('../chat/db.js')
+        await closeChatDB()
+      } catch {
+        // Best effort
+      }
+      if (typeof window !== 'undefined') {
+        window.location.replace('/')
+      }
+    })()
+  }
+}
+
+/** Best-effort delete that never blocks sign-out: a database held open by an
+ *  old tab resolves as "blocked" instead of hanging forever. */
+const deleteDatabaseSafely = (name: string): Promise<'deleted' | 'blocked' | 'failed'> =>
+  new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') {
+      resolve('failed')
+      return
+    }
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finish = (result: 'deleted' | 'blocked' | 'failed') => {
+      if (settled) return
+      settled = true
+      if (timer !== undefined) clearTimeout(timer)
+      resolve(result)
+    }
+    try {
+      const request = indexedDB.deleteDatabase(name)
+      request.onsuccess = () => finish('deleted')
+      request.onerror = () => finish('failed')
+      request.onblocked = () => finish('blocked')
+    } catch {
+      finish('failed')
+      return
+    }
+    timer = setTimeout(() => finish('blocked'), DB_DELETE_TIMEOUT_MS)
+  })
+
 export const signOutFromGemo: AuthAction = async () => {
   const auth = await ensureFirebaseAuth()
   if (!auth) {
@@ -689,14 +771,27 @@ export const signOutFromGemo: AuthAction = async () => {
   }
   try {
     await firebaseSignOut(auth)
-    void keepTokenFresh(null)
-    setState({ status: 'signedOut', user: null, token: '' })
-    showToast({ key: 'authSignedOut' })
-    await wipeLocalAccountData()
-    window.setTimeout(() => window.location.replace('/'), 350)
   } catch {
     showToast({ key: 'authFailedSignOut', type: 'error' })
+    return
   }
+  void keepTokenFresh(null)
+  setState({ status: 'signedOut', user: null, token: '' })
+  showToast({ key: 'authSignedOut' })
+  announceSignedOut()
+  // Local cleanup must never keep the user on a loading screen. Return to
+  // the app at once, with a hard fallback if cleanup stalls.
+  const fallback = window.setTimeout(
+    () => window.location.replace('/'),
+    SIGN_OUT_RELOAD_FALLBACK_MS
+  )
+  try {
+    await wipeLocalAccountData()
+  } catch {
+    // Ignore — the reload below still clears the signed-in UI.
+  }
+  window.clearTimeout(fallback)
+  window.location.replace('/')
 }
 
 export const wipeLocalAccountData = async (): Promise<void> => {
@@ -724,6 +819,15 @@ export const wipeLocalAccountData = async (): Promise<void> => {
     // Ignore
   }
 
+  // Close this tab's own database connection first. Deleting a database
+  // while this page holds it open is what made sign-out hang before.
+  try {
+    const { closeChatDB } = await import('../chat/db.js')
+    await closeChatDB()
+  } catch {
+    // Ignore
+  }
+
   if (typeof indexedDB !== 'undefined') {
     const databases = [
       'chat-demo',
@@ -731,13 +835,7 @@ export const wipeLocalAccountData = async (): Promise<void> => {
       'firebaseLocalStorageDb',
       'firebaseLocalStorageDb-lock',
     ]
-    for (const name of databases) {
-      try {
-        await indexedDB.deleteDatabase(name)
-      } catch {
-        // Ignore
-      }
-    }
+    await Promise.all(databases.map((name) => deleteDatabaseSafely(name)))
   }
 
   try {
