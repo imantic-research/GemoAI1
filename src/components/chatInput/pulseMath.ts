@@ -68,6 +68,9 @@ export function computeStarPitch(width: number): number {
   return 13.8
 }
 
+const clamp01 = (value: number): number => Math.max(0, Math.min(1, value))
+const smoothstep = (t: number): number => t * t * (3 - 2 * t)
+
 export function sampleStarCell(
   x: number,
   y: number,
@@ -83,19 +86,19 @@ export function sampleStarCell(
   const unitX = x / width
   const unitY = y / height
   // Smooth organic multi-harmonic wave rising higher above and enveloping both sides
-  const ridge = (0.64 - 0.10 * Math.cos(unitX * Math.PI * 4) - 0.05 * Math.cos(unitX * Math.PI * 2)) * height
-  const sigma = Math.max(96 * scale, 60)
+  const ridge = (0.62 - 0.09 * Math.cos(unitX * Math.PI * 4) - 0.05 * Math.cos(unitX * Math.PI * 2)) * height
+  const sigma = Math.max(102 * scale, 62)
   const distance = (y - ridge) / sigma
-  const verticalEnv = Math.exp(-distance * distance * 0.62)
-  const lobe = 0.64 + 0.36 * Math.pow(Math.sin(unitX * Math.PI * 2), 2)
+  const verticalEnv = Math.exp(-distance * distance * 0.58)
+  const lobe = 0.68 + 0.32 * Math.pow(Math.sin(unitX * Math.PI * 2), 2)
   // Smooth feather on left, right, top, and bottom edges (richer sides, zero hard cut)
-  const edgeX = Math.sin(Math.max(0, Math.min(1, unitX)) * Math.PI)
-  const horizontalFeather = Math.pow(edgeX, 0.85)
-  const topNorm = Math.min(1, Math.max(0, (unitY - 0.06) / 0.36))
-  const topFeather = topNorm * topNorm * (3 - 2 * topNorm)
-  const bottomFeather = unitY > 0.82 ? Math.max(0, (0.98 - unitY) / 0.16) : 1
+  const edgeX = Math.sin(clamp01(unitX) * Math.PI)
+  const horizontalFeather = Math.pow(edgeX, 0.9)
+  const topNorm = clamp01((unitY - 0.08) / 0.34)
+  const topFeather = smoothstep(topNorm)
+  const bottomFeather = unitY > 0.84 ? smoothstep(clamp01((0.98 - unitY) / 0.16)) : 1
 
-  const baseAlpha = isLightTheme ? 0.56 : 0.98
+  const baseAlpha = isLightTheme ? 0.4 : 0.92
   const opacity =
     envelope.strength *
     verticalEnv *
@@ -108,13 +111,29 @@ export function sampleStarCell(
     return null
   }
 
-  const radius = (0.82 + verticalEnv * lobe * 1.82) * Math.max(0.9, Math.min(1.26, scale))
+  const radius = (0.7 + verticalEnv * lobe * 1.45) * Math.max(0.9, Math.min(1.26, scale))
   const hueNorm = normalizeUnitHue(envelope.hueNorm - (1 - unitY) * 0.16)
   return {
-    opacity,
+    opacity: Math.min(1, opacity),
     radius,
     hueDeg: hueNorm * 360,
   }
+}
+
+/** Append one four-point star outline to the current path (no fill). */
+export function addFourPointStar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number
+): void {
+  const c = radius * 0.24
+  ctx.moveTo(x, y - radius)
+  ctx.quadraticCurveTo(x + c, y - c, x + radius, y)
+  ctx.quadraticCurveTo(x + c, y + c, x, y + radius)
+  ctx.quadraticCurveTo(x - c, y + c, x - radius, y)
+  ctx.quadraticCurveTo(x - c, y - c, x, y - radius)
+  ctx.closePath()
 }
 
 export function drawFourPointStar(
@@ -123,14 +142,8 @@ export function drawFourPointStar(
   y: number,
   radius: number
 ): void {
-  const c = radius * 0.24
   ctx.beginPath()
-  ctx.moveTo(x, y - radius)
-  ctx.quadraticCurveTo(x + c, y - c, x + radius, y)
-  ctx.quadraticCurveTo(x + c, y + c, x, y + radius)
-  ctx.quadraticCurveTo(x - c, y + c, x - radius, y)
-  ctx.quadraticCurveTo(x - c, y - c, x, y - radius)
-  ctx.closePath()
+  addFourPointStar(ctx, x, y, radius)
   ctx.fill()
 }
 
@@ -148,8 +161,7 @@ export function computeVisibleEdgeFeather(
   const f = Math.max(12, Math.min(featherPx, span * 0.24))
   const leftT = Math.max(0, Math.min(1, (canvasX - visibleLeft) / f))
   const rightT = Math.max(0, Math.min(1, (visibleRight - canvasX) / f))
-  const smooth = (t: number) => t * t * (3 - 2 * t)
-  return smooth(leftT) * smooth(rightT)
+  return smoothstep(leftT) * smoothstep(rightT)
 }
 
 /**
@@ -164,4 +176,3 @@ export function computeStarShimmer(
   const phase = row * 1.73 + col * 2.39
   return 0.96 + 0.16 * Math.sin(elapsedSec * 2.1 + phase)
 }
-

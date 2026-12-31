@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useTranslate } from '../i18n/index.js'
 import { useSettings } from '../services/settings.js'
 import {
@@ -42,7 +42,6 @@ import { Toast } from '../components/base/Toast.js'
 import { showToast } from '../components/base/toastState.js'
 import { onUploadNotice } from '../services/attachments.js'
 import { Button } from '../components/base/Button.js'
-import { MorphLoader } from '../components/base/MorphLoader.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
@@ -78,7 +77,6 @@ export const App = () => {
   const locale = useSettings((state) => state.locale)
   const siderCollapsed = useSettings((state) => state.siderCollapsed) && !isMobile
   const ready = useChatStore((state) => state.ready)
-  const [showIntro, setShowIntro] = useState(true)
   const initError = useChatStore((state) => state.initError)
   const saveError = useChatStore((state) => Object.values(state.sessionSaveErrors).some(Boolean))
   const importingHistory = useChatStore((state) => state.importingHistory)
@@ -217,16 +215,11 @@ export const App = () => {
               <div className={styles.loadingView}>
                 {isMobile ? <MobileHeader /> : null}
                 <div className={styles.loadingState} role="status" aria-live="polite">
-                  <MorphLoader
-                    mode="inline"
-                    size={54}
-                    error={!ready ? Boolean(initError) : sessionLoadError}
-                    label={
-                      (!ready ? initError : sessionLoadError)
-                        ? t(!ready ? 'sessionListLoadFailed' : 'sessionLoadFailed')
-                        : t('sessionLoading')
-                    }
-                  />
+                  <span className={styles.loadingLabel}>
+                    {(!ready ? initError : sessionLoadError)
+                      ? t(!ready ? 'sessionListLoadFailed' : 'sessionLoadFailed')
+                      : t('sessionLoading')}
+                  </span>
                   {(!ready ? initError : sessionLoadError) ? (
                     <Button
                       variant="outlined"
@@ -277,15 +270,6 @@ export const App = () => {
       {}
       <SignInCard />
       <Toast />
-      {showIntro && !initError ? (
-        <MorphLoader
-          mode="intro"
-          size={76}
-          ready={ready}
-          label="Gemo AI"
-          onComplete={() => setShowIntro(false)}
-        />
-      ) : null}
     </>
   )
 }

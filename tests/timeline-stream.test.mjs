@@ -118,7 +118,8 @@ test('timeline-stream: ActivityTimeline renders SVG RowRail for thinking-only tu
   assert.ok(css.includes('--tl-rail-stroke: #d4d4d4'), 'solid light opaque rail stroke')
   assert.ok(css.includes('--tl-rail-stroke: #404040'), 'solid dark opaque rail stroke')
   assert.ok(css.includes(":global([dir='rtl']) .rowRail"), 'RTL mirror for tree rail')
-  assert.ok(timeline.includes('Thought process'), 'thought chip matches transcript.rs')
+  assert.ok(timeline.includes("t('actThoughtProcess')"), 'thought chip label comes from i18n')
+  assert.ok(read('src/i18n/en.ts').includes("actThoughtProcess: 'Thought process'"), 'i18n keeps the transcript.rs label')
   assert.ok(timeline.includes('shownSecs.toFixed(1)'), 'live tabular mono timer on thought chip')
 })
 

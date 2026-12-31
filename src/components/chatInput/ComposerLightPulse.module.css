@@ -25,16 +25,18 @@
   transform: translate(-50%, 0);
 }
 
-/* Soft ambient Google Gemini blue-to-violet pool rising above and around the composer */
+/* Soft ambient Gemini blue-to-violet pool rising above and around the composer.
+   Tuned per theme: a quiet watercolor wash in light, deeper glow in dark,
+   and a warm-tinted wash in the soft theme so it never fights the surface. */
 .ambientPool {
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: radial-gradient(
     ellipse 38% 60% at 50% 72%,
-    rgba(66, 133, 244, 0.14) 0%,
-    rgba(155, 114, 203, 0.09) 34%,
-    rgba(217, 101, 112, 0.03) 54%,
+    rgba(66, 133, 244, 0.1) 0%,
+    rgba(155, 114, 203, 0.065) 34%,
+    rgba(217, 101, 112, 0.02) 54%,
     transparent 74%
   );
   transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
@@ -43,9 +45,19 @@
 :global(body[data-ds-dark-theme]) .ambientPool {
   background: radial-gradient(
     ellipse 40% 62% at 50% 70%,
-    rgba(66, 133, 244, 0.28) 0%,
-    rgba(138, 100, 214, 0.18) 34%,
-    rgba(39, 44, 68, 0.07) 56%,
+    rgba(66, 133, 244, 0.26) 0%,
+    rgba(138, 100, 214, 0.17) 34%,
+    rgba(39, 44, 68, 0.06) 56%,
+    transparent 74%
+  );
+}
+
+:global(body[data-ds-soft-theme]) .ambientPool {
+  background: radial-gradient(
+    ellipse 40% 62% at 50% 70%,
+    rgba(120, 140, 240, 0.22) 0%,
+    rgba(170, 120, 200, 0.15) 34%,
+    rgba(220, 140, 120, 0.05) 56%,
     transparent 74%
   );
 }
@@ -89,6 +101,16 @@
 :global(body[data-ds-dark-theme]) .active .bottomGlow {
   opacity: 0.48;
   animation: pulse-bottom-drift-dark 3.5s ease-in-out infinite;
+}
+
+:global(body[data-ds-soft-theme]) .bottomGlow {
+  background: linear-gradient(
+    90deg,
+    rgba(120, 140, 240, 0.5),
+    rgba(170, 120, 200, 0.54),
+    rgba(220, 140, 120, 0.4),
+    rgba(120, 140, 240, 0.5)
+  );
 }
 
 @keyframes pulse-bottom-drift {

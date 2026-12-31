@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -166,9 +167,11 @@ function ReasoningContent({
   const scrollable = isOpen && capped
 
   // While streaming, keep the bottom tail pinned so fresh reasoning tokens are
-  // always visible live. On manual open after settle, pin to the bottom tail
-  // once so the user opens right where the thought concluded.
-  useEffect(() => {
+  // always visible live. useLayoutEffect pins before paint, so each new token
+  // line never flashes at the clipped bottom edge for a frame. On manual open
+  // after settle, pin to the bottom tail once so the user opens right where
+  // the thought concluded.
+  useLayoutEffect(() => {
     const el = viewportRef.current
     if (!el || !isOpen) return
     if (loading) {

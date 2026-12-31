@@ -10,10 +10,11 @@
    ============================================================ */
 
 .host {
-  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 24%, transparent);
-  --gemo-composer-focus-ring: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
-  --gemo-composer-ambient: 0 1px 2px rgba(16, 20, 30, 0.04), 0 4px 14px rgba(16, 20, 30, 0.05);
-  --gemo-composer-lift: 0 2px 4px rgba(16, 20, 30, 0.05), 0 8px 22px rgba(16, 20, 30, 0.08);
+  /* حدود دقيقة بلا ظل: خط شعري واحد يحدد الصندوق بوضوح في كل الثيمات
+     (الفاتح/الداكن/الناعم) — قوة الخط من لون النص الأساسي للثيم نفسه. */
+  --gemo-composer-border: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
+  --gemo-composer-border-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 40%, transparent);
   --gemo-pad-x: 16px;
   --gemo-composer-radius: 24px;
   --gemo-control-size: 38px;
@@ -44,40 +45,32 @@
   cursor: text;
   font-size: 16px;
   line-height: var(--line-height);
-  /* بطاقة واحدة: زاوية واسعة + خط رفيع + ظل جوّي خفيف — مرجع كلود */
+  /* بطاقة واحدة: زاوية واسعة + خط شعري واضح — بلا ظلال ولا هالة */
   border-radius: var(--gemo-composer-radius);
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 1px solid var(--gemo-composer-border);
   background: var(--dsw-alias-bg-elevated);
   overflow: hidden;
-  box-shadow: var(--gemo-composer-ambient);
+  box-shadow: none;
   position: relative;
   z-index: 1;
-  transition:
-    border-color 0.2s var(--ds-ease-out),
-    box-shadow 0.2s var(--ds-ease-out);
+  transition: border-color 0.18s var(--ds-ease-out);
 
   &:hover {
-    border-color: var(--dsw-alias-border-l3);
-    box-shadow: var(--gemo-composer-lift);
+    border-color: var(--gemo-composer-border-hover);
   }
 
   &:focus-within {
     border-color: var(--gemo-composer-focus-border);
-    box-shadow:
-      0 0 0 3px var(--gemo-composer-focus-ring),
-      var(--gemo-composer-ambient);
   }
 }
 
 /* ---------- وضعيات السياق (home/session) ---------- */
 .home,
 .session {
-  box-shadow: var(--gemo-composer-ambient);
+  box-shadow: none;
 
   &:focus-within {
-    box-shadow:
-      0 0 0 3px var(--gemo-composer-focus-ring),
-      var(--gemo-composer-ambient);
+    border-color: var(--gemo-composer-focus-border);
   }
 }
 
@@ -886,9 +879,9 @@
   padding-block: 8px;
   padding-inline: 12px 10px;
   border-radius: 16px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  border: 1px solid var(--gemo-composer-border);
   background: color-mix(in srgb, var(--dsw-alias-bg-elevated) 92%, var(--dsw-alias-label-primary) 3%);
-  box-shadow: var(--gemo-composer-ambient);
+  box-shadow: none;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   animation: queuedTrayIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;

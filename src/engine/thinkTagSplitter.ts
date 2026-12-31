@@ -81,6 +81,8 @@ export const createThinkTagSplitter = (): ThinkTagSplitter => {
         }
         break
       }
+      // Only THIS block's own closing tag ends it — a literal `</thought>` or
+      // `</reasoning>` inside <think> content must stay as reasoning text.
       const closeTag = `</${activeTag}>`
       const close = findNextTag(buffer, [closeTag])
       if (close) {
@@ -91,7 +93,8 @@ export const createThinkTagSplitter = (): ThinkTagSplitter => {
         buffer = buffer.slice(close.index + close.tag.length)
         continue
       }
-      const hold = partialTagSuffixLength(buffer, CLOSE_TAGS)
+      // Hold only a suffix that could be a partial of the active closing tag.
+      const hold = partialTagSuffixLength(buffer, [closeTag])
       const emitEnd = buffer.length - hold
       if (emitEnd > 0) {
         out.push({ type: 'reasoning', text: buffer.slice(0, emitEnd) })

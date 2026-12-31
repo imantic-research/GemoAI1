@@ -1,19 +1,35 @@
 import clsx from 'clsx'
 import { useEffect, useRef } from 'react'
 import {
+  addFourPointStar,
   computePulseEnvelope,
   computeStarPitch,
   computeStarShimmer,
   computeVisibleEdgeFeather,
-  drawFourPointStar,
   sampleStarCell,
   STILL_PHASE_SEC,
 } from './pulseMath.js'
 import { isMotionOff } from '../../app/appearance.js'
 import styles from './ComposerLightPulse.module.css'
 
-const isDarkTheme = (): boolean =>
-  typeof document !== 'undefined' && document.body.hasAttribute('data-ds-dark-theme')
+type PulseTheme = 'light' | 'dark' | 'soft'
+
+const readTheme = (): PulseTheme => {
+  if (typeof document === 'undefined') return 'light'
+  const body = document.body
+  if (body.hasAttribute('data-ds-soft-theme')) return 'soft'
+  return body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light'
+}
+
+/** Star fill per theme: soft watercolor in light, luminous in dark, warm in soft. */
+const STAR_TONE: Record<PulseTheme, { sat: number; light: number }> = {
+  light: { sat: 56, light: 50 },
+  dark: { sat: 76, light: 68 },
+  soft: { sat: 64, light: 64 },
+}
+
+const HUE_BUCKETS = 45 // 8° steps around the wheel
+const ALPHA_STEPS = 20 // 0.05 opacity steps
 
 const findClipBounds = (el: HTMLElement): { left: number; right: number } => {
   const rect = el.getBoundingClientRect()
@@ -21,8 +37,8 @@ const findClipBounds = (el: HTMLElement): { left: number; right: number } => {
   let right = window.innerWidth
   let node = el.parentElement
   while (node && node !== document.body) {
-    const ox = getComputedStyle(node).overflowX
-    if (ox === 'hidden' || ox === 'clip') {
+    const style = getComputedStyle(node)
+    if (style.overflowX === 'hidden' || style.overflowX === 'clip') {
       const parentRect = node.getBoundingClientRect()
       left = Math.max(left, parentRect.left)
       right = Math.min(right, parentRect.right)
@@ -34,6 +50,8 @@ const findClipBounds = (el: HTMLElement): { left: number; right: number } => {
     right: Math.min(rect.width, right - rect.left),
   }
 }
+
+type BucketStar = { x: number; y: number; radius: number }
 
 export const ComposerLightPulse = ({
   active,
@@ -67,6 +85,9 @@ export const ComposerLightPulse = ({
     let clipRight = 0
     let rafId: number | null = null
 
+    // Per-frame star buckets (hue × alpha) — one fill per bucket.
+    const buckets = new Map<number, BucketStar[]>()
+
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
       width = Math.max(1, Math.floor(rect.width))
@@ -93,7 +114,8 @@ export const ComposerLightPulse = ({
         return
       }
 
-      const dark = isDarkTheme()
+      const theme = readTheme()
+      const dark = theme !== 'light'
       const elapsedSec = Math.max(0, (now - pulseStartRef.current) / 1000)
       const envelope = computePulseEnvelope(
         forceStill ? STILL_PHASE_SEC : elapsedSec,
@@ -150,6 +172,11 @@ export const ComposerLightPulse = ({
       const startCol = Math.max(0, Math.floor(clipLeft / pitch) - 1)
       const endCol = Math.min(Math.ceil(width / pitch), Math.ceil(clipRight / pitch) + 1)
       const scaledEnv = { ...envelope, strength: effectiveStrength }
+      const tone = STAR_TONE[theme]
+
+      // Collect stars into (hue × alpha) buckets: one path + one fill per bucket
+      // instead of one fill + one style string per star (far fewer GPU/CPU ops).
+      buckets.clear()
 
       for (let row = 0; row <= rows; row += 1) {
         const y = row * pitch
@@ -165,11 +192,28 @@ export const ComposerLightPulse = ({
           const shimmer = forceStill ? 1 : computeStarShimmer(row, col, elapsedSec)
           const opacity = Math.min(1, cell.opacity * edgeFeather * shimmer)
           if (opacity <= 0.008) continue
-          const sat = dark ? 72 : 62
-          const light = dark ? 78 : 54
-          ctx.fillStyle = `hsla(${Math.round(cell.hueDeg)}, ${sat}%, ${light}%, ${opacity.toFixed(3)})`
-          drawFourPointStar(ctx, x, y, cell.radius * (0.94 + 0.06 * shimmer))
+          const hueBucket = ((Math.round(cell.hueDeg / 8) % HUE_BUCKETS) + HUE_BUCKETS) % HUE_BUCKETS
+          const alphaBucket = Math.min(ALPHA_STEPS, Math.max(1, Math.round(opacity * ALPHA_STEPS)))
+          const key = hueBucket * (ALPHA_STEPS + 1) + alphaBucket
+          let list = buckets.get(key)
+          if (!list) {
+            list = []
+            buckets.set(key, list)
+          }
+          list.push({ x, y, radius: cell.radius * (0.94 + 0.06 * shimmer) })
         }
+      }
+
+      for (const [key, stars] of buckets) {
+        const hueBucket = Math.floor(key / (ALPHA_STEPS + 1))
+        const alphaBucket = key % (ALPHA_STEPS + 1)
+        const alpha = alphaBucket / ALPHA_STEPS
+        ctx.fillStyle = `hsla(${hueBucket * 8}, ${tone.sat}%, ${tone.light}%, ${alpha.toFixed(2)})`
+        ctx.beginPath()
+        for (const star of stars) {
+          addFourPointStar(ctx, star.x, star.y, star.radius)
+        }
+        ctx.fill()
       }
     }
 
@@ -190,6 +234,9 @@ export const ComposerLightPulse = ({
       rafId = requestAnimationFrame(tick)
     }
 
+    // Note: restarting the loop (tab return, Reduce Motion toggle, theme change)
+    // must NOT reset pulseStartRef — the wave continues from where it was
+    // instead of snapping back to a coral crest every time.
     const syncLoop = () => {
       resize()
       if (document.hidden || isMotionOff()) {
@@ -198,39 +245,43 @@ export const ComposerLightPulse = ({
         return
       }
       if (rafId === null) {
-        pulseStartRef.current = performance.now()
         rafId = requestAnimationFrame(tick)
       }
     }
 
-    const resizeObserver = new ResizeObserver(() => {
+    const resistor = new ResizeObserver(() => {
       resize()
       if (isMotionOff()) {
         renderFrame(performance.now(), true)
       }
     })
-    resizeObserver.observe(canvas)
-    // Also watch parent clip container (e.g. sidebar collapse/expand)
-    if (canvas.parentElement?.parentElement) {
-      resizeObserver.observe(canvas.parentElement.parentElement)
+    if (typeof ResizeObserver !== 'undefined') {
+      resistor.observe(canvas)
+      // Also watch parent clip container (e.g. sidebar collapse/expand)
+      if (canvas.parentElement?.parentElement) {
+        resistor.observe(canvas.parentElement.parentElement)
+      }
     }
 
     const bodyObserver = new MutationObserver(syncLoop)
     bodyObserver.observe(document.body, {
       attributes: true,
-      attributeFilter: ['class', 'data-ds-dark-theme'],
+      attributeFilter: ['class', 'data-ds-dark-theme', 'data-ds-soft-theme'],
     })
 
     const onVisibility = () => syncLoop()
     document.addEventListener('visibilitychange', onVisibility)
+    // Zoom / monitor DPR change: canvas backing store must be rebuilt.
+    window.addEventListener('resize', syncLoop)
 
     syncLoop()
 
     return () => {
       stopLoop()
-      resizeObserver.disconnect()
+      resistor.disconnect()
       bodyObserver.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('resize', syncLoop)
     }
   }, [active, pulseKey])
 

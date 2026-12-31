@@ -633,7 +633,7 @@ const ThinkingRow = ({
         ? durationMs / 1000
         : undefined
   const timerLabel = shownSecs !== undefined ? `${shownSecs.toFixed(1)}s` : undefined
-  const chipLabel = 'Thought process'
+  const chipLabel = t('actThoughtProcess')
   const triggerAria = timerLabel
     ? `${t('messageThinking')} · ${timerLabel}`
     : t('messageThinking')
@@ -1161,12 +1161,12 @@ export const ActivityTimeline = memo(function ActivityTimeline({
       return groupSummary
     }
     if (header.phase === 'working') {
-      return isThinkingOnly ? `${t('messageThinking')}…` : 'Working…'
+      return isThinkingOnly ? `${t('messageThinking')}…` : t('actWorkingNow')
     }
     if (isThinkingOnly) {
-      return headerTime ? t('reasoningThoughtFor', { time: headerTime }) : 'Thought it through'
+      return headerTime ? t('reasoningThoughtFor', { time: headerTime }) : t('actThoughtItThrough')
     }
-    return 'Worked'
+    return t('actWorked')
   })()
   // Never echo the header label or redundant generic thinking words beside it.
   const liveSub = (() => {

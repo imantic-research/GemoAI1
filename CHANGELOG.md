@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.3.0 — Quieter loading, sharper composer, audited Gemini pulse, cleaner thinking stream
+
+_2026-12-31_
+
+- The Gemini-style morphing loading animation is fully removed from the design:
+  no full-screen intro overlay and no animated loader above "Loading chats...".
+  The loading state is plain status text with Retry on error, so the app opens
+  straight into the workspace.
+- Composer definition rebuilt: all ambient/lift/focus shadows and the glow ring
+  are removed. One precise hairline border (theme text color at 16%) defines
+  the capsule; hover darkens it to 26% and focus to 40%, in light, dark and
+  soft themes alike.
+- Gemini pulse under the composer audited and fixed:
+  - the wave no longer snaps back to a coral crest when the tab returns, the
+    theme changes or Reduce Motion is toggled — phase stays continuous;
+  - stars render in batched hue/alpha buckets (one fill per bucket) instead of
+    one fill and one style string per star;
+  - light, dark and soft themes each get a tuned star tone and ambient wash
+    (light is a soft watercolor, dark glows, soft is warm-tinted);
+  - DPR/zoom changes rebuild the canvas backing store via a resize listener;
+  - soft theme changes now redraw the canvas immediately.
+- Thinking stream fixes:
+  - inline thinking tags now close only on their own closing tag — a literal
+    `</thought>` or `</reasoning>` inside `Thinking` content no longer cuts
+    the reasoning stream early, and partial suffixes are held only for the
+    active closing tag;
+  - the live thought tail is pinned before paint (`useLayoutEffect`), so new
+    reasoning lines never flash at the clipped bottom edge;
+  - "Thought process", "Working…", "Thought it through" and "Worked" now come
+    from the translation table instead of hardcoded strings.
+- Version identity synced to 3.3.0 (package.json, lockfile, index.html meta,
+  Vite build id, wrangler var, README).
+
 ## 3.2.1 — Sign-out no longer hangs on "Loading chats..."
 
 _2026-12-30_

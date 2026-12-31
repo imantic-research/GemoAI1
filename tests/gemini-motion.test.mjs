@@ -20,7 +20,7 @@ const loadTs = async (rel) => {
 }
 
 const pulseMath = await loadTs('src/components/chatInput/pulseMath.ts')
-const morphMath = await loadTs('src/components/base/morphLoaderMath.ts')
+const thinkSplitter = await loadTs('src/engine/thinkTagSplitter.ts')
 const snowMath = await loadTs('src/components/chatInput/snowMath.ts')
 const composerBidi = await loadTs('src/components/chatInput/composerBidi.ts')
 const recorderMod = await loadTs('src/services/speech/recorder.ts')
@@ -82,25 +82,21 @@ test('pulseMath: sampleStarCell produces valid positive star metrics inside ridg
   assert.ok(shimmer > 0.7 && shimmer < 1.2)
 })
 
-test('morphLoaderMath: samples all 4 stages into valid closed SVG paths', () => {
-  assert.equal(morphMath.MORPH_STAGES.length, 4)
-  assert.deepEqual(
-    morphMath.MORPH_STAGES.map((s) => s.id),
-    ['sparkle', 'triangle', 'gear', 'hexagon']
-  )
-
-  const frames = [0, 0.33, 0.66, 1].map((p) => morphMath.sampleMorphFrame(p, 64, 96))
-  for (const frame of frames) {
-    assert.ok(frame.d.startsWith('M') && frame.d.endsWith('Z'), 'closed SVG path')
-    assert.ok(!frame.d.includes('NaN'), 'no NaN coordinates')
-    assert.equal(frame.stops.length, 3)
+test('Gemini morph loading animation is fully removed from the design', () => {
+  for (const rel of [
+    'src/components/base/MorphLoader.tsx',
+    'src/components/base/MorphLoader.module.css',
+    'src/components/base/morphLoaderMath.ts',
+  ]) {
+    assert.equal(existsSync(resolve(root, rel)), false, `${rel} must be deleted`)
   }
-  assert.equal(frames[0].stageIndex, 0)
-  assert.equal(frames[3].stageIndex, 3)
-  assert.ok(frames[3].rotationDeg > frames[0].rotationDeg)
+  const app = read('src/app/App.tsx')
+  assert.ok(!app.includes('MorphLoader'), 'App no longer mounts the morphing loader')
+  assert.ok(!app.includes('showIntro'), 'full-screen intro overlay is gone')
+  assert.ok(app.includes("t('sessionLoading')"), 'plain loading text remains as the loading state')
 })
 
-test('ComposerLightPulse, EffortControl, and MorphLoader obey the single Settings Reduce Motion contract (body.motion-off)', () => {
+test('ComposerLightPulse and EffortControl obey the single Settings Reduce Motion contract (body.motion-off)', () => {
   const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
   assert.ok(pulseCss.includes('pointer-events: none'), 'pulse layer cannot intercept input')
   assert.ok(!pulseCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
@@ -120,15 +116,42 @@ test('ComposerLightPulse, EffortControl, and MorphLoader obey the single Setting
   assert.ok(effortCss.includes('effort-snow-drift'), 'crystalline snow-dust animation present')
   assert.ok(!effortCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
   assert.ok(effortCss.includes('body.motion-off'))
+})
 
-  const morphTsx = read('src/components/base/MorphLoader.tsx')
-  assert.ok(morphTsx.includes("event.key === 'Escape'"), 'intro is skippable by keyboard')
-  assert.ok(morphTsx.includes('role="status"'))
-  assert.ok(morphTsx.includes('isMotionOff'))
-  assert.ok(!morphTsx.includes('prefers-reduced-motion'), 'morph loader does not lock to OS setting')
-  const morphCss = read('src/components/base/MorphLoader.module.css')
-  assert.ok(!morphCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
-  assert.ok(morphCss.includes('body.motion-off'))
+test('Gemini pulse audit: continuous phase, theme tones, batched stars, and clean composer border', () => {
+  const pulseTsx = read('src/components/chatInput/ComposerLightPulse.tsx')
+  const resetCount = pulseTsx.split('pulseStartRef.current = performance.now()').length - 1
+  assert.equal(resetCount, 1, 'pulse phase resets only on focus/tap (pulseKey), never on loop restart')
+  assert.ok(pulseTsx.includes('data-ds-soft-theme'), 'pulse reads the soft theme')
+  assert.ok(pulseTsx.includes("addEventListener('resize'"), 'pulse rebuilds its backing store on DPR/zoom resize')
+  assert.ok(pulseTsx.includes('addFourPointStar'), 'stars are batched into shared paths per tone bucket')
+  assert.ok(pulseTsx.includes('STAR_TONE'), 'star tone adapts to light/dark/soft themes')
+  assert.ok(typeof pulseMath.addFourPointStar === 'function', 'batched star path helper is exported')
+
+  const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
+  assert.ok(pulseCss.includes('data-ds-soft-theme'), 'ambient pool has a soft-theme variant')
+  assert.ok(pulseCss.includes('body.motion-off'), 'Reduce Motion still hides the pulse')
+
+  const composerCss = read('src/components/chatInput/ChatInput.module.css')
+  assert.ok(!composerCss.includes('--gemo-composer-ambient'), 'composer ambient/lift shadows are removed')
+  assert.ok(!composerCss.includes('--gemo-composer-focus-ring'), 'composer focus glow ring is removed')
+  assert.ok(composerCss.includes('--gemo-composer-border:'), 'composer border is one precise hairline token')
+  const wrapperBlock = composerCss.slice(composerCss.indexOf('.wrapper {'))
+  assert.ok(wrapperBlock.slice(0, 900).includes('box-shadow: none'), 'composer capsule has no shadow')
+  assert.ok(wrapperBlock.slice(0, 900).includes('border: 1px solid var(--gemo-composer-border)'), 'composer is defined by its hairline border')
+})
+
+test('thinking stream: think tags only close on their own closing tag and stream tail pins before paint', () => {
+  const splitter = thinkSplitter.createThinkTagSplitter()
+  const out = splitter.push('<think>plan </thought> still thinking</think>answer')
+  const reasoning = out.filter((c) => c.type === 'reasoning').map((c) => c.text).join('')
+  const text = out.filter((c) => c.type === 'text').map((c) => c.text).join('')
+  assert.ok(reasoning.includes('</thought>'), 'a foreign close tag stays inside the reasoning text')
+  assert.ok(reasoning.includes('still thinking'), 'reasoning keeps streaming after the foreign tag')
+  assert.equal(text, 'answer', 'real closing tag ends reasoning and text streams immediately')
+
+  const reasoningTsx = read('src/components/messages/timeline/Reasoning.tsx')
+  assert.ok(reasoningTsx.includes('useLayoutEffect'), 'live thought tail pins before paint')
 })
 
 test('snowMath: creates deterministic flakes, steps downward, and wraps cleanly', () => {
