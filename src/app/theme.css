@@ -279,6 +279,7 @@ body[data-ds-dark-theme] {
    دافئة كاملة تطابق لون معاينة بطاقة Soft (#242019) — المعاينة = الواقع.
    ================================================================== */
 body[data-ds-dark-theme][data-ds-soft-theme] {
+  /* ── السطح ── */
   --dsw-alias-bg-base: rgb(36, 32, 25);
   --dsw-alias-bg-elevated: rgb(44, 40, 33);
   --dsw-alias-bg-layer-2: rgb(52, 47, 39);
@@ -299,6 +300,48 @@ body[data-ds-dark-theme][data-ds-soft-theme] {
   --dsw-alias-markdown-inline-code: rgb(58, 52, 43);
   --dsw-alias-markdown-placeholder: rgb(48, 43, 35);
   --dsw-alias-markdown-tag: rgb(48, 43, 35);
+  --app-agent-bubble: rgb(62, 56, 46);
+  /* ── v3.4.0 — الحبر الدافئ (الجذر: كان الثيم الناعم يغيّر السطح فقط ويترك
+     نصّاً وحدوداً باردة زرقاء على خلفية بنية فيقرأ «متوسخاً»؛ الآن كل درجات
+     النص والحدود والتفاعل من العائلة الدافئة نفسها) ── */
+  --dsw-alias-label-primary: rgb(243, 237, 227);
+  --dsw-alias-label-secondary: rgb(206, 196, 180);
+  --dsw-alias-label-tertiary: rgb(172, 160, 142);
+  --dsw-alias-label-caption: rgb(150, 138, 121);
+  --dsw-alias-label-dimmed: rgb(76, 68, 56);
+  --dsw-alias-label-primary-inverted: rgb(36, 32, 25);
+  --dsw-alias-label-primary-foreground: rgb(36, 32, 25);
+  --dsw-alias-border-inverted: rgba(255, 240, 214, 0.07);
+  --dsw-alias-border-l1: rgba(255, 240, 214, 0.07);
+  --dsw-alias-border-l2-darkmode-thin: rgba(255, 240, 214, 0.09);
+  --dsw-alias-border-l2: rgba(255, 240, 214, 0.12);
+  --dsw-alias-border-l3: rgba(255, 240, 214, 0.18);
+  --dsw-alias-interactive-bg-hover: rgba(255, 240, 214, 0.06);
+  --dsw-alias-interactive-bg-active: rgba(255, 240, 214, 0.11);
+  --dsw-alias-interactive-bg-hover-accent: rgba(255, 240, 214, 0.16);
+  /* ── لون التمييز: كهرماني دافئ يطابق فقاعات الثيم وخط الترحيب ── */
+  --dsw-alias-brand-primary: rgb(236, 178, 96);
+  --dsw-alias-brand-text: rgb(240, 190, 116);
+  --dsw-alias-brand-primary-invert: rgb(36, 32, 25);
+  --dsw-alias-on-accent: rgb(36, 32, 25);
+  --dsw-alias-brand-primary-shadow: 0 1px 3px rgba(247, 173, 49, 0.2);
+  --dsw-alias-brand-primary-shadow-strong: 0 3px 8px rgba(247, 173, 49, 0.26);
+  --dsw-alias-brand-primary-opacity-12: rgba(247, 173, 49, 0.14);
+  --dsw-alias-brand-primary-opacity-18: rgba(247, 173, 49, 0.22);
+  --dsw-alias-brand-primary-opacity-45: rgba(247, 173, 49, 0.45);
+  --dsw-alias-interactive-bg-selected: rgba(247, 173, 49, 0.16);
+  --dsw-alias-button-elevated-fill: rgb(62, 56, 46);
+  --dsw-alias-button-ghost-active-border: rgb(236, 178, 96);
+  --dsw-alias-button-ghost-active-fill: rgba(247, 173, 49, 0.14);
+  --dsw-alias-button-ghost-active-hover: rgba(247, 173, 49, 0.22);
+  --dsw-alias-button-primary-hover: rgb(222, 160, 78);
+  /* ── الحالات ── */
+  --dsw-alias-state-success-primary: rgb(176, 210, 150);
+  --dsw-alias-state-success-secondary: rgb(176, 210, 150);
+  --dsw-alias-state-success-bg: rgba(176, 210, 150, 0.12);
+  --dsw-alias-state-success-border: rgba(176, 210, 150, 0.3);
+  --dsw-alias-state-error-primary: rgb(240, 150, 130);
+  --dsw-alias-state-error-secondary: rgb(240, 150, 130);
 }
 
 body {

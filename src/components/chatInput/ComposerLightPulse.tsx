@@ -2,31 +2,21 @@ import clsx from 'clsx'
 import { useEffect, useRef } from 'react'
 import {
   addFourPointStar,
+  computeBodySignature,
+  computeGlowPools,
   computePulseEnvelope,
   computeStarPitch,
   computeStarShimmer,
   computeVisibleEdgeFeather,
+  resolvePulseTheme,
   sampleStarCell,
+  PULSE_TONE,
   STILL_PHASE_SEC,
+  type GlowPool,
+  type PulseGeometry,
 } from './pulseMath.js'
 import { isMotionOff } from '../../app/appearance.js'
 import styles from './ComposerLightPulse.module.css'
-
-type PulseTheme = 'light' | 'dark' | 'soft'
-
-const readTheme = (): PulseTheme => {
-  if (typeof document === 'undefined') return 'light'
-  const body = document.body
-  if (body.hasAttribute('data-ds-soft-theme')) return 'soft'
-  return body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light'
-}
-
-/** Star fill per theme: soft watercolor in light, luminous in dark, warm in soft. */
-const STAR_TONE: Record<PulseTheme, { sat: number; light: number }> = {
-  light: { sat: 56, light: 50 },
-  dark: { sat: 76, light: 68 },
-  soft: { sat: 64, light: 64 },
-}
 
 const HUE_BUCKETS = 45 // 8° steps around the wheel
 const ALPHA_STEPS = 20 // 0.05 opacity steps
@@ -51,7 +41,11 @@ const findClipBounds = (el: HTMLElement): { left: number; right: number } => {
   }
 }
 
-type BucketStar = { x: number; y: number; radius: number }
+/** Find the composer capsule the pulse sits under (sibling inside the same host). */
+const findCapsule = (canvas: HTMLElement): HTMLElement | null => {
+  const host = canvas.parentElement?.parentElement ?? null
+  return host ? host.querySelector('[data-composer-capsule]') : null
+}
 
 export const ComposerLightPulse = ({
   active,
@@ -65,12 +59,20 @@ export const ComposerLightPulse = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const pulseStartRef = useRef<number>(performance.now())
   const activeRef = useRef<boolean>(active)
-  activeRef.current = active
+  const syncRef = useRef<(() => void) | null>(null)
 
-  // Restart the pulse wave cleanly whenever the user taps or focuses the composer
+  // Restart the pulse wave cleanly whenever the user taps or focuses the composer.
+  // Only `pulseKey` resets the phase — blur, tab return, theme and motion changes never do.
   useEffect(() => {
     pulseStartRef.current = performance.now()
-  }, [pulseKey, active])
+  }, [pulseKey])
+
+  // Focus/blur only flips a ref and asks the loop to re-decide; observers and
+  // listeners are created once for the lifetime of the component.
+  useEffect(() => {
+    activeRef.current = active
+    syncRef.current?.()
+  }, [active])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -78,116 +80,107 @@ export const ComposerLightPulse = ({
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    let width = 0
-    let height = 0
+    const geometry: PulseGeometry = {
+      width: 0,
+      height: 0,
+      capsuleTop: 0,
+      capsuleBottom: 0,
+      clipLeft: 0,
+      clipRight: 0,
+    }
     let dpr = 1
-    let clipLeft = 0
-    let clipRight = 0
     let rafId: number | null = null
-
-    // Per-frame star buckets (hue × alpha) — one fill per bucket.
-    const buckets = new Map<number, BucketStar[]>()
+    let signature = ''
+    // Reusable flat star buckets: key → [x, y, radius, …]. Cleared with
+    // length = 0 so a frame never allocates per-star objects.
+    const buckets = new Map<number, number[]>()
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
-      width = Math.max(1, Math.floor(rect.width))
-      height = Math.max(1, Math.floor(rect.height))
+      geometry.width = Math.max(1, Math.floor(rect.width))
+      geometry.height = Math.max(1, Math.floor(rect.height))
       dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const targetW = Math.floor(width * dpr)
-      const targetH = Math.floor(height * dpr)
+      const targetW = Math.floor(geometry.width * dpr)
+      const targetH = Math.floor(geometry.height * dpr)
       if (canvas.width !== targetW || canvas.height !== targetH) {
         canvas.width = targetW
         canvas.height = targetH
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const bounds = findClipBounds(canvas)
-      clipLeft = bounds.left
-      clipRight = bounds.right > bounds.left ? bounds.right : width
+      geometry.clipLeft = bounds.left
+      geometry.clipRight = bounds.right > bounds.left ? bounds.right : geometry.width
+      const capsule = findCapsule(canvas)
+      if (capsule) {
+        const capsuleRect = capsule.getBoundingClientRect()
+        geometry.capsuleTop = capsuleRect.top - rect.top
+        geometry.capsuleBottom = capsuleRect.bottom - rect.top
+      } else {
+        geometry.capsuleTop = geometry.height * 0.78
+        geometry.capsuleBottom = geometry.height * 0.98
+      }
+    }
+
+    const drawPool = (pool: GlowPool, sat: number, light: number) => {
+      ctx.save()
+      ctx.translate(pool.cx, pool.cy)
+      ctx.scale(Math.max(pool.rx, 80), Math.max(pool.ry, 48))
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+      const h = ((pool.hueDeg % 360) + 360) % 360
+      grad.addColorStop(0, `hsla(${h}, ${sat}%, ${light}%, ${pool.alpha.toFixed(3)})`)
+      grad.addColorStop(
+        0.46,
+        `hsla(${(h + 24) % 360}, ${sat}%, ${light}%, ${(pool.alpha * 0.34).toFixed(3)})`
+      )
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = grad
+      ctx.fillRect(-1, -1, 2, 2)
+      ctx.restore()
     }
 
     const renderFrame = (now: number, forceStill: boolean) => {
-      if (width <= 0 || height <= 0) return
-      ctx.clearRect(0, 0, width, height)
+      if (geometry.width <= 0 || geometry.height <= 0) return
+      ctx.clearRect(0, 0, geometry.width, geometry.height)
+      // Reduce Motion: the layer is hidden by CSS and the canvas stays empty.
+      if (isMotionOff()) return
 
-      // When Reduce Motion is ON in Settings, keep canvas completely still & clean
-      if (forceStill && isMotionOff()) {
-        return
-      }
-
-      const theme = readTheme()
-      const dark = theme !== 'light'
+      const theme = resolvePulseTheme(document.body)
+      const tone = PULSE_TONE[theme]
       const elapsedSec = Math.max(0, (now - pulseStartRef.current) / 1000)
-      const envelope = computePulseEnvelope(
-        forceStill ? STILL_PHASE_SEC : elapsedSec,
-        forceStill
-      )
+      const envelope = computePulseEnvelope(forceStill ? STILL_PHASE_SEC : elapsedSec, forceStill, theme)
 
-      // When unfocused, show only a whisper of the calm cool pool (no busy wave)
+      // Unfocused: a whisper of the calm pool (no wave, no twinkle)
       const activeScale = activeRef.current ? 1 : 0.24
       const effectiveStrength = envelope.strength * activeScale
       if (effectiveStrength <= 0.004) return
 
+      const scaledEnv = { ...envelope, strength: effectiveStrength }
+      const pools = computeGlowPools(geometry, scaledEnv, tone)
+
+      // Hero: the light the capsule sits on, centred under its bottom edge.
+      drawPool(pools.under, tone.glowSat, tone.glowLight)
+      drawPool(pools.wingLeft, tone.glowSat, tone.glowLight)
+      drawPool(pools.wingRight, tone.glowSat, tone.glowLight)
+
+      // Alternating staggered rows of tiny four-point star lights (halo above, sparkle below)
+      const { width, height, clipLeft, clipRight } = geometry
       const visibleW = Math.max(1, clipRight - clipLeft)
-      const centerX = clipLeft + visibleW / 2
       const scale = Math.max(0.75, Math.min(1.35, visibleW / 560))
-      const glowAlpha = effectiveStrength * (dark ? 0.25 : 0.14)
-      const hue = Math.round(envelope.hueDeg)
-      const satGlow = dark ? 76 : 68
-      const lightGlow = dark ? 64 : 60
-
-      // Helper: draw an ellipse radial gradient clamped cleanly inside the visible pane
-      const drawPool = (cx: number, cy: number, rx: number, ry: number, h: number, alpha: number) => {
-        ctx.save()
-        ctx.translate(cx, cy)
-        ctx.scale(Math.max(rx, 80), Math.max(ry, 60))
-        const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-        grad.addColorStop(0, `hsla(${h % 360}, ${satGlow}%, ${lightGlow}%, ${alpha.toFixed(3)})`)
-        grad.addColorStop(
-          0.46,
-          `hsla(${(h + 24) % 360}, ${satGlow}%, ${lightGlow}%, ${(alpha * 0.34).toFixed(3)})`
-        )
-        grad.addColorStop(1, 'rgba(0, 0, 0, 0)')
-        ctx.fillStyle = grad
-        ctx.fillRect(-1, -1, 2, 2)
-        ctx.restore()
-      }
-
-      // Main rising center aurora kept strictly inside clipLeft..clipRight & top 0..height
-      const maxCenterRx = Math.min(visibleW * 0.48, (clipRight - centerX) * 0.98, (centerX - clipLeft) * 0.98)
-      const centerY = height * 0.72
-      const maxCenterRy = Math.min(height * 0.68, centerY * 0.96)
-      drawPool(centerX, centerY, maxCenterRx, maxCenterRy, hue, glowAlpha)
-
-      // Left & right Gemini wing glows (blue/indigo left, violet/rose right) inside safe margins
-      const wingOffset = Math.min(visibleW * 0.27, 290)
-      const wingRx = Math.max(80, Math.min(visibleW * 0.22, wingOffset * 0.86))
-      const wingRy = Math.min(height * 0.54, height * 0.64)
-      const wingY = height * 0.64
-      drawPool(centerX - wingOffset, wingY, wingRx, wingRy, (hue + 210) % 360, glowAlpha * 0.68)
-      drawPool(centerX + wingOffset, wingY, wingRx, wingRy, (hue + 38) % 360, glowAlpha * 0.62)
-
-      // Alternating staggered rows of tiny four-point diamond star lights
       const pitch = computeStarPitch(visibleW)
       const rows = Math.ceil(height / pitch)
       const startCol = Math.max(0, Math.floor(clipLeft / pitch) - 1)
       const endCol = Math.min(Math.ceil(width / pitch), Math.ceil(clipRight / pitch) + 1)
-      const scaledEnv = { ...envelope, strength: effectiveStrength }
-      const tone = STAR_TONE[theme]
-
-      // Collect stars into (hue × alpha) buckets: one path + one fill per bucket
-      // instead of one fill + one style string per star (far fewer GPU/CPU ops).
-      buckets.clear()
+      for (const list of buckets.values()) list.length = 0
 
       for (let row = 0; row <= rows; row += 1) {
         const y = row * pitch
-        if (y / height < 0.06) continue
         const offsetX = row % 2 === 0 ? 0 : pitch / 2
         for (let col = startCol; col <= endCol; col += 1) {
           const x = col * pitch + offsetX
           if (x < clipLeft || x > clipRight) continue
           const edgeFeather = computeVisibleEdgeFeather(x, clipLeft, clipRight, 76)
           if (edgeFeather <= 0.01) continue
-          const cell = sampleStarCell(x, y, width, height, scaledEnv, scale, !dark)
+          const cell = sampleStarCell(x, y, geometry, scaledEnv, scale, tone)
           if (!cell) continue
           const shimmer = forceStill ? 1 : computeStarShimmer(row, col, elapsedSec)
           const opacity = Math.min(1, cell.opacity * edgeFeather * shimmer)
@@ -200,18 +193,19 @@ export const ComposerLightPulse = ({
             list = []
             buckets.set(key, list)
           }
-          list.push({ x, y, radius: cell.radius * (0.94 + 0.06 * shimmer) })
+          list.push(x, y, cell.radius * (0.94 + 0.06 * shimmer))
         }
       }
 
       for (const [key, stars] of buckets) {
+        if (stars.length === 0) continue
         const hueBucket = Math.floor(key / (ALPHA_STEPS + 1))
         const alphaBucket = key % (ALPHA_STEPS + 1)
         const alpha = alphaBucket / ALPHA_STEPS
-        ctx.fillStyle = `hsla(${hueBucket * 8}, ${tone.sat}%, ${tone.light}%, ${alpha.toFixed(2)})`
+        ctx.fillStyle = `hsla(${hueBucket * 8}, ${tone.starSat}%, ${tone.starLight}%, ${alpha.toFixed(2)})`
         ctx.beginPath()
-        for (const star of stars) {
-          addFourPointStar(ctx, star.x, star.y, star.radius)
+        for (let i = 0; i < stars.length; i += 3) {
+          addFourPointStar(ctx, stars[i], stars[i + 1], stars[i + 2])
         }
         ctx.fill()
       }
@@ -224,9 +218,11 @@ export const ComposerLightPulse = ({
       }
     }
 
+    const shouldAnimate = () => activeRef.current && !document.hidden && !isMotionOff()
+
     const tick = (now: number) => {
-      if (document.hidden || isMotionOff()) {
-        stopLoop()
+      rafId = null
+      if (!shouldAnimate()) {
         renderFrame(now, true)
         return
       }
@@ -234,12 +230,11 @@ export const ComposerLightPulse = ({
       rafId = requestAnimationFrame(tick)
     }
 
-    // Note: restarting the loop (tab return, Reduce Motion toggle, theme change)
-    // must NOT reset pulseStartRef — the wave continues from where it was
-    // instead of snapping back to a coral crest every time.
+    // The loop runs only while the composer is focused and visible; idle,
+    // hidden tabs and Reduce Motion get one still frame and no rAF at all.
     const syncLoop = () => {
       resize()
-      if (document.hidden || isMotionOff()) {
+      if (!shouldAnimate()) {
         stopLoop()
         renderFrame(performance.now(), true)
         return
@@ -248,22 +243,27 @@ export const ComposerLightPulse = ({
         rafId = requestAnimationFrame(tick)
       }
     }
+    syncRef.current = syncLoop
 
-    const resistor = new ResizeObserver(() => {
-      resize()
-      if (isMotionOff()) {
-        renderFrame(performance.now(), true)
-      }
-    })
+    const onResize = () => syncLoop()
+    let resistor: ResizeObserver | null = null
     if (typeof ResizeObserver !== 'undefined') {
+      resistor = new ResizeObserver(onResize)
       resistor.observe(canvas)
-      // Also watch parent clip container (e.g. sidebar collapse/expand)
-      if (canvas.parentElement?.parentElement) {
-        resistor.observe(canvas.parentElement.parentElement)
-      }
+      const capsule = findCapsule(canvas)
+      if (capsule) resistor.observe(capsule)
     }
 
-    const bodyObserver = new MutationObserver(syncLoop)
+    // Only a real theme / motion change re-measures; unrelated body class
+    // toggles (modals, palette, density…) are ignored without touching layout.
+    const onBodyMutation = () => {
+      const next = computeBodySignature(document.body, isMotionOff())
+      if (next === signature) return
+      signature = next
+      syncLoop()
+    }
+    signature = computeBodySignature(document.body, isMotionOff())
+    const bodyObserver = new MutationObserver(onBodyMutation)
     bodyObserver.observe(document.body, {
       attributes: true,
       attributeFilter: ['class', 'data-ds-dark-theme', 'data-ds-soft-theme'],
@@ -272,18 +272,19 @@ export const ComposerLightPulse = ({
     const onVisibility = () => syncLoop()
     document.addEventListener('visibilitychange', onVisibility)
     // Zoom / monitor DPR change: canvas backing store must be rebuilt.
-    window.addEventListener('resize', syncLoop)
+    window.addEventListener('resize', onResize)
 
     syncLoop()
 
     return () => {
+      syncRef.current = null
       stopLoop()
-      resistor.disconnect()
+      resistor?.disconnect()
       bodyObserver.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('resize', syncLoop)
+      window.removeEventListener('resize', onResize)
     }
-  }, [active, pulseKey])
+  }, [])
 
   return (
     <div

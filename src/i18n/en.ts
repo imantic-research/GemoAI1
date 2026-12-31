@@ -679,6 +679,7 @@ export const en = {
   paletteCollapseSidebar: 'Collapse sidebar',
   paletteThemeLight: 'Theme: Light',
   paletteThemeDark: 'Theme: Dark',
+  paletteThemeSoft: 'Theme: Soft',
   paletteThemeSystem: 'Theme: Follow system',
   paletteCurrentHint: 'Current',
   paletteSwitchProvider: 'Switch to {name}',

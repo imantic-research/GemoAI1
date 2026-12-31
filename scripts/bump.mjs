@@ -79,6 +79,9 @@ const replaceInFile = (rel, pattern, replacement) => {
 replaceInFile('README.md', /\*\*Current version: \d+\.\d+\.\d+\*\*/g, `**Current version: ${version}**`)
 replaceInFile('src/app/DesignHarness.tsx', /Design Harness — v\d+\.\d+\.\d+/g, `Design Harness — v${version}`)
 replaceInFile('wrangler.jsonc', /"GEMO_VERSION": "\d+\.\d+\.\d+"/g, `"GEMO_VERSION": "${version}"`)
+// v3.4.0 — كان buildId في vite.config.ts يُنسى في كل إصدار (‎/version يقدم ختماً قديماً)
+replaceInFile('vite.config.ts', /const buildId = '\d+\.\d+\.\d+'/g, `const buildId = '${version}'`)
+replaceInFile('index.html', /name="application-version" content="\d+\.\d+\.\d+"/g, `name="application-version" content="${version}"`)
 
 // 4) وسم git — لا دفع، ولا فشل إن كان الوسم موجوداً
 if (makeTag) {

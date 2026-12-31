@@ -16,8 +16,8 @@
 }
 
 :global(body[data-ds-dark-theme]) .section {
-  background: rgb(35, 36, 39);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--dsw-alias-bg-elevated);
+  border-color: var(--dsw-alias-border-l1);
 }
 
 .section:last-child {

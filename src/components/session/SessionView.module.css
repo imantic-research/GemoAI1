@@ -96,7 +96,7 @@
    * يلامس حافة النافذة السفلى حرفياً (0px على المكتبي) فتُقصّ ظلته
    * الجوية عند الحافة فيبدو «مكسوراً» من الأسفل. 18px الآن — الصندوق يطفو
    * فوق حافة الشاشة وظله مرئي كاملاً، كصندوق ChatGPT المرجعي. */
-  padding-bottom: 18px;
+  padding-bottom: 26px; /* v3.4.0: was 18px — extra room so the Gemini under-glow is visible beneath the capsule */
   /* v1.48.2：透明底 —— Background 叠层从这里透出（输入卡片本体仍是不透明浮卡） */
   background: transparent;
 }

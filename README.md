@@ -6,7 +6,7 @@ one authenticated `/v1` API. Every page has a real URL (`/chat/:id`,
 `/settings/providers`, `/skills/…`), so Back/Forward, refresh and sharing
 links all behave like a normal website.
 
-**Current version: 3.3.0** — verified by `npm run verify:release`.
+**Current version: 3.4.0** — verified by `npm run verify:release`.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ links all behave like a normal website.
 
 ```bash
 npm ci
-npm run dev          # http://localhost:8090
+npm run dev          # http://localhost:3000 (override with PORT=…)
 ```
 
 The SPA needs no environment variables: it talks to its own origin at `/v1`.
@@ -31,7 +31,7 @@ npm run type         # tsc, strict
 npm run lint         # oxlint
 npm run test:unit    # node:test, no network
 npm run build        # production bundle in dist/
-npm run verify:release  # version 0.7.3 consistency across the app
+npm run verify:release  # version identity is identical across the app
 ```
 
 `npm run ci` runs the first four in order — the same gates
@@ -50,7 +50,7 @@ npm run verify:release  # version 0.7.3 consistency across the app
 | `public/` | static files copied as-is (`_headers`, `manifest.webmanifest`) |
 | `scripts/` | live test suites (`test-*`), mocks, deploy and release-integrity utilities |
 
-## URL routes (v0.7.0)
+## URL routes
 
 | Path | Page |
 |---|---|

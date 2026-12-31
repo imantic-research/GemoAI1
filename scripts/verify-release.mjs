@@ -42,6 +42,20 @@ check('package-lock.json version', () => {
   assert.equal(JSON.parse(read('package-lock.json')).version, EXPECTED_VERSION)
 })
 
+check('vite build id and shell meta match the package version', () => {
+  // v3.4.0 — /version serves the Vite build stamp and the SPA compares it with
+  // meta[name=application-version]; a stale pair shows a false update banner.
+  assert.ok(
+    read('vite.config.ts').includes(`const buildId = '${EXPECTED_VERSION}'`),
+    'vite.config.ts buildId is stale'
+  )
+  assert.ok(
+    read('index.html').includes(`name="application-version" content="${EXPECTED_VERSION}"`),
+    'index.html application-version meta is stale'
+  )
+  assert.ok(read('wrangler.jsonc').includes(`"GEMO_VERSION": "${EXPECTED_VERSION}"`), 'wrangler.jsonc GEMO_VERSION is stale')
+})
+
 check('CHANGELOG.md has a current entry', () => {
   const changelog = read('CHANGELOG.md')
   const heading = new RegExp(`(^|\\n)#+[ #]*${EXPECTED_VERSION.replace(/\./g, '\\.')}[^0-9]`)
@@ -75,7 +89,8 @@ check('no stale release notes for old versions in docs/releases', () => {
 check('manifest and shell are renamed to Gemo AI', () => {
   const manifest = JSON.parse(read('public/manifest.webmanifest'))
   assert.equal(manifest.name, 'Gemo AI')
-  assert.ok(read('src/index.html').includes('<title>Gemo AI</title>'))
+  // v3.4.0 — was reading the stale duplicate src/index.html (deleted); Vite's shell is the root one.
+  assert.ok(read('index.html').includes('<title>Gemo AI</title>'))
 })
 
 check('provider renamed: no "Claude Gemo IA" anywhere in src', () => {

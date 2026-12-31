@@ -6,6 +6,7 @@ import {
   IconChartOutline16,
   IconDataOutline16,
   IconDarkOutline16,
+  IconFeatherOutline16,
   IconFollowsystemOutline16,
   IconLightOutline16,
   IconModelOutline16,
@@ -137,6 +138,7 @@ export const CommandPalette = () => {
     const themes: { value: ThemePreference; label: string; icon: ReactNode }[] = [
       { value: 'light', label: t('paletteThemeLight'), icon: <IconLightOutline16 /> },
       { value: 'dark', label: t('paletteThemeDark'), icon: <IconDarkOutline16 /> },
+      { value: 'soft', label: t('paletteThemeSoft'), icon: <IconFeatherOutline16 /> },
       { value: 'system', label: t('paletteThemeSystem'), icon: <IconFollowsystemOutline16 /> },
     ]
     for (const theme of themes) {

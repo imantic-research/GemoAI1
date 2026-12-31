@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 
-const buildId = '3.3.0';
+const buildId = '3.4.0';
 
 export default defineConfig(() => {
   return {
@@ -18,13 +18,13 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
-          const manifestSrc = path.resolve(__dirname, 'public/manifest.webmanifest');
+          const manifestSrc = path.resolve(import.meta.dirname, 'public/manifest.webmanifest');
           if (fs.existsSync(distDir) && fs.existsSync(manifestSrc)) {
             fs.copyFileSync(manifestSrc, path.resolve(distDir, 'manifest.webmanifest'));
           }
@@ -38,7 +38,7 @@ export default defineConfig(() => {
           // rspack القديم وضاعت عند التحول إلى vite).
           const esbuild = await import('esbuild');
           await esbuild.build({
-            entryPoints: [path.resolve(__dirname, 'src/sw.ts')],
+            entryPoints: [path.resolve(import.meta.dirname, 'src/sw.ts')],
             bundle: true,
             format: 'iife',
             outfile: path.resolve(distDir, 'sw.js'),
@@ -60,8 +60,8 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, 'src'),
-        cn: path.resolve(__dirname, 'src/lib/utils.ts'),
+        '@': path.resolve(import.meta.dirname, 'src'),
+        cn: path.resolve(import.meta.dirname, 'src/lib/utils.ts'),
       },
     },
     server: {

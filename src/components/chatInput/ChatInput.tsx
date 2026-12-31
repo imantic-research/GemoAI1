@@ -614,6 +614,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
     <div
       ref={composerRef}
+      data-composer-capsule
       className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
       onPointerDown={() => {
         setComposerPressed(true)

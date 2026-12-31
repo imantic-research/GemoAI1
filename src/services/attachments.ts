@@ -8,6 +8,7 @@ const isZipName = (name: string) => name.toLowerCase().endsWith('.zip')
 
 export const ACCEPTED_EXTS = ACCEPT_FILE_EXTS
 export const ACCEPT = ACCEPTED_EXTS.map((ext) => `.${ext}`).join(',')
+const ACCEPTED_EXT_SET = new Set<string>(ACCEPTED_EXTS)
 export const MAX_SIZE_MB = 64
 export const MAX_USER_DATA_SIZE_MB = 32
 export const MAX_ZIP_SIZE_MB = 50
@@ -18,7 +19,8 @@ export const getFileExt = (name: string) => {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
 
-export const isAcceptedExt = (name: string) => ACCEPTED_EXTS.includes(getFileExt(name))
+/** Case-insensitive by construction: the set is lowercased and so is the probe. */
+export const isAcceptedExt = (name: string) => ACCEPTED_EXT_SET.has(getFileExt(name))
 
 const LAYOUT_RECOGNITION_EXTS = new Set(['pdf', 'doc', 'docx', 'ppt', 'pptx'])
 

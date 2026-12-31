@@ -1,5 +1,101 @@
 # Changelog
 
+## 3.4.0 — Gemini pulse under the composer, complete Soft theme, mobile composer fit, upload-extension root fix
+
+_2027-01-01_
+
+Ordered by the project owner («تحسينات وإصلاحات بدقة عالية في الثيمات في الشات …
+تكامل Gemini نبضه تلك ليكون تحت الكومبوزر … صلح ثيمات وامتدادات … إصلاحات من
+الجذور وبأحدث معايير 2027»).
+
+### Gemini pulse — the light now lives under the composer
+- Root cause: the pulse layer rose 290px above the capsule and stopped 14px
+  below it, and its under-light bar sat entirely behind the opaque capsule, so
+  nothing glowed beneath the box — the pulse floated in the message area.
+- Every layer is now anchored to the measured capsule
+  (`[data-composer-capsule]`): a wide under-glow pool centred just under the
+  bottom edge, two side glows flanking the lower half, a short star halo
+  hugging the top edge (150px, down from 290px) and a sparse sparkle band
+  beneath the box. The under-light bar straddles the bottom edge and is
+  visible in the breathing gap (26px on desktop, was 18px).
+- The anchor is relative to the capsule, not the canvas: opening the inline
+  model/effort panel (capsule 60px → 435px) no longer drifts the glow upward.
+- Soft theme gets its own warm hue path (amber-coral → rose) so the pulse no
+  longer reads as a cold blue smear on the warm surface; light and dark keep
+  the Gemini coral → violet → indigo sweep.
+- Performance and correctness:
+  - the rAF loop runs only while the composer is focused and the tab is
+    visible; idle, hidden and Reduce Motion states draw one still frame and
+    stop (previously a continuous loop even when idle);
+  - observers and listeners are created once per mount — focus/blur no longer
+    tears down and rebuilds the `ResizeObserver`, `MutationObserver` and
+    listeners on every focus (previously twice per focus);
+  - body mutations are filtered by a theme/motion signature, so unrelated
+    class toggles (modals, palette, density) no longer force a layout;
+  - star buckets are reusable flat arrays (no per-star object per frame);
+  - the `ResizeObserver` feature check now precedes construction (it was dead
+    code after the constructor);
+  - Reduce Motion leaves the canvas empty instead of drawing a hidden frame.
+
+### Themes — Soft is a complete family, surfaces follow tokens
+- Soft theme root fix: it only re-skinned surfaces and kept the cool dark
+  ink, borders, interactive fills and blue accent, so text and lines read
+  cold/grey on brown. It now defines the full warm set — ink steps, border
+  steps, hover/active fills, amber brand accent (+ focus rings, selected
+  states, ghost buttons), inverted/foreground ink, agent bubble and
+  success/error tones.
+- Settings cards, the settings side-navigation active pill and Appearance
+  sections used hardcoded cool literals (`rgb(35,36,39)`, blue-50, blue-400)
+  and ignored the Soft theme entirely; they now read the theme tokens
+  (identical values in light and dark).
+- The command palette can switch to Soft (it listed Light, Dark and System
+  only).
+- Theme switch no-transition window closes after a full frame (double rAF)
+  instead of `setTimeout(0)`, which could release before the style recalc
+  and let a short transition flash through.
+- Resolved theme is published on `<html data-theme>` (`light`/`dark`/`soft`)
+  for global CSS and extensions; every `theme-color` meta (now one per
+  `prefers-color-scheme`) receives the real background colour.
+- Skill-chip "bolt" sweep used a fixed white flash that vanished against the
+  white light-theme composer; it is now theme-aware (brand blue in light,
+  warm ink in dark/soft).
+
+### Composer expansion and mobile
+- Mobile root fix: the Welcome page kept a desktop width (640px) while the
+  mobile rule removed its `max-width`, so on every phone the composer ran
+  past the right edge and the mic/send buttons were clipped. It now follows
+  the container width.
+
+### Upload extensions — root fix
+- Six entries were camelCase (`tmTheme`, `tmLanguage`, …) and could never
+  match, because `getFileExt` lower-cases the extension before comparing.
+  The exported list is now lower-cased and de-duplicated by construction and
+  the lookup is a `Set` (O(1)) instead of a linear scan over ~1,000 items per
+  file.
+- 2027 types added: iPhone HEIC/HEIF photos, audio and video for vision
+  models (mp3, wav, flac, mp4, webm, mov…), archives (7z, tar, gz…), data and
+  ML formats (jsonl, parquet, onnx, safetensors…), CAD (step, dwg…),
+  certificates and more (69 additions).
+
+### Release hygiene
+- The stale duplicate `src/index.html` (pointing at icons that do not exist)
+  is removed; `verify-release` now checks the real Vite shell and also guards
+  the Vite `buildId` and the shell version meta, which `bump.mjs` now updates
+  too (the build stamp had gone stale in three earlier releases).
+- `vite.config.ts` uses `import.meta.dirname` instead of `__dirname`, which
+  Vite's upcoming native config loader rejects.
+- Dependency hygiene: `npm audit` reports **0 vulnerabilities** (a nested
+  `katex@0.16.47` under `micromark-extension-llm-math` carried a low-severity
+  prototype-pollution advisory; a tree-wide override now resolves every katex
+  to 0.19.x). `esbuild` is bumped to `^0.28` to satisfy Vite 8's peer range —
+  the previous `^0.25` pin made a plain `npm install` fail with ERESOLVE.
+  Major upgrades that need live API verification (`@google/genai` 3, `express`
+  5, `lucide-react` 1, `dotenv` 18) are deliberately left for a release where
+  the provider can be exercised end-to-end.
+- README: dev port (3000) and version wording corrected.
+- Regression tests added for the under-composer anchor, the Soft hue path,
+  the body signature filter, the extension list and the Soft token set.
+
 ## 3.3.0 — Quieter loading, sharper composer, audited Gemini pulse, cleaner thinking stream
 
 _2026-12-31_

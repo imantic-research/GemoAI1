@@ -23,10 +23,18 @@
   --gemo-control-primary: var(--dsw-alias-label-primary);
   --gemo-control-primary-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 86%, transparent);
   --gemo-control-on-primary: var(--dsw-alias-label-primary-inverted);
+  /* v3.4.0 — لون «برق» رقاقة المهارة: كان أبيض ثابتاً فيختفي على خلفية
+     الصندوق البيضاء في الثيم الفاتح (النص الداكن يومض ويختفي جزئياً).
+     الفاتح = أزرق العلامة، الداكن/الناعم = أبيض دافئ حسب الحبر. */
+  --gemo-sweep-bolt: var(--dsw-alias-brand-primary);
   position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
+}
+
+:global(body[data-ds-dark-theme]) .host {
+  --gemo-sweep-bolt: var(--dsw-alias-label-primary);
 }
 
 @media not all and (min-width: 520px) {
@@ -819,9 +827,9 @@
     100deg,
     var(--dsw-alias-label-primary) 0%,
     var(--dsw-alias-label-primary) 40%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, #ffffff) 46%,
-    #ffffff 50%,
-    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, #ffffff) 54%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, var(--gemo-sweep-bolt, #ffffff)) 46%,
+    var(--gemo-sweep-bolt, #ffffff) 50%,
+    color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 26%, var(--gemo-sweep-bolt, #ffffff)) 54%,
     var(--dsw-alias-label-primary) 60%,
     var(--dsw-alias-label-primary) 100%
   );

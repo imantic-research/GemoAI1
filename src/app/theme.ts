@@ -24,7 +24,9 @@ export const useTheme = (): Theme => {
 const syncPageBackground = () => {
   const backgroundColor = getComputedStyle(document.body).backgroundColor
   document.documentElement.style.backgroundColor = backgroundColor
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', backgroundColor)
+  // v3.4.0 — قد توجد أكثر من وسم theme-color (واحد لكل prefers-color-scheme):
+  // كلها يجب أن تحمل لون الخلفية الفعلي لا الأولى فقط.
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', backgroundColor))
 }
 
 const applyTheme = (theme: Theme, soft = false) => {
@@ -43,13 +45,19 @@ const applyTheme = (theme: Theme, soft = false) => {
   } else {
     body.removeAttribute('data-ds-soft-theme')
   }
+  // v3.4.0 — هوية الثيم المحلولة على <html> أيضاً: مرجع واحد للـCSS العام
+  // (html[data-theme]) ولمتصفّحات الإضافات، بلا قراءة getComputedStyle.
+  document.documentElement.dataset.theme = soft ? 'soft' : theme
   document.documentElement.style.colorScheme = theme
   if (document.readyState === 'complete') {
     syncPageBackground()
   }
-  setTimeout(() => {
-    body.classList.remove('change-theme')
-  }, 0)
+  // v3.4.0 — نافذة «بلا انتقال» تُغلق بعد إطار كامل (recalc + paint) لا بعد
+  // setTimeout(0): كانت قد تنطفئ قبل إعادة حساب الأنماط فيلتحم التبديل
+  // بلقطة انتقالية قصيرة (وميض) عند تغيير الثيم.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => body.classList.remove('change-theme'))
+  })
 }
 
 let appliedTheme: Theme | null = null

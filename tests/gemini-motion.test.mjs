@@ -54,6 +54,21 @@ test('pulseMath: attack/decay envelope peaks early and fades quietly', () => {
   assert.notEqual(Math.round(start.hueDeg), Math.round(violet.hueDeg))
 })
 
+test('pulseMath: the Soft theme walks a warm hue path and never lands in the cold blue range', () => {
+  for (let phase = 0; phase < pulseMath.PULSE_PERIOD_SEC; phase += 0.05) {
+    const soft = pulseMath.computePulseEnvelope(phase, false, 'soft').hueDeg
+    const cold = soft > 170 && soft < 270
+    assert.equal(cold, false, `soft hue ${soft.toFixed(1)}deg at phase ${phase.toFixed(2)} is cold`)
+    const dark = pulseMath.computePulseEnvelope(phase, false, 'dark').hueDeg
+    assert.ok(dark >= 0 && dark < 360)
+  }
+  // Dark and light keep the Gemini sweep: the resting hue is indigo (~238 deg)
+  const rest = pulseMath.computePulseEnvelope(2.4, false, 'dark')
+  assert.ok(rest.hueDeg > 220 && rest.hueDeg < 260, `dark resting hue=${rest.hueDeg}`)
+  const softRest = pulseMath.computePulseEnvelope(2.4, false, 'soft')
+  assert.ok(softRest.hueDeg > 320 || softRest.hueDeg < 60, `soft resting hue=${softRest.hueDeg} must be warm`)
+})
+
 test('pulseMath: wrapPhaseSec clamps invalid/negative inputs safely and scales star pitch across viewports', () => {
   assert.equal(pulseMath.wrapPhaseSec(-1), 0)
   assert.equal(pulseMath.wrapPhaseSec(Number.NaN), 0)
@@ -64,15 +79,24 @@ test('pulseMath: wrapPhaseSec clamps invalid/negative inputs safely and scales s
   assert.equal(pulseMath.computeStarPitch(1440), 13.8)
 })
 
-test('pulseMath: sampleStarCell produces valid positive star metrics inside ridge band', () => {
+test('pulseMath: sampleStarCell lights the halo above and the sparkle below the capsule, never inside it', () => {
   const env = pulseMath.computePulseEnvelope(0.45, false)
-  const darkCell = pulseMath.sampleStarCell(200, 95, 400, 170, env, 1, false)
-  const lightCell = pulseMath.sampleStarCell(200, 95, 400, 170, env, 1, true)
-  const edgeCell = pulseMath.sampleStarCell(0, 95, 400, 170, env, 1, false)
+  const geometry = { width: 400, height: 310, capsuleTop: 190, capsuleBottom: 250, clipLeft: 0, clipRight: 400 }
+  const darkTone = pulseMath.PULSE_TONE.dark
+  const lightTone = pulseMath.PULSE_TONE.light
+  const haloCell = pulseMath.sampleStarCell(200, 150, geometry, env, 1, darkTone)
+  const lightCell = pulseMath.sampleStarCell(200, 150, geometry, env, 1, lightTone)
+  const edgeCell = pulseMath.sampleStarCell(0, 150, geometry, env, 1, darkTone)
+  const insideCapsule = pulseMath.sampleStarCell(200, 220, geometry, env, 1, darkTone)
+  const underCell = pulseMath.sampleStarCell(200, 266, geometry, env, 1, darkTone)
+  const farAbove = pulseMath.sampleStarCell(200, 20, geometry, env, 1, darkTone)
 
-  assert.ok(darkCell && darkCell.opacity > 0 && darkCell.radius > 0)
-  assert.ok(lightCell && lightCell.opacity < darkCell.opacity, 'light theme stays softer than dark')
+  assert.ok(haloCell && haloCell.opacity > 0 && haloCell.radius > 0, 'halo band just above the capsule is lit')
+  assert.ok(lightCell && lightCell.opacity < haloCell.opacity, 'light theme stays softer than dark')
   assert.equal(edgeCell, null, 'left edge feathers smoothly to invisible')
+  assert.equal(insideCapsule, null, 'the capsule area itself is never painted (the box covers it)')
+  assert.ok(underCell && underCell.opacity > 0, 'sparkle band beneath the capsule is lit')
+  assert.equal(farAbove, null, 'the field no longer floods the message area high above the composer')
 
   // Edge feathering inside clipped pane next to sidebar
   assert.equal(pulseMath.computeVisibleEdgeFeather(100, 100, 900, 100), 0)
@@ -125,12 +149,18 @@ test('Gemini pulse audit: continuous phase, theme tones, batched stars, and clea
   assert.ok(pulseTsx.includes('data-ds-soft-theme'), 'pulse reads the soft theme')
   assert.ok(pulseTsx.includes("addEventListener('resize'"), 'pulse rebuilds its backing store on DPR/zoom resize')
   assert.ok(pulseTsx.includes('addFourPointStar'), 'stars are batched into shared paths per tone bucket')
-  assert.ok(pulseTsx.includes('STAR_TONE'), 'star tone adapts to light/dark/soft themes')
+  assert.ok(pulseTsx.includes('PULSE_TONE'), 'star tone adapts to light/dark/soft themes')
+  assert.ok(pulseTsx.includes('[data-composer-capsule]'), 'pulse measures the real composer capsule to anchor the light under it')
+  assert.ok(pulseTsx.includes('computeBodySignature'), 'only a real theme/motion change re-measures the canvas')
+  assert.ok(pulseTsx.includes('}, [])'), 'observers and listeners are created once per mount, not on every focus/blur')
   assert.ok(typeof pulseMath.addFourPointStar === 'function', 'batched star path helper is exported')
 
   const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
   assert.ok(pulseCss.includes('data-ds-soft-theme'), 'ambient pool has a soft-theme variant')
   assert.ok(pulseCss.includes('body.motion-off'), 'Reduce Motion still hides the pulse')
+  // v3.4.0 — the pulse lives under the composer: the layer sinks below the capsule
+  assert.ok(pulseCss.includes('--pulse-sink'), 'pulse layer sinks below the capsule so the under-glow is visible')
+  assert.ok(/\.active \.bottomGlow\s*\{[^}]*opacity:\s*0\.\d+/.test(pulseCss), 'under-light bar is visible when active')
 
   const composerCss = read('src/components/chatInput/ChatInput.module.css')
   assert.ok(!composerCss.includes('--gemo-composer-ambient'), 'composer ambient/lift shadows are removed')
@@ -211,8 +241,31 @@ test('Wide seamless Gemini pulse, iPhone Notifications sheet, Arabic RTL compose
   assert.ok(sessionCss.includes('overflow: hidden'), 'clips wide decorative pulse cleanly inside SessionView')
 
   const env = pulseMath.computePulseEnvelope(0.45, false)
-  assert.equal(pulseMath.sampleStarCell(600, 10, 1200, 220, env, 1.2, false), null, 'top border feathers smoothly to zero')
-  assert.equal(pulseMath.sampleStarCell(600, 218, 1200, 220, env, 1.2, false), null, 'bottom border feathers smoothly to zero')
+  const wide = { width: 1200, height: 310, capsuleTop: 190, capsuleBottom: 250, clipLeft: 0, clipRight: 1200 }
+  const tone = pulseMath.PULSE_TONE.dark
+  assert.equal(pulseMath.sampleStarCell(600, 4, wide, env, 1.2, tone), null, 'top border feathers smoothly to zero')
+  assert.equal(pulseMath.sampleStarCell(600, 306, wide, env, 1.2, tone), null, 'bottom border feathers smoothly to zero')
+
+  // The hero pool is anchored to the capsule's bottom edge: expanding the inline
+  // panel grows the canvas upward but the light never drifts away from the box.
+  const poolsShort = pulseMath.computeGlowPools(wide, env, tone)
+  const tall = { ...wide, height: 420, capsuleTop: 130, capsuleBottom: 190 }
+  const poolsTall = pulseMath.computeGlowPools(tall, env, tone)
+  assert.equal(poolsShort.under.cy, wide.capsuleBottom + 8, 'under-glow sits just beneath the capsule')
+  assert.ok(poolsShort.under.cy > poolsShort.under.cy - 1 && poolsShort.wingLeft.cy <= wide.capsuleBottom, 'wings flank the lower half')
+  assert.equal(poolsTall.under.cy - tall.capsuleBottom, poolsShort.under.cy - wide.capsuleBottom, 'anchor offset is identical for any canvas height')
+  assert.ok(poolsShort.under.alpha > 0 && poolsShort.under.rx > poolsShort.wingLeft.rx, 'under-glow is the widest, brightest pool')
+
+  // Body signature: theme and motion only — unrelated class toggles are ignored
+  const body = (attrs, cls) => ({
+    hasAttribute: (name) => attrs.includes(name),
+    classList: { contains: (name) => cls.includes(name) },
+  })
+  assert.equal(pulseMath.computeBodySignature(body([], []), false), 'light|live')
+  assert.equal(pulseMath.computeBodySignature(body(['data-ds-dark-theme'], ['modal-open']), false), 'dark|live')
+  assert.equal(pulseMath.computeBodySignature(body(['data-ds-dark-theme'], ['motion-off']), false), 'dark|still')
+  assert.equal(pulseMath.computeBodySignature(body(['data-ds-dark-theme', 'data-ds-soft-theme'], []), true), 'soft|still')
+  assert.equal(pulseMath.resolvePulseTheme(body(['data-ds-dark-theme', 'data-ds-soft-theme'], [])), 'soft')
 
   // 2. iPhone & Android Notifications sheet UI/UX + safe-area + RTL
   const notifyCss = read('src/components/notifications/NotificationCenter.module.css')
@@ -256,4 +309,46 @@ test('Wide seamless Gemini pulse, iPhone Notifications sheet, Arabic RTL compose
   assert.ok(speechSrc.includes('EMPTY_RESTART_MAX'), 'caps empty recognition restart loops')
 })
 
+test('v3.4.0 upload extensions: lowercased + de-duplicated by construction, camelCase entries now match, 2027 types present', async () => {
+  const extsMod = await loadTs('src/services/uploadExts.ts')
+  const list = extsMod.ACCEPT_FILE_EXTS
+  assert.ok(list.length > 1000, `list has ${list.length} entries`)
+  assert.equal(new Set(list).size, list.length, 'no duplicates')
+  assert.equal(list.some((ext) => ext !== ext.toLowerCase()), false, 'every extension is lowercase')
+  for (const ext of ['heic', 'heif', 'mp4', 'webm', 'mp3', 'wav', 'zip', 'jsonl', 'vcf', 'wasm', 'tmtheme', 'tmlanguage']) {
+    assert.ok(list.includes(ext), `${ext} is accepted`)
+  }
+  // attachments.ts pulls zustand, so its lookup is verified against the same
+  // normalized list it imports (the source is checked for the Set-based probe).
+  const ext = (name) => name.slice(name.lastIndexOf('.') + 1).toLowerCase()
+  const accepted = new Set(list)
+  assert.equal(accepted.has(ext('photo tmTheme.HEIC')), true, 'case never blocks a supported file')
+  assert.equal(accepted.has(ext('notes.TMLANGUAGE')), true, 'camelCase entries are reachable')
+  assert.equal(accepted.has(ext('script.exe')), false, 'unknown extension still rejected')
+  const attachmentsSrc = read('src/services/attachments.ts')
+  assert.ok(attachmentsSrc.includes('ACCEPTED_EXT_SET = new Set<string>(ACCEPTED_EXTS)'), 'lookup is a Set, not a linear scan')
+  assert.ok(attachmentsSrc.includes('ACCEPTED_EXT_SET.has(getFileExt(name))'), 'probe is lowercased before the Set lookup')
+})
 
+test('v3.4.0 themes: Soft is a complete warm family, the palette offers it, and the shell carries per-scheme theme-color', () => {
+  const themeCss = read('src/app/theme.css')
+  const softBlock = themeCss.slice(themeCss.indexOf('body[data-ds-dark-theme][data-ds-soft-theme] {'))
+  for (const token of [
+    '--dsw-alias-label-primary:',
+    '--dsw-alias-label-secondary:',
+    '--dsw-alias-border-l2:',
+    '--dsw-alias-brand-primary:',
+    '--dsw-alias-interactive-bg-hover:',
+    '--dsw-alias-state-success-primary:',
+  ]) {
+    assert.ok(softBlock.includes(token), `soft theme defines ${token}`)
+  }
+  const palette = read('src/components/palette/CommandPalette.tsx')
+  assert.ok(palette.includes("value: 'soft'") && palette.includes('paletteThemeSoft'), 'command palette can switch to Soft')
+  assert.ok(read('src/i18n/en.ts').includes('paletteThemeSoft'), 'palette Soft label is translated')
+  const shell = read('index.html')
+  assert.ok(shell.includes('media="(prefers-color-scheme: dark)"'), 'shell ships a per-scheme theme-color')
+  assert.equal(existsSync(resolve(root, 'src/index.html')), false, 'stale duplicate shell is gone')
+  const composerCss = read('src/components/chatInput/ChatInput.module.css')
+  assert.ok(composerCss.includes('--gemo-sweep-bolt'), 'skill-chip bolt colour follows the theme (was invisible white in light)')
+})

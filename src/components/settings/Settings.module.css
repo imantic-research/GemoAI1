@@ -263,9 +263,11 @@
   margin-bottom: 6px;
 }
 
+/* v3.4.0 — رموز الثيم بدل القيم الحرفية الباردة: الثيم الناعم كان يعرض
+   بطاقات رمادية زرقاء على قاعدة بنية. القيم في الفاتح/الداكن لم تتغير. */
 :global(body[data-ds-dark-theme]) .settingsCard {
-  background: rgb(35, 36, 39);
-  border-color: rgba(255, 255, 255, 0.08);
+  background: var(--dsw-alias-bg-elevated);
+  border-color: var(--dsw-alias-border-l1);
 }
 
 .settingsCard > .cell {
@@ -885,14 +887,9 @@
 }
 
 .pageNav .navItem.navItemActive {
-  background: rgb(232, 240, 254);
-  color: rgb(26, 115, 232);
+  background: var(--dsw-alias-interactive-bg-selected);
+  color: var(--dsw-alias-brand-text);
   font-weight: 600;
-}
-
-:global(body[data-ds-dark-theme]) .pageNav .navItem.navItemActive {
-  background: rgba(138, 180, 248, 0.14);
-  color: rgb(138, 180, 248);
 }
 
 .pageBody .pageContent {
