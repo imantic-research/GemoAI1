@@ -59,11 +59,13 @@ test('panel polish: translations shortened and small-phone sizes are precise', (
   }
 })
 
-test('panel polish: effort label tracks selection and renders clean rail with stop labels', () => {
+test('panel polish: effort label tracks selection and renders original clean capsule rail without frost', () => {
   const tsx = read('src/components/session/EffortControl.tsx')
   assert.ok(tsx.includes('previewLabel'), 'the label follows the dragged effort level')
-  assert.ok(tsx.includes('stopLabels'), 'discrete stop labels are clickable')
+  assert.ok(!tsx.includes('RefreshCw') && !tsx.includes('styles.sub'), 'no reset button or subtitle clutter')
+  assert.ok(!tsx.includes('frostSheen') && !tsx.includes('frostFlakes'), 'snow/frost elements are gone')
   const css = read('src/components/session/EffortControl.module.css')
-  assert.ok(block(css, '.rail').includes('inset-inline: 0'), 'the precision slider rail spans inline')
+  assert.ok(css.includes('effort-value-in'), 'value enter animation is preserved')
+  assert.ok(block(css, '.rail').includes('inset: 0'), 'the original capsule rail spans the slider track')
   assert.ok(css.includes('body.motion-off'), 'motion-off disables EffortControl animations')
 })

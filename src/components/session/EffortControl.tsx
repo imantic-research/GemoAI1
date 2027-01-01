@@ -21,21 +21,23 @@ import { closeComposerPanel, useComposerPanel } from '../chatInput/composerPanel
 import styles from './EffortControl.module.css'
 
 /**
- * EffortControl — clean, tactile inline reasoning-effort selector inside the
- * composer. No snow, frost, shimmer, or particle effects.
+ * v-next — لوحة الجهد صارت داخلية داخل الـ composer: تنفتح من صف «Effort ›»
+ * داخل لوحة النموذج فتبَدّل العرض في نفس الـ slot، وتتمدد/تنكمش بحركة سلايد
+ * مع الصندوق — بلا نافذة عائمة ولا إطار. الرأس = القيمة الحالية + «Thinking» +
+ * زر إعادة التعيين، وتحته المنزلق الأفقي بنقاط المستويات المدعومة فعلاً.
+ * البوابة المنطقية باقية: بلا تفكير مفعّل لا جهد أصلاً.
  */
 
 const levelLabel = (level: EffortLevel, t: ReturnType<typeof useTranslate>): string =>
   t(EFFORT_LEVEL_KEYS[level] as TranslationKey)
 
-const LEVEL_HINTS: Record<EffortLevel | 'auto', string> = {
-  auto: 'Let the model pick the right thinking depth.',
-  minimal: 'Fastest replies with light reasoning.',
-  low: 'Quick reasoning for straightforward questions.',
-  medium: 'Balanced depth for everyday work.',
-  high: 'Thorough analysis for harder problems.',
-  xhigh: 'Extended multi-step reasoning and checks.',
-  max: 'Deepest possible reasoning budget.',
+const LEVEL_COLORS: Record<EffortLevel, string> = {
+  minimal: '#14b8a6',
+  low: '#22c55e',
+  medium: 'var(--dsw-alias-brand-primary)',
+  high: '#ef4444',
+  xhigh: '#f97316',
+  max: '#b91c1c',
 }
 
 export const EffortControl = ({
@@ -72,12 +74,15 @@ export const EffortControl = ({
   const activeLevel =
     current !== undefined && supported.includes(current) ? current : undefined
 
+  /* البوابة المنطقية: بلا تفكير فعّال لا متحكم جهد أصلاً. */
   const gated = !active || !modelId || supported.length === 0 || !effectiveThinking
 
+  /* محطات المنزلق: Auto (بلا قيمة) + كل مستوى يدعمه النموذج فعلاً. */
   const stops: (EffortLevel | null)[] = [null, ...supported]
   const selectedIndex = activeLevel ? supported.indexOf(activeLevel) + 1 : 0
   const fillFraction = stops.length > 1 ? selectedIndex / (stops.length - 1) : 0
 
+  /* إغلاق بأي نقر خارج الصندوق — نفس قاعدة لوحة النموذج. */
   useEffect(() => {
     if (!open) {
       return
@@ -99,15 +104,34 @@ export const EffortControl = ({
     setModelEffort(active.id, modelId, level ?? undefined)
   }
 
+  /* ---------- السحب المستمر للمقبض + النقر على المسار ---------- */
   const sliderRef = useRef<HTMLDivElement | null>(null)
   const knobRef = useRef<HTMLSpanElement | null>(null)
   const dragRef = useRef<{ pointerId: number; fraction: number } | null>(null)
   const detachDragRef = useRef<(() => void) | null>(null)
   const [dragging, setDragging] = useState(false)
   const [dragFraction, setDragFraction] = useState<number | null>(null)
-  const [trackWidth, setTrackWidth] = useState(0)
+  const [track, setTrack] = useState({ width: 0, knob: 26 })
+  const [pulsing, setPulsing] = useState(false)
+  const prevSelectedRef = useRef(selectedIndex)
 
   const shownFraction = dragging && dragFraction !== null ? dragFraction : fillFraction
+
+  /* مواضع النقاط والمقبض: من العرض الفعلي للمسار (بلا تأثر بحركة التحويل) مع هامش دائري متوازن. */
+  const TRACK_INSET = 4
+  const innerWidth = Math.max(0, track.width - TRACK_INSET * 2 - track.knob)
+  const xForFraction = (fraction: number) => {
+    const clamped = Math.max(0, Math.min(1, fraction))
+    return track.width > 0
+      ? TRACK_INSET + track.knob / 2 + clamped * innerWidth
+      : clamped * track.width
+  }
+  const posForFraction = (fraction: number) =>
+    track.width > 0 ? `${xForFraction(fraction)}px` : `${Math.max(0, Math.min(1, fraction)) * 100}%`
+  const fillWidthStyle =
+    track.width > 0
+      ? `${xForFraction(shownFraction) + track.knob / 2 + TRACK_INSET}px`
+      : `calc(${shownFraction * 100}% + ${track.knob / 2 + TRACK_INSET}px)`
 
   useLayoutEffect(() => {
     if (!open || gated) {
@@ -118,8 +142,9 @@ export const EffortControl = ({
       return
     }
     const measure = () => {
-      const next = slider.clientWidth
-      setTrackWidth((prev) => (prev === next ? prev : next))
+      const width = slider.clientWidth
+      const knob = knobRef.current?.offsetWidth ?? 24
+      setTrack((prev) => (prev.width === width && prev.knob === knob ? prev : { width, knob }))
     }
     measure()
     const observer = new ResizeObserver(measure)
@@ -127,16 +152,26 @@ export const EffortControl = ({
     return () => observer.disconnect()
   }, [open, gated, supported.length])
 
+  useEffect(() => {
+    const prev = prevSelectedRef.current
+    prevSelectedRef.current = selectedIndex
+    if (selectedIndex > prev) {
+      setPulsing(true)
+    }
+  }, [selectedIndex])
+
   const fractionFromClientX = (clientX: number): number => {
     const slider = sliderRef.current
     if (!slider) {
       return 0
     }
     const rect = slider.getBoundingClientRect()
-    if (rect.width <= 0) {
+    const knobSize = knobRef.current?.offsetWidth ?? 22
+    const inner = rect.width - TRACK_INSET * 2 - knobSize
+    if (inner <= 0) {
       return 0
     }
-    const raw = (clientX - rect.left) / rect.width
+    const raw = (clientX - rect.left - TRACK_INSET - knobSize / 2) / inner
     const logical = getComputedStyle(slider).direction === 'rtl' ? 1 - raw : raw
     return Math.max(0, Math.min(1, logical))
   }
@@ -179,7 +214,7 @@ export const EffortControl = ({
       if (commit) {
         const index = indexFromFraction(drag.fraction)
         if (index !== selectedIndex) {
-          selectLevel(stops[index] ?? null)
+          selectLevel(stops[index])
         }
       }
     }
@@ -205,12 +240,12 @@ export const EffortControl = ({
       return
     }
     const target = event.target as HTMLElement
-    if (target.closest('[data-effort-knob]')) {
+    if (target.closest('button') || target.closest('[data-effort-knob]')) {
       return
     }
     const index = indexFromFraction(fractionFromClientX(event.clientX))
     if (index !== selectedIndex) {
-      selectLevel(stops[index] ?? null)
+      selectLevel(stops[index])
     }
   }
 
@@ -220,22 +255,7 @@ export const EffortControl = ({
       closeComposerPanel()
       return
     }
-    if (event.key === 'Home') {
-      event.preventDefault()
-      selectLevel(stops[0] ?? null)
-      return
-    }
-    if (event.key === 'End') {
-      event.preventDefault()
-      selectLevel(stops[stops.length - 1] ?? null)
-      return
-    }
-    if (
-      event.key !== 'ArrowLeft' &&
-      event.key !== 'ArrowRight' &&
-      event.key !== 'ArrowUp' &&
-      event.key !== 'ArrowDown'
-    ) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
       return
     }
     event.preventDefault()
@@ -252,18 +272,21 @@ export const EffortControl = ({
     }
     const nextIndex = Math.max(0, Math.min(stops.length - 1, selectedIndex + delta))
     if (nextIndex !== selectedIndex) {
-      selectLevel(stops[nextIndex] ?? null)
+      selectLevel(stops[nextIndex])
     }
   }
 
+  /* إن أُغلقت البوابة (التفكير أُطفئ من مكان آخر) واللوحة مفتوحة تُغلق فوراً. */
   useEffect(() => {
     if (gated && open) {
       closeComposerPanel()
     }
   }, [gated, open])
 
+  /* تنظيف مستمعي السحب إن أُغلقت اللوحة أثناء السحب. */
   useEffect(() => () => detachDragRef.current?.(), [])
 
+  /* تركيز اللوحة عند فتحها كي تعمل الأسهم فوراً (فتح من لوحة المفاتيح أو الماوس). */
   useEffect(() => {
     if (!open || gated) {
       return
@@ -281,8 +304,8 @@ export const EffortControl = ({
   const previewIndex = dragging && dragFraction !== null ? indexFromFraction(dragFraction) : selectedIndex
   const previewLevel = stops[previewIndex] ?? null
   const previewLabel = previewLevel ? levelLabel(previewLevel, t) : t('modelEffortAuto')
-  const previewHint = LEVEL_HINTS[previewLevel ?? 'auto']
-  const knobOffsetPx = Math.max(0, Math.min(trackWidth, shownFraction * trackWidth))
+  const fillColor = previewLevel ? LEVEL_COLORS[previewLevel] : 'var(--dsw-alias-label-tertiary)'
+  const isHigh = previewLevel === 'high' || previewLevel === 'xhigh' || previewLevel === 'max'
 
   return panel === 'effort' && slot
     ? createPortal(
@@ -295,81 +318,74 @@ export const EffortControl = ({
           onKeyDown={onMenuKeyDown}
         >
           <div className={styles.head}>
-            <div className={styles.titleBlock}>
-              <div className={styles.titleRow}>
-                <span className={styles.label}>{t('modelEffortLabel')}</span>
-                <span className={styles.activeValue}>{previewLabel}</span>
-              </div>
-              <p className={styles.hint}>{previewHint}</p>
-            </div>
-            {selectedIndex > 0 ? (
-              <button
-                type="button"
-                className={styles.resetButton}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => selectLevel(null)}
-              >
-                {t('modelEffortAuto')}
-              </button>
-            ) : null}
+            <span key={previewLevel ?? 'auto'} className={styles.value}>
+              {previewLabel}
+            </span>
           </div>
-
           <div
             ref={sliderRef}
-            className={clsx(styles.slider, dragging && styles.sliderDragging)}
+            className={clsx(
+              styles.slider,
+              dragging && styles.sliderDragging,
+              isHigh && styles.sliderHigh,
+              pulsing && styles.sliderPulse
+            )}
             style={
               {
                 '--fill': `${shownFraction * 100}%`,
-                '--knob-x': `${knobOffsetPx}px`,
+                '--fill-px': fillWidthStyle,
+                '--fill-color': fillColor,
               } as CSSProperties
             }
             onClick={onTrackClick}
           >
             <div className={styles.rail} aria-hidden>
               <span className={styles.railFill} />
+              {/* v3.8.0 — المقبض يتحرك بـ transform فقط (--knob-x بالبكسل) فيبقى
+                  على مسار المُركِّب بلا إعادة layout لكل إطار؛ قبل القياس الأول
+                  (useLayoutEffect قبل الرسم) يقع بنسبة مئوية كاحتياط. */}
+              <span
+                ref={knobRef}
+                className={styles.knob}
+                data-effort-knob=""
+                style={
+                  track.width > 0
+                    ? ({ ['--knob-x' as string]: `${xForFraction(shownFraction)}px` } as CSSProperties)
+                    : ({ insetInlineStart: `${shownFraction * 100}%` } as CSSProperties)
+                }
+                onPointerDown={startDrag}
+                onAnimationEnd={() => setPulsing(false)}
+              />
+            </div>
+            <div className={styles.stops}>
               {stops.map((level, index) => {
+                const label = level ? levelLabel(level, t) : t('modelEffortAuto')
                 const fraction = stops.length > 1 ? index / (stops.length - 1) : 0
                 return (
-                  <span
+                  <button
                     key={level ?? 'auto'}
+                    type="button"
+                    role="option"
+                    aria-selected={selectedIndex === index}
+                    aria-label={label}
+                    title={label}
                     className={clsx(
-                      styles.tick,
-                      index <= previewIndex && styles.tickActive
+                      styles.stop,
+                      selectedIndex === index && styles.stopSelected,
+                      index < selectedIndex && styles.stopPassed
                     )}
-                    style={{ insetInlineStart: `${fraction * 100}%` }}
-                  />
+                    style={{ insetInlineStart: posForFraction(fraction) }}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => selectLevel(level)}
+                  >
+                    <span className={styles.dot} aria-hidden />
+                  </button>
                 )
               })}
             </div>
-            <span
-              ref={knobRef}
-              className={styles.knob}
-              data-effort-knob=""
-              onPointerDown={startDrag}
-            />
-          </div>
-
-          <div className={styles.stopLabels}>
-            {stops.map((level, index) => {
-              const label = level ? levelLabel(level, t) : t('modelEffortAuto')
-              const isSelected = selectedIndex === index
-              return (
-                <button
-                  key={level ?? 'auto'}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  className={clsx(styles.stopButton, isSelected && styles.stopButtonSelected)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => selectLevel(level)}
-                >
-                  {label}
-                </button>
-              )
-            })}
           </div>
         </div>,
-        slot
+        slot,
       )
     : null
 }

@@ -43,6 +43,13 @@
   padding-bottom: 24px;
 }
 
+@media not all and (min-width: 640px) {
+  .column {
+    max-width: calc(100% - 28px);
+    padding-bottom: 18px;
+  }
+}
+
 /* 消息箱本身：永不成为布局宽度的来源（子元素超宽一律向下换行 / 内部滚动） */
 .column > * {
   min-width: 0;

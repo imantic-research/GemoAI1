@@ -1,14 +1,17 @@
 /**
- * EffortControl — clean, tactile inline reasoning-effort selector inside the
- * composer. Strictly token-driven, zero snow/frost/particle animations.
+ * EffortControl — Inline reasoning-effort capsule slider inside the composer.
+ * Preserves all inline-panel contracts (no floating frame, full composer width,
+ * motion-off compliance) with a clean recessed capsule track and detent stops.
  */
 
 .menu {
   box-sizing: border-box;
   width: 100%;
-  padding: 10px 6px 8px;
+  padding: 6px 2px 10px;
   outline: none;
-  animation: effort-panel-in 220ms var(--ds-ease-open, cubic-bezier(0.2, 0, 0, 1)) both;
+  /* v3.8.0 — دخول اللوحة بمنحنى الفتح نفسه الذي يتمدد به الصندوق (340ms)،
+     فيقرأ كحركة واحدة لا حركتين متعارستين. */
+  animation: effort-panel-in 300ms var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
 }
 
 @keyframes effort-panel-in {
@@ -23,84 +26,49 @@
   }
 }
 
+/* ---------- Head: centered effort label ---------- */
 .head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 2px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px 0;
+  min-height: 22px;
+  text-align: center;
 }
 
-.titleBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.titleRow {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.label {
-  font-size: 13px;
+.value {
+  display: inline-block;
+  font-size: 14.5px;
   font-weight: 600;
-  line-height: 1.35;
-  color: var(--dsw-alias-label-primary);
-}
-
-.activeValue {
-  font-size: 12.5px;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+  line-height: 22px;
+  letter-spacing: -0.015em;
   font-variant-numeric: tabular-nums;
-}
-
-.hint {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.resetButton {
-  flex: none;
-  min-height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
-}
-
-.resetButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+  transform-origin: center center;
   color: var(--dsw-alias-label-primary);
+  animation: effort-value-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.resetButton:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+@keyframes effort-value-in {
+  /* v3.8.0 — بلا blur(2px) عند الدخول: فلتر التمويه مسار مُركِّب مكلف وقد
+     أُزيل من بقية النظام (motion.css v2.2)؛ الحركة opacity/transform فقط. */
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-/* ---------- Precision track ---------- */
+/* ---------- Recessed capsule slider ---------- */
 
 .slider {
   position: relative;
-  height: 28px;
-  margin: 12px 10px 4px;
+  height: 32px;
+  margin: 10px 4px 0;
   touch-action: none;
   user-select: none;
   cursor: pointer;
@@ -108,73 +76,82 @@
 
 .rail {
   position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  height: 4px;
+  inset: 0;
   border-radius: 999px;
-  background: var(--dsw-alias-border-l2);
-  transform: translateY(-50%);
+  overflow: hidden;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition:
+    border-color 0.24s ease,
+    background-color 0.24s ease;
+}
+
+:global(body[data-ds-dark-theme]) .rail {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .railFill {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  width: var(--fill, 0%);
+  width: var(--fill-px, var(--fill, 0%));
+  min-width: 30px;
   border-radius: 999px;
-  background: var(--dsw-alias-brand-primary);
-  transition: width 180ms cubic-bezier(0.2, 0, 0, 1);
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--fill-color, var(--dsw-alias-brand-primary)) 84%, transparent),
+    var(--fill-color, var(--dsw-alias-brand-primary))
+  );
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--fill-color, #3b82f6) 24%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition:
+    width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.3s ease,
+    box-shadow 0.28s ease;
 }
 
-.tick {
-  position: absolute;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
-  border: 1.5px solid var(--dsw-alias-border-l2);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  transition: border-color 160ms ease, background-color 160ms ease;
-}
-
-:global([dir='rtl']) .tick {
-  transform: translate(50%, -50%);
-}
-
-.tickActive {
-  border-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-brand-primary);
-}
-
+/* Pearlescent thumb gliding cleanly inside the 32px capsule.
+   v3.8.0 — كان المقبض يتحرك بـ inset-inline-start (خاصية layout تُعاد حساب
+   الصفحة معها كل إطار)؛ صار transform فقط: translateX(--knob-x) مع زنبرك
+   مخمّد linear() حيث يُدعم، فيبقى الانزلاق على مسار المُركِّب بلا رجفة. */
 .knob {
   position: absolute;
   top: 50%;
   inset-inline-start: 0;
   z-index: 2;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: var(--dsw-alias-bg-layer-1, #ffffff);
-  border: 2px solid var(--dsw-alias-brand-primary);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f5f9 82%, #e2e8f0 100%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.22),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
   cursor: grab;
-  transform: translate(calc(-50% + var(--knob-x, 0px)), -50%) scale(1);
+  transform: translate(calc(-50% + var(--knob-x, 0px)), -50%) scale(var(--knob-scale, 1));
   transition:
-    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 140ms ease;
+    transform 0.3s cubic-bezier(0.34, 1.36, 0.64, 1),
+    box-shadow 0.25s ease;
   will-change: transform;
 }
 
-:global([dir='rtl']) .knob {
-  transform: translate(calc(50% - var(--knob-x, 0px)), -50%) scale(1);
+@supports (transition-timing-function: linear(0, 1)) {
+  .knob {
+    transition:
+      transform 0.4s var(--ds-ease-spring, cubic-bezier(0.34, 1.36, 0.64, 1)),
+      box-shadow 0.25s ease;
+  }
 }
 
-.knob:hover {
-  box-shadow:
-    0 0 0 4px var(--dsw-alias-brand-primary-opacity-12),
-    0 1px 4px rgba(0, 0, 0, 0.18);
+:global([dir='rtl']) .knob {
+  transform: translate(calc(50% - var(--knob-x, 0px)), -50%) scale(var(--knob-scale, 1));
 }
 
 .sliderDragging .railFill,
@@ -184,99 +161,143 @@
 
 .sliderDragging .knob {
   cursor: grabbing;
-  transform: translate(calc(-50% + var(--knob-x, 0px)), -50%) scale(1.12);
+  --knob-scale: 1.09;
+}
+
+/* High effort levels: crisp luminous halo */
+.sliderHigh .knob {
+  --knob-scale: 1.05;
   box-shadow:
-    0 0 0 5px var(--dsw-alias-brand-primary-opacity-12),
+    0 0 0 3px color-mix(in srgb, rgba(255, 255, 255, 0.72) 55%, var(--fill-color)),
+    0 0 14px color-mix(in srgb, var(--fill-color) 62%, transparent),
     0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
-:global([dir='rtl']) .sliderDragging .knob {
-  transform: translate(calc(50% - var(--knob-x, 0px)), -50%) scale(1.12);
+@keyframes effort-knob-pulse {
+  0% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--fill-color) 55%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  55% {
+    box-shadow:
+      0 0 0 8px color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 0 18px color-mix(in srgb, var(--fill-color) 42%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.2);
+  }
+
+  100% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--fill-color) 0%, transparent),
+      0 2px 6px rgba(0, 0, 0, 0.2);
+  }
 }
 
-/* ---------- Stop label row ---------- */
+@keyframes effort-fill-flash {
+  0% {
+    filter: brightness(1);
+  }
 
-.stopLabels {
+  35% {
+    filter: brightness(1.24) saturate(1.12);
+  }
+
+  100% {
+    filter: brightness(1);
+  }
+}
+
+.sliderPulse .knob {
+  animation: effort-knob-pulse 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sliderPulse .railFill {
+  animation: effort-fill-flash 0.5s ease-out;
+}
+
+/* Discrete detent dots inside the capsule */
+.stops {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.stop {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 0;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 2px;
-  margin-top: 2px;
-}
-
-.stopButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 30px;
-  padding: 2px 4px;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
-  font: inherit;
-  font-size: 11.5px;
-  font-weight: 500;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  border-radius: 50%;
+  background: none;
   cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
-}
-
-.stopButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-
-.stopButtonSelected {
-  color: var(--dsw-alias-label-primary);
-  font-weight: 600;
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.stopButton:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.28));
+  }
 }
 
-@media not all and (min-width: 768px) {
-  .menu {
-    padding: 10px 4px 6px;
+:global([dir='rtl']) .stop {
+  transform: translate(50%, -50%);
+}
+
+.dot {
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 28%, transparent);
+  transition:
+    background-color 0.16s var(--ds-ease-in-out, ease-in-out),
+    opacity 0.14s ease,
+    transform 0.16s ease;
+}
+
+.stopPassed .dot {
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 4px rgba(255, 255, 255, 0.5);
+}
+
+.stopSelected .dot {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+/* ---------- Narrow phones (<360px) ---------- */
+@media not all and (min-width: 360px) {
+  .head {
+    gap: 6px;
+  }
+
+  .value {
+    font-size: 13px;
   }
 
   .slider {
-    height: 32px;
-    margin: 12px 12px 4px;
+    height: 30px;
+    margin: 9px 3px 0;
   }
 
   .knob {
-    width: 22px;
-    height: 22px;
-  }
-
-  .stopButton {
-    min-height: 40px;
-    font-size: 10.5px;
-    letter-spacing: -0.01em;
-    padding: 2px 1px;
-  }
-
-  .resetButton {
-    min-height: 34px;
+    width: 20px;
+    height: 20px;
   }
 }
 
+/* ---------- Motion switch (controlled strictly by Settings → Reduce Motion) ---------- */
 :global(body.motion-off) .menu,
+:global(body.motion-off) .value,
 :global(body.motion-off) .railFill,
-:global(body.motion-off) .tick,
-:global(body.motion-off) .knob,
-:global(body.motion-off) .stopButton,
-:global(body.motion-off) .resetButton {
+:global(body.motion-off) .knob {
   animation: none !important;
   transition: none !important;
 }
+

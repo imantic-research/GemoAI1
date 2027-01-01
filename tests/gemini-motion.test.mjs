@@ -108,7 +108,13 @@ test('UI fixes: dot-free welcome, mobile New Chat icon, and clean snow-free Effo
 
   const effortTsx = read('src/components/session/EffortControl.tsx')
   assert.ok(!effortTsx.includes('frostSheen') && !effortTsx.includes('frostFlakes'), 'frost elements removed from EffortControl')
-  assert.ok(effortTsx.includes('stopLabels'), 'clickable stop labels are rendered')
+  assert.ok(effortTsx.includes('styles.railFill'), 'original capsule railFill is preserved')
+  assert.ok(effortTsx.includes('data-effort-knob'), 'original draggable knob is preserved')
+
+  const effortCss = read('src/components/session/EffortControl.module.css')
+  assert.ok(effortCss.includes('justify-content: center'), 'original centered effort label is preserved')
+  assert.ok(effortCss.includes('effort-value-in'), 'original value enter animation is preserved')
+  assert.ok(!effortCss.includes('#e0f2fe') && !effortCss.includes('#7dd3fc'), 'no cyan frost tint remains')
 
   const chatInput = read('src/components/chatInput/ChatInput.tsx')
   assert.ok(!chatInput.includes('ComposerSnowOverlay'), 'composer no longer mounts falling snow overlay')
