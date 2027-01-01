@@ -24,9 +24,7 @@ import {
 } from '../../services/providers/store.js'
 import {
   getModelCapabilities,
-  runProviderDiagnostics,
   type ModelCapabilityReport,
-  type ProviderDiagnosticsReport,
 } from '../../services/providers/capabilityRegistry.js'
 import { useAuth } from '../../services/auth/store.js'
 import { signInAvailable } from '../../services/auth/firebase.js'
@@ -37,7 +35,6 @@ import type { Provider, ProviderKind } from '../../services/providers/types.js'
 import { notifyTestResult } from '../../services/notifications/store.js'
 import { Button } from '../base/Button.js'
 import { IconButton } from '../base/IconButton.js'
-import { Select } from '../base/Select.js'
 import { openSignIn } from '../auth/signInDialogState.js'
 import { ProviderBrandLogo, providerBrandId } from './providerLogos.js'
 import settingsStyles from './Settings.module.css'
@@ -92,27 +89,7 @@ const formatContext = (tokens: number): string => {
   return String(tokens)
 }
 
-/* القائمة المنسدلة للنموذج: مدخل Custom + مزودون مختارون (كما في الصورة:
- * OpenRouter أولاً) + More providers… الذي يفتح الكتالوج الكامل. */
-const CURATED_ENTRY_IDS = [
-  'openrouter',
-  'openai',
-  'codex',
-  'anthropic',
-  'google-gemini',
-  'xai',
-  'deepseek',
-  'zai',
-  'mistral',
-  'groq',
-  'cerebras',
-  'together',
-  'ollama-local',
-  'lmstudio',
-] as const
-
 const CUSTOM_ID = 'custom'
-const MORE_ID = '__more'
 
 const catalogEntryById = (id: string): ProviderCatalogEntry | null =>
   PROVIDER_CATALOG.find((entry) => entry.id === id) ?? null
@@ -678,37 +655,8 @@ const ProviderFormPanel = ({
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const [checking, setChecking] = useState(false)
-  const [diagnostics, setDiagnostics] = useState<ProviderDiagnosticsReport | null>(null)
 
-  const entry = entryId === CUSTOM_ID || entryId === MORE_ID ? null : catalogEntryById(entryId)
-  const browsing = entryId === MORE_ID
-
-  const applyEntry = (picked: ProviderCatalogEntry) => {
-    setName(picked.name)
-    setBaseUrl(picked.baseUrl)
-    setProtocolChoice(providerKindFor(picked.baseUrl, null))
-    setModelId(picked.models[0]?.id ?? '')
-    setError(null)
-  }
-
-  const onEntryChange = (value: string) => {
-    setEntryId(value)
-    setError(null)
-    if (value === MORE_ID) {
-      return
-    }
-    if (value === CUSTOM_ID) {
-      setName(editing ? hostOf(normalizeBaseUrl(baseUrl)) || saved?.name || '' : '')
-      setBaseUrl(editing ? baseUrl : '')
-      setModelId('')
-      return
-    }
-    const picked = catalogEntryById(value)
-    if (picked) {
-      applyEntry(picked)
-    }
-  }
+  const entry = entryId === CUSTOM_ID ? null : catalogEntryById(entryId)
 
   const onBaseUrlChange = (value: string) => {
     const previous = normalizeBaseUrl(baseUrl)
@@ -744,11 +692,6 @@ const ProviderFormPanel = ({
   })()
 
   const chosenModel = modelId.trim()
-  const capabilityModel = saved?.models.find((item) => item.id === chosenModel)
-  const capabilityReport =
-    saved && capabilityModel
-      ? getModelCapabilities({ id: saved.id, kind: saved.kind, baseUrl: saved.baseUrl }, capabilityModel)
-      : null
 
   const entryChanged =
     editing &&
@@ -874,23 +817,6 @@ const ProviderFormPanel = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing, saved?.id, saved?.apiKey, saved?.baseUrl, saved?.models.length])
 
-  const checkProvider = async () => {
-    if (!saved || checking) {
-      return
-    }
-    setChecking(true)
-    try {
-      const report = await runProviderDiagnostics({
-        ...getProviderContext(saved),
-        models: saved.models,
-        defaultModel: chosenModel || saved.defaultModel,
-      })
-      setDiagnostics(report)
-    } finally {
-      setChecking(false)
-    }
-  }
-
   const remove = () => {
     setConfirming(false)
     if (editing && saved && removeProvider(saved.id)) {
@@ -904,18 +830,6 @@ const ProviderFormPanel = ({
   }
 
   const active = editing && activeId === saved!.id
-
-  const providerOptions = (() => {
-    const curated = CURATED_ENTRY_IDS.map((id) => catalogEntryById(id)).filter(
-      (item): item is ProviderCatalogEntry => item !== null
-    )
-    const extra = entry && !curated.some((item) => item.id === entry.id) ? [entry] : []
-    return [
-      { value: CUSTOM_ID, label: t('pcProviderCustom') },
-      ...[...curated, ...extra].map((item) => ({ value: item.id, label: item.name })),
-      { value: MORE_ID, label: t('pcProviderMore') },
-    ]
-  })()
 
   return (
     <div className={styles.panel}>
@@ -950,144 +864,60 @@ const ProviderFormPanel = ({
       <div className={styles.form}>
         <div className={styles.field}>
           <span className={styles.fieldLabelRow}>
-            <span className={styles.fieldLabel}>{t('pcSetupLabel')}</span>
+            <span className={styles.fieldLabel}>{t('pcUrlLabel')}</span>
           </span>
-          <Select
-            ariaLabel={t('pcSetupLabel')}
-            className={styles.providerSelect}
-            value={entryId}
-            options={providerOptions}
-            onChange={onEntryChange}
+          <input
+            className={styles.input}
+            value={baseUrl}
+            placeholder="https://api.openai.com/v1"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => onBaseUrlChange(event.target.value)}
           />
         </div>
-        {browsing ? (
-          <CatalogBrowser
-            onPick={(picked) => {
-              setEntryId(picked.id)
-              applyEntry(picked)
+        <div className={styles.field}>
+          <span className={styles.fieldLabelRow}>
+            <span className={styles.fieldLabel}>{t('pcApiKeyLabel')}</span>
+          </span>
+          <span className={styles.keyRow}>
+            <input
+              className={clsx(styles.input, styles.keyInput)}
+              type={showKey ? 'text' : 'password'}
+              value={apiKey}
+              placeholder={t('pcApiKeyPlaceholder')}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => {
+                setApiKey(event.target.value)
+                setError(null)
+              }}
+            />
+            <button
+              type="button"
+              className={styles.keyToggle}
+              aria-label={t(showKey ? 'pcHideKey' : 'pcShowKey')}
+              onClick={() => setShowKey((value) => !value)}
+            >
+              <HeroIcon name={showKey ? 'eye-off' : 'eye'} size={15} />
+            </button>
+          </span>
+        </div>
+        <div className={styles.field}>
+          <span className={styles.fieldLabelRow}>
+            <span className={styles.fieldLabel}>{t('pcModelLabel')}</span>
+          </span>
+          <ModelCombobox
+            value={modelId}
+            options={modelOptions}
+            placeholder={t(modelOptions.length > 0 ? 'pcModelListDefault' : 'pcModelPlaceholder')}
+            onChange={(next) => {
+              setModelId(next)
+              setError(null)
             }}
+            onRefresh={editing ? () => void refresh() : undefined}
+            refreshing={refreshing}
           />
-        ) : (
-          <>
-            <div className={styles.field}>
-              <span className={styles.fieldLabelRow}>
-                <span className={styles.fieldLabel}>{t('pcApiKeyLabel')}</span>
-              </span>
-              <span className={styles.keyRow}>
-                <input
-                  className={clsx(styles.input, styles.keyInput)}
-                  type={showKey ? 'text' : 'password'}
-                  value={apiKey}
-                  placeholder={t('pcApiKeyPlaceholder')}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(event) => {
-                    setApiKey(event.target.value)
-                    setError(null)
-                  }}
-                />
-                <button
-                  type="button"
-                  className={styles.keyToggle}
-                  aria-label={t(showKey ? 'pcHideKey' : 'pcShowKey')}
-                  onClick={() => setShowKey((value) => !value)}
-                >
-                  <HeroIcon name={showKey ? 'eye-off' : 'eye'} size={15} />
-                </button>
-              </span>
-            </div>
-            <div className={styles.field}>
-              <span className={styles.fieldLabelRow}>
-                <span className={styles.fieldLabel}>{t('pcUrlLabel')}</span>
-              </span>
-              <input
-                className={styles.input}
-                value={baseUrl}
-                placeholder={t('pcUrlHint')}
-                spellCheck={false}
-                onChange={(event) => onBaseUrlChange(event.target.value)}
-              />
-            </div>
-            <div className={styles.field}>
-              <span className={styles.fieldLabelRow}>
-                <span className={styles.fieldLabel}>{t('pcProtocolLabel')}</span>
-              </span>
-              <Select
-                ariaLabel={t('pcProtocolLabel')}
-                className={styles.providerSelect}
-                value={protocolChoice}
-                options={[
-                  { value: 'auto', label: t('pcProtocolAuto') },
-                  { value: 'openai', label: t('pcProtocolOpenAI') },
-                  { value: 'openai-responses', label: t('pcProtocolResponses') },
-                  { value: 'anthropic', label: t('pcProtocolAnthropic') },
-                  { value: 'gemini', label: t('pcProtocolGemini') },
-                ]}
-                onChange={(value) => {
-                  setProtocolChoice(value as 'auto' | ProviderKind)
-                  setError(null)
-                }}
-              />
-            </div>
-            <div className={styles.field}>
-              <span className={styles.fieldLabelRow}>
-                <span className={styles.fieldLabel}>{t('pcAdvanced')}</span>
-              </span>
-              <div className={styles.modelRowBlock}>
-                <span className={styles.fieldLabelSubtle}>{t('pcModelLabel')}</span>
-                <ModelCombobox
-                  value={modelId}
-                  options={modelOptions}
-                  placeholder={t(modelOptions.length > 0 ? 'pcModelListDefault' : 'pcModelPlaceholder')}
-                  onChange={(next) => {
-                    setModelId(next)
-                    setError(null)
-                  }}
-                  onRefresh={editing ? () => void refresh() : undefined}
-                  refreshing={refreshing}
-                />
-              </div>
-            </div>
-          </>
-        )}
-        {editing ? (
-          <div className={styles.diagnostics}>
-            <div className={styles.sectionHead}>
-              <span className={styles.sectionLabel}>{t('pcCapabilitiesLabel')}</span>
-              <Button variant="text" size="s" disabled={checking} onClick={() => void checkProvider()}>
-                {t(checking ? 'pcDiagnosticsChecking' : 'pcCheckProvider')}
-              </Button>
-            </div>
-            {capabilityReport ? <CapabilityGrid report={capabilityReport} /> : null}
-            {diagnostics ? (
-              <div className={styles.diagnosticChecks}>
-                <span className={clsx(styles.diagnosticOverall, styles[`diagnostic-${diagnostics.overall}`])}>
-                  {t(
-                    diagnostics.overall === 'ok'
-                      ? 'pcDiagnosticsOk'
-                      : diagnostics.overall === 'degraded'
-                        ? 'pcDiagnosticsDegraded'
-                        : 'pcDiagnosticsError'
-                  )}
-                </span>
-                {diagnostics.checks.map((check) => (
-                  <span key={check.name} className={styles.diagnosticRow}>
-                    <span
-                      className={clsx(
-                        styles.diagnosticDot,
-                        check.ok ? styles.diagnosticDotOk : styles.diagnosticDotFail
-                      )}
-                      aria-hidden
-                    />
-                    <span>
-                      {check.name}: {check.detail}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+        </div>
         {error ? <div className={settingsStyles.error}>{error}</div> : null}
       </div>
       <div className={styles.footer}>
@@ -1124,84 +954,6 @@ const ProviderFormPanel = ({
             {t('pcSaveProvider')}
           </Button>
         </div>
-      </div>
-    </div>
-  )
-}
-
-/* ---------- متصفح الكتالوج (More providers…) ---------- */
-
-const CatalogBrowser = ({ onPick }: { onPick: (entry: ProviderCatalogEntry) => void }) => {
-  const t = useTranslate()
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<'all' | 'labs' | 'aggregator' | 'cloud' | 'regional' | 'local'>('all')
-
-  const search = query.trim().toLowerCase()
-  const items = PROVIDER_CATALOG.filter((entry) => {
-    if (category !== 'all' && entry.category !== category) {
-      return false
-    }
-    if (!search) {
-      return true
-    }
-    return (
-      entry.name.toLowerCase().includes(search) || entry.baseUrl.toLowerCase().includes(search)
-    )
-  }).sort((a, b) => a.name.localeCompare(b.name))
-
-  const categories: Array<{ id: typeof category; label: string }> = [
-    { id: 'all', label: t('pcCatalogAll') },
-    { id: 'labs', label: t('pcCatalogLabs') },
-    { id: 'aggregator', label: t('pcCatalogAggregators') },
-    { id: 'cloud', label: t('pcCatalogCloud') },
-    { id: 'regional', label: t('pcCatalogRegional') },
-    { id: 'local', label: t('pcCatalogLocal') },
-  ]
-
-  return (
-    <div className={styles.catalog}>
-      <div className={styles.catalogHeader}>
-        <span className={styles.catalogTitle}>{t('pcCatalogTitle')}</span>
-        <input
-          className={styles.catalogSearch}
-          value={query}
-          placeholder={t('pcCatalogSearch')}
-          spellCheck={false}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
-      <div className={styles.catalogChips}>
-        {categories.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={clsx(styles.catalogChip, category === item.id && styles.catalogChipActive)}
-            onClick={() => setCategory(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-      <div className={styles.catalogList} role="listbox" aria-label={t('pcCatalogTitle')}>
-        {items.length === 0 ? (
-          <div className={styles.catalogEmpty}>{t('pcCatalogEmpty')}</div>
-        ) : (
-          items.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              role="option"
-              aria-selected={false}
-              className={styles.catalogItem}
-              title={entry.baseUrl}
-              onClick={() => onPick(entry)}
-            >
-              <span className={styles.catalogItemName}>{entry.name}</span>
-              <span className={styles.catalogItemHost}>{hostOf(entry.baseUrl)}</span>
-              <span className={styles.catalogItemRegion}>{entry.region}</span>
-            </button>
-          ))
-        )}
       </div>
     </div>
   )

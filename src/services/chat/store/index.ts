@@ -14,6 +14,7 @@ export {
   removeSessions,
   renameSession,
   replaceHistory,
+  restoreCheckpoint,
   selectMessageVersion,
   selectSession,
   setMessageFeedback,

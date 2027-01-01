@@ -316,6 +316,44 @@ export const selectMessageVersion = (sessionId: string, messageId: string) => {
   persist(sessionId)
 }
 
+export const restoreCheckpoint = (sessionId: string, messageId: string) => {
+  if (get().importingHistory || deletingSessions.has(sessionId)) {
+    return
+  }
+  if (getStreamController(sessionId)) {
+    return
+  }
+  updateSession(sessionId, (original) => {
+    const idx = original.messages.findIndex((item) => item.id === messageId)
+    if (idx < 0) {
+      return original
+    }
+    if (original.rootMessageId === undefined) {
+      // Legacy flat list without branch pointers: trim after the checkpoint message.
+      if (idx === original.messages.length - 1) {
+        return original
+      }
+      return {
+        ...original,
+        updatedAt: Date.now(),
+        messages: original.messages.slice(0, idx + 1),
+      }
+    }
+    const target = original.messages[idx]
+    if (!target.selectedChildId) {
+      return original
+    }
+    return {
+      ...original,
+      updatedAt: Date.now(),
+      messages: original.messages.map((item) =>
+        item.id === messageId ? { ...item, selectedChildId: undefined } : item
+      ),
+    }
+  })
+  persist(sessionId)
+}
+
 export const setMessageFeedback = (
   sessionId: string,
   messageId: string,

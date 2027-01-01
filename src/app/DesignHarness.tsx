@@ -15,6 +15,10 @@ import { ChatInput } from '../components/chatInput/ChatInput.js'
 import { FileCard } from '../components/files/FileCard.js'
 import { AnnouncementBanner } from '../components/base/AnnouncementBanner.js'
 import { LivePhaseLoader } from '../components/ui/LivePhaseLoader.js'
+import { CheckpointSeparator, ModelSwitchSeparator } from '../components/messages/ChatEventSeparator.js'
+import { UsageIntelligence, type UsagePreviewData } from '../components/settings/UsageIntelligence.js'
+import { ModelsSettings, type ModelsPreviewConfig } from '../components/settings/ModelsSettings.js'
+import { ProviderCenter } from '../components/settings/ProviderCenter.js'
 import { enqueueQueuedSend } from '../services/chat/store/sendQueue.js'
 import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
 import { buildReplyView, type Source } from '../services/chat/view.js'
@@ -388,6 +392,98 @@ const Harness = () => {
               onOpen={() => {}}
             />
           </div>
+        </div>
+      </Section>
+
+      <Section title="24 · User chat bubbles — solid pill with fixed right-side curved tail (EN & AR)">
+        <div
+          id="showcase-bubbles"
+          style={{
+            maxWidth: 680,
+            padding: '24px 28px',
+            borderRadius: 16,
+            border: '1px solid var(--dsw-alias-border-l2)',
+            background: 'var(--dsw-alias-bg-base)',
+          }}
+        >
+          <UserMessage
+            sessionId="harness-bubbles"
+            message={{
+              id: 'b-en',
+              role: 'user',
+              content: "Sure, it's in the release doc.",
+              createdAt: 1,
+              files: [],
+            } as never}
+            retryUploadId={null}
+            isFirst={false}
+            isLast={false}
+            busy={false}
+            versions={{ ids: [], index: -1 }}
+            onSelectVersion={() => {}}
+          />
+          <UserMessage
+            sessionId="harness-bubbles"
+            message={{
+              id: 'b-ar',
+              role: 'user',
+              content: 'مرحباً، هذا النص العربي يبقى على نفس الجهة اليمنى مع نفس الذيل المنحني.',
+              createdAt: 2,
+              files: [],
+            } as never}
+            retryUploadId={null}
+            isFirst={false}
+            isLast={true}
+            busy={false}
+            versions={{ ids: [], index: -1 }}
+            onSelectVersion={() => {}}
+          />
+        </div>
+      </Section>
+
+      <Section title="25 · Chat event dividers — model switch & checkpoint restore">
+        <div
+          id="showcase-dividers"
+          style={{
+            maxWidth: 680,
+            padding: '24px 28px',
+            borderRadius: 16,
+            border: '1px solid var(--dsw-alias-border-l2)',
+            background: 'var(--dsw-alias-bg-base)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
+          <ModelSwitchSeparator modelName="Nova 3 Max" />
+          <CheckpointSeparator label="Checkpoint" actionLabel="Restore" onRestore={() => {}} />
+        </div>
+      </Section>
+
+      <Section title="26 · Usage dashboard redesign — segmented meter, legend, pace alert & 30-day bar chart">
+        <div id="showcase-usage" style={{ maxWidth: 760 }}>
+          <UsageIntelligence previewData={demoUsagePreview} />
+        </div>
+      </Section>
+
+      <Section title="27 · Models settings page — filterable model picker & toggles">
+        <div id="showcase-models" style={{ maxWidth: 760 }}>
+          <ModelsSettings preview={demoModelsPreview} />
+        </div>
+      </Section>
+
+      <Section title="28 · Providers — simplified Base URL, API Key & Model view">
+        <div
+          id="showcase-providers"
+          style={{
+            maxWidth: 760,
+            padding: 20,
+            borderRadius: 16,
+            border: '1px solid var(--dsw-alias-border-l2)',
+            background: 'var(--dsw-alias-bg-base)',
+          }}
+        >
+          <ProviderCenter />
         </div>
       </Section>
 
@@ -787,6 +883,165 @@ const MarkdownPolishHarness = () => (
     />
   </div>
 )
+
+const demoUsagePreview: UsagePreviewData = {
+  used: 1705,
+  limit: 4000,
+  unitLabel: 'included credits',
+  remainingText: '2,295 left',
+  resetLabel: 'resets in 20 days',
+  projected: 4459,
+  alertThresholdPct: 80,
+  paceWarning: "At this pace you'll run out around Oct 24, 4 days before your credits reset.",
+  primaryActionLabel: 'Turn on extra usage',
+  secondaryActionLabel: 'See plans',
+  models: [
+    { model: 'Nova 3', value: 980, percent: 57 },
+    { model: 'Atlas 2', value: 420, percent: 25 },
+    { model: 'Nova 3 Mini', value: 230, percent: 14 },
+    { model: 'Embeddings', value: 75, percent: 4 },
+  ],
+  dailySeries: [
+    { dateLabel: 'Sep 28', value: 190, state: 'past' },
+    { dateLabel: 'Sep 29', value: 228, state: 'past' },
+    { dateLabel: 'Sep 30', value: 172, state: 'past' },
+    { dateLabel: 'Oct 1', value: 112, state: 'past' },
+    { dateLabel: 'Oct 2', value: 96, state: 'past' },
+    { dateLabel: 'Oct 3', value: 214, state: 'past' },
+    { dateLabel: 'Oct 4', value: 144, state: 'past' },
+    { dateLabel: 'Oct 5', value: 128, state: 'past' },
+    { dateLabel: 'Oct 6', value: 112, state: 'past' },
+    { dateLabel: 'Oct 7', value: 132, state: 'past' },
+    { dateLabel: 'Oct 8', value: 60, state: 'today' },
+    ...Array.from({ length: 19 }, (_, idx) => ({
+      dateLabel: `Oct ${idx + 9}`,
+      value: 133,
+      state: 'projected' as const,
+    })),
+  ],
+  todayValue: 60,
+  evenPace: 133,
+  rangeStart: 'Sep 28',
+  rangeEnd: 'Oct 27',
+  footnote: 'Sep 28 – Oct 28. Projections use your last 7 days.',
+}
+
+const demoModelsPreview: ModelsPreviewConfig = {
+  activeProviderId: 'hexa',
+  activeModelId: 'nova-3',
+  pinnedMap: {
+    hexa: ['nova-3', 'nova-3-mini'],
+  },
+  disabledMap: {
+    atlas: ['atlas-2-lite'],
+  },
+  providers: [
+    {
+      id: 'hexa',
+      name: 'Hexa',
+      baseUrl: 'https://api.hexa.ai/v1',
+      kind: 'openai',
+      builtIn: false,
+      apiKey: 'demo',
+      createdAt: 1,
+      modelsFetchedAt: 1,
+      defaultModel: 'nova-3',
+      models: [
+        {
+          id: 'nova-3',
+          name: 'Nova 3',
+          ownedBy: 'Hexa',
+          ready: true,
+          contextLength: 200_000,
+          maxOutputTokens: 16_384,
+          inputModalities: ['text', 'image'],
+          outputModalities: ['text', 'reasoning'],
+          streaming: true,
+          pricing: { prompt: 1.5, cachedPrompt: null, completion: 6.0 },
+          rateLimitPerMinute: null,
+        },
+        {
+          id: 'nova-3-mini',
+          name: 'Nova 3 Mini',
+          ownedBy: 'Hexa',
+          ready: true,
+          contextLength: 128_000,
+          maxOutputTokens: 8_192,
+          inputModalities: ['text'],
+          outputModalities: ['text', 'reasoning'],
+          streaming: true,
+          pricing: { prompt: 0.2, cachedPrompt: null, completion: 0.8 },
+          rateLimitPerMinute: null,
+        },
+        {
+          id: 'nova-3-max',
+          name: 'Nova 3 Max',
+          ownedBy: 'Hexa',
+          ready: true,
+          contextLength: 1_000_000,
+          maxOutputTokens: 32_768,
+          inputModalities: ['text', 'image'],
+          outputModalities: ['text', 'reasoning'],
+          streaming: true,
+          pricing: { prompt: 8.0, cachedPrompt: null, completion: 32.0 },
+          rateLimitPerMinute: null,
+        },
+      ],
+    },
+    {
+      id: 'atlas',
+      name: 'Atlas',
+      baseUrl: 'https://api.atlas.ai/v1',
+      kind: 'openai',
+      builtIn: false,
+      apiKey: 'demo',
+      createdAt: 2,
+      modelsFetchedAt: 2,
+      defaultModel: 'atlas-2',
+      models: [
+        {
+          id: 'atlas-2',
+          name: 'Atlas 2',
+          ownedBy: 'Atlas',
+          ready: true,
+          contextLength: 256_000,
+          maxOutputTokens: 16_384,
+          inputModalities: ['text', 'image'],
+          outputModalities: ['text', 'reasoning'],
+          streaming: true,
+          pricing: { prompt: 3.0, cachedPrompt: null, completion: 12.0 },
+          rateLimitPerMinute: null,
+        },
+        {
+          id: 'atlas-2-fast',
+          name: 'Atlas 2 Fast',
+          ownedBy: 'Atlas',
+          ready: true,
+          contextLength: 128_000,
+          maxOutputTokens: 8_192,
+          inputModalities: ['text'],
+          outputModalities: ['text'],
+          streaming: true,
+          pricing: { prompt: 0.15, cachedPrompt: null, completion: 0.6 },
+          rateLimitPerMinute: null,
+        },
+        {
+          id: 'atlas-2-lite',
+          name: 'Atlas 2 Lite',
+          ownedBy: 'Atlas',
+          ready: true,
+          contextLength: 64_000,
+          maxOutputTokens: 4_096,
+          inputModalities: ['text'],
+          outputModalities: ['text'],
+          streaming: true,
+          pricing: { prompt: 0.08, cachedPrompt: null, completion: 0.3 },
+          rateLimitPerMinute: null,
+        },
+      ],
+    },
+  ],
+}
 
 const mount = () => {
   const host = document.createElement('div')

@@ -1049,6 +1049,7 @@ export const en = {
   modelTagVision: 'Vision',
   settingsSectionAccount: 'Account',
   settingsSectionPersonality: 'Personality',
+  settingsSectionModels: 'Models',
 
   authSigninTitle: 'Welcome back!',
   authSignupTitle: 'Create your account',

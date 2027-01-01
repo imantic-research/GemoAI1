@@ -35,9 +35,13 @@ export { GEMO_CLOUD_BASE_URL, GEMO_CLOUD_PROVIDER_ID, GEMO_DEFAULT_MODEL_ID } fr
 export { normalizeBaseUrl } from './providerRecord.js'
 export {
   getModelEffort,
+  isModelEnabled,
   isModelPinned,
   setModelEffort,
+  setModelsEnabledBatch,
+  toggleModelEnabled,
   togglePinnedModel,
+  useDisabledModels,
   useModelEfforts,
   usePinnedModels,
   type ModelEffort,
@@ -372,6 +376,34 @@ export const setProviderDefaultModel = (id: string, modelId: string) => {
   if (before && before !== modelId) {
     invalidateModel(id, before)
   }
+}
+
+export const addCustomModel = (id: string, model: DiscoveredModel): boolean => {
+  const provider = getState().providers.find((item) => item.id === id)
+  if (!provider) return false
+  const cleanId = model.id.trim()
+  if (!cleanId) return false
+  if (provider.models.some((item) => item.id === cleanId)) return false
+  updateProvider(id, (current) => ({
+    ...current,
+    models: [...current.models, { ...model, id: cleanId, name: model.name.trim() || cleanId }],
+    defaultModel: current.defaultModel ?? cleanId,
+  }))
+  return true
+}
+
+export const removeCustomModel = (id: string, modelId: string): boolean => {
+  const provider = getState().providers.find((item) => item.id === id)
+  if (!provider) return false
+  if (!provider.models.some((item) => item.id === modelId)) return false
+  updateProvider(id, (current) => {
+    const nextModels = current.models.filter((item) => item.id !== modelId)
+    const nextDefault =
+      current.defaultModel === modelId ? nextModels[0]?.id ?? null : current.defaultModel
+    return { ...current, models: nextModels, defaultModel: nextDefault }
+  })
+  invalidateModel(id, modelId)
+  return true
 }
 
 export const verifyProvider = async (

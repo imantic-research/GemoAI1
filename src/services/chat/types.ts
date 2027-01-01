@@ -141,6 +141,11 @@ export type AssistantMessage = MessageBranch & {
     count: number
     at: number
   }
+  /** Optional persisted checkpoint divider allowing the user to restore the chat to this point */
+  checkpoint?: {
+    at: number
+    label?: string
+  }
 }
 
 export type Message = UserMessage | AssistantMessage

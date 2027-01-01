@@ -139,60 +139,75 @@ export const UserMessage = memo(function UserMessage({
                 </svg>
               </div>
             ) : null}
-            {/* v2.2 — dir="auto" من الجذور: رسائل المستخدم العربية كانت تُصفّ
-               LTR (محاذاة/ترقيم خاطئة) لأن الفقاعة بلا اتجاه. */}
-            <div className={styles.bubble} dir="auto">
-              {}
-              {message.tools && message.tools.length > 0 ? (
-                <span className={styles.toolChipsRow}>
-                  {message.tools.map((tool) => {
-                    const def = sentToolDef(tool)
-                    return def ? (
-                      <span key={tool} className={styles.sentToolChip}>
-                        <SentToolMark tool={tool} />
-                        {t(def.nameKey)}
-                      </span>
-                    ) : null
-                  })}
-                </span>
-              ) : null}
-              {/* v0.7.4 — شريحة المهارة المثبّتة تظهر مع الرسالة (حاوية رمادية خفيفة) */}
-              {message.skill ? (
-                <span className={styles.toolChipsRow} aria-label={message.skill.name}>
-                  <span className={styles.sentSkillChip}>
-                    <FlaskConicalIcon size={12} strokeWidth={1.8} aria-hidden />
-                    {message.skill.name}
+            {/* Fixed LTR bubble geometry: both English and Arabic bubbles stay on the right
+               with the curved tail on the right. Inner text uses dir="auto" / unicode-bidi: plaintext
+               so Arabic reads naturally inside the bubble without flipping the interface layout. */}
+            <div className={styles.bubbleWrap}>
+              <div className={styles.bubble}>
+                {message.tools && message.tools.length > 0 ? (
+                  <span className={styles.toolChipsRow}>
+                    {message.tools.map((tool) => {
+                      const def = sentToolDef(tool)
+                      return def ? (
+                        <span key={tool} className={styles.sentToolChip}>
+                          <SentToolMark tool={tool} />
+                          {t(def.nameKey)}
+                        </span>
+                      ) : null
+                    })}
                   </span>
-                </span>
-              ) : null}
-              <div className={clsx(isFolded && styles.bubbleFolded)}>
-                <span className={styles.bubbleText}>
-                  {parseTextChips(message.content).map((segment, index) =>
-                    segment.kind === 'text' ? (
-                      segment.text
-                    ) : (
-                      <RichChip key={index} segment={segment} translucent />
-                    )
-                  )}
-                </span>
-                {isFolded ? <span className={styles.bubbleFade} aria-hidden /> : null}
+                ) : null}
+                {/* v0.7.4 — شريحة المهارة المثبّتة تظهر مع الرسالة (حاوية رمادية خفيفة) */}
+                {message.skill ? (
+                  <span className={styles.toolChipsRow} aria-label={message.skill.name}>
+                    <span className={styles.sentSkillChip}>
+                      <FlaskConicalIcon size={12} strokeWidth={1.8} aria-hidden />
+                      {message.skill.name}
+                    </span>
+                  </span>
+                ) : null}
+                <div className={clsx(isFolded && styles.bubbleFolded)} dir="auto">
+                  <span className={styles.bubbleText} dir="auto">
+                    {parseTextChips(message.content).map((segment, index) =>
+                      segment.kind === 'text' ? (
+                        segment.text
+                      ) : (
+                        <RichChip key={index} segment={segment} translucent />
+                      )
+                    )}
+                  </span>
+                  {isFolded ? <span className={styles.bubbleFade} aria-hidden /> : null}
+                </div>
+                {isFoldable ? (
+                  <button
+                    type="button"
+                    className={styles.foldToggle}
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded((prev) => !prev)}
+                  >
+                    <span>{expanded ? t('showLess') : t('showMore')}</span>
+                    <ChevronDownIcon
+                      size={13}
+                      strokeWidth={2}
+                      className={clsx(styles.foldChevron, expanded && styles.foldChevronOpen)}
+                      aria-hidden
+                    />
+                  </button>
+                ) : null}
               </div>
-              {isFoldable ? (
-                <button
-                  type="button"
-                  className={styles.foldToggle}
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((prev) => !prev)}
-                >
-                  <span>{expanded ? t('showLess') : t('showMore')}</span>
-                  <ChevronDownIcon
-                    size={13}
-                    strokeWidth={2}
-                    className={clsx(styles.foldChevron, expanded && styles.foldChevronOpen)}
-                    aria-hidden
-                  />
-                </button>
-              ) : null}
+              <svg
+                className={styles.bubbleTail}
+                width="14"
+                height="20"
+                viewBox="0 0 14 20"
+                fill="none"
+                aria-hidden
+              >
+                <path
+                  d="M0 0 H6 C6 11 8.5 16.5 14 19 C9.5 19.8 4.2 18.8 0 16 Z"
+                  fill="currentColor"
+                />
+              </svg>
             </div>
             </>
           ) : null}

@@ -34,6 +34,7 @@ import { AppearanceSettings } from './AppearanceSettings.js'
 import { CustomInstructions } from './CustomInstructions.js'
 import { DataSettings } from './DataSettings.js'
 import { MemoryStudio } from './MemoryStudio.js'
+import { ModelsSettings } from './ModelsSettings.js'
 import { ProfileCard } from './ProfileCard.js'
 import { ProviderCenter } from './ProviderCenter.js'
 import { UsageIntelligence } from './UsageIntelligence.js'
@@ -60,6 +61,7 @@ const sections: { value: SettingsSection; label: TranslationKey }[] = [
   { value: 'profile', label: 'settingsSectionAccount' },
   { value: 'personality', label: 'settingsSectionPersonality' },
   { value: 'providers', label: 'settingDialogAsideProvidersOptionLabel' },
+  { value: 'models', label: 'settingsSectionModels' },
   { value: 'appearance', label: 'settingDialogAsideAppearanceOptionLabel' },
   { value: 'memory', label: 'settingDialogAsideMemoryOptionLabel' },
   { value: 'usage', label: 'settingDialogAsideUsageOptionLabel' },
@@ -213,6 +215,9 @@ const SettingsContent = () => {
           ) : null}
           {section === 'providers' ? (
             <ProviderCenter />
+          ) : null}
+          {section === 'models' ? (
+            <ModelsSettings />
           ) : null}
           {section === 'appearance' ? (
             <div className={styles.narrowSection}>

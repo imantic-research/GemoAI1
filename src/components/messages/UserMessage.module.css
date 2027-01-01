@@ -1,4 +1,5 @@
 .container {
+  direction: ltr;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -47,37 +48,71 @@
   --message-file-image-size: 64px;
 }
 
-.bubble {
+.bubbleWrap {
+  position: relative;
+  direction: ltr;
+  display: inline-flex;
+  align-items: flex-end;
   max-width: min(78%, 620px);
+  padding-right: 8px;
+}
+
+.bubble {
+  --user-bubble-bg: #17181c;
+  --user-bubble-fg: #f7f7f8;
+  --user-bubble-muted: rgba(247, 247, 248, 0.72);
+  position: relative;
+  z-index: 1;
+  width: 100%;
   box-sizing: border-box;
-  padding: 11px 17px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
-  border-start-start-radius: 20px;
-  border-start-end-radius: 20px;
-  border-end-start-radius: 20px;
-  border-end-end-radius: 6px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 20px;
+  border-bottom-right-radius: 14px;
   font-size: 15px;
-  line-height: 1.56;
-  letter-spacing: -0.004em;
-  color: var(--dsw-alias-label-primary);
-  background-color: var(--dsw-specific-bubble);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
-    0 1px 2px rgba(15, 23, 42, 0.04);
+  line-height: 1.48;
+  letter-spacing: -0.006em;
+  color: var(--user-bubble-fg);
+  background-color: var(--user-bubble-bg);
+  box-shadow: none;
   white-space: pre-wrap;
   word-break: break-word;
   transition: background-color 0.2s var(--ds-ease-out, ease-out);
 }
 
 :global(body[data-ds-dark-theme]) .bubble {
-  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  --user-bubble-bg: #f1f1f2;
+  --user-bubble-fg: #111214;
+  --user-bubble-muted: rgba(17, 18, 20, 0.68);
 }
 
-/* v1.45.0 Text Chips：正文容器 —— 链接 / 邮箱富芯片行内呈现；文本段沿用
-   气泡的 pre-wrap（容器自己不再重复设置，避免双重折叠差异） */
+.bubbleTail {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  width: 14px;
+  height: 20px;
+  color: #17181c;
+  pointer-events: none;
+  flex: none;
+}
+
+:global(body[data-ds-dark-theme]) .bubbleTail {
+  color: #f1f1f2;
+}
+
+/* Text stays readable in either language without flipping UI alignment. */
 .bubbleText {
-  display: inline;
+  display: block;
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+
+.bubbleText a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* Auto-fold long pasted user prompts (#17) — soft mask into the bubble surface */
@@ -93,7 +128,7 @@
   bottom: 0;
   height: 54px;
   pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--dsw-specific-bubble));
+  background: linear-gradient(to bottom, transparent, var(--user-bubble-bg));
 }
 
 .foldToggle {
@@ -108,14 +143,14 @@
   font-size: 12.5px;
   font-weight: 500;
   line-height: 18px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--user-bubble-muted);
   cursor: pointer;
   transition: color 140ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 .foldToggle:hover,
 .foldToggle:focus-visible {
-  color: var(--dsw-alias-label-primary);
+  color: var(--user-bubble-fg);
 }
 
 .foldToggle:focus-visible {
@@ -146,20 +181,16 @@
   margin-bottom: 8px;
 }
 
-/* v0.7.4 من الجذور (أمر «حاويه او إطار خفيف ممستطيل او اووكدري مهم ازرق او
-   رمادي»): شرائح الأدوات حبّة زرقاء خفيفة موحّدة — تدرّج من لون العلامة
-   الأزرق بدرجات شفافة، تتبع كل الثيمات تلقائياً؛ والمهارة حبّة رمادية
-   خفيفة بنفس الهندسة — عائلة واحدة بلونين مقصودين (أزرق أدوات / رمادي
-   مهارات)، لا قوس قزح لكل أداة. */
+/* High-contrast chips tuned to the solid inverted bubble surface while keeping brand-primary contract */
 .sentToolChip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 24px;
   padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 24%, transparent);
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 34%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 8%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 14%, transparent);
   color: var(--dsw-alias-brand-primary, #3964fe);
   font-size: 11.5px;
   font-weight: 600;
@@ -173,34 +204,31 @@
   gap: 5px;
   height: 24px;
   padding: 0 10px;
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary, #202430) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--user-bubble-fg) 22%, transparent);
   border-radius: 999px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary, #202430) 6%, transparent);
-  color: var(--dsw-alias-label-secondary, #6e7480);
+  background: color-mix(in srgb, var(--user-bubble-fg) 10%, transparent);
+  color: var(--user-bubble-muted);
   font-size: 11.5px;
   font-weight: 600;
   line-height: 24px;
   white-space: nowrap;
 }
 
-/* 智能体会话：Claude 桌面风格的深色用户气泡（炭黑底 / 白字） */
-
-/* فقاعة الوكيل داكنة — شرائح المهارة الرمادية تتحول لدرجات بيضاء شفافة كي تبقى مرئية */
-
 @media not all and (min-width: 440px) {
   .container.isFirst {
     padding-top: 20px;
   }
 
-  .bubble {
+  .bubbleWrap {
     max-width: 86%;
-    padding: 10px 15px;
-    border-start-start-radius: 18px;
-    border-start-end-radius: 18px;
-    border-end-start-radius: 18px;
-    border-end-end-radius: 6px;
+  }
+
+  .bubble {
+    padding: 9px 14px;
+    border-radius: 18px;
+    border-bottom-right-radius: 9px;
     font-size: 15px;
-    line-height: 1.52;
+    line-height: 1.46;
   }
 }
 

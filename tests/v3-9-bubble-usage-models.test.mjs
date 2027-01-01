@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import test from 'node:test'
+
+const root = process.cwd()
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
+
+test('user bubble: fixed LTR right-side curved tail with inner unicode-bidi plaintext', () => {
+  const tsx = read('src/components/messages/UserMessage.tsx')
+  const css = read('src/components/messages/UserMessage.module.css')
+
+  assert.ok(tsx.includes('styles.bubbleWrap'), 'bubble wrapper exists')
+  assert.ok(tsx.includes('styles.bubbleTail'), 'curved tail SVG rendered')
+  assert.ok(tsx.includes('<span className={styles.bubbleText} dir="auto">'), 'inner text keeps auto bidi')
+  assert.ok(!tsx.includes('<div className={styles.bubble} dir="auto">'), 'outer bubble div no longer flips direction')
+
+  assert.ok(css.includes('direction: ltr;'), 'bubble container locked to LTR')
+  assert.ok(css.includes('unicode-bidi: plaintext;'), 'inner text supports Arabic naturally without flipping UI')
+  assert.ok(css.includes('border-radius: 20px;'), 'pill bubble radius applied')
+  assert.ok(css.includes('right: 0;'), 'tail pinned to physical right edge')
+})
+
+test('chat event separators: model switch & checkpoint restore hairline dividers wired into MessageList', () => {
+  const tsx = read('src/components/messages/ChatEventSeparator.tsx')
+  const css = read('src/components/messages/ChatEventSeparator.module.css')
+  const listTsx = read('src/components/messages/MessageList.tsx')
+  const storeTs = read('src/services/chat/store/sessions.ts')
+  const indexTs = read('src/services/chat/store/index.ts')
+
+  assert.ok(tsx.includes('export const ModelSwitchSeparator'), 'ModelSwitchSeparator exported')
+  assert.ok(tsx.includes('export const CheckpointSeparator'), 'CheckpointSeparator exported')
+  assert.ok(tsx.includes('data-event-separator="model-switch"'), 'model switch marker present')
+  assert.ok(tsx.includes('data-event-separator="checkpoint"'), 'checkpoint marker present')
+  assert.ok(css.includes('.hairline'), 'full-width hairline divider styled')
+  assert.ok(css.includes('.restoreBtn'), 'restore action button styled')
+
+  assert.ok(listTsx.includes('<ModelSwitchSeparator'), 'ModelSwitchSeparator rendered in MessageList')
+  assert.ok(listTsx.includes('<CheckpointSeparator'), 'CheckpointSeparator rendered in MessageList')
+  assert.ok(listTsx.includes('restoreCheckpoint('), 'restoreCheckpoint wired in MessageList')
+  assert.ok(storeTs.includes('export const restoreCheckpoint'), 'restoreCheckpoint implemented in sessions store')
+  assert.ok(indexTs.includes('restoreCheckpoint'), 'restoreCheckpoint exported from chat store')
+})
+
+test('usage redesign: segmented bar, alert threshold tick, 2-col legend & 30-day even-pace chart', () => {
+  const tsx = read('src/components/settings/UsageIntelligence.tsx')
+  const css = read('src/components/settings/UsageIntelligence.module.css')
+
+  assert.ok(tsx.includes('segmentTrack'), 'multi-segment progress track present')
+  assert.ok(tsx.includes('thresholdTick'), 'alert threshold tick marker present')
+  assert.ok(tsx.includes('legendGrid'), '2-column model legend present')
+  assert.ok(tsx.includes('Daily usage'), 'daily usage chart header present')
+  assert.ok(tsx.includes('Even pace,'), 'even pace reference legend present')
+  assert.ok(tsx.includes('paceLine'), 'dashed even pace reference line present')
+  assert.ok(tsx.includes("daily.plan !== 'free' ? ("), 'upgrade guard preserved')
+  assert.ok(tsx.includes('sessionRows') && tsx.includes('useChatStore'), 'session breakdown preserved')
+  assert.ok(css.includes('grid-template-columns: repeat(30,'), '30-bar daily grid defined')
+})
+
+test('providers page: simplified to Base URL, API Key, and Model inputs', () => {
+  const tsx = read('src/components/settings/ProviderCenter.tsx')
+
+  assert.ok(tsx.includes("t('pcUrlLabel')"), 'Base URL input present')
+  assert.ok(tsx.includes("t('pcApiKeyLabel')"), 'API Key input present')
+  assert.ok(tsx.includes("t('pcModelLabel')"), 'Model input present')
+  assert.equal(tsx.includes('CatalogBrowser'), false, 'cluttered catalog browser removed')
+  assert.equal(tsx.includes("t('pcProtocolLabel')"), false, 'extra protocol dropdown removed')
+  assert.equal(tsx.includes('runProviderDiagnostics'), false, 'diagnostics dump removed from simple form')
+})
+
+test('models settings page: wired in Settings, nav, i18n, preferences store & composer picker', () => {
+  const modelsTsx = read('src/components/settings/ModelsSettings.tsx')
+  const settingsTsx = read('src/components/settings/SettingsDialog.tsx')
+  const stateTs = read('src/components/settings/settingsDialogState.ts')
+  const navTs = read('src/services/nav.ts')
+  const prefsTs = read('src/services/providers/providerPreferences.ts')
+  const storeTs = read('src/services/providers/store.ts')
+  const pickerTsx = read('src/components/chatInput/ModelPicker.tsx')
+  const enTs = read('src/i18n/en.ts')
+
+  assert.equal(modelsTsx.includes('Default model'), false, 'Defaults card Default model removed')
+  assert.equal(modelsTsx.includes('Default effort'), false, 'Defaults card Default effort slider removed')
+  assert.equal(modelsTsx.includes('>Defaults<'), false, 'Defaults heading removed')
+  assert.ok(modelsTsx.includes('Search models'), 'Search models input present')
+  assert.ok(modelsTsx.includes('Add model'), 'Add model action present')
+  assert.ok(modelsTsx.includes('role="switch"'), 'model visibility toggle switch present')
+
+  assert.ok(settingsTsx.includes("value: 'models'"), 'Models tab listed in SettingsDialog')
+  assert.ok(settingsTsx.includes('<ModelsSettings />'), 'ModelsSettings mounted in SettingsDialog')
+  assert.ok(stateTs.includes("'models'"), 'models included in SettingsSection')
+  assert.ok(navTs.includes("models: 'models'"), '/settings/models route registered')
+  assert.ok(enTs.includes("settingsSectionModels: 'Models'"), 'Models label key present')
+
+  assert.ok(prefsTs.includes('useDisabledModels'), 'disabled models store added')
+  assert.ok(prefsTs.includes('toggleModelEnabled'), 'toggleModelEnabled exported')
+  assert.ok(prefsTs.includes('setModelsEnabledBatch'), 'batch enable/disable exported')
+  assert.ok(storeTs.includes('addCustomModel') && storeTs.includes('removeCustomModel'), 'custom model store helpers exported')
+  assert.ok(pickerTsx.includes('useDisabledModels'), 'composer ModelPicker respects disabled model toggles')
+})

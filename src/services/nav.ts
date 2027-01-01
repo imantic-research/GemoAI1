@@ -82,6 +82,7 @@ export type AppRoute = {
 const SETTINGS_PATH_SECTIONS: Record<string, string> = {
   general: 'general',
   providers: 'providers',
+  models: 'models',
   appearance: 'appearance',
   account: 'profile',
   usage: 'usage',

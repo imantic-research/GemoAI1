@@ -1,9 +1,110 @@
 .wrap {
+  direction: ltr;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  margin: 4px 0 8px;
+  margin: 4px 0 6px;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding-block: 5px;
+}
+
+.hairline {
+  flex: 1 1 0;
+  min-width: 24px;
+  height: 1px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 11%, transparent);
+}
+
+:global(body[data-ds-dark-theme]) .hairline {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.label,
+.labelBtn {
+  flex: none;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 450;
+  letter-spacing: -0.005em;
+  color: var(--dsw-alias-label-tertiary);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.labelBtn {
+  padding: 2px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.labelBtn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.checkpointGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  white-space: nowrap;
+}
+
+.checkpointIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.checkpointLabel {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 450;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}
+
+.restoreBtn {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.restoreBtn:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.restoreBtn:focus-visible,
+.labelBtn:focus-visible {
+  outline: 1.5px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
 }
 
 .summaryCard {
@@ -31,6 +132,9 @@
   }
 }
 
-:global(body.motion-off) .summaryCard {
+:global(body.motion-off) .summaryCard,
+:global(body.motion-off) .labelBtn,
+:global(body.motion-off) .restoreBtn {
   animation: none;
+  transition: none;
 }

@@ -10,6 +10,7 @@ export const PROVIDER_KEYS = {
   providers: 'gemo:provider:list',
   activeProvider: 'gemo:provider:active',
   pinnedModels: 'gemo:provider:pinned-models',
+  disabledModels: 'gemo:provider:disabled-models',
   modelEfforts: 'gemo:provider:model-efforts',
   operationCapabilities: 'gemo:provider:operation-capabilities',
   capabilityCache: (schemaVersion: number) => `gemo:provider:capability-cache:v${schemaVersion}`,

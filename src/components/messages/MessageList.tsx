@@ -15,10 +15,16 @@ import {
   syncMessageWindow,
   type MessageWindow,
 } from '../../services/chat/messageWindow.js'
-import { selectMessageVersion } from '../../services/chat/store/index.js'
+import { restoreCheckpoint, selectMessageVersion } from '../../services/chat/store/index.js'
+import { useProviders } from '../../services/providers/store.js'
 import type { Session } from '../../services/chat/types.js'
 import { AssistantMessage } from './AssistantMessage.js'
-import { MemorySavedSeparator, SessionCompactedSeparator } from './ChatEventSeparator.js'
+import {
+  CheckpointSeparator,
+  MemorySavedSeparator,
+  ModelSwitchSeparator,
+  SessionCompactedSeparator,
+} from './ChatEventSeparator.js'
 import { ScrollToBottomContext } from './scrollContext.js'
 import { TurnScrubber } from './TurnScrubber.js'
 import { UserMessage } from './UserMessage.js'
@@ -322,6 +328,47 @@ export const MessageList = ({
     return () => el.removeEventListener('scroll', onScroll)
   }, [isMobile, scrollToBottom])
 
+  const providers = useProviders((state) => state.providers)
+  const modelNameById = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const provider of providers) {
+      for (const model of provider.models) {
+        if (!map.has(model.id)) {
+          map.set(model.id, model.name || model.id)
+        }
+      }
+    }
+    return map
+  }, [providers])
+
+  const { modelSwitchById, checkpointAfterId } = useMemo(() => {
+    const switchMap = new Map<string, string>()
+    const checkpointSet = new Set<string>()
+    let prevAssistantId: string | null = null
+    let prevAssistantModel: string | null = null
+    let pendingUserId: string | null = null
+
+    for (const item of messages) {
+      if (item.role === 'user') {
+        pendingUserId = item.id
+        continue
+      }
+      if (item.model && prevAssistantModel && prevAssistantModel !== item.model) {
+        const displayName = modelNameById.get(item.model) ?? item.model
+        switchMap.set(pendingUserId ?? item.id, displayName)
+        if (prevAssistantId) {
+          checkpointSet.add(prevAssistantId)
+        }
+      }
+      if (item.model) {
+        prevAssistantModel = item.model
+      }
+      prevAssistantId = item.id
+      pendingUserId = null
+    }
+    return { modelSwitchById: switchMap, checkpointAfterId: checkpointSet }
+  }, [messages, modelNameById])
+
   const lastIndex = messages.length - 1
   const uploadRetryId = getUploadRetryId(messages, streaming)
   const userTurns = useMemo(() => extractUserTurns(messages), [messages])
@@ -337,12 +384,21 @@ export const MessageList = ({
             {hiddenCount > 0 ? <div ref={topSentinelRef} aria-hidden /> : null}
             {visibleMessages.map((message, index) => {
               const absoluteIndex = hiddenCount + index
+              const switchedModelName = modelSwitchById.get(message.id)
+              const showCheckpoint =
+                message.role === 'assistant' &&
+                (Boolean(message.checkpoint) ||
+                  checkpointAfterId.has(message.id) ||
+                  (Boolean(message.compacted) && absoluteIndex < lastIndex))
               return (
                 <div
                   key={message.id}
                   className={styles.row}
                   data-message-anchor={message.id}
                 >
+                  {switchedModelName ? (
+                    <ModelSwitchSeparator modelName={switchedModelName} />
+                  ) : null}
                   {message.role === 'user' ? (
                     <UserMessage
                       sessionId={session.id}
@@ -372,6 +428,16 @@ export const MessageList = ({
                       ) : null}
                       {message.compacted ? (
                         <SessionCompactedSeparator compacted={message.compacted} />
+                      ) : null}
+                      {showCheckpoint ? (
+                        <CheckpointSeparator
+                          label={message.checkpoint?.label ?? 'Checkpoint'}
+                          onRestore={
+                            !streaming && absoluteIndex < lastIndex
+                              ? () => restoreCheckpoint(session.id, message.id)
+                              : undefined
+                          }
+                        />
                       ) : null}
                     </>
                   )}

@@ -9,6 +9,7 @@ import {
   setProviderDefaultModel,
   getActiveModelId,
   getActiveModelInfo,
+  useDisabledModels,
   useModelEfforts,
   GEMO_CLOUD_PROVIDER_ID,
 } from '../../services/providers/store.js'
@@ -44,6 +45,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   const t = useTranslate()
   const providers = useProviders((state) => state.providers)
   const activeId = useProviders((state) => state.activeId)
+  const disabledMap = useDisabledModels((state) => state.map)
   const effortMap = useModelEfforts((state) => state.map)
   const thinking = useSettings((state) => state.thinking)
   const panel = useComposerPanel((state) => state.panel)
@@ -65,7 +67,10 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
         /* v3.0 — نفس المسار لكل المزوّدين بما فيهم Gemo Cloud: النماذج
            المكتشفة الحية (الثلاثة من الووركر) مع وسم الرؤية لمن يدعمها.
            النماذج غير الصالحة للمحادثة تُستبعد إن وُجد بديل. */
-        const ready = active.models.filter((model) => model.ready !== false)
+        const disabledSet = new Set(disabledMap[active.id] ?? [])
+        const ready = active.models.filter(
+          (model) => model.ready !== false && (!disabledSet.has(model.id) || model.id === currentId)
+        )
         const chat = ready.filter((model) => isChatCapableModel(model))
         const pool = chat.length > 0 ? chat : ready
         const list = pool.map((model) => ({
