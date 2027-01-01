@@ -9,6 +9,7 @@ export type SettingsSection =
   | 'general'
   | 'profile'
   | 'personality'
+  | 'prompts'
   | 'providers'
   | 'appearance'
   | 'memory'
@@ -33,6 +34,7 @@ export const applySettingsSection = (section: string) => {
     'general',
     'profile',
     'personality',
+    'prompts',
     'providers',
     'appearance',
     'memory',

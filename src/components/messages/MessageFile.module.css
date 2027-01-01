@@ -12,17 +12,26 @@
   overflow: hidden;
   border-radius: 18px;
   border: 1px solid var(--dsw-alias-border-l2);
+  border-bottom: none;
   background-color: var(--dsw-alias-markdown-placeholder);
-  /* v3.8.1 — وهج الحافة السفلية من متغيرات الثيم (نفس لغة بطاقة الصور
-     المولّدة): ضوء ناعم تحت المصغّر وتلاشي عند حافته السفلية. */
-  box-shadow:
-    0 1px 2px rgba(16, 20, 30, 0.05),
-    0 10px 20px -14px rgb(var(--gemo-glow-rgb, 26 115 232) / var(--gemo-glow-alpha, 0.16));
+  /* v3.9 (مرجع المالك الثاني) — المصغّر يذوب من أسفله في السطح، والضوء
+     ينبج تحته: قناع متدرّج على المصغّر كله (الإطار والصورة معًا) وظل
+     ضوئي يتبع الشكل الباقي فينتشر أسفل الحافة المذوبة. لون الضوء من الثيم. */
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, rgb(0 0 0 / 0.55) 9%, #000 22%);
+  -webkit-mask-size: 100% calc(100% + 30%);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: 0 100%;
+  mask-image: linear-gradient(to top, transparent 0%, rgb(0 0 0 / 0.55) 9%, #000 22%);
+  mask-size: 100% calc(100% + 30%);
+  mask-repeat: no-repeat;
+  mask-position: 0 100%;
+  filter: drop-shadow(0 12px 14px rgb(var(--gemo-glow-rgb, 26 115 232) / var(--gemo-glow-bloom, 0.2)));
   font: inherit;
   text-decoration: none;
   transition:
     border-color 0.18s ease,
-    box-shadow 0.18s ease;
+    mask-position 0.24s var(--ds-ease-open, ease-out),
+    -webkit-mask-position 0.24s var(--ds-ease-open, ease-out);
 
   img {
     display: block;
@@ -33,21 +42,14 @@
     transition: transform 0.28s var(--ds-ease-out, ease-out);
   }
 
-  &::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: 30%;
-    background: linear-gradient(to top, var(--gemo-glow-fade, rgb(255 255 255 / 34%)), transparent);
-    pointer-events: none;
+  &:hover,
+  &:focus-visible {
+    -webkit-mask-position: 0 0;
+    mask-position: 0 0;
   }
 
   &:hover {
     border-color: var(--dsw-alias-border-l3, var(--dsw-alias-border-l2));
-    box-shadow:
-      0 3px 10px -4px rgba(16, 20, 30, 0.18),
-      0 12px 24px -14px rgb(var(--gemo-glow-rgb, 26 115 232) / var(--gemo-glow-alpha, 0.16));
   }
 
   &:hover img {
@@ -58,6 +60,12 @@
     outline: 2px solid var(--dsw-alias-brand-text, #3964fe);
     outline-offset: 2px;
   }
+}
+
+:global(body.motion-off) .image {
+  transition:
+    border-color 0.18s ease,
+    filter 0.18s ease;
 }
 
 .imageThumb {

@@ -1,0 +1,422 @@
+/* v3.9 — Prompt Library (Settings → Prompts): the CRUD surface over the prompt
+   store. Same card language as the General settings cards (1px border, 16px
+   radius, elevated fill in dark), dense rows and text-only actions. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+/* ---------- Header: title + description, the "New prompt" toggle at the end ---------- */
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headerText {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.description {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.headerAction {
+  flex: none;
+}
+
+/* ---------- Toolbar: search + scope filter ---------- */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.searchBox {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: var(--ds-control-height-l);
+  padding-block: 0;
+  padding-inline: 12px 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-base);
+  transition: border-color var(--ds-dur-fast) var(--ds-ease-in-out);
+}
+
+.searchBox:focus-within {
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.searchIcon {
+  display: inline-flex;
+  flex: none;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.searchInput::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.searchClear {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ds-dur-fast) var(--ds-ease-in-out),
+    color var(--ds-dur-fast) var(--ds-ease-in-out);
+}
+
+.searchClear:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.searchClear:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+}
+
+.filter {
+  flex: none;
+}
+
+/* ---------- List card ---------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-base);
+}
+
+:global(body[data-ds-dark-theme]) .card {
+  background: var(--dsw-alias-bg-elevated);
+  border-color: var(--dsw-alias-border-l1);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  padding: 12px 18px;
+}
+
+/* Separators sit on the element that follows another one. */
+.list .item + .item,
+.formItem + .list .item:first-child,
+.formItem + .empty {
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.itemBody {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.itemHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.itemName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+}
+
+.itemPreview {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.itemMeta {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.itemActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+
+.deleteHint {
+  margin-inline-end: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* ---------- Form (new prompt + inline edit) ---------- */
+
+.form {
+  display: flex;
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 12px;
+  /* Opacity/transform only, on the shared open curve; no blur anywhere. */
+  animation: prompt-form-in var(--ds-dur-base) var(--ds-ease-open) both;
+}
+
+@keyframes prompt-form-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.fieldControl {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.input,
+.textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background: var(--dsw-specific-login-input);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  outline: none;
+  transition: border-color var(--ds-dur-fast) var(--ds-ease-in-out);
+}
+
+.input {
+  height: var(--ds-control-height-m);
+  padding-block: 0;
+}
+
+.textarea {
+  min-height: 110px;
+  max-height: 320px;
+  resize: vertical;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--dsw-alias-label-caption);
+}
+
+.input:focus,
+.textarea:focus {
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.input[aria-invalid='true'],
+.textarea[aria-invalid='true'] {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+.count {
+  align-self: flex-end;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.countOver {
+  color: var(--dsw-alias-state-error-primary);
+  font-weight: 600;
+}
+
+.fieldError {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+/* ---------- Empty states ---------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.emptyTitle {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary);
+}
+
+/* ---------- Motion off: the single switch is body.motion-off ---------- */
+
+:global(body.motion-off) .form {
+  animation: none;
+}
+
+:global(body.motion-off) .searchBox,
+:global(body.motion-off) .searchClear,
+:global(body.motion-off) .input,
+:global(body.motion-off) .textarea {
+  transition: none;
+}
+
+/* ---------- Phone: stacked rows, full-width actions at touch size ---------- */
+
+@media (max-width: 639px) {
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .headerAction > button {
+    width: 100%;
+  }
+
+  .searchBox {
+    flex-basis: 100%;
+  }
+
+  .item {
+    padding: 12px 14px;
+  }
+
+  .itemBody {
+    flex-basis: 100%;
+  }
+
+  .itemActions {
+    justify-content: flex-start;
+    width: 100%;
+    margin-inline-start: 0;
+  }
+
+  .itemActions > button {
+    height: auto;
+    min-height: 44px;
+  }
+
+  .empty {
+    padding: 28px 16px;
+  }
+}

@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { deviceHeaders } from '../../services/auth/deviceCredential.js'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -128,7 +129,7 @@ export const AccountMenu = ({
       try {
         const token = currentToken()
         const response = await fetch('/v1/quota', {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          headers: { ...deviceHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         })
         if (!response.ok) throw new Error('quota unavailable')
         const body = (await response.json()) as QuotaBody

@@ -20,42 +20,145 @@ export type ExecuteOptions = {
   granted: ReadonlySet<ToolPermission>
   /** Maximum number of concurrent tool runs. */
   concurrency?: number
+  /** Overrides HUMAN_WAIT_BUDGET_MS (tests / tuning). */
+  humanWaitBudgetMs?: number
 }
+
+/**
+ * v3.9 — how long a human decision may stay pending before the call gives up.
+ * Waiting for the approval dialog is outside the execution fence (the fence is
+ * paused for the duration), but it is not unbounded: when the budget is over
+ * the approval request is withdrawn and the tool reports an honest timeout.
+ */
+export const HUMAN_WAIT_BUDGET_MS = 10 * 60_000
 
 const withTimeout = async (
   tool: ToolDefinition,
   input: Record<string, unknown>,
-  context: ToolContext,
+  context: Omit<ToolContext, 'waitForHuman'>,
+  humanWaitBudgetMs: number,
 ): Promise<string> => {
   const controller = new AbortController()
-  const onAbort = () => controller.abort(context.signal.reason)
+  const onTurnAbort = () => controller.abort(context.signal.reason)
   if (context.signal.aborted) controller.abort(context.signal.reason)
-  else context.signal.addEventListener('abort', onAbort, { once: true })
+  else context.signal.addEventListener('abort', onTurnAbort, { once: true })
+
+  // --- The execution fence (pausable) -------------------------------------
+  // Time spent waiting for a human is excluded: the timer is stopped while a
+  // human wait is pending and restarted afterwards with the remaining budget,
+  // so a tool's real execution always gets its full fence.
   let timer: ReturnType<typeof setTimeout> | null = null
-  let onCancel: (() => void) | null = null
+  let remainingMs = tool.timeoutMs
+  let startedAt = Date.now()
+  let humanActive = false
+  const toolTimeoutError = () =>
+    new EngineError('tool_timeout', `Tool ${tool.name} exceeded ${tool.timeoutMs}ms.`)
+  const stopFence = () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+  const startFence = () => {
+    if (humanActive) return
+    startedAt = Date.now()
+    if (remainingMs <= 0) {
+      // The budget was already spent: settle now instead of arming a 0ms timer.
+      controller.abort(toolTimeoutError())
+      rejectFence(toolTimeoutError())
+      return
+    }
+    timer = setTimeout(() => {
+      timer = null
+      // An execution that outlived its fence is cancelled, never left running
+      // behind the turn: an orphaned approval could otherwise still execute an
+      // external write after the engine had already moved on.
+      const error = toolTimeoutError()
+      controller.abort(error)
+      rejectFence(error)
+    }, remainingMs)
+  }
+  const pauseFence = () => {
+    if (humanActive) return
+    humanActive = true
+    stopFence()
+    remainingMs -= Date.now() - startedAt
+  }
+  const resumeFence = () => {
+    if (!humanActive) return
+    humanActive = false
+    startFence()
+  }
+
+  // --- Settlement promises (built before the fence starts) -----------------
+  let rejectFence: (error: EngineError) => void = () => {}
+  const fenceTimeout = new Promise<never>((_, reject) => {
+    rejectFence = reject
+  })
+  const cancelError = () => new EngineError('cancelled', 'The request was cancelled.')
+  let onTurnCancel: (() => void) | null = null
+  const cancelled = new Promise<never>((_, reject) => {
+    onTurnCancel = () => reject(cancelError())
+    if (context.signal.aborted) onTurnCancel()
+    else context.signal.addEventListener('abort', onTurnCancel, { once: true })
+  })
+
+  // --- The human-wait protocol -------------------------------------------
+  let humanTimer: ReturnType<typeof setTimeout> | null = null
+  let onHumanCancel: (() => void) | null = null
+  const waitForHuman = async <T>(wait: () => Promise<T>): Promise<T> => {
+    pauseFence()
+    try {
+      return await Promise.race([
+        wait(),
+        // Cancellation must settle the wait immediately. A tool that ignores its
+        // signal must not keep the whole turn blocked until a budget expires.
+        new Promise<never>((_, reject) => {
+          if (context.signal.aborted) reject(cancelError())
+          else {
+            onHumanCancel = () => reject(cancelError())
+            context.signal.addEventListener('abort', onHumanCancel, { once: true })
+          }
+        }),
+        new Promise<never>((_, reject) => {
+          humanTimer = setTimeout(() => {
+            humanTimer = null
+            const expired = new EngineError(
+              'approval_timeout',
+              `Tool ${tool.name}: no decision on the approval request within ${humanWaitBudgetMs}ms.`,
+            )
+            // Withdraw the approval request (its signal aborts) and fail the call.
+            controller.abort(expired)
+            reject(expired)
+          }, humanWaitBudgetMs)
+        }),
+      ])
+    } finally {
+      if (humanTimer) {
+        clearTimeout(humanTimer)
+        humanTimer = null
+      }
+      if (onHumanCancel) {
+        context.signal.removeEventListener('abort', onHumanCancel)
+        onHumanCancel = null
+      }
+      resumeFence()
+    }
+  }
+
+  startFence()
   try {
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new EngineError('tool_timeout', `Tool ${tool.name} exceeded ${tool.timeoutMs}ms.`)),
-        tool.timeoutMs,
-      )
-    })
-    // Cancellation must settle the race immediately. A tool that ignores its
-    // signal must not keep the whole turn blocked until its fence timeout.
-    const cancelled = new Promise<never>((_, reject) => {
-      onCancel = () => reject(new EngineError('cancelled', 'The request was cancelled.'))
-      if (context.signal.aborted) onCancel()
-      else context.signal.addEventListener('abort', onCancel, { once: true })
-    })
     return await Promise.race([
-      tool.execute(input, { ...context, signal: controller.signal }),
-      timeout,
+      tool.execute(input, { ...context, signal: controller.signal, waitForHuman }),
+      fenceTimeout,
       cancelled,
     ])
   } finally {
-    if (timer) clearTimeout(timer)
-    if (onCancel) context.signal.removeEventListener('abort', onCancel)
-    context.signal.removeEventListener('abort', onAbort)
+    stopFence()
+    if (humanTimer) clearTimeout(humanTimer)
+    if (onTurnCancel) context.signal.removeEventListener('abort', onTurnCancel)
+    if (onHumanCancel) context.signal.removeEventListener('abort', onHumanCancel)
+    context.signal.removeEventListener('abort', onTurnAbort)
   }
 }
 
@@ -93,11 +196,12 @@ const runOne = async (call: ToolCall, options: ExecuteOptions): Promise<ToolExec
   }
 
   try {
-    const output = await withTimeout(tool, parsed.value, {
-      signal: options.signal,
-      callId: call.callId,
-      granted: options.granted,
-    })
+    const output = await withTimeout(
+      tool,
+      parsed.value,
+      { signal: options.signal, callId: call.callId, granted: options.granted },
+      Math.max(1, options.humanWaitBudgetMs ?? HUMAN_WAIT_BUDGET_MS),
+    )
     // A tool may resolve cleanly after its signal was aborted. The turn is
     // still cancelled: never report that result as a successful execution.
     if (options.signal.aborted) {
@@ -108,7 +212,7 @@ const runOne = async (call: ToolCall, options: ExecuteOptions): Promise<ToolExec
     if (options.signal.aborted) {
       return finish({ status: 'cancelled', output: '', message: 'The request was cancelled.' })
     }
-    if (error instanceof EngineError && error.code === 'tool_timeout') {
+    if (error instanceof EngineError && (error.code === 'tool_timeout' || error.code === 'approval_timeout')) {
       return finish({ status: 'timeout', output: '', message: error.message })
     }
     const message = error instanceof Error ? error.message : String(error)

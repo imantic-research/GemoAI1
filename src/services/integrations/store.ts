@@ -331,6 +331,10 @@ export const isToolEnabled = (key: string): boolean => {
   return tool?.enabled ?? true
 }
 
+/** Label + one-line description of a tool entry for the integrations UI — the
+ *  only resolver of a ToolEntry's `labelKey` / `descriptionKey` outside the store. */
+export const getToolMeta = (key: ToolKey): { label: string; description: string } => TOOL_LABELS[key]
+
 export const listEnabledSkillNames = (): string[] =>
   getState()
     .skills.filter((skill) => skill.enabled && skill.prompt.trim())

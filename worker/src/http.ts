@@ -16,16 +16,17 @@ export const errorPayload = (message: string, code: string, status: number): Res
   );
 
 /**
- * v3.0 — مصادقة بمستويين:
+ * مصادقة بمستويين:
  *  - مع FIREBASE_API_KEY: التحقق الكامل من رمز Firebase (كما كان).
- *  - بلا مفتاح (وضع الضيف): هوية ضيف مستقرة من IP — التطبيق يعمل كاملاً،
+ *  - بلا مفتاح (وضع الضيف): هوية ضيف — v3.9: اعتماد جهاز موقّع عندما يُقدَّم
+ *    (X-Gemo-Device)، وإلا هوية احتياطية من IP فقط. التطبيق يعمل كاملاً،
  *    والحد اليومي وعدادات D1 تنطبق على كل ضيف كما على أي مستخدم.
  * رمز مرفق بلا مفتاح مُعدّ لا يُرفض بوجه العميل — يُتابع كضيف.
  */
 export const requireAuth = async (request: Request, env: Env) => {
   const apiKey = env.FIREBASE_API_KEY?.trim();
   if (!apiKey) {
-    return guestUserFor(request);
+    return guestUserFor(request, env);
   }
   return verifyFirebaseIdToken(apiKey, extractBearerToken(request));
 };

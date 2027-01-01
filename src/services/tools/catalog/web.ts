@@ -7,6 +7,7 @@
  */
 
 import { sanitizeSnippetForPrompt, searchWeb, type WebHit } from '../../search/webSearch.js'
+import { deviceHeaders } from '../../auth/deviceCredential.js'
 import { API_ORIGIN } from '../../api/client.js'
 import { validateWebUrl, webUrlGuardVerdict, wrapUntrusted } from '../core/security.js'
 import type { GemoToolDefinition, ToolExecuteResult, ToolContext } from '../core/types.js'
@@ -14,14 +15,22 @@ import type { GemoToolDefinition, ToolExecuteResult, ToolContext } from '../core
 const asText = (value: unknown): string => (typeof value === 'string' ? value : '')
 
 const FETCH_TIMEOUT = 12_000
+/** v3.9 — متصفح الـWorker يحتاج وقتًا أطول للرسم (الحد على الـWorker 30 ثانية). */
+const RENDERED_PAGE_TIMEOUT = 25_000
 
-const fetchWithTimeout = async (url: string, signal?: AbortSignal): Promise<Response | null> => {
+const fetchWithTimeout = async (
+  url: string,
+  signal?: AbortSignal,
+  headers: Record<string, string> = {},
+  method: 'GET' | 'POST' = 'GET',
+  body?: string
+): Promise<Response | null> => {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT)
+  const timer = setTimeout(() => controller.abort(), method === 'POST' ? RENDERED_PAGE_TIMEOUT : FETCH_TIMEOUT)
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort, { once: true })
   try {
-    return await fetch(url, { signal: controller.signal })
+    return await fetch(url, { signal: controller.signal, headers, method, body })
   } catch {
     return null
   } finally {
@@ -46,9 +55,36 @@ const htmlToText = (html: string): string => {
 export type PageContent = { url: string; title: string; text: string }
 
 /**
- * v2.13 — قراءة صفحة بثلاث طبقات: جلب مباشر من المتصفح، ثم قارئ الـ Worker
- * (/v1/web-open — بلا قيود CORS)، ثم قارئ r.jina.ai المحدود بمعدل الطلبات.
- * الطبقة الوسطى الجديدة ترفع موثوقية web_open والبحث العميق معاً.
+ * v3.9 — الصفحات المرسومة بالجافاسكربت: عندما يعطي الجلب المباشر وقارئ
+ * الـWorker نصًا قصيرًا (هيكل تطبيق بلا محتوى)، يُطلب من الـWorker قراءتها
+ * بمتصفح حقيقي (POST /v1/browser-run، action=markdown). المسار كان موجودًا
+ * على الـWorker بلا أي مستدعٍ. أي فشل (غير مُعدّ، شبكة، مهلة) يُتجاهل بصمت
+ * وتُجرَّب الطبقة التالية.
+ */
+const readRenderedPage = async (url: string, signal?: AbortSignal): Promise<PageContent | null> => {
+  try {
+    const response = await fetchWithTimeout(
+      `${API_ORIGIN}/v1/browser-run`,
+      signal,
+      { ...deviceHeaders(), 'Content-Type': 'application/json', Accept: 'application/json' },
+      'POST',
+      JSON.stringify({ action: 'markdown', url })
+    )
+    if (!response?.ok) return null
+    const body = (await response.json()) as { data?: unknown; binary?: unknown }
+    const text = typeof body.data === 'string' && !body.binary ? body.data.trim() : ''
+    if (text.length < 80) return null
+    const firstLine = text.split('\n').find((line) => line.replace(/^#+\s*/, '').trim().length > 0) ?? url
+    return { url, title: firstLine.replace(/^#+\s*/, '').trim().slice(0, 160), text: text.slice(0, 6000) }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * v2.13 — قراءة صفحة بأربع طبقات: جلب مباشر من المتصفح، ثم قارئ الـWorker
+ * (/v1/web-open — بلا قيود CORS)، ثم متصفح حقيقي على الـWorker للصفحات
+ * المرسومة بالجافاسكربت (v3.9)، ثم قارئ r.jina.ai المحدود بمعدل الطلبات.
  */
 export const readPage = async (url: string, signal?: AbortSignal): Promise<PageContent | null> => {
   if (!/^https?:\/\//i.test(url)) {
@@ -67,9 +103,11 @@ export const readPage = async (url: string, signal?: AbortSignal): Promise<PageC
       return { url, title: url, text }
     }
   }
+  // v3.9 — the guest device credential identifies this device to the Worker.
   const viaWorker = await fetchWithTimeout(
     `${API_ORIGIN}/v1/web-open?url=${encodeURIComponent(url)}`,
-    signal
+    signal,
+    deviceHeaders()
   )
   if (viaWorker?.ok) {
     try {
@@ -80,6 +118,11 @@ export const readPage = async (url: string, signal?: AbortSignal): Promise<PageC
       }
     } catch {
     }
+  }
+  // v3.9 — JS-rendered page: a real browser on the Worker renders it.
+  const rendered = await readRenderedPage(url, signal)
+  if (rendered) {
+    return rendered
   }
   const reader = await fetchWithTimeout(`https://r.jina.ai/${url}`, signal)
   if (reader?.ok) {
@@ -135,6 +178,7 @@ const nonWebUrlRejection = (_url: string, why: string): ToolExecuteResult => ({
 const webSearchTool: GemoToolDefinition = {
   name: 'web_search',
   category: 'web',
+  remoteFlag: 'web_search',
   description:
     'Search the web for up-to-date information. Returns a list of results with title, URL and snippet. Use for facts, news, prices, or anything you are unsure about. Independent queries may be issued as multiple tool calls in the same turn.',
   parameters: {
@@ -190,6 +234,7 @@ const webSearchTool: GemoToolDefinition = {
 const webOpenTool: GemoToolDefinition = {
   name: 'web_open',
   category: 'web',
+  remoteFlag: 'web_search',
   description:
     'Open a web page and return its readable text content. Use after web_search to read the full content of a promising result URL. Accepts absolute public http(s) URLs only.',
   parameters: {
@@ -232,6 +277,7 @@ const webOpenTool: GemoToolDefinition = {
 const webDownloadTool: GemoToolDefinition = {
   name: 'web_download',
   category: 'web',
+  remoteFlag: 'web_search',
   description:
     'Download a text-based file (code, JSON, CSV, CSS, JS, SVG, Markdown, plain text) from a URL and add it to the chat as a delivered file. Binary assets (images, archives, fonts) cannot be saved this way — use web_open to read pages instead.',
   parameters: {
@@ -355,6 +401,7 @@ const callHttpProxy = async (
     const response = await fetch(`${API_ORIGIN}/v1/http-request`, {
       method: 'POST',
       headers: {
+        ...deviceHeaders(),
         'Content-Type': 'application/json',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
@@ -434,6 +481,7 @@ const formatHttpResult = (
 const httpRequestTool: GemoToolDefinition = {
   name: 'http_request',
   category: 'web',
+  remoteFlag: 'web_search',
   description:
     'Fetch a URL with GET or POST and return the status, content type and body (JSON/text, capped at 8KB). The request runs through the Gemo Cloud proxy, so endpoints do not need to allow CORS. No auth headers are supported — use the unified service tools for connected accounts. Use web_open for readable page text instead.',
   parameters: {

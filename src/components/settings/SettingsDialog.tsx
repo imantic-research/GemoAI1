@@ -36,11 +36,13 @@ import { ChatSearch } from './ChatSearch.js'
 import { CustomInstructions } from './CustomInstructions.js'
 import { MemoryStudio } from './MemoryStudio.js'
 import { ProfileCard } from './ProfileCard.js'
+import { PromptLibrary } from './PromptLibrary.js'
 import { ProviderCenter } from './ProviderCenter.js'
 import { UsageIntelligence } from './UsageIntelligence.js'
 import { applySettingsSection, closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
 import { replacePath, setActiveSettingsSection } from '../../services/nav.js'
 import { openSignIn } from '../auth/signInDialogState.js'
+import { signInAvailable } from '../../services/auth/firebase.js'
 import { useAuth } from '../../services/auth/store.js'
 import styles from './Settings.module.css'
 
@@ -59,6 +61,7 @@ const sections: { value: SettingsSection; label: TranslationKey }[] = [
   { value: 'general', label: 'settingDialogAsideGeneralOptionLabel' },
   { value: 'profile', label: 'settingsSectionAccount' },
   { value: 'personality', label: 'settingsSectionPersonality' },
+  { value: 'prompts', label: 'promptsTitle' },
   { value: 'providers', label: 'settingDialogAsideProvidersOptionLabel' },
   { value: 'appearance', label: 'settingDialogAsideAppearanceOptionLabel' },
   { value: 'memory', label: 'settingDialogAsideMemoryOptionLabel' },
@@ -187,7 +190,7 @@ const SettingsContent = () => {
             <div className={styles.narrowSection}>
             {user ? (
               <ProfileCard />
-            ) : (
+            ) : signInAvailable() ? (
               <div className={styles.accountGate}>
                 <div className={styles.accountGateTitle}>{t('settingsAccountSigninTitle')}</div>
                 <p className={styles.accountGateText}>{t('settingsAccountSigninText')}</p>
@@ -195,12 +198,24 @@ const SettingsContent = () => {
                   {t('settingsAccountSigninAction')}
                 </Button>
               </div>
+            ) : (
+              /* v3.9 — local guest mode: this deployment runs without accounts, so
+                 the gate becomes an honest guest card with no sign-in button. */
+              <div className={styles.accountGate}>
+                <div className={styles.accountGateTitle}>{t('guestCardTitle')}</div>
+                <p className={styles.accountGateText}>{t('guestCardBody')}</p>
+              </div>
             )}
             </div>
           ) : null}
           {section === 'personality' ? (
             <div className={styles.narrowSection}>
               <CustomInstructions />
+            </div>
+          ) : null}
+          {section === 'prompts' ? (
+            <div className={styles.narrowSection}>
+              <PromptLibrary />
             </div>
           ) : null}
           {section === 'providers' ? (

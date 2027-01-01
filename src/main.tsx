@@ -4,9 +4,11 @@ import { AppErrorBoundary } from './app/AppErrorBoundary.js'
 import { setupTheme } from './app/theme.js'
 import { setupAppearance } from './app/appearance.js'
 
-import { bindAuth } from './services/auth/store.js'
+import { bindAuth, currentToken } from './services/auth/store.js'
 import { hydrateProviderSecrets } from './services/providers/store.js'
 import { initFirebaseConfig } from './services/auth/firebase.js'
+import { ensureDeviceCredential, setAuthTokenProvider, syncGuestIdentity } from './services/auth/deviceCredential.js'
+import { startRemoteFlags } from './services/flags/remoteFlags.js'
 import { initRouter } from './services/nav.js'
 import { purgeAgentLegacyStorage } from './services/tools/legacyCleanup.js'
 import { applySettingsSection } from './components/settings/settingsDialogState.js'
@@ -24,11 +26,22 @@ import './styles/tw.css'
 // (GET /v1/firebase-config — سرّ في Cloudflare) قبل أي استخدام للـAuth،
 // فلا يوجد مفتاح في الكود ولا في الحزمة (إصلاح تحذير GitHub من الجذر).
 const boot = async (): Promise<void> => {
+  // v3.9 — the guest credential / remote flags read the session token through
+  // this injection instead of importing the auth store (keeps the provider
+  // request path free of the Firebase dependency graph).
+  setAuthTokenProvider(() => currentToken())
   // v3 (إزالة نظام الوكيل) — تنظيف بقايا التخزين القديم مرة واحدة عند الإقلاع:
   // نقاط استئناف مهام الوكيل (gemocode:agent-checkpoints) ومفتاح إعدادات
   // المحرك القديم بعد ترحيله إلى gemocode:chat-runtime.
   purgeAgentLegacyStorage()
   await initFirebaseConfig()
+  // v3.9 — guest device credential: issued by the Worker in the background once
+  // the deployment mode is known; never blocks the first paint (see
+  // services/auth/deviceCredential.ts).
+  void ensureDeviceCredential().then(syncGuestIdentity)
+  // v3.9 — server feature flags (kill switches / rollouts) load in the
+  // background and bound the local feature switches; see services/flags/remoteFlags.ts.
+  startRemoteFlags()
   // Unlock the device vault and migrate any legacy plaintext provider keys
   // before the first render reads a provider.
   await hydrateProviderSecrets()

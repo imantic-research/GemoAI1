@@ -65,13 +65,15 @@ test('v2.3: صفحة المظهر — Background و Accent حُذفا من ال�
   assert.ok(!app.includes('bgCanvas') && !app.includes('bgLayer'), 'background layers removed from the app frame')
 })
 
-test('v2.3: صفحة الذاكرة — كتلة الإدارة اليدوية (المنطقة المؤطّرة بالأحمر) حُذفت', () => {
+test('v2.3 → v3.9: صفحة الذاكرة — إدخال الإضافة اليدوية حُذف، وتصفّح البنك عاد بأمر المالك', () => {
   const memory = read('src/components/settings/MemoryStudio.tsx')
+  // v2.3 — the manual "add a memory" input stays deleted: memories are learned in chat.
   assert.ok(!memory.includes('AddPlaceholder'), 'add-memory input deleted')
-  assert.ok(!memory.includes('SearchPlaceholder'), 'search box deleted')
-  assert.ok(!memory.includes('filterChip'), 'filter chips deleted')
-  assert.ok(!memory.includes('memoryList'), 'memory cards list deleted')
-  assert.ok(!memory.includes('ClearConfirm'), 'clear-all dialog deleted')
+  // v3.9 (owner: «Memory Studio: ما عنده واجهة لسرد الحافظة أو حذفها أو تثبيتها»)
+  // — list / search / pin / delete / export / import are back as the bank browser.
+  assert.ok(memory.includes('MemoryBank'), 'bank browser present')
+  assert.ok(memory.includes('setMemoryPinned') && memory.includes('removeMemory'), 'pin and delete are wired')
+  assert.ok(memory.includes('buildExportPayload') && memory.includes('parseImportPayload'), 'export and import are wired')
   // المفتاح الرئيسي وسجل النشاط يبقيان: الذاكرة تعمل من الشات وتُرى هنا.
   assert.ok(memory.includes('MemoryMasterSwitch'), 'master switch stays')
   assert.ok(memory.includes('MemoryActivityLog'), 'activity log stays')

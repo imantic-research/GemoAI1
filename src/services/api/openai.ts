@@ -1,6 +1,7 @@
 import { ApiError, request } from './client.js'
 import type { DiscoveredModel, ProviderContext } from '../providers/types.js'
 import { currentToken } from '../../services/auth/store.js'
+import { deviceHeaders } from '../../services/auth/deviceCredential.js'
 import {
   parseModelListPayload,
   providerAuthHeaders,
@@ -299,6 +300,7 @@ export const providerProxyCall = async (
     const response = await request('/v1/provider-test', {
       method: 'POST',
       headers: {
+        ...deviceHeaders(),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'Content-Type': 'application/json',
       },

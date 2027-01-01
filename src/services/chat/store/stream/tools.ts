@@ -89,10 +89,43 @@ const noteRepeatGuard = (ctx: TurnState, call: ToolCall): boolean => {
   return false
 }
 
+/** Aborts when either signal aborts; listeners are removed after the first one. */
+const linkSignals = (first: AbortSignal, second: AbortSignal): AbortSignal => {
+  const linked = new AbortController()
+  const forward = (reason: unknown) => {
+    if (linked.signal.aborted) return
+    cleanup()
+    linked.abort(reason)
+  }
+  const onFirst = () => forward(first.reason)
+  const onSecond = () => forward(second.reason)
+  const cleanup = () => {
+    first.removeEventListener('abort', onFirst)
+    second.removeEventListener('abort', onSecond)
+  }
+  if (first.aborted) forward(first.reason)
+  else if (second.aborted) forward(second.reason)
+  else {
+    first.addEventListener('abort', onFirst, { once: true })
+    second.addEventListener('abort', onSecond, { once: true })
+  }
+  return linked.signal
+}
+
 export const executeToolCall = async (
   ctx: TurnState,
   call: ToolCall,
-  options?: { prevalidated?: boolean }
+  options?: {
+    prevalidated?: boolean
+    /**
+     * v3.9 — the engine's human-wait protocol: pauses the execution fence while
+     * the approval dialog is pending. Absent outside the engine (tests, direct
+     * calls), where the plain wait is used.
+     */
+    waitForHuman?: <T>(wait: () => Promise<T>) => Promise<T>
+    /** The engine's per-call signal: an expired human budget aborts it. */
+    toolSignal?: AbortSignal
+  }
 ): Promise<void> => {
   let paired = false
   const pairResult = (content: string) => {
@@ -188,15 +221,39 @@ export const executeToolCall = async (
     const approval = gemoTool ? approvalActionFor(gemoTool, earlyInput) : null
     if (approval) {
       setToolPhase(ctx.sessionId, 'waiting', { tool: call.name })
-      const approved = await requestToolApproval(
-        {
-          sessionId: ctx.sessionId,
-          tool: call.name,
-          action: approval.action,
-          risk: approval.risk,
-        },
-        ctx.controller.signal
-      )
+      // v3.9 — انتظار قرار الإنسان يُمرَّر لطبقة المحرك (waitForHuman): السياج
+      // يتوقف طوال الانتظار وله ميزانية خاصة، فلا تنتهي مهلة الأداة أثناء
+      // مراجعة المستخدم ولا تُنفَّذ الأداة بعد انتهاء الجولة. كان السياج
+      // يحمل ميزانية 5 دقائق ثابتة، فكانت الموافقة المتأخرة تنفّذ الأداة
+      // بعد أن يكون المحرك قد تجاوزها.
+      const approvalSignal = options?.toolSignal
+        ? linkSignals(ctx.controller.signal, options.toolSignal)
+        : ctx.controller.signal
+      const waitForDecision = () =>
+        requestToolApproval(
+          {
+            sessionId: ctx.sessionId,
+            tool: call.name,
+            action: approval.action,
+            risk: approval.risk,
+          },
+          approvalSignal
+        )
+      let approved: boolean
+      try {
+        approved = options?.waitForHuman ? await options.waitForHuman(waitForDecision) : await waitForDecision()
+      } catch (error) {
+        const code = (error as { code?: unknown } | null)?.code
+        if (code !== 'approval_timeout') throw error
+        stopStageHeartbeat()
+        settleStage(ctx, execStageId, 'failed', 'approval wait expired')
+        settleStep('failed', { summary: 'No decision on the approval request in time' })
+        pairResult(
+          'The approval request expired without a decision, so this action was NOT executed. ' +
+            'Do not retry it on your own; ask the user again only if it is still needed.'
+        )
+        return
+      }
       if (!approved) {
         stopStageHeartbeat()
         if (ctx.controller.signal.aborted) {

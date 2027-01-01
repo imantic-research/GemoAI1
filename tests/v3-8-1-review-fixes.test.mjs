@@ -262,14 +262,19 @@ test('review dev: the dev server stamps /version from package.json', () => {
 /* Owner reference: the luminous lower edge («شفت هايليت تحت الصورة»)          */
 /* -------------------------------------------------------------------------- */
 
-test('v3.8.1 glow: image cards carry a theme-token glow under them and a soft fade at their lower edge', () => {
+test('v3.8.1 glow → v3.9 reference: image cards dissolve at the lower edge and bloom light beneath', () => {
   const theme = strip(read('src/app/theme.css'))
-  assert.ok(theme.includes('--gemo-glow-rgb: 26 115 232') && theme.includes('--gemo-glow-fade:'), 'light tokens')
-  assert.ok(theme.includes('--gemo-glow-rgb: 255 255 255'), 'dark tokens (white light like the reference)')
+  assert.ok(theme.includes('--gemo-glow-rgb: 26 115 232') && theme.includes('--gemo-glow-bloom:'), 'light tokens')
+  assert.ok(
+    theme.includes('--gemo-glow-rgb: 255 255 255') && theme.includes('--gemo-glow-bloom: 0.42'),
+    'dark tokens (white light like the reference frame)'
+  )
   const reply = strip(read('src/components/messages/ReplyArea.module.css'))
-  assert.ok(reply.includes('.imageCard::before') && reply.includes('rgb(var(--gemo-glow-rgb) / var(--gemo-glow-alpha))'), 'the spill under generated images')
-  assert.ok(reply.includes('.imageRevealButton::after') && reply.includes('var(--gemo-glow-fade)'), 'the fade inside the picture')
+  assert.ok(reply.includes('.imageCard::before') && reply.includes('rgb(var(--gemo-glow-rgb) / var(--gemo-glow-bloom))'), 'the bloom under generated images')
+  assert.ok(reply.includes('mask-image: linear-gradient(to top, transparent 0%'), 'the lower edge of the picture dissolves into the surface')
   assert.equal(reply.includes('filter: blur(3px)'), false, 'no blur filter in the image entry animation')
   const files = strip(read('src/components/messages/MessageFile.module.css'))
-  assert.ok(files.includes('var(--gemo-glow-fade'), 'attached image thumbnails fade too')
+  assert.ok(files.includes('mask-image: linear-gradient(to top, transparent 0%'), 'attached image thumbnails dissolve too')
+  assert.ok(files.includes('drop-shadow(') && files.includes('var(--gemo-glow-bloom'), 'the light follows the remaining shape')
+  assert.equal(files.includes('--gemo-glow-fade'), false, 'the old white overlay is gone')
 })

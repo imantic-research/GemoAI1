@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { deviceHeaders } from '../auth/deviceCredential.js'
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
 import { estimateCost } from '../api/openai.js'
@@ -469,8 +470,10 @@ export const refreshUsageWindow = async (): Promise<void> => {
       // وضع الضيف: بلا توكن، الووركر يعرّف الضيف من الـIP — العدّاد حقيقي
       // على السيرفر حتى بدون تسجيل دخول.
       const token = currentToken()
+      // v3.9 — اعتماد الجهاز يُعرّف الضيف للووركر (بلا حساب)؛ مع جلسة
+      // Firebase يتجاهله الووركر ويعتمد التوكن.
       const response = await fetch('/v1/quota', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        headers: { ...deviceHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       })
       if (!response.ok) {
         return

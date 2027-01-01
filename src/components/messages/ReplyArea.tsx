@@ -98,7 +98,9 @@ export const ReplyArea = memo(function ReplyArea({
             <TextShimmer className={styles.liveLabel} text={liveRowLabel} active />
           </div>
         ) : null}
-        {view.steps.some((step) => step.type !== 'thinking') && hasResponse ? (
+        {/* v3.9 — البطاقة المصوّرة تفصل نفسها بنفسها: حافتها السفلية المذوبة
+            وتوهّجها هما الفاصل، فلا يُرسم خط تحت التوهّج (مرجع المالك). */}
+        {view.steps.some((step) => step.type !== 'thinking' && step.type !== 'image') && hasResponse ? (
           <div className={styles.dividerRow}>
             <div className={styles.areaDivider} aria-hidden />
           </div>

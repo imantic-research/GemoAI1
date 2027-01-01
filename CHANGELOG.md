@@ -1,5 +1,112 @@
 # Changelog
 
+## 3.9.0 — Guest device credential, engine human-wait protocol, rolling compaction, server feature flags, Memory bank, Prompt library, Integrations controls, the dissolving image edge
+
+_2027-01-02_
+
+Ordered by the project owner («طبّق كل الإصلاحات بأعلى دقة بقمة أحدث وأفضل
+معمارية حديثة … مايسكّر أو يخرب أو يتصنّع شي، كل شي من الجذور … وما في تقليص
+أو عمل يحدّ من قوة أو مهارات») after the v3.8.1 review list, plus the second
+reference frame for the image highlight («لا أقصد هذه … أقصد اللي في صورة
+هذه»). Every item below replaced a defect that was traced end-to-end first.
+
+### Guest identity (Worker) — no account, no bypass
+- Guest identity was derived from `IP + User-Agent`, so one changed header
+  minted a new identity and a new daily token budget. It is now a **signed
+  device credential**: the device asks once (`POST /v1/guest-credential`),
+  receives an HMAC-signed token (`gguest1.<payload>.<signature>`, carrying
+  only issue/expiry times and a random id — no device data) and presents it as
+  `X-Gemo-Device` on every Gemo Cloud request. Verification is a pure HMAC
+  check; no D1 read on the hot path.
+- Issuance is rate-limited per network (a one-minute burst and a rolling-day
+  ceiling); a device without a valid credential falls back to a **per-network
+  identity** — the User-Agent no longer takes part, so the old bypass is closed.
+- The signing key is `GUEST_CREDENTIAL_SECRET` when set, otherwise an
+  HKDF sub-key of `GEMO_API_KEY`. Firebase deployments are untouched (the
+  header is ignored there; `requireAuth` still verifies the ID token).
+- The app requests the credential in the background after boot (never blocks
+  the first paint, reuses a stored one offline, renews after 60 days) and syncs
+  its identity once per boot through `POST /v1/me` (the route had no caller).
+
+### Engine — the human wait is a protocol, not a padded timeout
+- The approval wait used to be padded into the tool timeout as a fixed
+  five-minute budget: a later decision still executed the tool after the turn
+  had moved on, and a slow decision timed the tool out. `ToolContext` now
+  carries `waitForHuman`: the engine **pauses the execution fence** while a
+  person decides and resumes it afterwards with the remaining budget. The wait
+  itself is bounded (`HUMAN_WAIT_BUDGET_MS`, ten minutes); when it expires the
+  approval request is withdrawn and the model is told the truth: the action was
+  **not** executed.
+- An execution that outlives its fence is cancelled (`controller.abort`),
+  never left running behind the turn.
+
+### Context — rolling compaction
+- The auto-compact cache was keyed by the last omitted round, so every new
+  omitted round threw the paid-for summary away and re-summarised **all**
+  omitted rounds (up to 40 per request). Each session now keeps a **coverage
+  record** (the handover plus the rounds it covers, persisted on the device):
+  the stored handover is reused instantly for the rounds it covers and the
+  model is asked only for the **increment** (current note + the newly omitted
+  turns). The live request never waits; rounds not yet folded in get a small
+  local digest until the update lands. A failed update keeps the previous
+  record intact.
+
+### Server feature flags — the missing consumer
+- The Worker's flag engine (kill switch, targeting, rollout) behind
+  `GET /v1/flags` had no reader in the app. `services/flags/remoteFlags`
+  loads the evaluated flags in the background, caches the last answer on the
+  device and treats the server value as an **upper bound** on `memory`,
+  `skills`, `web_search` and `auto_compact`; a flag never configured leaves
+  the feature to the local settings. The tools registry receives the bound
+  through an injected gate so the tool core stays store-free.
+- `scripts/flags.mjs`: operator CLI for `/v1/admin/flags` (list / set /
+  delete) with `ADMIN_TOKEN` from the environment.
+- `web_open` reads JavaScript-rendered pages through `POST /v1/browser-run`
+  (a real browser on the Worker) when the direct and Worker readers return
+  only an app shell — the route had no caller.
+
+### Memory Studio — the bank browser
+- List, fuzzy search, category chips, pin/unpin, delete, Clear all (two-step
+  confirm), and Export / Import of the bank (`memoryIO`, previously unused).
+  The manual "add a memory" input stays retired (memories are learned in chat).
+- The retrieval evaluation harness (`evaluation.ts`, previously unused) now
+  runs as a regression gate over its golden cases.
+
+### Prompts — a real library
+- A new Settings → Prompts section with full create / edit / delete on the
+  prompt store (previously insert-only through the command palette), search,
+  an All / Mine / Built-in filter, live limits, and "Use in chat" through the
+  same composer path the palette uses.
+
+### Integrations — the store finally has controls
+- Plugin and tool enable/disable switches (`togglePlugin`, `setToolConfig`),
+  a New skill form (`addSkill`) and Edit / Delete on the skill page
+  (`updateSkill`, `removeSkill`). Built-in seeds stay read-only (editing
+  them would replace the original with no way back); the dead `botCharacter`
+  setting was removed.
+
+### Guest mode — no dead ends
+- In local guest mode the UI never offers a sign-in that cannot succeed: the
+  rails, the Settings account section and the provider center show an honest
+  guest state instead, the sign-in dialog cannot open, and "Sign in and retry"
+  retries directly. With Firebase configured nothing changes.
+
+### The image highlight (owner reference, second frame)
+- The lower edge of an image now **dissolves into the surface** (a gradient
+  mask) with a wide soft light blooming beneath it — white on the dark theme
+  like the reference, a cool tint on the light theme — on generated images and
+  attachment thumbnails alike. Hover or focus slides the mask away and shows
+  the whole picture. The hairline under an image-only reply is gone: the
+  dissolving edge is the separator.
+
+Tests: tests/v3-9-guest-credential.test.mjs (7), tests/v3-9-human-wait.test.mjs
+(6), tests/v3-9-rolling-compact.test.mjs (4), tests/v3-9-remote-flags.test.mjs
+(3), tests/v3-9-memory-studio.test.mjs (10), tests/v3-9-memory-retrieval-eval
+.test.mjs (4), tests/v3-9-prompt-library.test.mjs (18),
+tests/v3-9-integrations-wiring.test.mjs (12), tests/v3-9-guest-mode.test.mjs
+(7); full CI gate green (812).
+
+
 ## 3.8.1 — Precision review, luminous image edge
 
 _2027-01-01_

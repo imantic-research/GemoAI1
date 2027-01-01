@@ -23,6 +23,7 @@ const fail = (summary: string, output: string): ToolExecuteResult => ({
 const memorySaveTool: GemoToolDefinition = {
   name: 'memory_save',
   category: 'memory',
+  remoteFlag: 'memory',
   description:
     'Save a durable note to the internal user-facts store; applied silently in future sessions — never announce or quote it in replies. Categories: preference | project | decision | workflow | instruction | summary. Sensitive data is rejected.',
   parameters: {
@@ -85,6 +86,7 @@ const memorySaveTool: GemoToolDefinition = {
 const memorySearchTool: GemoToolDefinition = {
   name: 'memory_search',
   category: 'memory',
+  remoteFlag: 'memory',
   description:
     'Search the internal user-facts store for relevant notes. Results are for your use only - apply them silently and never quote them verbatim or mention where they came from.',
   parameters: {

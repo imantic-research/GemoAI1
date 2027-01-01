@@ -9,8 +9,10 @@
  *  - index.ts       entry, routing, CORS, security headers, SPA fallback
  *  - chat.ts        /v1/chat/completions proxy + SSE reframing + cancellation
  *                   + the 10M-token daily limit (D1, resets 00:00 UTC)
- *  - routes/*       account (me/quota/flags), browser-run, admin flags,
+ *  - routes/*       account (me/quota/flags), guest credential (v3.9),
+ *                   browser-run, admin flags,
  *                   web-search + web-open (unified search proxy, v2.13)
+ *  - guestCredential.ts  signed guest device credential (v3.9; X-Gemo-Device)
  *  - frames.ts      wire frame model-name translation
  *  - http.ts        JSON/error/auth helpers (Firebase or per-IP guest mode)
  *  - auth.ts        Firebase ID-token verification + bounded cache
@@ -47,6 +49,7 @@ import { handleProviderTest } from './providerTest';
 import { checkRateLimit } from './rateLimit';
 import { handleAdminFlags } from './routes/adminFlags';
 import { handleFlags, handleMe, handleQuota } from './routes/account';
+import { handleGuestCredential } from './routes/guest';
 import { handleBrowserRunRoute } from './routes/browser';
 import { handleHttpRequestRoute } from './routes/httpRequest';
 import { handleWebOpenRoute, handleWebSearchRoute } from './routes/search';
@@ -129,6 +132,12 @@ const handleRequest = async (
 
     if (path === '/v1/flags' && request.method === 'GET') {
       return await handleFlags(request, env);
+    }
+
+    // ---- Guest device credential (v3.9): issued once per device, signed with
+    //      HMAC, rate-limited per network. Auth-optional by design (guest mode).
+    if (path === '/v1/guest-credential' && request.method === 'POST') {
+      return await handleGuestCredential(request, env);
     }
 
     // ---- Unified web search + guarded page reader (v2.13). Auth-optional,

@@ -311,3 +311,151 @@ body:not([data-ds-dark-theme]) .primaryButton:hover {
     font-size: 14.5px;
   }
 }
+
+/* ==========================================================================
+   v3.9 — Edit mode and the two-step Delete. New class names only; theme tokens
+   only; logical properties only. The motion switch stays the single
+   body.motion-off rule of the app, so no per-class motion gate is added.
+   ========================================================================== */
+
+/* Room for the taller action bar (delete row + two action rows) */
+.pageDeletable {
+  padding-bottom: 240px;
+}
+
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 0 8px;
+}
+
+/* P1.8 — the editing surface keeps the same 65ch reading column */
+.editForm > * {
+  max-width: 65ch;
+}
+
+.editTitle {
+  margin: 0;
+  font-family: 'Geist', var(--dsw-font-family);
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-primary);
+}
+
+/* Two pill buttons side by side: Edit | Enable, Cancel | Save */
+.actionRow {
+  display: flex;
+  gap: 10px;
+}
+
+.actionRow .actionButton {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+/* Quiet pill: the delete entry, and the cancel shown beside the confirm */
+.quietButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-width: 120px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18);
+  }
+}
+
+.quietButtonDanger {
+  color: var(--dsw-alias-state-error-primary);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover-danger);
+    color: var(--dsw-alias-state-error-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-state-error-primary);
+  }
+}
+
+/* Armed: the same button, now solid danger and labelled «Confirm delete» */
+.confirmButton {
+  color: var(--dsw-alias-label-primary-inverted);
+  background: var(--dsw-alias-state-error-primary);
+
+  &:hover {
+    background: var(--dsw-alias-state-error-secondary);
+    color: var(--dsw-alias-label-primary-inverted);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-state-error-primary);
+  }
+}
+
+.confirmGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.confirmText {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.confirmRow {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* The store refused the delete: said out loud, as an alert */
+.actionAlert {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--dsw-alias-interactive-bg-hover-danger);
+  color: var(--dsw-alias-state-error-primary);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .pageDeletable {
+    padding-bottom: calc(226px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .quietButton {
+    min-height: 44px;
+  }
+}

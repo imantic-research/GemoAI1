@@ -95,214 +95,11 @@
   white-space: nowrap;
 }
 
-/* ---------- 内联添加 ---------- */
-
-.addRow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.memoryInput {
-  flex: 1;
-  min-width: 0;
-  box-sizing: border-box;
-  height: 34px;
-  padding: 0 11px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-elevated);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 13px;
-  outline: none;
-  transition:
-    border-color var(--ds-transition-duration) var(--ds-ease-out),
-    box-shadow var(--ds-transition-duration) var(--ds-ease-out);
-
-  &::placeholder {
-    color: var(--dsw-alias-label-tertiary);
-  }
-
-  &:focus {
-    border-color: var(--dsw-alias-brand-primary);
-    box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
-  }
-}
-
-/* ---------- 记忆卡片列表 ---------- */
-
-.memoryList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.memoryItem {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 12px 8px;
-  border: none;
-  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
-  border-radius: 0;
-  background: transparent;
-  /* 交错入场：--stagger 由行内样式注入（index 封顶），15ms 步进 */
-  animation: card-in 0.24s var(--ds-ease-out) both;
-  animation-delay: calc(var(--stagger, 0) * 15ms);
-  transition: background-color var(--ds-transition-duration) var(--ds-ease-out);
-
-  &:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-
-    .memoryDelete {
-      opacity: 1;
-    }
-  }
-}
-
-@keyframes card-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
-.cardText {
-  flex: 1;
-  min-width: 0;
-}
-
-.cardLine {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--dsw-alias-label-primary);
-  overflow-wrap: anywhere;
-
-  & + .cardLine {
-    margin-top: 4px;
-  }
-
-  strong {
-    font-weight: 640;
-  }
-
-  em {
-    font-style: italic;
-  }
-}
-
-/* 删除按钮：桌面悬停显示，触屏始终可见（60% 透明度） */
-.memoryDelete {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  margin: -2px -4px 0 0;
-  padding: 0;
-  border: none;
-  border-radius: 7px;
-  background: none;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-  opacity: 0;
-  outline: none;
-  transition:
-    opacity var(--ds-transition-duration) var(--ds-ease-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-out),
-    color var(--ds-transition-duration) var(--ds-ease-out);
-
-  svg {
-    width: 11px;
-    height: 11px;
-  }
-
-  &:hover {
-    background: var(--dsw-alias-interactive-bg-hover-danger);
-    color: var(--dsw-alias-state-error-primary);
-  }
-
-  &:focus-visible {
-    opacity: 1;
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
-  }
-}
-
-@media (hover: none) {
-  .memoryDelete {
-    opacity: 0.6;
-  }
-}
-
-/* ---------- 空态 ---------- */
-
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 32px 20px;
-  border: none;
-  border-radius: 14px;
-  background: var(--dsw-alias-bg-layer-2, transparent);
-  text-align: center;
-  animation: card-in 0.24s var(--ds-ease-out) both;
-}
-
-.emptyIcon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 4px;
-  border-radius: 50%;
-  background: var(--dsw-alias-brand-primary-opacity-12);
-  color: var(--dsw-alias-brand-primary);
-}
-
-.emptyTitle {
-  font-size: 13px;
-  line-height: 20px;
-  font-weight: 600;
-  color: var(--dsw-alias-label-primary);
-}
-
-.emptyBody {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.footerActions {
-  display: flex;
-  justify-content: flex-end;
-  padding-bottom: 2px;
-}
-
 /* AlertDialog portal：base-ui 默认 z-50，会被 z-1000 的设置 Modal 遮罩盖住
    （点不到确认按钮）—— 抬到 Modal 之上、Toast（2000）之下 */
 :global([data-slot='alert-dialog-overlay']),
 :global([data-slot='alert-dialog-content']) {
   z-index: 1100;
-}
-
-/* ---------- 动效关闭（系统 reduce-motion 与应用内 motion-off 双保险） ---------- */
-
-
-:global(body.motion-off) .memoryItem,
-:global(body.motion-off) .empty,
-:global(body.motion-off) .memoryDelete {
-  animation: none;
-  transition: none;
 }
 
 /* ---------- 以下为 AgentEngineSettings 复用的类，保持原样 ---------- */
@@ -449,7 +246,7 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* ---------- v1.53.0 إعادة تصميم الذاكرة: شريط حالة + بحث + شرائح + بطاقة بمنشأ ---------- */
+/* ---------- v1.53.0 إعادة تصميم الذاكرة: شريط حالة ---------- */
 
 .statsBar {
   display: flex;
@@ -472,77 +269,133 @@
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
-.toolbar {
+/* ---------- v3.9 — Memory bank browser ----------
+   A quiet list in the studio's own language: hairline rows, 13px content, 11px meta,
+   actions always visible (touch and keyboard), no entry animation. Tokens only;
+   logical properties only, so the block reads the same in RTL. */
+
+.bank {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 0 16px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin);
+}
+
+.bankHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bankHeading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bankTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.bankHint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.bankActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.bankToolbar {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.searchRow {
-  position: relative;
+.bankSearch {
   display: flex;
   align-items: center;
-}
-
-.searchInput {
-  flex: 1;
-  min-width: 0;
+  gap: 8px;
   box-sizing: border-box;
-  height: 32px;
-  padding: 0 30px 0 11px;
+  width: 100%;
+  height: var(--ds-control-height-m);
+  padding-inline: 12px 6px;
   border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-elevated);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 12.5px;
-  outline: none;
+  border-radius: 12px;
+  background: var(--dsw-specific-login-input);
   transition:
-    border-color var(--ds-transition-duration) var(--ds-ease-out),
-    box-shadow var(--ds-transition-duration) var(--ds-ease-out);
+    border-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:focus-within {
+    border-color: var(--dsw-alias-brand-primary);
+    box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
+  }
 }
 
-.searchInput::placeholder {
+.bankSearchIcon {
+  display: inline-flex;
+  flex: none;
   color: var(--dsw-alias-label-tertiary);
 }
 
-.searchInput:focus {
-  border-color: var(--dsw-alias-brand-primary);
-  box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
+.bankSearchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+
+  &::placeholder {
+    color: var(--dsw-alias-label-tertiary);
+  }
 }
 
-.searchClear {
-  position: absolute;
-  right: 6px;
-  display: flex;
+.bankSearchClear {
+  display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: var(--dsw-alias-interactive-bg-hover);
+  background: none;
   color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
 }
 
-.searchClear svg {
-  width: 9px;
-  height: 9px;
-}
-
-.searchClear:hover {
-  color: var(--dsw-alias-label-primary);
-}
-
-.filters {
+.bankChips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
 }
 
-.filterChip {
+.bankChip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -556,132 +409,315 @@
   font: inherit;
   font-size: 12px;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color var(--ds-transition-duration) var(--ds-ease-out),
-    color var(--ds-transition-duration) var(--ds-ease-out);
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
 }
 
-.filterChip:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-
-.filterChipActive {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
+.bankChipOn {
+  background: var(--dsw-alias-brand-primary-opacity-12);
+  color: var(--dsw-alias-brand-text);
   font-weight: 600;
 }
 
-.filterCount {
-  font-size: 10px;
+.bankChipCount {
+  font-size: 10.5px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  opacity: 0.75;
+  color: var(--dsw-alias-label-tertiary);
 }
 
-.memoryItem {
-  align-items: stretch;
+.bankResultMeta {
+  padding: 0 2px;
+  font-size: 11.5px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
 }
 
-.memoryItemPinned {
-  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 30%, transparent);
-  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, var(--dsw-alias-bg-elevated));
+.bankList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.cardBody {
+.bankRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 0 var(--dsw-alias-border-l2-darkmode-thin);
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+/* Pinned rows carry a faint brand wash so the top group reads as one block. */
+.bankRowPinned {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 5%, transparent);
+
+  &:hover {
+    background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent);
+  }
+}
+
+.bankRowBody {
   flex: 1;
   min-width: 0;
 }
 
-.cardMeta {
+.bankContent {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.bankMark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 20%, transparent);
+  color: inherit;
+}
+
+.bankMeta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 5px;
+  gap: 4px 8px;
+  margin-top: 4px;
 }
 
-.categoryChip {
+.bankCategory {
   flex: none;
-  padding: 0 7px;
-  border-radius: 5px;
-  font-size: 10px;
-  line-height: 16px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--dsw-alias-label-secondary);
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.metaText {
-  font-size: 10.5px;
-  line-height: 15px;
-  color: var(--dsw-alias-label-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-
-.pinnedTag {
   padding: 0 6px;
   border-radius: 5px;
-  font-size: 10px;
+  background: var(--dsw-alias-interactive-bg-hover-accent);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10.5px;
   line-height: 16px;
   font-weight: 600;
-  color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-brand-primary-opacity-12);
 }
 
-.cardActions {
+.bankMetaText {
+  font-size: 11px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.bankTag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 5px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10.5px;
+  line-height: 14px;
+  font-weight: 600;
+}
+
+.bankRowActions {
   display: flex;
-  flex-direction: column;
+  flex: none;
   align-items: center;
   gap: 2px;
-  flex: none;
-  margin: -2px -4px 0 0;
+  /* Lifts the 28px buttons so the pin sits on the first text line. */
+  margin-top: -3px;
 }
 
-.pinButton {
-  display: flex;
+.bankIcon {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--ds-control-height-xs);
+  height: var(--ds-control-height-xs);
   padding: 0;
   border: none;
-  border-radius: 7px;
+  border-radius: 8px;
   background: none;
   color: var(--dsw-alias-label-tertiary);
   cursor: pointer;
-  opacity: 0;
   transition:
-    opacity var(--ds-transition-duration) var(--ds-ease-out),
-    color var(--ds-transition-duration) var(--ds-ease-out),
-    background-color var(--ds-transition-duration) var(--ds-ease-out);
+    background-color var(--ds-transition-duration) var(--ds-ease-in-out),
+    color var(--ds-transition-duration) var(--ds-ease-in-out);
+
+  svg {
+    flex: none;
+  }
+
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover-accent);
+    color: var(--dsw-alias-label-primary);
+  }
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+  }
 }
 
-.pinButton svg {
-  width: 13px;
-  height: 13px;
+.bankIconPinned {
+  color: var(--dsw-alias-brand-text);
+
+  &:hover {
+    color: var(--dsw-alias-brand-primary);
+  }
 }
 
-.pinButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+.bankIconDanger {
+  &:hover {
+    background: var(--dsw-alias-interactive-bg-hover-danger);
+    color: var(--dsw-alias-state-error-primary);
+  }
+}
+
+.bankEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-2);
+  text-align: center;
+}
+
+.bankEmptyTitle {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
   color: var(--dsw-alias-label-primary);
 }
 
-.pinButtonActive {
-  opacity: 1;
-  color: var(--dsw-alias-brand-primary);
+.bankEmptyBody {
+  max-width: 420px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
 }
 
-.memoryItem:hover .pinButton,
-.memoryItem:focus-within .pinButton {
-  opacity: 0.85;
+/* Import verdicts and export failures: one inline line, errors on the danger wash. */
+.bankNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-2);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
 }
 
-@media (hover: none) {
-  .pinButton {
-    opacity: 0.6;
+.bankNoticeError {
+  background: var(--dsw-alias-interactive-bg-hover-danger);
+}
+
+.bankNoticeIcon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 1px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.bankNoticeError .bankNoticeIcon {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.bankNoticeText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bankNoticeMeta {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.bankNoticeActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.bankFoot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+}
+
+/* Scoped under .bankFoot so the quiet resting colour wins over Button's own text variant. */
+.bankFoot .bankClearButton {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.bankFoot .bankClearButton:hover:not(:disabled) {
+  background-color: var(--dsw-alias-interactive-bg-hover-danger);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+/* Second click of "Clear all": the question plus the two ways out, nothing else. */
+.bankClearArmed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bankClearText {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+@media not all and (min-width: 768px) {
+  .bankHead {
+    flex-direction: column;
+    align-items: stretch;
   }
+
+  .bankActions {
+    justify-content: flex-end;
+  }
+
+  .bankActions button {
+    min-height: 44px;
+  }
+
+  .bankRow {
+    padding: 10px 4px;
+  }
+}
+
+/* ---------- 动效关闭：body.motion-off 是唯一开关（全站通配兜底之外的本块显式契约） ---------- */
+
+:global(body.motion-off) .bankRow,
+:global(body.motion-off) .bankChip,
+:global(body.motion-off) .bankIcon,
+:global(body.motion-off) .bankSearch,
+:global(body.motion-off) .bankClearButton {
+  transition: none;
 }
 
 /* ---------- الجولة 8: المفتاح الرئيسي + سجل نشاط وكيل الذاكرة ---------- */

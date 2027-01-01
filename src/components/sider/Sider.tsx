@@ -13,6 +13,7 @@ import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { openPage, usePageNav } from '../../services/nav.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { useAuth } from '../../services/auth/store.js'
+import { signInAvailable } from '../../services/auth/firebase.js'
 import { openSignIn } from '../auth/signInDialogState.js'
 import { AccountMenu } from '../auth/AccountMenu.js'
 import { useRef, useState as useReactState } from 'react'
@@ -315,7 +316,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
             <span className={clsx(styles.settingsIcon, styles.accountLoadingDot)} />
             <span className={clsx(styles.settingsLabel, styles.accountLoadingLine)} />
           </div>
-        ) : (
+        ) : signInAvailable() ? (
           <button
             type="button"
             className={clsx(styles.settings, styles.signInButton)}
@@ -329,7 +330,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
             </span>
             <span className={styles.settingsLabel}>{t('authSignInAction')}</span>
           </button>
-        )}
+        ) : null}
       </div>
       {}
       {mobile || !siderCollapsed ? (

@@ -6,7 +6,7 @@ one authenticated `/v1` API. Every page has a real URL (`/chat/:id`,
 `/settings/providers`, `/skills/…`), so Back/Forward, refresh and sharing
 links all behave like a normal website.
 
-**Current version: 3.8.1** — verified by `npm run verify:release`.
+**Current version: 3.9.0** — verified by `npm run verify:release`.
 
 ## Requirements
 
@@ -57,7 +57,7 @@ npm run verify:release  # version identity is identical across the app
 | `/` | main chat (new conversation) |
 | `/chat/:id` | a specific conversation |
 | `/settings` | general settings |
-| `/settings/:section` | providers / appearance / profile / usage / memory / data |
+| `/settings/:section` | general / account / personality / prompts / providers / appearance / memory / usage / data |
 | `/skills` | skills center (Gemo skills + Bank) |
 | `/skills/:id` | skill details |
 | `/projects/:id` | a project conversation |
@@ -87,6 +87,30 @@ at 00:00 UTC. The Usage page (Antigravity-style design) shows the plan card,
 the daily-limit ring with a live countdown, and honest local statistics.
 
 Never commit a key, and never put one in the SPA.
+
+### Guest identity (no account needed)
+
+When `FIREBASE_API_KEY` is not set the Worker runs in guest mode. Each device
+asks once for a signed credential (`POST /v1/guest-credential`, HMAC, no device
+data) and sends it back as `X-Gemo-Device`; that credential is the guest's
+identity for the daily limit and the rate limits. Issuing credentials is
+rate-limited per network, and a device without a valid credential falls back to
+a per-network identity — the User-Agent no longer takes part, so it cannot mint
+fresh identities. `GUEST_CREDENTIAL_SECRET` is optional: without it the signing
+key is derived from `GEMO_API_KEY` with HKDF.
+
+### Server feature flags
+
+`memory`, `skills`, `web_search` and `auto_compact` can be bounded from the
+server (kill switch, country/user targeting, percentage rollout). The app reads
+`GET /v1/flags` in the background and treats the server value as an upper bound;
+a flag that was never configured leaves the feature to the local settings.
+
+```bash
+GEMO_WORKER_URL=https://<worker-host> ADMIN_TOKEN=<secret> node scripts/flags.mjs list
+# turn web search off for everyone:
+... node scripts/flags.mjs set web_search --default false --value false --rollout 100
+```
 
 ## Deploy
 

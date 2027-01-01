@@ -41,6 +41,7 @@ export type ErrorCode =
   | 'tool_unknown'
   | 'tool_invalid_arguments'
   | 'tool_timeout'
+  | 'approval_timeout'
   | 'tool_duplicate'
   | 'tool_failed'
   | 'internal'

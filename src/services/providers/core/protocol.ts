@@ -12,6 +12,8 @@
  */
 
 import type { ProviderKind } from '../types.js'
+import { deviceHeaders } from '../../auth/deviceCredential.js'
+import { GEMO_CLOUD_BASE_URL } from './registry.js'
 
 export type ProviderProtocol =
   | 'openai-chat'
@@ -153,19 +155,23 @@ export const providerAuthHeaders = (
   baseUrl?: string | null
 ): Record<string, string> => {
   const key = apiKey?.trim()
+  // v3.9 — the guest device credential travels with every Gemo Cloud (Worker)
+  // request, signed in or not; the Worker ignores it for Firebase sessions.
+  // Third-party providers never receive it (see services/auth/deviceCredential.ts).
+  const device = baseUrl === GEMO_CLOUD_BASE_URL ? deviceHeaders() : {}
   if (!key) {
-    return {}
+    return device
   }
   if (protocol === 'anthropic-messages') {
-    return { 'x-api-key': key, 'anthropic-version': '2023-06-01' }
+    return { ...device, 'x-api-key': key, 'anthropic-version': '2023-06-01' }
   }
   if (protocol === 'gemini-native') {
-    return { 'x-goog-api-key': key }
+    return { ...device, 'x-goog-api-key': key }
   }
   if (isAzureOpenAIHost(baseUrl)) {
-    return { 'api-key': key }
+    return { ...device, 'api-key': key }
   }
-  return { Authorization: `Bearer ${key}` }
+  return { ...device, Authorization: `Bearer ${key}` }
 }
 
 /**

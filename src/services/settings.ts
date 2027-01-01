@@ -51,7 +51,6 @@ type Settings = {
   location: UserLocation | null
   voiceInputLang: VoiceInputLang
   thinking: boolean
-  botCharacter: 'clover' | 'pill' | 'cloud' | 'star'
   siderCollapsed: boolean
   fontFamily: FontFamilyChoice
   chatFontFamily?: FontFamilyChoice
@@ -91,7 +90,6 @@ const KEYS = {
   themePreference: 'chat-demo:theme-preference',
   voiceInputLang: 'chat-demo:voice-input-lang',
   thinking: 'chat-demo:thinking',
-  botCharacter: 'chat-demo:bot-character',
   siderCollapsed: 'chat-demo:sider-collapsed',
   fontFamily: 'chat-demo:font-family',
   chatFontFamily: 'chat-demo:chat-font-family',
@@ -244,11 +242,6 @@ export const useSettings = create<Settings>(() => ({
   // the model allows (reasoning tokens delay the visible answer). An explicit
   // stored "true" turns it on where the model supports it.
   thinking: read(KEYS.thinking) === 'true',
-  botCharacter: (
-    ['clover', 'pill', 'cloud', 'star'] as const
-  ).includes(read(KEYS.botCharacter) as 'clover')
-    ? (read(KEYS.botCharacter) as 'clover' | 'pill' | 'cloud' | 'star')
-    : 'clover',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
   fontFamily: initialFontFamily(),
   chatFontFamily: initialChatFontFamily(),
@@ -302,11 +295,6 @@ export const setApiKey = (apiKey: string | null) => {
 export const setThinking = (thinking: boolean) => {
   write(KEYS.thinking, String(thinking))
   useSettings.setState({ thinking })
-}
-
-export const setBotCharacter = (character: 'clover' | 'pill' | 'cloud' | 'star') => {
-  write(KEYS.botCharacter, character)
-  useSettings.setState({ botCharacter: character })
 }
 
 export const setReplyStyle = (replyStyle: ReplyStyle) => {

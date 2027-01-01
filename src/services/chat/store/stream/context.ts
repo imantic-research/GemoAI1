@@ -14,6 +14,7 @@ import type { ToolAvailability } from '../../../tools/core/types.js'
 import { StreamingTracker } from '../../../tools/streamingMetrics.js'
 import type { ProcessStageId, ProcessStagePart } from '../../../tools/types.js'
 import { useEngineSettings } from '../../../tools/engineSettings.js'
+import { remoteAllowed } from '../../../flags/remoteFlags.js'
 import { annotateStalledStages, deriveStepBudget, evaluateWatchdogTick, WATCHDOG_TICK_MS } from '../streamPhases.js'
 import { useSettings } from '../../../settings.js'
 import { addMemoryDetailed, toMemoryPrompt, type MemoryCategory } from '../../../memory/store.js'
@@ -95,7 +96,9 @@ const createState = (
      السابقة. الآن يُحقن سجل الجلسات السابقة مع تعليمات الإجابة المباشرة منه. */
   const memoryQuery = `${request.question.content}\n${request.question.files.map((file) => file.name).join('\n')}`
   const memoryContext =
-    engineSettings.memoryEnabled && !request.prefix
+    engineSettings.memoryEnabled &&
+    remoteAllowed('memory') &&
+    !request.prefix
       ? [
           toMemoryPrompt(memoryQuery),
           buildSessionMemoryPrompt(memoryQuery, {

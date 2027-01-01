@@ -61,23 +61,29 @@
 
 .imageCard {
   position: relative;
-  margin: 6px 0 10px;
+  margin: 6px 0 24px;
   max-width: min(440px, 100%);
 }
 
-/* v3.8.1 (مرجع المستخدم: «شفت هايليت تحت الصورة … ضيفها عنا») — الضوء
-   المنسكب تحت الصورة: بقعة بيضاوية بلون الثيم تنبلج تحت الحافة السفلية،
-   أقوى في الداكن (ضوء أبيض كالمرجع) وباردة خفيفة في الفاتح. */
+/* v3.9 (مرجع المالك الثاني: «أقصد اللي في صورة هذه») — الضوء المتوهّج تحت
+   الصورة: بقعة بيضاوية عريضة تنبلج من الحافة السفلية وتنتشر تحتها وعلى
+   الجانبين. أبيض واضح في الداكن (كالمرجع) وبارد خفيف في الفاتح. */
 .imageCard::before {
   content: '';
   position: absolute;
-  inset-inline: 12%;
-  bottom: -14px;
-  height: 28px;
+  inset-inline: 0%;
+  bottom: -18%;
+  height: 52%;
   border-radius: 50%;
-  background: rgb(var(--gemo-glow-rgb) / var(--gemo-glow-alpha));
-  filter: blur(12px);
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--gemo-glow-rgb) / var(--gemo-glow-bloom)),
+    rgb(var(--gemo-glow-rgb) / calc(var(--gemo-glow-bloom) * 0.5)) 56%,
+    transparent 100%
+  );
+  filter: blur(var(--gemo-glow-blur));
   pointer-events: none;
+  z-index: 0;
 }
 
 /* 占位画布：大圆角 + 光晕（Blur）底 —— 规格第 3 条 */
@@ -357,22 +363,34 @@
   border-radius: 16px;
 }
 
-/* تلاشي ناعم عند الحافة السفلية للصورة — الضوء «يذوب» في أسفل الصورة بدل
-   قطع حاد (نفس لغة المرجع، من متغيرات الثيم). */
-.imageRevealButton::after {
-  content: '';
-  position: absolute;
-  inset-inline: 1px;
-  bottom: 1px;
-  height: 32%;
-  border-radius: 0 0 16px 16px;
-  background: linear-gradient(to top, var(--gemo-glow-fade), transparent);
-  pointer-events: none;
-  z-index: 0;
-}
-
+/* v3.9 — الحافة السفلية للصورة «تذوب» في السطح بلا قطع حاد (كالمرجع): قناع
+   متدرّج يغطي أسفل الصورة. عند المرور بالفأرة أو التركيز تنزلق منطقة
+   الشفاف خارج الصورة فتُعرض كاملة — بلا أي تغيير في الصورة نفسها. */
 .imageRevealButton .image {
   cursor: zoom-in;
+  border-bottom: none;
+  border-radius: 16px 16px 0 0;
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, rgb(0 0 0 / 0.55) 8%, #000 20%);
+  -webkit-mask-size: 100% calc(100% + 30%);
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: 0 100%;
+  mask-image: linear-gradient(to top, transparent 0%, rgb(0 0 0 / 0.55) 8%, #000 20%);
+  mask-size: 100% calc(100% + 30%);
+  mask-repeat: no-repeat;
+  mask-position: 0 100%;
+  transition:
+    mask-position 0.24s var(--ds-ease-open, ease-out),
+    -webkit-mask-position 0.24s var(--ds-ease-open, ease-out);
+}
+
+.imageRevealButton:hover .image,
+.imageRevealButton:focus-visible .image {
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+}
+
+:global(body.motion-off) .imageRevealButton .image {
+  transition: none;
 }
 
 /* hover 暗角 + 放大提示（触摸设备无 hover —— 仍是点击开查看器） */

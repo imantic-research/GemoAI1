@@ -14,6 +14,7 @@ import { openSettings } from '../settings/settingsDialogState.js'
 import { openNotifications, useNotifications } from '../../services/notifications/store.js'
 import { usePwaUpdate } from '../../services/pwa/updateState.js'
 import { useAuth } from '../../services/auth/store.js'
+import { signInAvailable } from '../../services/auth/firebase.js'
 import { openSignIn } from '../auth/signInDialogState.js'
 import { AccountMenu } from '../auth/AccountMenu.js'
 import { Tooltip } from '../base/Tooltip.js'
@@ -140,7 +141,7 @@ export const CollapsedSider = () => {
               <AccountMenu open={accountOpen} onOpenChange={setAccountOpen} anchorRef={accountAnchor} />
             ) : null}
           </>
-        ) : (
+        ) : signInAvailable() ? (
           <Tooltip content={t('authSignInAction')}>
             <button
               type="button"
@@ -154,7 +155,7 @@ export const CollapsedSider = () => {
               </svg>
             </button>
           </Tooltip>
-        )}
+        ) : null}
       </div>
     </nav>
   )

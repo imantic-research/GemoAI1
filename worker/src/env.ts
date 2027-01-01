@@ -16,6 +16,13 @@ export interface Env {
   GEMO_SCOPE_BASE_URL: string;
   /** ModelScope token — Worker secret only (deepseek/qwen models route here). */
   GEMO_SCOPE_KEY: string;
+  /**
+   * v3.9 — signing key for guest device credentials (X-Gemo-Device). Optional:
+   * when unset, an HKDF sub-key of GEMO_API_KEY is used, so guest identity
+   * works on every deployment; set it to rotate guest identities independently
+   * of the provider key.
+   */
+  GUEST_CREDENTIAL_SECRET?: string;
   CF_ACCOUNT_ID?: string;
   BROWSER_RUN_API_TOKEN?: string;
   ADMIN_TOKEN?: string;

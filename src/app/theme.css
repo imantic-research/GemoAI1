@@ -355,13 +355,17 @@ body {
      ضوء أبيض مثل المرجع. كله من المتغيرات فلا لون ثابت في أي بطاقة. */
   --gemo-glow-rgb: 26 115 232;
   --gemo-glow-alpha: 0.16;
-  --gemo-glow-fade: rgb(255 255 255 / 34%);
+  /* v3.9 — توهّج الحافة السفلية المذوبة (مرجع المالك): قوة الضوء ونصف قطر
+     تنعيمه. في الفاتح ضوء بارد خفيف؛ في الداكن ضوء أبيض واضح كالمرجع. */
+  --gemo-glow-bloom: 0.2;
+  --gemo-glow-blur: 16px;
 }
 
 body[data-ds-dark-theme] {
   --gemo-glow-rgb: 255 255 255;
   --gemo-glow-alpha: 0.2;
-  --gemo-glow-fade: rgb(255 255 255 / 14%);
+  --gemo-glow-bloom: 0.42;
+  --gemo-glow-blur: 18px;
 }
 
 body.density-compact {

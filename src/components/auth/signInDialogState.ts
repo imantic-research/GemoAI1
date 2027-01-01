@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { TranslationKey } from '../../i18n/index.js'
+import { signInAvailable } from '../../services/auth/firebase.js'
 
 type SignInDialogState = {
   open: boolean
@@ -27,8 +28,14 @@ export const useSignInDialog = create<SignInDialogState>((set) => ({
   password: '',
   busy: false,
   formError: null,
-  openSignIn: (mode = 'signin') =>
-    set({ open: true, mode, formError: null, busy: false, password: '' }),
+  // v3.9 — the single guard for the sign-in dialog: a deployment without
+  // sign-in (local guest mode) never opens a form that cannot succeed. Every
+  // caller — the rails, Settings, ensureSignedIn, openSignInWithFollowUp —
+  // reaches the dialog through this action and nothing else sets `open`.
+  openSignIn: (mode = 'signin') => {
+    if (!signInAvailable()) return
+    set({ open: true, mode, formError: null, busy: false, password: '' })
+  },
   close: () => set({ open: false, formError: null }),
   setMode: (mode) => set({ mode, formError: null }),
   setName: (name) => set({ name }),
@@ -49,6 +56,12 @@ export const openSignIn = (mode?: 'signin' | 'signup') =>
 let afterAuthAction: (() => void) | null = null
 
 export const openSignInWithFollowUp = (action: () => void, mode: 'signin' | 'signup' = 'signin') => {
+  // v3.9 — where sign-in is not offered (local guest mode) the follow-up runs
+  // at once: the Worker already identifies the guest, so nothing gates it.
+  if (!signInAvailable()) {
+    action()
+    return
+  }
   afterAuthAction = action
   useSignInDialog.getState().openSignIn(mode)
 }

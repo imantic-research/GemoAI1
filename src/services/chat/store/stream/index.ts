@@ -30,6 +30,7 @@ import { buildToolUseDirective } from '../../../tools/core/prompt.js'
 import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
 import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
 import { bumpSkillUses, getSkillsPrompt } from '../../../tools/skills.js'
+import { remoteAllowed } from '../../../flags/remoteFlags.js'
 import { settleToolPhase, setToolPhase } from '../../../tools/toolRuntime.js'
 import type { ToolRunReason } from '../../../tools/types.js'
 import { AUTO_CONTINUE_DELAY_MS, shouldAutoContinue } from '../streamPhases.js'
@@ -315,7 +316,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
              الحفظ فقط (skill_save)؛ المهارات الموجودة تبقى تُطبَّق. والعدّ
              `uses` مرة واحدة لكل دورة لا لكل محاولة. */
           skillsContext: (() => {
-            if (prepared.prefix) return undefined
+            if (prepared.prefix || !remoteAllowed('skills')) return undefined
             const prompt = getSkillsPrompt(prepared.question.content, false)
             if (prompt && !ctx.skillsUseTracked) {
               ctx.skillsUseTracked = true
@@ -1291,6 +1292,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
      القديم (جمل/عناوين) — البنك يُغذّى فقط بمستخرج النموذج في extract.ts. */
   if (
     ctx.engineSettings.memoryEnabled &&
+    remoteAllowed('memory') &&
     (ctx.reply.status === 'done' || ctx.reply.status === 'stopped') &&
     !ctx.controller.signal.aborted
   ) {
@@ -1299,7 +1301,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       recordSessionRecap(settled)
     }
   }
-  if (ctx.engineSettings.memoryEnabled && ctx.reply.status === 'done' && !ctx.request.prefix) {
+  if (ctx.engineSettings.memoryEnabled && remoteAllowed('memory') && ctx.reply.status === 'done' && !ctx.request.prefix) {
     const userText = ctx.request.question.content
     const assistantText = ctx.reply.blocks
       .filter((block) => block.type === 'text' && !block.isTemplate && !block.isDelivery)
@@ -1423,6 +1425,7 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   if (
     ctx.reply.status === 'done' &&
     ctx.engineSettings.autoCompact &&
+    remoteAllowed('auto_compact') &&
     !ctx.request.prefix &&
     !ctx.controller.signal.aborted &&
     !get().importingHistory

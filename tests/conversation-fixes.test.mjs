@@ -495,9 +495,11 @@ test('approval: waiting for the user does not count as tool execution time', () 
   assert.equal(approval.mayRequestApproval({ name: 'web_search', risk: 'readonly' }), false)
   assert.equal(approval.mayRequestApproval({ name: 'x', risk: 'external-write' }), true)
   const engineStream = read('src/services/chat/engineStream.ts')
-  assert.ok(engineStream.includes('APPROVAL_WAIT_BUDGET_MS'), 'engine timeout adds a human approval wait budget')
-  assert.ok(engineStream.includes('mayRequestApproval(catalogTool) ? APPROVAL_WAIT_BUDGET_MS : 0'))
-  assert.ok(engineStream.includes('fenceMsFor(catalogTool) +'), 'tool fence stays the base timeout')
+  // v3.9 — the human wait is forwarded to the engine (context.waitForHuman pauses
+  // the fence) instead of being padded into the tool timeout as a fixed budget.
+  assert.equal(engineStream.includes('APPROVAL_WAIT_BUDGET_MS'), false, 'the fixed five-minute padding is gone')
+  assert.ok(engineStream.includes('timeoutMs: catalogTool ? fenceMsFor(catalogTool) : 60_000'), 'the tool fence is the whole timeout')
+  assert.ok(engineStream.includes('waitForHuman: context.waitForHuman'), 'the approval wait reaches the engine')
 })
 
 test('chat UI: pattern dots background retired with the v2.24 timeline rework', () => {

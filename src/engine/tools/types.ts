@@ -13,6 +13,16 @@ export type ToolContext = {
   callId: string
   /** Permissions granted to this request. A tool outside this set is refused. */
   granted: ReadonlySet<ToolPermission>
+  /**
+   * v3.9 — the human-wait protocol. A tool that needs a human decision (the
+   * approval dialog) wraps the wait in this function: the engine stops the
+   * execution fence while the decision is pending and restarts it afterwards
+   * with the remaining budget, so waiting for a person never counts as tool
+   * execution time and can never let a tool run after the turn moved on.
+   * The wait itself is bounded (HUMAN_WAIT_BUDGET_MS) and cancellation still
+   * settles it immediately.
+   */
+  waitForHuman: <T>(wait: () => Promise<T>) => Promise<T>
 }
 
 export type ToolResult =

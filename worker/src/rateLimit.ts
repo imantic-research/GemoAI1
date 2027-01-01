@@ -12,7 +12,14 @@
  */
 import type { Env } from './env';
 
-export type RateLimitScope = 'web-search' | 'web-open' | 'provider-test' | 'http-request' | 'chat-guest';
+export type RateLimitScope =
+  | 'web-search'
+  | 'web-open'
+  | 'provider-test'
+  | 'http-request'
+  | 'chat-guest'
+  | 'guest-credential'
+  | 'guest-credential-day';
 
 type Rule = { windowSeconds: number; anonymousLimit: number; userLimit: number };
 
@@ -24,6 +31,11 @@ const RULES: Record<RateLimitScope, Rule> = {
   // v3.0 — وضع الضيف: سقف لكل IP كريم لمحادثة بشرية ويوقف الاستنزاف الآلي
   // للمفتاح العام عندما لا توجد مصادقة Firebase مُعدّة.
   'chat-guest': { windowSeconds: 60, anonymousLimit: 30, userLimit: 30 },
+  // v3.9 — إصدار اعتماد الجهاز للضيف: محدود لكل شبكة (اندفاع دقيقة + سقف
+  // يومي) كي لا تضربع الشبكة الواحدة هوياتها. عميل لم يحصل على اعتماد
+  // يعمل بهوية IP الاحتياطية كما قبل، فلا يُحجب أي مستخدم حقيقي.
+  'guest-credential': { windowSeconds: 60, anonymousLimit: 10, userLimit: 10 },
+  'guest-credential-day': { windowSeconds: 24 * 60 * 60, anonymousLimit: 40, userLimit: 40 },
 };
 
 const MEMORY_MAX_KEYS = 2_000;

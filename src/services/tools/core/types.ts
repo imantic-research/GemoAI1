@@ -98,6 +98,12 @@ export type GemoToolDefinition = {
   isAvailable?: (availability: ToolAvailability) => boolean
   /** مفتاح تفعيل/تعطيل المستخدم في الإعدادات (Integrations → Tools) */
   settingsKey?: string
+  /**
+   * v3.9 — معرّف علم الخادم الذي يحدّ هذه الأداة (services/flags/remoteFlags):
+   * الأداة تُعلَن وتُنفَّذ فقط إذا سمح بها الخادم لهذا الجهاز. علم غير مُعدّ
+   * على الخادم = مسموح، فتبقى الإعدادات المحلية هي الحَكَم.
+   */
+  remoteFlag?: string
   /** أقصى عدد استدعاءات لهذه الأداة داخل الدورة الواحدة (حدود استخدام) */
   maxCallsPerTurn: number
 }

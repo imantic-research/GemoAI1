@@ -17,7 +17,6 @@ import { resolveProviderProtocol } from '../providers/core/protocol.js'
 import type { ReasoningPlan } from '../reasoning/types.js'
 import { buildToolDeclarations, getTool } from '../tools/core/registry.js'
 import { fenceMsFor } from '../tools/core/executor.js'
-import { mayRequestApproval } from '../tools/approval.js'
 import { executeToolCall } from './store/stream/tools.js'
 import type { TurnState } from './store/stream/context.js'
 import { createEngineEventMapper, EngineStreamFailure } from './engineEventMap.js'
@@ -88,9 +87,6 @@ const toApiError = (failure: EngineStreamFailure): ApiError => {
   return new ApiError(kind, failure.message, status, failure.retryAfterMs, failure.serverType ?? failure.code)
 }
 
-/** How long a user may keep the approval dialog open before the turn times out. */
-const APPROVAL_WAIT_BUDGET_MS = 5 * 60_000
-
 /** Build the engine registry on top of the existing tool runtime. */
 const buildRegistry = (ctx: TurnState): ToolRegistry => {
   const registry = new ToolRegistry()
@@ -105,12 +101,11 @@ const buildRegistry = (ctx: TurnState): ToolRegistry => {
       permissions: [],
       // Same fence as the unified tool cycle (catalog timeout × 1.5): the
       // engine timeout is only the outer safety net, never a second policy.
-      // Waiting for the human approval dialog is NOT tool execution time, so
-      // tools that can ask for approval get an extra human wait budget here;
-      // the inner unified cycle still fences real execution after Allow.
-      timeoutMs: catalogTool
-        ? fenceMsFor(catalogTool) + (mayRequestApproval(catalogTool) ? APPROVAL_WAIT_BUDGET_MS : 0)
-        : 60_000,
+      // v3.9 — the human approval wait is no longer padded into this number:
+      // the tool wraps the wait in context.waitForHuman, which pauses this
+      // fence for the duration and bounds the wait itself, so a slow decision
+      // can neither time the tool out nor let it run after the turn moved on.
+      timeoutMs: catalogTool ? fenceMsFor(catalogTool) : 60_000,
       // The engine runs a batch in parallel only when every tool in it is
       // parallel-safe. External writes stay sequential.
       parallelSafe: catalogTool?.parallelSafe === true,
@@ -122,7 +117,7 @@ const buildRegistry = (ctx: TurnState): ToolRegistry => {
             name,
             arguments: JSON.stringify(input),
           },
-          { prevalidated: true }
+          { prevalidated: true, waitForHuman: context.waitForHuman, toolSignal: context.signal }
         )
         const paired = [...ctx.toolTrail]
           .reverse()

@@ -66,6 +66,9 @@ export const buildToolDeclarations = (
     if (base.isAvailable && !base.isAvailable(availability)) {
       continue
     }
+    if (!remoteAllowedFor(base)) {
+      continue
+    }
     specs.push({
       type: 'function',
       function: {
@@ -85,6 +88,20 @@ export type ToolRuntimeFacts = {
   readonly available: readonly GemoToolDefinition[]
 }
 
+/**
+ * v3.9 — بوابة أعلام الخادم: تُحقَن من services/flags/remoteFlags عند إقلاع
+ * التطبيق كي يبقى نواة الأدوات خالية من أي استيراد لمخازن الحالة. تبقى
+ * null (كل شيء مسموح) حتى تُحقَن، فلا تتأثر الاختبارات ولا الاستدعاءات المبكرة.
+ */
+let remoteFlagGate: ((flagId: string) => boolean) | null = null
+
+export const setRemoteFlagGate = (gate: ((flagId: string) => boolean) | null): void => {
+  remoteFlagGate = gate
+}
+
+const remoteAllowedFor = (tool: GemoToolDefinition): boolean =>
+  !tool.remoteFlag || !remoteFlagGate || remoteFlagGate(tool.remoteFlag)
+
 export const runtimeFacts = (
   availability: ToolAvailability,
   scope: ToolScope = 'all'
@@ -94,7 +111,8 @@ export const runtimeFacts = (
     (tool) =>
       (scope === 'all' || tool.category === 'web') &&
       (!tool.isAvailable || tool.isAvailable(availability)) &&
-      (!tool.settingsKey || isToolEnabled(tool.settingsKey))
+      (!tool.settingsKey || isToolEnabled(tool.settingsKey)) &&
+      remoteAllowedFor(tool)
   ),
 })
 

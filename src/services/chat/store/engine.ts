@@ -26,6 +26,7 @@ import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, 
 import { digestEarlierRounds } from '../historyDigest.js'
 import { getContextRounds } from '../reply.js'
 import { autoCompactContext, ensureAutoCompactSummary } from '../autoCompact.js'
+import { remoteAllowed } from '../../flags/remoteFlags.js'
 import { useEngineSettings } from '../../tools/engineSettings.js'
 import { recordSessionRecap } from '../../memory/sessionMemory.js'
 import { extractDeliveryFiles } from '../fileDelivery.js'
@@ -219,7 +220,7 @@ export const generateOpenAITitle = async (
   if (title) {
     updateSession(sessionId, (session) => (session.title ? session : { ...session, title }))
     persist(sessionId)
-    if (useEngineSettings.getState().memoryEnabled) {
+    if (useEngineSettings.getState().memoryEnabled && remoteAllowed('memory')) {
       const titled = getSession(sessionId)
       if (titled) {
         recordSessionRecap(titled)
@@ -488,6 +489,7 @@ export const buildOpenAIRequest = async (
   const summaryTicket =
     omittedRounds.length > 0 &&
     useEngineSettings.getState().autoCompact &&
+    remoteAllowed('auto_compact') &&
     !injections.compactSummaryDisabled
       ? ensureAutoCompactSummary(
           injections.sessionId ?? '',

@@ -29,6 +29,7 @@ import {
   type ProviderDiagnosticsReport,
 } from '../../services/providers/capabilityRegistry.js'
 import { useAuth } from '../../services/auth/store.js'
+import { signInAvailable } from '../../services/auth/firebase.js'
 import { isChatCapableModel } from '../../services/providers/modelModality.js'
 import { PROVIDER_CATALOG, catalogModel, type ProviderCatalogEntry } from '../../services/providers/catalog.js'
 import { providerKindFor } from '../../services/providers/core/protocol.js'
@@ -605,11 +606,19 @@ const CloudPanel = () => {
             </span>
             <span className={styles.authConnectedText}>{t('pcCloudConnectedAs', { email: user.email ?? '' })}</span>
           </div>
-        ) : (
+        ) : signInAvailable() ? (
           <div>
             <Button variant="primary" size="m" onClick={() => openSignIn('signin')}>
               {t('authSignInAction')}
             </Button>
+          </div>
+        ) : (
+          // v3.9 — في وضع الضيف لا يُعرض زر دخول لا يمكن أن ينجح؛ الحقيقة كما هي.
+          <div className={styles.authConnected}>
+            <span className={styles.authCheckCircle} aria-hidden>
+              <IconCheckOutline16 />
+            </span>
+            <span className={styles.authConnectedText}>{t('guestCloudConnected')}</span>
           </div>
         )}
       </section>

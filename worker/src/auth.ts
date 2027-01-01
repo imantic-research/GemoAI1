@@ -1,5 +1,13 @@
 import { timeoutSignal } from './abort';
 import { AUTH_CACHE_MAX_ENTRIES, AUTH_CACHE_TTL_MS, FIREBASE_LOOKUP_TIMEOUT_MS } from './limits';
+import {
+  GUEST_CREDENTIAL_HEADER,
+  guestCredentialAvailable,
+  guestUidFor,
+  verifyGuestCredential,
+  type GuestEnv,
+} from './guestCredential';
+import { clientIp } from './rateLimit';
 
 export interface FirebaseUser {
   uid: string;
@@ -25,20 +33,36 @@ export class AuthError extends Error {
 
 /**
  * v3.0 — وضع الضيف: عندما لا يكون مفتاح Firebase مُعدّاً على الـWorker
- * لا توجد هوية قابلة للتحقق، فتُشتق هوية ضيف مستقرة من عنوان IP
- * (SHA-256 مقصوص) — نفس الفلسفة التي تعمل بها الواجهة في «الوضع المحلي».
- * هذا يبقي التطبيق يعمل كاملاً (تحدث + عدّاد استخدام حقيقي في D1 لكل ضيف)
- * ويُستبدل تلقائياً بمصادقة Firebase الحقيقية بمجرد تعيين المفتاح.
+ * لا توجد هوية قابلة للتحقق، فيعمل التطبيق كاملاً (تحدث + عدّاد استخدام
+ * حقيقي في D1 لكل ضيف) ويُستبدل تلقائياً بمصادقة Firebase الحقيقية بمجرد
+ * تعيين المفتاح.
+ *
+ * v3.9 — جذر الهوية (أمر المالك: «هوية الضيف مربوطة بالـIP وUser-Agent،
+ * فيمكن تجاوز الحصة»): كانت الهوية تُشتق من IP + User-Agent، فكان تغيير
+ * ترويسة واحدة يمنح هوية جديدة وحصة يومية جديدة. الآن:
+ *  1. اعتماد جهاز موقّع (X-Gemo-Device، يصدره /v1/guest-credential مرة واحدة
+ *     لكل جهاز) هو الهوية عندما يكون صالحًا — بلا حساب وبلا أي بيانات جهاز.
+ *  2. بلا اعتماد صالح (عميل قديم، انتهت صلاحيته، أو توقيع غير صحيح) تبقى
+ *     هوية احتياطية من **عنوان IP فقط** — الـUser-Agent لم يعد يشترك في
+ *     الاشتقاق، فلم يعد بإمكان عميل أن يصنع هويات بلا نهاية.
+ * إصدار الاعتماد نفسه محدود لكل IP (اندفاع + نافذة يومية) في rateLimit.ts.
  */
-export const guestUserFor = async (request: Request): Promise<FirebaseUser> => {
-  const cf = request.headers.get('CF-Connecting-IP')?.trim()
-    ?? request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
-    ?? 'unknown';
-  const agent = request.headers.get('User-Agent')?.slice(0, 128) ?? '';
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`gemo-guest:${cf}:${agent}`));
-  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+export const guestUserFor = async (request: Request, env?: GuestEnv): Promise<FirebaseUser> => {
+  const presented = request.headers.get(GUEST_CREDENTIAL_HEADER)?.trim();
+  if (presented && env && guestCredentialAvailable(env)) {
+    const verdict = await verifyGuestCredential(env, presented);
+    if (verdict.ok) {
+      return {
+        uid: await guestUidFor(`device:${verdict.claims.jti}`),
+        email: null,
+        displayName: 'Guest',
+        photoUrl: null,
+      };
+    }
+  }
+  const ip = clientIp(request);
   return {
-    uid: `guest:${hex.slice(0, 24)}`,
+    uid: await guestUidFor(`ip:${ip}`),
     email: null,
     displayName: 'Guest',
     photoUrl: null,

@@ -7,6 +7,7 @@ export type WebHit = {
 }
 
 import { API_ORIGIN } from '../api/client.js'
+import { deviceHeaders } from '../auth/deviceCredential.js'
 
 const MAX_HITS = 24
 const FETCH_TIMEOUT = 12_000
@@ -168,7 +169,12 @@ const searchViaWorker = async (query: string, signal?: AbortSignal): Promise<Web
   const { signal: timed, done } = withTimeout(signal)
   try {
     const url = `${API_ORIGIN}/v1/web-search?q=${encodeURIComponent(query)}&lang=${isArabic(query) ? 'ar' : 'en'}`
-    const response = await fetchWithRetry(url, { signal: timed, headers: { accept: 'application/json' } }, signal)
+    // v3.9 — the guest device credential identifies this device to the Worker.
+    const response = await fetchWithRetry(
+      url,
+      { signal: timed, headers: { ...deviceHeaders(), accept: 'application/json' } },
+      signal
+    )
     if (!response?.ok) {
       return []
     }

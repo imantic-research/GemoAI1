@@ -52,6 +52,23 @@ let localGuestMode = false
 export const isLocalGuestMode = (): boolean => localGuestMode
 
 /**
+ * v3.9 — whether this deployment offers sign-in at all.
+ *
+ * False only when the Worker explicitly declared local guest mode (no
+ * FIREBASE_API_KEY on the server): guests are identified by the Worker, so a
+ * sign-in form could never succeed and is never offered. The mode flag decides,
+ * not the key — in guest mode the bundled default key is still present.
+ *
+ * Boot default: until /v1/firebase-config settles the answer is `true`, which
+ * is exactly the behaviour before this helper existed. main.tsx awaits the
+ * config before the first render, so the first paint already sees the final
+ * value; should a render ever run earlier, a Firebase deployment must not
+ * flicker its sign-in entry away, and a guest deployment is still protected by
+ * the guard on the sign-in dialog itself.
+ */
+export const signInAvailable = (): boolean => !localGuestMode && Boolean(FIREBASE_CONFIG.apiKey)
+
+/**
  * Optionally refreshes Firebase config from /v1/firebase-config once at boot.
  * Never wipes out the working default project config on network errors or
  * empty server responses so sign-in does not falsely fail with a network error.
