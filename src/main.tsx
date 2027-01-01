@@ -6,7 +6,7 @@ import { setupAppearance } from './app/appearance.js'
 
 import { bindAuth, currentToken } from './services/auth/store.js'
 import { hydrateProviderSecrets } from './services/providers/store.js'
-import { initFirebaseConfig } from './services/auth/firebase.js'
+import { initFirebaseConfig, isLocalGuestMode } from './services/auth/firebase.js'
 import { ensureDeviceCredential, setAuthTokenProvider, syncGuestIdentity } from './services/auth/deviceCredential.js'
 import { startRemoteFlags } from './services/flags/remoteFlags.js'
 import { initRouter } from './services/nav.js'
@@ -38,7 +38,10 @@ const boot = async (): Promise<void> => {
   // v3.9 — guest device credential: issued by the Worker in the background once
   // the deployment mode is known; never blocks the first paint (see
   // services/auth/deviceCredential.ts).
-  void ensureDeviceCredential().then(syncGuestIdentity)
+  // Firebase deployments answer 403 for guest credentials; only guest mode asks.
+  if (isLocalGuestMode()) {
+    void ensureDeviceCredential().then(syncGuestIdentity)
+  }
   // v3.9 — server feature flags (kill switches / rollouts) load in the
   // background and bound the local feature switches; see services/flags/remoteFlags.ts.
   startRemoteFlags()
