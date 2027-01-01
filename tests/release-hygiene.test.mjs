@@ -46,3 +46,18 @@ test('vite config is native-loader safe and Node-version independent: no __dirna
   assert.equal(/import\.meta\.dirname/.test(code), false, 'import.meta.dirname needs Node >= 20.11; derive the path from import.meta.url instead')
   assert.ok(viteConfig.includes('fileURLToPath(new URL(\'.\', import.meta.url))'), 'project dir derives from import.meta.url')
 })
+
+test('bun.lock is in sync with package.json so Workers Builds (bun, frozen lockfile in CI) cannot fail at install', () => {
+  // v3.5.0 root cause of the failing Cloudflare builds: the repo ships both
+  // package-lock.json and bun.lock; Workers Builds picks Bun because bun.lock
+  // exists and freezes the lockfile in CI. A stale bun.lock then fails in
+  // seconds with "lockfile had changes, but lockfile is frozen".
+  // bun.lock is Bun's text lockfile (JSON with trailing commas) — parse tolerantly.
+  const bunLockText = readFileSync(resolve(root, 'bun.lock'), 'utf8')
+  const bunLock = JSON.parse(bunLockText.replace(/,(\s*[}\]])/g, '$1'))
+  const rootPkg = bunLock.workspaces?.[''] ?? {}
+  for (const field of ['dependencies', 'devDependencies']) {
+    assert.deepEqual(rootPkg[field], pkg[field], `bun.lock ${field} differs from package.json — run: bun install`)
+  }
+  assert.deepEqual(bunLock.overrides, pkg.overrides, 'bun.lock overrides differ from package.json — run: bun install')
+})

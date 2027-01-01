@@ -53,19 +53,25 @@ Ordered by the project owner («زيلها تمام نبض Gemini تحت الك�
   list items (progressive; ignored where unsupported).
 
 ### Deploy hardening
-- The Cloudflare Workers Build for 3.4.0 (`315a4db`) failed within six
-  seconds. `npm ci` (also verified with npm 10), `vite build` and
-  `wrangler deploy --dry-run` all pass locally, so the config was made
-  independent of the runner's exact Node version: the project directory now
-  derives from `import.meta.url` (works on every Node) and `.nvmrc` pins
-  Node 22 for the build image. The live site itself was healthy throughout
-  (`/healthz`, `/version`, security and cache headers).
+- **Root cause of the failing Cloudflare builds found and fixed.** The
+  repository ships both `package-lock.json` and `bun.lock`; Workers Builds
+  picks Bun because `bun.lock` exists and freezes the lockfile in CI. The
+  3.4.0 dependency changes (esbuild `^0.28`, the katex override) were never
+  written to `bun.lock`, so every build failed within seconds with
+  `lockfile had changes, but lockfile is frozen` (reproduced locally with
+  `CI=true bun install --frozen-lockfile`). `bun.lock` is regenerated and a
+  regression test now fails whenever it drifts from `package.json`.
+- The project directory in `vite.config.ts` derives from `import.meta.url`
+  (works on every Node version), `.nvmrc` pins Node 22 for build images, and
+  `wrangler deploy --dry-run` bundles the Worker cleanly. The live site
+  itself was healthy throughout (`/healthz`, `/version`, security and cache
+  headers).
 - A GitHub Actions `ci.yml` now runs type-check, unit tests, build and
-  release verification on every push and pull request — the workflow the
-  README described but the repository never had. Deployment stays with
-  Workers Builds.
+  release verification on every push and pull request (it passed on the
+  3.5.0 commit); `npm run ci` runs the same four gates locally. Deployment
+  stays with Workers Builds.
 - Regression tests: pulse removal, prompt budget floor and drop order,
-  Node-independent Vite config.
+  Node-independent Vite config, `bun.lock`/`package.json` sync.
 
 ## 3.4.0 — Gemini pulse under the composer, complete Soft theme, mobile composer fit, upload-extension root fix
 
