@@ -61,6 +61,7 @@ import {
 } from '../../../services/chat/activity.js'
 import { executionOutputs } from '../../../services/chat/view.js'
 import { DiffDetail } from './shared.js'
+import { ThinkingOrb } from './ThinkingOrb.js'
 
 import styles from './ActivityTimeline.module.css'
 
@@ -1355,23 +1356,32 @@ export const ActivityTimeline = memo(function ActivityTimeline({
           aria-expanded={open}
           aria-label={t('actDetailsAria')}
         >
+          {/* v3.7.0 — وجه الـ AI (ThinkingOrb) يجلس كعقدة على جذع الخط الزمني
+              (نقطة ACTIVITY_TRUNK_X نفسها) ويظهر متلاشياً عند اكتمال التفكير؛
+              أثناء العمل تشغل الفتحة نفسها أداة الطور الحي فلا يقفز الرأس. */}
           <span
             className={clsx(
-              styles.headerChevSlot,
-              open && variant === 'full' && shownEntries.length > 0 && styles.headerChevConnected
+              styles.headerOrbSlot,
+              open && variant === 'full' && shownEntries.length > 0 && styles.headerOrbConnected
             )}
             aria-hidden
           >
+            {header.phase === 'working' ? (
+              streaming ? (
+                <LivePhaseLoader
+                  phase={thinkingActive ? 'thinking' : 'responding'}
+                  size={20}
+                  className={styles.headerLoader}
+                />
+              ) : null
+            ) : (
+              <ThinkingOrb size={24} />
+            )}
+          </span>
+          <span className={styles.headerChevSlot} aria-hidden>
             <ChevronDownIcon className={clsx(styles.headerChev, open && styles.headerChevOpen)} />
           </span>
           <span className={styles.headerTextWrap}>
-            {streaming && header.phase === 'working' ? (
-              <LivePhaseLoader
-                phase={thinkingActive ? 'thinking' : 'responding'}
-                size={20}
-                className={styles.headerLoader}
-              />
-            ) : null}
             {header.phase === 'working' ? (
               <TextShimmer
                 className={clsx(styles.headerLabel, styles.headerLive)}

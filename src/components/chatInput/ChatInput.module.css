@@ -10,11 +10,17 @@
    ============================================================ */
 
 .host {
-  /* حدود دقيقة بلا ظل: خط شعري واحد يحدد الصندوق بوضوح في كل الثيمات
-     (الفاتح/الداكن/الناعم) — قوة الخط من لون النص الأساسي للثيم نفسه. */
-  --gemo-composer-border: color-mix(in srgb, var(--dsw-alias-label-primary) 16%, transparent);
-  --gemo-composer-border-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
-  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 40%, transparent);
+  /* v3.7.0 (أمر «تحت الـ composer خط… لا خط بل متلاشي»): حافة الصندوق لم
+     تعد خطاً شعرياً مرسوماً بل سطحاً مرفوعاً يذوب في الصفحة: في الفاتح خط
+     خافت جداً مع ظل ناعم، وفي الداكن بلا خط إطلاقاً — السطح أفتح قليلاً من
+     الخلفية وظل خفيف تحت الصندوق، وعند التركيز يزداد السطح لا يظهر إطار. */
+  --gemo-composer-border: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+  --gemo-composer-border-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 20%, transparent);
+  --gemo-composer-focus-border: color-mix(in srgb, var(--dsw-alias-label-primary) 30%, transparent);
+  --gemo-composer-surface: var(--dsw-alias-bg-elevated);
+  --gemo-composer-surface-hover: var(--dsw-alias-bg-elevated);
+  --gemo-composer-surface-focus: var(--dsw-alias-bg-elevated);
+  --gemo-composer-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 6px 18px -8px rgb(0 0 0 / 10%);
   --gemo-pad-x: 16px;
   --gemo-composer-radius: 24px;
   --gemo-control-size: 38px;
@@ -35,6 +41,15 @@
 
 :global(body[data-ds-dark-theme]) .host {
   --gemo-sweep-bolt: var(--dsw-alias-label-primary);
+  /* الداكن: لا خط — السطح نفسه هو الحافة. كان خط أبيض 40% عند التركيز
+     يبدو كإطار حاد فوق المحتوى (لقطة المستخدم). */
+  --gemo-composer-border: transparent;
+  --gemo-composer-border-hover: transparent;
+  --gemo-composer-focus-border: transparent;
+  --gemo-composer-surface: color-mix(in srgb, var(--dsw-alias-label-primary) 6%, var(--dsw-alias-bg-elevated));
+  --gemo-composer-surface-hover: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, var(--dsw-alias-bg-elevated));
+  --gemo-composer-surface-focus: color-mix(in srgb, var(--dsw-alias-label-primary) 10%, var(--dsw-alias-bg-elevated));
+  --gemo-composer-shadow: 0 12px 32px -20px rgb(0 0 0 / 70%);
 }
 
 @media not all and (min-width: 520px) {
@@ -53,30 +68,32 @@
   cursor: text;
   font-size: 16px;
   line-height: var(--line-height);
-  /* بطاقة واحدة: زاوية واسعة + خط شعري واضح — بلا ظلال ولا هالة */
+  /* بطاقة واحدة: زاوية واسعة — الحافة سطح يذوب في الصفحة لا خطاً مرسوماً */
   border-radius: var(--gemo-composer-radius);
   border: 1px solid var(--gemo-composer-border);
-  background: var(--dsw-alias-bg-elevated);
+  background: var(--gemo-composer-surface);
   overflow: hidden;
-  box-shadow: none;
+  box-shadow: var(--gemo-composer-shadow);
   position: relative;
   z-index: 1;
-  transition: border-color 0.18s var(--ds-ease-out);
+  transition:
+    border-color 0.18s var(--ds-ease-out),
+    background-color 0.18s var(--ds-ease-out);
 
   &:hover {
     border-color: var(--gemo-composer-border-hover);
+    background: var(--gemo-composer-surface-hover);
   }
 
   &:focus-within {
     border-color: var(--gemo-composer-focus-border);
+    background: var(--gemo-composer-surface-focus);
   }
 }
 
 /* ---------- وضعيات السياق (home/session) ---------- */
 .home,
 .session {
-  box-shadow: none;
-
   &:focus-within {
     border-color: var(--gemo-composer-focus-border);
   }

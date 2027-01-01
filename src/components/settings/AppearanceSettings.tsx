@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { Segmented } from '../base/Segmented.js'
 import { Switch } from '../base/Switch.js'
 import { useTranslate } from '../../i18n/index.js'
 import {
@@ -83,20 +84,14 @@ const Density = () => {
       title={t('densityLabel')}
       description={t('densityDesc')}
       trailing={
-        <div className={styles.inlineSeg} role="radiogroup" aria-label={t('densityLabel')}>
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={density === option.value}
-              className={clsx(styles.seg, density === option.value && styles.segActive)}
-              onClick={() => setDensity(option.value)}
-            >
-              {t(option.labelKey)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          shape="pill"
+          className={styles.inlineSeg}
+          ariaLabel={t('densityLabel')}
+          value={density}
+          options={options.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+          onChange={setDensity}
+        />
       }
     />
   )

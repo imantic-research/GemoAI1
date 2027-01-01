@@ -1,0 +1,51 @@
+/* v3.7.0 — وجه الـ AI عند اكتمال التفكير («رح نضيف وجه تصميم ذكاء اصطناعي يظهر
+   في وقت اكتمال»): يظهر متلاشياً بجانب «Thought for …» فقط بعد أن يستقر
+   الرأس، أبيض في الثيم الداكن وأسود في الفاتح (من تلقاء نفسه). المحرك
+   (WebGL) يعمل فقط حين يكون الوجه على الشاشة، فلا تُستهلك سياقات GPU
+   للرسائل البعيدة؛ وبدون WebGL يبقى وجه CSS ثابت. */
+.orb {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--orb-size, 24px);
+  height: var(--orb-size, 24px);
+  animation: orb-in 420ms var(--ds-ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fallback {
+  position: absolute;
+  inset: 2%;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.eye {
+  position: absolute;
+  border-radius: 999px;
+  width: 13%;
+  height: 28%;
+  top: 34%;
+}
+
+@keyframes orb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+:global(body.motion-off) .orb {
+  animation: none;
+}

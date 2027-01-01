@@ -100,6 +100,64 @@
   line-height: 1.72;
 }
 
+/* v3.7.0 (أمر «في العربية الخط كبير جداً وكثير فضاء وحتى الجدول مقصوص»):
+ * طباعة عربية من الجذور. الخط العربي له ارتفاع x أعلى من اللاتيني بنفس
+ * المقاس، فـ16px/28px كانت تُقرأ ضخمة ومتباعدة. النص العربي (dir=rtl):
+ * • رموز خاصة به (−1px حجماً، −2px ارتفاعاً) تتبع مقياس كثافة المستخدم؛
+ * • لا letter-spacing سالب على العناوين — العربية متصلة الحروف، والتباعد
+ *   السالب يكسر اتصالها ويضغطها (كان −0.012em يُطبَّق على h1/h2)؛
+ * • ارتفاع سطر 1.6 بدل 1.72 وهو المريح للعربية (بدون تشكيل)؛
+ * • هوامش فقرات وعناوين أضيق؛
+ * • الجداول بحجم 14px وpadding أضيق فتتسع أعمدة أكثر قبل التمرير. */
+.ds-markdown:dir(rtl) {
+  font: var(--dsw-font-markdown-rtl-base, var(--dsw-font-markdown-base));
+  letter-spacing: 0;
+
+  h1,
+  h2 {
+    letter-spacing: 0;
+  }
+  h1 {
+    font: var(--dsw-font-markdown-rtl-h1, var(--dsw-font-markdown-h1));
+  }
+  h2 {
+    font: var(--dsw-font-markdown-rtl-h2, var(--dsw-font-markdown-h2));
+  }
+  h3 {
+    font: var(--dsw-font-markdown-rtl-h3, var(--dsw-font-markdown-h3));
+  }
+  h4,
+  h5,
+  h6 {
+    font: var(--dsw-font-markdown-rtl-base-strong, var(--dsw-font-markdown-base-strong));
+  }
+  h1,
+  h2,
+  h3 {
+    margin: 22px 0 10px 0;
+  }
+  h4,
+  h5,
+  h6,
+  .ds-markdown-paragraph {
+    margin: 10px 0;
+  }
+  .ds-markdown-paragraph,
+  li {
+    line-height: 1.6;
+  }
+  th {
+    font: var(--dsw-font-markdown-rtl-table-head, var(--dsw-font-markdown-table-head));
+  }
+  td {
+    font: var(--dsw-font-markdown-rtl-table, var(--dsw-font-markdown-table));
+  }
+  th,
+  td {
+    padding: 8px 12px;
+  }
+}
+
 .ds-markdown {
   h4 + ul,
   h5 + ul,
@@ -621,6 +679,11 @@
     padding: 8px 10px;
     max-width: none;
     min-width: 64px;
+  }
+
+  .ds-markdown:dir(rtl) th,
+  .ds-markdown:dir(rtl) td {
+    padding: 7px 10px;
   }
 
   .ds-markdown ul,

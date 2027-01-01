@@ -8,7 +8,12 @@ const CN_SANS = "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-seri
 
 // الجولة 7 — خط النظام الوحيد: DM Sans (قرار تصميمي: ميزة اختيار الخط حُذفت).
 // كل مفاتيح FontFamilyChoice القديمة تُطبَّق DM Sans حتى تبقى التفضيلات المخزنة غير مؤذية.
-const DM_SANS_STACK = `'DM Sans', system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`
+/* v3.7.0 (أمر «استعمل خطاً أفضل ومريحاً للعربي»): الخط العربي مضمّن الآن —
+   Noto Sans Arabic (variable، مجموعة عربية فقط عبر unicode-range) يأتي مباشرة
+   بعد DM Sans في كل ركيزة، فالنص العربي لم يعد يعتمد على خط النظام المختلف
+   على كل جهاز (كبير ومتباعد على أندرويد/لينكس). اللاتيني يبقى DM Sans. */
+const ARABIC_FONT = `'Noto Sans Arabic'`
+const DM_SANS_STACK = `'DM Sans', ${ARABIC_FONT}, system-ui, -apple-system, 'Segoe UI', ${CN_SANS}`
 // خط الأكواد الوحيد — monospace وظيفي للكود (DM Sans ليس mono؛ محاذاة الأكواد تتعطل بدونه)
 const MONO_STACK =
   "'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, 'Ubuntu Mono', 'DejaVu Sans Mono', monospace"
@@ -90,6 +95,22 @@ const applyTypography = (
   body.style.setProperty('--dsw-font-markdown-table-head', font(15, 25, 500))
   body.style.setProperty('--dsw-font-markdown-small', font(14, 24))
   body.style.setProperty('--dsw-font-markdown-small-strong', font(14, 24, 600))
+  /* v3.7.0 — رموز الطباعة العربية (dir=rtl): الخط العربي له ارتفاع x أعلى من
+     اللاتيني بنفس المقاس، فالنص العربي كان يبدو أكبر وأكثر تباعداً. الحجم −1px
+     والارتفاع −2px بنفس مقياس الكثافة الذي يختاره المستخدم. */
+  const arFont = (size: number, height: number, weight = 400) =>
+    `${weight} ${Math.max(12, Math.round((size - 1) * scale))}px/${Math.max(18, Math.round((height - 2) * scale))}px var(--dsw-font-chat-family)`
+  const arBase = Math.max(12, fontSize - 1)
+  const arLh = Math.max(18, lh - 2)
+  body.style.setProperty('--dsw-font-markdown-rtl-base', `400 ${arBase}px/${arLh}px var(--dsw-font-chat-family)`)
+  body.style.setProperty('--dsw-font-markdown-rtl-base-strong', `600 ${arBase}px/${arLh}px var(--dsw-font-chat-family)`)
+  body.style.setProperty('--dsw-font-markdown-rtl-h1', arFont(22, 32, 700))
+  body.style.setProperty('--dsw-font-markdown-rtl-h2', arFont(20, 30, 700))
+  body.style.setProperty('--dsw-font-markdown-rtl-h3', arFont(18, 28, 700))
+  body.style.setProperty('--dsw-font-markdown-rtl-table', arFont(14, 23))
+  body.style.setProperty('--dsw-font-markdown-rtl-table-head', arFont(14, 23, 500))
+  body.style.setProperty('--dsw-font-markdown-rtl-small', arFont(13, 22))
+  body.style.setProperty('--dsw-font-markdown-rtl-small-strong', arFont(13, 22, 600))
 }
 
 /* v2.3 — سمات data-bg و data-accent أُزيلت من الجذور مع إعدادهما في صفحة

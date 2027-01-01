@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import clsx from 'clsx'
+import { Segmented } from '../base/Segmented.js'
 import {
   CUSTOM_INSTRUCTIONS_MAX,
   CUSTOM_TONE_MAX,
@@ -153,20 +154,13 @@ export const CustomInstructions = () => {
       </Field>
 
       <Field label={t('replyStyleSectionTitle')} hint={t('replyStyleHint')}>
-        <div className={styles.styleSegmented} role="radiogroup" aria-label={t('replyStyleSectionTitle')}>
-          {STYLE_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={replyStyle === option.value}
-              className={clsx(styles.styleOption, replyStyle === option.value && styles.styleOptionActive)}
-              onClick={() => setReplyStyle(option.value)}
-            >
-              {t(option.labelKey)}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          className={styles.styleSegmented}
+          ariaLabel={t('replyStyleSectionTitle')}
+          value={replyStyle}
+          options={STYLE_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+          onChange={setReplyStyle}
+        />
         <div className={styles.nestedField}>
           <div className={styles.fieldHead}>
             <span className={styles.fieldLabel}>{t('instructionsResponseLabel')}</span>

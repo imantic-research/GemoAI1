@@ -100,22 +100,11 @@
   }
 }
 
-/* v1.48.1：行内小档位组（Density 挂在标题行右端 —— 紧凑不占整行） */
+/* v1.48.1：行内小档位组（Density 挂在标题行右端 —— 紧凑不占整行）
+   v3.7.0: the control itself is base/Segmented (sliding thumb); this hook
+   only places it in the title row. */
 .inlineSeg {
-  display: flex;
   flex-shrink: 0;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.inlineSeg .seg {
-  flex: none;
-  min-height: 28px;
-  padding: 0 14px;
-  border-radius: 999px;
-  font-size: 12.5px;
 }
 
 /* ---------- Segmented（Density 档位骨架，Typography 段已于 r9 移除） ---------- */
@@ -179,21 +168,8 @@
     line-height: 18px;
   }
 
-  /* الكثافة: صف كامل بعرض البطاقة — شريحتان متساويتان بارتفاع لمس مريح */
+  /* الكثافة: صف كامل بعرض البطاقة على الهاتف (أهداف لمس 44px من Segmented) */
   .inlineSeg {
     flex: 1 0 100%;
-    gap: 3px;
-    padding: 3px;
-    border-radius: 13px;
   }
-
-  .inlineSeg .seg {
-    flex: 1 1 0;
-    min-height: 44px;
-    padding: 0 14px;
-    border-radius: 10px;
-    font-size: 14px;
-    line-height: 20px;
-  }
-
 }

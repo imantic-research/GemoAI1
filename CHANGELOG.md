@@ -1,5 +1,55 @@
 # Changelog
 
+## 3.7.0 — Arabic typography root fix (Noto Sans Arabic), AI face on the thinking header, sliding Segmented control, composer surface without a drawn line
+
+_2027-01-01_
+
+Ordered by the project owner («في لغة عربية مره كبيرة وكثير فضاء وحتى جدول
+مقصوص … استعمل خط أفضل ومريح للعربي … أول مشكلة من مستخدمين لازم تتصلح …
+تحسينات في تصميم صفحة الـ settings والسلايدر … تحت الـ composer خط، لا خط بل
+متلاشي … رح نضيف وجه تصميم ذكاء اصطناعي يظهر في وقت اكتمال … themes Black
+and Light»).
+
+### Arabic — first user-reported problem, fixed from the root
+- The app shipped **no Arabic font**: Arabic text fell back to the device's
+  system font (large, widely spaced, different on every phone). **Noto Sans
+  Arabic** (variable, Arabic-only subset, 166KB, `font-display: swap`,
+  `unicode-range`) is now bundled and sits right after DM Sans in every font
+  stack, so Latin stays DM Sans and Arabic is identical and comfortable on
+  every device. Grok itself could not be inspected (Cloudflare challenge); it
+  renders Arabic with the system font, which on Android is this same family.
+- Arabic looked bigger and more spaced than Latin at the same size: RTL content
+  now has its own type tokens (body 15/26 instead of 16/28, headings −2px,
+  tables 14/23) that still follow the user's density scale.
+- Headings carried `letter-spacing: -0.012em`, which breaks the joined Arabic
+  script; RTL text now has zero letter-spacing, 1.6 leading and tighter
+  paragraph/heading margins. The Arabic table fits a desktop column whole.
+
+### AI face on the thinking header
+- The owner-supplied LiveOrb engine (WebGL sphere whose eyes follow the
+  pointer, glance around when it rests, and blink) is integrated as the
+  `ThinkingOrb`: it fades in at the timeline trunk beside the chevron **only
+  once the thinking group settles** ("Thought for …"); while the group works,
+  the same slot holds the live phase loader, so nothing jumps. White on the
+  dark theme, black on the light theme. It follows Settings → Reduce Motion
+  (a still frame), mounts its GPU context only near the viewport, recovers a
+  lost context and falls back to a CSS face without WebGL.
+
+### Composer and settings
+- **The hard line around the composer is gone**: in the dark theme a bright
+  40% white frame appeared on focus. The composer is now a raised surface that
+  fades into the page (6% → 10% lift on focus, soft shadow, no hairline in
+  dark; a faint hairline plus shadow in light).
+- **Segmented controls have one sliding thumb** (`base/Segmented`, iOS 26 /
+  Material 3 Expressive pattern) instead of repainting each button: real
+  radiogroup semantics, arrow-key navigation, RTL mirroring, larger touch
+  targets on phones, snapping under Reduce Motion. Used by Interface density
+  and Response length & format.
+
+### Verification
+- Unit suite: 699 passing (new `tests/v3-7-arabic-orb.test.mjs`). Type-check,
+  build, release verification and `wrangler deploy --dry-run` pass.
+
 ## 3.6.0 — Phone layout root fixes, Soft theme removed, WCAG contrast, region failover, read-aloud language detection
 
 _2027-01-01_

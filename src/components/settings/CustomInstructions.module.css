@@ -111,14 +111,9 @@
   opacity: 0.75;
 }
 
+/* v3.7.0 — the control is base/Segmented (sliding thumb); layout hook only. */
 .styleSegmented {
-  display: inline-flex;
-  gap: 2px;
   max-width: 100%;
-  padding: 3px;
-  border: none;
-  border-radius: 10px;
-  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .styleOption {

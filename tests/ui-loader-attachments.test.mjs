@@ -38,9 +38,10 @@ test('live phase loader: red swirl for thinking and orange sphere for responding
   assert.ok(reply.includes('thinkingActive={isThinkingActive}'), 'reply area tells the timeline which phase is active')
   assert.equal(reply.includes("from '@/components/ui/loader.js'"), false, 'reply area no longer wires colors/shapes itself')
   const timeline = read('src/components/messages/timeline/ActivityTimeline.tsx')
-  const headerArea = timeline.slice(timeline.indexOf('headerTextWrap'), timeline.indexOf('LiveSub text={liveSub}'))
+  // v3.7.0: the loader lives in the orb slot (the AI face takes it over once the group settles).
+  const headerArea = timeline.slice(timeline.indexOf('headerOrbSlot'), timeline.indexOf('LiveSub text={liveSub}'))
   assert.ok(headerArea.includes("<LivePhaseLoader") && headerArea.includes("thinkingActive ? 'thinking' : 'responding'"), 'timeline header loader switches phase')
-  assert.ok(headerArea.includes("streaming && header.phase === 'working'"), 'header loader runs only while live')
+  assert.ok(headerArea.includes("header.phase === 'working'") && headerArea.includes('streaming ?'), 'header loader runs only while live')
   const timelineCss = read('src/components/messages/timeline/ActivityTimeline.module.css')
   assert.ok(timelineCss.includes('.headerLoader') && timelineCss.includes('flex: none'), 'header loader keeps its box')
 })

@@ -1,0 +1,132 @@
+/* v3.7.0 — Segmented control (أمر «تحسين في تصميم سلايدر بأعلى معمارية»):
+   مجموعة خيارات بإبهام واحد ينزلق بينها (معيار iOS 26 / Material 3 Expressive):
+   • الإبهام عنصر واحد يتحرك بمنحنى زنبركي خفيف ( overshoot صغير) بدل تبديل
+     خلفية كل زر على حدة — فلا وميض ولا قفزة؛
+   • الأزرار role=radio داخل radiogroup مع تنقّل بالأسهم؛
+   • مناطق لمس 36px (md) و 32px (sm)، و44px على الهاتف للـ md؛
+   • body.motion-off يوقف انزلاق الإبهام فوراً (عقد الحركة الواحد). */
+.group {
+  --seg-count: 2;
+  --seg-index: 0;
+  --seg-pad: 3px;
+  --seg-height: 32px;
+  --seg-radius: 10px;
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  padding: var(--seg-pad);
+  border-radius: calc(var(--seg-radius) + var(--seg-pad));
+  background: var(--dsw-alias-interactive-bg-hover);
+  box-sizing: border-box;
+  isolation: isolate;
+}
+
+.group:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-text);
+  outline-offset: 2px;
+}
+
+.thumb {
+  position: absolute;
+  top: var(--seg-pad);
+  bottom: var(--seg-pad);
+  left: var(--seg-pad);
+  width: calc((100% - 2 * var(--seg-pad)) / var(--seg-count));
+  border-radius: var(--seg-radius);
+  background: var(--dsw-alias-button-elevated-fill);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 8%),
+    0 4px 10px -4px rgb(0 0 0 / 12%),
+    inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+  transform: translateX(calc(var(--seg-index) * 100%));
+  transition: transform 340ms cubic-bezier(0.3, 1.2, 0.4, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+:global([dir='rtl']) .thumb {
+  transform: translateX(calc(var(--seg-index) * -100%));
+}
+
+.option {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--seg-height);
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--seg-radius);
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  transition:
+    color var(--ds-transition-duration) var(--ds-ease-in-out),
+    transform 120ms var(--ds-ease-out);
+}
+
+.option:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary);
+}
+
+.option:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.optionActive {
+  color: var(--dsw-alias-label-primary);
+}
+
+.option:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.option:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-button-primary-fill);
+}
+
+/* الشكل الدائري (pill) للصفوف المدمجة في رأس البطاقة */
+.pill {
+  --seg-pad: 3px;
+  --seg-height: 30px;
+  --seg-radius: 999px;
+  width: auto;
+}
+
+.pill .option {
+  flex: none;
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+/* الهاتف: أهداف لمس مريحة */
+@media (pointer: coarse) {
+  .group {
+    --seg-height: 40px;
+  }
+  .pill {
+    --seg-height: 40px;
+  }
+  .pill .option {
+    flex: 1 1 0;
+    padding: 0 16px;
+  }
+}
+
+:global(body.motion-off) .thumb,
+:global(body.motion-off) .option {
+  transition: none;
+}

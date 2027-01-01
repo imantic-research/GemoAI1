@@ -61,13 +61,16 @@ test('خطوط: خط نظام واحد DM Sans — لا منتقي ولا خطو
   assert.ok(!appearance.includes("'Geist'") && !appearance.includes("'Inter'"), 'old font stacks still referenced')
   const fontsCss = read('src/app/fonts.css')
   // v-next: Montserrat انضاف خطاً للـ wordmark «Gemo» فقط — خط الواجهة باقي DM Sans وحده
-  assert.equal((fontsCss.match(/^@font-face/gm) ?? []).length, 3, 'DM Sans + JetBrains Mono + Montserrat (wordmark only)')
+  // v3.7.0: Noto Sans Arabic joins as the script fallback for Arabic text
+  // (owner order «استعمل خطاً أفضل ومريحاً للعربي»); Latin UI stays DM Sans only.
+  assert.equal((fontsCss.match(/^@font-face/gm) ?? []).length, 4, 'DM Sans + JetBrains Mono + Montserrat (wordmark) + Noto Sans Arabic (Arabic script fallback)')
   assert.ok(fontsCss.includes('DM Sans'), 'DM Sans font-face missing')
+  assert.ok(fontsCss.includes("'Noto Sans Arabic'") && fontsCss.includes('unicode-range'), 'Arabic fallback font is declared with a unicode range')
   const themeCss = read('src/app/theme.css')
   assert.ok(themeCss.includes("'DM Sans'"), 'theme.css default stack must be DM Sans')
   const dir = resolve(root, 'src/assets/fonts')
   const files = existsSync(dir) ? readdirSync(dir) : []
-  assert.deepEqual(files.sort(), ['dm-sans.woff2', 'jetbrains-mono.woff2', 'montserrat.woff2'], 'unused font files must be deleted')
+  assert.deepEqual(files.sort(), ['dm-sans.woff2', 'jetbrains-mono.woff2', 'montserrat.woff2', 'noto-sans-arabic.woff2'], 'only the fonts in use are shipped')
   const settingsUi = read('src/components/settings/AppearanceSettings.tsx')
   assert.ok(!settingsUi.includes('TEXT_FONTS') && !settingsUi.includes('<Select'), 'font picker must stay deleted')
 })
