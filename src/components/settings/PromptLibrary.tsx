@@ -9,6 +9,7 @@ import {
 } from 'react'
 import clsx from 'clsx'
 import { Button } from '../base/Button.js'
+import { Segmented } from '../base/Segmented.js'
 import { IconCloseOutline16, IconPlusOutline16, IconSearchOutline16 } from '../base/icons.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import { useChatStore } from '../../services/chat/store/index.js'
@@ -33,6 +34,8 @@ import styles from './PromptLibrary.module.css'
  * This section is the CRUD surface over `services/prompts/store`: a searchable
  * list, one shared form for "new" and inline "edit", and a two-step delete.
  */
+
+type PromptFilter = 'all' | 'mine' | 'builtIn'
 
 type FormValues = { name: string; content: string }
 
@@ -206,6 +209,7 @@ export const PromptLibrary = () => {
   const t = useTranslate()
   const items = usePrompts((state) => state.items)
   const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<PromptFilter>('all')
   const [creating, setCreating] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null)
@@ -216,7 +220,16 @@ export const PromptLibrary = () => {
   // it is re-rendered meanwhile, so it is looked up after the commit).
   const pendingFocus = useRef<{ kind: 'new' } | { kind: 'edit'; id: string } | null>(null)
 
-  const visible = useMemo(() => filterPrompts(items, query), [items, query])
+  const visible = useMemo(
+    () =>
+      filterPrompts(
+        filter === 'all'
+          ? items
+          : items.filter((item) => (filter === 'mine' ? !item.builtIn : item.builtIn)),
+        query
+      ),
+    [items, filter, query]
+  )
 
   // The confirm state only exists while its row is on screen.
   const armedId =
@@ -267,7 +280,8 @@ export const PromptLibrary = () => {
     if (!addPrompt(values.name, values.content)) {
       return
     }
-    // Show the result: a new prompt sits at the top of the list.
+    // Show the result: a new prompt sits at the top of the unfiltered list.
+    setFilter('all')
     setQuery('')
     closeForm()
   }
@@ -369,6 +383,18 @@ export const PromptLibrary = () => {
             </button>
           ) : null}
         </div>
+        <Segmented
+          className={styles.filter}
+          shape="pill"
+          ariaLabel={t('promptsFilterLabel')}
+          value={filter}
+          options={[
+            { value: 'all', label: t('promptsFilterAll') },
+            { value: 'mine', label: t('promptsFilterMine') },
+            { value: 'builtIn', label: t('promptsBuiltIn') },
+          ]}
+          onChange={setFilter}
+        />
       </div>
 
       <div className={styles.card}>
@@ -391,13 +417,14 @@ export const PromptLibrary = () => {
                   <div className={styles.itemBody}>
                     <div className={styles.itemHead}>
                       <span className={styles.itemName}>{item.name}</span>
+                      {item.builtIn ? <span className={styles.badge}>{t('promptsBuiltIn')}</span> : null}
                     </div>
                     <p className={styles.itemPreview}>{previewOf(item.content)}</p>
-                    {item.createdAt ? (
+                    {item.builtIn || !item.createdAt ? null : (
                       <span className={styles.itemMeta}>
                         {t('promptsCreatedMeta', { date: createdDate(item.createdAt) })}
                       </span>
-                    ) : null}
+                    )}
                   </div>
                   <div className={styles.itemActions}>
                     {armedId === item.id ? (
@@ -425,9 +452,12 @@ export const PromptLibrary = () => {
                         >
                           {t('promptsEdit')}
                         </Button>
-                        <Button variant="text" size="s" onClick={() => setArmedDeleteId(item.id)}>
-                          {t('delete')}
-                        </Button>
+                        {/* Built-in prompts cannot be removed (the store keeps them), so no delete is offered. */}
+                        {item.builtIn ? null : (
+                          <Button variant="text" size="s" onClick={() => setArmedDeleteId(item.id)}>
+                            {t('delete')}
+                          </Button>
+                        )}
                       </>
                     )}
                   </div>
@@ -438,7 +468,11 @@ export const PromptLibrary = () => {
         ) : (
           <div className={styles.empty}>
             <div className={styles.emptyTitle}>
-              {keyword ? t('promptsNoMatch', { query: keyword }) : t('promptsEmpty')}
+              {keyword
+                ? t('promptsNoMatch', { query: keyword })
+                : filter === 'mine'
+                  ? t('promptsEmptyMine')
+                  : t('promptsEmpty')}
             </div>
             {keyword || creating ? null : (
               <Button variant="outlined" size="m" onClick={openCreate}>

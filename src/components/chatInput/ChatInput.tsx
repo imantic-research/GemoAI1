@@ -61,6 +61,7 @@ import { useVoiceInput, type VoiceInputStatus } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
 import { ModelPicker } from './ModelPicker.js'
+import { ComposerSnowOverlay } from './ComposerSnowOverlay.js'
 import { EffortControl } from '../session/EffortControl.js'
 import { resolveComposerDir } from './composerBidi.js'
 import {
@@ -613,6 +614,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
         }
       }}
     >
+      <ComposerSnowOverlay active={panelOpen && panel === 'effort'} />
       {}
       {}
       <DraftAttachments items={attachments} onRetry={retryFile} onRemove={removeFile} />

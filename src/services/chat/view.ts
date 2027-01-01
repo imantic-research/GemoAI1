@@ -7,7 +7,6 @@ import type {
 } from '../api/types.js'
 import type { AssistantMessage, ImagePart, ThinkingPart } from './types.js'
 import type { ProcessStagePart, ToolStepPart, ResearchProgressPart } from '../tools/types.js'
-import { proseAskOf } from './interactive.js'
 
 export type Source = {
   url: string
@@ -479,21 +478,6 @@ export const buildReplyView = (reply: AssistantMessage, streaming: boolean): Rep
   })
 
   flushExecution()
-
-  /* v3.10 — شبكة أمان الأسئلة النصية: إذا انتهى الرد (لا بثّ) بأسئلة
-     استيضاح نصية بلا سياج gemo-interactive، تُرفع من نص العرض إلى بطاقة
-     الحوض (نفس عقد السياج). النص المخزَّن لا يتغير — النموذج يرى أسئلته. */
-  if (!streaming && answerText.length > 0) {
-    const joined = answerText.map((part) => part.text).join('')
-    const prose = proseAskOf(joined)
-    if (prose) {
-      const tail = joined.slice(prose.range[0])
-      const last = answerText[answerText.length - 1]
-      if (last && last.text.endsWith(tail)) {
-        last.text = last.text.slice(0, last.text.length - tail.length).replace(/\s+$/, '')
-      }
-    }
-  }
 
   // C1 — الإجابة المتصلة: كل نص المساعد (قبل الأدوات وبعدها) بترتيبه الأصلي.
   const answer = answerText.length > 0 ? joinTextBlocks(answerText, registry) : null

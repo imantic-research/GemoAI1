@@ -4,7 +4,7 @@ import { useTranslate } from '../../i18n/index.js'
 import type { Session } from '../../services/chat/types.js'
 import { getVisibleMessages } from '../../services/chat/branches.js'
 import { answerMarkdownOf } from '../../services/chat/view.js'
-import { pendingQuestionSpecsOf, useInteractiveState } from '../../services/chat/interactive.js'
+import { interactiveCardsOf, useInteractiveState } from '../../services/chat/interactive.js'
 import { ChatInput } from '../chatInput/ChatInput.js'
 import { MessageList } from '../messages/MessageList.js'
 import { cardKey } from '../messages/InteractiveCards.js'
@@ -37,16 +37,12 @@ export const SessionView = ({
      composer; the answer text never carries a duplicate. */
   const lastSpecs = useMemo(() => {
     if (!lastAssistant || lastAssistant.role !== 'assistant') {
-      return [] as ReturnType<typeof pendingQuestionSpecsOf>
+      return [] as ReturnType<typeof interactiveCardsOf>
     }
     // Only the answer markdown is needed here. Building the full reply view
     // (timeline, sources, citation registry) duplicated AssistantMessage's
     // work on every streaming flush of a long reply.
-    // v3.10 — settled replies without a model fence fall back to the prose-ask
-    // safety net, so a question asked as plain text still becomes the card.
-    return pendingQuestionSpecsOf(answerMarkdownOf(lastAssistant), {
-      allowProse: lastAssistant.status === 'done',
-    })
+    return interactiveCardsOf(answerMarkdownOf(lastAssistant))
   }, [lastAssistant])
   const pending = useMemo(() => {
     if (!lastAssistant || lastSpecs.length === 0) {

@@ -56,8 +56,7 @@ test('الذاكرة: سجل نشاط الوكيل + المفتاح الرئيس
   const extract = read('src/services/memory/extract.ts')
   assert.ok(extract.includes('useMemoryActivity') && extract.includes('finishActivity'), 'extraction must record activity')
   const studio = read('src/components/settings/MemoryStudio.tsx')
-  // v3.10 — the page is the ChatGPT-style summaries list (owner order); the
-  // activity is still recorded by the extractor, the page just stays quiet.
+  assert.ok(studio.includes('<MemoryActivityLog />'), 'activity log must render')
   assert.ok(studio.includes('<MemoryMasterSwitch />'), 'master switch must render')
   assert.ok(studio.includes("setEngineSetting('memoryEnabled'"), 'switch must control memoryEnabled')
 })
