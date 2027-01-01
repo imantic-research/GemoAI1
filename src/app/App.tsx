@@ -47,7 +47,7 @@ import { closeMobileSider } from '../components/sider/mobileSiderState.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
 import styles from './App.module.css'
 
-const SIDER_RAIL_W = 66
+const SIDER_RAIL_W = 56
 
 const AnimatedSiderRail = ({ collapsed }: { collapsed: boolean }) => {
   return (

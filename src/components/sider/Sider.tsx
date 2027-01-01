@@ -430,15 +430,67 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
   )
 }
 
+const MOBILE_DRAWER_CLOSE_MS = 240
+
 export const MobileSider = () => {
   const open = useMobileSider((state) => state.open)
-  if (!open) {
+  const [rendered, setRendered] = useState(open)
+  const [closing, setClosing] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true)
+      setClosing(false)
+      return
+    }
+    if (!rendered) {
+      return
+    }
+    const reduced =
+      typeof document !== 'undefined' &&
+      (document.body.classList.contains('motion-off') ||
+        document.body.classList.contains('motion-reduced'))
+    if (reduced) {
+      setRendered(false)
+      setClosing(false)
+      return
+    }
+    setClosing(true)
+    const timer = window.setTimeout(() => {
+      setRendered(false)
+      setClosing(false)
+    }, MOBILE_DRAWER_CLOSE_MS)
+    return () => window.clearTimeout(timer)
+  }, [open, rendered])
+
+  useEffect(() => {
+    if (!open) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeMobileSider()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open])
+
+  if (!rendered) {
     return null
   }
   return (
     <>
-      <div className={styles.drawerMask} onClick={closeMobileSider} />
-      <div className={styles.drawer}>
+      <div
+        className={clsx(styles.drawerMask, closing && styles.drawerMaskClosing)}
+        onClick={closeMobileSider}
+        aria-hidden
+      />
+      <div
+        className={clsx(styles.drawer, closing && styles.drawerClosing)}
+        role="dialog"
+        aria-modal="true"
+      >
         <Sider mobile />
       </div>
     </>

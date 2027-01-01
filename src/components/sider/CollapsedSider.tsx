@@ -21,8 +21,6 @@ import { Tooltip } from '../base/Tooltip.js'
 import { PluginsNavIcon } from './Sider.js'
 import styles from './Sider.module.css'
 
-const RAIL_LOGO_SRC = new URL('../../assets/appicon-64.png', import.meta.url).href
-
 export const CollapsedSider = () => {
   const t = useTranslate()
   const page = usePageNav((state) => state.page)
@@ -45,15 +43,6 @@ export const CollapsedSider = () => {
   const accountPhoto = authUser?.photoURL || localAvatar
   return (
     <nav className={clsx(styles.rail, 'collapsed-enter')} aria-label={t('navMain')}>
-      {}
-      <button
-        type="button"
-        className={styles.railLogo}
-        aria-label={t('navMain')}
-        onClick={() => openPage('chat')}
-      >
-        <img src={RAIL_LOGO_SRC} alt="" draggable={false} />
-      </button>
       <div className={styles.railGroup}>
         <Tooltip content={t('expandSiderbarButton')}>
           <button

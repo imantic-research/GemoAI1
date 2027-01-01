@@ -68,3 +68,21 @@ test('Usage & Data settings: clean ChatGPT-style surfaces keep all real controls
   const settings = read('src/components/settings/SettingsDialog.tsx')
   assert.ok(settings.includes('<DataSettings'), 'SettingsDialog renders redesigned DataSettings')
 })
+
+test('Sidebar polish & rounded-rect chips: no railLogo, rounded-rectangle link chips, smooth open/close sidebar transitions', () => {
+  const chipCss = read('src/components/chatInput/ChatInput.module.css')
+  const chipBlock = chipCss.slice(chipCss.indexOf('.linkChip {'), chipCss.indexOf('.linkChip:hover'))
+  assert.ok(chipBlock.includes('border-radius: 8px'), 'linkChip uses rounded-rectangle border-radius')
+  assert.ok(!chipBlock.includes('border-radius: 999px'), 'linkChip is no longer a full pill')
+
+  const collapsed = read('src/components/sider/CollapsedSider.tsx')
+  assert.ok(!collapsed.includes('railLogo'), 'top blue Gemo logo icon removed from collapsed rail')
+
+  const sider = read('src/components/sider/Sider.tsx')
+  assert.ok(sider.includes('MOBILE_DRAWER_CLOSE_MS') && sider.includes('drawerClosing'), 'mobile drawer keeps mounted for exit animation')
+
+  const appCss = read('src/app/App.module.css')
+  assert.ok(appCss.includes('translate3d(-12px, 0, 0)'), 'desktop sidebar uses GPU-composited translate3d')
+  assert.ok(appCss.includes('margin 0.32s'), 'main canvas smoothly transitions margin both ways')
+})
+
