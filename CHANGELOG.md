@@ -1,5 +1,89 @@
 # Changelog
 
+## 3.8.0 — Motion system tokens, draggable Segmented thumb, panel choreography, AI face engine, fuzzy search kernel, reciprocal rank fusion
+
+_2027-01-01_
+
+Ordered by the project owner («انميشين وترنزيشن فتح السلايدر طوره مريح وأحدث …
+انميشين فتح تايملين أو نموذج ماهو جيد … وجه الذكاء الاصطناعي تحسه ناقص انميشين
+أدق … تحسين في انميشين فتح تبع search … معمارية أدق في نظام بحث بأحدث
+معماريات … زيل هايليت أزرق لما أضغط على Skills Center … مش تخرب»).
+
+### Motion system (one token layer)
+- `theme.css` now owns the motion language: a damped **spring drawn with
+  `linear()`** (3% overshoot, settles at 1), Material 3 Expressive
+  **open** (decelerate) and **close** (accelerate) curves, and four durations.
+  Every sheet that uses the spring declares a `cubic-bezier` first and gates
+  `linear()` behind `@supports`, so older engines keep the same motion.
+- Shared open/close choreography: the thing that opens **decelerates into
+  place**, the thing that closes **accelerates away**, and content fades before
+  the height finishes in both directions (no squeezed content).
+
+### Sliders and panels
+- **Segmented control**: the thumb can be **dragged** — it follows the pointer
+  or a finger (`transform` only), lifts with a deeper shadow, snaps to the
+  nearest enabled option on release and reports it exactly once; a plain tap
+  still uses the native click, so keyboard and screen-reader behaviour are the
+  same radiogroup as before. `touch-action: pan-y` keeps vertical page
+  scrolling free. The spring glide uses `linear()` where supported.
+- **Composer inline panel** (model / effort / attach): opens with the shared
+  open curve (340ms) and closes faster (200ms); the model list lands with its
+  rows in one short wave on the first open only (never while typing in its
+  search), and the check mark is drawn in.
+- **Effort slider**: the knob moves on `transform` (`--knob-x`) instead of
+  animating `inset-inline-start`, so the glide stays on the compositor; the
+  label no longer blurs in (`filter: blur` removed, as in the rest of the
+  system) and the panel opens on the same curve as the box that expands for it.
+- **Timeline fold**: shared open/close curves, a 3px list reveal on the same
+  curve, and the chevron rotates with a light spring (was a 140ms flick that
+  finished before the fold). No per-row stagger (v2.2 contract kept).
+- **Command palette (⌘K)**: the old `blur(5px)` entry filter is gone — the
+  overlay fades, the panel rises 6px and scales 0.985→1 on the open curve, rows
+  follow in a wave, and closing now has a 140ms exit instead of vanishing.
+- Message entrance uses the shared open curve.
+
+### AI face
+- The orb lands with a spring pop and **smiling eyes** (`u_mood`: thin arcs for
+  0.9s that relax into the open eyes), then looks around.
+- Gaze moves on a **damped spring** (ω = 20, ζ = 0.8) instead of a linear ease,
+  so the eyes settle with a natural overshoot; every few blinks is a double
+  blink. Reduce Motion still holds a still frame and skips the smile.
+- Shading: a key light from the upper left, a darker limb, a small specular
+  highlight, a soft shadow that seats the eyes in the face and a gloss dot in
+  each eye. The CSS fallback face carries the same shading.
+
+### Search
+- **`fuzzyMatch`** — one in-app search kernel (no dependencies) used by the
+  command palette and the chat-history search: case folding, Latin diacritics
+  and the Arabic forms users type interchangeably (أ إ آ → ا, ة → ه, ى → ي,
+  ک → ك, tashkeel removed); ranking exact > prefix > word start (incl.
+  camelCase and `-`, `_`, `/`) > inner substring > ordered subsequence; every
+  match carries the **original string ranges**, so highlights land on the
+  letters the user sees. The palette also matches group names ("appear" finds
+  Appearance) and shows the group as a hint instead of repeating headers.
+- **Web search fusion**: the 13 engines are now merged with **reciprocal rank
+  fusion** — a result several engines rank highly rises, replacing the fixed
+  round-robin that gave every engine the same share regardless of quality —
+  combined with word-aware term matching (Latin terms match whole words or
+  word prefixes, so `cat` no longer matches *category*; Arabic terms still match
+  inside the word because of attached clitics) and a phrase bonus.
+- Dedup folds AMP and print variants (`/amp`, `?amp=1`, the Google AMP cache)
+  and merges the same title on the same registrable domain.
+- **stale-while-revalidate** cache: a result past its 3-minute freshness but
+  within 10 minutes is returned at once and refreshed in the background.
+
+### Sidebar
+- **Skills Center no longer turns into a blue gradient block** when active: it
+  uses the same theme-token selected state as the active chat row and the
+  collapsed rail (neutral surface, theme ink, weight 600) in both themes.
+
+### Tests
+- `tests/v3-8-motion-search.test.mjs` (18 tests): motion tokens and their
+  `@supports` gate, the drag contract, panel curves, the neutral sidebar state,
+  the palette exit, the orb engine, the fuzzy kernel's ranking/Arabic
+  folding/highlight ranges, and fusion behaviour (agreement, word-aware
+  matching, AMP folding, domain cap).
+
 ## 3.7.0 — Arabic typography root fix (Noto Sans Arabic), AI face on the thinking header, sliding Segmented control, composer surface without a drawn line
 
 _2027-01-01_

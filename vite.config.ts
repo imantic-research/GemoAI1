@@ -9,7 +9,7 @@ import {defineConfig} from 'vite';
 // يرفضه المحمّل الأصلي في Vite، ولا projectDir الذي يحتاج Node ≥20.11).
 const projectDir = fileURLToPath(new URL('.', import.meta.url));
 
-const buildId = '3.7.0';
+const buildId = '3.8.0';
 
 export default defineConfig(() => {
   return {

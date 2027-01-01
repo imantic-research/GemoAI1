@@ -187,19 +187,16 @@
   }
 }
 
-/* 激活态：品牌蓝底白字（与旧分段切换器一致的强调方式） */
-.navItemActive {
-  background: linear-gradient(135deg, var(--dsw-alias-brand-primary, #3964fe), color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 78%, #2dd4bf));
-  color: #fff;
+/* حالة التفعيل — v3.8.0 (أمر «صلح زيل هايليت أزرق لما اضغط على Skills Center»):
+   لم تعد كتلة زرقاء متدرجة بظل أزرق؛ صارت حالة اختيار هادئة من توكينات الثيم
+   — نفس لغة صف المحادثة النشط والشريط المطوي (railBtnActive): سطح محايد
+   + حبر الثيم + وزن 600. تعمل في الفاتح والداكن بلا أي لون ثابت. */
+.navItemActive,
+.navItemActive:hover {
+  background: var(--dsw-specific-sidebar-nav-item-active-accent);
+  color: var(--dsw-specific-sidebar-nav-item-active-text, var(--dsw-alias-label-primary));
   font-weight: 600;
-  box-shadow:
-    0 1px 2px rgba(20, 24, 34, 0.18),
-    0 3px 10px -2px color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 45%, transparent);
-
-  &:hover {
-    background: linear-gradient(135deg, var(--dsw-alias-brand-primary, #3964fe), color-mix(in srgb, var(--dsw-alias-brand-primary, #3964fe) 78%, #2dd4bf));
-    color: #fff;
-  }
+  box-shadow: none;
 }
 
 .navIcon {

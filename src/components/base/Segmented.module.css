@@ -4,7 +4,16 @@
      خلفية كل زر على حدة — فلا وميض ولا قفزة؛
    • الأزرار role=radio داخل radiogroup مع تنقّل بالأسهم؛
    • مناطق لمس 36px (md) و 32px (sm)، و44px على الهاتف للـ md؛
-   • body.motion-off يوقف انزلاق الإبهام فوراً (عقد الحركة الواحد). */
+   • body.motion-off يوقف انزلاق الإبهام فوراً (عقد الحركة الواحد).
+
+   v3.8.0 (أمر «انميشين وترنزيشن فتح السلايدر … أحدث وأفضل … مش تخرب»):
+   • الإبهام يُسحب: يتبع المؤشر/الإصبع أثناء الضغط (--seg-drag-x بالبكسل،
+     transform فقط — لا layout) ثم ينطلق للمحطة الأقرب بزنبرك linear() مخمّد؛
+   • أثناء السحب يكبر ظل الإبهام ويتقلص قليلاً (scaleX 1.03) فيبدو «مرفوعاً»؛
+   • touch-action: pan-y — السحب الأفقي للسلايدر والتمرير العمودي للصفحة
+     لا يتعارضان أبداً؛
+   • النص النشط يُزاح سمةً بسيطة نحو اتجاه القراءة أثناء الحركة (transform
+     فقط) فيتبع الإبهام بدل أن يبدو عالقاً. */
 .group {
   --seg-count: 2;
   --seg-index: 0;
@@ -21,6 +30,10 @@
   background: var(--dsw-alias-interactive-bg-hover);
   box-sizing: border-box;
   isolation: isolate;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .group:focus-visible {
@@ -41,13 +54,48 @@
     0 4px 10px -4px rgb(0 0 0 / 12%),
     inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
   transform: translateX(calc(var(--seg-index) * 100%));
-  transition: transform 340ms cubic-bezier(0.3, 1.2, 0.4, 1);
+  transition:
+    transform 420ms cubic-bezier(0.3, 1.2, 0.4, 1),
+    box-shadow 220ms var(--ds-ease-in-out, ease-in-out),
+    scale 160ms var(--ds-ease-out, ease-out);
   pointer-events: none;
   z-index: 0;
+  will-change: transform;
+}
+
+/* زنبرك linear() حيث يُدعم؛ وإلا يبقى المنحنى الزنبركي أعلاه. */
+@supports (transition-timing-function: linear(0, 1)) {
+  .thumb {
+    transition:
+      transform 460ms var(--ds-ease-spring, cubic-bezier(0.3, 1.2, 0.4, 1)),
+      box-shadow 220ms var(--ds-ease-in-out, ease-in-out),
+      scale 160ms var(--ds-ease-out, ease-out);
+  }
 }
 
 :global([dir='rtl']) .thumb {
   transform: translateX(calc(var(--seg-index) * -100%));
+}
+
+/* السحب: الإبهام تحت المؤشر مباشرة بلا انتقال، مرفوعاً بظل أعمق. */
+.groupDragging .thumb {
+  transform: translateX(var(--seg-drag-x, 0px));
+  transition: none;
+  scale: 1.03 0.96;
+  box-shadow:
+    0 2px 4px rgb(0 0 0 / 10%),
+    0 10px 22px -8px rgb(0 0 0 / 22%),
+    0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 18%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-primary) 6%, transparent);
+}
+
+:global([dir='rtl']) .groupDragging .thumb {
+  transform: translateX(var(--seg-drag-x, 0px));
+}
+
+/* الضغط القصير بلا سحب: الإبهام يتنفس قليلاً فيبدو حياً. */
+.group:active:not(.groupDragging) .thumb {
+  scale: 0.985 0.96;
 }
 
 .option {
@@ -73,8 +121,8 @@
   user-select: none;
   outline: none;
   transition:
-    color var(--ds-transition-duration) var(--ds-ease-in-out),
-    transform 120ms var(--ds-ease-out);
+    color 200ms var(--ds-ease-in-out),
+    scale 120ms var(--ds-ease-out);
 }
 
 .option:hover:not(:disabled) {
@@ -82,7 +130,7 @@
 }
 
 .option:active:not(:disabled) {
-  transform: scale(0.985);
+  scale: 0.97;
 }
 
 .optionActive {
@@ -129,4 +177,9 @@
 :global(body.motion-off) .thumb,
 :global(body.motion-off) .option {
   transition: none;
+}
+
+:global(body.motion-off) .groupDragging .thumb,
+:global(body.motion-off) .group:active:not(.groupDragging) .thumb {
+  scale: none;
 }

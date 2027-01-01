@@ -101,6 +101,7 @@ uniform float u_time;
 uniform float u_speed;
 uniform vec2 u_look;
 uniform float u_blink;
+uniform float u_mood;
 uniform float u_mode;
 uniform vec3 u_body;
 uniform vec3 u_eye;
@@ -146,14 +147,29 @@ vec3 orient(vec3 p, vec2 look) {
   return vec3(q.x * cy + q.z * sy, q.y, -q.x * sy + q.z * cy);
 }
 
-float eyeMask(vec3 n, vec3 e, vec3 right, vec3 up, float halfH, float rad) {
+/* A vertical capsule drawn on the sphere in the (right, up) plane centred on
+   e. shift moves it in that plane and soft is the edge width, so the same
+   shape serves as the eye, its shadow and its gloss. */
+float eyeShape(vec3 n, vec3 e, vec3 right, vec3 up, float halfH, float rad, vec2 shift, float soft) {
   float facing = dot(n, e);
-  float x = dot(n, right) - dot(e, right);
-  float y = dot(n, up) - dot(e, up);
+  float x = dot(n, right) - dot(e, right) - shift.x;
+  float y = dot(n, up) - dot(e, up) - shift.y;
   y -= clamp(y, -halfH, halfH);
   float d = length(vec2(x, y)) - rad;
-  float fill = 1.0 - smoothstep(-0.01, 0.01, d);
+  float fill = 1.0 - smoothstep(-soft, soft, d);
   return fill * smoothstep(0.12, 0.32, facing);
+}
+
+float eyeMask(vec3 n, vec3 e, vec3 right, vec3 up, float halfH, float rad) {
+  return eyeShape(n, e, right, up, halfH, rad, vec2(0.0), 0.012);
+}
+
+/* Smiling eye: the top arc left when a copy of the capsule is pushed down.
+   Wide and thin enough to read as a smile, thick enough to survive 24px. */
+float happyMask(vec3 n, vec3 e, vec3 right, vec3 up) {
+  float a = eyeShape(n, e, right, up, 0.085, 0.062, vec2(0.0, -0.055), 0.012);
+  float b = eyeShape(n, e, right, up, 0.085, 0.062, vec2(0.0, -0.115), 0.012);
+  return clamp(a - b, 0.0, 1.0);
 }
 
 vec3 wash(vec3 n, float t) {
@@ -197,13 +213,44 @@ void main() {
 
   float halfH = mix(0.128, 0.012, u_blink);
   float rad = mix(0.054, 0.062, u_blink);
-  float eyes = max(
+  float open = max(
     eyeMask(n, eL, right, up, halfH, rad),
     eyeMask(n, eR, right, up, halfH, rad)
   );
+  float happy = max(
+    happyMask(n, eL, right, up),
+    happyMask(n, eR, right, up)
+  ) * (1.0 - u_blink);
+  float eyes = mix(open, happy, u_mood);
+
+  /* Lighting: a key light from the upper left, a darker limb and a small
+     glossy highlight — the sphere reads as a lit object, not a flat disc. */
+  vec3 L = normalize(vec3(-0.45, 0.62, 0.72));
+  float lambert = max(dot(n, L), 0.0);
+  float rim = smoothstep(0.42, 1.0, r2);
+  vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+  float spec = pow(max(dot(n, H), 0.0), 42.0);
+  float specStrength = u_mode > 0.5 ? 0.09 : 0.16;
+
+  /* A soft shadow just under the eyes seats them in the face; a tiny gloss
+     dot in the upper left of each eye gives them wetness. */
+  float under = max(
+    eyeShape(n, eL, right, up, halfH + 0.012, rad + 0.014, vec2(0.0, -0.034), 0.045),
+    eyeShape(n, eR, right, up, halfH + 0.012, rad + 0.014, vec2(0.0, -0.034), 0.045)
+  ) * (1.0 - u_mood) * (1.0 - u_blink * 0.6);
+  float gloss = max(
+    eyeShape(n, eL, right, up, 0.011, 0.012, vec2(-0.017, 0.058), 0.01),
+    eyeShape(n, eR, right, up, 0.011, 0.012, vec2(-0.017, 0.058), 0.01)
+  ) * eyes;
 
   vec3 body = u_mode > 0.5 ? wash(n, u_time * u_speed) : u_body;
-  vec3 col = mix(body, u_eye, clamp(eyes, 0.0, 1.0));
+  vec3 lit = body * (0.9 + 0.1 * lambert);
+  lit *= 1.0 - 0.11 * rim;
+  lit += spec * specStrength;
+  lit *= 1.0 - 0.13 * under;
+
+  vec3 col = mix(lit, u_eye, clamp(eyes, 0.0, 1.0));
+  col = mix(col, mix(u_eye, vec3(1.0), 0.5), gloss * 0.85);
 
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), edge);
 }
@@ -288,6 +335,42 @@ export function fallbackFaceStyle(resolved: ReturnType<typeof resolveVariant>): 
 const IDLE_MS = 3000
 const REST_LOOK = { x: 0, y: 0.08 }
 
+/** Gaze spring: a lightly damped oscillator (ω rad/s, ζ damping ratio). */
+const GAZE_OMEGA = 20
+const GAZE_ZETA = 0.8
+
+/** Arrival mood: the face lands with smiling eyes, holds, then opens them. */
+const MOOD_HOLD_MS = 900
+const MOOD_TOTAL_MS = 1500
+
+/**
+ * Moves `pos` towards `goal` on a damped spring (semi-implicit Euler in 8ms
+ * sub-steps, so the result does not depend on the frame rate). The eyes
+ * arrive with a small natural overshoot the way real eye movements settle.
+ */
+function springGaze(
+  pos: { x: number; y: number },
+  vel: { x: number; y: number },
+  goal: { x: number; y: number },
+  dtMs: number
+): void {
+  const steps = Math.max(1, Math.ceil(dtMs / 8))
+  const h = dtMs / steps / 1000
+  const k = GAZE_OMEGA * GAZE_OMEGA
+  const c = 2 * GAZE_ZETA * GAZE_OMEGA
+  for (let i = 0; i < steps; i += 1) {
+    vel.x += (-c * vel.x - k * (pos.x - goal.x)) * h
+    vel.y += (-c * vel.y - k * (pos.y - goal.y)) * h
+    pos.x += vel.x * h
+    pos.y += vel.y * h
+  }
+}
+
+const smooth01 = (t: number) => {
+  const x = Math.min(1, Math.max(0, t))
+  return x * x * (3 - 2 * x)
+}
+
 /** The app's single motion contract: Settings → Reduce Motion. */
 const motionOff = () => typeof document !== 'undefined' && document.body.classList.contains('motion-off')
 
@@ -306,7 +389,9 @@ export function createLiveOrb(canvas: HTMLCanvasElement, initial: LiveOrbOptions
   }
   let dark = resolveDark(options.theme)
 
+  // Gaze position and velocity; the spring below eases the eyes to their goal.
   const look = { x: 0, y: 0.08 }
+  const velocity = { x: 0, y: 0 }
   const targetLook = { x: 0, y: 0.08 }
   // Where the eyes drift while nobody is steering them.
   const glance = { x: 0, y: 0.08 }
@@ -330,6 +415,7 @@ export function createLiveOrb(canvas: HTMLCanvasElement, initial: LiveOrbOptions
   let uSpeed: WebGLUniformLocation | null = null
   let uLook: WebGLUniformLocation | null = null
   let uBlink: WebGLUniformLocation | null = null
+  let uMood: WebGLUniformLocation | null = null
   let uMode: WebGLUniformLocation | null = null
   let uBody: WebGLUniformLocation | null = null
   let uEye: WebGLUniformLocation | null = null
@@ -373,6 +459,7 @@ export function createLiveOrb(canvas: HTMLCanvasElement, initial: LiveOrbOptions
     uSpeed = gl.getUniformLocation(prog, 'u_speed')
     uLook = gl.getUniformLocation(prog, 'u_look')
     uBlink = gl.getUniformLocation(prog, 'u_blink')
+    uMood = gl.getUniformLocation(prog, 'u_mood')
     uMode = gl.getUniformLocation(prog, 'u_mode')
     uBody = gl.getUniformLocation(prog, 'u_body')
     uEye = gl.getUniformLocation(prog, 'u_eye')
@@ -398,6 +485,7 @@ export function createLiveOrb(canvas: HTMLCanvasElement, initial: LiveOrbOptions
   // Milliseconds of motion so far; only advances while the orb is moving.
   let clock = 0
   let nextBlink = 1800 + Math.random() * 2400
+  let doubleBlinkNext = false
   let blinkAt = -10_000
   let nextGlance = 600 + Math.random() * 900
   // When the pointer last moved, from performance.now().
@@ -481,14 +569,29 @@ export function createLiveOrb(canvas: HTMLCanvasElement, initial: LiveOrbOptions
       nextGlance = clock + 900 + Math.random() * 2100
     }
     const goal = steering ? targetLook : reduce ? REST_LOOK : glance
-    // A still frame skips the easing and shows where the gaze settles.
-    const ease = live ? (steering ? 0.16 : 0.1) : 1
-    look.x += (goal.x - look.x) * ease
-    look.y += (goal.y - look.y) * ease
+    // A still frame skips the spring and shows where the gaze settles.
+    if (live) {
+      springGaze(look, velocity, goal, dt)
+    } else {
+      look.x = goal.x
+      look.y = goal.y
+      velocity.x = 0
+      velocity.y = 0
+    }
 
     if (!reduce && options.blink && clock >= nextBlink) {
       blinkAt = clock
-      nextBlink = clock + 2200 + Math.random() * 3800
+      // Every few blinks is a double blink — the small irregularity that makes
+      // the face feel alive rather than metronomic.
+      if (doubleBlinkNext) {
+        doubleBlinkNext = false
+        nextBlink = clock + 2200 + Math.random() * 3800
+      } else if (Math.random() < 0.22) {
+        doubleBlinkNext = true
+        nextBlink = clock + 260
+      } else {
+        nextBlink = clock + 2200 + Math.random() * 3800
+      }
     }
     const bt = (clock - blinkAt) / 1000
     let b = 0
@@ -497,6 +600,12 @@ export function createLiveOrb(canvas: HTMLCanvasElement, initial: LiveOrbOptions
       else if (bt < 0.1) b = 1
       else if (bt < 0.18) b = 1 - (bt - 0.1) / 0.08
     }
+    // Arrival: smiling eyes for a moment, then the eyes open and start to look.
+    const mood = !reduce && clock < MOOD_TOTAL_MS
+      ? clock < MOOD_HOLD_MS
+        ? 1
+        : 1 - smooth01((clock - MOOD_HOLD_MS) / (MOOD_TOTAL_MS - MOOD_HOLD_MS))
+      : 0
     const body = hexToRgb(resolved.body)
     const eye = hexToRgb(resolved.eye)
     const palette = [0, 1, 2].map((i) =>
@@ -510,6 +619,7 @@ export function createLiveOrb(canvas: HTMLCanvasElement, initial: LiveOrbOptions
     gl.uniform1f(uSpeed, reduce ? 0 : 0.55)
     gl.uniform2f(uLook, look.x, look.y)
     gl.uniform1f(uBlink, b)
+    gl.uniform1f(uMood, mood)
     gl.uniform1f(uMode, resolved.mode)
     gl.uniform3f(uBody, body[0], body[1], body[2])
     gl.uniform3f(uEye, eye[0], eye[1], eye[2])

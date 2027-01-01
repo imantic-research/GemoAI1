@@ -51,6 +51,9 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
   const slot = useComposerPanel((state) => state.slot)
   const open = panelOpen && panel === 'model'
   const [highlight, setHighlight] = useState(0)
+  /* v3.8.0 — موجة دخول الصفوف تعمل في أول لحظة من الفتح فقط (menuEntering)،
+     ثم يُرفع الصنف كي لا تعيد كل صف حركته عند كل حرف في البحث. */
+  const [entering, setEntering] = useState(false)
   const anchorRef = useRef<HTMLButtonElement | null>(null)
 
   const active = providers.find((item) => item.id === activeId)
@@ -204,9 +207,16 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
       /* نبدأ التمييز من النموذج المختار حالياً بدل أول صف. */
       setQuery('')
       setHighlight(Math.max(0, selectedModelIndex))
+      setEntering(true)
+      const timer = window.setTimeout(() => setEntering(false), 420)
+      return () => window.clearTimeout(timer)
     }
+    setEntering(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
+
+  /** ترتيب الموجة: حتى 8 خطوات فقط كي لا تنتظر القوائم الطويلة. */
+  const wave = (index: number) => ({ ['--row-index' as string]: Math.min(index, 8) }) as React.CSSProperties
 
   return (
     <>
@@ -225,17 +235,17 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
       {panel === 'model' && slot
         ? createPortal(
             <div
-              className={styles.menu}
+              className={clsx(styles.menu, entering && styles.menuEntering)}
               role="listbox"
               aria-label={t('modelSelectorLabel')}
               tabIndex={-1}
               onKeyDown={onMenuKeyDown}
             >
-              <div className={styles.menuSection} aria-hidden>
+              <div className={styles.menuSection} style={wave(0)} aria-hidden>
                 {t('modelSectionModels')}
               </div>
               {showSearch ? (
-                <div className={styles.searchWrap}>
+                <div className={styles.searchWrap} style={wave(1)}>
                   <input
                     className={styles.searchInput}
                     type="text"
@@ -269,6 +279,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                       type="button"
                       role="option"
                       aria-selected={selected}
+                      style={wave(index + 1)}
                       className={clsx(
                         styles.option,
                         selected && styles.optionSelected,
@@ -301,7 +312,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                 {rows.map((row, index) => {
                   if (row.kind === 'effort') {
                     return (
-                      <span key="effort-sep" className={styles.rowWrap}>
+                      <span key="effort-sep" className={styles.rowWrap} style={wave(8)}>
                         <span className={styles.menuDivider} aria-hidden />
                         <button
                           type="button"
@@ -330,7 +341,7 @@ export const ModelPicker = ({ positionAnchor }: { positionAnchor?: React.RefObje
                   }
                   if (row.kind === 'thinking') {
                     return (
-                      <span key="thinking-sep" className={styles.rowWrap}>
+                      <span key="thinking-sep" className={styles.rowWrap} style={wave(9)}>
                         <span className={styles.menuDivider} aria-hidden />
                         <button
                           type="button"

@@ -7,6 +7,7 @@ import { loadSession } from '../../services/chat/db.js'
 import type { Session } from '../../services/chat/types.js'
 import { closeSettings } from './settingsDialogState.js'
 import { IconSearchOutline16 } from '../base/icons.js'
+import { findNormalizedAll, fuzzyMatch } from '../../services/search/fuzzyMatch.js'
 import styles from './ChatSearch.module.css'
 
 /**
@@ -18,6 +19,11 @@ import styles from './ChatSearch.module.css'
  *   لا تُحمّل كل الجلسات دفعة واحدة أبداً.
  * • النتيجة: عنوان الجلسة + مقتطف حول أول تطابق مع تمييز الكلمة، والتاريخ.
  *   الضغط على نتيجة يغلق الإعدادات ويفتح تلك المحادثة مباشرة (/chat/:id).
+ *
+ * v3.8.0 — النواة الموحدة fuzzyMatch: العناوين تُطابق غامضاً بترتيب بالنتيجة
+ * (بادئة > بداية كلمة > تضمين > تسلسل) مع تطبيع عربي/لاتيني (أ/إ/آ، ة/ه،
+ * ى/ي، التشكيل)، ونصوص الرسائل تُطابق على العبارة كاملة بعد التطبيع،
+ * ومواضع التمييز تُحسب من خريطة الأحرف الأصلية فتقع على الكلمة الصحيحة.
  */
 
 type SearchHit = {
@@ -50,12 +56,22 @@ const textOfSession = (session: Session): string[] => {
   return parts
 }
 
-const snippetAround = (source: string, index: number, length: number) => {
-  const start = Math.max(0, index - SNIPPET_RADIUS)
-  const end = Math.min(source.length, index + length + SNIPPET_RADIUS)
+/** Excerpt around a match; the returned range points at the same characters inside it. */
+const snippetAround = (source: string, start: number, end: number) => {
+  let from = Math.max(0, start - SNIPPET_RADIUS)
+  const to = Math.min(source.length, end + SNIPPET_RADIUS)
+  // Never open the excerpt on a cut word or on leftover whitespace.
+  if (from > 0) {
+    const space = source.indexOf(' ', from)
+    if (space !== -1 && space < start) from = space + 1
+  }
+  while (from < start && /\s/.test(source[from] ?? '')) from += 1
+  const lead = from > 0 ? '…' : ''
+  const tail = to < source.length ? '…' : ''
   return {
-    text: `${start > 0 ? '…' : ''}${source.slice(start, end).replace(/\s+/g, ' ').trim()}${end < source.length ? '…' : ''}`,
-    matchStart: index - start + (start > 0 ? 1 : 0),
+    text: `${lead}${source.slice(from, to)}${tail}`,
+    matchStart: start - from + lead.length,
+    matchLength: end - start,
   }
 }
 
@@ -68,27 +84,35 @@ export const ChatSearch = () => {
   const resultsRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
-  const normalizedQuery = query.trim().toLowerCase()
+  const normalizedQuery = query.trim()
 
-  // نتائج العناوين فورية من ملخصات الجلسات (بلا I/O)
+  // نتائج العناوين فورية من ملخصات الجلسات (بلا I/O) — مرتبة بالنتيجة
   const titleHits = useMemo<SearchHit[]>(() => {
     if (normalizedQuery.length === 0) {
       return []
     }
     return sessions
-      .filter((session) => session.title.toLowerCase().includes(normalizedQuery))
-      .slice(0, MAX_RESULTS)
-      .map((session) => {
-        const index = session.title.toLowerCase().indexOf(normalizedQuery)
-        return {
-          id: session.id,
-          title: session.title || t('untitledChat'),
-          updatedAt: session.updatedAt,
-          snippet: session.title,
-          matchStart: index,
-          matchLength: normalizedQuery.length,
+      .flatMap((session) => {
+        const match = fuzzyMatch(normalizedQuery, session.title)
+        if (!match || match.ranges.length === 0) {
+          return []
         }
+        const range = match.ranges[0]!
+        return [
+          {
+            id: session.id,
+            title: session.title || t('untitledChat'),
+            updatedAt: session.updatedAt,
+            snippet: session.title,
+            matchStart: range.start,
+            matchLength: range.end - range.start,
+            score: match.score,
+          },
+        ]
       })
+      .sort((a, b) => b.score - a.score || b.updatedAt - a.updatedAt)
+      .slice(0, MAX_RESULTS)
+      .map(({ score: _score, ...hit }) => hit)
   }, [sessions, normalizedQuery, t])
 
   // نتائج النصوص: تحميل كسول من IndexedDB مع debounce — بلا تحميل دفعة واحدة
@@ -117,19 +141,20 @@ export const ChatSearch = () => {
             continue
           }
           for (const text of textOfSession(session)) {
-            const index = text.toLowerCase().indexOf(normalizedQuery)
-            if (index >= 0) {
-              const { text: snippet, matchStart } = snippetAround(text, index, normalizedQuery.length)
-              found.push({
-                id: summary.id,
-                title: summary.title || t('untitledChat'),
-                updatedAt: summary.updatedAt,
-                snippet,
-                matchStart,
-                matchLength: normalizedQuery.length,
-              })
-              break
+            const range = findNormalizedAll(text, normalizedQuery, 1)[0]
+            if (!range) {
+              continue
             }
+            const { text: snippet, matchStart, matchLength } = snippetAround(text, range.start, range.end)
+            found.push({
+              id: summary.id,
+              title: summary.title || t('untitledChat'),
+              updatedAt: summary.updatedAt,
+              snippet,
+              matchStart,
+              matchLength,
+            })
+            break
           }
         }
       } catch {

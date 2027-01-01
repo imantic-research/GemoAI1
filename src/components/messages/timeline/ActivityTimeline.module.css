@@ -104,7 +104,15 @@
   stroke-width: 2;
   color: var(--dsw-alias-label-tertiary);
   transform: rotate(-90deg);
-  transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  /* v3.8.0 — دوران السهم بزنبرق خفيف متزامن مع فتح المجموعة (260ms) بدل
+     140ms الخاطف الذي كان يسبق التمدد. */
+  transition: transform 260ms cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  .headerChev {
+    transition: transform 300ms var(--ds-ease-spring, cubic-bezier(0.34, 1.36, 0.64, 1));
+  }
 }
 
 :global([dir='rtl']) .headerChev {
@@ -1164,16 +1172,19 @@
   }
 }
 
-/* ---------- Smooth group collapse / expand (grid 0fr → 1fr) ---------- */
-
+/* ---------- Smooth group collapse / expand (grid 0fr → 1fr) ----------
+   v3.8.0 (أمر «انميشين فتح تايملين ماهوا جيد»): تمدد بتباطؤ عند الوصول
+   (340ms، منحنى الفتح الموحد) وانكماش أسرع بتسارع (200ms)؛ شفافية المحتوى
+   تسبق الارتفاع في الاتجاهين، وكشف القائمة يهبط 3px فقط بمنحنى الفتح نفسه
+   فيقرأ كحركة واحدة. بلا تتابع صفوف (عقد v2.2). */
 .collapse {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
   transition:
-    grid-template-rows 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 190ms cubic-bezier(0.22, 1, 0.36, 1);
+    grid-template-rows var(--ds-dur-close, 200ms) var(--ds-ease-close, cubic-bezier(0.3, 0, 0.8, 0.15)),
+    opacity 120ms var(--ds-ease-close, ease-in);
 }
 
 .collapseOpen {
@@ -1181,8 +1192,8 @@
   opacity: 1;
   pointer-events: auto;
   transition:
-    grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    grid-template-rows var(--ds-dur-open, 340ms) var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1)),
+    opacity 160ms ease-out;
 }
 
 .collapseInner {
@@ -1191,13 +1202,13 @@
 }
 
 .collapseOpen .list {
-  animation: tl-list-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tl-list-in 300ms var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
 }
 
 @keyframes tl-list-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-3px);
   }
   to {
     opacity: 1;

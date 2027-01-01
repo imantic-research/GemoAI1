@@ -350,11 +350,18 @@ export const EffortControl = ({
                   <span className={styles.flake} />
                 </span>
               </span>
+              {/* v3.8.0 — المقبض يتحرك بـ transform فقط (--knob-x بالبكسل) فيبقى
+                  على مسار المُركِّب بلا إعادة layout لكل إطار؛ قبل القياس الأول
+                  (useLayoutEffect قبل الرسم) يقع بنسبة مئوية كاحتياط. */}
               <span
                 ref={knobRef}
                 className={styles.knob}
                 data-effort-knob=""
-                style={{ insetInlineStart: posForFraction(shownFraction) }}
+                style={
+                  track.width > 0
+                    ? ({ ['--knob-x' as string]: `${xForFraction(shownFraction)}px` } as CSSProperties)
+                    : ({ insetInlineStart: `${shownFraction * 100}%` } as CSSProperties)
+                }
                 onPointerDown={startDrag}
                 onAnimationEnd={() => setPulsing(false)}
               />

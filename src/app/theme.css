@@ -21,6 +21,20 @@ body {
   --ds-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ds-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
+  /* v3.8.0 — طبقة رموز الحركة (Motion tokens). زنبرك مُخمّد مرسوم بـ linear()
+     (تجاوز 3% ثم استقرار) للعناصر التي «تنزلق» — الإبهام، المقبض، الوجه —
+     ومنحنيا Material 3 Expressive للفتح/الإغلاق: تباطؤ عند الفتح (يصل بهدوء)
+     وتسارع عند الإغلاق (يختفي بلا تردد). المتصفحات التي لا تعرف linear()
+     تسقط إلى cubic-bezier القريب منها المعرف قبلها في كل موضع استخدام. */
+  --ds-ease-spring: linear(0, 0 0%, 0.1159 3.6%, 0.3473 7.1%, 0.5824 10.7%, 0.7712 14.3%, 0.9011 17.9%, 0.9785 21.4%, 1.017 25%, 1.0305 28.6%, 1.0302 32.1%, 1.024 35.7%, 1.0163 39.3%, 1.0096 42.9%, 1.0047 46.4%, 1.0016 50%, 0.9999 53.6%, 0.9992 57.1%, 0.999 60.7%, 0.9991 64.3%, 0.9994 67.9%, 0.9996 71.4%, 0.9998 75%, 0.9999 78.6%, 1 82.1%, 1 85.7%, 1 89.3%, 1 92.9%, 1 96.4%);
+  --ds-ease-spring-fallback: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --ds-ease-open: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ds-ease-close: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ds-dur-fast: 140ms;
+  --ds-dur-base: 220ms;
+  --ds-dur-open: 340ms;
+  --ds-dur-close: 200ms;
+
   --ds-font-family-code:
     Menlo, Monaco, Consolas, 'Cascadia Mono', 'Ubuntu Mono', 'DejaVu Sans Mono', 'Liberation Mono',
     'JetBrains Mono', 'Fira Code', Cousine, 'Roboto Mono', 'Courier New', Courier, sans-serif,

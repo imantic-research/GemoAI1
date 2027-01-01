@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
@@ -35,6 +35,7 @@ import { showToast } from '../base/toastState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closePalette, togglePalette, useCommandPalette } from './paletteState.js'
 import { getComposerRect } from '../chatInput/composerAnchor.js'
+import { fuzzyMatch, highlightParts, type MatchRange } from '../../services/search/fuzzyMatch.js'
 import styles from './CommandPalette.module.css'
 
 type Action = {
@@ -45,6 +46,11 @@ type Action = {
   hint?: string
   run: () => void
 }
+
+/** Matches the exit animation duration in CommandPalette.module.css. */
+const PALETTE_EXIT_MS = 140
+/** Wave delay per row while the palette opens; later rows share the last step. */
+const ROW_WAVE_MAX = 9
 
 export const CommandPalette = () => {
   const t = useTranslate()
@@ -57,6 +63,29 @@ export const CommandPalette = () => {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
+  /* v3.8.0 — خروج بحركة: اللوحة تبقى مثبتة 140ms بعد إغلاق المتجر وتلعب
+     palette-out ثم تُفكك؛ الفتح يعيد ضبط الحالة فوراً. */
+  const [mounted, setMounted] = useState(open)
+  const [closing, setClosing] = useState(false)
+  /* موجة دخول الصفوف تعمل في أول لحظة من الفتح فقط، فلا تعيد الحركة عند كل حرف. */
+  const [entering, setEntering] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      setClosing(false)
+      setEntering(true)
+      const timer = window.setTimeout(() => setEntering(false), 420)
+      return () => window.clearTimeout(timer)
+    }
+    setEntering(false)
+    setClosing(true)
+    const timer = window.setTimeout(() => {
+      setMounted(false)
+      setClosing(false)
+    }, PALETTE_EXIT_MS)
+    return () => window.clearTimeout(timer)
+  }, [open])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -177,14 +206,39 @@ export const CommandPalette = () => {
     return list
   }, [t, siderCollapsed, themePreference, providers, activeProviderId, prompts])
 
-  const keyword = query.trim().toLowerCase()
-  const filtered = keyword
-    ? actions.filter(
-        (action) =>
-          action.label.toLowerCase().includes(keyword) ||
-          t(action.group).toLowerCase().includes(keyword)
-      )
-    : actions
+  /* v3.8.0 — البحث بالنواة الغامضة الموحدة (fuzzyMatch): مطابقة بالكلمة/
+     البادئة/التسلسل مع تطبيع عربي ولاتيني، وترتيب بالنتيجة؛ اسم المجموعة
+     يُبحث أيضاً (كتابة «appearance» تصل إلى إعدادات المظهر) بدرجة أدنى،
+     وتمييز الحروف المطابقة يظهر على التسمية نفسها. */
+  const keyword = query.trim()
+  const filtered = useMemo(() => {
+    if (!keyword) {
+      return actions.map((action) => ({ action, ranges: [] as MatchRange[], groupHit: false }))
+    }
+    const byLabel = new Map<string, MatchRange[]>()
+    const scored = actions.map((action, index) => {
+      const labelMatch = fuzzyMatch(keyword, action.label)
+      if (labelMatch) {
+        byLabel.set(action.id, labelMatch.ranges)
+        return { action, index, score: labelMatch.score, groupHit: false }
+      }
+      const groupMatch = fuzzyMatch(keyword, t(action.group))
+      return groupMatch
+        ? { action, index, score: Math.max(0, groupMatch.score - 18), groupHit: true }
+        : null
+    })
+    return scored
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .sort((a, b) => b.score - a.score || a.index - b.index)
+      .map((entry) => ({
+        action: entry.action,
+        ranges: byLabel.get(entry.action.id) ?? [],
+        groupHit: entry.groupHit,
+      }))
+  }, [keyword, actions, t])
+
+  const rowWave = (index: number) =>
+    ({ ['--row-index' as string]: Math.min(index, ROW_WAVE_MAX) }) as React.CSSProperties
 
   useEffect(() => {
     setActiveIndex(0)
@@ -196,12 +250,12 @@ export const CommandPalette = () => {
       ?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex])
 
-  if (!open) {
+  if (!mounted) {
     return null
   }
 
   const runActive = () => {
-    const action = filtered[activeIndex]
+    const action = filtered[activeIndex]?.action
     if (action) {
       closePalette()
       action.run()
@@ -228,12 +282,17 @@ export const CommandPalette = () => {
 
   return createPortal(
     <div
-      className={styles.overlay}
+      className={clsx(styles.overlay, closing && styles.overlayClosing)}
       style={anchored ? { alignItems: 'flex-end', justifyContent: 'center' } : undefined}
       onMouseDown={(event) => event.target === event.currentTarget && closePalette()}
     >
       <div
-        className={clsx(styles.panel, anchored && styles.panelAnchored)}
+        className={clsx(
+          styles.panel,
+          anchored && styles.panelAnchored,
+          entering && styles.panelEntering,
+          closing && styles.panelClosing
+        )}
         style={anchoredStyle}
         role="dialog"
         aria-modal="true"
@@ -267,23 +326,24 @@ export const CommandPalette = () => {
           {filtered.length === 0 ? (
             <div className={styles.empty}>{t('paletteEmpty')}</div>
           ) : (
-            filtered.map((action, index) => {
+            filtered.map(({ action, ranges, groupHit }, index) => {
+              /* بلا استعلام: صفوف مجمّعة بعناوينها كما كانت. مع استعلام: ترتيب
+                 بالنتيجة، فتظهر المجموعة تلميحاً على يمين الصف بدل تكرار العناوين. */
               const header =
-                action.group !== lastGroup ? (
-                  <div key={`group-${action.group}`} className={styles.groupLabel}>
+                !keyword && action.group !== lastGroup ? (
+                  <div key={`group-${action.group}`} className={styles.groupLabel} style={rowWave(index)}>
                     {t(action.group)}
                   </div>
                 ) : null
               lastGroup = action.group
               return (
-                <Fragment key={action.id}>
+                <div key={action.id} className={styles.itemWrap}>
                   {header}
                   <button
                     type="button"
                     data-index={index}
-                    className={
-                      index === activeIndex ? `${styles.item} ${styles.active}` : styles.item
-                    }
+                    style={rowWave(index)}
+                    className={clsx(styles.item, index === activeIndex && styles.active)}
                     onMouseMove={() => setActiveIndex(index)}
                     onClick={() => {
                       closePalette()
@@ -291,10 +351,28 @@ export const CommandPalette = () => {
                     }}
                   >
                     <span className={styles.itemIcon}>{action.icon}</span>
-                    <span className={styles.itemLabel}>{action.label}</span>
-                    {action.hint ? <span className={styles.itemHint}>{action.hint}</span> : null}
+                    <span className={styles.itemLabel}>
+                      {ranges.length > 0
+                        ? highlightParts(action.label, ranges).map((part, partIndex) =>
+                            part.match ? (
+                              <mark key={partIndex} className={styles.itemMark}>
+                                {part.text}
+                              </mark>
+                            ) : (
+                              <span key={partIndex}>{part.text}</span>
+                            )
+                          )
+                        : action.label}
+                    </span>
+                    {action.hint ? (
+                      <span className={styles.itemHint}>{action.hint}</span>
+                    ) : keyword ? (
+                      <span className={clsx(styles.itemHint, groupHit && styles.itemHintGroup)}>
+                        {t(action.group)}
+                      </span>
+                    ) : null}
                   </button>
-                </Fragment>
+                </div>
               )
             })
           )}

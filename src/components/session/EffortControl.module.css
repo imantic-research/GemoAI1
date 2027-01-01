@@ -11,13 +11,15 @@
   width: 100%;
   padding: 6px 2px 10px;
   outline: none;
-  animation: effort-panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* v3.8.0 — دخول اللوحة بمنحنى الفتح نفسه الذي يتمدد به الصندوق (340ms)،
+     فيقرأ كحركة واحدة لا حركتين متعارستين. */
+  animation: effort-panel-in 300ms var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
 }
 
 @keyframes effort-panel-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(-4px);
   }
 
   to {
@@ -82,16 +84,16 @@
 }
 
 @keyframes effort-value-in {
+  /* v3.8.0 — بلا blur(2px) عند الدخول: فلتر التمويه مسار مُركِّب مكلف وقد
+     أُزيل من بقية النظام (motion.css v2.2)؛ الحركة opacity/transform فقط. */
   from {
-    opacity: 0.2;
-    transform: translateY(5px) scale(0.96);
-    filter: blur(2px);
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
   }
 
   to {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
 }
 
@@ -273,7 +275,10 @@
   }
 }
 
-/* Pearlescent thumb gliding cleanly inside the 32px capsule */
+/* Pearlescent thumb gliding cleanly inside the 32px capsule.
+   v3.8.0 — كان المقبض يتحرك بـ inset-inline-start (خاصية layout تُعاد حساب
+   الصفحة معها كل إطار)؛ صار transform فقط: translateX(--knob-x) مع زنبرك
+   مخمّد linear() حيث يُدعم، فيبقى الانزلاق على مسار المُركِّب بلا رجفة. */
 .knob {
   position: absolute;
   top: 50%;
@@ -288,15 +293,23 @@
     0 2px 6px rgba(0, 0, 0, 0.22),
     0 0 0 1px rgba(15, 23, 42, 0.08);
   cursor: grab;
-  transform: translate(-50%, -50%) scale(var(--knob-scale, 1));
+  transform: translate(calc(-50% + var(--knob-x, 0px)), -50%) scale(var(--knob-scale, 1));
   transition:
-    inset-inline-start 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.3s cubic-bezier(0.34, 1.36, 0.64, 1),
     box-shadow 0.25s ease;
+  will-change: transform;
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+  .knob {
+    transition:
+      transform 0.4s var(--ds-ease-spring, cubic-bezier(0.34, 1.36, 0.64, 1)),
+      box-shadow 0.25s ease;
+  }
 }
 
 :global([dir='rtl']) .knob {
-  transform: translate(50%, -50%) scale(var(--knob-scale, 1));
+  transform: translate(calc(50% - var(--knob-x, 0px)), -50%) scale(var(--knob-scale, 1));
 }
 
 .sliderDragging .railFill,

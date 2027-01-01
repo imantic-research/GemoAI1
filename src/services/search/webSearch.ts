@@ -91,6 +91,7 @@ const TRACKING_QUERY_PARAMS = new Set([
   'ref',
   'ref_src',
   'spm',
+  'amp',
 ])
 
 /** Canonicalize URLs for deduplication so tracking params/hashes/www never waste slots. */
@@ -106,7 +107,15 @@ export const normalizeCanonicalUrl = (rawUrl: string): string => {
       }
     }
     parsed.searchParams.sort()
-    const path = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, '') : parsed.pathname
+    let path = parsed.pathname.length > 1 ? parsed.pathname.replace(/\/+$/, '') : parsed.pathname
+    /* v3.8.0 — صفحات AMP والنسخ المطبوعة هي الصفحة نفسها: `/amp` و`/amp/` في
+       نهاية المسار يُزالان، ورابط ذاكرة Google AMP (`google.com/amp/s/…`)
+       يُفَكّ إلى عنوانه الأصلي، فلا يحتل الصفحة نفسه خانتين في النتائج. */
+    const ampCache = path.match(/^\/amp\/(?:s\/)?(?:https?:\/\/)?([^/]+\/.*)$/i)
+    if (/(^|\.)google\.[a-z.]+$/i.test(parsed.hostname) && ampCache?.[1]) {
+      return normalizeCanonicalUrl(`https://${ampCache[1].replace(/\/(?:amp|amp\/)?$/i, '/')}`)
+    }
+    path = path.replace(/\/(?:amp|print)$/i, '')
     return `${parsed.protocol}//${parsed.hostname}${path}${parsed.search}`
   } catch {
     return rawUrl.trim().replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase()
@@ -684,7 +693,7 @@ const normalizeArabicForMatch = (text: string): string =>
   text
     .toLowerCase()
     .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
-    .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+    .replace(/[\u0625\u0623\u0622]/g, '\u0627')
     .replace(/\u0629/g, '\u0647')
     .replace(/\u0649/g, '\u064A')
 
@@ -696,6 +705,166 @@ const significantTerms = (query: string): string[] =>
   )
     .split(/\s+/)
     .filter((term) => term.length > 1 && !QUERY_STOPWORDS.has(term))
+
+/* ---------- v3.8.0 — ranking kernel (أمر «معمارية أدق في نظام بحث») ----------
+   1) مطابقة واعية بالكلمات: المصطلح اللاتيني (4+ حروف) يطابق بادئة كلمة
+      كاملة (react ↔ React.js، search ↔ searching) ولا يطابق داخل كلمة أخرى
+      (cat ↔ category)؛ المصطلح العربي يطابق داخل الكلمة لأن اللواصق جزء من
+      الكلمة (والذكاء، بالذكاء). عبارة الاستعلام كاملة في العنوان مكافأة.
+   2) دمج بالرتب (Reciprocal Rank Fusion): كل محرك يصوّت بترتيبه، والنتيجة
+      التي تتفق عليها محركات عدة ترتفع — بديل التناوب بين المحركات الذي كان
+      يعطي كل محرك حصة ثابتة بغض النظر عن جودة نتائجه. */
+const ARABIC_SCRIPT = /[\u0600-\u06FF]/
+const WORD_RE = /[\p{L}\p{N}]+/gu
+
+type TermHit = { matched: boolean; atWordStart: boolean }
+
+const matchTerm = (text: string, term: string): TermHit => {
+  if (!term) return { matched: false, atWordStart: false }
+  const arabic = ARABIC_SCRIPT.test(term)
+  if (arabic) {
+    // Arabic clitics attach to the word, so a plain substring is the right unit.
+    return { matched: text.includes(term), atWordStart: false }
+  }
+  let matched = false
+  let atWordStart = false
+  for (const word of text.match(WORD_RE) ?? []) {
+    if (word === term || (term.length >= 4 && word.startsWith(term))) {
+      matched = true
+      atWordStart = true
+      break
+    }
+  }
+  if (!matched) {
+    // Long terms may appear fused inside a token (fastsearch → "search").
+    matched = term.length >= 6 && text.includes(term)
+  }
+  return { matched, atWordStart }
+}
+
+/** Text relevance in [0, 1]: coverage of the query terms, title weighted 3× the snippet. */
+const textRelevance = (title: string, snippet: string, terms: string[], phrase: string) => {
+  if (terms.length === 0) return 0
+  let score = 0
+  for (const term of terms) {
+    const weight = Math.min(1, term.length / 6)
+    const inTitle = matchTerm(title, term)
+    const inSnippet = inTitle.matched ? { matched: false, atWordStart: false } : matchTerm(snippet, term)
+    if (inTitle.matched) score += weight * (inTitle.atWordStart ? 1 : 0.75)
+    else if (inSnippet.matched) score += weight * 0.3
+  }
+  score /= terms.reduce((sum, term) => sum + Math.min(1, term.length / 6), 0)
+  if (phrase.length > 3) {
+    if (title.includes(phrase)) score += 0.2
+    else if (snippet.includes(phrase)) score += 0.08
+  }
+  return score
+}
+
+/** Reciprocal rank fusion constant (the standard k = 60). */
+const RRF_K = 60
+const RRF_WEIGHT = 0.28
+const TEXT_WEIGHT = 0.5
+
+/**
+ * Fuses ranked pools into one list. Exported for the unit tests.
+ * Order inside each pool is the engine's own ranking.
+ */
+export const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
+  const terms = significantTerms(query)
+  const phrase = normalizeArabicForMatch(terms.join(' '))
+  const recencyWeight = isRecencySensitiveQuery(query) ? BOOSTED_RECENCY_WEIGHT : BASE_RECENCY_WEIGHT
+
+  // 1) Canonical dedup, keeping the richer duplicate; count engine votes.
+  const candidates = new Map<string, { hit: WebHit; rrf: number }>()
+  const maxRichness = (hit: WebHit) => hit.snippet.length + (hit.publishedAt ? 60 : 0)
+  pools.forEach((pool) => {
+    pool.forEach((hit, rank) => {
+      if (!hit.snippet || !hit.url.startsWith('http')) {
+        return
+      }
+      const canonical = normalizeCanonicalUrl(hit.url)
+      const vote = 1 / (RRF_K + rank + 1)
+      const prev = candidates.get(canonical)
+      if (!prev) {
+        candidates.set(canonical, { hit, rrf: vote })
+        return
+      }
+      prev.rrf += vote
+      if (maxRichness(hit) > maxRichness(prev.hit)) {
+        prev.hit = hit
+      }
+    })
+  })
+
+  // 2) Same registrable domain + same normalised title = one page under two URLs.
+  const titleKey = (title: string) => normalizeArabicForMatch(title).replace(/[^\p{L}\p{N}]/gu, '')
+  const seenTitles = new Map<string, string>()
+  const dropped = new Set<string>()
+  for (const [canonical, entry] of candidates) {
+    const key = `${registrableDomain(entry.hit.url)}|${titleKey(entry.hit.title)}`
+    if (key.endsWith('|')) continue
+    const first = seenTitles.get(key)
+    if (first === undefined) {
+      seenTitles.set(key, canonical)
+      continue
+    }
+    const keeper = candidates.get(first)
+    if (keeper && keeper.rrf >= entry.rrf) {
+      dropped.add(canonical)
+    } else {
+      dropped.add(first)
+      seenTitles.set(key, canonical)
+    }
+  }
+
+  // 3) Score: text relevance + cross-engine agreement + recency + authority.
+  let maxRrf = 0
+  for (const entry of candidates.values()) maxRrf = Math.max(maxRrf, entry.rrf)
+  const scored = [...candidates.entries()]
+    .filter(([canonical]) => !dropped.has(canonical))
+    .map(([canonical, entry]) => {
+      const title = normalizeArabicForMatch(entry.hit.title)
+      const snippet = normalizeArabicForMatch(entry.hit.snippet)
+      const text = textRelevance(title, snippet, terms, phrase)
+      const fusion = maxRrf > 0 ? entry.rrf / maxRrf : 0
+      const effectiveDate = entry.hit.publishedAt ?? inferYearFromText(`${entry.hit.title} ${entry.hit.snippet}`)
+      const thinPenalty = !entry.hit.snippet.trim() || entry.hit.snippet.trim() === entry.hit.title.trim() ? 0.08 : 0
+      const score =
+        TEXT_WEIGHT * text +
+        RRF_WEIGHT * fusion +
+        recencyWeight * recencyBonus(effectiveDate) +
+        authorityBonus(entry.hit.url) -
+        thinPenalty
+      return { canonical, hit: entry.hit, score }
+    })
+    .sort((a, b) => b.score - a.score)
+
+  // 4) Domain diversity: never more than MAX_PER_DOMAIN pages from one host.
+  const perDomain = new Map<string, number>()
+  const merged: WebHit[] = []
+  for (const entry of scored) {
+    if (merged.length >= MAX_HITS) break
+    const domain = hostname(entry.hit.url)
+    const count = perDomain.get(domain) ?? 0
+    if (count >= MAX_PER_DOMAIN) continue
+    perDomain.set(domain, count + 1)
+    merged.push(entry.hit)
+  }
+  return merged
+}
+
+/** The registrable part of a host: example.co.uk → example.co.uk, a.b.com → b.com. */
+const registrableDomain = (url: string): string => {
+  const host = hostname(url)
+  if (!host) return ''
+  const parts = host.split('.')
+  if (parts.length <= 2) return host
+  const secondLevel = parts[parts.length - 2] ?? ''
+  return ['co', 'org', 'net', 'gov', 'ac', 'com', 'edu'].includes(secondLevel) && parts.length >= 3
+    ? parts.slice(-3).join('.')
+    : parts.slice(-2).join('.')
+}
 
 const RECENCY_HALF_LIFE_DAYS = 365 // بعد سنة تقريباً، تنخفض مكافأة الحداثة للنصف
 const BASE_RECENCY_WEIGHT = 0.15
@@ -774,25 +943,6 @@ const recencyBonus = (publishedAt?: string): number => {
   return Math.pow(0.5, ageDays / RECENCY_HALF_LIFE_DAYS)
 }
 
-const relevanceScore = (hit: WebHit, terms: string[], recencyWeight = BASE_RECENCY_WEIGHT): number => {
-  const title = normalizeArabicForMatch(hit.title)
-  const snippet = normalizeArabicForMatch(hit.snippet)
-  let textScore = 0
-  if (terms.length > 0) {
-    for (const term of terms) {
-      if (title.includes(term)) {
-        textScore += 2
-      } else if (snippet.includes(term)) {
-        textScore += 1
-      }
-    }
-    textScore = textScore / (terms.length * 2)
-  }
-  const effectiveDate = hit.publishedAt ?? inferYearFromText(`${hit.title} ${hit.snippet}`)
-  const thinPenalty = !hit.snippet.trim() || hit.snippet.trim() === hit.title.trim() ? 0.08 : 0
-  return textScore + recencyWeight * recencyBonus(effectiveDate) + authorityBonus(hit.url) - thinPenalty
-}
-
 const simplifyQuery = (query: string): string =>
   significantTerms(query).slice(0, 6).join(' ').trim()
 
@@ -806,22 +956,42 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
     return []
   }
   // v2.7 (أمر «طور البحث») — طبقة ذكاء فوق البحث نفسه:
-  //  1) ذاكرة قصيرة العمر (90 ثانية): تدفق البحث الواحد يستدعي searchWeb
-  //     بنفس الاستعلام من أكثر من مسار (أداة + بحث تدفق + مهارة بحث عميق)
-  //     — الآن رحلة شبكة واحدة فعلية لكل استعلام، لا 11×N طلباً متكرراً.
+  //  1) ذاكرة قصيرة العمر: تدفق البحث الواحد يستدعي searchWeb بنفس الاستعلام
+  //     من أكثر من مسار (أداة + بحث تدفق + مهارة بحث عميق) — الآن رحلة شبكة
+  //     واحدة فعلية لكل استعلام، لا 11×N طلباً متكرراً.
   //  2) دمج الطلبات المتزامنة: نداءان لنفس الاستعلام في نفس اللحظة يشاركان
   //     الوعد نفسه (in-flight coalescing) فلا تتحرك الشبكة مرتين.
+  // v3.8.0 — stale-while-revalidate: نتيجة freshness منتهية لكنها داخل نافذة
+  //     القِدم تُعاد فوراً (بلا انتظار الشبكة) ويجري تحديثها في الخلفية، فتصيب
+  //     النداءات المكررة في نفس الجلسة فوراً وتبقى النتائج حديثة.
   const cached = searchCache.get(key)
-  if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS) {
-    // v2.24 — لمسة LRU: النتيجة المستعملة تعود لآخر الطابور فلا يطردها الأقدم.
-    searchCache.delete(key)
-    searchCache.set(key, cached)
-    return cached.hits
+  if (cached) {
+    const age = Date.now() - cached.at
+    if (age < SEARCH_CACHE_TTL_MS) {
+      // v2.24 — لمسة LRU: النتيجة المستعملة تعود لآخر الطابور فلا يطردها الأقدم.
+      searchCache.delete(key)
+      searchCache.set(key, cached)
+      return cached.hits
+    }
+    if (age < SEARCH_CACHE_STALE_MS) {
+      searchCache.delete(key)
+      searchCache.set(key, cached)
+      if (!searchInflight.has(key)) {
+        void executeSearch(trimmed, signal).catch(() => undefined)
+      }
+      return cached.hits
+    }
   }
   const running = searchInflight.get(key)
   if (running) {
     return running
   }
+  return executeSearch(trimmed, signal)
+}
+
+/** One real search round trip (engines → fusion → cache); coalesced per query. */
+const executeSearch = async (trimmed: string, signal?: AbortSignal): Promise<WebHit[]> => {
+  const key = trimmed.toLowerCase()
   const task = (async () => {
     // 13 independent public engines run in parallel; slow engines never hold
     // results past the merge deadline, and strong pools settle early once ready.
@@ -918,69 +1088,12 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
  * v2.24 (تحسين نظام الكاش): صلاحية 90s ← 180s وسقف 40 ← 80 استعلاماً مع
  * ترتيب LRU — إعادة صياغة السؤال في نفس الجلسة تصيب الذاكرة أكثر. */
 const SEARCH_CACHE_TTL_MS = 180_000
+/** v3.8.0 — stale-while-revalidate window: a stale result is served at once and refreshed. */
+const SEARCH_CACHE_STALE_MS = 600_000
 const SEARCH_CACHE_MAX_ENTRIES = 80
 const searchCache = new Map<string, { at: number; hits: WebHit[] }>()
 const searchInflight = new Map<string, Promise<WebHit[]>>()
 
-const mergePools = (pools: WebHit[][], query: string): WebHit[] => {
-  const byCanonicalUrl = new Map<string, WebHit>()
-  for (const pool of pools) {
-    for (const hit of pool) {
-      if (!hit.snippet || !hit.url.startsWith('http')) {
-        continue
-      }
-      const canonical = normalizeCanonicalUrl(hit.url)
-      const prev = byCanonicalUrl.get(canonical)
-      if (!prev) {
-        byCanonicalUrl.set(canonical, hit)
-      } else {
-        // Keep the richer duplicate (longer snippet or explicit publication date).
-        const prevScore = prev.snippet.length + (prev.publishedAt ? 60 : 0)
-        const nextScore = hit.snippet.length + (hit.publishedAt ? 60 : 0)
-        if (nextScore > prevScore) {
-          byCanonicalUrl.set(canonical, hit)
-        }
-      }
-    }
-  }
-  const terms = significantTerms(query)
-  const recencyWeight = isRecencySensitiveQuery(query) ? BOOSTED_RECENCY_WEIGHT : BASE_RECENCY_WEIGHT
-  const ordered = pools.map((pool) =>
-    pool
-      .map((hit) => {
-        const canonical = normalizeCanonicalUrl(hit.url)
-        return { canonical, hit: byCanonicalUrl.get(canonical) }
-      })
-      .filter((entry): entry is { canonical: string; hit: WebHit } => Boolean(entry.hit))
-      .sort((a, b) => relevanceScore(b.hit, terms, recencyWeight) - relevanceScore(a.hit, terms, recencyWeight))
-  )
-  const seen = new Set<string>()
-  const perDomain = new Map<string, number>()
-  const merged: WebHit[] = []
-  let added = true
-  while (merged.length < MAX_HITS && added) {
-    added = false
-    for (const pool of ordered) {
-      if (merged.length >= MAX_HITS) {
-        break
-      }
-      const entry = pool.shift()
-      if (!entry || seen.has(entry.canonical)) {
-        continue
-      }
-      const domain = hostname(entry.hit.url)
-      const count = perDomain.get(domain) ?? 0
-      if (count >= MAX_PER_DOMAIN) {
-        continue
-      }
-      seen.add(entry.canonical)
-      perDomain.set(domain, count + 1)
-      merged.push(entry.hit)
-      added = true
-    }
-  }
-  return merged
-}
 
 /**
  * يحيّد أي نص داخل المقتطفات يحاول انتحال صيغة تعليمات للنموذج

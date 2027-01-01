@@ -38,10 +38,11 @@
   }
 }
 
-/* ---------- 入场：新消息浮现（180–300ms） ---------- */
-
+/* ---------- 入场：新消息浮现（180–300ms） ----------
+ * v3.8.0 — منحنى الفتح الموحد (--ds-ease-open): الرسالة تصل بتباطؤ فتبدو
+ * مستقرة لحظة تظهر، لا تنزلق ثم تقفز. */
 .motion-message {
-  animation: motion-message-in 0.24s var(--ds-ease-out, ease-out);
+  animation: motion-message-in 0.26s var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1));
 }
 
 @keyframes motion-message-in {
@@ -59,10 +60,10 @@
 /* ---------- 弹层：菜单 / 浮层弹出（160–220ms · 升起 + 淡入） ----------
  * v2.2 — blur(4px) 入场滤镜移除：大面积/高频弹层上的模糊是昂贵的合成器
  * 路径（OpenCode 的弹层也是 opacity+transform فقط），“模糊聚焦”观感由
- * 遮罩层本身承担。 */
-
+ * 遮罩层本身承担。
+ * v3.8.0 — رموز الحركة الموحدة: 200ms بمنحنى الفتح، وصفر filter. */
 .motion-pop {
-  animation: motion-pop-in 0.18s cubic-bezier(0.32, 0.72, 0.24, 1);
+  animation: motion-pop-in 0.2s var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1));
 }
 
 @keyframes motion-pop-in {

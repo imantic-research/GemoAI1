@@ -77,7 +77,13 @@
 /* ---------- اللوحة الداخلية داخل الـ composer (v-next) ----------
  * بلا نافذة عائمة: المحتوى يُعرض في slot داخل الصندوق نفسه — بلا حد،
  * بلا ظل، بلا خلفية منفصلة. التمدد/الانكماش بحركة grid على .inlinePanel
- * في ChatInput.module.css فيتمطط الصندوق نفسه. */
+ * في ChatInput.module.css فيتمطط الصندوق نفسه.
+ *
+ * v3.8.0 (أمر «انميشين فتح تايملين أو نموذج لما يفتح ماهوا جيد»): دخول
+ * منسّق مع تمدد الصندوق — اللوحة تهبط 4px وتظهر بمنحنى الفتح نفسه، والصفوف
+ * تتبعها بموجة قصيرة (16ms لكل صف، بحد أقصى 8 صفوف) في أول فتح فقط
+ * (.menuEntering) فلا تعيد الحركة أثناء الكتابة في البحث. علامة الصح
+ * تُرسم بخط عند الظهور. */
 .menu {
   box-sizing: border-box;
   display: flex;
@@ -85,6 +91,65 @@
   width: 100%;
   padding: 2px 0 6px;
   outline: none;
+  transform-origin: top center;
+  animation: model-panel-in 320ms var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+}
+
+@keyframes model-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.menuEntering .menuSection,
+.menuEntering .searchWrap,
+.menuEntering .rowWrap,
+.menuEntering .option {
+  animation: model-row-in 240ms var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+  animation-delay: calc(var(--row-index, 0) * 16ms);
+}
+
+@keyframes model-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.menuEntering .optionSelected .checkDraw {
+  animation: model-check-draw 360ms 80ms var(--ds-ease-out, ease-out) both;
+}
+
+@keyframes model-check-draw {
+  from {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 24;
+  }
+
+  to {
+    stroke-dasharray: 24;
+    stroke-dashoffset: 0;
+  }
+}
+
+:global(body.motion-off) .menu,
+:global(body.motion-off) .menuSection,
+:global(body.motion-off) .searchWrap,
+:global(body.motion-off) .rowWrap,
+:global(body.motion-off) .option,
+:global(body.motion-off) .checkDraw {
+  animation: none;
 }
 
 .menuSection {
