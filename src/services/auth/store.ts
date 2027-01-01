@@ -786,7 +786,7 @@ export const signOutFromGemo: AuthAction = async () => {
     SIGN_OUT_RELOAD_FALLBACK_MS
   )
   try {
-    await wipeLocalAccountData()
+    await clearLocalAuthState()
   } catch {
     // Ignore — the reload below still clears the signed-in UI.
   }
@@ -794,15 +794,25 @@ export const signOutFromGemo: AuthAction = async () => {
   window.location.replace('/')
 }
 
-export const wipeLocalAccountData = async (): Promise<void> => {
+/**
+ * v3.8.1 (مراجعة «قدراته قوية لكن انحُدّت وانخربت»): مسح حالة الدخول فقط.
+ *
+ * الجذر: كانت هذه الدالة (اسمها السابق wipeLocalAccountData) تحذف قاعدة
+ * المحادثات كاملة (IndexedDB «chat-demo») وكل مفاتيح chat-demo:* وgemocode:*
+ * — الإعدادات والتعليمات والذاكرة والمهارات ومكتبة التدفعات — والذاكرة
+ * المؤقتة وكل الكاشات. والمحادثات محلية فقط بلا مزامنة سحابية، فكان
+ * «Sign out» يمسح كل تاريخ المستخدم بلا تأكيد ولا رجعة، بينما نص الواجهة
+ * (profileDeleteDesc) يقول «Your chat history stays on this device».
+ *
+ * الآن: تُمسح مفاتيح firebase:* وقاعدة persistence الخاصة بـ Firebase فقط،
+ * فيخرج المستخدم فعلاً من حسابه وتبقى محادثاته وإعداداته وذاكرته على جهازه.
+ */
+export const clearLocalAuthState = async (): Promise<void> => {
   try {
     const doomed: string[] = []
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index)
-      if (
-        key &&
-        (key.startsWith('chat-demo:') || key.startsWith('gemocode:') || key.startsWith('firebase:'))
-      ) {
+      if (key && key.startsWith('firebase:')) {
         doomed.push(key)
       }
     }
@@ -813,38 +823,10 @@ export const wipeLocalAccountData = async (): Promise<void> => {
     // Ignore storage access restrictions
   }
 
-  try {
-    sessionStorage.clear()
-  } catch {
-    // Ignore
-  }
-
-  // Close this tab's own database connection first. Deleting a database
-  // while this page holds it open is what made sign-out hang before.
-  try {
-    const { closeChatDB } = await import('../chat/db.js')
-    await closeChatDB()
-  } catch {
-    // Ignore
-  }
-
+  // Firebase Auth's own persistence lives in IndexedDB on current SDKs.
   if (typeof indexedDB !== 'undefined') {
-    const databases = [
-      'chat-demo',
-      'gemo-preview-server',
-      'firebaseLocalStorageDb',
-      'firebaseLocalStorageDb-lock',
-    ]
+    const databases = ['firebaseLocalStorageDb', 'firebaseLocalStorageDb-lock']
     await Promise.all(databases.map((name) => deleteDatabaseSafely(name)))
-  }
-
-  try {
-    if (typeof caches !== 'undefined') {
-      const names = await caches.keys()
-      await Promise.all(names.map((name) => caches.delete(name)))
-    }
-  } catch {
-    // Ignore
   }
 }
 
@@ -878,7 +860,8 @@ export const deleteGemoAccount = async (): Promise<DeleteAccountResult> => {
     void keepTokenFresh(null)
     setLocalDisplayName(null)
     setLocalAvatar(null)
-    await wipeLocalAccountData()
+    // The account is gone; its chats stay on this device (profileDeleteDesc).
+    await clearLocalAuthState()
     window.setTimeout(() => window.location.replace('/'), 350)
     return 'deleted'
   } catch (error) {

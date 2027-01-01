@@ -56,8 +56,12 @@ test('مهارات شات بلا أدوات ملفات: لا grep ولا أوا�
   }
 })
 
-test('قائمة التنظيف: الـ29 مهارة Claude/Superpowers معروفة للتنقية', () => {
-  assert.equal(LEGACY_CLAUDE_SKILL_IDS.length, 29)
+test('قائمة التنظيف: الـ27 مهارة Claude/Superpowers المعروفة للتنقية (بعد استثناء بذرتين مدمجتين تحملان معرفات قديمة)', () => {
+  assert.equal(LEGACY_CLAUDE_SKILL_IDS.length, 27)
+  // v3.8.1 — هاتان البذرتان مدمجتان حاليتان؛ لا يجوز أن تُنقّى تفعيلاتهما.
+  assert.ok(BUILTIN_SKILL_SEEDS.some((seed) => seed.id === 'skill-doc-coauthoring'))
+  assert.equal(LEGACY_CLAUDE_SKILL_IDS.includes('skill-doc-coauthoring'), false)
+  assert.equal(LEGACY_CLAUDE_SKILL_IDS.includes('skill-internal-comms'), false)
   assert.ok(LEGACY_CLAUDE_SKILL_IDS.includes('skill-claude-api'))
   assert.ok(LEGACY_CLAUDE_SKILL_IDS.includes('skill-docx'))
   assert.ok(LEGACY_CLAUDE_SKILL_IDS.includes('skill-writing-skills'))

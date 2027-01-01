@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
+import { applySupersede, detectContradictions } from './contradictions.js'
 
 export type MemoryCategory =
   | 'preference'
@@ -243,6 +244,10 @@ const findDuplicate = (entries: MemoryEntry[], content: string): MemoryEntry | n
   return null
 }
 
+/** كل الأرقام في النص كتوقيع واحد — يكشف تغيّر القيمة (16 → 17). */
+const numbersOf = (content: string): string =>
+  (content.match(/\d+(?:[.,]\d+)?/g) ?? []).join('|')
+
 export type AddMemoryResult =
   | 'added'
   | 'duplicate-refreshed'
@@ -287,7 +292,14 @@ export const addMemoryDetailed = (
       return { status: 'conflict-kept-pinned', id: duplicate.id, layer: resolveLayer(duplicate) }
     }
     const overlap = similarity(duplicate.content, text)
-    if (overlap >= 0.85 && normalize(duplicate.content) !== normalize(text)) {
+    /* v3.8.1 (مراجعة «نظام مهم فيه ميزات ناقصة»): الفرع «conflict-replaced» كان
+       يستبدل الذكرى القديمة بأي نص جديد تشابهه ≥ 0.85، والتشابه يُحسب على
+       أصغر مجموعة كلمات — فكان نص أقصر يُبتلع جزءًا من نص أطول (تفقد
+       «PostgreSQL 16 on AWS RDS» تفاصيلها إذا وصل «Production database is
+       PostgreSQL»). الآن لا يستبدل إلا نصًا أغنى (أطول) أو نصًا يغيّر رقمًا. */
+    const replacesWithRicherText =
+      text.length >= duplicate.content.length || numbersOf(text) !== numbersOf(duplicate.content)
+    if (overlap >= 0.85 && normalize(duplicate.content) !== normalize(text) && replacesWithRicherText) {
       const replaced = entries.map((entry) =>
         entry.id === duplicate.id
           ? {
@@ -356,6 +368,13 @@ export const addMemoryDetailed = (
       next = next.filter((item) => item.id !== oldest.id)
     }
   }
+  /* v3.8.1 — كشف التعارض كان معطّلاً تماماً (لا مستدعٍ): ذكرى جديدة تناقض
+     قديمة («أفضّل الداكن» ثم «أفضّل الفاتح») كانت تُخزنان معاً وتُحقنان
+     معاً في البرومبت كحقيقتين. الآن كل ذكرى جديدة تُفحص ضد البنك، وكل ذكرى
+     مناقضة تُعلَّم supersededBy فلا تُسترجع، وتبقى في البنك للسجل. */
+  for (const contradiction of detectContradictions(entry, next)) {
+    next = applySupersede(next, contradiction)
+  }
   persist(next)
   return { status: 'added', id: entry.id, layer: resolveLayer(entry) }
 }
@@ -374,7 +393,12 @@ export const addMemory = (
 ): AddMemoryResult => addMemoryDetailed(content, category, options).status
 
 export const removeMemory = (id: string) => {
-  persist(useMemoryBank.getState().entries.filter((entry) => entry.id !== id))
+  persist(
+    useMemoryBank.getState().entries
+      .filter((entry) => entry.id !== id)
+      // حذف الذكرى الأحدث تُعيد الذكرى التي استبدلتها إلى الحياة.
+      .map((entry) => (entry.supersededBy === id ? { ...entry, supersededBy: undefined } : entry))
+  )
 }
 
 export const setMemoryPinned = (id: string, pinned: boolean) => {
@@ -510,10 +534,15 @@ export const retrieveRelevantMemories = (
   limit = 8,
   options?: { sessionId?: string }
 ): MemoryEntry[] => {
-  const entries = useMemoryBank.getState().entries.filter(
+  const all = useMemoryBank.getState().entries
+  const entries = all.filter(
     (entry) => entry.expiresAt === undefined || entry.expiresAt > Date.now()
   )
-  const scoped = entries.filter(
+  // الذكرى التي استبدلتها ذكرى أحدث لا تُحقن (ما دامت البديلة موجودة).
+  const live = entries.filter(
+    (entry) => !entry.supersededBy || !all.some((other) => other.id === entry.supersededBy)
+  )
+  const scoped = live.filter(
     (entry) => entry.layer !== 'working' || (options?.sessionId !== undefined && entry.sessionId === options.sessionId)
   )
   if (scoped.length === 0) {

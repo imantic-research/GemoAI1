@@ -287,7 +287,7 @@ export const createOpenAICompatibleAdapter = (options: OpenAIAdapterOptions): Pr
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '')
-      throw errorFromStatus(response.status, detail)
+      throw errorFromStatus(response.status, detail, response.headers)
     }
 
     const thinkSplitter = createThinkTagSplitter()

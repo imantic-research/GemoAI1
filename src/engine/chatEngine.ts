@@ -164,6 +164,8 @@ export async function* runChat(options: ChatEngineOptions): AsyncGenerator<Strea
         message: normalized.message,
         retryable: normalized.retryable,
         ...(normalized.status !== undefined ? { status: normalized.status } : {}),
+        ...(normalized.serverType !== undefined ? { serverType: normalized.serverType } : {}),
+        ...(normalized.retryAfterMs !== undefined ? { retryAfterMs: normalized.retryAfterMs } : {}),
       })
       return
     }

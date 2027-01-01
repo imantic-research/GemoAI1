@@ -3,12 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import {
   IconPanelLeftOutline16,
   IconBellOutline16,
+  IconSettingsOutline16,
   MessageCircleIcon,
 } from '../base/icons.js'
 import { useTranslate } from '../../i18n/index.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { newChat } from '../../services/chat/store/index.js'
 import { openPage, usePageNav } from '../../services/nav.js'
+import { openSettings } from '../settings/settingsDialogState.js'
 import { openNotifications, useNotifications } from '../../services/notifications/store.js'
 import { usePwaUpdate } from '../../services/pwa/updateState.js'
 import { useAuth } from '../../services/auth/store.js'
@@ -103,6 +105,17 @@ export const CollapsedSider = () => {
       </div>
       {}
       <div className={styles.railBottom}>
+        {/* v3.8.1 — مدخل الإعدادات يعمل بلا حساب أيضاً (كان داخل قائمة الحساب فقط). */}
+        <Tooltip content={t('settings')}>
+          <button
+            type="button"
+            className={styles.railBtn}
+            aria-label={t('settings')}
+            onClick={() => openSettings('general')}
+          >
+            <IconSettingsOutline16 />
+          </button>
+        </Tooltip>
         {authStatus === 'signedIn' ? (
           <>
             <Tooltip content={accountName}>

@@ -1499,7 +1499,7 @@ export const en = {
   termsUsageHeading: '4. Fair use',
   termsUsageFair: 'Use Gemo lawfully and respect other people\'s rights and privacy.',
   termsUsageQuota:
-    'Cloud features have daily quotas (for example 5 images per day) that reset at 00:00 UTC — enforced server-side.',
+    'Cloud features have a daily token budget that resets at 00:00 UTC — enforced server-side.',
   termsUsageNoAbuse:
     'Do not attempt to bypass quotas or rate limits, resell access, or use the service to build competing AI services.',
   termsContentHeading: '5. Your content',
@@ -1515,7 +1515,7 @@ export const en = {
   termsChangesBody:
     'We may update these terms with new versions of the app. Continued use after an update means you accept the updated terms. The current version always lives at /terms.',
   termsContactHeading: '9. Contact',
-  termsContactBody: 'Questions about these terms? Reach us via the Help page or the community Discord.',
+  termsContactBody: 'Questions about these terms? Reach us via the Help page.',
   privacyTitle: 'Privacy Policy',
   privacyOverviewHeading: 'Overview',
   privacyOverviewBody:
@@ -1543,25 +1543,25 @@ export const en = {
   privacyChangesHeading: 'Changes',
   privacyChangesBody: 'This policy may change with app updates; the current version always lives at /privacy.',
   privacyContactHeading: 'Contact',
-  privacyContactBody: 'For privacy questions use the Help page or the community Discord.',
+  privacyContactBody: 'For privacy questions use the Help page.',
   helpTitle: 'Help & FAQ',
   helpGettingStartedHeading: 'Getting started',
   helpGettingStartedChats:
-    'Type a message in the composer to start a chat; every conversation gets its own link (/chat/…) that survives refresh and can be shared.',
+    'Type a message in the composer to start a chat. Every conversation gets its own link (/chat/…) that survives refresh; chats are stored on this device, so a link opens the chat only where it exists.',
   helpGettingStartedModels:
     'Gemo Cloud works out of the box. To use another provider, open Settings → Providers and add any OpenAI-compatible endpoint with your key.',
   helpGettingStartedSkills:
     'Skills are ready-made modes for writing, summarizing, translation and more — enable one in Skills, then press "Try skill" to start a chat with it instantly. The Bank tab shows what Gemo learned from your chats.',
   helpQuotaHeading: 'Limits and quotas',
   helpQuotaBody:
-    'Signed-in users get daily allowances: a token budget for cloud models and 5 images per day. Quotas are enforced server-side and reset at 00:00 UTC — the account menu shows today\'s usage in real time.',
+    'Every user gets a daily token budget for the cloud models (10 million tokens, counted as prompt + completion). The quota is enforced server-side and resets at 00:00 UTC — Settings → Usage shows today\'s usage and the reset countdown.',
   helpShortcutsHeading: 'Tips',
   helpShortcutsLinks:
     'Every page has a direct link: /skills, /settings/providers, /settings/account, and this Help page. Browser Back and Forward work everywhere.',
   helpShortcutsShare:
-    'Sharing a chat link shares only a path to that conversation — access still requires your device or account; nothing is exposed publicly.',
+    'A chat link is only a path to a conversation on this device — nothing is published. To move chats to another device, export them from Settings → Data and import them there.',
   helpContactHeading: 'Contact & community',
-  helpContactBody: 'Need a hand or want to report an issue? Join the community Discord from the account menu.',
+  helpContactBody: 'Need a hand or want to report an issue? Use Settings → Data → Export to attach a copy of the conversation when you contact the team.',
 
   // ---------- v0.7.0 — 404 (P1.11) ----------
   notFoundTitle: 'Not found',

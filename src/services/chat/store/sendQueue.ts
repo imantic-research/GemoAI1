@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { restoreDraftSnapshot, type Draft } from '../drafts.js'
+import { releaseDraftSnapshot, restoreDraftSnapshot, type Draft } from '../drafts.js'
 
 type QueuedSendsState = {
   items: Record<string, number | undefined>
@@ -87,12 +87,15 @@ export const editQueuedSend = (sessionId: string): void => {
   }
 }
 
+/** v3.8.1 — «إلغاء» رسالة في الطابور كان يعيد نصها إلى الصندوق تماماً كزر
+ *  «تعديل» (الدالتان كانتا متطابقتين) فيضطر المستخدم لحذفها يدوياً. الآن
+ *  الإلغاء يترك الرسالة ملغاة فعلاً ويحرر مرفقاتها، والتعديل وحده يعيدها. */
 export const discardQueuedSend = (sessionId: string): void => {
   if (!queued.has(sessionId)) {
     return
   }
   const snapshot = clearQueueEntry(sessionId)
   if (snapshot) {
-    restoreDraftSnapshot(sessionId, snapshot)
+    releaseDraftSnapshot(snapshot, true)
   }
 }

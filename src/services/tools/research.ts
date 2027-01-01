@@ -75,6 +75,8 @@ const readPagesPooled = async (urls: string[], signal: AbortSignal): Promise<Pag
 
 type HitRecord = {
   hit: WebHit
+  /** Who found this page: 'seed' (the direct searches) or 'r<N>' (a researcher). */
+  voters: Set<string>
   citedBy: number
 }
 
@@ -175,13 +177,19 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
 
   const hitRecords = new Map<string, HitRecord>()
   const researcherReports: string[] = []
-  const recordHits = (hits: WebHit[], weight = 1) => {
+  /* v3.8.1 — «corroborated by N» صار عدد مصادر مستقلة فعلياً: كل باحث صوت
+     واحد لكل رابط مهما كرر الاستعلام، والبحث المباشر صوت واحد. قبل ذلك كان
+     كل رابط يبدأ بـ 2 فيُصنَّف كل مصدر أنه مؤكد من باحثَين. */
+  const recordHits = (hits: WebHit[], voter: string) => {
     for (const hit of hits) {
       const existing = hitRecords.get(hit.url)
       if (existing) {
-        existing.citedBy += weight
+        if (!existing.voters.has(voter)) {
+          existing.voters.add(voter)
+          existing.citedBy = existing.voters.size
+        }
       } else {
-        hitRecords.set(hit.url, { hit, citedBy: weight })
+        hitRecords.set(hit.url, { hit, voters: new Set([voter]), citedBy: 1 })
       }
     }
   }
@@ -195,7 +203,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
       }
       const hits = results[index] ?? []
       onSearchStep(queries[index]!, hits)
-      recordHits(hits, 1)
+      recordHits(hits, 'seed')
       searched += 1
       onProgress({ searched, sources: hitRecords.size })
     }
@@ -243,7 +251,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
           bumpResearcher(researcherIndex)
           if (hits.length > 0) {
             onSearchStep(query, hits)
-            recordHits(hits, 2)
+            recordHits(hits, `r${researcherIndex}`)
             lines.push(
               `- ${query}: ${hits
                 .slice(0, 3)
@@ -411,7 +419,7 @@ export const runDeepResearch = async (input: ResearchInput): Promise<ResearchOut
     '- Open with a clear, direct executive takeaway (2-4 sentences) that answers the core question plainly.',
     '- Organize details with crisp Markdown headings and a concise closing takeaway — keep prose readable and human, not stiff or repetitive.',
     '- Cite every supported claim inline with [citation:N] (exact bracket token matching the source number above), placed right after the claim it backs. Plain [N] or (N) do not link.',
-    '- Treat "snippet only" entries as leads rather than proof: before resting key numbers, dates, versions, or quotes on them, read the page (read_link) or rely on corroborated full-page reads.',
+    '- Treat "snippet only" entries as leads rather than proof: before resting key numbers, dates, versions, or quotes on them, read the page (web_open) or rely on corroborated full-page reads.',
     '- Where reliable sources disagree, state both perspectives candidly; if something is missing from the sources, note that gap plainly.',
     '- Do NOT write your own "Sources" list at the end — the app renders the numbered source collection automatically from the same numbers.',
   ].join('\n')

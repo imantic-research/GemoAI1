@@ -8,7 +8,12 @@ import { GoogleGenAI } from '@google/genai'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT || 3000)
-const APP_VERSION = '2.25.0-studio'
+/* v3.8.1 — كان الختم ثابتاً («2.25.0-studio») فأظهر التطوير دائماً لافتة
+   «A new version is ready» لأن /version لم يطابق meta application-version.
+   القراءة من package.json تجعل الختم مطابقاً للإصدار الحقيقي كما في الوركر. */
+const APP_VERSION: string =
+  (JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')) as { version?: string })
+    .version ?? '0.0.0-dev'
 
 let cachedClientKey = ''
 let cachedGeminiClient: GoogleGenAI | null = null

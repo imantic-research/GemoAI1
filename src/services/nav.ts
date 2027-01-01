@@ -108,9 +108,20 @@ const SETTINGS_DIRECT_ROUTES: Record<string, string> = {
   account: 'profile',
 }
 
+/** v3.8.1 — فك ترميز مقطع مسار بلا رمي: رابط مثل /chat/% كان يرمي URIError
+ *  داخل boot() قبل إنشاء الجذر فتبقى الصفحة بيضاء. المقطع غير القابل للفك
+ *  يبقى كما هو فتصل الصفحة إلى 404 بدل الانهيار. */
+const decodePathPart = (part: string): string => {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return part
+  }
+}
+
 export const parsePath = (rawPath: string): AppRoute => {
   const path = rawPath.split('?')[0].split('#')[0] || '/'
-  const parts = path.split('/').filter(Boolean).map((part) => decodeURIComponent(part))
+  const parts = path.split('/').filter(Boolean).map((part) => decodePathPart(part))
 
   if (parts.length === 0) {
     return { page: 'chat', sessionId: null, skillId: null, settingsSection: null, notFoundPath: null }

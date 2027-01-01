@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
   IconBellOutline16,
+  IconSettingsOutline16,
   IconUserOutline16,
   FlaskConicalIcon,
   MessageCircleIcon,
@@ -10,6 +11,7 @@ import {
 import { ListChecks, PanelLeftClose } from '../base/lucideMood.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { openPage, usePageNav } from '../../services/nav.js'
+import { openSettings } from '../settings/settingsDialogState.js'
 import { useAuth } from '../../services/auth/store.js'
 import { openSignIn } from '../auth/signInDialogState.js'
 import { AccountMenu } from '../auth/AccountMenu.js'
@@ -256,6 +258,22 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         </div>
       ) : null}
       <div className={styles.bottom}>
+        {/* v3.8.1 (مراجعة «منطقة مخربة»): الإعدادات كانت داخل قائمة الحساب فقط،
+            فلم يكن للمستخدم غير المسجل أي مدخل إليها — على الهاتف لا مدخل إطلاقاً
+            (الثيم، المزودون، الذاكرة، تصدير البيانات). صف مستقل يعمل دائماً. */}
+        <button
+          type="button"
+          className={styles.settings}
+          onClick={() => {
+            openSettings('general')
+            closeMobileSider()
+          }}
+        >
+          <span className={styles.settingsIcon}>
+            <IconSettingsOutline16 />
+          </span>
+          <span className={styles.settingsLabel}>{t('settings')}</span>
+        </button>
         <button
           type="button"
           className={clsx(styles.settings, styles.notifyButton)}

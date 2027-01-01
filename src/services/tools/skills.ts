@@ -216,15 +216,32 @@ export const findRelevantSkills = (contextText: string, limit = MAX_INJECT): Ski
     .map((entry) => entry.skill)
 }
 
-export const getSkillsPrompt = (contextText: string): string | null => {
+/** v3.8.1 — عدّ الاستخدام مرة واحدة لكل دورة (لا لكل محاولة إعادة/تبديل مزود). */
+export const bumpSkillUses = (contextText: string): void => {
+  const relevant = findRelevantSkills(contextText)
+  if (relevant.length === 0) {
+    return
+  }
+  const skills = useSkillBank
+    .getState()
+    .skills.map((skill) => (relevant.some((r) => r.id === skill.id) ? { ...skill, uses: skill.uses + 1 } : skill))
+  setSkills(skills)
+}
+
+/**
+ * Builds the skills block for the system prompt. `trackUse` increments the
+ * "applied N×" counter of every injected skill; pass false and call
+ * bumpSkillUses once per turn when the prompt is rebuilt per attempt.
+ */
+export const getSkillsPrompt = (contextText: string, trackUse = true): string | null => {
   const relevant = findRelevantSkills(contextText)
   if (relevant.length === 0) {
     return null
   }
-  const skills = useSkillBank.getState().skills.map((skill) =>
-    relevant.some((r) => r.id === skill.id) ? { ...skill, uses: skill.uses + 1 } : skill
-  )
-  setSkills(skills)
+  if (trackUse) {
+    bumpSkillUses(contextText)
+  }
+  const skills = useSkillBank.getState().skills
   const blocks = relevant.map((skill) =>
     [
       `### ${skill.name} (v${skill.version}${skill.uses > 0 ? `, applied ${skill.uses}×` : ''})`,

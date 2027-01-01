@@ -83,7 +83,9 @@ const toApiError = (failure: EngineStreamFailure): ApiError => {
           : failure.code === 'provider_unavailable'
             ? 502
             : undefined)
-  return new ApiError(kind, failure.message, status, undefined, failure.code)
+  // v3.8.1 — نوع الخطأ من الخادم (auth_session، daily_limit_reached…) وRetry-After
+  // كانا يُفقدان عند الجسر، فلم يعمل تجديد الجلسة ولا نص الحصة اليومية.
+  return new ApiError(kind, failure.message, status, failure.retryAfterMs, failure.serverType ?? failure.code)
 }
 
 /** How long a user may keep the approval dialog open before the turn times out. */

@@ -162,6 +162,8 @@ const createState = (
     sessionRecord,
     reasoning,
     activeReasoning: reasoning,
+    /** v3.8.1 — يُرفع مرة واحدة لكل دورة بعد عدّ استخدام المهارات المحقونة. */
+    skillsUseTracked: false,
     requestSnapshot,
     snapshotProviderRecord,
     requestModel,

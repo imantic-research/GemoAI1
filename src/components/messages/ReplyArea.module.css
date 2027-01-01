@@ -60,8 +60,24 @@
 /* ---------- 图片生成卡（v1.45.0 · ChatGPT Images 全套体验 · 用户规格 1-14） ---------- */
 
 .imageCard {
+  position: relative;
   margin: 6px 0 10px;
   max-width: min(440px, 100%);
+}
+
+/* v3.8.1 (مرجع المستخدم: «شفت هايليت تحت الصورة … ضيفها عنا») — الضوء
+   المنسكب تحت الصورة: بقعة بيضاوية بلون الثيم تنبلج تحت الحافة السفلية،
+   أقوى في الداكن (ضوء أبيض كالمرجع) وباردة خفيفة في الفاتح. */
+.imageCard::before {
+  content: '';
+  position: absolute;
+  inset-inline: 12%;
+  bottom: -14px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(var(--gemo-glow-rgb) / var(--gemo-glow-alpha));
+  filter: blur(12px);
+  pointer-events: none;
 }
 
 /* 占位画布：大圆角 + 光晕（Blur）底 —— 规格第 3 条 */
@@ -224,16 +240,16 @@
 }
 
 @keyframes image-reveal {
+  /* v3.8.1 — بلا blur(3px) عند الدخول: عقد النظام (motion.css v2.2) يمنع
+     فلتر التمويه في حركات الدخول؛ opacity/transform فقط. */
   from {
     opacity: 0;
     transform: scale(0.985);
-    filter: blur(3px);
   }
 
   to {
     opacity: 1;
     transform: none;
-    filter: blur(0);
   }
 }
 
@@ -330,6 +346,8 @@
 /* 完成图的可点击外壳：保留原 fade-in 揭示语言 + hover 微提示 */
 .imageRevealButton {
   position: relative;
+  z-index: 1;
+  isolation: isolate;
   display: block;
   width: 100%;
   padding: 0;
@@ -337,6 +355,20 @@
   background: none;
   cursor: zoom-in;
   border-radius: 16px;
+}
+
+/* تلاشي ناعم عند الحافة السفلية للصورة — الضوء «يذوب» في أسفل الصورة بدل
+   قطع حاد (نفس لغة المرجع، من متغيرات الثيم). */
+.imageRevealButton::after {
+  content: '';
+  position: absolute;
+  inset-inline: 1px;
+  bottom: 1px;
+  height: 32%;
+  border-radius: 0 0 16px 16px;
+  background: linear-gradient(to top, var(--gemo-glow-fade), transparent);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .imageRevealButton .image {
@@ -359,6 +391,7 @@
   backdrop-filter: blur(6px);
   opacity: 0;
   transform: translateY(4px);
+  z-index: 1;
   transition:
     opacity 0.18s ease,
     transform 0.18s ease;

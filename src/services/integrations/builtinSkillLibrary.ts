@@ -354,7 +354,9 @@ Working rules:
   ),
 ]
 
-/** معرفات المكتبة القديمة (29 مهارة Claude/Superpowers) التي يجب إخراجها من مخزن المستخدم. */
+/** معرفات المكتبة القديمة (27 مهارة Claude/Superpowers) التي يجب إخراجها من مخزن المستخدم.
+ *  v3.8.1 — skill-doc-coauthoring وskill-internal-comms أُزيلت من القائمة: معرفاتهما
+ *  الآن بذران مدمجتان حاليتان، فكان التنظيف يُسقط تفعيل المستخدم لهما مرة واحدة. */
 export const LEGACY_CLAUDE_SKILL_IDS = [
   'skill-academy-guide',
   'skill-algorithmic-art',
@@ -362,10 +364,8 @@ export const LEGACY_CLAUDE_SKILL_IDS = [
   'skill-canvas-design',
   'skill-claude-api',
   'skill-discernment-nudge',
-  'skill-doc-coauthoring',
   'skill-docx',
   'skill-frontend-design',
-  'skill-internal-comms',
   'skill-mcp-builder',
   'skill-pdf',
   'skill-pptx',

@@ -1,5 +1,86 @@
 # Changelog
 
+## 3.8.1 — Precision review, luminous image edge
+
+_2027-01-01_
+
+Ordered by the project owner («راجع بدقة أي نظام تلقاه معماريته مخرّبة أو ناقصة
+ميزات … قدراته قوية لكن انحُدّت وانخربت فيها، لهذا راجع بدقة وكل منطقة وصلح
+بدقة من الجذور ما تخرب … وضَع الهايلايت اللي تحت الصورة مثل الإطار الأحمر،
+متكامل مع الثيمات»). Every item below was traced end-to-end before it was
+changed and is pinned by a contract test in `tests/v3-8-1-review-fixes.test.mjs`.
+
+### The luminous lower edge (owner reference)
+- Image cards (generated images, attached image thumbnails and the reveal
+  button) now carry the highlight from the reference frame: a soft light
+  **spilling out under the card** and a **gentle white fade across the lower
+  edge** inside the picture. Both are theme tokens (`--gemo-glow-rgb`,
+  `--gemo-glow-alpha`, `--gemo-glow-fade`): a faint blue-tinted light on
+  the light theme and a white light on the dark theme, exactly like the
+  reference. The reveal animation no longer blurs.
+
+### Chat pipeline
+- **Provider errors are structured end to end**: the engine parses the JSON
+  error body (`error.message`, `error.type`), keeps the server type and
+  `Retry-After` on the `stream.failed` event, and the bridge forwards both
+  to `ApiError`. A structured 401/429/5xx now reads as the server's own
+  message instead of raw JSON, and an upstream key rejection is no longer
+  retried as if it were an outage.
+- A rejected `fetch` (offline, DNS, CORS) is classified as a **retryable
+  provider outage**, so reconnect and provider fallback kick in; unrelated
+  exceptions stay internal and a cancelled request is never a network failure.
+- A **413** response or an engine `context_overflow` classification now
+  shrinks the context window like a token-overflow 400 does.
+- Every tool result is **paired with its assistant `tool_calls` message** in
+  the live trail, so a retried round after a 429/network failure still sees
+  the earlier results instead of re-running external tools.
+- Deleting a session during the continuation gap now **releases the stream
+  slot** instead of returning silently with the slot still held.
+- Interrupted replies: the "auto-resumed" flag is raised **only when the
+  resume actually runs**, so a hidden tab still resumes when the user comes
+  back.
+- Regenerate and edit keep the **pinned skill**; a queued send that fails to
+  flush **restores the draft**, cancelling it discards the snapshot cleanly.
+- Learned skills are injected **even when auto-learn is off** (the switch only
+  gates saving new skills), and skill usage is counted **once per turn**.
+- Background memory extraction uses the **provider that actually answered**
+  the turn (the fallback, not the first choice).
+
+### Knowledge and tools
+- **Memory contradictions**: a new memory that contradicts an older fact
+  supersedes it (and removing the newer one revives the older); a vaguer text
+  no longer replaces a richer memory.
+- The DuckDuckGo Lite search engine was dead (wrapped `uddg` links were never
+  unwrapped) — it is a live engine again, and a stale search refreshes in the
+  background without inheriting the caller's abort.
+- Research corroboration counts **distinct researchers** (no hit starts
+  pre-corroborated).
+- Prompts no longer name tools that do not exist (`read_project_file`,
+  `preview_run`, `list_project_files`, `read_link`); the direct
+  `http_request` fallback validates the URL with the same guard as
+  `web_open`, and search output is wrapped as untrusted and neutralized.
+- The legacy-skill purge no longer collides with two live built-in skills.
+
+### App shell
+- **Signing out keeps chats, settings and memory** on the device; only the
+  Firebase auth state is cleared (account deletion uses the same routine).
+- Text file previews load from the blob URL when no `File` object is passed.
+- **Settings is reachable without an account** (both side rails); "Change API
+  key" opens the Providers section instead of the account tab.
+- A malformed percent-encoded route no longer blanks the app; the collapsed
+  side rail is `inert` so it leaves the tab order.
+- PWA manifest icons and the service-worker precache point at real files.
+- Help and Terms copy describes the real product (local-only chats, the daily
+  token budget, no community links that do not exist); the Upgrade button only
+  shows when a higher plan exists.
+- The dev server stamps `/version` from `package.json` (it was frozen at an
+  old release and showed a false "new version" banner).
+
+### Also in this release
+- `docs/architecture-suggestions-2027.md`: 200 suggestions for modern chat
+  and system architectures (13 categories, prioritized).
+
+
 ## 3.8.0 — Motion system tokens, draggable Segmented thumb, panel choreography, AI face engine, fuzzy search kernel, reciprocal rank fusion
 
 _2027-01-01_

@@ -55,15 +55,20 @@ const AnimatedSiderRail = ({ collapsed }: { collapsed: boolean }) => {
       className={clsx(styles.siderRail, collapsed && styles.siderRailClosed)}
       style={{ '--rail-w': `${SIDER_RAIL_W}px` } as React.CSSProperties}
     >
+      {/* v3.8.1 — الشريط المخفي كان يبقى قابلاً للتركيز بلوحة المفاتيح (opacity
+          وpointer-events فقط): Tab كان يمر على جلسات وأزرار غير مرئية. inert
+          يخرجه من الترتيب ومن قارئ الشاشة معاً. */}
       <div
         className={clsx(styles.siderRailInner, collapsed && styles.siderRailInnerClosed)}
         aria-hidden={collapsed}
+        inert={collapsed}
       >
         <Sider />
       </div>
       <div
         className={clsx(styles.collapsedRail, collapsed && styles.collapsedRailOpen)}
         aria-hidden={!collapsed}
+        inert={!collapsed}
       >
         <CollapsedSider />
       </div>

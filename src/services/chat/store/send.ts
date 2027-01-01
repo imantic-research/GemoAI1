@@ -6,6 +6,7 @@ import {
   getDraft,
   prepareDraftMessage,
   releaseDraftSnapshot,
+  restoreDraftSnapshot,
   takeDraftForQueue,
   type Draft,
 } from '../drafts.js'
@@ -339,6 +340,10 @@ export const regenerateReply = (sessionId: string, messageId?: string) => {
     history,
     question,
     tools: intent?.tools === true,
+    /* v3.8.1 — المهارة المثبّتة كانت تُنسخ إلى السؤال (تظهر رقاقتها) لكن
+       توجيه «ACTIVE SKILL» لم يكن يُمرر إلا من sendMessage، فكان التعديل
+       وإعادة التوليد يفقدان المهارة. */
+    ...(question.skill ? { skill: question.skill } : {}),
   })
 }
 
@@ -388,6 +393,7 @@ export const editMessage = (sessionId: string, messageId: string, content: strin
     history: path.slice(0, index),
     question,
     tools: flags.tools,
+    ...(question.skill ? { skill: question.skill } : {}),
   })
   return true
 }
@@ -464,10 +470,18 @@ export const retryUpload = (sessionId: string, messageId: string) => {
   })
 }
 
+/* v3.8.1 — رسالة الطابور كانت تُسحب من الصندوق ثم إن فشل الإرسال عند
+   الدفع (مرفق لم يكتمل رفعه، أو انتهى الدخول) تُهمل فُقد النص من الصندوق
+   والطابور معاً. الآن أي فشل يعيد اللقطة إلى الصندوق. */
 setQueuedSendFlusher((sessionId, snapshot) => {
   if (cloudChannelActive() && !ensureSignedIn()) {
     showToast({ key: 'authNeedToSignIn', type: 'error' })
+    if (snapshot) {
+      restoreDraftSnapshot(sessionId, snapshot)
+    }
     return
   }
-  sendMessage(sessionId, snapshot)
+  if (!sendMessage(sessionId, snapshot) && snapshot) {
+    restoreDraftSnapshot(sessionId, snapshot)
+  }
 })

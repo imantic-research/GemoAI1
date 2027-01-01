@@ -71,7 +71,11 @@ export const maybeContinueInterruptedReply = (sessionId: string, delayMs = 350):
   if (!interrupted) {
     return
   }
-  autoResumed.add(sessionId)
+  /* v3.8.1 — كانت الجلسة تُعلَّم «autoResumed» قبل المؤقّت؛ فإذا كان التبويب
+     مخفياً لحظة انتهاء المؤقّت يُؤجَّل الاستكمال إلى عودة الظهور، لكن معالج
+     الظهور يُعيد استدعاء هذه الدالة التي تتراجع فوراً بسبب العلم نفسه — فلم
+     يكن الاستكمال يعمل أبداً عند التحميل في تبويب خلفي. العلم يُرفع الآن عند
+     الاستكمال الفعلي فقط. */
   window.setTimeout(() => {
     if (document.visibilityState !== 'visible') {
       pendingWhenHidden.add(sessionId)
@@ -85,8 +89,11 @@ export const maybeContinueInterruptedReply = (sessionId: string, delayMs = 350):
     // مسار الشات النصي فقط: الرد المقاطع يُستكمل لو كان قابلاً للمتابعة.
     // لا حاجة لفحص نقاط استئناف — لم تعد موجودة.
     if (canContinueReply(reply)) {
+      autoResumed.add(sessionId)
       continueReply(sessionId, reply.id)
       showToast({ key: 'autoResumeToast' })
+    } else {
+      autoResumed.add(sessionId)
     }
   }, delayMs)
 }

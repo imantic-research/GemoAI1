@@ -83,12 +83,20 @@ export const extractFileIds = (message: string): string[] => [
   ...new Set(message.match(/file-api-[\w-]+/g) ?? []),
 ]
 
-export const isContextOverflowError = (error: unknown): boolean =>
-  error instanceof ApiError &&
-  error.status === 400 &&
-  /context\s*(?:length|window)|maximum\s+context|context_length_exceeded|too\s+many\s+(?:tokens|input)|prompt\s+is\s+too\s+long|input\s+length\s+exceeds|exceeds?\s+(?:the\s+)?(?:model's?\s+)?(?:maximum\s+)?(?:context|token)|reduce\s+the\s+length|上下文.{0,8}(?:长度|超出|过长)|超出.{0,8}(?:上下文|长度|限制)/i.test(
-    error.message
-  )
+export const CONTEXT_OVERFLOW_PATTERN =
+  /context\s*(?:length|window)|maximum\s+context|context_length_exceeded|too\s+many\s+(?:tokens|input)|prompt\s+is\s+too\s+long|input\s+length\s+exceeds|exceeds?\s+(?:the\s+)?(?:model's?\s+)?(?:maximum\s+)?(?:context|token)|reduce\s+the\s+length|上下文.{0,8}(?:长度|超出|过长)|超出.{0,8}(?:上下文|长度|限制)/i
+
+/** v3.8.1 — المحرك يصنّف 413 بنفسه (context_overflow)؛ كان فرع تقليص النافذة
+ *  يقبل 400 فقط فيظهر الخطأ خاماً عند المزوّدين الذين يجيبون 413. */
+export const isContextOverflowError = (error: unknown): boolean => {
+  if (!(error instanceof ApiError)) {
+    return false
+  }
+  if (error.status === 413 || error.serverType === 'context_overflow') {
+    return true
+  }
+  return error.status === 400 && CONTEXT_OVERFLOW_PATTERN.test(error.message)
+}
 
 export type UploadErrorCode = 'fileCountLimit' | 'storageLimit' | 'parseFailed'
 

@@ -42,11 +42,13 @@ const RUNTIME_CACHE_MAX_ENTRIES = 200
 
 const PRECACHE_URLS = [
   '/',
-  'favicon.png',
-  'appicon-192.png',
-  'appicon-512.png',
-  'appicon-512-maskable.png',
-  'apple-touch-icon.png',
+  // v3.8.1 — الأيقونات تُبنى تحت /src/assets/ (vite copy plugin)؛ المسارات الجذرية
+  // القديمة لم تكن موجودة فكان الـ SW يخزّن هيكل الصفحة مكان كل أيقونة.
+  '/src/assets/appicon-32.png',
+  '/src/assets/appicon-192.png',
+  '/src/assets/appicon-512.png',
+  '/src/assets/appicon-512-maskable.png',
+  '/src/assets/apple-touch-icon.png',
   'manifest.webmanifest',
 ]
 

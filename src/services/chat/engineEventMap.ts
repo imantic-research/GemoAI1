@@ -14,13 +14,25 @@ export class EngineStreamFailure extends Error {
   readonly retryable: boolean
   /** HTTP status from the provider, when the failure came from a response. */
   readonly status?: number
+  /** The provider's own error type from a structured JSON body (e.g. auth_session). */
+  readonly serverType?: string
+  /** Retry-After from the provider response, in milliseconds. */
+  readonly retryAfterMs?: number
 
-  constructor(code: string, message: string, retryable: boolean, status?: number) {
+  constructor(
+    code: string,
+    message: string,
+    retryable: boolean,
+    status?: number,
+    extra?: { serverType?: string; retryAfterMs?: number }
+  ) {
     super(message)
     this.name = 'EngineStreamFailure'
     this.code = code
     this.retryable = retryable
     this.status = status
+    this.serverType = extra?.serverType
+    this.retryAfterMs = extra?.retryAfterMs
   }
 }
 
@@ -148,7 +160,10 @@ export const createEngineEventMapper = (options: { model: string }): EngineEvent
           break
         case 'stream.failed':
           finished = true
-          throw new EngineStreamFailure(event.code, event.message, event.retryable, event.status)
+          throw new EngineStreamFailure(event.code, event.message, event.retryable, event.status, {
+            serverType: event.serverType,
+            retryAfterMs: event.retryAfterMs,
+          })
         case 'stream.cancelled':
           finished = true
           closeBlock(out)

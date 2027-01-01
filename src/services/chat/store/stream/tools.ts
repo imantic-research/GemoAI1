@@ -100,6 +100,27 @@ export const executeToolCall = async (
       return
     }
     paired = true
+    /* v3.8.1 (مراجعة مسار المحادثة): نتيجة الأداة كانت تُدفع إلى المسار بلا
+       رسالة assistant التي تحمل tool_calls المقابلة، وsanitizeTrailForModel
+       يسقط أي نتيجة «يتيمة» عند إعادة بناء الطلب. فإذا فشلت الجولة التالية
+       للأدوات (429/شبكة) وأُعيد الإرسال، كان النموذج لا يرى نتائج الأدوات
+       فيعيد استدعاءها (استدعاءات خارجية وبطاقات مكررة). الآن يُقرن كل
+       استدعاء بنتيجته في المسار مرة واحدة. */
+    const announced = ctx.toolTrail.some(
+      (message) =>
+        message.role === 'assistant' &&
+        Array.isArray(message.tool_calls) &&
+        message.tool_calls.some((entry) => entry.id === call.id)
+    )
+    if (!announced) {
+      pushTrail(ctx, {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          { id: call.id, type: 'function', function: { name: call.name, arguments: call.arguments || '{}' } },
+        ],
+      })
+    }
     pushTrail(ctx, {
       role: 'tool',
       tool_call_id: call.id,

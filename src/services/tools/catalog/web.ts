@@ -6,7 +6,7 @@
  * السجل المركزي.
  */
 
-import { searchWeb, type WebHit } from '../../search/webSearch.js'
+import { sanitizeSnippetForPrompt, searchWeb, type WebHit } from '../../search/webSearch.js'
 import { API_ORIGIN } from '../../api/client.js'
 import { validateWebUrl, webUrlGuardVerdict, wrapUntrusted } from '../core/security.js'
 import type { GemoToolDefinition, ToolExecuteResult, ToolContext } from '../core/types.js'
@@ -156,9 +156,17 @@ const webSearchTool: GemoToolDefinition = {
     // turn base so [citation:N] written by the model resolves to the exact N
     // the app's Sources registry renders (chronological, first-seen).
     const base = context.citationBase ?? 0
-    const output = hits
-      .map((hit, index) => `[${base + index + 1}] ${hit.title}\nURL: ${hit.url}\n${hit.snippet.slice(0, 420)}`)
-      .join('\n\n')
+    // v3.8.1 — نفس تحييد مقتطفات البحث وتغليف «محتوى غير موثوق» الذي يستخدمه
+    // مسار البحث التلقائي؛ نتائج أداة web_search كانت تصل النموذج خاماً.
+    const output = wrapUntrusted(
+      hits
+        .map(
+          (hit, index) =>
+            `[${base + index + 1}] ${sanitizeSnippetForPrompt(hit.title)}\nURL: ${hit.url}\n${sanitizeSnippetForPrompt(hit.snippet.slice(0, 420))}`
+        )
+        .join('\n\n'),
+      'web search results'
+    )
     return {
       ok: true,
       summary: `Found ${hits.length} results`,
@@ -507,6 +515,17 @@ const httpRequestTool: GemoToolDefinition = {
       )
     }
     // The proxy route itself is not reachable (static-only preview): direct fetch.
+    // v3.8.1 — المسار المباشر كان بلا حارس URL: طلب إلى عنوان خاص
+    // (192.168.x / 169.254.x) كان ينطلق من جهاز المستخدم. نفس حارس web_open.
+    const directVerdict = validateWebUrl(url)
+    if (!directVerdict.ok) {
+      return {
+        ok: false,
+        summary: 'URL not allowed',
+        output: `http_request refused: ${directVerdict.why}`,
+        reason: 'provider_error',
+      }
+    }
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
     const onAbort = () => controller.abort()

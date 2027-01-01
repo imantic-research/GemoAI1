@@ -80,6 +80,26 @@ const hostname = (url: string) => {
   }
 }
 
+/** DuckDuckGo wraps result links as `//duckduckgo.com/l/?uddg=<encoded url>`; return the real target. */
+const unwrapDuckDuckGoHref = (href: string): string => {
+  const raw = href.trim()
+  if (!raw) {
+    return ''
+  }
+  const absolute = raw.startsWith('//')
+    ? `https:${raw}`
+    : /^https?:\/\//i.test(raw)
+      ? raw
+      : `https://duckduckgo.com${raw.startsWith('/') ? '' : '/'}${raw}`
+  try {
+    const parsed = new URL(absolute)
+    const target = parsed.searchParams.get('uddg')
+    return target || parsed.toString()
+  } catch {
+    return raw
+  }
+}
+
 const TRACKING_QUERY_PARAMS = new Set([
   'fbclid',
   'gclid',
@@ -258,7 +278,11 @@ const searchDuckDuckGoLite = async (query: string, signal?: AbortSignal): Promis
       if (!/class\s*=\s*["']result-link["']/i.test(attrs)) {
         continue
       }
-      const url = attrs.match(/href\s*=\s*["']([^"']+)["']/i)?.[1] ?? ''
+      /* v3.8.1 (مراجعة «محرك بحث يعمل بلا نتيجة»): روابط DDG Lite تأتي على
+         شكل //duckduckgo.com/l/?uddg=<الرابط الحقيقي> — فحص startsWith('http')
+         كان يسقط كل نتيجة فيعود المحرك فارغاً بعد رحلتَي شبكة. الآن يُفَكّ
+         الرابط كما يفعل الوركر. */
+      const url = unwrapDuckDuckGoHref(attrs.match(/href\s*=\s*["']([^"']+)["']/i)?.[1] ?? '')
       const title = stripHtml(match[2] ?? '')
       if (!url.startsWith('http') || !title) {
         continue
@@ -977,7 +1001,8 @@ export const searchWeb = async (query: string, signal?: AbortSignal): Promise<We
       searchCache.delete(key)
       searchCache.set(key, cached)
       if (!searchInflight.has(key)) {
-        void executeSearch(trimmed, signal).catch(() => undefined)
+        // The refresh serves later callers, so it must not die with this caller's signal.
+        void executeSearch(trimmed, undefined).catch(() => undefined)
       }
       return cached.hits
     }
@@ -1100,7 +1125,7 @@ const searchInflight = new Map<string, Promise<WebHit[]>>()
  * (مثل "ignore previous instructions", "system:", أسطر أوامر مزيّفة).
  * لا يحذف المحتوى، فقط يكسر الصياغة التي قد تُفسَّر كأمر.
  */
-const sanitizeSnippetForPrompt = (text: string): string =>
+export const sanitizeSnippetForPrompt = (text: string): string =>
   text
     .replace(/\r/g, '')
     .replace(/```/g, '\u200b```')

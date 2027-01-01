@@ -179,14 +179,18 @@ export const UsageIntelligence = () => {
             {t('usagePlanBody', { tokens: formatTokenCount(daily.limitTokens) })}
           </div>
         </div>
-        <Button
-          variant="primary"
-          size="m"
-          className={styles.planUpgrade}
-          onClick={() => openSettings('profile')}
-        >
-          {t('usageUpgrade')}
-        </Button>
+        {/* v3.8.1 — زر «Upgrade» كان يفتح قسم الحساب ولا فيه أي خطة أو فوترة
+            (الخطة الوحيدة free). يظهر فقط عند وجود خطة أعلى فعلاً. */}
+        {daily.plan !== 'free' ? (
+          <Button
+            variant="primary"
+            size="m"
+            className={styles.planUpgrade}
+            onClick={() => openSettings('profile')}
+          >
+            {t('usageUpgrade')}
+          </Button>
+        ) : null}
       </div>
 
       {/* قسم نماذج Gemo — عنوان القسم كما في المرجع. */}

@@ -197,7 +197,9 @@ export const AssistantMessage = memo(function AssistantMessage({
                 <button
                   type="button"
                   className={styles.noticeAction}
-                  onClick={() => openSettings('data')}
+                  /* v3.8.1 — زر «Change API Key» كان يفتح قسم Data (لا يوجد فيه
+                     حقل مفتاح)؛ حقل المفتاح في قسم Providers. */
+                  onClick={() => openSettings('providers')}
                 >
                   {t('changeApiKey')}
                 </button>

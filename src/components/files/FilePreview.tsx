@@ -19,6 +19,26 @@ const readAsText = (blob: Blob, limit = PREVIEW_TEXT_LIMIT): Promise<string> =>
     ? blob.slice(0, limit).text().then((text) => `${text}\n\n… (truncated at 2 MB)`)
     : blob.text()
 
+/**
+ * v3.8.1 (مراجعة «منطقة مخربة»): الملفات النصية في الرسائل لم تُعاين أبداً —
+ * MessageFile يمرر blobUrl فقط (لا File)، فكان شرط القراءة `source.file` لا
+ * يتحقق أبداً وتبقى المعاينة على «Loading file content…». الآن يُقرأ النص من
+ * كائن Blob خلف الرابط عندما لا يوجد File.
+ */
+const loadPreviewText = async (source: FilePreviewSource): Promise<string> => {
+  if (source.file) {
+    return readAsText(source.file)
+  }
+  if (source.blobUrl) {
+    const response = await fetch(source.blobUrl)
+    if (!response.ok) {
+      throw new Error(`preview fetch failed: ${response.status}`)
+    }
+    return readAsText(await response.blob())
+  }
+  throw new Error('preview has no readable source')
+}
+
 const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewSource }) {
   const t = useTranslate()
   const kind = detectPreviewKind(source.name, source.mime)
@@ -30,8 +50,9 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
 
   useEffect(() => {
     let cancelled = false
-    if (source.file && (kind === 'code' || kind === 'text' || kind === 'markdown' || kind === 'html')) {
-      readAsText(source.file)
+    const textKind = kind === 'code' || kind === 'text' || kind === 'markdown' || kind === 'html'
+    if (textKind && (source.file || source.blobUrl)) {
+      loadPreviewText(source)
         .then((value) => {
           if (!cancelled) {
             setText(value)
@@ -46,7 +67,7 @@ const PreviewBody = memo(function PreviewBody({ source }: { source: FilePreviewS
     return () => {
       cancelled = true
     }
-  }, [source.file, kind])
+  }, [source.file, source.blobUrl, kind])
 
   useEffect(() => {
     let url: string | null = null

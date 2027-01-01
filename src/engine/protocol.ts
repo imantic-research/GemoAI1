@@ -88,6 +88,10 @@ export type StreamEvent =
       retryable: boolean
       /** HTTP status from the provider, when the failure came from a response. */
       status?: number
+      /** The provider's own error type from a structured JSON body (e.g. auth_session). */
+      serverType?: string
+      /** Retry-After from the provider response, in milliseconds. */
+      retryAfterMs?: number
     })
   | (Base & { type: 'stream.cancelled'; reason: string })
 

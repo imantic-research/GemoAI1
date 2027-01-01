@@ -317,7 +317,7 @@ export const createAnthropicAdapter = (options: AnthropicAdapterOptions): Provid
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '')
-      throw errorFromStatus(response.status, detail)
+      throw errorFromStatus(response.status, detail, response.headers)
     }
     if (!response.body) {
       throw new EngineError('protocol', 'The provider returned an empty stream.')

@@ -29,7 +29,7 @@ import { buildToolDeclarations } from '../../../tools/core/registry.js'
 import { buildToolUseDirective } from '../../../tools/core/prompt.js'
 import { estimateToolSpecsTokens } from '../../../tools/tokenEstimate.js'
 import { recordStreamMetrics } from '../../../tools/streamingMetrics.js'
-import { getSkillsPrompt } from '../../../tools/skills.js'
+import { bumpSkillUses, getSkillsPrompt } from '../../../tools/skills.js'
 import { settleToolPhase, setToolPhase } from '../../../tools/toolRuntime.js'
 import type { ToolRunReason } from '../../../tools/types.js'
 import { AUTO_CONTINUE_DELAY_MS, shouldAutoContinue } from '../streamPhases.js'
@@ -310,10 +310,19 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           reasoning: activeReasoning,
           autonomyPrompt,
           memoryContext: ctx.memoryContext ?? undefined,
-          skillsContext:
-            !prepared.prefix && ctx.engineSettings.skillEvolution
-              ? getSkillsPrompt(prepared.question.content) ?? undefined
-              : undefined,
+          /* v3.8.1 — تعطيل «Auto-learn from chats» كان يخفي أيضاً كل مهارة
+             تعلّمها التطبيق سابقاً (الحقن كان مقيّداً بالعلم نفسه). العلم يمنع
+             الحفظ فقط (skill_save)؛ المهارات الموجودة تبقى تُطبَّق. والعدّ
+             `uses` مرة واحدة لكل دورة لا لكل محاولة. */
+          skillsContext: (() => {
+            if (prepared.prefix) return undefined
+            const prompt = getSkillsPrompt(prepared.question.content, false)
+            if (prompt && !ctx.skillsUseTracked) {
+              ctx.skillsUseTracked = true
+              bumpSkillUses(prepared.question.content)
+            }
+            return prompt ?? undefined
+          })(),
           /* v0.7.4 — مهارة مثبّتة من لوحة «/»: توجيه أولوية صريح لهذه الجولة
              (جسم المهارة كامل في سجل المهارات داخل system prompt). */
           skillDirective: ctx.request.skill
@@ -1296,8 +1305,13 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
       .filter((block) => block.type === 'text' && !block.isTemplate && !block.isDelivery)
       .map((block) => (block.type === 'text' ? block.text : ''))
       .join('\n')
-    const extractionContext = getProviderContext()
-    const extractionModel = ctx.requestModel
+    /* v3.8.1 — الاستخلاص كان يُرسل إلى المزوّد «النشط» الآن مع معرّف النموذج
+       الذي طُلب أصلاً؛ إن بدّل التطبيق المزوّد (fallback) أو بدّله المستخدم
+       أثناء الدورة، كان الطلب يذهب بنموذج غير موجود عند ذلك المزوّد (404)
+       ويُبتلع الخطأ فلا تُحفظ ذاكرة تلك الدورة أبداً. الآن يُستخدم المزوّد
+       والنموذج اللذان أجابا فعلاً. */
+    const extractionContext = ctx.attemptedContext ?? getProviderContext()
+    const extractionModel = ctx.attemptedModel ?? ctx.requestModel
     extractionTurnCounter += 1
     const extractionDue =
       extractionTurnCounter % 2 === 0 || userText.trim().length >= 240
@@ -1476,6 +1490,11 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         deletingSessions.has(ctx.sessionId) ||
         !getSession(ctx.sessionId)
       ) {
+        /* v3.8.1 — حذف جلسة خلال فجوة الاستمرار (350ms) كان يعلق الحذف إلى
+           الأبد: removeSessionData ينتظر waitForIdle، وهذا الفرع كان يعود بلا
+           إزالة المتحكم من streaming. نفس تسوية الإلغاء تُفرغ الفتحة فيكتمل
+           الحذف. */
+        cancelScheduledContinuation()
         return
       }
       // إيقاف المستخدم أو إجهاض المراقب خلال فجوة الجدولة: الجولة الملغاة

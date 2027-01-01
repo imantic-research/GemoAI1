@@ -1,7 +1,9 @@
+/* v3.8.1 — النص كان يوجّه النموذج إلى أدوات غير موجودة في هذا التطبيق
+   (read_project_file / preview_run / list_project_files / read_link) فيُصدر
+   استدعاء أداة مجهولة وتُضيّع جولة. الأدوات الحقيقية: web_open وweb_download. */
 export const NON_WEB_URL_GUIDE =
   'This runtime has no local web server: workspace files are NOT served on localhost, 127.0.0.1 or file://. ' +
-  'To inspect a workspace file use read_project_file; to render an HTML page use preview_run; ' +
-  'read_link / web_download only accept absolute public http(s) URLs.'
+  'web_open and web_download only accept absolute public http(s) URLs; a file the user attached is already available to you as an attachment.'
 
 export type WebUrlVerdict = { ok: true } | { ok: false; why: string }
 
@@ -10,7 +12,7 @@ export const validateWebUrl = (raw: string): WebUrlVerdict => {
   if (!url) {
     return {
       ok: false,
-      why: 'the URL is empty. Pass an absolute public http(s) URL, or use read_project_file / preview_run for workspace files.',
+      why: 'the URL is empty. Pass an absolute public http(s) URL; attached files are already available to you as attachments.',
     }
   }
   if (/^(file|ftp|ws|wss|blob|data|chrome|about):/i.test(url)) {
@@ -143,15 +145,15 @@ export const buildNonWebUrlCorrection = (
     const extras = matches.slice(1, 4)
     const action =
       intent === 'read'
-        ? `Call read_project_file with {"path": "${target}"} — that is the real workspace file this address was pointing at.`
-        : `Call read_project_file with {"path": "${target}"} to inspect it (web_download only fetches public http(s) URLs and cannot save a local workspace file).`
+        ? `The address pointed at the attached file "${target}" — its content is already available to you as an attachment; do not fetch it.`
+        : `The address pointed at the attached file "${target}" — use the attachment content you already have; web_download only fetches public http(s) URLs.`
     return {
       ok: false,
       summary: `Workspace file: ${target}`,
       output: [
         `CORRECTED ACTION (do this instead — do NOT retry any file://, localhost or relative URL): ${action}`,
         /\.html?$/i.test(target)
-          ? `To render and visually verify this HTML page, call preview_run with {"entry": "${target}"}.`
+          ? `The attached HTML file "${target}" is already available to you as an attachment.`
           : '',
         extras.length > 0 ? `Other matching workspace paths: ${extras.join(', ')}.` : '',
       ]
@@ -164,8 +166,8 @@ export const buildNonWebUrlCorrection = (
     ok: false,
     summary: `Not in workspace: ${hint.path}`,
     output: [
-      `The address normalizes to workspace path "${hint.path}", but no such file exists in this workspace (call list_project_files to see the real paths).`,
-      'Do NOT retry with another file://, localhost, 127.0.0.1 or relative URL — none of them can ever work. Use list_project_files to find the real path, then read_project_file (or preview_run for HTML).',
+      `The address normalizes to workspace path "${hint.path}", but no attached file matches it.`,
+      'Do NOT retry with another file://, localhost, 127.0.0.1 or relative URL — none of them can ever work. Ask the user to attach the file if you need it.',
     ].join('\n'),
     reason: 'aborted',
   }
