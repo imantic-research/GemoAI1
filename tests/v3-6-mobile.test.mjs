@@ -29,6 +29,7 @@ test('v3.6.0: tables wrap to the card instead of never wrapping; toolbar is in f
   const mobile = css.slice(css.indexOf('@media (max-width: 640px)'))
   assert.ok(!mobile.includes('max-width: 72vw'), 'the 72vw mobile cell cap (wider than the screen) is gone')
   assert.ok(css.includes(".markdown-table-wrapper[data-overflow='end']"), 'scrollable trailing edge fades')
+  assert.ok(/table code \{[^}]*white-space: nowrap/s.test(css), 'identifiers inside cells stay on one line; the table scrolls instead')
   assert.ok(css.includes('.markdown-table-wrapper:dir(rtl)[data-overflow'), 'fade mirrors for RTL (dir="auto") content')
   assert.ok(/@media \(hover: none\), \(max-width: 640px\) \{\s*\.markdown-table-actions \{\s*opacity: 1/.test(css), 'toolbar is visible on touch')
   const tsx = read('src/components/markdown/MarkdownAstRenderer.tsx')

@@ -387,6 +387,11 @@
 .ds-markdown {
   table code {
     font-size: 13px;
+    /* v3.6.0 — المعرّفات داخل الخلايا تبقى كلمة واحدة (لا كسر حرفي على
+     * سبعة أسطر)؛ العمود يأخذ عرضها والجدول يمرّر أفقياً مع تلاشي الحافة. */
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 }
 
