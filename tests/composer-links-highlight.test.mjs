@@ -58,7 +58,7 @@ test('TextHighlighter: wired into markdown ==highlight== and <mark> with RTL/LTR
 
 test('Usage & Data settings: clean ChatGPT-style surfaces keep all real controls wired', () => {
   const usage = read('src/components/settings/UsageIntelligence.tsx')
-  assert.ok(usage.includes('progressTrack') && usage.includes('metricsGrid'), 'horizontal quota meter and 4-column metrics grid present')
+  assert.ok(usage.includes('segmentTrack') && usage.includes('legendGrid') && usage.includes('barsRow'), 'segmented quota meter, legend grid, and 30-day chart present')
   assert.ok(usage.includes('refreshUsageWindow') && usage.includes('clearUsage'), 'live refresh and clear actions intact')
 
   const data = read('src/components/settings/DataSettings.tsx')

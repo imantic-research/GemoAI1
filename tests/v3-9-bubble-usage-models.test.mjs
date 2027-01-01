@@ -6,19 +6,20 @@ import test from 'node:test'
 const root = process.cwd()
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 
-test('user bubble: fixed LTR right-side curved tail with inner unicode-bidi plaintext', () => {
+test('user bubble: fixed LTR soft pill with shared right edge and inner unicode-bidi plaintext', () => {
   const tsx = read('src/components/messages/UserMessage.tsx')
   const css = read('src/components/messages/UserMessage.module.css')
 
   assert.ok(tsx.includes('styles.bubbleWrap'), 'bubble wrapper exists')
-  assert.ok(tsx.includes('styles.bubbleTail'), 'curved tail SVG rendered')
+  assert.equal(tsx.includes('styles.bubbleTail'), false, 'protruding shark-fin SVG tail removed')
   assert.ok(tsx.includes('<span className={styles.bubbleText} dir="auto">'), 'inner text keeps auto bidi')
   assert.ok(!tsx.includes('<div className={styles.bubble} dir="auto">'), 'outer bubble div no longer flips direction')
 
   assert.ok(css.includes('direction: ltr;'), 'bubble container locked to LTR')
   assert.ok(css.includes('unicode-bidi: plaintext;'), 'inner text supports Arabic naturally without flipping UI')
   assert.ok(css.includes('border-radius: 20px;'), 'pill bubble radius applied')
-  assert.ok(css.includes('right: 0;'), 'tail pinned to physical right edge')
+  assert.ok(css.includes('border-end-end-radius: 6px;'), 'soft shared right-edge corner applied')
+  assert.ok(css.includes('var(--dsw-specific-bubble)'), 'native theme bubble surface restored')
 })
 
 test('chat event separators: model switch & checkpoint restore hairline dividers wired into MessageList', () => {

@@ -195,19 +195,6 @@ export const UserMessage = memo(function UserMessage({
                   </button>
                 ) : null}
               </div>
-              <svg
-                className={styles.bubbleTail}
-                width="14"
-                height="20"
-                viewBox="0 0 14 20"
-                fill="none"
-                aria-hidden
-              >
-                <path
-                  d="M0 0 H6 C6 11 8.5 16.5 14 19 C9.5 19.8 4.2 18.8 0 16 Z"
-                  fill="currentColor"
-                />
-              </svg>
             </div>
             </>
           ) : null}

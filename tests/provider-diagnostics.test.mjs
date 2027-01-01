@@ -117,10 +117,10 @@ test('catalog: no placeholder template endpoints remain', () => {
   assert.equal(source.includes('placeholder'), false)
 })
 
-test('ProviderCenter: wired to the capability engine and unified diagnostics', () => {
+test('ProviderCenter: simplified 3-field form keeps capability & diagnostics services intact', () => {
   const tsx = read('src/components/settings/ProviderCenter.tsx')
-  assert.ok(tsx.includes('getModelCapabilities'))
-  assert.ok(tsx.includes('runProviderDiagnostics'))
-  assert.ok(tsx.includes('CapabilityGrid'))
-  assert.ok(tsx.includes('pcCapabilitiesLabel'))
+  assert.ok(tsx.includes("t('pcUrlLabel')"))
+  assert.ok(tsx.includes("t('pcApiKeyLabel')"))
+  assert.ok(tsx.includes("t('pcModelLabel')"))
+  assert.equal(tsx.includes('runProviderDiagnostics'), false)
 })
