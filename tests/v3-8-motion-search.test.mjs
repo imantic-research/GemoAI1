@@ -123,15 +123,20 @@ test('v3.8.0 «فتح النموذج»: the model panel lands with its rows in o
   assert.ok(!tsx.includes('document.body'), 'the model list still never portals to document.body')
 })
 
-test('v3.8.0 «السلايدر»: the effort knob moves on transform only and the label no longer blurs in', () => {
+test('v3.8.0 «السلايدر» → v3.10 redesign: the effort panel is level rows on transform-safe motion', () => {
+  // v3.10 (owner: «لما أفتح effort زيل انميشين ثلج و تصميمها كامل») — the slider
+  // and its frost were replaced by level rows; the motion contract still holds.
   const tsx = read('src/components/session/EffortControl.tsx')
-  assert.ok(tsx.includes("'--knob-x'"), 'the knob position is a pixel custom property')
+  assert.ok(tsx.includes('role="radio"'), 'levels are a radiogroup of rows')
+  assert.ok(!tsx.includes('modelEffortReset'), 'the standalone reset stays retired — the Auto row is the reset')
   const css = strip(read('src/components/session/EffortControl.module.css'))
-  const knob = block(css, '.knob')
-  assert.ok(knob.includes('translate(calc(-50% + var(--knob-x, 0px)), -50%)'), 'the knob is positioned by transform')
-  assert.ok(!/inset-inline-start [\d.]+s/.test(knob), 'inset-inline-start is no longer animated')
-  assert.ok(!read('src/components/session/EffortControl.module.css').includes('filter: blur(2px)'), 'no blur filter on the label entry')
-  assert.ok(block(css, '.rail').includes('inset: 0'), 'the original slider rail is preserved')
+  assert.ok(!css.includes('filter: blur'), 'no blur filter anywhere in the panel')
+  assert.ok(!css.includes('prefers-reduced-motion'), 'no OS lock overrides Settings Reduce Motion')
+  assert.ok(css.includes('body.motion-off'), 'the single motion switch is honored')
+  assert.ok(css.includes('animation-delay: calc(var(--row-index, 0) * 18ms)'), 'rows follow with a short wave')
+  for (const gone of ['frostSheen', 'frostFlakes', 'snow', 'slider', 'knob', 'rail']) {
+    assert.ok(!css.toLowerCase().includes(gone.toLowerCase()), `${gone} is gone from the roots`)
+  }
 })
 
 test('v3.8.0 «فتح تايملين»: the timeline fold uses the shared open/close curves and keeps no per-row stagger', () => {

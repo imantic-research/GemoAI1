@@ -1,5 +1,58 @@
 # Changelog
 
+## 3.10.0 — Ask UI safety net, effort redesign, ChatGPT-style memory, prompt seeds removed
+
+_2027-01-02_
+
+Ordered by the project owner after a live failure («اسئلة في عوض يطلع واجه ask
+ui لا بل طلع في شات هيك أكبر مشكلة … صلحها من policy prompt … و زيل انميشين
+ثلج و تصميمها كامل … مثل الموجودة في ChatGPT … دقق في مقاسات الهاتف»).
+
+### The ask UI (the big one)
+- **The prompt contract is absolute now**: ONE `gemo-interactive` card is the
+  ONLY question surface. Asking in prose is named as a format violation, with
+  a WRONG (prose numbered questions) / RIGHT (the fence) contrast — negative
+  few-shot examples raise format compliance. ASK_POLICY, INTERACTIVE_CARDS and
+  DO_NOT_LIST all carry the rule.
+- **A deterministic safety net**: when a model still asks in prose, the
+  trailing question block of a settled reply is converted into the same docked
+  question card (`proseAskOf`): 2–4 question groups at the end of a short
+  reply with an explicit ask signal, sub-options folded into their question,
+  and a short closing line allowed. Riddles, interview question lists, single
+  questions, fenced replies and substantive answers are left alone (pinned by
+  tests, including the owner's exact transcript). The questions leave the
+  displayed reply text (same contract as the fence); the stored text keeps
+  them so the model still sees its questions and the user's answers.
+
+### Effort — redesigned, snow removed
+- The composer snow overlay, the slider frost sheen and the snow-dust flakes
+  are deleted from the roots. The effort panel is now **level rows** in the
+  model-panel language: Auto plus the levels the model actually supports, each
+  with a one-line hint and a check that draws in on selection; arrow keys move
+  the selection, Escape closes, RTL and phone widths hold. The standalone
+  reset button stays retired — the Auto row is the reset.
+
+### Memory — the ChatGPT-style page
+- Settings → Memory is the quiet list of **what Gemo knows about you**: every
+  live memory as a paragraph with its date, pinned memories first and marked,
+  a delete button per memory and a two-step Clear all. The stats, activity
+  log, search, chips and export/import are retired from the page (the store
+  and the extractor are untouched).
+
+### Prompts — the built-ins are gone from the system
+- The twelve built-in prompt seeds are removed from the store; a fresh
+  install seeds nothing and a stored copy from the old generation is purged
+  once on read. The section shows only the user's prompts with create / edit
+  / delete / Use in chat.
+
+### Prompt quality (research applied)
+- REASONING_DISCIPLINE gains the plan-verify rule: verify each step's actual
+  result before building on it; when a step fails, say so and switch approach.
+
+Tests: tests/v3-10-ask-ui.test.mjs (8); the memory, prompt, effort and snow
+contracts updated deliberately; full CI gate green (806).
+
+
 ## 3.9.0 — Guest device credential, engine human-wait protocol, rolling compaction, server feature flags, Memory bank, Prompt library, Integrations controls, the dissolving image edge
 
 _2027-01-02_

@@ -62,11 +62,15 @@ test('panel polish: translations shortened and small-phone sizes are precise', (
   }
 })
 
-test('panel polish: effort label animates without Thinking and keeps the original rail', () => {
+test('panel polish → v3.10: the effort panel is level rows, no slider, no Thinking label', () => {
   const tsx = read('src/components/session/EffortControl.tsx')
   assert.ok(!tsx.includes('styles.sub'), 'the adjacent Thinking label is removed')
-  assert.ok(tsx.includes('previewLabel'), 'the label follows the dragged effort level')
+  // v3.10 (owner: «تصميمها كامل») — rows replace the slider; the value line still animates.
+  assert.ok(tsx.includes('role="option"'), 'levels are selectable rows')
+  assert.ok(tsx.includes('styles.headValue'), 'the value line follows the selected level')
+  for (const gone of ['previewLabel', 'styles.rail', 'styles.knob', 'styles.track', 'fractionFromClientX']) {
+    assert.ok(!tsx.includes(gone), `${gone} removed with the slider`)
+  }
   const css = read('src/components/session/EffortControl.module.css')
-  assert.ok(css.includes('effort-value-in'), 'the effort label has a dedicated enter animation')
-  assert.ok(block(css, '.rail').includes('inset: 0'), 'the original slider rail is preserved')
+  assert.ok(css.includes('effort-value-in'), 'the value line has a dedicated enter animation')
 })

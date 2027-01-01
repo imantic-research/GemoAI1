@@ -266,6 +266,8 @@ test('الأسلاك: الذاكرة الجديدة موصولة والقديم�
   assert.ok(nav.includes("memory: 'memory'") && nav.includes("usage: 'usage'") && nav.includes("account: 'profile'"))
   assert.ok(nav.includes("plugins: 'plugins'"), '/plugins alias exists')
 
-  const studio = read('src/components/settings/MemoryStudio.tsx')
-  assert.ok(studio.includes('sessionRecapCount'), 'memory studio shows recalled conversations')
+  // v3.10 — the memory page is the ChatGPT-style summaries list (owner order);
+  // recalled conversations still work in chat through buildSessionMemoryPrompt.
+  const turnContext = read('src/services/chat/store/stream/context.ts')
+  assert.ok(turnContext.includes('buildSessionMemoryPrompt'), 'turn context still recalls past conversations')
 })

@@ -496,3 +496,190 @@ export const composeQuestionnaireReply = (
   })
   return lines.join('\n')
 }
+
+/* ---------------------------------------------------------------------------
+ * v3.10 — شبكة أمان الأسئلة النصية (أمر المالك: «اسئلة في عوض يطلع واجه ask
+ * ui لا بل طلع في شات — أكبر مشكلة»). التوجيه في البرومبت يمنع النموذج من
+ * سؤال المستخدم نصًا، وحين يخالفه رغم ذلك (نموذج أصغر أو لغة مختلطة) تلتقط
+ * هذه الطبقة سؤال الاستيضاح النصي وتعرضه في بطاقة الحوض نفسها التي تعرض
+ * سياج gemo-interactive — بلا تغيير في النص المخزَّن (النموذج يرى أسئلته
+ * وأجوبة المستخدم كما هي) وبلا اختلاق: الأسئلة هي أسئلة النموذج نفسه.
+ * ------------------------------------------------------------------------- */
+
+/** سطر ينتهي بعلامة استفهام (مع زخرفة ماركدون مسموحة في الذيل). */
+const QUESTION_TAIL_RE = /[؟?]\s*[)\]]?\**\s*[.،,]?\s*$/
+/** سؤال مرقّم يبدأ مجموعة: «1.» / «**2)**» / «- 3.» */
+const NUMBERED_LINE_RE = /^\s*(?:[-*•]\s*)?(?:\*\*)?\(?\d{1,2}[.)](?:\*\*)?\s+/
+/** بادئات الزخرفة التي تُنزع قبل قراءة نص السؤال. */
+const DECORATION_RE = /^\s*(?:[-*•]\s+|(?:\*\*)?\(?\d{1,2}[.)]\s+(?:\*\*)?|\*\*)/
+/** إشارة الاستيضاح في المقدمة: النموذج يقول إنه يسأل قبل أن يسأل. */
+const ASK_LEADIN_RE =
+  /(خلني أسأل|أسألك|أسئلة سريعة|سؤال سريع|جاوبني|وضّح لي|وضح لي|قصدك بـ|وش تبي|وش تبغى|شلون تفضّل|شلون تفضل|أخبرني عن|صف لي|حدّد لي|حدد لي|let me ask|a few questions|quick questions|tell me (?:what|which|how)|what (?:exactly )?do you (?:mean|want|need|prefer)|which (?:one )?do you (?:prefer|want|need)|how (?:do|would|should) you (?:want|prefer|like)|help me understand|clarif)/i
+/** بدائل داخل السؤال («جدول ولا مخطط؟») — إشارة قوية أنه استيضاح لا محتوى. */
+const ALTERNATIVES_RE = /(\bأو\b|\bولا\b|\bأم\b|\bor\b|\bvs\.?\b| \/ )/i
+/** رد الاستيضاع الخالص قصير بطبيعته؛ أطول من هذا فليس استيضاحًا. */
+const PROSE_ASK_MAX_CHARS = 2400
+const PROSE_ASK_MAX_LEADIN = 400
+
+const stripDecoration = (line: string): string =>
+  line.replace(DECORATION_RE, '').replace(/\s+$/g, '').replace(/^\*\*/, '').replace(/\*\*$/, '').trim()
+
+const cleanQuestionText = (line: string): string =>
+  stripDecoration(line)
+    .replace(/[؟?]\s*[)\]]?\s*[.،,]?\s*$/, '')
+    .trim()
+
+export type ProseAsk = {
+  spec: InteractiveSpec
+  /** [start, end) داخل نص الماركدون الكامل — ما يُرفع من العرض إلى البطاقة. */
+  range: [number, number]
+}
+
+/**
+ * يكتشف رد «أسئلة استيضاح نصية» في نهاية الإجابة ويعيده كبطاقة، أو null.
+ * العقد صارم كي لا يلمس محتوى ينتهي بالأسئلة بطبيعته (قوائم ألغاز، أسئلة
+ * مقابلات، تمارين): لا سياج، رد قصير، كتلة أسئلة لاحقة (2–4 مجموعات)،
+ * مقدمة قصيرة، وإشارة استيضاح صريحة في المقدمة أو بدائل داخل الأسئلة.
+ */
+export const proseAskOf = (markdown: string): ProseAsk | null => {
+  if (!markdown || markdown.includes(INTERACTIVE_FENCE)) {
+    return null
+  }
+  if (/```|~~~/.test(markdown)) {
+    return null
+  }
+  const text = markdown.replace(/\s+$/, '')
+  if (text.length === 0 || text.length > PROSE_ASK_MAX_CHARS) {
+    return null
+  }
+
+  // مواضع الأسطر + جمع كتلة الأسئلة اللاحقة (يسمح بسطر فارغ واحد بين المجموعات).
+  const lines: { start: number; text: string }[] = []
+  let offset = 0
+  for (const line of text.split('\n')) {
+    lines.push({ start: offset, text: line })
+    offset += line.length + 1
+  }
+  /* ذيل ختامي قصير بعد الأسئلة («جاوبني وأجهزه لك على طول!») — يُضمّن مع
+   * الكتلة في العرض لأنه جزء من الطلب، لكنه ليس سؤالًا. */
+  let cursor = lines.length - 1
+  while (cursor >= 0 && lines[cursor].text.trim() === '') {
+    cursor -= 1
+  }
+  const closerLines: string[] = []
+  while (cursor >= 0 && closerLines.length < 2) {
+    const raw = lines[cursor].text.trim()
+    if (raw === '') {
+      cursor -= 1
+      continue
+    }
+    if (QUESTION_TAIL_RE.test(stripDecoration(raw))) {
+      break
+    }
+    if (raw.length > 120) {
+      return null
+    }
+    closerLines.unshift(raw)
+    cursor -= 1
+  }
+
+  const block: { start: number; text: string }[] = []
+  let index = cursor
+  let skippedBlank = false
+  while (index >= 0) {
+    const line = lines[index]
+    const raw = line.text.trim()
+    if (raw === '') {
+      if (block.length === 0) {
+        break
+      }
+      if (skippedBlank) {
+        break
+      }
+      skippedBlank = true
+      index -= 1
+      continue
+    }
+    if (!QUESTION_TAIL_RE.test(stripDecoration(raw))) {
+      break
+    }
+    skippedBlank = false
+    block.unshift(line)
+    index -= 1
+  }
+  if (block.length < 2 || block.length > 12) {
+    return null
+  }
+
+  // تجميع: الأسطر المرقّمة رؤوس مجموعات، وما بينها أسطر فرعية تنضم إليها.
+  const numberedIndexes = block
+    .map((line, position) => (NUMBERED_LINE_RE.test(line.text) ? position : -1))
+    .filter((position) => position >= 0)
+  const groups: string[][] = []
+  if (numberedIndexes.length > 0) {
+    for (let position = 0; position < block.length; position += 1) {
+      if (NUMBERED_LINE_RE.test(block[position].text)) {
+        groups.push([block[position].text])
+      } else if (groups.length > 0) {
+        groups[groups.length - 1].push(block[position].text)
+      }
+    }
+  } else {
+    for (const line of block) {
+      groups.push([line.text])
+    }
+  }
+  if (groups.length < 2 || groups.length > 4) {
+    return null
+  }
+  const questions = groups.map((group) => {
+    const head = cleanQuestionText(group[0] ?? '')
+    const extras = group
+      .slice(1)
+      .map((line) => cleanQuestionText(line))
+      .filter((part) => part.length > 0)
+    return [head, ...extras].filter(Boolean).join(' / ').slice(0, 200)
+  })
+  if (questions.some((question) => question.length < 3)) {
+    return null
+  }
+
+  const leadIn = text.slice(0, block[0].start).trim()
+  if (leadIn.length > PROSE_ASK_MAX_LEADIN) {
+    return null
+  }
+  const askSignal =
+    ASK_LEADIN_RE.test(leadIn) ||
+    closerLines.some((line) => ASK_LEADIN_RE.test(line)) ||
+    questions.some((question) => ALTERNATIVES_RE.test(question))
+  if (!askSignal) {
+    return null
+  }
+
+  const headline =
+    (leadIn ? leadIn.split('\n').map((line) => line.trim()).filter(Boolean).at(-1) : '') ||
+    questions[0]
+  const spec: InteractiveSpec = {
+    kind: 'clarify',
+    question: headline.replace(/[:：]\s*$/, '').slice(0, 200),
+    options: [],
+    questions,
+    multi: false,
+    allowCustom: true,
+    skippable: true,
+  }
+  return { spec, range: [block[0].start, text.length] }
+}
+
+/** بطاقات الأسئلة المعلّقة لآخر رد: سياج النموذج أولًا، ثم شبكة أمان النص. */
+export const pendingQuestionSpecsOf = (
+  markdown: string,
+  options?: { allowProse?: boolean }
+): InteractiveSpec[] => {
+  const cards = interactiveCardsOf(markdown)
+  if (cards.length > 0 || options?.allowProse === false) {
+    return cards
+  }
+  const prose = proseAskOf(markdown)
+  return prose ? [prose.spec] : cards
+}
