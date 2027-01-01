@@ -38,8 +38,11 @@ test('esbuild satisfies Vite 8 peerOptional range so npm install never hits ERES
   assert.ok(viteEntry, 'vite is in the lockfile')
 })
 
-test('vite config is native-loader safe: no __dirname in vite.config.ts', () => {
+test('vite config is native-loader safe and Node-version independent: no __dirname', () => {
   const viteConfig = readFileSync(resolve(root, 'vite.config.ts'), 'utf8')
-  assert.equal(viteConfig.includes('__dirname'), false, 'use import.meta.dirname (Vite native config loader)')
-  assert.ok(viteConfig.includes('import.meta.dirname'))
+  // Code usage only — the explanatory comment may name both identifiers.
+  const code = viteConfig.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  assert.equal(/\b__dirname\b/.test(code), false, '__dirname is rejected by the native config loader')
+  assert.equal(/import\.meta\.dirname/.test(code), false, 'import.meta.dirname needs Node >= 20.11; derive the path from import.meta.url instead')
+  assert.ok(viteConfig.includes('fileURLToPath(new URL(\'.\', import.meta.url))'), 'project dir derives from import.meta.url')
 })

@@ -418,7 +418,7 @@ export const MarkdownAstRenderer = memo(function MarkdownAstRenderer({
 
   return useMemo(
     () => (
-      <div className={clsx('ds-markdown', className)} dir="auto">
+      <div className={clsx('ds-markdown', className)} dir="auto" data-streaming={loading ? '' : undefined}>
         {}
         <MarkdownBlockContentOrDefinitionContent
           nodes={ast.children as Array<BlockContent | DefinitionContent>}

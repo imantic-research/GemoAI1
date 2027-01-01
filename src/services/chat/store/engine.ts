@@ -22,7 +22,7 @@ import { buildTokenParameters, stripTokenParameters } from '../../tokens/request
 import type { ToolRunReason } from '../../tools/types.js'
 import { notifyProviderError, notifyTaskDone } from '../../notifications/store.js'
 import { getVisibleMessages } from '../branches.js'
-import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, planContextRounds, toOpenAIMessages } from '../openaiRequest.js'
+import { UNKNOWN_CONTEXT_WINDOW_TOKENS, loadImageDataUrls, loadTextAttachments, planContextRounds, textAttachmentLimitsFor, toOpenAIMessages } from '../openaiRequest.js'
 import { digestEarlierRounds } from '../historyDigest.js'
 import { getContextRounds } from '../reply.js'
 import { autoCompactContext, ensureAutoCompactSummary } from '../autoCompact.js'
@@ -540,7 +540,7 @@ export const buildOpenAIRequest = async (
   // فتُختصر المدة إلى أقصى قراءة واحدة بدل مجموع القراءات.
   const [images, texts] = await Promise.all([
     vision ? loadImageDataUrls(question.files) : Promise.resolve(new Map<string, string>()),
-    loadTextAttachments(scopedFiles),
+    loadTextAttachments(scopedFiles, undefined, textAttachmentLimitsFor(contextLength)),
   ])
   const questionImages = question.files.filter((file) => file.isImage)
   const visionHonestyNotice =

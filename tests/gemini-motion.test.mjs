@@ -19,7 +19,6 @@ const loadTs = async (rel) => {
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)
 }
 
-const pulseMath = await loadTs('src/components/chatInput/pulseMath.ts')
 const thinkSplitter = await loadTs('src/engine/thinkTagSplitter.ts')
 const snowMath = await loadTs('src/components/chatInput/snowMath.ts')
 const composerBidi = await loadTs('src/components/chatInput/composerBidi.ts')
@@ -38,72 +37,21 @@ test('ChatGPT ModelIntensitySlider files and ChatInput mount are fully removed',
   assert.ok(!chatInput.includes('ModelIntensitySlider'), 'ChatInput no longer imports or mounts ModelIntensitySlider')
 })
 
-test('pulseMath: attack/decay envelope peaks early and fades quietly', () => {
-  const start = pulseMath.computePulseEnvelope(0, false)
-  const peak = pulseMath.computePulseEnvelope(0.45, false)
-  const violet = pulseMath.computePulseEnvelope(0.85, false)
-  const quiet = pulseMath.computePulseEnvelope(2.4, false)
-  const still = pulseMath.computePulseEnvelope(0, true)
-
-  assert.equal(start.strength, 0)
-  assert.ok(peak.strength > 0.95, `peak strength=${peak.strength}`)
-  assert.ok(violet.strength > 0.5 && violet.strength < peak.strength)
-  assert.ok(quiet.strength > 0.25 && quiet.strength < 0.45, `quiet floor=${quiet.strength}`)
-  assert.ok(still.strength > 0.3 && still.strength < 0.6, `still strength=${still.strength}`)
-  // Hue sweeps from red/coral (~36 deg) through magenta/violet toward blue (~252 deg)
-  assert.notEqual(Math.round(start.hueDeg), Math.round(violet.hueDeg))
-})
-
-test('pulseMath: the Soft theme walks a warm hue path and never lands in the cold blue range', () => {
-  for (let phase = 0; phase < pulseMath.PULSE_PERIOD_SEC; phase += 0.05) {
-    const soft = pulseMath.computePulseEnvelope(phase, false, 'soft').hueDeg
-    const cold = soft > 170 && soft < 270
-    assert.equal(cold, false, `soft hue ${soft.toFixed(1)}deg at phase ${phase.toFixed(2)} is cold`)
-    const dark = pulseMath.computePulseEnvelope(phase, false, 'dark').hueDeg
-    assert.ok(dark >= 0 && dark < 360)
+test('Gemini pulse is completely removed from the design (v3.5.0 owner order)', () => {
+  for (const rel of [
+    'src/components/chatInput/ComposerLightPulse.tsx',
+    'src/components/chatInput/ComposerLightPulse.module.css',
+    'src/components/chatInput/pulseMath.ts',
+  ]) {
+    assert.equal(existsSync(resolve(root, rel)), false, `${rel} must be deleted`)
   }
-  // Dark and light keep the Gemini sweep: the resting hue is indigo (~238 deg)
-  const rest = pulseMath.computePulseEnvelope(2.4, false, 'dark')
-  assert.ok(rest.hueDeg > 220 && rest.hueDeg < 260, `dark resting hue=${rest.hueDeg}`)
-  const softRest = pulseMath.computePulseEnvelope(2.4, false, 'soft')
-  assert.ok(softRest.hueDeg > 320 || softRest.hueDeg < 60, `soft resting hue=${softRest.hueDeg} must be warm`)
-})
-
-test('pulseMath: wrapPhaseSec clamps invalid/negative inputs safely and scales star pitch across viewports', () => {
-  assert.equal(pulseMath.wrapPhaseSec(-1), 0)
-  assert.equal(pulseMath.wrapPhaseSec(Number.NaN), 0)
-  assert.ok(Math.abs(pulseMath.wrapPhaseSec(4.0) - 0.5) < 1e-6)
-  assert.equal(pulseMath.computeStarPitch(390), 8.2)
-  assert.equal(pulseMath.computeStarPitch(760), 10.4)
-  assert.equal(pulseMath.computeStarPitch(1100), 12.2)
-  assert.equal(pulseMath.computeStarPitch(1440), 13.8)
-})
-
-test('pulseMath: sampleStarCell lights the halo above and the sparkle below the capsule, never inside it', () => {
-  const env = pulseMath.computePulseEnvelope(0.45, false)
-  const geometry = { width: 400, height: 310, capsuleTop: 190, capsuleBottom: 250, clipLeft: 0, clipRight: 400 }
-  const darkTone = pulseMath.PULSE_TONE.dark
-  const lightTone = pulseMath.PULSE_TONE.light
-  const haloCell = pulseMath.sampleStarCell(200, 150, geometry, env, 1, darkTone)
-  const lightCell = pulseMath.sampleStarCell(200, 150, geometry, env, 1, lightTone)
-  const edgeCell = pulseMath.sampleStarCell(0, 150, geometry, env, 1, darkTone)
-  const insideCapsule = pulseMath.sampleStarCell(200, 220, geometry, env, 1, darkTone)
-  const underCell = pulseMath.sampleStarCell(200, 266, geometry, env, 1, darkTone)
-  const farAbove = pulseMath.sampleStarCell(200, 20, geometry, env, 1, darkTone)
-
-  assert.ok(haloCell && haloCell.opacity > 0 && haloCell.radius > 0, 'halo band just above the capsule is lit')
-  assert.ok(lightCell && lightCell.opacity < haloCell.opacity, 'light theme stays softer than dark')
-  assert.equal(edgeCell, null, 'left edge feathers smoothly to invisible')
-  assert.equal(insideCapsule, null, 'the capsule area itself is never painted (the box covers it)')
-  assert.ok(underCell && underCell.opacity > 0, 'sparkle band beneath the capsule is lit')
-  assert.equal(farAbove, null, 'the field no longer floods the message area high above the composer')
-
-  // Edge feathering inside clipped pane next to sidebar
-  assert.equal(pulseMath.computeVisibleEdgeFeather(100, 100, 900, 100), 0)
-  assert.equal(pulseMath.computeVisibleEdgeFeather(500, 100, 900, 100), 1)
-  assert.equal(pulseMath.computeVisibleEdgeFeather(900, 100, 900, 100), 0)
-  const shimmer = pulseMath.computeStarShimmer(2, 5, 1.0)
-  assert.ok(shimmer > 0.7 && shimmer < 1.2)
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(!chatInput.includes('ComposerLightPulse'), 'ChatInput no longer mounts the pulse')
+  assert.ok(!chatInput.includes('pulseKey') && !chatInput.includes('pulseMuted'), 'no pulse state left in the composer')
+  assert.ok(!chatInput.includes('data-composer-capsule'), 'pulse-only capsule anchor is gone')
+  const sessionCss = read('src/components/session/SessionView.module.css')
+  assert.ok(sessionCss.includes('padding-bottom: 18px;'), 'composer breathing gap is back to the owner-tuned 18px')
+  assert.equal(existsSync(resolve(root, 'src/components/chatInput/ComposerSnowOverlay.tsx')), true, 'the effort-panel snow overlay is unrelated and stays')
 })
 
 test('Gemini morph loading animation is fully removed from the design', () => {
@@ -120,55 +68,16 @@ test('Gemini morph loading animation is fully removed from the design', () => {
   assert.ok(app.includes("t('sessionLoading')"), 'plain loading text remains as the loading state')
 })
 
-test('ComposerLightPulse and EffortControl obey the single Settings Reduce Motion contract (body.motion-off)', () => {
-  const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
-  assert.ok(pulseCss.includes('pointer-events: none'), 'pulse layer cannot intercept input')
-  assert.ok(!pulseCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
-  assert.ok(pulseCss.includes('body.motion-off'))
-
-  const pulseTsx = read('src/components/chatInput/ComposerLightPulse.tsx')
-  assert.ok(pulseTsx.includes('isMotionOff'), 'pulse reads Settings Reduce Motion contract')
-  assert.ok(!pulseTsx.includes('prefers-reduced-motion'), 'pulse does not lock to OS setting')
-
-  const chatInput = read('src/components/chatInput/ChatInput.tsx')
-  assert.ok(chatInput.includes('sendingRef'), 'prevents duplicate rapid submissions')
-  assert.ok(chatInput.includes('<ComposerLightPulse'))
-  assert.ok(chatInput.includes('data-composer-pressed'))
-
+test('EffortControl obeys the single Settings Reduce Motion contract (body.motion-off)', () => {
   const effortCss = read('src/components/session/EffortControl.module.css')
   assert.ok(effortCss.includes('effort-frost-sweep'), 'frost sheen animation present')
   assert.ok(effortCss.includes('effort-snow-drift'), 'crystalline snow-dust animation present')
   assert.ok(!effortCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
   assert.ok(effortCss.includes('body.motion-off'))
-})
 
-test('Gemini pulse audit: continuous phase, theme tones, batched stars, and clean composer border', () => {
-  const pulseTsx = read('src/components/chatInput/ComposerLightPulse.tsx')
-  const resetCount = pulseTsx.split('pulseStartRef.current = performance.now()').length - 1
-  assert.equal(resetCount, 1, 'pulse phase resets only on focus/tap (pulseKey), never on loop restart')
-  assert.ok(pulseTsx.includes('data-ds-soft-theme'), 'pulse reads the soft theme')
-  assert.ok(pulseTsx.includes("addEventListener('resize'"), 'pulse rebuilds its backing store on DPR/zoom resize')
-  assert.ok(pulseTsx.includes('addFourPointStar'), 'stars are batched into shared paths per tone bucket')
-  assert.ok(pulseTsx.includes('PULSE_TONE'), 'star tone adapts to light/dark/soft themes')
-  assert.ok(pulseTsx.includes('[data-composer-capsule]'), 'pulse measures the real composer capsule to anchor the light under it')
-  assert.ok(pulseTsx.includes('computeBodySignature'), 'only a real theme/motion change re-measures the canvas')
-  assert.ok(pulseTsx.includes('}, [])'), 'observers and listeners are created once per mount, not on every focus/blur')
-  assert.ok(typeof pulseMath.addFourPointStar === 'function', 'batched star path helper is exported')
-
-  const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
-  assert.ok(pulseCss.includes('data-ds-soft-theme'), 'ambient pool has a soft-theme variant')
-  assert.ok(pulseCss.includes('body.motion-off'), 'Reduce Motion still hides the pulse')
-  // v3.4.0 — the pulse lives under the composer: the layer sinks below the capsule
-  assert.ok(pulseCss.includes('--pulse-sink'), 'pulse layer sinks below the capsule so the under-glow is visible')
-  assert.ok(/\.active \.bottomGlow\s*\{[^}]*opacity:\s*0\.\d+/.test(pulseCss), 'under-light bar is visible when active')
-
-  const composerCss = read('src/components/chatInput/ChatInput.module.css')
-  assert.ok(!composerCss.includes('--gemo-composer-ambient'), 'composer ambient/lift shadows are removed')
-  assert.ok(!composerCss.includes('--gemo-composer-focus-ring'), 'composer focus glow ring is removed')
-  assert.ok(composerCss.includes('--gemo-composer-border:'), 'composer border is one precise hairline token')
-  const wrapperBlock = composerCss.slice(composerCss.indexOf('.wrapper {'))
-  assert.ok(wrapperBlock.slice(0, 900).includes('box-shadow: none'), 'composer capsule has no shadow')
-  assert.ok(wrapperBlock.slice(0, 900).includes('border: 1px solid var(--gemo-composer-border)'), 'composer is defined by its hairline border')
+  const chatInput = read('src/components/chatInput/ChatInput.tsx')
+  assert.ok(chatInput.includes('sendingRef'), 'prevents duplicate rapid submissions')
+  assert.ok(chatInput.includes('data-composer-pressed'))
 })
 
 test('thinking stream: think tags only close on their own closing tag and stream tail pins before paint', () => {
@@ -211,7 +120,7 @@ test('UI fixes: dot-free welcome, mobile New Chat icon, centered frosted effort 
   const conditionalEnd = mobileHeader.indexOf(')}', ternaryIndex)
   const newChatIndex = mobileHeader.lastIndexOf('IconNewChatOutline20')
   assert.ok(ternaryIndex !== -1 && conditionalEnd > ternaryIndex, 'title conditional exists')
-  assert.ok(newChatIndex > conditionalEnd, 'newChat icon renders unconditionally after title block')
+  assert.ok(newChatIndex > conditionalEnd, 'new-chat icon renders unconditionally after title block')
 
   const effortTsx = read('src/components/session/EffortControl.tsx')
   assert.ok(!effortTsx.includes('hintDot'), 'colored dot beside effort label is removed')
@@ -232,42 +141,8 @@ test('UI fixes: dot-free welcome, mobile New Chat icon, centered frosted effort 
   assert.ok(chatInput.includes('<ComposerSnowOverlay'), 'composer mounts falling snow overlay')
 })
 
-test('Wide seamless Gemini pulse, iPhone Notifications sheet, Arabic RTL composer, and cross-browser mic', () => {
-  // 1. Full-width seamless Gemini pulse (no cropped rectangle or clipped edges)
-  const pulseCss = read('src/components/chatInput/ComposerLightPulse.module.css')
-  assert.ok(pulseCss.includes('100vw'), 'pulse stretches smoothly across viewport width')
-  assert.ok(!pulseCss.includes('-webkit-mask-image'), 'avoids heavy stacked compositor masks')
-  const sessionCss = read('src/components/session/SessionView.module.css')
-  assert.ok(sessionCss.includes('overflow: hidden'), 'clips wide decorative pulse cleanly inside SessionView')
-
-  const env = pulseMath.computePulseEnvelope(0.45, false)
-  const wide = { width: 1200, height: 310, capsuleTop: 190, capsuleBottom: 250, clipLeft: 0, clipRight: 1200 }
-  const tone = pulseMath.PULSE_TONE.dark
-  assert.equal(pulseMath.sampleStarCell(600, 4, wide, env, 1.2, tone), null, 'top border feathers smoothly to zero')
-  assert.equal(pulseMath.sampleStarCell(600, 306, wide, env, 1.2, tone), null, 'bottom border feathers smoothly to zero')
-
-  // The hero pool is anchored to the capsule's bottom edge: expanding the inline
-  // panel grows the canvas upward but the light never drifts away from the box.
-  const poolsShort = pulseMath.computeGlowPools(wide, env, tone)
-  const tall = { ...wide, height: 420, capsuleTop: 130, capsuleBottom: 190 }
-  const poolsTall = pulseMath.computeGlowPools(tall, env, tone)
-  assert.equal(poolsShort.under.cy, wide.capsuleBottom + 8, 'under-glow sits just beneath the capsule')
-  assert.ok(poolsShort.under.cy > poolsShort.under.cy - 1 && poolsShort.wingLeft.cy <= wide.capsuleBottom, 'wings flank the lower half')
-  assert.equal(poolsTall.under.cy - tall.capsuleBottom, poolsShort.under.cy - wide.capsuleBottom, 'anchor offset is identical for any canvas height')
-  assert.ok(poolsShort.under.alpha > 0 && poolsShort.under.rx > poolsShort.wingLeft.rx, 'under-glow is the widest, brightest pool')
-
-  // Body signature: theme and motion only — unrelated class toggles are ignored
-  const body = (attrs, cls) => ({
-    hasAttribute: (name) => attrs.includes(name),
-    classList: { contains: (name) => cls.includes(name) },
-  })
-  assert.equal(pulseMath.computeBodySignature(body([], []), false), 'light|live')
-  assert.equal(pulseMath.computeBodySignature(body(['data-ds-dark-theme'], ['modal-open']), false), 'dark|live')
-  assert.equal(pulseMath.computeBodySignature(body(['data-ds-dark-theme'], ['motion-off']), false), 'dark|still')
-  assert.equal(pulseMath.computeBodySignature(body(['data-ds-dark-theme', 'data-ds-soft-theme'], []), true), 'soft|still')
-  assert.equal(pulseMath.resolvePulseTheme(body(['data-ds-dark-theme', 'data-ds-soft-theme'], [])), 'soft')
-
-  // 2. iPhone & Android Notifications sheet UI/UX + safe-area + RTL
+test('iPhone Notifications sheet, Arabic RTL composer, and cross-browser mic', () => {
+  // 1. iPhone & Android Notifications sheet UI/UX + safe-area + RTL
   const notifyCss = read('src/components/notifications/NotificationCenter.module.css')
   assert.ok(notifyCss.includes('inset-inline-start: 3px'), 'segmented thumb uses logical RTL start property')
   assert.ok(notifyCss.includes(":global([dir='rtl']) .segThumbEnd"), 'segmented thumb translates cleanly in RTL')
@@ -280,7 +155,7 @@ test('Wide seamless Gemini pulse, iPhone Notifications sheet, Arabic RTL compose
   const modalCss = read('src/components/base/Modal.module.css')
   assert.ok(modalCss.includes('margin-inline-end: -10px'), 'Modal close button uses logical inline-end margin')
 
-  // 3. Arabic RTL composer helpers & CSS logical alignment
+  // 2. Arabic RTL composer helpers & CSS logical alignment
   assert.equal(composerBidi.resolveComposerDir('مرحبا بكم'), 'rtl')
   assert.equal(composerBidi.resolveComposerDir('1. أهلاً بالعالم'), 'rtl')
   assert.equal(composerBidi.resolveComposerDir('Hello مرحبا'), 'ltr')
@@ -294,7 +169,7 @@ test('Wide seamless Gemini pulse, iPhone Notifications sheet, Arabic RTL compose
   assert.ok(chatInputCss.includes('unicode-bidi: plaintext'), 'composer aligns bidi paragraphs consistently across browsers')
   assert.ok(chatInputCss.includes('text-align: start'), 'composer text aligns cleanly to start of active script')
 
-  // 4. Cross-browser mic capture, PCM resampling, and Safari/iOS live dictation
+  // 3. Cross-browser mic capture, PCM resampling, and Safari/iOS live dictation
   const input = new Float32Array([0, 0.5, 1, 0.5, 0, -0.5, -1, -0.5])
   const resampled = recorderMod.resamplePcm(input, 48000, 16000)
   assert.equal(resampled.length, 3, '48kHz to 16kHz downsamples to expected length')

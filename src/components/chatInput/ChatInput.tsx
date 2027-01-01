@@ -61,7 +61,6 @@ import { useVoiceInput, type VoiceInputStatus } from './useVoiceInput.js'
 import { VoiceButton } from './VoiceButton.js'
 import { VoiceRecorder } from './VoiceRecorder.js'
 import { ModelPicker } from './ModelPicker.js'
-import { ComposerLightPulse } from './ComposerLightPulse.js'
 import { ComposerSnowOverlay } from './ComposerSnowOverlay.js'
 import { EffortControl } from '../session/EffortControl.js'
 import { resolveComposerDir } from './composerBidi.js'
@@ -434,13 +433,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
 
   const [composerFocused, setComposerFocused] = useState(false)
   const [composerPressed, setComposerPressed] = useState(false)
-  const [pulseKey, setPulseKey] = useState(0)
-  const [pulseMuted, setPulseMuted] = useState(false)
   const sendingRef = useRef(false)
-  const triggerPulse = useCallback(() => {
-    setPulseMuted(false)
-    setPulseKey((k) => k + 1)
-  }, [])
 
   /* v0.7.7 / PromptBox v3 — النمو الحقيقي لصندوق الإدخال: ارتفاع textarea
      يُقاس من scrollHeight بعد كل تغيير نص/تركيز، حتى سقف 200px (~8 أسطر)
@@ -551,10 +544,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       data-composer-focus={composerFocused ? '' : undefined}
       data-composer-pressed={composerPressed ? '' : undefined}
     >
-      <ComposerLightPulse
-        active={(composerFocused || panelOpen) && !pulseMuted}
-        pulseKey={pulseKey}
-      />
       {queuedThisSession && sessionId ? (
         <div className={styles.queuedTray} role="status" aria-live="polite">
           <div className={styles.queuedLead}>
@@ -614,12 +603,8 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       ) : null}
     <div
       ref={composerRef}
-      data-composer-capsule
       className={clsx(styles.wrapper, sessionId === null ? styles.home : styles.session)}
-      onPointerDown={() => {
-        setComposerPressed(true)
-        triggerPulse()
-      }}
+      onPointerDown={() => setComposerPressed(true)}
       onPointerUp={() => setComposerPressed(false)}
       onPointerCancel={() => setComposerPressed(false)}
       onPointerLeave={() => setComposerPressed(false)}
@@ -744,10 +729,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             setComposing(false)
             setCaret(event.currentTarget.selectionStart)
           }}
-          onFocus={() => {
-            setComposerFocused(true)
-            triggerPulse()
-          }}
+          onFocus={() => setComposerFocused(true)}
           onBlur={() => {
             setComposerFocused(false)
             setComposerPressed(false)
@@ -760,7 +742,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           onChange={(event) => {
             setText(event.target.value)
             setCaret(event.currentTarget.selectionStart)
-            if (pulseMuted) setPulseMuted(false)
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           onMouseDown={(event) => {
@@ -780,10 +761,6 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
               event.preventDefault()
               event.stopPropagation()
               closeComposerPanel()
-              return
-            }
-            if (event.key === 'Escape' && !slashVisible && !pulseMuted && composerFocused) {
-              setPulseMuted(true)
               return
             }
             /* v2.14 — لوحة «/» للمهارات: نفس الاختصارات مع التفاف دائري

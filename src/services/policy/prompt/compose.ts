@@ -46,10 +46,14 @@ import {
   type ResponseShape,
 } from './modules.js'
 
-export const DEFAULT_PROMPT_BUDGET_TOKENS = 3400
-const MIN_PROMPT_BUDGET_TOKENS = 2000
+export const DEFAULT_PROMPT_BUDGET_TOKENS = 4096
+/* v3.5.0 — الجذر: الميزانية الدنيا كانت 2000 ونصّ التعليمات الكامل ~3500 توكن،
+   فعلى أي نموذج 128k كانت الميزانية 2560 فتُحذف المهارات المفعّلة وتوجيه شكل
+   الرد وحقائق النموذج (دعم الرؤية) قبل أمثلة عديمة الوزن. الأرضية الآن تغطّي
+   النص الكامل مع هامش للتعليمات المخصّصة والمهارات، والحصة 3%. */
+const MIN_PROMPT_BUDGET_TOKENS = 4096
 const MAX_PROMPT_BUDGET_TOKENS = 16000
-const PROMPT_CONTEXT_SHARE = 0.02
+const PROMPT_CONTEXT_SHARE = 0.03
 const BUDGET_STORAGE_KEY = 'gemo:prompt-budget-tokens'
 
 export const promptBudgetForContext = (
@@ -238,27 +242,27 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
   add('TOOL_POLICY', TOOL_POLICY, 0, true)
   add('MODEL_CAPABILITIES', MODEL_CAPABILITIES, 3)
   add('KNOWLEDGE_BOUNDARY', KNOWLEDGE_BOUNDARY, 3)
-  add('CONTEXT_POLICY', CONTEXT_POLICY, 4)
+  add('CONTEXT_POLICY', CONTEXT_POLICY, 2)
   add('CONTINUITY_MEMORY', CONTINUITY_MEMORY, 2)
   add('WRITING_QUALITY', WRITING_QUALITY, 2)
   add('OUTPUT_FORMAT', OUTPUT_FORMAT, 3)
-  add('FEW_SHOT_ANCHORS', FEW_SHOT_ANCHORS, 5)
+  add('FEW_SHOT_ANCHORS', FEW_SHOT_ANCHORS, 6)
   add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6, true)
   add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
   add('USER_CONTEXT', options.userContext, 0, true)
-  add('SKILLS', options.skills, 5)
+  add('SKILLS', options.skills, 1)
   add('DO_NOT_LIST', DO_NOT_LIST, 0, true)
 
   /* Dynamic tail (changes per turn, placed strictly after the static block). */
   if (options.omitRuntimeToolBelt !== true) {
     add('RUNTIME_TOOL_BELT', toolBeltText(options.toolNames, options.toolsEnabled === true), 1)
   }
-  add('MODEL_FACTS', modelFactsText(options.model), 3)
-  add('RESPONSE_SHAPE', RESPONSE_SHAPE_EN[shape], 3)
+  add('MODEL_FACTS', modelFactsText(options.model), 1)
+  add('RESPONSE_SHAPE', RESPONSE_SHAPE_EN[shape], 1)
   if (intent) {
-    add('RESPONSE_INTENT', RESPONSE_INTENT_DIRECTIVES[intent], 3)
+    add('RESPONSE_INTENT', RESPONSE_INTENT_DIRECTIVES[intent], 1)
   }
-  add('CONTEXT_FACTS', contextFactsText(options.model, options.injectedContextTokens), 4)
+  add('CONTEXT_FACTS', contextFactsText(options.model, options.injectedContextTokens), 5)
   if (options.slides === true) {
     add('SLIDE_DECK', SLIDE_DECK, 8)
   }

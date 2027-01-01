@@ -2,7 +2,7 @@ import type { OpenAIChatMessage, OpenAIContentPart } from '../api/openai.js'
 import type { FileAttachment, AssistantMessage, Message, UserMessage } from './types.js'
 import { formatToolTraceForContext, getContextRounds, getReplyReasoning, getReplyText } from './reply.js'
 import { estimateContentTokens, estimateTextTokens } from '../tools/tokenEstimate.js'
-import { planRoundSelection, truncateReplyToTokens } from './contextPlan.js'
+import { planRoundSelection, truncateReplyToTokens, UNKNOWN_CONTEXT_WINDOW_TOKENS } from './contextPlan.js'
 import { normalizeOutgoingText } from './textNormalize.js'
 import { CONTINUATION_USER_INSTRUCTION } from '../../engine/continuationSeam.js'
 import * as db from './db.js'
@@ -119,6 +119,30 @@ const TEXT_ATTACHMENT_MAX_CHARS = 120_000
 const TEXT_ATTACHMENT_TOTAL_CHARS = 240_000
 const TEXT_ATTACHMENT_MAX_FILES = 6
 
+export type TextAttachmentLimits = { maxChars: number; totalChars: number; maxFiles: number }
+
+const DEFAULT_TEXT_ATTACHMENT_LIMITS: TextAttachmentLimits = {
+  maxChars: TEXT_ATTACHMENT_MAX_CHARS,
+  totalChars: TEXT_ATTACHMENT_TOTAL_CHARS,
+  maxFiles: TEXT_ATTACHMENT_MAX_FILES,
+}
+
+/**
+ * v3.5.0 — حدود الملفات النصية تتبع نافذة النموذج. كانت ثابتة (120k حرف/ملف،
+ * 240k إجمالاً، 6 ملفات) مهما كانت النافذة، فعلى نموذج 1M كان يُقصّ ملف
+ * كبير أو يُهمَل ملف سابع مع وجود متسع كبير. حتى 256k لا يتغير شيء؛ فوقها
+ * تتصاعد الحدود خطياً حتى 4× (وسقف 12 ملفاً) عند 1M.
+ */
+export const textAttachmentLimitsFor = (contextTokens: number | null | undefined): TextAttachmentLimits => {
+  const window = contextTokens && contextTokens > 0 ? contextTokens : UNKNOWN_CONTEXT_WINDOW_TOKENS
+  const scale = Math.min(4, Math.max(1, window / 262_144))
+  return {
+    maxChars: Math.round(TEXT_ATTACHMENT_MAX_CHARS * scale),
+    totalChars: Math.round(TEXT_ATTACHMENT_TOTAL_CHARS * scale),
+    maxFiles: Math.min(12, Math.round(TEXT_ATTACHMENT_MAX_FILES * Math.min(2, scale))),
+  }
+}
+
 /**
  * Truncate long text files keeping the head (65%) and tail (35%) so both file
  * headers/imports and trailing error traces/conclusions remain visible while
@@ -163,13 +187,14 @@ export type TextAttachment = {
 
 export const loadTextAttachments = async (
   files: FileAttachment[],
-  loader: FileBlobLoader = (fileId) => db.loadFile(fileId)
+  loader: FileBlobLoader = (fileId) => db.loadFile(fileId),
+  limits: TextAttachmentLimits = DEFAULT_TEXT_ATTACHMENT_LIMITS
 ): Promise<Map<string, TextAttachment>> => {
   const texts = new Map<string, TextAttachment>()
   const eligible = files.filter(
     (file) => isTextualAttachment(file) && !texts.has(file.id)
   )
-  const batch = eligible.slice(0, TEXT_ATTACHMENT_MAX_FILES)
+  const batch = eligible.slice(0, limits.maxFiles)
   if (batch.length === 0) {
     return texts
   }
@@ -188,13 +213,13 @@ export const loadTextAttachments = async (
       }
     })
   )
-  let remainingBudget = TEXT_ATTACHMENT_TOTAL_CHARS
+  let remainingBudget = limits.totalChars
   for (const entry of settled) {
     if (!entry || remainingBudget <= 0) {
       continue
     }
     const [id, { name, raw }] = entry
-    const cap = Math.min(TEXT_ATTACHMENT_MAX_CHARS, remainingBudget)
+    const cap = Math.min(limits.maxChars, remainingBudget)
     const cut = truncateTextHeadTail(raw, cap)
     remainingBudget -= Math.min(raw.length, cap)
     texts.set(id, {

@@ -156,14 +156,15 @@ test('reasoning plan: one source for effort and budget reserve', () => {
   assert.equal(unsupported.budgetReserve, false)
 })
 
-test('team knowledge: Gemo knows M.r K, Amen and Yessir and says so in full and lean builds', () => {
+test('team knowledge: Gemo knows M.r K; the developer names are gone from the prompt (v3.5.0 owner order)', () => {
   const src = read('src/services/policy/prompt/modules.ts')
-  for (const marker of ['M.r K', 'Mr.k', 'Amen and Yessir', 'PROJECT_KNOWLEDGE']) {
+  for (const marker of ['M.r K', 'Mr.k', 'PROJECT_KNOWLEDGE']) {
     assert.ok(src.includes(marker), `team/knowledge marker missing: ${marker}`)
   }
+  assert.ok(!/yessir|\bAmen\b/i.test(src), 'the Amen/Yessir developer credits were removed by owner order')
   assert.ok(src.length <= 22000, `modules regrew: ${src.length} (cap 22000)`)
   assert.ok(promptModules.PROJECT_KNOWLEDGE.includes('Imantic Research'))
-  assert.ok(promptModules.CORE_IDENTITY.includes('Amen and Yessir'))
+  assert.ok(!/yessir|\bAmen\b/i.test(promptModules.CORE_IDENTITY), 'identity carries no developer credits')
 
   const full = prompt.composeSystemPrompt({ responseShape: 'detailed', toolsEnabled: true })
   assert.ok(full.report.included.includes('PROJECT_KNOWLEDGE'), 'PROJECT_KNOWLEDGE is composed in the full build')

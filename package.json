@@ -1,7 +1,7 @@
 {
   "name": "gemo-ai",
   "private": true,
-  "version": "3.4.0",
+  "version": "3.5.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -16,6 +16,7 @@
     "test:integration": "node --test tests/engine-integration.test.mjs",
     "test:e2e": "node --test tests/e2e.pipeline.mjs",
     "verify:release": "node scripts/verify-release.mjs",
+    "ci": "npm run type && npm run test:unit && npm run build && npm run verify:release",
     "bump": "node scripts/bump.mjs",
     "deploy:dry": "node scripts/deploy-prod.mjs --dry-run",
     "deploy": "node scripts/deploy-prod.mjs",

@@ -334,8 +334,10 @@ test('R7: a huge input asks the caller to trim context instead of sending a doom
 })
 
 test('R7: the prompt budget follows the model window and keeps essential modules', () => {
-  assert.equal(compose.promptBudgetForContext(32_768), 2000)
-  assert.equal(compose.promptBudgetForContext(128_000), 2560)
+  // v3.5.0 — the floor covers the full instruction layer (~3.5k tokens) so no
+  // model ever loses its skills, response directives or model facts.
+  assert.equal(compose.promptBudgetForContext(32_768), 4096)
+  assert.equal(compose.promptBudgetForContext(128_000), 4096)
   assert.equal(compose.promptBudgetForContext(1_048_576), 16_000)
   assert.equal(compose.promptBudgetForContext(null), compose.DEFAULT_PROMPT_BUDGET_TOKENS)
 
@@ -349,6 +351,25 @@ test('R7: the prompt budget follows the model window and keeps essential modules
   }
   assert.ok(text.includes('developed by Imantic Research'))
   assert.ok(!report.overBudget)
+})
+
+test('v3.5.0: a 128k model never loses skills, response directives or model facts to the prompt budget', () => {
+  const model = { id: 'm', label: 'M', contextTokens: 128_000, maxOutputTokens: 32_000, vision: true }
+  const { report, text } = compose.composeSystemPrompt({
+    model,
+    budgetTokens: compose.promptBudgetForContext(128_000),
+    toolNames: ['web_search'],
+    toolsEnabled: true,
+    responseShape: 'detailed',
+    responseIntent: 'technical',
+    skills: 'ENABLED SKILLS: deep-research protocol',
+    customInstructions: 'Keep it brief.',
+  })
+  for (const id of ['SKILLS', 'RESPONSE_SHAPE', 'RESPONSE_INTENT', 'MODEL_FACTS', 'VERIFY_BEFORE_SEND', 'KNOWLEDGE_BOUNDARY']) {
+    assert.ok(report.included.includes(id), `${id} must survive the 128k budget (dropped: ${report.dropped.join(', ')})`)
+  }
+  assert.ok(text.includes('deep-research protocol'), 'enabled skills reach the model')
+  assert.ok(text.includes('you can see attached images'), 'vision fact reaches the model')
 })
 
 test('R7: there is no global fixed output budget left in request building', () => {

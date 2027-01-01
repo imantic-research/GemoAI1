@@ -1,5 +1,72 @@
 # Changelog
 
+## 3.5.0 — Gemini pulse removed, prompt budget root fix, context-aware attachment limits, comfortable streaming output, deploy hardening
+
+_2027-01-01_
+
+Ordered by the project owner («زيلها تمام نبض Gemini تحت الكومبوزر من تصميم …
+إزالة عوائق وهمية مصنوعة تحد من قدرته … تحسينات أنيميشن الإخراج يكون مريح …
+نص مريح … optimize markdown in chat … نظام ضغط … تحديثات policy prompt …
+زيل من المطورين yessir amen … صلح مشكلة الديبلوي على كلاود فلار … ماتخرب
+أي شي تأكد»).
+
+### Design — the Gemini pulse is gone
+- `ComposerLightPulse` (component, styles and `pulseMath`) is deleted and
+  every trace of it is removed from the composer: the pulse state
+  (`pulseKey` / `pulseMuted`), the tap/focus triggers, the Escape-to-mute
+  branch and the capsule anchor attribute. The composer keeps its hairline
+  border and the owner-tuned 18px breathing gap under the box. The effort
+  panel's snow overlay is unrelated and stays.
+
+### Capability — artificial limits removed (root causes)
+- **Prompt budget**: the instruction layer is ~3.5k tokens, but its budget on
+  any 128k model was 2,560 — so the composer dropped, in this order, the
+  enabled skills, the per-turn response directives, the model facts (vision
+  support) and the verify-before-send gate. The floor is now 4,096 tokens
+  (3% share, 16k cap) and the per-turn directives and skills rank last for
+  dropping, so a 128k model keeps the full prompt.
+- **Context window**: 30% of the window was always reserved for output, i.e.
+  ~300k tokens of history withheld on a 1M-context model. The reserve is now
+  capped at 64k: identical behaviour up to ~218k, more real history above.
+- **Text attachments**: the caps (120k chars/file, 240k total, 6 files) were
+  fixed regardless of the model. They now follow the context window —
+  unchanged up to 256k, scaling to 4× and 12 files at 1M.
+- **Brevity is a default, not a cap**: the `simple` response shape asked for
+  1–3 sentences unconditionally; it now allows a longer answer when a
+  complete, correct one needs it.
+
+### Policy prompt (2027 refresh)
+- The "Amen and Yessir are developers" credits are removed from the identity
+  and project-knowledge modules (owner order).
+- Anti-sycophancy rule: no flattery or agreement just to please; disagreement
+  with the reason and a better option.
+- Screen-comfortable Markdown rules: short paragraphs, lists only for real
+  sequences, tables only for comparable facts, headings only in long answers,
+  a language tag on every code block, bold only for must-find words.
+
+### Comfort — output animation and text
+- While a reply streams, each newly mounted Markdown block (paragraph,
+  heading, list, code, table) enters with a 260ms / 4px ease-out rise instead
+  of appearing abruptly; the finished reply has no motion. Reduce Motion
+  disables it through the existing global contract.
+- `text-wrap: balance` on headings and `text-wrap: pretty` on paragraphs and
+  list items (progressive; ignored where unsupported).
+
+### Deploy hardening
+- The Cloudflare Workers Build for 3.4.0 (`315a4db`) failed within six
+  seconds. `npm ci` (also verified with npm 10), `vite build` and
+  `wrangler deploy --dry-run` all pass locally, so the config was made
+  independent of the runner's exact Node version: the project directory now
+  derives from `import.meta.url` (works on every Node) and `.nvmrc` pins
+  Node 22 for the build image. The live site itself was healthy throughout
+  (`/healthz`, `/version`, security and cache headers).
+- A GitHub Actions `ci.yml` now runs type-check, unit tests, build and
+  release verification on every push and pull request — the workflow the
+  README described but the repository never had. Deployment stays with
+  Workers Builds.
+- Regression tests: pulse removal, prompt budget floor and drop order,
+  Node-independent Vite config.
+
 ## 3.4.0 — Gemini pulse under the composer, complete Soft theme, mobile composer fit, upload-extension root fix
 
 _2027-01-01_

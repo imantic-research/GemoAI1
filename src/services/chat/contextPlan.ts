@@ -12,6 +12,11 @@ import { estimateImageTokens, imageDims } from '../uploads/imageCompress.js'
 
 export const UNKNOWN_CONTEXT_WINDOW_TOKENS = 131_072
 const CONTEXT_BUDGET_RATIO = 0.7
+/* v3.5.0 — الحجز للمخرَج والأدوات كان 30% من النافذة دائماً: معقول على 128k
+   (≈38k) لكنه على نموذج 1M يُبقي ~300k من التاريخ خارج الطلب بلا سبب. الحجز
+   الآن مقيّد بسقف 64k، فلا يتغير شيء حتى نافذة ~218k وتكبر الذاكرة الفعلية
+   على النوافذ الأكبر فقط. */
+const MAX_OUTPUT_RESERVE_TOKENS = 65_536
 const IMAGE_TOKENS = DEFAULT_IMAGE_TOKENS
 const ROUND_OVERHEAD_TOKENS = 16
 
@@ -26,7 +31,13 @@ export const contextBudgetFor = (
   question: UserMessage,
   reserveTokens?: number
 ): number =>
-  Math.floor((contextTokens && contextTokens > 0 ? contextTokens : UNKNOWN_CONTEXT_WINDOW_TOKENS) * CONTEXT_BUDGET_RATIO) -
+  Math.floor(
+    (contextTokens && contextTokens > 0 ? contextTokens : UNKNOWN_CONTEXT_WINDOW_TOKENS) -
+      Math.min(
+        (contextTokens && contextTokens > 0 ? contextTokens : UNKNOWN_CONTEXT_WINDOW_TOKENS) * (1 - CONTEXT_BUDGET_RATIO),
+        MAX_OUTPUT_RESERVE_TOKENS
+      )
+  ) -
   systemPromptTokens -
   estimateTextTokens(question.content) -
   (reserveTokens ?? 0)
