@@ -39,7 +39,11 @@ const getMaxSizeMB = (file: File) =>
       : MAX_SIZE_MB
 
 export const validateFiles = (files: File[], currentCount: number): TranslationMessage | null => {
-  if (files.some((file) => !isZipName(file.name) && !isAcceptedExt(file.name))) {
+  if (
+    files.some(
+      (file) => !isZipName(file.name) && !isAcceptedExt(file.name) && !isImage(resolveMimeType(file))
+    )
+  ) {
     return { key: 'uploadUnsupportedFormat' }
   }
   const oversized = files.find((file) => file.size > getMaxSizeMB(file) * 1024 * 1024)

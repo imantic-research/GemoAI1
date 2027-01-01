@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import type { KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { formatSize, getExtension } from '../../services/attachments.js'
 import { IconCloseFill14, IconEyeOutline16, IconRefreshOutline16 } from '../base/icons.js'
@@ -12,6 +12,7 @@ export const FileCard = ({
   status = 'done',
   local = false,
   compact = false,
+  thumbnailUrl,
   error,
   onRetry,
   onRemove,
@@ -25,6 +26,8 @@ export const FileCard = ({
   local?: boolean
   /** Tighter geometry for the composer attachment strip. */
   compact?: boolean
+  /** Optional real image preview rendered inside the unified card thumb slot. */
+  thumbnailUrl?: string | null
   error?: string
   onRetry?: () => void
   onRemove?: () => void
@@ -32,8 +35,10 @@ export const FileCard = ({
   onPreview?: () => void
 }) => {
   const t = useTranslate()
+  const [failedThumbUrl, setFailedThumbUrl] = useState<string | null>(null)
   const ext = getExtension(name)
   const format = fileFormatOf(ext)
+  const showImageThumb = Boolean(thumbnailUrl && failedThumbUrl !== thumbnailUrl)
   let description = [ext, formatSize(size)].filter(Boolean).join(' ')
   if (status === 'uploading') {
     description = t('uploadFileStatusUploading')
@@ -42,7 +47,8 @@ export const FileCard = ({
   } else if (local) {
     description = t('uploadFileStatusLocal')
   }
-  const onClick = status === 'error' ? onRetry : status === 'done' ? onOpen : undefined
+  const onClick =
+    status === 'error' ? onRetry : status === 'done' ? (onOpen ?? onPreview) : undefined
   const onKeyDown = onClick
     ? (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -73,8 +79,23 @@ export const FileCard = ({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
     >
-      <span className={clsx(styles.thumb, compact && 'file-art-compact')}>
-        <FileArt format={format} ext={ext} />
+      <span
+        className={clsx(
+          styles.thumb,
+          compact && 'file-art-compact',
+          showImageThumb && styles.thumbImageWrap
+        )}
+      >
+        {showImageThumb && thumbnailUrl ? (
+          <img
+            className={styles.thumbImage}
+            src={thumbnailUrl}
+            alt={name}
+            onError={() => setFailedThumbUrl(thumbnailUrl)}
+          />
+        ) : (
+          <FileArt format={format} ext={ext} />
+        )}
         {status === 'uploading' ? (
           <span className={styles.thumbOverlay}>
             <span className={styles.spinner} />

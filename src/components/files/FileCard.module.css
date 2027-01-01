@@ -42,6 +42,11 @@
     height: 46px;
   }
 
+  .thumbImageWrap {
+    width: 44px;
+    height: 44px;
+  }
+
   .caption {
     font-size: 13px;
     line-height: 19px;
@@ -84,6 +89,29 @@
   flex: none;
   width: 42px;
   height: 54px;
+}
+
+.thumbImageWrap {
+  width: 50px;
+  height: 50px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-markdown-placeholder, var(--dsw-alias-bg-elevated));
+  box-sizing: border-box;
+}
+
+.thumbImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 0.24s var(--ds-ease-out, ease-out);
+}
+
+.card:hover .thumbImage {
+  transform: scale(1.04);
 }
 
 .thumbOverlay {
@@ -236,6 +264,8 @@
   transition: none;
 }
 
-:global(body.motion-off) .spinner {
+:global(body.motion-off) .spinner,
+:global(body.motion-off) .thumbImage {
   animation: none;
+  transition: none;
 }

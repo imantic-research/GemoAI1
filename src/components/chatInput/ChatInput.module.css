@@ -1264,7 +1264,7 @@
 @media not all and (min-width: 768px) {
   .wrapper {
     flex-shrink: 0;
-    max-height: calc(var(--app-viewport-height, 100dvh) - 120px);
+    max-height: min(62dvh, calc(var(--app-viewport-height, 100dvh) - 120px));
   }
 
   .attachments {

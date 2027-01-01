@@ -441,46 +441,83 @@
   transition: none;
 }
 
-/* ---------- الهاتف: قائمة أصغر (خطوط وأيقونات ومسافات) مع بقاء منطقة اللمس 44px ---------- */
-@media not all and (min-width: 480px) {
-  .menuSection {
-    padding: 2px 7px;
-    font-size: 9.5px;
+/* ---------- الهاتف: لوحة موديل مدمجة بدقة بدل التمدد على كامل الشاشة ---------- */
+@media not all and (min-width: 768px) {
+  .menu {
+    padding: 10px 0 4px;
   }
 
   .menuList {
+    max-height: min(168px, 26dvh);
+  }
+
+  .searchWrap {
+    padding: 2px 2px 4px;
+  }
+
+  .searchInput {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .menuDivider {
+    margin: 2px 6px;
+  }
+
+  .menuFooter {
+    gap: 0;
+    padding-top: 0;
+  }
+}
+
+@media not all and (min-width: 480px) {
+  .menuSection {
+    padding: 2px 6px;
+    font-size: 9.5px;
+    line-height: 13px;
+  }
+
+  .menuList {
+    max-height: min(154px, 25dvh);
     gap: 0;
   }
 
   .menuDivider {
-    margin: 3px 6px;
+    margin: 2px 5px;
   }
 
   .option {
     gap: 6px;
-    min-height: 44px;
-    padding: 3px 7px;
+    min-height: 36px;
+    padding: 4px 6px;
+    border-radius: 7px;
   }
 
   .optionCompact {
     gap: 6px;
-    min-height: 44px;
-    padding: 3px 7px;
+    min-height: 36px;
+    padding: 4px 6px;
   }
 
   .optionName {
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 15px;
   }
 
   .optionDesc {
     font-size: 9.5px;
-    line-height: 12.5px;
+    line-height: 12px;
+  }
+
+  .optionTag {
+    padding: 1px 5px;
+    font-size: 9px;
   }
 
   .effortValue {
     font-size: 11px;
-    line-height: 15px;
+    line-height: 14px;
   }
 
   .optionCheck {
@@ -527,12 +564,21 @@
 /* شاشات ضيقة جدًا: خطوط ومسافات أصغر بدقة بلا تكبير يسبب قص */
 @media not all and (min-width: 360px) {
   .menuSection {
-    padding: 2px 6px;
+    padding: 1px 5px;
+  }
+
+  .menuList {
+    max-height: min(138px, 23dvh);
+  }
+
+  .option {
+    min-height: 34px;
+    padding: 3px 5px;
   }
 
   .optionName {
-    font-size: 11px;
-    line-height: 15px;
+    font-size: 11.5px;
+    line-height: 14px;
   }
 
   .optionDesc {
@@ -541,6 +587,7 @@
   }
 
   .optionCompact {
-    min-height: 40px;
+    min-height: 34px;
+    padding: 3px 5px;
   }
 }

@@ -5,13 +5,11 @@ import {
   dismissPwaUpdate,
   usePwaUpdate,
 } from '../../services/pwa/updateState.js'
-import { IconCloseFill14 } from './icons.js'
-import styles from './UpdateBanner.module.css'
+import { AnnouncementBanner } from './AnnouncementBanner.js'
 
 /**
- * Minimal Google-style update snackbar: clean copy, text action, and dismiss.
- * Anchored inside the workspace main frame so it centers cleanly with the active
- * canvas and stays clear of both mobile headers and the bottom composer.
+ * Full-width top update announcement bar aligned inside the workspace main frame
+ * so it sits crisply above content and never floats over headers or messages.
  */
 export const UpdateBanner = () => {
   const t = useTranslate()
@@ -25,28 +23,14 @@ export const UpdateBanner = () => {
   }
 
   return (
-    <div className={styles.notice} role="status" aria-live="polite">
-      <span className={styles.text} dir="auto">
-        {deferred ? t('updateDeferredLabel') : t('updateAvailableLabel')}
-      </span>
-      {deferred ? null : (
-        <button
-          type="button"
-          className={styles.action}
-          disabled={updating}
-          onClick={applyPwaUpdate}
-        >
-          {updating ? t('updateUpdatingAction') : t('updateNowAction')}
-        </button>
-      )}
-      <button
-        type="button"
-        className={styles.dismiss}
-        aria-label={t('updateDismissLabel')}
-        onClick={dismissPwaUpdate}
-      >
-        <IconCloseFill14 />
-      </button>
-    </div>
+    <AnnouncementBanner
+      variant={deferred ? 'info' : 'success'}
+      title={deferred ? t('updateDeferredLabel') : t('updateAvailableLabel')}
+      actionLabel={deferred ? undefined : updating ? t('updateUpdatingAction') : t('updateNowAction')}
+      onAction={deferred ? undefined : applyPwaUpdate}
+      actionDisabled={updating}
+      onDismiss={dismissPwaUpdate}
+      dismissLabel={t('updateDismissLabel')}
+    />
   )
 }

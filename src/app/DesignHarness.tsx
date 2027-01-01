@@ -13,6 +13,7 @@ import { TurnScrubber } from '../components/messages/TurnScrubber.js'
 import { extractUserTurns } from '../components/messages/messageEnhancements.js'
 import { ChatInput } from '../components/chatInput/ChatInput.js'
 import { FileCard } from '../components/files/FileCard.js'
+import { AnnouncementBanner } from '../components/base/AnnouncementBanner.js'
 import { LivePhaseLoader } from '../components/ui/LivePhaseLoader.js'
 import { enqueueQueuedSend } from '../services/chat/store/sendQueue.js'
 import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
@@ -276,6 +277,116 @@ const Harness = () => {
                 onRemove={() => {}}
               />
             ))}
+          </div>
+        </div>
+      </Section>
+
+      <Section title="21 · Announcement banners — 4 semantic variants (info, success, warning, error)">
+        <div id="showcase-announcements" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <AnnouncementBanner
+            contained
+            variant="info"
+            title="Maintenance on Sunday, 02:00 to 03:00 UTC"
+            description="Search is read-only meanwhile."
+            onDismiss={() => {}}
+            dismissLabel="Dismiss maintenance notice"
+          />
+          <AnnouncementBanner
+            contained
+            variant="success"
+            title="Exports are back to normal speed"
+            actionLabel="View status"
+            onAction={() => {}}
+          />
+          <AnnouncementBanner
+            contained
+            variant="warning"
+            title="Your trial ends in 3 days"
+            actionLabel="Add a payment method"
+            onAction={() => {}}
+          />
+          <AnnouncementBanner
+            contained
+            variant="error"
+            title="Webhooks are delayed in eu-west-1"
+            actionLabel="Follow the incident"
+            onAction={() => {}}
+            onDismiss={() => {}}
+            dismissLabel="Dismiss incident notice"
+          />
+        </div>
+      </Section>
+
+      <Section title="22 · Typeset — minimalist chat markdown prose & hairline table">
+        <div
+          id="showcase-typeset"
+          style={{
+            maxWidth: 680,
+            padding: 28,
+            borderRadius: 16,
+            border: '1px solid var(--dsw-alias-border-l2)',
+            background: 'var(--dsw-alias-bg-base)',
+          }}
+        >
+          <Markdown
+            content={demoTypesetMarkdown}
+            loading={false}
+            cacheKey="harness-typeset"
+            disableLink
+          />
+        </div>
+      </Section>
+
+      <Section title="23 · Unified uploads — image thumbnail & document share one modern FileCard">
+        <div id="showcase-uploads" style={{ display: 'grid', gap: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <FileCard
+              compact
+              name="sunset-landscape.png"
+              size={1_420_880}
+              thumbnailUrl={demoPhotoDataUri}
+              onPreview={() => {}}
+              onRemove={() => {}}
+            />
+            <FileCard
+              compact
+              name="corrupt-heic-fallback.heic"
+              size={2_810_240}
+              thumbnailUrl="data:image/png;base64,INVALID"
+              onPreview={() => {}}
+              onRemove={() => {}}
+            />
+            <FileCard
+              compact
+              name="design-spec.pdf"
+              size={2_411_520}
+              onPreview={() => {}}
+              onRemove={() => {}}
+            />
+            <FileCard
+              compact
+              name="snapshot-local.webp"
+              size={488_120}
+              local
+              thumbnailUrl={demoPhotoDataUri}
+              onPreview={() => {}}
+              onRemove={() => {}}
+            />
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <FileCard
+              name="architecture-board.jpg"
+              size={3_102_000}
+              thumbnailUrl={demoPhotoDataUri}
+              onPreview={() => {}}
+              onOpen={() => {}}
+            />
+            <FileCard
+              name="metrics-q4.xlsx"
+              size={94_120}
+              onPreview={() => {}}
+              onOpen={() => {}}
+            />
           </div>
         </div>
       </Section>
@@ -642,6 +753,28 @@ const demoPolishMarkdown = [
   '- [x] ترتيب القائمة العربية باتجاه منطقي سليم',
   '- [x] فصل شريط الإرسال المؤجّل فوق صندوق الكتابة',
   '- [ ] تحسينات إضافية حسب المراجعة البصرية',
+].join('\n')
+
+const demoPhotoDataUri =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%231d3557'/%3E%3Cstop offset='55%25' stop-color='%23457b9d'/%3E%3Cstop offset='100%25' stop-color='%23f4a261'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='120' height='120' fill='url(%23g)'/%3E%3Ccircle cx='82' cy='46' r='16' fill='%23ffe8b6' opacity='0.92'/%3E%3Cpath d='M0 88 Q30 62 60 80 T120 74 V120 H0 Z' fill='%23112233'/%3E%3Cpath d='M0 98 Q42 78 78 96 T120 92 V120 H0 Z' fill='%230b1622'/%3E%3C/svg%3E"
+
+const demoTypesetMarkdown = [
+  '## Faster tables in 2.4',
+  '',
+  'Large tables now render only the rows in view. A list of **50,000 orders** opens in under 100 ms, and sorting no longer blocks typing.',
+  '',
+  '### What changed',
+  '',
+  '- The header stays in view while you scroll.',
+  '- Column widths come from `minmax()`, so long names wrap.',
+  '- Filters run off the main thread.',
+  '',
+  '> We moved from 18 dropped frames to none on a mid-range phone.',
+  '',
+  '| Rows | Before | After |',
+  '| --- | --- | --- |',
+  '| 5,000 | 240 ms | 38 ms |',
+  '| 50,000 | 2.1 s | 92 ms |',
 ].join('\n')
 
 const MarkdownPolishHarness = () => (

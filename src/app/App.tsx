@@ -12,6 +12,7 @@ import {
   notifyVersionMismatch,
   setPwaStreamProbe,
 } from '../services/pwa/updateState.js'
+import { AnnouncementBanner } from '../components/base/AnnouncementBanner.js'
 import { UpdateBanner } from '../components/base/UpdateBanner.js'
 import { useIsMobile, useMobileViewport, usePreventPageScroll } from './viewport.js'
 import {
@@ -201,19 +202,16 @@ export const App = () => {
         )}
         {}
         <main className={clsx(styles.main, siderCollapsed && styles.mainCard)}>
-          {}
+          <UpdateBanner />
           {saveError ? (
-            <div className={styles.saveError} role="alert">
-              <span>{t('sessionSaveFailed')}</span>
-              <Button
-                variant="outlined"
-                size="s"
-                disabled={importingHistory}
-                onClick={retrySaveSessions}
-              >
-                {t('retry')}
-              </Button>
-            </div>
+            <AnnouncementBanner
+              variant="error"
+              title={t('sessionSaveFailed')}
+              actionLabel={t('retry')}
+              actionDisabled={importingHistory}
+              onAction={retrySaveSessions}
+              role="alert"
+            />
           ) : null}
           <div className={styles.content}>
             {!ready || (activeId !== null && !session) || (routeSessionId !== null && activeId === null && !session) ? (
@@ -262,7 +260,6 @@ export const App = () => {
               <Welcome />
             )}
           </div>
-          <UpdateBanner />
         </main>
       </div>
       {}

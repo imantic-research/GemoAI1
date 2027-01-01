@@ -81,9 +81,11 @@
 }
 .ds-markdown {
   h1,
-  h2,
+  h2 {
+    margin: 26px 0 10px 0;
+  }
   h3 {
-    margin: 24px 0 10px 0;
+    margin: 20px 0 8px 0;
   }
 }
 .ds-markdown {
@@ -97,7 +99,7 @@
 
 .ds-markdown .ds-markdown-paragraph,
 .ds-markdown li {
-  line-height: 1.68;
+  line-height: 1.66;
 }
 
 /* v3.7.0 (أمر «في العربية الخط كبير جداً وكثير فضاء وحتى الجدول مقصوص»):
@@ -206,14 +208,14 @@
 
 .ds-markdown ul,
 .ds-markdown ol {
-  margin: 12px 0;
+  margin: 14px 0;
   padding-inline-start: 18px;
 }
 .ds-markdown li:not(:first-child) {
-  margin-top: 7px;
+  margin-top: 8px;
 }
 .ds-markdown li::marker {
-  line-height: 28px;
+  line-height: 26px;
   color: var(--dsw-alias-label-tertiary);
 }
 
@@ -292,7 +294,7 @@
    v2.23 — القاعدة تُصبغ بصبغة التطبيق الهادئة (brand 32%) بدل الرمادي
    العام: توقيع لوني هادئ يتبع الـ Accent المختار، بلا أي إطار. */
 .ds-markdown blockquote {
-  margin: 16px 0;
+  margin: 18px 0;
   padding: 2px 16px;
   border-inline-start: 2px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
   border-radius: 0;
@@ -302,7 +304,7 @@
 
 /* 引用内首尾段落不留多余空隙（保持紧凑） */
 .ds-markdown blockquote > .ds-markdown-paragraph {
-  margin: 8px 0;
+  margin: 6px 0;
 }
 
 /* GitHub-style callouts ([!NOTE], [!TIP], [!IMPORTANT], [!WARNING], [!CAUTION]) —
@@ -368,23 +370,29 @@
   top: 0;
   z-index: 1;
   text-align: start;
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  padding-block: 10px;
+  padding-inline: 0 24px;
+  border-bottom: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2));
   font: var(--dsw-font-markdown-table-head);
   font-weight: 600;
   max-width: min(30vw, 320px);
-  min-width: 90px;
+  min-width: 84px;
   text-wrap: balance;
-  color: var(--dsw-alias-label-secondary);
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-elevated, transparent));
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base, transparent);
 }
 .ds-markdown td {
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l1));
+  padding-block: 11px;
+  padding-inline: 0 24px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 72%, transparent);
   font: var(--dsw-font-markdown-table);
   max-width: min(30vw, 320px);
-  min-width: 90px;
+  min-width: 84px;
   vertical-align: top;
+}
+.ds-markdown th:last-child,
+.ds-markdown td:last-child {
+  padding-inline-end: 0;
 }
 /* الخلايا الفارغة (خاصة حشوة نقص الأعمدة) تنكمش بدل أن ترث الحد الأدنى
  * فتُوسّع الجدول بلا معنى */
@@ -393,17 +401,13 @@
   width: 0;
   padding-inline: 6px;
 }
-/* صفوف مقلّمة خفيفة: تمييز قراءة للجداول الطويلة بلا إثارة */
+/* Minimalist typeset table: calm open rows with subtle bottom hairlines (no zebra noise) */
 .ds-markdown tbody tr:nth-child(even) td {
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 2.5%, transparent);
+  background: transparent;
 }
-/* آخر صف: بلا حد سفلي — نهاية نظيفة داخل البطاقة */
-.ds-markdown tbody tr:last-child td {
-  border-bottom: none;
-}
-/* تحويم الصف: طبقة تفاعل أوضح قليلًا من التقليم (مساعدة تتبع السطر) */
+/* subtle hover aid for scanning wide rows */
 .ds-markdown tbody tr:hover td {
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 2.5%, transparent);
 }
 
 /* v1.2.0: shadcn/ui CodeBlock ([data-slot=code-block]) يأتي بتاته الكامل — عزل تنسيق code المضمّن */
@@ -415,17 +419,18 @@
 
 /* v1.2.0：shadcn/ui CodeBlock（[data-slot=code-block]）自带完整排版 —— 隔离行内 code 样式 */
 .ds-markdown code:not([data-slot="code-block"] code) {
-  display: inline-flex;
-  align-items: center;
+  display: inline;
   box-sizing: border-box;
   font: var(--dsw-font-markdown-code);
   font-family: var(--ds-font-family-code);
-  font-size: 0.85em !important;
-  background-color: var(--dsw-alias-markdown-inline-code);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 48%, transparent);
-  border-radius: 6px;
-  padding: 1px 5.5px;
-  line-height: 1.38;
+  font-size: 0.84em !important;
+  background-color: color-mix(in srgb, var(--dsw-alias-label-primary) 5.5%, var(--dsw-alias-markdown-inline-code));
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 68%, transparent);
+  border-radius: 5px;
+  padding: 1px 5px;
+  line-height: 1.35;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
   unicode-bidi: isolate;
   direction: ltr;
 }
@@ -618,7 +623,7 @@
   outline-offset: 1px;
 }
 
-/* Clean table scroll wrapper with subtle hairline frame */
+/* Minimalist typeset table scroll wrapper — borderless open editorial rhythm */
 .markdown-table-wrapper {
   overflow-x: auto;
   max-height: min(62vh, 520px);
@@ -627,8 +632,8 @@
   margin: 0;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
-  border-radius: 12px;
+  border: none;
+  border-radius: 0;
   background: transparent;
   scrollbar-width: thin;
   scrollbar-color: var(--dsw-alias-label-dimmed) transparent;
@@ -690,14 +695,26 @@
    * يحفظ قراءة الأعمدة، والجداول الأعرض من الشاشة تمرّر مع تلاشي الحافة. */
   .ds-markdown th,
   .ds-markdown td {
-    padding: 8px 10px;
+    padding-block: 9px;
+    padding-inline: 0 16px;
     max-width: none;
     min-width: 64px;
   }
 
+  .ds-markdown th:last-child,
+  .ds-markdown td:last-child {
+    padding-inline-end: 0;
+  }
+
   .ds-markdown:dir(rtl) th,
   .ds-markdown:dir(rtl) td {
-    padding: 7px 10px;
+    padding-block: 8px;
+    padding-inline: 0 14px;
+  }
+
+  .ds-markdown:dir(rtl) th:last-child,
+  .ds-markdown:dir(rtl) td:last-child {
+    padding-inline-end: 0;
   }
 
   .ds-markdown ul,

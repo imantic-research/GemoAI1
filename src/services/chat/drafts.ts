@@ -195,11 +195,19 @@ export const addDraftFiles = (
   }
   const added = files.map((file): DraftAttachment => {
     const image = isImage(resolveMimeType(file))
+    let previewUrl: string | null = null
+    if (image) {
+      try {
+        previewUrl = URL.createObjectURL(file)
+      } catch {
+        previewUrl = null
+      }
+    }
     return {
       id: createId(),
       file,
       isImage: image,
-      previewUrl: image ? URL.createObjectURL(file) : null,
+      previewUrl,
     }
   })
   updateDraft(sessionId, (draft) => ({ ...draft, attachments: [...draft.attachments, ...added] }))
