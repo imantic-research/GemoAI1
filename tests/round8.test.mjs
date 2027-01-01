@@ -52,13 +52,12 @@ test('v3.6.0 (أمر «إزالة soft theme بدقة عالية»): الثيم�
   assert.ok(cssCards.includes('repeat(3, minmax(0, 1fr))'), 'cards grid matches the three remaining themes')
 })
 
-test('الذاكرة: سجل نشاط الوكيل + المفتاح الرئيسي ظاهر', () => {
+test('الذاكرة: استخراج الخلفية مسجّل + واجهة ملخص ماركداون نظيفة', () => {
   const extract = read('src/services/memory/extract.ts')
   assert.ok(extract.includes('useMemoryActivity') && extract.includes('finishActivity'), 'extraction must record activity')
   const studio = read('src/components/settings/MemoryStudio.tsx')
-  assert.ok(studio.includes('<MemoryActivityLog />'), 'activity log must render')
-  assert.ok(studio.includes('<MemoryMasterSwitch />'), 'master switch must render')
-  assert.ok(studio.includes("setEngineSetting('memoryEnabled'"), 'switch must control memoryEnabled')
+  assert.ok(studio.includes('buildMemorySummaryMarkdown'), 'clean Markdown summary builder must render')
+  assert.ok(studio.includes('clearAllMemory'), 'clear all action must remain wired')
 })
 
 test('البريفيو: v2.18 — أُزيلت لوحتا المعاينة الجانبيتان من الواجهة (المعاينة داخل الصندوق نفسه)', () => {

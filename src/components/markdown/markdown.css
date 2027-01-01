@@ -83,7 +83,7 @@
   h1,
   h2,
   h3 {
-    margin: 26px 0 12px 0;
+    margin: 24px 0 10px 0;
   }
 }
 .ds-markdown {
@@ -91,13 +91,13 @@
   h5,
   h6,
   .ds-markdown-paragraph {
-    margin: 13px 0;
+    margin: 12px 0;
   }
 }
 
 .ds-markdown .ds-markdown-paragraph,
 .ds-markdown li {
-  line-height: 1.72;
+  line-height: 1.68;
 }
 
 /* v3.7.0 (أمر «في العربية الخط كبير جداً وكثير فضاء وحتى الجدول مقصوص»):
@@ -206,15 +206,15 @@
 
 .ds-markdown ul,
 .ds-markdown ol {
-  margin: 16px 0;
+  margin: 12px 0;
   padding-inline-start: 18px;
 }
 .ds-markdown li:not(:first-child) {
-  margin-top: 6px;
+  margin-top: 7px;
 }
 .ds-markdown li::marker {
   line-height: 28px;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .ds-markdown ul > .ds-markdown-task-list-item {
@@ -420,13 +420,27 @@
   box-sizing: border-box;
   font: var(--dsw-font-markdown-code);
   font-family: var(--ds-font-family-code);
-  font-size: 0.86em !important;
+  font-size: 0.85em !important;
   background-color: var(--dsw-alias-markdown-inline-code);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 55%, transparent);
-  border-radius: 5px;
-  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-border-l2) 48%, transparent);
+  border-radius: 6px;
+  padding: 1px 5.5px;
+  line-height: 1.38;
   unicode-bidi: isolate;
   direction: ltr;
+}
+
+/* Editorial mark / TextHighlighter span inside chat responses */
+.ds-markdown mark,
+.ds-markdown .ds-markdown-mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 500;
+}
+
+.ds-markdown .ds-markdown-mark {
+  border-radius: 0.3em;
+  padding: 0.04em 0.18em;
 }
 .ds-markdown {
   h1,

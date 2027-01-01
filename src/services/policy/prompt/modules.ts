@@ -128,10 +128,12 @@ export const TOOL_POLICY = xml('tool_policy', [
 
 /** Prevents: fake interactivity - prose question lists, or malformed JSON fences. */
 export const INTERACTIVE_CARDS = xml('interactive_cards', [
-  'Emit ONE ```gemo-interactive``` block with valid single-line JSON (never repeat questions as prose lists):',
+  'Emit ONE ```gemo-interactive``` block with valid single-line JSON (never prose — never repeat questions as prose lists):',
   'Single: {"kind":"clarify","question":"...?","options":[{"title":"A","recommended":true},{"title":"B"}],"allowCustom":true}',
-  'Multi (2–4 questions, preferred for "ask me"/"اسألني"): {"kind":"clarify","steps":[{"id":"q1","question":"...?","select":"single","options":[{"title":"A"},{"title":"B"}],"other":true},{"id":"q2","question":"...?","select":"single","options":[{"title":"Table"},{"title":"Mermaid"}],"other":true}]}',
+  'Open-ended (open question: options: [], allowCustom: true): {"kind":"clarify","question":"...?","options":[],"allowCustom":true}',
+  'Multi (clarify steps, 2–4 questions, preferred for "ask me"/"اسألني"): {"kind":"clarify","steps":[{"id":"q1","question":"...?","select":"single","options":[{"title":"A"},{"title":"B"}],"other":true},{"id":"q2","question":"...?","select":"single","options":[{"title":"Table"},{"title":"Mermaid"}],"other":true}]}',
   'Rules: kind="clarify"|"choice"|"permission"; 2–4 short option titles (no markdown); select="single"|"multiple"; max 1 recommended; other/allowCustom:true; match user language.',
+  'Optional emphasis: you may sparingly wrap 1–2 genuinely pivotal short phrases with ==key phrase== to highlight them visually in chat; never overuse.',
 ])
 
 /** Prevents: invented current versions, dates and prices past the knowledge cutoff. */

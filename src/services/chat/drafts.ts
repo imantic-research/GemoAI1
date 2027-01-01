@@ -29,12 +29,14 @@ export type Draft = {
   text: string
   attachments: DraftAttachment[]
   skill: DraftSkill | null
+  links?: string[]
 }
 
 export const EMPTY_DRAFT: Draft = {
   text: '',
   attachments: [],
   skill: null,
+  links: [],
 }
 
 export const useDrafts = create<{ drafts: Map<string | null, Draft> }>(() => ({
@@ -126,7 +128,8 @@ const updateDraft = (sessionId: string | null, update: (draft: Draft) => Draft) 
       draft.attachments.length > 0 ||
       /* v0.6.1 second pass（«تشتغل صح مش وهمي»）：skill 也算“活草稿”——
          Try skill 只挂 skill 时草稿不再被这里误删，chip 才能真正出现在发送框 */
-      draft.skill !== null
+      draft.skill !== null ||
+      (draft.links?.length ?? 0) > 0
     ) {
       drafts.set(sessionId, draft)
     } else {
@@ -139,6 +142,30 @@ export const setDraftText = (sessionId: string | null, text: string) => {
   persistDraftText(sessionId, text)
   updateDraft(sessionId, (draft) => ({ ...draft, text }))
 }
+
+export const addDraftLinks = (sessionId: string | null, urls: string[]) => {
+  if (urls.length === 0) {
+    return
+  }
+  updateDraft(sessionId, (draft) => {
+    const existing = draft.links ?? []
+    const seen = new Set(existing)
+    const next = [...existing]
+    for (const url of urls) {
+      if (url && !seen.has(url)) {
+        seen.add(url)
+        next.push(url)
+      }
+    }
+    return next.length === existing.length ? draft : { ...draft, links: next }
+  })
+}
+
+export const removeDraftLink = (sessionId: string | null, url: string) =>
+  updateDraft(sessionId, (draft) => ({
+    ...draft,
+    links: (draft.links ?? []).filter((item) => item !== url),
+  }))
 
 /** تثبيت/إزالة شريحة السكيل في صندوق الإرسال (بعد «Try skill» أو إزالة يدوية). */
 export const setDraftSkill = (sessionId: string | null, skill: DraftSkill | null) =>
@@ -192,7 +219,9 @@ export const retryDraftAttachment = (
 }
 
 export const prepareDraftMessage = (draft: Draft, tasks: Record<string, UploadTask>) => {
-  const text = draft.text.trim()
+  const linkList = draft.links ?? []
+  const body = draft.text.trim()
+  const text = linkList.length > 0 ? [...linkList, ...(body ? [body] : [])].join('\n') : body
   if (!text && draft.attachments.length === 0) {
     return null
   }
@@ -266,6 +295,7 @@ export const takeDraftForQueue = (sessionId: string | null): Draft => {
     text: current.text,
     attachments: [...current.attachments],
     skill: current.skill,
+    links: [...(current.links ?? [])],
   }
   dropStoredDraftText(sessionId)
   updateDraft(sessionId, (draft) => ({
@@ -276,7 +306,7 @@ export const takeDraftForQueue = (sessionId: string | null): Draft => {
 }
 
 export const restoreDraftSnapshot = (sessionId: string | null, snapshot: Draft): void => {
-  if (!snapshot.text && snapshot.attachments.length === 0) {
+  if (!snapshot.text && snapshot.attachments.length === 0 && (snapshot.links?.length ?? 0) === 0) {
     return
   }
   updateDraft(sessionId, (draft) => {
@@ -290,11 +320,17 @@ export const restoreDraftSnapshot = (sessionId: string | null, snapshot: Draft):
       ...snapshot.attachments.filter((item) => !seen.has(item.id)),
       ...draft.attachments,
     ]
+    const seenLinks = new Set(draft.links ?? [])
+    const mergedLinks = [
+      ...(snapshot.links ?? []).filter((url) => !seenLinks.has(url)),
+      ...(draft.links ?? []),
+    ]
     persistDraftText(sessionId, mergedText)
     return {
       text: mergedText,
       attachments: mergedAttachments,
       skill: draft.skill ?? snapshot.skill,
+      links: mergedLinks,
     }
   })
 }

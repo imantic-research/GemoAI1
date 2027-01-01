@@ -24,6 +24,7 @@ import { Citation } from '../search/Citations.js'
 import { CodeBlock } from './CodeBlock.js'
 import { ImageAsLink, Link } from './Link.js'
 import { InlineMath, MathBlock } from './MathFormula.js'
+import { TextHighlighter, detectHighlightDirection } from '../base/TextHighlighter.js'
 import {
   extractTableMatrix,
   parseCalloutBlockquote,
@@ -65,6 +66,22 @@ const INTERACTIVE_FALLBACK_LANGS = new Set(['json', 'text', 'tool', ''])
 const Html = memo(function Html({ value }: { value: string }) {
   if (/^<br\s*\/?>$/i.test(value)) {
     return <br />
+  }
+  const markMatch = /^<mark>([\s\S]{1,180}?)<\/mark>$/i.exec(value.trim())
+  if (markMatch?.[1]) {
+    const text = markMatch[1].trim()
+    if (text) {
+      return (
+        <TextHighlighter
+          as="mark"
+          className="ds-markdown-mark"
+          triggerType="inView"
+          direction={detectHighlightDirection(text)}
+        >
+          {text}
+        </TextHighlighter>
+      )
+    }
   }
   return <span className="ds-markdown-html">{value}</span>
 })
@@ -352,6 +369,17 @@ const MarkdownPhrasingContentItem = memo(function MarkdownPhrasingContentItem({
           index={node.source.index}
           idPrefix={undefined}
         />
+      )
+    case 'highlight':
+      return (
+        <TextHighlighter
+          as="mark"
+          className="ds-markdown-mark"
+          triggerType="inView"
+          direction={detectHighlightDirection(node.value)}
+        >
+          {node.value}
+        </TextHighlighter>
       )
     default:
       return null

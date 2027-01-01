@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { useRef, useState, type ReactNode } from 'react'
 import { X, ChevronLeft, ChevronRight } from '../base/lucideMood.js'
-import { IconDownloadOutline16, IconUploadOutline14 } from '../base/icons.js'
 import {
   BackupError,
   clearHistory,
@@ -22,7 +21,7 @@ import {
   useSettings,
   type VoiceInputLang,
 } from '../../services/settings.js'
-import { usePageNav, openPage } from '../../services/nav.js'
+import { usePageNav } from '../../services/nav.js'
 import { setEngineSetting, useEngineSettings } from '../../services/tools/engineSettings.js'
 import { useTranslate, type TranslationKey, type TranslationMessage } from '../../i18n/index.js'
 import { useIsMobile } from '../../app/viewport.js'
@@ -32,8 +31,8 @@ import { Select } from '../base/Select.js'
 import { Switch } from '../base/Switch.js'
 import { showToast } from '../base/toastState.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
-import { ChatSearch } from './ChatSearch.js'
 import { CustomInstructions } from './CustomInstructions.js'
+import { DataSettings } from './DataSettings.js'
 import { MemoryStudio } from './MemoryStudio.js'
 import { ProfileCard } from './ProfileCard.js'
 import { ProviderCenter } from './ProviderCenter.js'
@@ -83,9 +82,10 @@ const SettingsContent = () => {
     isMobile && section === 'general' ? 'list' : 'detail'
   )
   const historyImport = useHistoryImport()
+  const historyExport = useHistoryExport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
-  const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
+  const historyBusy = historyImport.busy || historyExport.busy || historyDelete.busy || replacingHistory
 
   const openSection = (item: { value: SettingsSection; label: TranslationKey }) => {
     applySettingsSection(item.value)
@@ -222,42 +222,15 @@ const SettingsContent = () => {
           {section === 'memory' ? <MemoryStudio /> : null}
           {section === 'usage' ? <UsageIntelligence /> : null}
           {section === 'data' ? (
-            <div className={styles.narrowSection}>
-              {/* v0.7.1 — بحث حقيقي في بيانات المحادثات داخل صفحة Data */}
-              <ChatSearch />
-              <div className={styles.settingsCard}>
-                <ImportHistory historyImport={historyImport} disabled={historyBusy} />
-                <ExportHistory disabled={historyBusy} />
-                <SettingCell
-                  label={t('deleteAllSessions')}
-                  status={null}
-                  action={
-                    <Button
-                      variant="dangerOutlined"
-                      size="m"
-                      className={styles.cellButton}
-                      disabled={historyBusy}
-                      onClick={historyDelete.open}
-                    >
-                      {t('delete')}
-                    </Button>
-                  }
-                />
-              </div>
-              <div className={styles.dataLegalRow}>
-                <button type="button" className={styles.dataLegalLink} onClick={() => openPage('help')}>
-                  {t('welcomeFooterHelp')}
-                </button>
-                <span className={styles.dataLegalDot} aria-hidden>·</span>
-                <button type="button" className={styles.dataLegalLink} onClick={() => openPage('terms')}>
-                  {t('welcomeFooterTerms')}
-                </button>
-                <span className={styles.dataLegalDot} aria-hidden>·</span>
-                <button type="button" className={styles.dataLegalLink} onClick={() => openPage('privacy')}>
-                  {t('welcomeFooterPrivacy')}
-                </button>
-              </div>
-            </div>
+            <DataSettings
+              busy={historyBusy}
+              exportBusy={historyExport.busy}
+              importStatus={historyImport.status}
+              exportStatus={historyExport.status}
+              onSelectImport={historyImport.select}
+              onExport={() => void historyExport.run()}
+              onDeleteAll={historyDelete.open}
+            />
           ) : null}
               </div>
             </div>
@@ -658,59 +631,11 @@ const useHistoryImport = () => {
   return { file, busy, status, select: setFile, cancel: () => setFile(null), confirm }
 }
 
-const ImportHistory = ({
-  historyImport,
-  disabled,
-}: {
-  historyImport: ReturnType<typeof useHistoryImport>
-  disabled: boolean
-}) => {
-  const t = useTranslate()
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  return (
-    <SettingCell
-      label={t('historyImport')}
-      description={t('historyImportDescription')}
-      status={historyImport.status}
-      action={
-        <>
-          <Button
-            variant="outlined"
-            size="m"
-            className={clsx(styles.cellButton, styles.uploadButton)}
-            disabled={disabled}
-            onClick={() => inputRef.current?.click()}
-          >
-            <IconUploadOutline14 />
-            {t('upload')}
-          </Button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".zip,application/zip,application/x-zip-compressed"
-            hidden
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file) {
-                historyImport.select(file)
-              }
-            }}
-          />
-        </>
-      }
-    />
-  )
-}
-
-const ExportHistory = ({ disabled }: { disabled: boolean }) => {
-  const t = useTranslate()
-  const empty = useChatStore((state) => state.sessions.length === 0)
+const useHistoryExport = () => {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState<Status>(null)
 
-  const onExport = async () => {
+  const run = async () => {
     setBusy(true)
     setStatus(null)
     try {
@@ -728,23 +653,5 @@ const ExportHistory = ({ disabled }: { disabled: boolean }) => {
     }
   }
 
-  return (
-    <SettingCell
-      label={t('exportAllLabel')}
-      description={t('historyExportDescription')}
-      status={status}
-      action={
-        <Button
-          variant="outlined"
-          size="m"
-          className={styles.cellButton}
-          disabled={disabled || busy || empty}
-          onClick={() => void onExport()}
-        >
-          <IconDownloadOutline16 />
-          {t('exportAllDownload')}
-        </Button>
-      }
-    />
-  )
+  return { busy, status, run }
 }

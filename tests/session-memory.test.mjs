@@ -267,5 +267,5 @@ test('الأسلاك: الذاكرة الجديدة موصولة والقديم�
   assert.ok(nav.includes("plugins: 'plugins'"), '/plugins alias exists')
 
   const studio = read('src/components/settings/MemoryStudio.tsx')
-  assert.ok(studio.includes('sessionRecapCount'), 'memory studio shows recalled conversations')
+  assert.ok(studio.includes('buildMemorySummaryMarkdown'), 'memory studio renders the clean Markdown summary')
 })

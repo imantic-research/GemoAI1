@@ -378,11 +378,11 @@
 }
 
 .linkToken {
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
   border-radius: 5px;
-  padding: 0;
+  padding: 0 2px;
   margin: 0;
-  font-weight: 580;
+  font-weight: 500;
 }
 
 .caretMarker {
@@ -884,15 +884,110 @@
   box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.18));
 }
 
+/* ChatGPT-style site link chip inside composer */
+.linkChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: min(260px, 100%);
+  height: 28px;
+  padding: 0 4px 0 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 5%, transparent);
+  color: var(--dsw-alias-label-primary);
+  box-sizing: border-box;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  transition:
+    background-color 0.16s var(--ds-ease-out, ease-out),
+    border-color 0.16s var(--ds-ease-out, ease-out);
+  animation: toolChipIn 0.2s cubic-bezier(0.32, 0.72, 0.24, 1) both;
+}
+
+.linkChip:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  border-color: var(--dsw-alias-border-l3, var(--dsw-alias-border-l2));
+}
+
+.linkChipAnchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.linkChipFavicon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.linkChipImg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.linkChipName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkChipRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.15s var(--ds-ease-out, ease-out),
+    color 0.15s var(--ds-ease-out, ease-out);
+}
+
+.linkChipRemove:hover {
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+  color: var(--dsw-alias-label-primary);
+}
+
+.linkChipRemove:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.22));
+}
+
 /* ---------- إيقاف الحركة (إمكانية وصول) ---------- */
 :global(body.motion-off) .toolChip,
 :global(body.motion-off) .skillChip,
 :global(body.motion-off) .skillChipName,
+:global(body.motion-off) .linkChip,
 :global(body.motion-off) .queuedRow,
 :global(body.motion-off) .queuedDot,
 :global(body.motion-off) .actionSwap,
 :global(body.motion-off) .voiceLine {
   animation: none;
+  transition: none;
 }
 
 /* ---------- شريط الإرسال المؤجّل ---------- */

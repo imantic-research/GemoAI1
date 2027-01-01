@@ -1,0 +1,35 @@
+.root {
+  display: inline;
+}
+
+.highlight {
+  --th-fallback-light: rgba(242, 173, 145, 0.42);
+  --th-fallback-dark: rgba(242, 173, 145, 0.24);
+  display: inline;
+  padding: 0.04em 0.16em;
+  border-radius: 0.3em;
+  color: inherit;
+  background-image: linear-gradient(
+    var(--th-color, var(--th-fallback-light)),
+    var(--th-color, var(--th-fallback-light))
+  );
+  background-repeat: no-repeat;
+  background-position: var(--th-pos, 0% 0%);
+  background-size: var(--th-size, 100% 100%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-size var(--th-duration, 0.72s) var(--th-ease, cubic-bezier(0.22, 1, 0.36, 1))
+    var(--th-delay, 0.08s);
+}
+
+:global(body[data-ds-dark-theme]) .highlight {
+  background-image: linear-gradient(
+    var(--th-color, var(--th-fallback-dark)),
+    var(--th-color, var(--th-fallback-dark))
+  );
+}
+
+:global(body.motion-off) .highlight {
+  transition: none !important;
+  background-size: 100% 100% !important;
+}

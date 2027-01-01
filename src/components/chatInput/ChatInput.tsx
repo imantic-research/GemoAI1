@@ -25,13 +25,16 @@ import {
   SkillSlashPalette,
 } from './SkillSlash.js'
 import type { Skill } from '../../services/integrations/store.js'
-import { chipColorOf, parseTextChips, type TextChipSegment } from '../../utils/textChips.js'
+import { chipColorOf, extractUrlsFromText, parseTextChips, SiteFavicon, type TextChipSegment } from '../../utils/textChips.js'
+import { siteNameFromUrl } from '../../utils/siteName.js'
 import {
   addDraftFiles,
+  addDraftLinks,
   EMPTY_DRAFT,
   getDraft,
   prepareDraftMessage,
   removeDraftAttachment,
+  removeDraftLink,
   retryDraftAttachment,
   setDraftText,
   setDraftSkill,
@@ -83,6 +86,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   const t = useTranslate()
   const draft = useDrafts((state) => state.drafts.get(sessionId) ?? EMPTY_DRAFT)
   const { text, attachments } = draft
+  const draftLinks = draft.links ?? []
   const setText = (value: string) => setDraftText(sessionId, value)
   const draftReady = useUploads((state) => prepareDraftMessage(draft, state.tasks) !== null)
   const streaming = useChatStore(
@@ -480,7 +484,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
   // v0.6.1 second pass（«نفس نمط كلود: صندوق فارغ = مايك، كتبت = زر ارسال»）:
   // 右侧动作槽单一化 —— 有内容才显示发送键，空框时显示麦克风；切换走同槽换装动画。
   const streamingStop = streaming && sessionId && !draftReady
-  const hasDraftContent = text.trim().length > 0 || attachments.length > 0
+  const hasDraftContent = text.trim().length > 0 || attachments.length > 0 || draftLinks.length > 0
   const queuedThisSession = useQueuedSends((state) => (sessionId !== null && Object.hasOwn(state.items, sessionId)) || false)
   const queuedDraft = useQueuedSends((state) => (sessionId !== null ? state.snapshots[sessionId] : undefined))
   const docDir = typeof document !== 'undefined' ? document.documentElement.dir || undefined : undefined
@@ -618,9 +622,18 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
       {/* v0.6.1 second pass（«مثل Set up my Knowledge تبع كلود بي دقه، شغاله موحده مش وهمي»）:
           工具 / 技能 chip 从底部工具行迁入发送框内部 —— 位于附件行之下、输入行之上的
           独立一行（Claude 2026 同款布局），浅灰描边外壳 + 同一几何 + 同一动效。 */}
-      {!voiceActive && draft.skill ? (
+      {!voiceActive && (draft.skill || draftLinks.length > 0) ? (
         <div className={styles.chipRow}>
-          <ActiveSkillChip name={draft.skill.name} onRemove={() => setDraftSkill(sessionId, null)} />
+          {draft.skill ? (
+            <ActiveSkillChip name={draft.skill.name} onRemove={() => setDraftSkill(sessionId, null)} />
+          ) : null}
+          {draftLinks.map((url) => (
+            <ComposerLinkChip
+              key={url}
+              url={url}
+              onRemove={() => removeDraftLink(sessionId, url)}
+            />
+          ))}
         </div>
       ) : null}
       {}
@@ -736,8 +749,24 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
           disabled={importingHistory}
           value={text}
           onChange={(event) => {
-            setText(event.target.value)
-            setCaret(event.currentTarget.selectionStart)
+            const nextVal = event.target.value
+            const nextCaret = event.target.selectionStart
+            // Convert completed URLs (followed by whitespace) into compact site chips.
+            if (/\s/.test(nextVal) && /https?:\/\/|www\.|\.[a-z]{2,}/i.test(nextVal)) {
+              const { urls, rest } = extractUrlsFromText(nextVal, { requireBoundary: true })
+              if (urls.length > 0) {
+                addDraftLinks(sessionId, urls)
+                setText(rest)
+                const caretNext = Math.min(nextCaret, rest.length)
+                setCaret(caretNext)
+                requestAnimationFrame(() => {
+                  textareaRef.current?.setSelectionRange(caretNext, caretNext)
+                })
+                return
+              }
+            }
+            setText(nextVal)
+            setCaret(nextCaret)
           }}
           onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
           onMouseDown={(event) => {
@@ -816,6 +845,26 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
                   key: 'pasteConvertedToast',
                   params: { name, lines },
                 })
+              }
+              return
+            }
+            if (pasted && /https?:\/\/|www\.|(?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|ai|app|co|me|edu|gov|info|xyz|online|site|tech|store|shop|cloud|news|page|art|design|media|blog|us|uk|eg|sa|fm|tv|gg|so|sh)\b/i.test(pasted)) {
+              const { urls, rest } = extractUrlsFromText(pasted)
+              if (urls.length > 0) {
+                event.preventDefault()
+                addDraftLinks(sessionId, urls)
+                if (rest) {
+                  const target = event.currentTarget
+                  const start = target.selectionStart ?? text.length
+                  const end = target.selectionEnd ?? text.length
+                  const merged = `${text.slice(0, start)}${rest}${text.slice(end)}`
+                  setText(merged)
+                  const nextPos = start + rest.length
+                  setCaret(nextPos)
+                  requestAnimationFrame(() => {
+                    target.setSelectionRange(nextPos, nextPos)
+                  })
+                }
               }
             }
           }}
@@ -1040,6 +1089,40 @@ const ActiveSkillChip = ({ name, onRemove }: { name: string; onRemove: () => voi
         aria-label={`${name} — ${t('toolChipRemove')}`}
         title={t('toolChipRemove')}
         onClick={onRemove}
+      >
+        <X size={11} strokeWidth={2} aria-hidden />
+      </button>
+    </span>
+  )
+}
+
+const ComposerLinkChip = ({ url, onRemove }: { url: string; onRemove: () => void }) => {
+  const t = useTranslate()
+  const siteName = siteNameFromUrl(url)
+  return (
+    <span className={styles.linkChip} dir="ltr">
+      <a
+        href={url}
+        target="_blank"
+        rel="noreferrer"
+        title={url}
+        className={styles.linkChipAnchor}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <span className={styles.linkChipFavicon} aria-hidden>
+          <SiteFavicon url={url} className={styles.linkChipImg} size={13} />
+        </span>
+        <span className={styles.linkChipName}>{siteName}</span>
+      </a>
+      <button
+        type="button"
+        className={styles.linkChipRemove}
+        aria-label={`${siteName} — ${t('toolChipRemove')}`}
+        title={t('toolChipRemove')}
+        onClick={(event) => {
+          event.stopPropagation()
+          onRemove()
+        }}
       >
         <X size={11} strokeWidth={2} aria-hidden />
       </button>

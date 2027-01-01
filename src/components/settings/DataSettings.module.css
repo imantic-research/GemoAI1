@@ -1,0 +1,193 @@
+/* DataSettings — Clean ChatGPT-style Data Controls screen */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 18px;
+  width: 100%;
+  max-width: 680px;
+  padding-bottom: 24px;
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.headerCopy {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--dsw-alias-label-primary);
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.countBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.section {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionLabel {
+  padding-inline: 4px;
+  font-size: 12.5px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.card {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  background: var(--dsw-alias-bg-base);
+  overflow: hidden;
+}
+
+:global(body[data-ds-dark-theme]) .card {
+  background: var(--dsw-alias-bg-elevated);
+  border-color: var(--dsw-alias-border-l1);
+}
+
+.searchWrap {
+  padding: 4px 18px 8px;
+}
+
+.searchWrap > div {
+  border-bottom: none;
+  padding: 14px 0 10px;
+}
+
+.dangerCard {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #e5484d) 24%, var(--dsw-alias-border-l2));
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 15px 18px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l1));
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rowLabel {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.rowDesc {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.rowError {
+  color: var(--dsw-alias-state-error-primary, #e5484d);
+}
+
+.rowAction {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.actionBtn {
+  border-radius: 999px;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.legalRow {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 6px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.legalLink {
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.legalLink:hover {
+  color: var(--dsw-alias-label-primary);
+  text-decoration: underline;
+}
+
+.legalDot {
+  opacity: 0.45;
+}
+
+@media not all and (min-width: 520px) {
+  .searchWrap {
+    padding: 2px 14px 6px;
+  }
+
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .rowAction {
+    justify-content: flex-start;
+  }
+}

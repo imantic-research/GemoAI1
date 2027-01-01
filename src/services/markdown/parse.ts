@@ -12,13 +12,20 @@ export interface CitationNode extends MdAstNode {
   source: Source
 }
 
+export interface HighlightNode extends MdAstNode {
+  type: 'highlight'
+  value: string
+}
+
 declare module 'mdast' {
   interface RootContentMap {
     citation: CitationNode
+    highlight: HighlightNode
   }
 
   interface PhrasingContentMap {
     citation: CitationNode
+    highlight: HighlightNode
   }
 }
 
@@ -295,6 +302,19 @@ export function toMdAst(
         },
       ],
       { ignore: ['linkReference'] }
+    )
+  }
+  if (rawInput.includes('==')) {
+    findAndReplace(
+      ast,
+      [
+        /==(?=\S)([^=\n]{1,160}?\S)==/g,
+        (_: string, value: string): HighlightNode | '' => {
+          const trimmed = value.trim()
+          return trimmed ? { type: 'highlight', value: trimmed } : ''
+        },
+      ],
+      { ignore: ['code', 'inlineCode', 'link', 'linkReference', 'definition'] }
     )
   }
   const raw = (node: Nodes) => input.slice(node.position?.start.offset, node.position?.end.offset)

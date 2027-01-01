@@ -62,6 +62,16 @@ export const siteNameFromUrl = (raw: string): string => {
     }
   }
   const parts = host.replace(/^www\./i, '').split('.').filter(Boolean)
+  // For multi-tenant preview/app hosts (e.g. gemo-chat.imanticresearch.workers.dev),
+  // show the app/site subdomain name rather than generic "Workers" or "Vercel".
+  if (
+    parts.length >= 3 &&
+    /^(?:workers\.dev|pages\.dev|vercel\.app|netlify\.app|github\.io|web\.app|firebaseapp\.com|run\.app|railway\.app|render\.com|fly\.dev)$/i.test(
+      parts.slice(-2).join('.')
+    )
+  ) {
+    return prettifyDomain(parts[0] ?? host)
+  }
   const twoLevelTld = /^(?:com|net|org|gov|edu|co)\.[a-z]{2}$/i
   let brandIndex = parts.length >= 3 && twoLevelTld.test(parts.slice(-2).join('.')) ? parts.length - 3 : parts.length - 2
   if (brandIndex < 0) {
