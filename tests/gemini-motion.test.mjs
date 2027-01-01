@@ -205,22 +205,13 @@ test('v3.4.0 upload extensions: lowercased + de-duplicated by construction, came
   assert.ok(attachmentsSrc.includes('ACCEPTED_EXT_SET.has(getFileExt(name))'), 'probe is lowercased before the Set lookup')
 })
 
-test('v3.4.0 themes: Soft is a complete warm family, the palette offers it, and the shell carries per-scheme theme-color', () => {
+test('v3.4.0 theme fixes that survive the Soft removal: settings read tokens and the shell carries per-scheme theme-color', () => {
   const themeCss = read('src/app/theme.css')
-  const softBlock = themeCss.slice(themeCss.indexOf('body[data-ds-dark-theme][data-ds-soft-theme] {'))
-  for (const token of [
-    '--dsw-alias-label-primary:',
-    '--dsw-alias-label-secondary:',
-    '--dsw-alias-border-l2:',
-    '--dsw-alias-brand-primary:',
-    '--dsw-alias-interactive-bg-hover:',
-    '--dsw-alias-state-success-primary:',
-  ]) {
-    assert.ok(softBlock.includes(token), `soft theme defines ${token}`)
-  }
+  assert.ok(!themeCss.includes('[data-ds-soft-theme]'), 'the soft theme sheet block is removed (v3.6.0)')
+  const settingsCss = read('src/components/settings/Settings.module.css')
+  assert.ok(settingsCss.includes('background: var(--dsw-alias-bg-elevated)'), 'settings cards follow theme tokens')
   const palette = read('src/components/palette/CommandPalette.tsx')
-  assert.ok(palette.includes("value: 'soft'") && palette.includes('paletteThemeSoft'), 'command palette can switch to Soft')
-  assert.ok(read('src/i18n/en.ts').includes('paletteThemeSoft'), 'palette Soft label is translated')
+  assert.ok(!palette.includes("value: 'soft'"), 'command palette no longer offers Soft')
   const shell = read('index.html')
   assert.ok(shell.includes('media="(prefers-color-scheme: dark)"'), 'shell ships a per-scheme theme-color')
   assert.equal(existsSync(resolve(root, 'src/index.html')), false, 'stale duplicate shell is gone')

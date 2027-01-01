@@ -21,11 +21,6 @@ const OPTIONS: ThemeOption[] = [
     palette: { bg: '#1b1c1e', bar: '#52555d', barSoft: '#35373d', toggle: '#e8eaed', knob: '#1b1c1e' },
   },
   {
-    value: 'soft',
-    labelKey: 'avatarMenuSettingsDialogThemeSelectSoftOption',
-    palette: { bg: '#242019', bar: '#6a6154', barSoft: '#4a443a', toggle: '#efe7d8', knob: '#242019' },
-  },
-  {
     value: 'system',
     labelKey: 'avatarMenuSettingsDialogThemeSelectSystemOption',
     palette: {

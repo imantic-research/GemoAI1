@@ -25,28 +25,31 @@ const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 import { existsSync } from 'node:fs'
 const exists = (rel) => existsSync(resolve(root, rel))
 
-test('الثيمات: رباعية — الدارك أصلي والناعم ثيم منفصل يتبع الواجهة', () => {
+test('v3.6.0 (أمر «إزالة soft theme بدقة عالية»): الثيمات ثلاثة فقط — لا أثر للناعم في أي طبقة', () => {
   const settings = read('src/services/settings.ts')
-  assert.ok(settings.includes("'light' | 'dark' | 'soft' | 'system'"), 'ThemePreference must include soft')
-  assert.ok(settings.includes("saved === 'light' || saved === 'dark' || saved === 'soft'"), 'stored-pref whitelist must accept soft')
+  assert.ok(settings.includes("'light' | 'dark' | 'system'"), 'ThemePreference is light/dark/system only')
+  assert.ok(!/\| 'soft' \|/.test(settings), 'soft is not a preference any more')
+  assert.ok(settings.includes("if (saved === 'soft')"), 'a stored soft preference is migrated, not dropped on the floor')
   const theme = read('src/app/theme.ts')
-  assert.ok(theme.includes("data-ds-soft-theme"), 'soft body attribute missing')
-  assert.ok(theme.includes("preference === 'soft' ? 'dark' : preference"), 'soft must resolve to dark family')
+  assert.ok(!theme.includes('soft'), 'theme application carries no soft branch')
   const css = read('src/app/theme.css')
-  assert.ok(css.includes('body[data-ds-dark-theme][data-ds-soft-theme]'), 'soft block missing')
-  // الجولة 10: قاعدة Soft جذرية — المتداخلة كانت تُترجم سلالياً ميتاً لا يطابق شيئاً
-  assert.ok(!css.includes('body[data-ds-dark-theme] body[data-ds-dark-theme][data-ds-soft-theme]'), 'soft rule must NOT compile to a dead descendant selector')
-  assert.ok(css.includes('rgb(36, 32, 25)'), 'soft warm base must match the ThemeCards preview #242019')
-  const darkBlock = css.slice(css.indexOf('body[data-ds-dark-theme] {'), css.indexOf('الجولة 10 — الثيم «الناعم» من الجذور'))
+  assert.ok(!css.includes('[data-ds-soft-theme]'), 'no soft selector in the theme sheet')
+  assert.ok(!css.includes('rgb(36, 32, 25)'), 'warm soft palette is gone')
+  const darkBlock = css.slice(css.indexOf('body[data-ds-dark-theme] {'), css.indexOf('body {\n  --dsw-shadow-lv3'))
   assert.ok(darkBlock.includes('--dsw-static-neutral-bluish-950'), 'dark must keep the ORIGINAL app palette')
-  const cards = read('src/components/settings/ThemeCards.tsx')
-  /* v2.22 — خيارات الثيم نص فقط بلا أيقونات؛ بطاقة Soft تُعرف بمعرّفها ولوحتها الدافئة */
-  assert.ok(
-    cards.includes("'soft'") && cards.includes('avatarMenuSettingsDialogThemeSelectSoftOption') && cards.includes('#242019'),
-    'soft card missing (icon-free, identified by label + warm palette)'
-  )
+  for (const rel of [
+    'src/components/settings/ThemeCards.tsx',
+    'src/components/palette/CommandPalette.tsx',
+    'src/i18n/en.ts',
+  ]) {
+    const src = read(rel)
+    assert.ok(!/value: 'soft'|SoftOption|paletteThemeSoft/.test(src), `${rel} still offers the soft theme`)
+  }
+  for (const rel of ['src/components/chatInput/ChatInput.module.css', 'src/components/settings/Settings.module.css']) {
+    assert.ok(!read(rel).includes('data-ds-soft-theme'), `${rel} still targets the soft theme`)
+  }
   const cssCards = read('src/components/settings/ThemeCards.module.css')
-  assert.ok(cssCards.includes('repeat(4, minmax(0, 1fr))'), 'cards grid must be overflow-safe 4 columns')
+  assert.ok(cssCards.includes('repeat(3, minmax(0, 1fr))'), 'cards grid matches the three remaining themes')
 })
 
 test('الذاكرة: سجل نشاط الوكيل + المفتاح الرئيسي ظاهر', () => {

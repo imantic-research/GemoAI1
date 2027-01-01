@@ -1,4 +1,14 @@
-import { createElement, memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  createElement,
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import clsx from 'clsx'
 import { AlertCircle, AlertTriangle, Check, Copy, Info, Lightbulb, ShieldAlert } from 'lucide-react'
 import type {
@@ -134,10 +144,52 @@ const Blockquote = memo(function Blockquote({
   )
 })
 
+/* v3.6.0 — «تخطيط الهاتف مكسور بالكامل»: على الهاتف لا شريط تمرير ظاهر،
+ * فالجدول المقصوص كان يبدو مكسوراً لا قابلاً للتمرير. نراقب حواف التمرير
+ * (بلا افتراض اتجاه: |scrollLeft| يعمل في LTR وRTL وكل اصطلاحات المتصفحات)
+ * ونضعها في data-overflow ليرسم CSS تلاشياً عند الحافة القابلة للتمرير. */
+type TableOverflow = 'none' | 'start' | 'end' | 'both'
+
+const useTableScrollEdges = (
+  ref: RefObject<HTMLDivElement | null>,
+  loading: boolean
+): TableOverflow => {
+  const [overflow, setOverflow] = useState<TableOverflow>('none')
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) {
+      return
+    }
+    const update = () => {
+      const max = el.scrollWidth - el.clientWidth
+      let next: TableOverflow = 'none'
+      if (max > 1) {
+        const offset = Math.abs(el.scrollLeft)
+        next = offset <= 1 ? 'end' : offset >= max - 1 ? 'start' : 'both'
+      }
+      setOverflow((prev) => (prev === next ? prev : next))
+    }
+    update()
+    el.addEventListener('scroll', update, { passive: true })
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    if (el.firstElementChild) {
+      observer.observe(el.firstElementChild)
+    }
+    return () => {
+      el.removeEventListener('scroll', update)
+      observer.disconnect()
+    }
+  }, [ref, loading])
+  return overflow
+}
+
 const Table = memo(function Table({ node, loading }: { node: TableNode; loading: boolean }) {
   const columnCount = node.children[0]?.children.length ?? 0
   const [copiedFormat, setCopiedFormat] = useState<'md' | 'csv' | null>(null)
   const copyTimerRef = useRef<number | null>(null)
+  const wrapperRef = useRef<HTMLDivElement | null>(null)
+  const overflow = useTableScrollEdges(wrapperRef, loading)
 
   const handleCopy = useCallback(
     (format: 'md' | 'csv') => {
@@ -165,6 +217,8 @@ const Table = memo(function Table({ node, loading }: { node: TableNode; loading:
 
   return (
     <div className="markdown-table-card">
+      {/* v3.6.0 — شريط الأدوات في تدفق البطاقة (فوق الجدول) لا مركّباً فوق
+          رأسه: على اللمس كان يغطي عناوين الأعمدة الدائمة الظهور. */}
       {!loading && columnCount > 0 ? (
         <div className="markdown-table-actions" role="group" aria-label="Table actions">
           <button
@@ -189,7 +243,7 @@ const Table = memo(function Table({ node, loading }: { node: TableNode; loading:
           </button>
         </div>
       ) : null}
-      <div className="markdown-table-wrapper">
+      <div className="markdown-table-wrapper" ref={wrapperRef} data-overflow={overflow}>
         <table>
           {node.children[0] ? (
             <thead>

@@ -13,7 +13,7 @@ const subscribeOsTheme = (listener: () => void) => {
 const getOsTheme = (): Theme => (query.matches ? 'dark' : 'light')
 
 const resolveTheme = (preference: ThemePreference, osTheme: Theme): Theme =>
-  preference === 'system' ? osTheme : preference === 'soft' ? 'dark' : preference
+  preference === 'system' ? osTheme : preference
 
 export const useTheme = (): Theme => {
   const preference = useSettings((state) => state.themePreference)
@@ -29,7 +29,7 @@ const syncPageBackground = () => {
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => meta.setAttribute('content', backgroundColor))
 }
 
-const applyTheme = (theme: Theme, soft = false) => {
+const applyTheme = (theme: Theme) => {
   const body = document.body
   body.classList.add('change-theme')
   body.classList.toggle('dark', theme === 'dark')
@@ -39,15 +39,9 @@ const applyTheme = (theme: Theme, soft = false) => {
   } else {
     body.removeAttribute('data-ds-dark-theme')
   }
-  // الجولة 8: الثيم «الناعم» — عائلة داكنة بقاعدة دافئة مريحة للعين، تتبع الواجهة كاملة
-  if (soft) {
-    body.setAttribute('data-ds-soft-theme', 'soft')
-  } else {
-    body.removeAttribute('data-ds-soft-theme')
-  }
   // v3.4.0 — هوية الثيم المحلولة على <html> أيضاً: مرجع واحد للـCSS العام
   // (html[data-theme]) ولمتصفّحات الإضافات، بلا قراءة getComputedStyle.
-  document.documentElement.dataset.theme = soft ? 'soft' : theme
+  document.documentElement.dataset.theme = theme
   document.documentElement.style.colorScheme = theme
   if (document.readyState === 'complete') {
     syncPageBackground()
@@ -61,16 +55,12 @@ const applyTheme = (theme: Theme, soft = false) => {
 }
 
 let appliedTheme: Theme | null = null
-let appliedSoft = false
 
 const syncTheme = () => {
-  const preference = useSettings.getState().themePreference
-  const theme = resolveTheme(preference, getOsTheme())
-  const soft = preference === 'soft'
-  if (theme !== appliedTheme || soft !== appliedSoft) {
+  const theme = resolveTheme(useSettings.getState().themePreference, getOsTheme())
+  if (theme !== appliedTheme) {
     appliedTheme = theme
-    appliedSoft = soft
-    applyTheme(theme, soft)
+    applyTheme(theme)
   }
 }
 

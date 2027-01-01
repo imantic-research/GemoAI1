@@ -215,19 +215,68 @@ export const isBrowserTtsAvailable = (): boolean =>
 /**
  * الجولة 10 — ربط القراءة بلغة المحتوى الفعلي (أمر «اربط تبع reading بي تبع
  * Read-aloud voice و بي دقه»): بدل قراءة النص بلغة واجهة التطبيق، نكتشف لغة
- * النص نفسه من محارفه — عربي → ar-SA، CJK → zh-CN، وإلا en-US. وسوم BCP-47
- * كما توثّق MDN لواجهتي التعرّف والتخليق.
+ * النص نفسه من محارفه. وسوم BCP-47 كما توثّق MDN لواجهتي التعرّف والتخليق.
+ *
+ * v3.6.0 (أمر «تحسينات تكلم»): الكشف القديم كان يعرف العربية والصينية
+ * فقط، فاليابانية كانت تُقرأ بصوت صيني (الكانجي مشترك بينهما) والكورية
+ * والروسية والتركية وكل اللغات الأخرى تُقرأ بصوت إنجليزي. الآن كل نظام
+ * كتابة له لغته، واللغات اللاتينية ذات العلامات المميزة (التركية،
+ * البولندية، الفيتنامية) تُكتشف من علاماتها، والباقي إنجليزي كخيار آمن.
  */
 export const detectSpeechLang = (text: string): string => {
   const samples = text.slice(0, 4000)
-  const arabic = (samples.match(/[\u0600-\u06FF\u0750-\u077F]/g) ?? []).length
-  const cjk = (samples.match(/[\u4E00-\u9FFF\u3400-\u4DBF]/g) ?? []).length
-  const latin = (samples.match(/[A-Za-z]/g) ?? []).length
+  const count = (re: RegExp) => (samples.match(re) ?? []).length
+  const arabic = count(/[\u0600-\u06FF\u0750-\u077F]/g)
+  const cjk = count(/[\u4E00-\u9FFF\u3400-\u4DBF]/g)
+  const kana = count(/[\u3040-\u30FF\u31F0-\u31FF]/g)
+  const hangul = count(/[\uAC00-\uD7AF\u1100-\u11FF]/g)
+  const latin = count(/[A-Za-z]/g)
+  // Kana decides Japanese even when kanji dominate (き/カ are Japanese-only).
+  if (kana > 0 && kana * 4 >= cjk) {
+    return 'ja-JP'
+  }
+  if (hangul > 0) {
+    return 'ko-KR'
+  }
   if (arabic > 0 && arabic * 2 >= latin) {
     return 'ar-SA'
   }
   if (cjk > 0 && cjk * 2 >= latin) {
     return 'zh-CN'
+  }
+  if (count(/[\u0400-\u04FF]/g) > 0) {
+    return 'ru-RU'
+  }
+  if (count(/[\u0370-\u03FF]/g) > 0) {
+    return 'el-GR'
+  }
+  if (count(/[\u0590-\u05FF]/g) > 0) {
+    return 'he-IL'
+  }
+  if (count(/[\u0E00-\u0E7F]/g) > 0) {
+    return 'th-TH'
+  }
+  if (count(/[\u0900-\u097F]/g) > 0) {
+    return 'hi-IN'
+  }
+  if (count(/[\u1EA0-\u1EF9]/g) > 0) {
+    return 'vi-VN'
+  }
+  if (count(/[ıİğĞşŞ]/g) > 0) {
+    return 'tr-TR'
+  }
+  if (count(/[ñÑ]/g) > 0) {
+    return 'es-ES'
+  }
+  if (count(/[ãõÃÕ]/g) > 0) {
+    return 'pt-BR'
+  }
+  if (count(/[ß]/g) > 0) {
+    return 'de-DE'
+  }
+  // Only Polish-exclusive letters (ó/ć/ń are shared with Spanish, Portuguese…).
+  if (count(/[ąęłśźżĄĘŁŚŹŻ]/g) > 0) {
+    return 'pl-PL'
   }
   return 'en-US'
 }
@@ -331,6 +380,14 @@ export const speakWithBrowserVoice = (text: string, lang: string, onDone?: (comp
   }
   const synth = window.speechSynthesis
   synth.cancel()
+  /* v3.6.0 — Chrome يعلق أحياناً في حالة «paused» بعد cancel() فلا يُسمع أي
+   * كلام جديد (خلل معروف في speechSynthesis): resume() يُخرجه من الحالة
+   * المعلّقة قبل أول مقطع. لا تأثير على المتصفحات السليمة. */
+  try {
+    synth.resume()
+  } catch {
+    // ignore — not supported
+  }
   const chunks = splitForSpeaking(clean)
   let stopped = false
   let index = 0

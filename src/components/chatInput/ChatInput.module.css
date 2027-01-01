@@ -1167,6 +1167,24 @@
   .voicePair {
     gap: 6px;
   }
+
+  /* v3.6.0 — «تخطيط الهاتف»: منطقة لمس 44px (Apple HIG / Material) بلا أي
+   * تغيير في الشكل: حلقة غير مرئية توسّع منطقة الإصابة حول كل زر دائري 36/34px،
+   * كما في مفتاح التبديل (Switch) — كان أصغر هدف 34px على الهواتف الضيقة. */
+  .plusButton,
+  .voiceButton,
+  .sendButton {
+    position: relative;
+  }
+
+  .plusButton::after,
+  .voiceButton::after,
+  .sendButton::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 999px;
+  }
 }
 
 @media not all and (min-width: 381px) {

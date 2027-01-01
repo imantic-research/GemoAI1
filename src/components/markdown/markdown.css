@@ -296,8 +296,12 @@
 .ds-markdown table {
   border-collapse: separate;
   border-spacing: 0;
-  width: max-content;
-  max-width: max-content;
+  /* v3.6.0 — «تخطيط الهاتف مكسور بالكامل»: width/max-content كانا يمنعان
+   * لفّ الخلايا نهائياً، فكل جدول بثلاثة أعمدة يتجاوز شاشة الهاتف ويُقصّ
+   * بلا شريط تمرير ظاهر. الآن التخطيط التلقائي: الجدول يلتفّ داخل بطاقته
+   * متى استطاع، ولا يتجاوزها إلا لكلمة غير قابلة للكسر (فيمرّر أفقياً
+   * مع تلاشي الحافة) — سلوك ChatGPT/Claude. */
+  width: auto;
   min-width: 100%;
   font-variant-numeric: tabular-nums;
 }
@@ -477,27 +481,26 @@
    * 「既换行又横向溢出」的混合态，是截断观感的另一半根因。 */
 }
 
-/* Table card outer shell pins the subtle export toolbar while contents scroll */
+/* v3.6.0 — بطاقة الجدول عمود مرن: شريط الأدوات في تدفقها فوق الجدول
+ * (منتهياً للحافة) ثم منطقة التمرير. لم يعد الشريط طبقة مركّبة فوق رأس
+ * الجدول؛ على اللمس كان يغطي عناوين الأعمدة لأنه ظاهر دائماً هناك. */
 .markdown-table-card {
   position: relative;
-  margin: 14px 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 4px 0 14px;
   max-width: 100%;
 }
 
 .markdown-table-actions {
-  position: absolute;
-  top: 6px;
-  inset-inline-end: 6px;
-  z-index: 2;
   display: inline-flex;
+  align-self: flex-end;
   align-items: center;
   gap: 2px;
+  min-height: 26px;
   padding: 2px;
   border-radius: 9px;
-  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
-  background: color-mix(in srgb, var(--dsw-alias-bg-elevated, #1a1a1f) 88%, transparent);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   opacity: 0;
   pointer-events: none;
   transition: opacity 160ms var(--ds-ease-out, ease-out);
@@ -545,6 +548,7 @@
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
   margin: 0;
+  min-width: 0;
   max-width: 100%;
   border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, var(--dsw-alias-border-l2));
   border-radius: 12px;
@@ -553,9 +557,43 @@
   scrollbar-color: var(--dsw-alias-label-dimmed) transparent;
 }
 
-@media (hover: none) {
+/* v3.6.0 — تلاشي الحافة القابلة للتمرير (data-overflow من useTableScrollEdges):
+ * إشارة بصرية بديلة شريط التمرير المختفي على الهاتف. القناع على منطقة
+ * التمرير نفسها فيثبت على حافتها مهما تحرك المحتوى، و:dir() يحترم اتجاه
+ * النص المحسوب (dir="auto") بدل افتراض LTR. */
+.markdown-table-wrapper[data-overflow='end'] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent 100%);
+}
+
+.markdown-table-wrapper[data-overflow='start'] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 44px);
+  mask-image: linear-gradient(to right, transparent 0, #000 44px);
+}
+
+.markdown-table-wrapper[data-overflow='both'] {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 44px, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 44px, #000 calc(100% - 44px), transparent 100%);
+}
+
+.markdown-table-wrapper:dir(rtl)[data-overflow='end'] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to left, #000 calc(100% - 44px), transparent 100%);
+}
+
+.markdown-table-wrapper:dir(rtl)[data-overflow='start'] {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 44px);
+  mask-image: linear-gradient(to left, transparent 0, #000 44px);
+}
+
+.markdown-table-wrapper:dir(rtl)[data-overflow='both'] {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 44px, #000 calc(100% - 44px), transparent 100%);
+  mask-image: linear-gradient(to left, transparent 0, #000 44px, #000 calc(100% - 44px), transparent 100%);
+}
+
+@media (hover: none), (max-width: 640px) {
   .markdown-table-actions {
-    opacity: 0.92;
+    opacity: 1;
     pointer-events: auto;
   }
 }
@@ -571,11 +609,13 @@
     margin: 22px 0 10px 0;
   }
 
+  /* الخلايا تلتفّ داخل عرض الهاتف (تخطيط الجدول التلقائي)؛ الحد الأدنى
+   * يحفظ قراءة الأعمدة، والجداول الأعرض من الشاشة تمرّر مع تلاشي الحافة. */
   .ds-markdown th,
   .ds-markdown td {
     padding: 8px 10px;
-    max-width: 72vw;
-    min-width: 72px;
+    max-width: none;
+    min-width: 64px;
   }
 
   .ds-markdown ul,

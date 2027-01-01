@@ -27,15 +27,22 @@ test('v2.24: طبقة النقاط المتقاعدة لا تعود إلى عم�
   assert.equal(exists('src/components/session/DottedBackground.module.css'), false, 'styles retired')
 })
 
-test('v0.8.1: صندوق الكود بمقاس المعاينة نفسه وبلا حركة تمطّط', () => {
+test('v3.6.0: صندوق الكود بمقاس محتواه حتى سقف ثابت وبلا حركة تمطّط (كان بارتفاع ثابت 380px)', () => {
   const css = read('src/components/markdown/CodeBlock.module.css')
   const body = css.match(/\.body \{[^}]*\}/s)?.[0] ?? ''
-  assert.ok(body.includes('height: 380px'), 'code body has the preview height (fixed size)')
+  // v3.6.0 (أمر «تخطيط الهاتف مكسور بالكامل»): الارتفاع الثابت ترك فراغاً
+  // رمادياً بحجم نصف شاشة الهاتف تحت سطرين كود. الجسم الآن بمقاس محتواه
+  // حتى سقف 380px ثم يمرّر داخلياً (سلوك ChatGPT/Claude).
+  assert.ok(body.includes('height: auto'), 'code body follows its content')
+  assert.ok(body.includes('max-height: 380px'), 'long code is capped and scrolls inside the box')
+  assert.ok(!/\n\s+height: 380px/.test(body), 'the fixed 380px body is gone')
+  const mobile = css.slice(css.indexOf('@media (max-width: 640px)'))
+  assert.ok(/\.body \{[^}]*max-height: 320px/s.test(mobile), 'phones cap the code body at 320px instead of a fixed 300px')
   const preview = css.match(/\.previewFrame \{[^}]*\}/s)?.[0] ?? ''
-  assert.ok(preview.includes('380px'), 'preview keeps the same 380px box')
+  assert.ok(preview.includes('380px'), 'preview keeps its own definite 380px box')
   const keyframes = css.slice(css.indexOf('@keyframes cb-in')).split('\n}')[0] ?? ''
   assert.ok(keyframes.includes('opacity') && !keyframes.includes('translateY') && !keyframes.includes('scale'), 'entrance is opacity only')
-  assert.ok(/\.pre \{[^}]*min-height: 0/s.test(css), 'long code scrolls inside the fixed box')
+  assert.ok(/\.pre \{[^}]*min-height: 0/s.test(css), 'long code scrolls inside the capped box')
 })
 
 test('v0.8.1: العرض الكامل نافذة كاملة لا نافذة منبثقة', () => {

@@ -4,7 +4,7 @@ import { REPLY_STYLE_VALUES, type ReplyStyle } from './chat/replyStyle.js'
 
 export type Locale = 'en-US'
 
-export type ThemePreference = 'light' | 'dark' | 'soft' | 'system'
+export type ThemePreference = 'light' | 'dark' | 'system'
 
 export type Density = 'comfortable' | 'compact'
 
@@ -158,7 +158,17 @@ const initialLocation = (): UserLocation | null => {
 
 const initialThemePreference = (): ThemePreference => {
   const saved = read(KEYS.themePreference)
-  return saved === 'light' || saved === 'dark' || saved === 'soft' ? saved : 'system'
+  if (saved === 'light' || saved === 'dark') {
+    return saved
+  }
+  // v3.6.0 (أمر «إزالة soft theme بدقة عالية»): الثيم الناعم أُزيل من الجذور.
+  // من اختاره سابقاً ينتقل تلقائياً إلى الداكن (عائلته) ويُثبَّت الاختيار
+  // مرة واحدة كي لا يبقى مفتاح قديم في التخزين.
+  if (saved === 'soft') {
+    write(KEYS.themePreference, 'dark')
+    return 'dark'
+  }
+  return 'system'
 }
 
 const initialVoiceInputLang = (): VoiceInputLang => {

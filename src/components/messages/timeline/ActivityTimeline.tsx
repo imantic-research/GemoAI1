@@ -590,11 +590,16 @@ const ThinkingRow = ({
   streaming,
   messageId,
   defaultOpenSettled = false,
+  bare = false,
 }: {
   step: Extract<Step, { type: 'thinking' }>
   streaming: boolean
   messageId: string
   defaultOpenSettled?: boolean
+  /** v3.6.0 — thinking-only turn: the group header is the one toggle, so the
+   * row renders the prose directly without a second "Thought process" trigger
+   * (ChatGPT/Claude show a single header for a single piece of reasoning). */
+  bare?: boolean
 }) => {
   const t = useTranslate()
   const active = streaming && step.blocks.some((block) => block.startedAt !== undefined && block.endedAt === undefined)
@@ -649,6 +654,24 @@ const ThinkingRow = ({
     prevActiveRef.current = active
   }, [active])
   const open = userOpen !== null ? userOpen : active ? true : defaultOpenSettled
+
+  if (bare) {
+    return (
+      <div className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)}>
+        <div className={styles.thinkingBody}>
+          {/* Always-open provider: ReasoningContent keeps its height cap,
+              fade and live-tail pinning; the group header above is the toggle. */}
+          <Reasoning isStreaming={active} open onOpenChange={() => {}}>
+            <div className={styles.thoughtBodyIndent}>
+              <ReasoningContent markdown cacheKey={`${messageId}-${step.key}`} loading={active}>
+                {rawContent}
+              </ReasoningContent>
+            </div>
+          </Reasoning>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={clsx(styles.row, styles.thinkingRow, live && styles.rowActive)}>
@@ -1260,6 +1283,7 @@ export const ActivityTimeline = memo(function ActivityTimeline({
               streaming={streaming}
               messageId={messageId}
               defaultOpenSettled={isThinkingOnly}
+              bare={isThinkingOnly}
             />
           ) : null
         break

@@ -1,5 +1,72 @@
 # Changelog
 
+## 3.6.0 — Phone layout root fixes, Soft theme removed, WCAG contrast, region failover, read-aloud language detection
+
+_2027-01-01_
+
+Ordered by the project owner («The phone layout is completely broken — افحص
+بدقة وصلح من جذور … إزالة soft theme بدقة عالية جداً … دقق في الثيمات هل في
+مشاكل تباين … دقق في thinking and stream and replay and markdown … أغلق أي
+ثغرة تضعف مستواي وأي عوائق مصطنعة»).
+
+### Phone layout — root causes, found with a seeded real conversation
+A realistic conversation (thinking, headings, table, code, lists, Arabic RTL
+content) was injected into the local app and audited at 390/360/320px with a
+programmatic overflow + touch-target audit.
+- **Tables were clipped on every phone**: `table { width: max-content }`
+  forbade wrapping, so a three-column table always exceeded the screen and was
+  cut with no visible scrollbar (mobile browsers hide scrollbars). The table
+  now uses shrink-to-fit auto layout — it wraps inside its card, and only
+  unbreakable content scrolls horizontally — and the scrollable edge fades
+  (direction-aware via `:dir()`, works for `dir="auto"` Arabic content).
+- **The copy toolbar covered the table header**: the Markdown/CSV buttons were
+  an always-visible overlay on touch devices. They now sit in a toolbar row
+  above the table (hover-revealed on desktop, visible on touch).
+- **Code blocks had a fixed 380px body** (300px on phones): two lines of code
+  left a grey void half the phone screen tall. The body is now content-sized
+  up to a cap (380px / 320px on phones) and scrolls inside — as in
+  ChatGPT/Claude. Preview panes keep their own definite height.
+- **Thinking showed two headers for one text**: a thinking-only reply needed
+  "Thought for 1s" and then "Thought process 0.8s". The group header is now the
+  single toggle; the prose renders directly below it (cap, fade and live-tail
+  pinning preserved).
+- **Touch targets**: composer circle controls get an invisible 44px hit ring
+  (36/34px visuals unchanged), message actions are 40px with 44px centres on
+  touch, code block buttons are 44px on phones, and the auto-send voice button
+  has its own accessible label instead of duplicating the mic's "Voice input".
+
+### Themes
+- **Soft theme removed completely**: preference type, migration of the stored
+  value, theme application, the stylesheet block, the settings card, the
+  command palette entry and the i18n keys. Remaining: Light / Dark / System.
+- **Contrast audit** (`scripts/contrast-audit.mjs`, wired into the unit
+  suite): the dark theme used a white ink on the light accent (4.0:1). The
+  accent ink is now dark (4.82:1); every text/background pair in both themes
+  passes WCAG AA.
+
+### Worker — region failover
+- `gpt-6-luna` is refused by Coarena in some server regions
+  (`model_region_restricted`). When the provider refuses for a region reason,
+  the worker retries once on the same provider's unrestricted model and tags
+  the response with `X-Gemo-Failover: <requested> -> <served>`. All other
+  errors keep their classification.
+
+### Read-aloud («تحسينات تكلم»)
+- Language detection knew only Arabic and Chinese: Japanese was read with a
+  Chinese voice and every other language with an English one. It now detects
+  Japanese, Korean, Cyrillic, Greek, Hebrew, Thai, Devanagari, Turkish,
+  Spanish, Portuguese, German and Polish from their scripts and distinctive
+  letters, and clears Chrome's paused-after-cancel `speechSynthesis` state
+  before speaking. The owner-ordered double speech speed is untouched.
+
+### Verification
+- Unit suite: 693 passing (new: `tests/v3-6-mobile.test.mjs`,
+  `tests/contrast.test.mjs`). Type-check, build, release verification and
+  `wrangler deploy --dry-run` pass.
+- Live: streaming works end to end on the deployed worker (TTFT 1.4s with
+  reasoning deltas); D1 `gemo-db` inspected read-only — schema intact, 11
+  users, daily usage rows recorded through today.
+
 ## 3.5.0 — Gemini pulse removed, prompt budget root fix, context-aware attachment limits, comfortable streaming output, deploy hardening
 
 _2027-01-01_

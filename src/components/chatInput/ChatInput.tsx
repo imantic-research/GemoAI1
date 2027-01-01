@@ -916,7 +916,7 @@ const Input = ({ sessionId }: { sessionId: string | null }) => {
             <button
               type="button"
               className={clsx(styles.voiceButton, !voice.available && styles.disabled)}
-              aria-label={t('voiceInput')}
+              aria-label={t('voiceInputAutoSend')}
               aria-disabled={!voice.available}
               onClick={() => startVoice(true)}
             >

@@ -39,6 +39,7 @@ import type { Env } from './env';
 import {
   DEFAULT_MODEL_ID,
   resolveModelRecord,
+  resolveRegionFallback,
   type ModelProvider,
 } from './models';
 import { translateModelFrame } from './frames';
@@ -140,6 +141,8 @@ const releaseMainTurn = (uid: string): void => {
 export const activeMainTurnsForUser = (uid: string): number => activeMainByUser.get(uid) ?? 0
 
 export type GemoStreamOptions = {
+  /** v3.6.0 — ترويسات إضافية شفافة (مثل x-gemo-failover عند التحويل الطارئ). */
+  extraHeaders?: Record<string, string>;
   /** Client disconnect signal; cancels the upstream reader. */
   signal?: AbortSignal;
   /** Maximum silence between upstream chunks before the stream ends. */
@@ -688,6 +691,7 @@ export const proxyGemoStream = (
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       'X-Accel-Buffering': 'no',
+      ...(options.extraHeaders ?? {}),
     },
   });
 };
@@ -757,20 +761,32 @@ export const handleChatCompletions = async (
   }
 
   const estimated = estimatePromptTokens(payload.messages);
-  const modelRecord = resolveModelRecord(payload.model);
-  const publicModelId = modelRecord.id;
-  const upstreamModel = modelRecord.upstream_id;
+  let modelRecord = resolveModelRecord(payload.model);
+  const requestedModelId = modelRecord.id;
+  let publicModelId = modelRecord.id;
+  let upstreamModel = modelRecord.upstream_id;
 
   // v3.2 — توجيه متعدد المزوّدين: بطاقة النموذج تحدد الـendpoint والمفتاح.
   // Coarena (gpt-6-*) ← GEMO_BASE_URL + GEMO_API_KEY؛
   // ModelScope (deepseek/qwen) ← GEMO_SCOPE_BASE_URL + GEMO_SCOPE_KEY.
-  const modelProvider: ModelProvider = modelRecord.provider;
-  const isModelScope = modelProvider === 'modelscope';
-  const upstreamBaseUrl = isModelScope
-    ? (env.GEMO_SCOPE_BASE_URL || 'https://api-inference.modelscope.ai/v1')
-    : env.GEMO_BASE_URL;
-  const upstreamApiKey = isModelScope ? env.GEMO_SCOPE_KEY : env.GEMO_API_KEY;
-  const upstreamSecretName = isModelScope ? 'GEMO_SCOPE_KEY' : 'GEMO_API_KEY';
+  // v3.6.0 — تُحلّ من جديد عند التحويل الطارئ (انظر أدناه)، لذا تُحسب بدالة.
+  let modelProvider: ModelProvider = modelRecord.provider;
+  let upstreamBaseUrl = '';
+  let upstreamApiKey: string | undefined;
+  let upstreamSecretName = '';
+  const configureUpstream = (record: typeof modelRecord): void => {
+    modelRecord = record;
+    publicModelId = record.id;
+    upstreamModel = record.upstream_id;
+    modelProvider = record.provider;
+    const scope = modelProvider === 'modelscope';
+    upstreamBaseUrl = scope
+      ? (env.GEMO_SCOPE_BASE_URL || 'https://api-inference.modelscope.ai/v1')
+      : env.GEMO_BASE_URL;
+    upstreamApiKey = scope ? env.GEMO_SCOPE_KEY : env.GEMO_API_KEY;
+    upstreamSecretName = scope ? 'GEMO_SCOPE_KEY' : 'GEMO_API_KEY';
+  };
+  configureUpstream(modelRecord);
 
   if (!upstreamApiKey) {
     return providerErrorResponse({
@@ -832,12 +848,25 @@ export const handleChatCompletions = async (
   };
 
   // Output caps are stripped: the provider's own limits are the only limits.
-  const upstreamBody: Record<string, unknown> = { ...stripOutputCaps(payload), model: upstreamModel };
-  const upstreamProtocol = resolveProviderProtocol({ baseUrl: upstreamBaseUrl });
-  const upstreamUrl = providerEndpoint(upstreamBaseUrl, upstreamProtocol, 'chat', {
+  const requestPayload = stripOutputCaps(payload);
+  let upstreamBody: Record<string, unknown> = { ...requestPayload, model: upstreamModel };
+  let upstreamProtocol = resolveProviderProtocol({ baseUrl: upstreamBaseUrl });
+  let upstreamUrl = providerEndpoint(upstreamBaseUrl, upstreamProtocol, 'chat', {
     model: upstreamModel,
     stream: true,
   });
+  const rebuildUpstreamRequest = (): void => {
+    upstreamBody = { ...requestPayload, model: upstreamModel };
+    upstreamProtocol = resolveProviderProtocol({ baseUrl: upstreamBaseUrl });
+    upstreamUrl = providerEndpoint(upstreamBaseUrl, upstreamProtocol, 'chat', {
+      model: upstreamModel,
+      stream: true,
+    });
+  };
+  /** v3.6.0 — الطراز المطلوب أصلاً عندما حدث تحويل طارئ (للترويسة الشفافة). */
+  let regionFailoverFrom: string | null = null;
+  const failoverHeaders = (): Record<string, string> =>
+    regionFailoverFrom ? { 'X-Gemo-Failover': `${regionFailoverFrom} -> ${publicModelId}` } : {};
   const upstreamHeaders = (stream: boolean): Record<string, string> => ({
     Authorization: `Bearer ${upstreamApiKey}`,
     'Content-Type': 'application/json',
@@ -908,14 +937,60 @@ export const handleChatCompletions = async (
   }
 
   if (!upstreamResponse.ok) {
-    const text = await upstreamResponse.text().catch(() => null);
-    connect.cleanup();
-    releaseMain();
-    return providerErrorResponse(
-      classifyUpstreamFailure(upstreamResponse.status, text, {
-        retryAfterSeconds: readRetryAfterSeconds(upstreamResponse),
-      }),
-    );
+    let text = await upstreamResponse.text().catch(() => null);
+    const firstText = text;
+    // v3.6.0 — تحوّل طارئ شفاف عند سياسة مناطق المزوّد: Smart Placement لا يضمن
+    // الخروج من منطقة مسموحة (أول طلب من كل colo ينفّذ عند المستخدم)، فكان
+    // المستخدم قرب منطقة محجوبة يحصل على خطأ صريح على الطراز الافتراضي. يُعاد
+    // الطلب مرة واحدة على النموذج الشقيق من المزوّد الآخر قبل كتابة أي بايت
+    // للعميل؛ الإطارات والترويسة تحمل الطراز الفعلي فلا يُنسب الرد لطراز لم يجبه.
+    const regionBlocked =
+      /model_region_restricted|not available in your country or region/i.test(text ?? '');
+    const fallback = regionBlocked ? resolveRegionFallback(modelRecord) : null;
+    if (fallback) {
+      configureUpstream(fallback);
+      const fallbackConfigured = Boolean(
+        fallback.provider === 'modelscope' ? env.GEMO_SCOPE_KEY : env.GEMO_API_KEY,
+      );
+      if (fallbackConfigured) {
+        rebuildUpstreamRequest();
+        try {
+          const retryConnect = timeoutSignal(request.signal, UPSTREAM_CONNECT_TIMEOUT_MS);
+          const outcome = await fetchUpstreamWithRetry(
+            upstreamUrl,
+            {
+              method: 'POST',
+              headers: upstreamHeaders(payload.stream === true),
+              body: JSON.stringify(upstreamBody),
+              signal: retryConnect.signal,
+            },
+            retryOptions,
+          );
+          retryConnect.cleanup();
+          if (outcome.response.ok) {
+            upstreamResponse = outcome.response;
+            regionFailoverFrom = requestedModelId;
+            text = null;
+          } else {
+            // The fallback refused too: report the original (region) reason — it is the honest one.
+            text = firstText;
+          }
+        } catch {
+          // fall through to the honest provider error below
+        }
+      }
+    }
+    if (upstreamResponse.ok && regionFailoverFrom) {
+      // served by the fallback — continue into the normal streaming path
+    } else {
+      connect.cleanup();
+      releaseMain();
+      return providerErrorResponse(
+        classifyUpstreamFailure(upstreamResponse.status, text, {
+          retryAfterSeconds: readRetryAfterSeconds(upstreamResponse),
+        }),
+      );
+    }
   }
 
   if (payload.stream === true) {
@@ -971,6 +1046,9 @@ export const handleChatCompletions = async (
           reopen,
           originalMessages: payload.messages,
           publicModelId,
+          ...(regionFailoverFrom
+            ? { extraHeaders: { 'X-Gemo-Failover': `${regionFailoverFrom} -> ${publicModelId}` } }
+            : {}),
         },
       );
     } catch (error) {
@@ -1012,12 +1090,12 @@ export const handleChatCompletions = async (
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>;
     parsed.model = publicModelId;
-    return json(parsed, upstreamResponse.status);
+    return json(parsed, upstreamResponse.status, failoverHeaders());
   } catch {
     /* keep the upstream body untouched when it is not JSON */
     return new Response(text, {
       status: upstreamResponse.status,
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      headers: { 'Content-Type': 'application/json; charset=utf-8', ...failoverHeaders() },
     });
   }
 };

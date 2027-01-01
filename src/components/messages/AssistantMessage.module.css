@@ -185,6 +185,19 @@
   }
 }
 
+/* v3.6.0 — «تخطيط الهاتف»: على اللمس زر 40px ومراكز على مسافة 44px (Apple
+ * HIG / Material) بدل 32px المتلاصقة التي يصيب الإبهام فيها زر الجار. */
+@media (pointer: coarse) {
+  .actions {
+    gap: 4px;
+  }
+
+  .actions button {
+    width: 40px;
+    height: 40px;
+  }
+}
+
 :global(body.motion-off) .actions button,
 :global(body.motion-off) .actions button svg {
   transition: none;

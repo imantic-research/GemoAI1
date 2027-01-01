@@ -167,6 +167,22 @@ const byUpstream = new Map(GEMO_MODELS.map((model) => [model.upstream_id.toLower
  * الأربعة صارت حية في v3.2 فأُزيلت من هنا (كل صيغ كتابتها القديمة
  * تُحلّ بحساسية الأحرف عبر byId/byUpstream مباشرة).
  */
+/**
+ * v3.6.0 — طارئ المنطقة: عندما يرفض المزوّد نموذجاً بسياسة مناطق (Coarena
+ * يحجب HK وغيرها) يُعاد الطلب مرة واحدة على النموذج الشقيق من المزوّد الآخر،
+ * فيحصل المستخدم على رد بدل خطأ. الطرازان المختاران هما الأقرب في القدرات
+ * (استدلال + رؤية): DeepSeek Flash على ModelScope وGPT-6 Luna على Coarena.
+ */
+export const REGION_FALLBACK_ID: Readonly<Record<ModelProvider, string>> = {
+  coarena: 'deepseek-v4.1-flash-1017',
+  modelscope: 'gpt-6-luna',
+}
+
+export const resolveRegionFallback = (record: PublicModel): PublicModel | null => {
+  const fallback = GEMO_MODELS.find((model) => model.id === REGION_FALLBACK_ID[record.provider])
+  return fallback && fallback.provider !== record.provider ? fallback : null
+}
+
 export const MODEL_RENAMES: Readonly<Record<string, string>> = {
   // v2.9 — المعرف العام الموحّد السابق وكل تسمياته المتقاعدة.
   'gemo-2.7': DEFAULT_MODEL_ID,
