@@ -652,22 +652,19 @@ export const en = {
   instructionsPreviewTitle: 'Attached prompt preview',
   instructionsPreviewEmpty: 'Turn on and fill in either field to see the attached prompt.',
 
-  promptInsertedToast: 'Inserted: {name}',
-
   contextMeterLabel: '≈ {used} / {total}',
   contextMeterTooltip:
     'Estimated context usage: {used} of {total} tokens (rough estimate, excluding images)',
 
 
   paletteTitle: 'Command palette',
-  paletteSearchPlaceholder: 'Search commands and prompts...',
+  paletteSearchPlaceholder: 'Search commands...',
   paletteEmpty: 'No matching commands.',
   paletteNewChat: 'New chat',
   paletteGroupChat: 'Chat',
   paletteGroupNavigate: 'Navigate',
   paletteGroupAppearance: 'Appearance',
   paletteGroupProviders: 'Providers',
-  paletteGroupPrompts: 'Prompts',
   paletteOpenSettingsGeneral: 'Open settings: General',
   paletteOpenSettingsProfile: 'Open settings: Personalization',
   paletteOpenSettingsProviders: 'Open settings: Provider Center',
@@ -682,7 +679,6 @@ export const en = {
   paletteThemeSystem: 'Theme: Follow system',
   paletteCurrentHint: 'Current',
   paletteSwitchProvider: 'Switch to {name}',
-  paletteInsertPrompt: 'Insert prompt: {name}',
   paletteFooterNavigate: 'navigate',
   paletteFooterSelect: 'select',
   paletteFooterClose: 'close',
@@ -1627,34 +1623,6 @@ export const en = {
   // ---------- v0.7.1 — العدّ التنازلي لتجدد حصة الصور ----------
 
   // ---------- v0.7.1 — مفتاح منظومة الأيقونات (Icon mood UI) ----------
-
-  // ---------- v3.9 — Prompt Library (Settings → Prompts) ----------
-  promptsTitle: 'Prompts',
-  promptsDescription: 'Reusable prompts for the composer. Insert one from here or from the command palette.',
-  promptsNewPrompt: 'New prompt',
-  promptsEditPrompt: 'Edit prompt',
-  promptsSearchPlaceholder: 'Search prompts',
-  promptsSearchClear: 'Clear search',
-  promptsFilterLabel: 'Filter prompts',
-  promptsFilterAll: 'All',
-  promptsFilterMine: 'Mine',
-  promptsBuiltIn: 'Built-in',
-  promptsNameLabel: 'Name',
-  promptsNamePlaceholder: 'Short name, e.g. Code review',
-  promptsContentLabel: 'Prompt text',
-  promptsContentPlaceholder: 'The text that gets inserted into the composer.',
-  promptsNameEmpty: 'Enter a name.',
-  promptsNameTooLong: 'Name must be {max} characters or fewer.',
-  promptsContentEmpty: 'Enter the prompt text.',
-  promptsContentTooLong: 'Prompt text must be {max} characters or fewer.',
-  promptsSave: 'Save',
-  promptsEdit: 'Edit',
-  promptsDeleteHint: 'Delete this prompt?',
-  promptsUseInChat: 'Use in chat',
-  promptsEmpty: 'No prompts yet.',
-  promptsEmptyMine: 'You have not created any prompts yet.',
-  promptsNoMatch: 'No prompts match "{query}".',
-  promptsCreatedMeta: 'Created {date}',
 
   // ---------- v3.9 — Memory bank browser (Settings → Memory) ----------
   memoryBankSearchPlaceholder: 'Search memories…',

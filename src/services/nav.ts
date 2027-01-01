@@ -88,7 +88,6 @@ const SETTINGS_PATH_SECTIONS: Record<string, string> = {
   memory: 'memory',
   data: 'data',
   personality: 'personality',
-  prompts: 'prompts',
   profile: 'profile',
 }
 

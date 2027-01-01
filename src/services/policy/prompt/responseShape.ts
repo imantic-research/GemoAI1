@@ -21,7 +21,20 @@ export type ResponseIntelligenceProfile = {
   intent: ResponseIntent
   languageHint: ResponseLanguageHint
   registerHint: ResponseRegisterHint
+  /** True when the user explicitly invites clarifying questions (e.g. "ask me", "اسألني"). */
+  askRequested?: boolean
 }
+
+const ASK_ME_RE = new RegExp(
+  [
+    '\\b(?:ask(?:e|ing)?\\s+(?:me|us)|ask\\s+(?:any|some|a\\s+few|clarifying)?\\s*questions?|clarify\\s+(?:with\\s+me|first)|interview\\s+me|grill\\s+me|prompt\\s+me\\s+with\\s+questions?|what\\s+do\\s+you\\s+need\\s+to\\s+know)\\b',
+    '(?:اس[أاإ]ل(?:ني|نى|يني|ونا)|[أا]س[أا]ل(?:ني|نى|يني)|وجه\\s+لي\\s+[أا]س[ئء]لة|اس[ئء]لني|استجوبني|خذ\\s+مني\\s+تفاصيل|اطرح\\s+علي\\s+[أا]س[ئء]لة|خل[ّي]?نا?\\s+نس[أا]ل|اسال\\s+عشان)',
+    '(问我|提问我|先问我几个问题)',
+  ].join('|'),
+  'i'
+)
+
+export const isAskRequested = (content: string): boolean => ASK_ME_RE.test((content ?? '').trim())
 
 const TECHNICAL_RE = new RegExp(
   [
@@ -97,6 +110,17 @@ export const detectLanguageHint = (content: string): ResponseLanguageHint => {
 export const analyzeTurnIntent = (content: string): ResponseIntelligenceProfile => {
   const text = (content ?? '').trim()
   const languageHint = detectLanguageHint(text)
+  const askRequested = isAskRequested(text)
+
+  if (askRequested) {
+    return {
+      shape: 'detailed',
+      intent: 'advisory',
+      languageHint,
+      registerHint: 'natural_helpful',
+      askRequested: true,
+    }
+  }
 
   if (text.length === 0 || CASUAL_RE.test(text)) {
     return {

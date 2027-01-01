@@ -36,7 +36,6 @@ import { ChatSearch } from './ChatSearch.js'
 import { CustomInstructions } from './CustomInstructions.js'
 import { MemoryStudio } from './MemoryStudio.js'
 import { ProfileCard } from './ProfileCard.js'
-import { PromptLibrary } from './PromptLibrary.js'
 import { ProviderCenter } from './ProviderCenter.js'
 import { UsageIntelligence } from './UsageIntelligence.js'
 import { applySettingsSection, closeSettings, useSettingsDialog, type SettingsSection } from './settingsDialogState.js'
@@ -61,7 +60,6 @@ const sections: { value: SettingsSection; label: TranslationKey }[] = [
   { value: 'general', label: 'settingDialogAsideGeneralOptionLabel' },
   { value: 'profile', label: 'settingsSectionAccount' },
   { value: 'personality', label: 'settingsSectionPersonality' },
-  { value: 'prompts', label: 'promptsTitle' },
   { value: 'providers', label: 'settingDialogAsideProvidersOptionLabel' },
   { value: 'appearance', label: 'settingDialogAsideAppearanceOptionLabel' },
   { value: 'memory', label: 'settingDialogAsideMemoryOptionLabel' },
@@ -211,11 +209,6 @@ const SettingsContent = () => {
           {section === 'personality' ? (
             <div className={styles.narrowSection}>
               <CustomInstructions />
-            </div>
-          ) : null}
-          {section === 'prompts' ? (
-            <div className={styles.narrowSection}>
-              <PromptLibrary />
             </div>
           ) : null}
           {section === 'providers' ? (

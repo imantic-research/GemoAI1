@@ -415,10 +415,179 @@ const closeTrailingFence = (markdown: string): string => {
   return open ? `${markdown.replace(/\s+$/, '')}\n\`\`\`` : markdown
 }
 
+const QUESTION_HEADER_RE =
+  /^[ \t]*(?:#{1,4}[ \t]+)?(?:\*{1,2})?[ \t]*([1-4١-٤])[.)][ \t]+(.+?)[ \t]*(?:\*{1,2})?[ \t]*$/
+const BULLET_OPTION_RE = /^[ \t]*[-*•][ \t]+(.+?)[ \t]*$/
+const FENCE_LINE_RE = /^[ \t]{0,3}(`{3,}|~{3,})/
+
+const hasQuestionMark = (text: string): boolean => /[?؟]\s*$/.test(text.trim())
+
+const cleanQuestionHeading = (raw: string): string =>
+  raw
+    .replace(/^\*{1,2}|\*{1,2}$/g, '')
+    .replace(/^#{1,4}\s+/, '')
+    .trim()
+    .slice(0, 200)
+
+const cleanOptionLabel = (raw: string): string =>
+  raw
+    .replace(/^\*{1,2}(.+?)\*{1,2}/, '$1')
+    .trim()
+    .slice(0, 120)
+
+const hasExplicitFenceCard = (markdown: string): boolean => {
+  const source = closeTrailingFence(markdown)
+  const fence = /```([^\n`]*)\n([\s\S]*?)```/g
+  let match: RegExpExecArray | null
+  while ((match = fence.exec(source)) !== null) {
+    const lang = ((match[1] ?? '').trim().toLowerCase().split(/\s+/)[0] ?? '')
+    const interactiveLang = lang.replace(/_/g, '-').startsWith(INTERACTIVE_FENCE)
+    if (!interactiveLang && !INTERACTIVE_FALLBACK_LANGS.has(lang)) {
+      continue
+    }
+    if (parseInteractiveSpec(match[2] ?? '')) {
+      return true
+    }
+  }
+  return false
+}
+
+export type ProseQuestionnaireMatch = {
+  spec: InteractiveSpec
+  strippedMarkdown: string
+}
+
+/**
+ * Fallback detector for when a model ignores the `gemo-interactive` contract
+ * and writes numbered clarifying questions with bullet options in chat prose.
+ * Strictly guarded to avoid false positives on tutorials, code, or normal lists:
+ * - Skipped whenever an explicit fenced card already exists
+ * - Ignores lines inside fenced code blocks
+ * - Requires 2–4 numbered question headings ending in `?` / `؟`
+ * - Requires 2–4 concise bullet options under each question
+ */
+export const extractProseQuestionnaire = (
+  markdown: string
+): ProseQuestionnaireMatch | null => {
+  if (!markdown || !markdown.trim() || hasExplicitFenceCard(markdown)) {
+    return null
+  }
+  const lines = markdown.split('\n')
+  let inFence = false
+  const blocks: { start: number; end: number; question: string; options: string[] }[] = []
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? ''
+    if (FENCE_LINE_RE.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (inFence) {
+      continue
+    }
+    const headerMatch = QUESTION_HEADER_RE.exec(line)
+    if (!headerMatch) {
+      continue
+    }
+    const questionText = cleanQuestionHeading(headerMatch[2] ?? '')
+    if (!hasQuestionMark(questionText) || questionText.length < 6) {
+      continue
+    }
+    const options: string[] = []
+    let cursor = i + 1
+    let seenBlank = false
+    while (cursor < lines.length) {
+      const next = lines[cursor] ?? ''
+      if (!next.trim()) {
+        // Allow at most one blank line between heading and options, stop after options start.
+        if (options.length === 0 && !seenBlank) {
+          seenBlank = true
+          cursor += 1
+          continue
+        }
+        break
+      }
+      if (FENCE_LINE_RE.test(next) || QUESTION_HEADER_RE.test(next)) {
+        break
+      }
+      const bulletMatch = BULLET_OPTION_RE.exec(next)
+      if (!bulletMatch) {
+        break
+      }
+      const optionText = cleanOptionLabel(bulletMatch[1] ?? '')
+      if (!optionText || optionText.length > 160) {
+        options.length = 0
+        break
+      }
+      options.push(optionText)
+      cursor += 1
+    }
+    if (options.length >= 2 && options.length <= MAX_OPTIONS) {
+      blocks.push({ start: i, end: cursor, question: questionText, options })
+      i = cursor - 1
+    }
+  }
+
+  if (blocks.length < 2 || blocks.length > MAX_STEPS) {
+    return null
+  }
+
+  // Require blocks to form a single contiguous questionnaire (only blank lines allowed between).
+  for (let k = 1; k < blocks.length; k += 1) {
+    const prevEnd = blocks[k - 1]!.end
+    const currStart = blocks[k]!.start
+    const between = lines.slice(prevEnd, currStart)
+    if (between.some((l) => l.trim().length > 0)) {
+      return null
+    }
+  }
+
+  const steps: QuestionnaireStep[] = blocks.map((block, index) => ({
+    id: `q-${index + 1}`,
+    question: block.question,
+    select: 'single',
+    options: block.options.map((title, optIndex) => ({
+      id: `opt-${index + 1}-${optIndex + 1}`,
+      title,
+    })),
+    other: true,
+    freeText: false,
+  }))
+
+  const spec: InteractiveSpec = {
+    kind: 'clarify',
+    question: steps[0]!.question,
+    options: [],
+    steps,
+    multi: false,
+    allowCustom: true,
+    skippable: true,
+  }
+
+  const rangeStart = blocks[0]!.start
+  const rangeEnd = blocks[blocks.length - 1]!.end
+  const strippedLines = [...lines.slice(0, rangeStart), ...lines.slice(rangeEnd)]
+  const strippedMarkdown = strippedLines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
+  return { spec, strippedMarkdown }
+}
+
+/** Removes a prose-dumped questionnaire block when it has been promoted to QuestionDock. */
+export const stripProseQuestionnaire = (markdown: string): string => {
+  const match = extractProseQuestionnaire(markdown)
+  return match ? match.strippedMarkdown : markdown
+}
+
 /** v2.19 — بطاقات الأسئلة المكتملة في نص الإجابة، بترتيب ظهورها. تُقرأ من
  *  سياج gemo-interactive (أو سياج json/text الذي يحمل مخططاً صالحاً)؛
  *  السياج المفتوح في نهاية الرد يُغلق افتراضياً كي لا تختفي البطاقة. */
-export const interactiveCardsOf = (markdown: string): InteractiveSpec[] => {
+export const interactiveCardsOf = (
+  markdown: string,
+  options?: { allowProseFallback?: boolean }
+): InteractiveSpec[] => {
   const cards: InteractiveSpec[] = []
   const source = closeTrailingFence(markdown)
   const fence = /```([^\n`]*)\n([\s\S]*?)```/g
@@ -432,6 +601,12 @@ export const interactiveCardsOf = (markdown: string): InteractiveSpec[] => {
     const spec = parseInteractiveSpec(match[2] ?? '')
     if (spec) {
       cards.push(spec)
+    }
+  }
+  if (cards.length === 0 && options?.allowProseFallback !== false) {
+    const fallback = extractProseQuestionnaire(markdown)
+    if (fallback) {
+      cards.push(fallback.spec)
     }
   }
   return cards

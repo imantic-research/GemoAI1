@@ -1,19 +1,14 @@
 /**
- * EffortControl — Inline reasoning-effort capsule slider inside the composer.
- * Preserves all inline-panel contracts (no floating frame, full composer width,
- * motion-off / motion-reduced / prefers-reduced-motion compliance) while
- * upgrading the rail into a recessed frosted glass capsule with a subtle
- * drifting frost shimmer and delicate crystalline ice-dust glints.
+ * EffortControl — clean, tactile inline reasoning-effort selector inside the
+ * composer. Strictly token-driven, zero snow/frost/particle animations.
  */
 
 .menu {
   box-sizing: border-box;
   width: 100%;
-  padding: 6px 2px 10px;
+  padding: 10px 6px 8px;
   outline: none;
-  /* v3.8.0 — دخول اللوحة بمنحنى الفتح نفسه الذي يتمدد به الصندوق (340ms)،
-     فيقرأ كحركة واحدة لا حركتين متعارستين. */
-  animation: effort-panel-in 300ms var(--ds-ease-open, cubic-bezier(0.05, 0.7, 0.1, 1)) both;
+  animation: effort-panel-in 220ms var(--ds-ease-open, cubic-bezier(0.2, 0, 0, 1)) both;
 }
 
 @keyframes effort-panel-in {
@@ -28,91 +23,84 @@
   }
 }
 
-/* ---------- Head: centered effort label with frosted snow shimmer ---------- */
 .head {
   display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 6px 0;
-  min-height: 22px;
-  text-align: center;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 2px;
 }
 
-.value {
-  display: inline-block;
-  font-size: 14.5px;
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.label {
+  font-size: 13px;
   font-weight: 600;
-  line-height: 22px;
-  letter-spacing: -0.015em;
-  font-variant-numeric: tabular-nums;
-  transform-origin: center center;
+  line-height: 1.35;
   color: var(--dsw-alias-label-primary);
-  background: linear-gradient(
-    110deg,
-    var(--dsw-alias-label-primary) 0%,
-    var(--dsw-alias-label-primary) 34%,
-    #7dd3fc 50%,
-    var(--dsw-alias-label-primary) 66%,
-    var(--dsw-alias-label-primary) 100%
-  );
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  text-shadow: 0 0 12px color-mix(in srgb, #bae6fd 26%, transparent);
-  animation:
-    effort-value-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both,
-    effort-text-frost 1.15s cubic-bezier(0.22, 1, 0.36, 1) 1 both;
 }
 
-:global(body[data-ds-dark-theme]) .value {
-  background: linear-gradient(
-    110deg,
-    #f8fafc 0%,
-    #f8fafc 32%,
-    #e0f2fe 46%,
-    #7dd3fc 54%,
-    #f8fafc 68%,
-    #f8fafc 100%
-  );
-  background-size: 260% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  text-shadow: 0 0 14px rgba(125, 211, 252, 0.32);
+.activeValue {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
+  font-variant-numeric: tabular-nums;
 }
 
-@keyframes effort-value-in {
-  /* v3.8.0 — بلا blur(2px) عند الدخول: فلتر التمويه مسار مُركِّب مكلف وقد
-     أُزيل من بقية النظام (motion.css v2.2)؛ الحركة opacity/transform فقط. */
-  from {
-    opacity: 0;
-    transform: translateY(4px) scale(0.96);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dsw-alias-label-secondary);
 }
 
-@keyframes effort-text-frost {
-  0% {
-    background-position: 130% 0;
-  }
-
-  100% {
-    background-position: -130% 0;
-  }
+.resetButton {
+  flex: none;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
 }
 
-/* ---------- Recessed frosted glass capsule slider ---------- */
+.resetButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.resetButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+/* ---------- Precision track ---------- */
 
 .slider {
   position: relative;
-  height: 32px;
-  margin: 10px 4px 0;
+  height: 28px;
+  margin: 12px 10px 4px;
   touch-action: none;
   user-select: none;
   cursor: pointer;
@@ -120,196 +108,73 @@
 
 .rail {
   position: absolute;
-  inset: 0;
+  inset-inline: 0;
+  top: 50%;
+  height: 4px;
   border-radius: 999px;
-  overflow: hidden;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--dsw-alias-label-primary) 9%, transparent);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
-  transition:
-    border-color 0.24s ease,
-    background-color 0.24s ease;
-}
-
-:global(body[data-ds-dark-theme]) .rail {
-  background: rgba(255, 255, 255, 0.055);
-  border-color: rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 3px rgba(0, 0, 0, 0.35),
-    0 1px 0 rgba(255, 255, 255, 0.04);
+  background: var(--dsw-alias-border-l2);
+  transform: translateY(-50%);
 }
 
 .railFill {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  width: var(--fill-px, var(--fill, 0%));
-  min-width: 30px;
+  width: var(--fill, 0%);
   border-radius: 999px;
-  overflow: hidden;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--fill-color, var(--dsw-alias-brand-primary)) 82%, #e0f2fe),
-    var(--fill-color, var(--dsw-alias-brand-primary))
-  );
-  box-shadow:
-    0 0 14px color-mix(in srgb, var(--fill-color, #3b82f6) 28%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.4);
-  transition:
-    width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-    background 0.3s ease,
-    box-shadow 0.28s ease;
+  background: var(--dsw-alias-brand-primary);
+  transition: width 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Soft frosted crystal sheen drifting continuously along the filled capsule */
-.frostSheen {
+.tick {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    112deg,
-    transparent 12%,
-    rgba(255, 255, 255, 0.18) 32%,
-    rgba(240, 249, 255, 0.56) 48%,
-    rgba(255, 255, 255, 0.16) 64%,
-    transparent 84%
-  );
-  background-size: 220% 100%;
-  animation: effort-frost-sweep 3s ease-in-out infinite;
-}
-
-@keyframes effort-frost-sweep {
-  0% {
-    background-position: 140% 0;
-    opacity: 0.35;
-  }
-
-  50% {
-    opacity: 0.92;
-  }
-
-  100% {
-    background-position: -140% 0;
-    opacity: 0.35;
-  }
-}
-
-/* Tiny crystalline snow-dust glints inside the filled track */
-.frostFlakes {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.flake {
-  position: absolute;
-  width: 2.5px;
-  height: 2.5px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 4px rgba(224, 242, 254, 0.95);
-  opacity: 0;
-  animation: effort-snow-drift var(--flake-dur, 2.8s) linear infinite;
-  animation-delay: var(--flake-delay, 0s);
+  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  border: 1.5px solid var(--dsw-alias-border-l2);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 
-.flake:nth-child(1) {
-  left: 14%;
-  top: 24%;
-  --flake-dur: 2.6s;
-  --flake-delay: 0s;
+:global([dir='rtl']) .tick {
+  transform: translate(50%, -50%);
 }
 
-.flake:nth-child(2) {
-  left: 34%;
-  top: 62%;
-  width: 2px;
-  height: 2px;
-  --flake-dur: 3.1s;
-  --flake-delay: 0.7s;
+.tickActive {
+  border-color: var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-brand-primary);
 }
 
-.flake:nth-child(3) {
-  left: 56%;
-  top: 30%;
-  --flake-dur: 2.4s;
-  --flake-delay: 1.3s;
-}
-
-.flake:nth-child(4) {
-  left: 74%;
-  top: 56%;
-  width: 2px;
-  height: 2px;
-  --flake-dur: 3.3s;
-  --flake-delay: 0.4s;
-}
-
-.flake:nth-child(5) {
-  left: 88%;
-  top: 36%;
-  --flake-dur: 2.9s;
-  --flake-delay: 1.8s;
-}
-
-@keyframes effort-snow-drift {
-  0% {
-    opacity: 0;
-    transform: translate(-4px, -3px) scale(0.7);
-  }
-
-  28% {
-    opacity: 0.9;
-    transform: translate(2px, 0) scale(1.15);
-  }
-
-  70% {
-    opacity: 0.65;
-    transform: translate(9px, 3px) scale(0.9);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(14px, 5px) scale(0.5);
-  }
-}
-
-/* Pearlescent thumb gliding cleanly inside the 32px capsule.
-   v3.8.0 — كان المقبض يتحرك بـ inset-inline-start (خاصية layout تُعاد حساب
-   الصفحة معها كل إطار)؛ صار transform فقط: translateX(--knob-x) مع زنبرك
-   مخمّد linear() حيث يُدعم، فيبقى الانزلاق على مسار المُركِّب بلا رجفة. */
 .knob {
   position: absolute;
   top: 50%;
   inset-inline-start: 0;
   z-index: 2;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f5f9 82%, #e2e8f0 100%);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.22),
-    0 0 0 1px rgba(15, 23, 42, 0.08);
+  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  border: 2px solid var(--dsw-alias-brand-primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
   cursor: grab;
-  transform: translate(calc(-50% + var(--knob-x, 0px)), -50%) scale(var(--knob-scale, 1));
+  transform: translate(calc(-50% + var(--knob-x, 0px)), -50%) scale(1);
   transition:
-    transform 0.3s cubic-bezier(0.34, 1.36, 0.64, 1),
-    box-shadow 0.25s ease;
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 140ms ease;
   will-change: transform;
 }
 
-@supports (transition-timing-function: linear(0, 1)) {
-  .knob {
-    transition:
-      transform 0.4s var(--ds-ease-spring, cubic-bezier(0.34, 1.36, 0.64, 1)),
-      box-shadow 0.25s ease;
-  }
+:global([dir='rtl']) .knob {
+  transform: translate(calc(50% - var(--knob-x, 0px)), -50%) scale(1);
 }
 
-:global([dir='rtl']) .knob {
-  transform: translate(calc(50% - var(--knob-x, 0px)), -50%) scale(var(--knob-scale, 1));
+.knob:hover {
+  box-shadow:
+    0 0 0 4px var(--dsw-alias-brand-primary-opacity-12),
+    0 1px 4px rgba(0, 0, 0, 0.18);
 }
 
 .sliderDragging .railFill,
@@ -319,156 +184,99 @@
 
 .sliderDragging .knob {
   cursor: grabbing;
-  --knob-scale: 1.09;
-}
-
-/* High effort levels: crisp luminous halo */
-.sliderHigh .knob {
-  --knob-scale: 1.05;
+  transform: translate(calc(-50% + var(--knob-x, 0px)), -50%) scale(1.12);
   box-shadow:
-    0 0 0 3px color-mix(in srgb, rgba(255, 255, 255, 0.72) 55%, var(--fill-color)),
-    0 0 14px color-mix(in srgb, var(--fill-color) 62%, transparent),
+    0 0 0 5px var(--dsw-alias-brand-primary-opacity-12),
     0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
-@keyframes effort-knob-pulse {
-  0% {
-    box-shadow:
-      0 0 0 0 color-mix(in srgb, var(--fill-color) 55%, transparent),
-      0 2px 6px rgba(0, 0, 0, 0.2);
-  }
-
-  55% {
-    box-shadow:
-      0 0 0 8px color-mix(in srgb, var(--fill-color) 0%, transparent),
-      0 0 18px color-mix(in srgb, #e0f2fe 70%, var(--fill-color)),
-      0 2px 6px rgba(0, 0, 0, 0.2);
-  }
-
-  100% {
-    box-shadow:
-      0 0 0 0 color-mix(in srgb, var(--fill-color) 0%, transparent),
-      0 2px 6px rgba(0, 0, 0, 0.2);
-  }
+:global([dir='rtl']) .sliderDragging .knob {
+  transform: translate(calc(50% - var(--knob-x, 0px)), -50%) scale(1.12);
 }
 
-@keyframes effort-fill-flash {
-  0% {
-    filter: brightness(1);
-  }
+/* ---------- Stop label row ---------- */
 
-  35% {
-    filter: brightness(1.24) saturate(1.12);
-  }
-
-  100% {
-    filter: brightness(1);
-  }
-}
-
-.sliderPulse .knob {
-  animation: effort-knob-pulse 0.52s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.sliderPulse .railFill {
-  animation: effort-fill-flash 0.5s ease-out;
-}
-
-/* Discrete detent dots inside the capsule */
-.stops {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-
-.stop {
-  position: absolute;
-  top: 50%;
-  inset-inline-start: 0;
+.stopLabels {
   display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.stopButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 4px;
   border: none;
-  border-radius: 50%;
-  background: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
-  outline: none;
-  pointer-events: auto;
-  transform: translate(-50%, -50%);
-
-  &:focus-visible {
-    box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary-opacity-18, rgba(57, 100, 254, 0.28));
-  }
-}
-
-:global([dir='rtl']) .stop {
-  transform: translate(50%, -50%);
-}
-
-.dot {
-  width: 4.5px;
-  height: 4.5px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 28%, transparent);
   transition:
-    background-color 0.16s var(--ds-ease-in-out, ease-in-out),
-    opacity 0.14s ease,
-    transform 0.16s ease;
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
-.stopPassed .dot {
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 0 4px rgba(255, 255, 255, 0.5);
+.stopButton:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
 }
 
-.stopSelected .dot {
-  opacity: 0;
-  transform: scale(0.4);
+.stopButtonSelected {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
-/* ---------- Narrow phones (<360px) ---------- */
-@media not all and (min-width: 360px) {
-  .head {
-    gap: 6px;
-  }
+.stopButton:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+}
 
-  .value {
-    font-size: 13px;
+@media not all and (min-width: 768px) {
+  .menu {
+    padding: 10px 4px 6px;
   }
 
   .slider {
-    height: 30px;
-    margin: 9px 3px 0;
+    height: 32px;
+    margin: 12px 12px 4px;
   }
 
   .knob {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .stopButton {
+    min-height: 40px;
+    font-size: 10.5px;
+    letter-spacing: -0.01em;
+    padding: 2px 1px;
+  }
+
+  .resetButton {
+    min-height: 34px;
   }
 }
 
-/* ---------- Motion switch (controlled strictly by Settings → Reduce Motion) ---------- */
 :global(body.motion-off) .menu,
-:global(body.motion-off) .value,
 :global(body.motion-off) .railFill,
+:global(body.motion-off) .tick,
 :global(body.motion-off) .knob,
-:global(body.motion-off) .frostSheen,
-:global(body.motion-off) .flake {
+:global(body.motion-off) .stopButton,
+:global(body.motion-off) .resetButton {
   animation: none !important;
   transition: none !important;
 }
-
-:global(body.motion-off) .value {
-  background: none;
-  -webkit-text-fill-color: currentColor;
-  text-shadow: none;
-}
-
-:global(body.motion-off) .frostSheen,
-:global(body.motion-off) .flake {
-  opacity: 0;
-}
-

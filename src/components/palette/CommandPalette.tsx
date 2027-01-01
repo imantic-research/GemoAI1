@@ -15,13 +15,11 @@ import {
   IconSearchOutline16,
   IconServerOutline16,
   IconSettingsOutline16,
-  IconSparkOutline16,
   IconThinkOutline16,
   IconUserOutline16,
 } from '../base/icons.js'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
-import { newChat, useChatStore } from '../../services/chat/store/index.js'
-import { setDraftText } from '../../services/chat/drafts.js'
+import { newChat } from '../../services/chat/store/index.js'
 import {
   setSiderCollapsed,
   setThemePreference,
@@ -29,9 +27,7 @@ import {
   type ThemePreference,
 } from '../../services/settings.js'
 import { setActiveProvider, useProviders } from '../../services/providers/store.js'
-import { usePrompts } from '../../services/prompts/store.js'
 import { openNotifications } from '../../services/notifications/store.js'
-import { showToast } from '../base/toastState.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closePalette, togglePalette, useCommandPalette } from './paletteState.js'
 import { getComposerRect } from '../chatInput/composerAnchor.js'
@@ -59,7 +55,6 @@ export const CommandPalette = () => {
   const siderCollapsed = useSettings((state) => state.siderCollapsed)
   const providers = useProviders((state) => state.providers)
   const activeProviderId = useProviders((state) => state.activeId)
-  const prompts = usePrompts((state) => state.items)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
@@ -191,20 +186,8 @@ export const CommandPalette = () => {
       })
     }
 
-    for (const item of prompts) {
-      list.push({
-        id: `prompt-${item.id}`,
-        group: 'paletteGroupPrompts',
-        icon: <IconSparkOutline16 />,
-        label: t('paletteInsertPrompt', { name: item.name }),
-        run: () => {
-          setDraftText(useChatStore.getState().activeId, item.content)
-          showToast({ key: 'promptInsertedToast', params: { name: item.name } })
-        },
-      })
-    }
     return list
-  }, [t, siderCollapsed, themePreference, providers, activeProviderId, prompts])
+  }, [t, siderCollapsed, themePreference, providers, activeProviderId])
 
   /* v3.8.0 — البحث بالنواة الغامضة الموحدة (fuzzyMatch): مطابقة بالكلمة/
      البادئة/التسلسل مع تطبيع عربي ولاتيني، وترتيب بالنتيجة؛ اسم المجموعة

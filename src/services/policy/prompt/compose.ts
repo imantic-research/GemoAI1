@@ -40,6 +40,7 @@ import {
   SELF_CORRECTION,
   SLIDE_DECK,
   TOOL_POLICY,
+  TURN_ASK_CONTRACT_DIRECTIVE,
   VERIFY_BEFORE_SEND,
   WRITING_QUALITY,
   type ResponseIntent,
@@ -114,6 +115,8 @@ export type ComposeOptions = {
   /** enabled skills block (already rendered) */
   skills?: string | null
   slides?: boolean
+  /** true when the user explicitly invited clarifying questions this turn */
+  askRequested?: boolean
   model?: ModelPromptFacts | null
   /** authoritative tool names declared this turn */
   toolNames?: string[]
@@ -247,7 +250,7 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
   add('WRITING_QUALITY', WRITING_QUALITY, 2)
   add('OUTPUT_FORMAT', OUTPUT_FORMAT, 3)
   add('FEW_SHOT_ANCHORS', FEW_SHOT_ANCHORS, 6)
-  add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 6, true)
+  add('INTERACTIVE_CARDS', INTERACTIVE_CARDS, 0, true)
   add('CUSTOM_INSTRUCTIONS', options.customInstructions, 0, true)
   add('USER_CONTEXT', options.userContext, 0, true)
   add('SKILLS', options.skills, 1)
@@ -258,9 +261,13 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
     add('RUNTIME_TOOL_BELT', toolBeltText(options.toolNames, options.toolsEnabled === true), 1)
   }
   add('MODEL_FACTS', modelFactsText(options.model), 1)
-  add('RESPONSE_SHAPE', RESPONSE_SHAPE_EN[shape], 1)
-  if (intent) {
-    add('RESPONSE_INTENT', RESPONSE_INTENT_DIRECTIVES[intent], 1)
+  if (options.askRequested === true) {
+    add('TURN_ASK_CONTRACT', TURN_ASK_CONTRACT_DIRECTIVE, 0, true)
+  } else {
+    add('RESPONSE_SHAPE', RESPONSE_SHAPE_EN[shape], 1)
+    if (intent) {
+      add('RESPONSE_INTENT', RESPONSE_INTENT_DIRECTIVES[intent], 1)
+    }
   }
   add('CONTEXT_FACTS', contextFactsText(options.model, options.injectedContextTokens), 5)
   if (options.slides === true) {
@@ -282,6 +289,7 @@ export const composeSystemPrompt = (options: ComposeOptions = {}): { text: strin
       'OPERATING_RULES',
       'ASK_POLICY',
       'INTERACTIVE_CARDS',
+      'TURN_ASK_CONTRACT',
       'CALIBRATED_LANGUAGE',
       'DO_NOT_LIST',
       'PROJECT_KNOWLEDGE',

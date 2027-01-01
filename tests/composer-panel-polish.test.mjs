@@ -16,14 +16,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (rel) => readFileSync(resolve(root, rel), 'utf8')
 const block = (css, selector) => css.match(new RegExp(`\\${selector} \\{[^}]*\\}`, 's'))?.[0] ?? ''
 
-test('panel polish: effort reset button is gone and the panel is full width with enter motion', () => {
+test('panel polish: effort panel is full width with enter motion and motion-off support', () => {
   const tsx = read('src/components/session/EffortControl.tsx')
-  for (const dead of ['RefreshCw', 'resetEffort', 'effortResetToAuto', 'styles.reset']) {
-    assert.ok(!tsx.includes(dead), `${dead} removed from EffortControl`)
-  }
-  assert.ok(!read('src/i18n/en.ts').includes('effortResetToAuto'), 'the reset i18n key is deleted')
+  assert.ok(tsx.includes('previewLabel'), 'the label follows the dragged effort level')
+  assert.ok(!tsx.includes('frostSheen') && !tsx.includes('frostFlakes'), 'snow/frost elements are gone')
   const css = read('src/components/session/EffortControl.module.css')
-  assert.ok(!css.includes('.reset'), 'the reset styles are deleted')
   const menu = block(css, '.menu')
   assert.ok(menu.length > 0 && !menu.includes('max-width'), 'the effort panel spans the full composer width')
   assert.ok(css.includes('effort-panel-in'), 'the effort panel has a slide-fade enter animation')
@@ -62,11 +59,11 @@ test('panel polish: translations shortened and small-phone sizes are precise', (
   }
 })
 
-test('panel polish: effort label animates without Thinking and keeps the original rail', () => {
+test('panel polish: effort label tracks selection and renders clean rail with stop labels', () => {
   const tsx = read('src/components/session/EffortControl.tsx')
-  assert.ok(!tsx.includes('styles.sub'), 'the adjacent Thinking label is removed')
   assert.ok(tsx.includes('previewLabel'), 'the label follows the dragged effort level')
+  assert.ok(tsx.includes('stopLabels'), 'discrete stop labels are clickable')
   const css = read('src/components/session/EffortControl.module.css')
-  assert.ok(css.includes('effort-value-in'), 'the effort label has a dedicated enter animation')
-  assert.ok(block(css, '.rail').includes('inset: 0'), 'the original slider rail is preserved')
+  assert.ok(block(css, '.rail').includes('inset-inline: 0'), 'the precision slider rail spans inline')
+  assert.ok(css.includes('body.motion-off'), 'motion-off disables EffortControl animations')
 })

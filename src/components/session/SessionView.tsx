@@ -42,8 +42,10 @@ export const SessionView = ({
     // Only the answer markdown is needed here. Building the full reply view
     // (timeline, sources, citation registry) duplicated AssistantMessage's
     // work on every streaming flush of a long reply.
-    return interactiveCardsOf(answerMarkdownOf(lastAssistant))
-  }, [lastAssistant])
+    return interactiveCardsOf(answerMarkdownOf(lastAssistant), {
+      allowProseFallback: !streaming,
+    })
+  }, [lastAssistant, streaming])
   const pending = useMemo(() => {
     if (!lastAssistant || lastSpecs.length === 0) {
       return null

@@ -5,7 +5,7 @@ import {
 } from '../../services/chat/store/index.js'
 import { useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
-import { memo, useRef } from 'react'
+import { memo, useMemo, useRef } from 'react'
 import { IconWarningOutline16 } from '../base/icons.js'
 import {
   MaterialRegenerateIcon,
@@ -30,6 +30,7 @@ import { FollowUps, type FollowUpKind } from './FollowUps.js'
 import { ReplyArea } from './ReplyArea.js'
 import { AnswerOutline } from './AnswerOutline.js'
 import { InteractiveProvider } from './InteractiveCards.js'
+import { stripProseQuestionnaire } from '../../services/chat/interactive.js'
 import { useReplyView } from './useReplyView.js'
 import {
   BranchSwitcher,
@@ -110,6 +111,10 @@ export const AssistantMessage = memo(function AssistantMessage({
         ? 'search'
         : 'general'
   const answerBodyRef = useRef<HTMLDivElement>(null)
+  const displayMarkdown = useMemo(
+    () => (answer ? (streaming ? answer.markdown : stripProseQuestionnaire(answer.markdown)) : ''),
+    [answer, streaming]
+  )
   return (
     <div className={clsx(styles.message, animate && styles.enter)}>
       {/* v2.1 (S2/C2) — حالات الاستمرار والاستئناف: وسم صغير واضح، لا زخرفة */}
@@ -135,12 +140,12 @@ export const AssistantMessage = memo(function AssistantMessage({
       {answer ? (
         <>
           {}
-          <AnswerOutline bodyRef={answerBodyRef} active={!streaming} content={answer.markdown} />
+          <AnswerOutline bodyRef={answerBodyRef} active={!streaming} content={displayMarkdown} />
           {}
           <div ref={answerBodyRef}>
             <InteractiveProvider sessionId={sessionId} messageId={message.id}>
               <AnswerMarkdown
-                markdown={answer.markdown}
+                markdown={displayMarkdown}
                 streaming={streaming}
                 cacheKey={message.id}
                 sources={view.sources}

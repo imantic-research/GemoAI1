@@ -29,7 +29,7 @@ test('composer inline panel: model, effort, and attach render into the slot, nev
   ]) {
     const tsx = read(rel).replace(/\/\*[\s\S]*?\*\//g, '')
     assert.ok(tsx.includes('useComposerPanel'), `${rel} reads the inline panel store`)
-    assert.ok(tsx.includes('createPortal') && tsx.includes('slot,'), `${rel} portals into the composer slot`)
+    assert.ok(tsx.includes('createPortal') && /\bslot\s*,?\s*\)/.test(tsx), `${rel} portals into the composer slot`)
     assert.ok(!tsx.includes('document.body'), `${rel} never portals to document.body`)
     assert.ok(!tsx.includes('useAnchoredPosition'), `${rel} drops the floating positioning`)
   }

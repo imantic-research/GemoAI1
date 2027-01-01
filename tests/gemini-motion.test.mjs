@@ -20,7 +20,6 @@ const loadTs = async (rel) => {
 }
 
 const thinkSplitter = await loadTs('src/engine/thinkTagSplitter.ts')
-const snowMath = await loadTs('src/components/chatInput/snowMath.ts')
 const composerBidi = await loadTs('src/components/chatInput/composerBidi.ts')
 const recorderMod = await loadTs('src/services/speech/recorder.ts')
 
@@ -51,7 +50,9 @@ test('Gemini pulse is completely removed from the design (v3.5.0 owner order)', 
   assert.ok(!chatInput.includes('data-composer-capsule'), 'pulse-only capsule anchor is gone')
   const sessionCss = read('src/components/session/SessionView.module.css')
   assert.ok(sessionCss.includes('padding-bottom: 18px;'), 'composer breathing gap is back to the owner-tuned 18px')
-  assert.equal(existsSync(resolve(root, 'src/components/chatInput/ComposerSnowOverlay.tsx')), true, 'the effort-panel snow overlay is unrelated and stays')
+  assert.equal(existsSync(resolve(root, 'src/components/chatInput/ComposerSnowOverlay.tsx')), false, 'effort-panel snow overlay is removed')
+  assert.equal(existsSync(resolve(root, 'src/components/chatInput/ComposerSnowOverlay.module.css')), false, 'snow overlay styles are removed')
+  assert.equal(existsSync(resolve(root, 'src/components/chatInput/snowMath.ts')), false, 'snow math helper is removed')
 })
 
 test('Gemini morph loading animation is fully removed from the design', () => {
@@ -68,10 +69,11 @@ test('Gemini morph loading animation is fully removed from the design', () => {
   assert.ok(app.includes("t('sessionLoading')"), 'plain loading text remains as the loading state')
 })
 
-test('EffortControl obeys the single Settings Reduce Motion contract (body.motion-off)', () => {
+test('EffortControl obeys the single Settings Reduce Motion contract (body.motion-off) with zero frost/snow', () => {
   const effortCss = read('src/components/session/EffortControl.module.css')
-  assert.ok(effortCss.includes('effort-frost-sweep'), 'frost sheen animation present')
-  assert.ok(effortCss.includes('effort-snow-drift'), 'crystalline snow-dust animation present')
+  assert.ok(!effortCss.includes('effort-frost-sweep'), 'frost sheen animation removed')
+  assert.ok(!effortCss.includes('effort-snow-drift'), 'crystalline snow-dust animation removed')
+  assert.ok(!effortCss.includes('effort-text-frost'), 'frosted text shimmer removed')
   assert.ok(!effortCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
   assert.ok(effortCss.includes('body.motion-off'))
 
@@ -93,25 +95,7 @@ test('thinking stream: think tags only close on their own closing tag and stream
   assert.ok(reasoningTsx.includes('useLayoutEffect'), 'live thought tail pins before paint')
 })
 
-test('snowMath: creates deterministic flakes, steps downward, and wraps cleanly', () => {
-  const flakes = snowMath.createSnowflakes(24, 600, 180)
-  assert.equal(flakes.length, 24)
-  assert.ok(flakes.every((f) => Number.isFinite(f.x) && Number.isFinite(f.y) && f.speedY > 0))
-  assert.ok(flakes.some((f) => f.crystal) && flakes.some((f) => !f.crystal))
-
-  const beforeY = flakes[0].y
-  snowMath.stepSnowflakes(flakes, 0.05, 600, 180, 1.2)
-  assert.ok(flakes[0].y !== beforeY, 'flake advances vertically')
-
-  // Wrap past bottom and horizontal edges
-  flakes[0].y = 200
-  flakes[0].x = -20
-  snowMath.stepSnowflakes(flakes, 0.05, 600, 180, 2.0)
-  assert.ok(flakes[0].y < 0, 'flake wraps back above top edge')
-  assert.ok(flakes[0].x >= 0 && flakes[0].x <= 600, 'wrapped flake resets horizontally within bounds')
-})
-
-test('UI fixes: dot-free welcome, mobile New Chat icon, centered frosted effort label, and non-blocking snow', () => {
+test('UI fixes: dot-free welcome, mobile New Chat icon, and clean snow-free EffortControl', () => {
   const welcome = read('src/components/session/Welcome.tsx')
   assert.ok(!welcome.includes('DottedBackground'), 'dotted background is completely removed from Welcome')
 
@@ -123,22 +107,11 @@ test('UI fixes: dot-free welcome, mobile New Chat icon, centered frosted effort 
   assert.ok(newChatIndex > conditionalEnd, 'new-chat icon renders unconditionally after title block')
 
   const effortTsx = read('src/components/session/EffortControl.tsx')
-  assert.ok(!effortTsx.includes('hintDot'), 'colored dot beside effort label is removed')
-  const effortCss = read('src/components/session/EffortControl.module.css')
-  assert.ok(effortCss.includes('justify-content: center'), 'effort label is centered')
-  assert.ok(effortCss.includes('effort-text-frost'), 'effort label has frosted snow shimmer animation')
-  assert.ok(effortCss.includes('-webkit-text-fill-color: currentColor'), 'reduced motion resets gradient clip to solid readable text')
-
-  const snowCss = read('src/components/chatInput/ComposerSnowOverlay.module.css')
-  assert.ok(snowCss.includes('pointer-events: none'), 'snow overlay never intercepts input')
-  assert.ok(!snowCss.includes('prefers-reduced-motion: reduce'), 'no OS lock overrides Settings Reduce Motion')
-  assert.ok(snowCss.includes('body.motion-off'))
-  const snowTsx = read('src/components/chatInput/ComposerSnowOverlay.tsx')
-  assert.ok(snowTsx.includes('MutationObserver'), 'snow overlay reacts live to Settings Reduce Motion toggle')
-  assert.ok(!snowTsx.includes('prefers-reduced-motion'), 'snow overlay does not lock to OS setting')
+  assert.ok(!effortTsx.includes('frostSheen') && !effortTsx.includes('frostFlakes'), 'frost elements removed from EffortControl')
+  assert.ok(effortTsx.includes('stopLabels'), 'clickable stop labels are rendered')
 
   const chatInput = read('src/components/chatInput/ChatInput.tsx')
-  assert.ok(chatInput.includes('<ComposerSnowOverlay'), 'composer mounts falling snow overlay')
+  assert.ok(!chatInput.includes('ComposerSnowOverlay'), 'composer no longer mounts falling snow overlay')
 })
 
 test('iPhone Notifications sheet, Arabic RTL composer, and cross-browser mic', () => {

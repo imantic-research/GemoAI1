@@ -43,6 +43,7 @@ export type SystemPromptOptions = {
   responseShape?: ResponseShape
   responseIntent?: ResponseIntent
   slides?: boolean
+  askRequested?: boolean
   /** verified facts about the active model — the MODEL_CAPABILITIES module renders them */
   model?: {
     id: string
@@ -75,6 +76,7 @@ export const getSystemPrompt = (opts?: SystemPromptOptions): string => {
     responseShape: opts?.responseShape ?? 'simple',
     responseIntent: opts?.responseIntent,
     slides: opts?.slides === true,
+    askRequested: opts?.askRequested === true,
     customInstructions: custom,
     userContext,
     skills,
@@ -449,6 +451,7 @@ export const buildOpenAIRequest = async (
       responseShape,
       responseIntent,
       slides,
+      askRequested: turnProfile.askRequested === true,
       model: {
         id: model,
         contextTokens: contextLength,
