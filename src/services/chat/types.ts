@@ -130,6 +130,17 @@ export type AssistantMessage = MessageBranch & {
   continuing?: true
   /** v2.1 (C2) — هذا الرد استُكمل تلقائيًا بعد انقطاع التدفق عند إعادة الفتح */
   autoResume?: true
+  /** Persisted visual chat separator emitted when session auto-compacts after every 10 exchanges */
+  compacted?: {
+    rounds: number
+    summary?: string
+    at: number
+  }
+  /** Persisted visual chat separator emitted when facts from this turn are saved to memory */
+  memorySaved?: {
+    count: number
+    at: number
+  }
 }
 
 export type Message = UserMessage | AssistantMessage

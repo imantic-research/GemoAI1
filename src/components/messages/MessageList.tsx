@@ -18,6 +18,7 @@ import {
 import { selectMessageVersion } from '../../services/chat/store/index.js'
 import type { Session } from '../../services/chat/types.js'
 import { AssistantMessage } from './AssistantMessage.js'
+import { MemorySavedSeparator, SessionCompactedSeparator } from './ChatEventSeparator.js'
 import { ScrollToBottomContext } from './scrollContext.js'
 import { TurnScrubber } from './TurnScrubber.js'
 import { UserMessage } from './UserMessage.js'
@@ -355,16 +356,24 @@ export const MessageList = ({
                       onSelectVersion={selectVersion}
                     />
                   ) : (
-                    <AssistantMessage
-                      sessionId={session.id}
-                      message={message}
-                      isLast={absoluteIndex === lastIndex}
-                      streaming={streaming && absoluteIndex === lastIndex}
-                      busy={streaming}
-                      animate={message.createdAt > mountTimeRef.current}
-                      versions={versions.get(message.id) ?? EMPTY_VERSIONS}
-                      onSelectVersion={selectVersion}
-                    />
+                    <>
+                      <AssistantMessage
+                        sessionId={session.id}
+                        message={message}
+                        isLast={absoluteIndex === lastIndex}
+                        streaming={streaming && absoluteIndex === lastIndex}
+                        busy={streaming}
+                        animate={message.createdAt > mountTimeRef.current}
+                        versions={versions.get(message.id) ?? EMPTY_VERSIONS}
+                        onSelectVersion={selectVersion}
+                      />
+                      {message.memorySaved && message.memorySaved.count > 0 ? (
+                        <MemorySavedSeparator memorySaved={message.memorySaved} />
+                      ) : null}
+                      {message.compacted ? (
+                        <SessionCompactedSeparator compacted={message.compacted} />
+                      ) : null}
+                    </>
                   )}
                 </div>
               )

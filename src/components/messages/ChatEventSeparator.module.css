@@ -1,0 +1,36 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  margin: 4px 0 8px;
+}
+
+.summaryCard {
+  margin-top: 2px;
+  padding: 11px 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dsw-alias-bg-elevated) 82%, transparent);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  animation: summary-card-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes summary-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:global(body.motion-off) .summaryCard {
+  animation: none;
+}

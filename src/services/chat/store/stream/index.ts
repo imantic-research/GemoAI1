@@ -47,8 +47,8 @@ import {
 } from '../../../providers/reachability.js'
 import { compactToolTrail, sanitizeTrailForModel, summarizeTrailForToollessFallback } from '../../../tools/contextCompact.js'
 import { UNKNOWN_CONTEXT_WINDOW_TOKENS } from '../../openaiRequest.js'
-import { ensureAutoCompactSummary } from '../../autoCompact.js'
-import { predictNextOmittedRounds } from '../../autoCompactPrefetch.js'
+import { ensureAutoCompactSummary, shouldAutoCompactAtRound } from '../../autoCompact.js'
+import { predictNextOmittedRounds, toRounds } from '../../autoCompactPrefetch.js'
 import { getVisibleMessages } from '../../branches.js'
 import { continuationSeamDisplay, createContinuationSeam, type ContinuationSeam } from '../../continuationSeam.js'
 import { notifySystem } from '../../../notifications/store.js'
@@ -1318,13 +1318,47 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
     const extractionDue =
       extractionTurnCounter % 2 === 0 || userText.trim().length >= 240
     if (extractionDue && userText.trim().length >= 12) {
+      const targetReplyId = ctx.reply.id
+      const targetSessionId = ctx.sessionId
       void extractAndStoreMemories(
         extractionContext,
         extractionModel,
         userText,
         assistantText,
         ctx.backgroundSignal
-      )
+      ).then((savedCount) => {
+        if (savedCount <= 0) {
+          return
+        }
+        const liveSession = getSession(targetSessionId)
+        const liveReply = liveSession?.messages.find(
+          (msg) => msg.id === targetReplyId && msg.role === 'assistant'
+        )
+        if (!liveReply || liveReply.role !== 'assistant') {
+          return
+        }
+        const prevCount = liveReply.memorySaved?.count ?? 0
+        updateReply(targetSessionId, {
+          ...liveReply,
+          memorySaved: {
+            count: prevCount + savedCount,
+            at: Date.now(),
+          },
+        })
+        persist(targetSessionId)
+      })
+    }
+  }
+  const toolMemorySavedCount = (ctx.reply.toolTrace ?? []).filter(
+    (entry) => entry.tool === 'save_memory' && entry.status === 'done'
+  ).length
+  if (toolMemorySavedCount > 0 && !ctx.reply.memorySaved) {
+    ctx.reply = {
+      ...ctx.reply,
+      memorySaved: {
+        count: toolMemorySavedCount,
+        at: Date.now(),
+      },
     }
   }
   if (!autoContinue) {
@@ -1432,8 +1466,35 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
   ) {
     const settledSession = getSession(ctx.sessionId)
     if (settledSession) {
+      const visible = getVisibleMessages(settledSession)
+      const allRounds = toRounds(visible)
+      let lastCompactedRounds = 0
+      for (const msg of visible) {
+        if (msg.role === 'assistant' && msg.compacted && msg.compacted.rounds > lastCompactedRounds) {
+          lastCompactedRounds = msg.compacted.rounds
+        }
+      }
+      const milestoneDue = shouldAutoCompactAtRound(allRounds.length, lastCompactedRounds)
+      if (milestoneDue) {
+        const targetReplyId = ctx.reply.id
+        const targetSessionId = ctx.sessionId
+        const liveReply = settledSession.messages.find(
+          (msg) => msg.id === targetReplyId && msg.role === 'assistant'
+        )
+        if (liveReply && liveReply.role === 'assistant' && !liveReply.compacted) {
+          updateReply(targetSessionId, {
+            ...liveReply,
+            compacted: {
+              rounds: allRounds.length,
+              at: Date.now(),
+            },
+          })
+          persist(targetSessionId)
+        }
+      }
+
       const predictedOmitted = predictNextOmittedRounds({
-        history: getVisibleMessages(settledSession),
+        history: visible,
         contextTokens:
           getModelInfoIn(ctx.snapshotProviderRecord, ctx.requestModel)?.contextLength ?? null,
         lean: true,
@@ -1442,11 +1503,19 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
         // على قرار القص، فالتقدير لا يغيّر التنبؤ في النطاق السائد.
         systemPromptTokens: 3200,
       })
-      if (predictedOmitted.length > 0) {
+      const roundsToCompact =
+        predictedOmitted.length > 0
+          ? predictedOmitted
+          : milestoneDue
+            ? allRounds.slice(0, Math.max(1, allRounds.length - 2))
+            : []
+      if (roundsToCompact.length > 0) {
         const compactReasoning = offReasoningWire(ctx.providerContext, ctx.requestModel)
+        const targetReplyId = ctx.reply.id
+        const targetSessionId = ctx.sessionId
         void ensureAutoCompactSummary(
-          ctx.sessionId,
-          predictedOmitted,
+          targetSessionId,
+          roundsToCompact,
           (context, request, signal) =>
             completeTextPatient(
               context,
@@ -1459,7 +1528,28 @@ export const streamReply = async (sessionId: string, initial: AssistantMessage, 
           ctx.providerContext,
           ctx.requestModel,
           ctx.backgroundSignal,
-          { maxWaitMs: 0 }
+          milestoneDue
+            ? {
+                maxWaitMs: 0,
+                onStored: (summary) => {
+                  const liveSession = getSession(targetSessionId)
+                  const liveReply = liveSession?.messages.find(
+                    (msg) => msg.id === targetReplyId && msg.role === 'assistant'
+                  )
+                  if (!liveReply || liveReply.role !== 'assistant' || !liveReply.compacted) {
+                    return
+                  }
+                  updateReply(targetSessionId, {
+                    ...liveReply,
+                    compacted: {
+                      ...liveReply.compacted,
+                      summary,
+                    },
+                  })
+                  persist(targetSessionId)
+                },
+              }
+            : { maxWaitMs: 0 }
         )
       }
     }

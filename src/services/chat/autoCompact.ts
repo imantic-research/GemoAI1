@@ -37,6 +37,15 @@ export const AUTO_COMPACT_MAX_TOKENS = 700
 /** التخزين المحلي: عدد الجلسات التي تُحفظ سجلاتها (LRU) */
 const PERSISTED_SESSIONS_MAX = 30
 const STORAGE_KEY = 'chat-demo:autocompact'
+/** Auto-compact cadence: emit visible session compaction milestone every 10 completed exchanges. */
+export const AUTO_COMPACT_EVERY_ROUNDS = 10
+
+export const shouldAutoCompactAtRound = (
+  roundCount: number,
+  lastCompactedRounds: number
+): boolean =>
+  roundCount >= AUTO_COMPACT_EVERY_ROUNDS &&
+  roundCount - Math.max(0, lastCompactedRounds) >= AUTO_COMPACT_EVERY_ROUNDS
 
 export type Round = [UserMessage, AssistantMessage]
 
@@ -245,7 +254,8 @@ const updateRecord = async (
   context: Parameters<typeof completeText>[0],
   model: string,
   signal: AbortSignal | undefined,
-  coveredIds: string[]
+  coveredIds: string[],
+  onStored?: (summary: string) => void
 ): Promise<string | null> => {
   try {
     const raw = await call(context, { ...request, model, max_tokens: AUTO_COMPACT_MAX_TOKENS, temperature: 0.2 }, signal)
@@ -254,6 +264,7 @@ const updateRecord = async (
       return null
     }
     storeRecord(sessionId, coveredIds, summary)
+    onStored?.(summary)
     return summary
   } catch {
     return null
@@ -292,7 +303,7 @@ export const ensureAutoCompactSummary = async (
   context: Parameters<typeof completeText>[0],
   model: string,
   signal?: AbortSignal,
-  options?: { maxWaitMs?: number }
+  options?: { maxWaitMs?: number; onStored?: (summary: string) => void }
 ): Promise<string | null> => {
   if (!sessionId || omittedRounds.length === 0) {
     return null
@@ -314,7 +325,8 @@ export const ensureAutoCompactSummary = async (
         context,
         model,
         signal,
-        omittedIds
+        omittedIds,
+        options?.onStored
       )
     } else {
       // No usable note, or more new turns than one request may carry: one bounded
@@ -327,7 +339,8 @@ export const ensureAutoCompactSummary = async (
         context,
         model,
         signal,
-        idsOf(usable)
+        idsOf(usable),
+        options?.onStored
       )
     }
     inFlightSummaries.set(sessionId, running)
@@ -339,7 +352,11 @@ export const ensureAutoCompactSummary = async (
   }
 
   if (record) {
-    return delta.length > 0 ? withUncoveredTail(record.summary, delta) : record.summary
+    const combined = delta.length > 0 ? withUncoveredTail(record.summary, delta) : record.summary
+    if (delta.length === 0) {
+      options?.onStored?.(record.summary)
+    }
+    return combined
   }
   // Nothing reusable yet: the live path waits at most maxWaitMs for the first
   // summary (0 = never, which is what the request path passes).
