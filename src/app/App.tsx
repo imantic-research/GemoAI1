@@ -370,7 +370,6 @@ const AnimatedSiderRail = ({
           <CollapsedSider />
         </div>
       </div>
-      <span className={styles.railSeamLine} aria-hidden />
       <button
         ref={seamRef}
         type="button"

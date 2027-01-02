@@ -71,15 +71,33 @@
   transition: opacity 0.14s ease;
 }
 
-/* ---------- 多选模式（2026 批量管理） ---------- */
+/* ---------- Multi-select rows: separated crisp pills with subtle dot cue ---------- */
 
 .itemSelecting {
   box-shadow: none;
+  color: var(--dsw-alias-label-secondary);
+  padding-inline: 10px 12px;
+}
+
+.itemSelecting:hover {
+  color: var(--dsw-alias-label-primary);
 }
 
 .item.selected {
   background-color: var(--dsw-specific-sidebar-nav-item-hover);
   color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+}
+
+.item.selected::after {
+  content: '';
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-primary);
+  opacity: 0.82;
 }
 
 .renameInput {

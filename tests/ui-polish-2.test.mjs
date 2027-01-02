@@ -115,7 +115,7 @@ test('ui-polish-2: sidebar selection is visible without checkbox chrome or edge 
   assert.ok(selecting.includes('box-shadow: none'), 'selection rows have no overlapping inset borders')
   assert.ok(!css.includes('.checkboxChecked'), 'checkbox styles are removed')
   const siderCss = read('src/components/sider/Sider.module.css')
-  assert.ok(siderCss.includes('grid-template-columns: repeat(3, minmax(0, 1fr))'), 'selection actions use a stable grid')
+  assert.ok(siderCss.includes('grid-template-columns: repeat(2, minmax(0, 1fr))'), 'selection actions use a stable 2-col grid')
   assert.ok(!sider.includes('-mx-5 -mb-5'), 'delete dialog footers do not use negative margins')
 })
 

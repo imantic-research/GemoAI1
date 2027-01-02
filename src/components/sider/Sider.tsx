@@ -247,29 +247,33 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
       </div>
       {selecting ? (
         <div className={styles.selectBar} role="toolbar" aria-label={t('selectChats')}>
-          <span className={styles.selectCount}>
-            {t('selectCount', { count: String(selected.size) })}
-          </span>
-          <button
-            type="button"
-            className={styles.selectBtn}
-            onClick={() =>
-              setSelected(allSelected ? new Set() : new Set(sessions.map((session) => session.id)))
-            }
-          >
-            {allSelected ? t('selectNone') : t('selectAll')}
-          </button>
-          <button
-            type="button"
-            className={clsx(styles.selectBtn, styles.selectBtnDanger)}
-            disabled={selected.size === 0 || bulkPending}
-            onClick={() => setBulkConfirm(true)}
-          >
-            {t('delete')}
-          </button>
-          <button type="button" className={styles.selectBtn} onClick={exitSelect}>
-            {t('cancel')}
-          </button>
+          <div className={styles.selectHeader}>
+            <span className={styles.selectCount}>
+              {t('selectCount', { count: String(selected.size) })}
+            </span>
+            <button
+              type="button"
+              className={styles.selectToggle}
+              onClick={() =>
+                setSelected(allSelected ? new Set() : new Set(sessions.map((session) => session.id)))
+              }
+            >
+              {allSelected ? t('selectNone') : t('selectAll')}
+            </button>
+          </div>
+          <div className={styles.selectActions}>
+            <button type="button" className={styles.selectBtn} onClick={exitSelect}>
+              {t('cancel')}
+            </button>
+            <button
+              type="button"
+              className={clsx(styles.selectBtn, styles.selectBtnDanger)}
+              disabled={selected.size === 0 || bulkPending}
+              onClick={() => setBulkConfirm(true)}
+            >
+              {t('delete')}
+            </button>
+          </div>
         </div>
       ) : null}
       <div className={styles.bottom}>
@@ -338,17 +342,21 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
             }
           }}
         >
-          <AlertDialogContent size="sm" className="max-w-[340px] gap-3 rounded-2xl p-5">
-            <AlertDialogHeader className="gap-2 place-items-start text-left">
-              <AlertDialogTitle>{t('deleteSessionModalContentTitle')}</AlertDialogTitle>
-              <AlertDialogDescription className="text-[13px] leading-5">
+          <AlertDialogContent size="sm" className={styles.confirmDialog}>
+            <AlertDialogHeader className={styles.confirmHeader}>
+              <AlertDialogTitle className={styles.confirmTitle}>
+                {t('deleteSessionModalContentTitle')}
+              </AlertDialogTitle>
+              <AlertDialogDescription className={styles.confirmDesc}>
                 {t('deleteSessionWithFilesDescription')}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter className="mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0">
-              <AlertDialogCancel disabled={deletePending}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogFooter className={styles.confirmFooter}>
+              <AlertDialogCancel className={styles.confirmCancel} disabled={deletePending}>
+                {t('cancel')}
+              </AlertDialogCancel>
               <AlertDialogAction
-                variant="destructive"
+                className={styles.confirmDelete}
                 disabled={deletePending}
                 onClick={async () => {
                   setDeletePending(true)
@@ -378,19 +386,21 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
             }
           }}
         >
-          <AlertDialogContent size="sm" className="max-w-[340px] gap-3 rounded-2xl p-5">
-            <AlertDialogHeader className="gap-2 place-items-start text-left">
-              <AlertDialogTitle>
+          <AlertDialogContent size="sm" className={styles.confirmDialog}>
+            <AlertDialogHeader className={styles.confirmHeader}>
+              <AlertDialogTitle className={styles.confirmTitle}>
                 {t('deleteSessionsBulkTitle', { count: String(selected.size) })}
               </AlertDialogTitle>
-              <AlertDialogDescription className="text-[13px] leading-5">
+              <AlertDialogDescription className={styles.confirmDesc}>
                 {t('deleteSessionsBulkDescription', { count: String(selected.size) })}
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter className="mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0">
-              <AlertDialogCancel disabled={bulkPending}>{t('cancel')}</AlertDialogCancel>
+            <AlertDialogFooter className={styles.confirmFooter}>
+              <AlertDialogCancel className={styles.confirmCancel} disabled={bulkPending}>
+                {t('cancel')}
+              </AlertDialogCancel>
               <AlertDialogAction
-                variant="destructive"
+                className={styles.confirmDelete}
                 disabled={bulkPending}
                 onClick={async () => {
                   setBulkPending(true)

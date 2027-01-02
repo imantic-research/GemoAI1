@@ -122,30 +122,6 @@
     transform 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
 }
 
-/* Full-height hairline edge highlight revealed on seam hover/focus/drag. */
-.railSeamLine {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: -1px;
-  z-index: 24;
-  width: 1.5px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.siderRail:has(.railSeamToggle:hover) .railSeamLine,
-.siderRail:has(.railSeamToggle:focus-visible) .railSeamLine,
-.siderRail[data-dragging='true'] .railSeamLine {
-  opacity: 1;
-}
-
-.siderRail[data-dragging='true'] .railSeamLine {
-  width: 2px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 32%, transparent);
-}
-
 /* Tactile draggable seam handle centered strictly on the sidebar divider edge.
  * Width 20px / offset -10px leaves full clearance next to collapsed 36px icons. */
 .railSeamToggle {
@@ -265,9 +241,7 @@
 }
 
 :global(body.motion-off) .railSeamBar,
-:global(body.motion-off) .railSeamLine,
-:global(body.motion-reduced) .railSeamBar,
-:global(body.motion-reduced) .railSeamLine {
+:global(body.motion-reduced) .railSeamBar {
   transition: none;
 }
 
