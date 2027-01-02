@@ -3,7 +3,7 @@
   flex-direction: column;
   flex-shrink: 0;
   box-sizing: border-box;
-  width: 272px;
+  width: var(--rail-open-w, 272px);
   height: 100%;
   padding: 10px 12px 0;
   border-inline-end: 1px solid var(--dsw-alias-border-l1);

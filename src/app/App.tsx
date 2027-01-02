@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useTranslate } from '../i18n/index.js'
 import { setSiderCollapsed, useSettings } from '../services/settings.js'
 import {
@@ -45,48 +45,424 @@ import { onUploadNotice } from '../services/attachments.js'
 import { Button } from '../components/base/Button.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
 import { closeMobileSider } from '../components/sider/mobileSiderState.js'
+import {
+  RAIL_COLLAPSED_W,
+  RAIL_DRAG_SLOP_PX,
+  computeDraggedRailWidth,
+  computeExpandedRailWidth,
+  computeRailLayerMix,
+  computeRailProgress,
+  computeRailSettleMs,
+  computeRailVelocity,
+  resolveRailRelease,
+  type RailVelocitySample,
+} from '../components/sider/railGesture.js'
 import { MobileSider, Sider } from '../components/sider/Sider.js'
 import styles from './App.module.css'
 
-const SIDER_RAIL_W = 56
+const SIDER_RAIL_W = RAIL_COLLAPSED_W
+const RAIL_OPEN_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const RAIL_CLOSE_EASE = 'cubic-bezier(0.32, 0, 0.2, 1)'
+
+const isDocumentRtl = (): boolean =>
+  typeof document !== 'undefined' &&
+  (document.documentElement.dir === 'rtl' || getComputedStyle(document.body).direction === 'rtl')
+
+const isMotionReduced = (): boolean =>
+  typeof document !== 'undefined' &&
+  (document.body.classList.contains('motion-off') ||
+    document.body.classList.contains('motion-reduced'))
+
+interface ActiveRailDrag {
+  pointerId: number
+  startX: number
+  startWidth: number
+  currentWidth: number
+  startCollapsed: boolean
+  expandedW: number
+  isRtl: boolean
+  active: boolean
+  samples: RailVelocitySample[]
+}
 
 const AnimatedSiderRail = ({
   collapsed,
+  mainRef,
   onToggle,
+  onSetCollapsed,
 }: {
   collapsed: boolean
+  mainRef: React.RefObject<HTMLElement | null>
   onToggle: () => void
+  onSetCollapsed: (next: boolean) => void
 }) => {
   const t = useTranslate()
+  const railRef = useRef<HTMLDivElement | null>(null)
+  const innerRef = useRef<HTMLDivElement | null>(null)
+  const collapsedRef = useRef<HTMLDivElement | null>(null)
+  const seamRef = useRef<HTMLButtonElement | null>(null)
+  const dragRef = useRef<ActiveRailDrag | null>(null)
+  const settleTimerRef = useRef<number | null>(null)
+  const suppressClickRef = useRef(false)
+  const pendingCollapsedRef = useRef<boolean | null>(null)
+  const collapsedRefVal = useRef(collapsed)
+  collapsedRefVal.current = collapsed
+
+  useEffect(() => {
+    if (pendingCollapsedRef.current === collapsed) {
+      pendingCollapsedRef.current = null
+      return
+    }
+    if (!dragRef.current) {
+      clearSettleTimer()
+      clearInlineStyles()
+    }
+  }, [collapsed])
+
+  const clearSettleTimer = () => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current)
+      settleTimerRef.current = null
+    }
+  }
+
+  const clearInlineStyles = () => {
+    const rail = railRef.current
+    const inner = innerRef.current
+    const collapsedEl = collapsedRef.current
+    const main = mainRef.current
+    if (rail) {
+      rail.style.removeProperty('width')
+      rail.style.removeProperty('transition')
+      rail.removeAttribute('data-dragging')
+    }
+    if (inner) {
+      inner.style.removeProperty('opacity')
+      inner.style.removeProperty('transform')
+      inner.style.removeProperty('transition')
+      inner.style.removeProperty('pointer-events')
+    }
+    if (collapsedEl) {
+      collapsedEl.style.removeProperty('opacity')
+      collapsedEl.style.removeProperty('transform')
+      collapsedEl.style.removeProperty('transition')
+      collapsedEl.style.removeProperty('pointer-events')
+    }
+    if (main) {
+      main.style.removeProperty('margin')
+      main.style.removeProperty('border-radius')
+      main.style.removeProperty('box-shadow')
+      main.style.removeProperty('transition')
+    }
+    if (seamRef.current) {
+      seamRef.current.removeAttribute('data-dragging')
+    }
+    document.body.removeAttribute('data-rail-dragging')
+  }
+
+  const applyFrame = (width: number, expandedW: number, isRtl: boolean) => {
+    const rail = railRef.current
+    const inner = innerRef.current
+    const collapsedEl = collapsedRef.current
+    const main = mainRef.current
+    const progress = computeRailProgress(width, SIDER_RAIL_W, expandedW)
+    const mix = computeRailLayerMix(progress, isRtl)
+
+    if (rail) {
+      rail.style.transition = 'none'
+      rail.style.width = `${width.toFixed(2)}px`
+    }
+    if (inner) {
+      inner.style.transition = 'none'
+      inner.style.opacity = mix.innerOpacity.toFixed(3)
+      inner.style.transform = `translate3d(${mix.innerShiftPx.toFixed(2)}px, 0, 0)`
+      inner.style.pointerEvents = 'none'
+    }
+    if (collapsedEl) {
+      collapsedEl.style.transition = 'none'
+      collapsedEl.style.opacity = mix.collapsedOpacity.toFixed(3)
+      collapsedEl.style.transform = `translate3d(${mix.collapsedShiftPx.toFixed(2)}px, 0, 0)`
+      collapsedEl.style.pointerEvents = 'none'
+    }
+    if (main) {
+      const m = (mix.cardFactor * 8).toFixed(2)
+      const r = (mix.cardFactor * 16).toFixed(2)
+      const ringAlpha = mix.cardFactor.toFixed(3)
+      const dropAlpha = (mix.cardFactor * 0.28).toFixed(3)
+      main.style.transition = 'none'
+      main.style.margin = isRtl ? `${m}px 0 ${m}px ${m}px` : `${m}px ${m}px ${m}px 0`
+      main.style.borderRadius = `${r}px`
+      main.style.boxShadow =
+        mix.cardFactor > 0.01
+          ? `inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-border-l1) ${Math.round(mix.cardFactor * 100)}%, transparent), 0 10px 30px -20px rgba(15, 18, 25, ${dropAlpha})`
+          : `inset 0 0 0 0 rgba(0, 0, 0, ${ringAlpha}), 0 0 0 0 transparent`
+    }
+  }
+
+  const settleTo = (targetCollapsed: boolean, fromWidth: number, expandedW: number, isRtl: boolean) => {
+    clearSettleTimer()
+    const rail = railRef.current
+    const inner = innerRef.current
+    const collapsedEl = collapsedRef.current
+    const main = mainRef.current
+
+    const progress = computeRailProgress(fromWidth, SIDER_RAIL_W, expandedW)
+    const reduced = isMotionReduced()
+    const durationMs = reduced ? 0 : computeRailSettleMs(progress, targetCollapsed)
+    const easing = targetCollapsed ? RAIL_CLOSE_EASE : RAIL_OPEN_EASE
+
+    if (seamRef.current) {
+      seamRef.current.removeAttribute('data-dragging')
+    }
+    if (rail) {
+      rail.removeAttribute('data-dragging')
+    }
+    document.body.removeAttribute('data-rail-dragging')
+
+    if (durationMs === 0 || !rail) {
+      clearInlineStyles()
+      if (collapsedRefVal.current !== targetCollapsed) {
+        onSetCollapsed(targetCollapsed)
+      }
+      return
+    }
+
+    const targetWidth = targetCollapsed ? SIDER_RAIL_W : expandedW
+    const targetMix = computeRailLayerMix(targetCollapsed ? 0 : 1, isRtl)
+
+    rail.style.transition = `width ${durationMs}ms ${easing}`
+    rail.style.width = `${targetWidth}px`
+
+    if (inner) {
+      inner.style.transition = targetCollapsed
+        ? `opacity ${Math.round(durationMs * 0.45)}ms ${easing}, transform ${durationMs}ms ${easing}`
+        : `opacity ${Math.round(durationMs * 0.72)}ms ${easing} ${Math.round(durationMs * 0.14)}ms, transform ${durationMs}ms ${easing}`
+      inner.style.opacity = String(targetMix.innerOpacity)
+      inner.style.transform = `translate3d(${targetMix.innerShiftPx}px, 0, 0)`
+      inner.style.pointerEvents = targetCollapsed ? 'none' : 'auto'
+    }
+
+    if (collapsedEl) {
+      collapsedEl.style.transition = targetCollapsed
+        ? `opacity ${Math.round(durationMs * 0.68)}ms ${easing} ${Math.round(durationMs * 0.22)}ms, transform ${durationMs}ms ${easing}`
+        : `opacity ${Math.round(durationMs * 0.36)}ms ${easing}, transform ${durationMs}ms ${easing}`
+      collapsedEl.style.opacity = String(targetMix.collapsedOpacity)
+      collapsedEl.style.transform = `translate3d(${targetMix.collapsedShiftPx}px, 0, 0)`
+      collapsedEl.style.pointerEvents = targetCollapsed ? 'auto' : 'none'
+    }
+
+    if (main) {
+      main.style.transition = `margin ${durationMs}ms ${easing}, border-radius ${durationMs}ms ${easing}, box-shadow ${durationMs}ms ${easing}`
+      if (targetCollapsed) {
+        main.style.margin = isRtl ? '8px 0 8px 8px' : '8px 8px 8px 0'
+        main.style.borderRadius = '16px'
+        main.style.boxShadow =
+          'inset 0 0 0 1px var(--dsw-alias-border-l1), 0 10px 30px -20px rgba(15, 18, 25, 0.28)'
+      } else {
+        main.style.margin = '0px'
+        main.style.borderRadius = '0px'
+        main.style.boxShadow = 'inset 0 0 0 0 transparent, 0 0 0 0 transparent'
+      }
+    }
+
+    if (collapsedRefVal.current !== targetCollapsed) {
+      pendingCollapsedRef.current = targetCollapsed
+      onSetCollapsed(targetCollapsed)
+    }
+
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null
+      pendingCollapsedRef.current = null
+      clearInlineStyles()
+    }, durationMs + 24)
+  }
+
+  // Keep --rail-open-w synced smoothly with viewport width (256px on narrow
+  // tablets 768–899px, 272px on wider tablets/desktops >= 900px).
+  useEffect(() => {
+    const syncWidth = () => {
+      const w = computeExpandedRailWidth(window.innerWidth || document.documentElement.clientWidth || 1280)
+      document.documentElement.style.setProperty('--rail-open-w', `${w}px`)
+      if (railRef.current) {
+        railRef.current.style.setProperty('--rail-open-w', `${w}px`)
+      }
+    }
+    syncWidth()
+    window.addEventListener('resize', syncWidth, { passive: true })
+    return () => {
+      window.removeEventListener('resize', syncWidth)
+    }
+  }, [])
+
+  // Prevent touch scrolling / Android pull-to-refresh when dragging the seam handle.
+  useEffect(() => {
+    const seam = seamRef.current
+    if (!seam) return
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.cancelable) {
+        event.preventDefault()
+      }
+    }
+    seam.addEventListener('touchmove', onTouchMove, { passive: false })
+    return () => {
+      seam.removeEventListener('touchmove', onTouchMove)
+      clearSettleTimer()
+      document.body.removeAttribute('data-rail-dragging')
+    }
+  }, [])
+
+  const finishDrag = (pointerId: number, cancelled: boolean) => {
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== pointerId) return
+    dragRef.current = null
+    if (seamRef.current?.hasPointerCapture(pointerId)) {
+      try {
+        seamRef.current.releasePointerCapture(pointerId)
+      } catch {
+        // Ignore if capture was already released by the browser.
+      }
+    }
+    if (!drag.active) {
+      return
+    }
+    suppressClickRef.current = true
+    window.setTimeout(() => {
+      suppressClickRef.current = false
+    }, 320)
+
+    if (cancelled) {
+      settleTo(drag.startCollapsed, drag.currentWidth, drag.expandedW, drag.isRtl)
+      return
+    }
+    const velocity = computeRailVelocity(drag.samples, performance.now())
+    const progress = computeRailProgress(drag.currentWidth, SIDER_RAIL_W, drag.expandedW)
+    const targetCollapsed = resolveRailRelease({
+      progress,
+      velocityPxPerMs: velocity,
+      startCollapsed: drag.startCollapsed,
+    })
+    settleTo(targetCollapsed, drag.currentWidth, drag.expandedW, drag.isRtl)
+  }
+
   return (
     <div
+      ref={railRef}
       className={clsx(styles.siderRail, collapsed && styles.siderRailClosed)}
       style={{ '--rail-w': `${SIDER_RAIL_W}px` } as React.CSSProperties}
     >
-      {/* v3.8.1 — الشريط المخفي كان يبقى قابلاً للتركيز بلوحة المفاتيح (opacity
-          وpointer-events فقط): Tab كان يمر على جلسات وأزرار غير مرئية. inert
-          يخرجه من الترتيب ومن قارئ الشاشة معاً. */}
-      <div
-        className={clsx(styles.siderRailInner, collapsed && styles.siderRailInnerClosed)}
-        aria-hidden={collapsed}
-        inert={collapsed}
-      >
-        <Sider />
+      <div className={styles.siderRailClip}>
+        {/* v3.8.1 — keep hidden rail non-focusable and excluded from screen readers. */}
+        <div
+          ref={innerRef}
+          className={clsx(styles.siderRailInner, collapsed && styles.siderRailInnerClosed)}
+          aria-hidden={collapsed}
+          inert={collapsed}
+        >
+          <Sider />
+        </div>
+        <div
+          ref={collapsedRef}
+          className={clsx(styles.collapsedRail, collapsed && styles.collapsedRailOpen)}
+          aria-hidden={!collapsed}
+          inert={!collapsed}
+        >
+          <CollapsedSider />
+        </div>
       </div>
-      <div
-        className={clsx(styles.collapsedRail, collapsed && styles.collapsedRailOpen)}
-        aria-hidden={!collapsed}
-        inert={!collapsed}
-      >
-        <CollapsedSider />
-      </div>
+      <span className={styles.railSeamLine} aria-hidden />
       <button
+        ref={seamRef}
         type="button"
         className={styles.railSeamToggle}
         aria-label={t(collapsed ? 'expandSiderbarButton' : 'collapseSiderbarButton')}
         aria-expanded={!collapsed}
         title={t(collapsed ? 'expandSiderbarButton' : 'collapseSiderbarButton')}
-        onClick={onToggle}
+        onPointerDown={(event) => {
+          if (event.button !== 0 || !railRef.current) return
+          clearSettleTimer()
+          const expandedW = computeExpandedRailWidth(
+            window.innerWidth || document.documentElement.clientWidth || 1280
+          )
+          const rect = railRef.current.getBoundingClientRect()
+          const liveWidth = rect.width || (collapsedRefVal.current ? SIDER_RAIL_W : expandedW)
+          dragRef.current = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startWidth: liveWidth,
+            currentWidth: liveWidth,
+            startCollapsed: collapsedRefVal.current,
+            expandedW,
+            isRtl: isDocumentRtl(),
+            active: false,
+            samples: [{ x: 0, t: performance.now() }],
+          }
+          try {
+            event.currentTarget.setPointerCapture(event.pointerId)
+          } catch {
+            // Fallback gracefully on browsers without pointer capture support.
+          }
+        }}
+        onPointerMove={(event) => {
+          const drag = dragRef.current
+          if (!drag || drag.pointerId !== event.pointerId) return
+          const dx = event.clientX - drag.startX
+          if (!drag.active) {
+            if (Math.abs(dx) <= RAIL_DRAG_SLOP_PX) {
+              return
+            }
+            drag.active = true
+            window.getSelection()?.removeAllRanges()
+            railRef.current?.setAttribute('data-dragging', 'true')
+            event.currentTarget.setAttribute('data-dragging', 'true')
+            document.body.setAttribute('data-rail-dragging', 'true')
+          }
+          event.preventDefault()
+          const nextWidth = computeDraggedRailWidth({
+            clientX: event.clientX,
+            startX: drag.startX,
+            startWidth: drag.startWidth,
+            isRtl: drag.isRtl,
+            collapsedW: SIDER_RAIL_W,
+            expandedW: drag.expandedW,
+          })
+          drag.currentWidth = nextWidth
+          const expandDelta = drag.isRtl ? -dx : dx
+          drag.samples.push({ x: expandDelta, t: performance.now() })
+          if (drag.samples.length > 8) {
+            drag.samples.shift()
+          }
+          applyFrame(nextWidth, drag.expandedW, drag.isRtl)
+        }}
+        onPointerUp={(event) => finishDrag(event.pointerId, false)}
+        onPointerCancel={(event) => finishDrag(event.pointerId, true)}
+        onLostPointerCapture={(event) => finishDrag(event.pointerId, false)}
+        onClick={(event) => {
+          if (suppressClickRef.current) {
+            suppressClickRef.current = false
+            event.preventDefault()
+            event.stopPropagation()
+            return
+          }
+          clearSettleTimer()
+          clearInlineStyles()
+          onToggle()
+        }}
+        onKeyDown={(event) => {
+          const isRtl = isDocumentRtl()
+          const collapseKey = isRtl ? 'ArrowRight' : 'ArrowLeft'
+          const expandKey = isRtl ? 'ArrowLeft' : 'ArrowRight'
+          if (event.key === collapseKey && !collapsedRefVal.current) {
+            event.preventDefault()
+            clearSettleTimer()
+            clearInlineStyles()
+            onSetCollapsed(true)
+          } else if (event.key === expandKey && collapsedRefVal.current) {
+            event.preventDefault()
+            clearSettleTimer()
+            clearInlineStyles()
+            onSetCollapsed(false)
+          }
+        }}
       >
         <span className={styles.railSeamBar} aria-hidden />
       </button>
@@ -112,6 +488,7 @@ export const App = () => {
     state.activeId === null ? false : state.sessionLoadErrors[state.activeId] === true
   )
   const frameRef = useMobileViewport(isMobile)
+  const mainRef = useRef<HTMLElement | null>(null)
   const streaming = useChatStore((state) =>
     state.activeId === null ? false : Object.hasOwn(state.streaming, state.activeId)
   )
@@ -217,11 +594,13 @@ export const App = () => {
         ) : (
           <AnimatedSiderRail
             collapsed={siderCollapsed}
+            mainRef={mainRef}
             onToggle={() => setSiderCollapsed(!siderCollapsed)}
+            onSetCollapsed={(next) => setSiderCollapsed(next)}
           />
         )}
         {}
-        <main className={clsx(styles.main, siderCollapsed && styles.mainCard)}>
+        <main ref={mainRef} className={clsx(styles.main, siderCollapsed && styles.mainCard)}>
           <UpdateBanner />
           {saveError ? (
             <AnnouncementBanner
