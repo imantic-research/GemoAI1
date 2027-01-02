@@ -5,6 +5,7 @@ export const en = {
   collapseSiderbarButton: 'Close sidebar',
   siderSearch: 'Search',
   siderRecents: 'Recents',
+  siderEmptyHistory: 'No chat history',
   newChat: 'New chat',
   untitledChat: 'New chat',
   sessionLoading: 'Loading chats...',
@@ -14,7 +15,7 @@ export const en = {
     'Chats or attachments have not been saved locally. Retry before closing this page.',
   sessionDeleteFailed: 'Unable to delete this chat. Please try again.',
   settings: 'Settings',
-  appName: 'Gemo',
+  appName: 'Gemo AI',
   deleteSessionModalContentTitle: 'Delete chat?',
   deleteSessionWithFilesDescription:
     'This chat and its files will be permanently deleted. Continue?',

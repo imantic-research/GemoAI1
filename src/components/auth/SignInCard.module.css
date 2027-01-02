@@ -1,54 +1,58 @@
-/* SignInCard — v1.48.4 split layout（用户参考图同构，Gemo 设计语言）：
-   左表单面板 + 右点阵艺术图；全部走系统变量（--dsw-alias-*）跟随深浅主题，
-   Motion System 动画；唯一的开关是 body.motion-off（v0.7.8 — لا قفل نظام تشغيل）。 */
+/* Full-page minimal sign-in surface in Gemo AI's calm design language. */
 
-.dialog {
-  /* v1.48.4：分栏卡 —— 左表单 55% + 右艺术图 45%；窄视口自动收窄，<640px 艺术列隐藏 */
-  width: min(720px, calc(100vw - 32px));
-  max-width: 100%;
-}
-
-/* Modal 内容区经 mainClassName 指到本类 —— 高度收口，全局 Modal 不动 */
-.dialogBody {
-  max-height: min(80vh, 660px);
-  overflow: hidden;
-  padding: 0;
-}
-
-.dialogHeader {
-  padding-bottom: 2px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1, transparent);
-}
-
-/* ---------- 分栏骨架 ---------- */
-
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
-  align-items: stretch;
-  min-height: 0;
-}
-
-.stage {
+.fullPage {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-  padding: 12px 20px 14px 24px;
-  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding:
+    calc(28px + env(safe-area-inset-top, 0px))
+    24px
+    calc(32px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
-  overscroll-behavior: contain;
-  max-height: min(72vh, 600px);
+  background-color: var(--dsw-alias-bg-base);
+  animation: authPageIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* ---------- 右侧艺术面板（参考图的 dithered 园林） ---------- */
-
-.art {
+.embeddedPage {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 540px;
+  padding: 40px 24px;
+  border-radius: 18px;
+  border: 1px solid var(--dsw-alias-border-l1);
   overflow: hidden;
-  border-inline-start: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-base);
-  animation: authArtIn var(--ds-transition-duration-slow, 320ms) 60ms var(--ds-ease-out, ease-out) both;
+  background-color: var(--dsw-alias-bg-base);
+}
+
+@keyframes authPageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Soft ambient brand artwork behind the centered column — quiet and unobtrusive. */
+.backdropArt {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .artImage {
@@ -57,49 +61,92 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0.055;
+  filter: saturate(0.5);
   -webkit-user-drag: none;
   user-select: none;
 }
 
-/* 内缘渐隐融入表单面板 + 底部轻雾，让图与卡面不是硬拼 */
-.artFade {
+:global(body[data-ds-dark-theme]) .artImage {
+  opacity: 0.075;
+}
+
+.artScrim {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--dsw-alias-bg-layer-2) 30%, transparent) 0%, transparent 26%),
-    linear-gradient(0deg, color-mix(in srgb, var(--dsw-alias-bg-layer-2) 72%, transparent) 0%, transparent 22%);
-  pointer-events: none;
+  background: radial-gradient(
+    ellipse 62% 58% at 50% 48%,
+    color-mix(in srgb, var(--dsw-alias-bg-base) 92%, transparent) 0%,
+    color-mix(in srgb, var(--dsw-alias-bg-base) 68%, transparent) 60%,
+    var(--dsw-alias-bg-base) 100%
+  );
 }
 
-@keyframes authArtIn {
-  from {
-    opacity: 0;
-    transform: translateX(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+.closeBtn {
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top, 0px));
+  inset-inline-end: calc(18px + env(safe-area-inset-right, 0px));
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease;
 }
 
-/* ---------- 左表单（参考图骨架：左对齐、Logo、标题、副题） ---------- */
+.closeBtn:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
 
-.hero {
+.closeBtn:active {
+  transform: scale(0.95);
+}
+
+.closeBtn:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+/* ---------- Centered clean auth column ---------- */
+
+.center {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  text-align: start;
-  padding-top: 2px;
-  animation: authHeroIn var(--ds-transition-duration-slow, 320ms) var(--ds-ease-out, ease-out) both;
+  align-items: stretch;
+  width: min(368px, 100%);
+  margin: auto 0;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  margin-bottom: 10px;
 }
 
 .mascot {
   position: relative;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 6px;
-  animation: authFloat 5.5s ease-in-out infinite;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
 }
 
 .mascot img {
@@ -114,84 +161,223 @@
 }
 
 :global(html.dark) .iconLight,
-:global(body.dark) .iconLight {
+:global(body.dark) .iconLight,
+:global(body[data-ds-dark-theme]) .iconLight {
   display: none;
 }
 
 :global(html.dark) .iconDark,
-:global(body.dark) .iconDark {
+:global(body.dark) .iconDark,
+:global(body[data-ds-dark-theme]) .iconDark {
   display: block;
 }
 
-.title {
-  margin: 2px 0 0;
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
+.brandWordmark {
+  font-family: var(--dsw-font-family);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   color: var(--dsw-alias-label-primary);
 }
 
 .subtitle {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.5;
+  margin: 0 0 28px;
+  text-align: center;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
 
-/* ---------- 提供方按钮（Google / Apple —— 参考图顺序） ---------- */
+/* ---------- Form & pill inputs ---------- */
 
-.providers {
+.form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-  animation: authRiseIn var(--ds-transition-duration-slow, 320ms) 40ms var(--ds-ease-out, ease-out) both;
+  gap: 14px;
 }
 
-.providerButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: var(--ds-control-height-l, 40px);
-  border-radius: 11px;
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.input,
+.passwordInput {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
   border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-elevated);
+  background: color-mix(in srgb, var(--dsw-alias-bg-elevated) 72%, transparent);
   color: var(--dsw-alias-label-primary);
-  font-size: 13.5px;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
+  font: inherit;
+  font-size: 14.5px;
+  outline: none;
   transition:
-    background var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out),
-    border-color var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out),
-    transform var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out);
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
-.providerButton:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
+:global(body[data-ds-dark-theme]) .input,
+:global(body[data-ds-dark-theme]) .passwordInput {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.input::placeholder,
+.passwordInput::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.input:hover,
+.passwordInput:hover {
   border-color: var(--dsw-alias-border-l3);
 }
 
-.providerButton:active {
+.input:focus,
+.passwordInput:focus {
+  border-color: color-mix(in srgb, var(--dsw-alias-label-primary) 45%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+}
+
+.passwordWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.passwordInput {
+  padding-inline-end: 48px;
+}
+
+.eyeToggle {
+  position: absolute;
+  inset-inline-end: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.eyeToggle:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.eyeToggle:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+.formError {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(229, 72, 77, 0.28);
+  background: rgba(229, 72, 77, 0.08);
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.modeRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.modeHint {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.switchLink {
+  border: none;
+  background: none;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.14s ease;
+}
+
+.switchLink:hover {
+  opacity: 0.78;
+}
+
+.switchLink:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+.primarySubmit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  margin-top: 2px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 999px;
+  background: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-bg-base);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: opacity 0.16s ease, transform 0.12s ease;
+}
+
+.primarySubmit:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.primarySubmit:active:not(:disabled) {
   transform: scale(0.985);
 }
 
-.providerButton:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: 2px;
+.primarySubmit:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 
-/* ---------- 分隔线（Or） ---------- */
+.primarySubmit:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-bg-base), 0 0 0 4px var(--dsw-alias-brand-primary);
+}
+
+/* ---------- Minimal divider & provider buttons ---------- */
 
 .divider {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin: 22px 0 16px;
+  font-size: 12px;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11.5px;
-  margin: 2px 0;
 }
 
 .divider::before,
@@ -202,160 +388,58 @@
   background: var(--dsw-alias-border-l2);
 }
 
-/* ---------- 表单 ---------- */
-
-.form {
+.providers {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  animation: authRiseIn var(--ds-transition-duration-slow, 320ms) 80ms var(--ds-ease-out, ease-out) both;
+  gap: 10px;
 }
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.fieldLabel {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.input {
-  height: var(--ds-control-height-l, 40px);
-  border-radius: 11px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  padding: 0 13px;
-  font-size: 13.5px;
-  font-family: inherit;
-  transition: border-color var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out), box-shadow var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out);
-}
-
-.input::placeholder {
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.input:focus {
-  outline: none;
-  border-color: var(--dsw-alias-brand-primary);
-  box-shadow: 0 0 0 3px var(--dsw-alias-brand-primary-opacity-12);
-}
-
-.formError {
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-inline-start: 3px solid var(--dsw-alias-interactive-bg-hover-danger, #e5484d);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  font-size: 12.5px;
-  line-height: 1.5;
-  padding: 9px 12px;
-  animation: authRiseIn var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out) both;
-}
-
-.submit {
-  margin-top: 2px;
-  border-radius: 11px;
-}
-
-/* ---------- 注册切换 ---------- */
-
-.switchMode {
-  display: flex;
+.providerButton {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.switchLink {
-  border: 0;
-  background: none;
-  padding: 2px 4px;
+  gap: 10px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
   font: inherit;
-  font-weight: 600;
-  color: var(--dsw-alias-brand-primary);
+  font-size: 14px;
+  font-weight: 500;
   cursor: pointer;
-  border-radius: 6px;
-  transition: opacity var(--ds-transition-duration, 180ms) var(--ds-ease-out, ease-out);
+  outline: none;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.12s ease;
 }
 
-.switchLink:hover {
-  opacity: 0.82;
+.providerButton:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  border-color: var(--dsw-alias-border-l3);
 }
 
-/* ---------- 窄视口：艺术列整体收起，回到单栏 ---------- */
-
-@container (max-width: 560px) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .art {
-    display: none;
-  }
-  .stage {
-    padding: 12px 16px 14px;
-  }
+.providerButton:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
-@media (max-width: 560px) {
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .art {
-    display: none;
-  }
-  .stage {
-    padding: 12px 16px 14px;
-  }
-  .dialog {
-    width: min(440px, calc(100vw - 32px));
-  }
+.providerButton:disabled {
+  opacity: 0.55;
+  cursor: wait;
 }
 
-@keyframes authHeroIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+.providerButton:focus-visible {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
 }
 
-@keyframes authRiseIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes authFloat {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-/* Reduced Motion (النظام أو مفتاح المشروع) */
-
-:global(body.motion-off) .hero,
-:global(body.motion-off) .providers,
-:global(body.motion-off) .form,
-:global(body.motion-off) .formError,
-:global(body.motion-off) .art,
-:global(body.motion-off) .mascot {
-  animation: none;
+:global(body.motion-off) .fullPage,
+:global(body.motion-off) .closeBtn,
+:global(body.motion-off) .input,
+:global(body.motion-off) .passwordInput,
+:global(body.motion-off) .primarySubmit,
+:global(body.motion-off) .providerButton {
+  animation: none !important;
+  transition: none !important;
 }

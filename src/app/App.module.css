@@ -40,11 +40,12 @@
  * briskly without double-ghosting between full sidebar and icon rail. */
 .siderRail {
   position: relative;
+  z-index: 30;
   flex-shrink: 0;
   box-sizing: border-box;
-  width: 260px;
+  width: 272px;
   height: 100%;
-  overflow: hidden;
+  overflow: visible;
   contain: layout style;
   transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -58,8 +59,9 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  width: 260px;
+  width: 272px;
   height: 100%;
+  overflow: hidden;
   opacity: 1;
   transform: translate3d(0, 0, 0);
   transition:
@@ -107,6 +109,65 @@
   transition:
     opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1) 0.1s,
     transform 0.26s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+}
+
+/* Tactile vertical seam toggle '|' right on the sidebar divider edge. */
+.railSeamToggle {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: -9px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 88px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  transform: translateY(-50%);
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.railSeamBar {
+  display: block;
+  width: 4px;
+  height: 40px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 26%, transparent);
+  opacity: 0.48;
+  transition:
+    opacity 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.railSeamToggle:hover .railSeamBar,
+.railSeamToggle:focus-visible .railSeamBar {
+  opacity: 0.95;
+  height: 52px;
+  background: var(--dsw-alias-label-secondary);
+}
+
+.railSeamToggle:active .railSeamBar {
+  transform: scaleY(0.92);
+}
+
+.railSeamToggle:focus-visible .railSeamBar {
+  box-shadow: 0 0 0 2px var(--dsw-alias-brand-primary);
+}
+
+@media (hover: none) {
+  .railSeamBar {
+    opacity: 0.62;
+  }
+}
+
+:global(body.motion-off) .railSeamBar {
+  transition: none;
 }
 
 /* Inset floating canvas card when sidebar is collapsed — same theme surface

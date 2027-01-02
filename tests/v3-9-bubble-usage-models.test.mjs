@@ -29,7 +29,7 @@ test('chat event separators: wavy/dashed/zigzag DecorativeSeparator dividers wir
 
   assert.ok(tsx.includes('export const ModelSwitchSeparator'), 'ModelSwitchSeparator exported')
   assert.ok(tsx.includes('variant="zigzag"'), 'ModelSwitchSeparator uses zigzag style')
-  assert.ok(tsx.includes('tone="accent"'), 'ModelSwitchSeparator uses accent coral color')
+  assert.ok(tsx.includes('tone="accent"'), 'ModelSwitchSeparator uses accent neutral gray tone')
   assert.ok(tsx.includes('variant="wavy"'), 'SessionCompactedSeparator uses wavy style')
   assert.ok(tsx.includes('variant="dashed"'), 'MemorySavedSeparator uses dashed style')
   assert.ok(tsx.includes('data-event-separator="model-switch"'), 'model switch marker present')

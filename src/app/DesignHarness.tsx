@@ -30,6 +30,7 @@ import {
 } from '../components/notifications/NotificationCenter.js'
 import { Sider } from '../components/sider/Sider.js'
 import { CollapsedSider } from '../components/sider/CollapsedSider.js'
+import { SignInPagePreview } from '../components/auth/SignInCard.js'
 import type { MemoryEntry } from '../services/memory/store.js'
 import { enqueueQueuedSend } from '../services/chat/store/sendQueue.js'
 import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
@@ -557,6 +558,12 @@ const Harness = () => {
       <Section title="31 · Redesigned Notifications window">
         <div id="showcase-notifications" style={{ maxWidth: 400 }}>
           <NotificationCenterPreview initialItems={demoNotificationItems} showUpdate />
+        </div>
+      </Section>
+
+      <Section title="32 · Full-page Sign-In">
+        <div id="showcase-signin" style={{ maxWidth: 920 }}>
+          <SignInPagePreview />
         </div>
       </Section>
 

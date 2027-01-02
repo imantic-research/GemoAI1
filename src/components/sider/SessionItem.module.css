@@ -8,11 +8,11 @@
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  height: 36px;
-  padding-block: 7px;
+  height: 40px;
+  padding-block: 8px;
   padding-inline: 10px 6px;
   border-radius: 10px;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--dsw-alias-label-primary);
   cursor: pointer;

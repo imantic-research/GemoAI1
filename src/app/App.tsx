@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useEffect } from 'react'
 import { useTranslate } from '../i18n/index.js'
-import { useSettings } from '../services/settings.js'
+import { setSiderCollapsed, useSettings } from '../services/settings.js'
 import {
   setVersionCheckStreamProbe,
   setVersionMismatchHandler,
@@ -50,7 +50,14 @@ import styles from './App.module.css'
 
 const SIDER_RAIL_W = 56
 
-const AnimatedSiderRail = ({ collapsed }: { collapsed: boolean }) => {
+const AnimatedSiderRail = ({
+  collapsed,
+  onToggle,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+}) => {
+  const t = useTranslate()
   return (
     <div
       className={clsx(styles.siderRail, collapsed && styles.siderRailClosed)}
@@ -73,6 +80,16 @@ const AnimatedSiderRail = ({ collapsed }: { collapsed: boolean }) => {
       >
         <CollapsedSider />
       </div>
+      <button
+        type="button"
+        className={styles.railSeamToggle}
+        aria-label={t(collapsed ? 'expandSiderbarButton' : 'collapseSiderbarButton')}
+        aria-expanded={!collapsed}
+        title={t(collapsed ? 'expandSiderbarButton' : 'collapseSiderbarButton')}
+        onClick={onToggle}
+      >
+        <span className={styles.railSeamBar} aria-hidden />
+      </button>
     </div>
   )
 }
@@ -198,7 +215,10 @@ export const App = () => {
         {isMobile ? (
           <MobileSider />
         ) : (
-          <AnimatedSiderRail collapsed={siderCollapsed} />
+          <AnimatedSiderRail
+            collapsed={siderCollapsed}
+            onToggle={() => setSiderCollapsed(!siderCollapsed)}
+          />
         )}
         {}
         <main className={clsx(styles.main, siderCollapsed && styles.mainCard)}>

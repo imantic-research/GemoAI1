@@ -51,7 +51,7 @@ export const MemorySavedSeparator = ({
   )
 }
 
-/** Coral zigzag divider for model switches (e.g. "Switched to Nova 3 Max"). */
+/** Neutral gray zigzag divider for model switches (e.g. "Switched to Nova 3 Max"). */
 export const ModelSwitchSeparator = ({
   modelName,
   label,

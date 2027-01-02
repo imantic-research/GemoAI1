@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bell,
   LayoutGrid,
+  MessageCircleDashed,
   Settings,
   SquarePen,
   UserRound,
@@ -52,7 +53,7 @@ import { SessionItem } from './SessionItem.js'
 import styles from './Sider.module.css'
 
 export const PluginsNavIcon = () => (
-  <LayoutGrid className={styles.modeIcon} size={16} strokeWidth={1.6} aria-hidden />
+  <LayoutGrid className={styles.modeIcon} size={17} strokeWidth={1.65} aria-hidden />
 )
 
 /** Long histories render in pages: the list mounts only what is visible. */
@@ -176,7 +177,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         }}
       >
         <span className={styles.newChatIcon}>
-          <SquarePen size={16} strokeWidth={1.6} aria-hidden />
+          <SquarePen size={17} strokeWidth={1.65} aria-hidden />
         </span>
         {t('newChat')}
       </button>
@@ -197,34 +198,46 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
         <div className={clsx(styles.historyMenu, styles.historyMenuOpen)}>
           <div>
             <div className={styles.listScroll}>
-              <div className={styles.list}>
+              <div className={clsx(styles.list, storeReady && visibleSessions.length === 0 && styles.listEmpty)}>
                 {storeReady ? (
-                  <div className={styles.section}>
-                    <div className={styles.sectionHeader}>{t('siderRecents')}</div>
-                    {visibleSessions.map((session) => (
-                      <SessionItem
-                        key={session.id}
-                        session={session}
-                        active={session.id === activeId}
-                        selecting={selecting}
-                        selected={selected.has(session.id)}
-                        onToggleSelect={toggleSelect}
-                        onLongPress={enterSelectWith}
-                        onDelete={() => setDeleting(session)}
+                  visibleSessions.length > 0 ? (
+                    <div className={styles.section}>
+                      <div className={styles.sectionHeader}>{t('siderRecents')}</div>
+                      {visibleSessions.map((session) => (
+                        <SessionItem
+                          key={session.id}
+                          session={session}
+                          active={session.id === activeId}
+                          selecting={selecting}
+                          selected={selected.has(session.id)}
+                          onToggleSelect={toggleSelect}
+                          onLongPress={enterSelectWith}
+                          onDelete={() => setDeleting(session)}
+                        />
+                      ))}
+                      {recentSessions.length > visibleSessions.length ? (
+                        <button
+                          type="button"
+                          className={styles.showMore}
+                          onClick={() => setVisibleCount((count) => count + SESSION_PAGE_SIZE)}
+                        >
+                          {t('siderShowMore', {
+                            count: String(recentSessions.length - visibleSessions.length),
+                          })}
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <div className={styles.emptyHistory} role="status">
+                      <MessageCircleDashed
+                        className={styles.emptyHistoryIcon}
+                        size={26}
+                        strokeWidth={1.5}
+                        aria-hidden
                       />
-                    ))}
-                    {recentSessions.length > visibleSessions.length ? (
-                      <button
-                        type="button"
-                        className={styles.showMore}
-                        onClick={() => setVisibleCount((count) => count + SESSION_PAGE_SIZE)}
-                      >
-                        {t('siderShowMore', {
-                          count: String(recentSessions.length - visibleSessions.length),
-                        })}
-                      </button>
-                    ) : null}
-                  </div>
+                      <span className={styles.emptyHistoryLabel}>{t('siderEmptyHistory')}</span>
+                    </div>
+                  )
                 ) : (
                   <SkeletonSessionList rows={4} />
                 )}
@@ -270,7 +283,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           }}
         >
           <span className={styles.settingsIcon}>
-            <Settings size={16} strokeWidth={1.6} aria-hidden />
+            <Settings size={17} strokeWidth={1.65} aria-hidden />
           </span>
           <span className={styles.settingsLabel}>{t('settings')}</span>
         </button>
@@ -284,7 +297,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           }}
         >
           <span className={styles.settingsIcon}>
-            <Bell size={16} strokeWidth={1.6} aria-hidden />
+            <Bell size={17} strokeWidth={1.65} aria-hidden />
             {bellBadge > 0 ? (
               <span className={styles.notifyBadge}>{bellBadge > 99 ? '99+' : bellBadge}</span>
             ) : null}
@@ -324,7 +337,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
             }}
           >
             <span className={styles.settingsIcon}>
-              <UserRound size={16} strokeWidth={1.6} aria-hidden />
+              <UserRound size={17} strokeWidth={1.65} aria-hidden />
             </span>
             <span className={styles.settingsLabel}>{t('authSignInAction')}</span>
           </button>
