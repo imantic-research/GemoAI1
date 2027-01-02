@@ -22,25 +22,22 @@ test('user bubble: fixed LTR soft pill with shared right edge and inner unicode-
   assert.ok(css.includes('var(--dsw-specific-bubble)'), 'native theme bubble surface restored')
 })
 
-test('chat event separators: model switch & checkpoint restore hairline dividers wired into MessageList', () => {
+test('chat event separators: wavy/dashed/zigzag DecorativeSeparator dividers wired without CheckpointSeparator', () => {
   const tsx = read('src/components/messages/ChatEventSeparator.tsx')
-  const css = read('src/components/messages/ChatEventSeparator.module.css')
   const listTsx = read('src/components/messages/MessageList.tsx')
-  const storeTs = read('src/services/chat/store/sessions.ts')
-  const indexTs = read('src/services/chat/store/index.ts')
+  const decoTsx = read('src/components/base/DecorativeSeparator.tsx')
 
   assert.ok(tsx.includes('export const ModelSwitchSeparator'), 'ModelSwitchSeparator exported')
-  assert.ok(tsx.includes('export const CheckpointSeparator'), 'CheckpointSeparator exported')
+  assert.ok(tsx.includes('variant="zigzag"'), 'ModelSwitchSeparator uses zigzag style')
+  assert.ok(tsx.includes('tone="accent"'), 'ModelSwitchSeparator uses accent coral color')
+  assert.ok(tsx.includes('variant="wavy"'), 'SessionCompactedSeparator uses wavy style')
+  assert.ok(tsx.includes('variant="dashed"'), 'MemorySavedSeparator uses dashed style')
   assert.ok(tsx.includes('data-event-separator="model-switch"'), 'model switch marker present')
-  assert.ok(tsx.includes('data-event-separator="checkpoint"'), 'checkpoint marker present')
-  assert.ok(css.includes('.hairline'), 'full-width hairline divider styled')
-  assert.ok(css.includes('.restoreBtn'), 'restore action button styled')
+  assert.equal(tsx.includes('export const CheckpointSeparator'), false, 'CheckpointSeparator removed')
+  assert.ok(decoTsx.includes('role="separator"'), 'DecorativeSeparator keeps accessible role')
 
   assert.ok(listTsx.includes('<ModelSwitchSeparator'), 'ModelSwitchSeparator rendered in MessageList')
-  assert.ok(listTsx.includes('<CheckpointSeparator'), 'CheckpointSeparator rendered in MessageList')
-  assert.ok(listTsx.includes('restoreCheckpoint('), 'restoreCheckpoint wired in MessageList')
-  assert.ok(storeTs.includes('export const restoreCheckpoint'), 'restoreCheckpoint implemented in sessions store')
-  assert.ok(indexTs.includes('restoreCheckpoint'), 'restoreCheckpoint exported from chat store')
+  assert.equal(listTsx.includes('<CheckpointSeparator'), false, 'CheckpointSeparator removed from MessageList')
 })
 
 test('usage redesign: segmented bar, alert threshold tick, 2-col legend & 30-day even-pace chart', () => {
@@ -83,7 +80,7 @@ test('models settings page: wired in Settings, nav, i18n, preferences store & co
   assert.equal(modelsTsx.includes('Default effort'), false, 'Defaults card Default effort slider removed')
   assert.equal(modelsTsx.includes('>Defaults<'), false, 'Defaults heading removed')
   assert.ok(modelsTsx.includes('Search models'), 'Search models input present')
-  assert.ok(modelsTsx.includes('Add model'), 'Add model action present')
+  assert.equal(modelsTsx.includes('Add model'), false, 'Add model button removed')
   assert.ok(modelsTsx.includes('role="switch"'), 'model visibility toggle switch present')
 
   assert.ok(settingsTsx.includes("value: 'models'"), 'Models tab listed in SettingsDialog')
@@ -97,4 +94,13 @@ test('models settings page: wired in Settings, nav, i18n, preferences store & co
   assert.ok(prefsTs.includes('setModelsEnabledBatch'), 'batch enable/disable exported')
   assert.ok(storeTs.includes('addCustomModel') && storeTs.includes('removeCustomModel'), 'custom model store helpers exported')
   assert.ok(pickerTsx.includes('useDisabledModels'), 'composer ModelPicker respects disabled model toggles')
+})
+
+test('memory saving reliability: IDB hydration syncs mirror, conflict-replaced counted, updateMemory exported', () => {
+  const storeTs = read('src/services/memory/store.ts')
+  const extractTs = read('src/services/memory/extract.ts')
+
+  assert.ok(storeTs.includes('write(merged)'), 'IDB hydration writes merged entries back to localStorage mirror')
+  assert.ok(storeTs.includes('export const updateMemory'), 'updateMemory helper exported for inline editing')
+  assert.ok(extractTs.includes("result === 'conflict-replaced'"), 'conflict-replaced updates count as saved during extraction')
 })

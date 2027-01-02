@@ -15,10 +15,22 @@ import { ChatInput } from '../components/chatInput/ChatInput.js'
 import { FileCard } from '../components/files/FileCard.js'
 import { AnnouncementBanner } from '../components/base/AnnouncementBanner.js'
 import { LivePhaseLoader } from '../components/ui/LivePhaseLoader.js'
-import { CheckpointSeparator, ModelSwitchSeparator } from '../components/messages/ChatEventSeparator.js'
+import {
+  MemorySavedSeparator,
+  ModelSwitchSeparator,
+  SessionCompactedSeparator,
+} from '../components/messages/ChatEventSeparator.js'
 import { UsageIntelligence, type UsagePreviewData } from '../components/settings/UsageIntelligence.js'
 import { ModelsSettings, type ModelsPreviewConfig } from '../components/settings/ModelsSettings.js'
+import { MemoryStudio } from '../components/settings/MemoryStudio.js'
 import { ProviderCenter } from '../components/settings/ProviderCenter.js'
+import {
+  NotificationCenterPreview,
+  type NotificationPreviewItem,
+} from '../components/notifications/NotificationCenter.js'
+import { Sider } from '../components/sider/Sider.js'
+import { CollapsedSider } from '../components/sider/CollapsedSider.js'
+import type { MemoryEntry } from '../services/memory/store.js'
 import { enqueueQueuedSend } from '../services/chat/store/sendQueue.js'
 import { interactiveCardsOf, type InteractiveSpec } from '../services/chat/interactive.js'
 import { buildReplyView, type Source } from '../services/chat/view.js'
@@ -441,7 +453,7 @@ const Harness = () => {
         </div>
       </Section>
 
-      <Section title="25 · Chat event dividers — model switch & checkpoint restore">
+      <Section title="25 · Chat event dividers — dashed, wavy & coral zigzag">
         <div
           id="showcase-dividers"
           style={{
@@ -452,11 +464,14 @@ const Harness = () => {
             background: 'var(--dsw-alias-bg-base)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
+            gap: 10,
           }}
         >
+          <MemorySavedSeparator memorySaved={{ count: 1, at: Date.now() }} />
+          <SessionCompactedSeparator
+            compacted={{ rounds: 10, at: Date.now(), summary: 'Older turns summarized cleanly.' }}
+          />
           <ModelSwitchSeparator modelName="Nova 3 Max" />
-          <CheckpointSeparator label="Checkpoint" actionLabel="Restore" onRestore={() => {}} />
         </div>
       </Section>
 
@@ -487,10 +502,132 @@ const Harness = () => {
         </div>
       </Section>
 
+      <Section title="29 · Memory Studio — ChatGPT-style overview & inline Manage list">
+        <div
+          id="showcase-memory"
+          style={{
+            maxWidth: 760,
+            padding: 24,
+            borderRadius: 18,
+            border: '1px solid var(--dsw-alias-border-l2)',
+            background: 'var(--dsw-alias-bg-base)',
+          }}
+        >
+          <MemoryStudio previewEntries={demoMemoryEntries} />
+        </div>
+      </Section>
+
+      <Section title="30 · Upgraded Sidebar & collapsed rail">
+        <div
+          id="showcase-sider"
+          style={{
+            display: 'flex',
+            gap: 20,
+            alignItems: 'stretch',
+            height: 520,
+            maxWidth: 420,
+          }}
+        >
+          <div
+            style={{
+              width: 260,
+              height: '100%',
+              borderRadius: 16,
+              overflow: 'hidden',
+              border: '1px solid var(--dsw-alias-border-l2)',
+            }}
+          >
+            <Sider />
+          </div>
+          <div
+            style={{
+              width: 56,
+              height: '100%',
+              borderRadius: 16,
+              overflow: 'hidden',
+              border: '1px solid var(--dsw-alias-border-l2)',
+              background: 'var(--dsw-specific-sidebar-fill)',
+            }}
+          >
+            <CollapsedSider />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="31 · Redesigned Notifications window">
+        <div id="showcase-notifications" style={{ maxWidth: 400 }}>
+          <NotificationCenterPreview initialItems={demoNotificationItems} showUpdate />
+        </div>
+      </Section>
+
       <div style={{ height: 80 }} />
     </div>
   )
 }
+
+const demoNotificationItems: NotificationPreviewItem[] = [
+  {
+    id: 'n-1',
+    type: 'task',
+    level: 'success',
+    titleText: 'Deep research report ready',
+    bodyText: 'Synthesized 14 verified sources into your comparison brief.',
+    at: Date.now() - 3 * 60_000,
+    read: false,
+  },
+  {
+    id: 'n-2',
+    type: 'provider',
+    level: 'info',
+    titleText: 'Models list synced',
+    bodyText: 'Updated pricing and context windows for 6 active models.',
+    at: Date.now() - 42 * 60_000,
+    read: true,
+  },
+  {
+    id: 'n-3',
+    type: 'test',
+    level: 'error',
+    titleText: 'Provider timeout',
+    bodyText: 'Retried request after temporary upstream latency.',
+    at: Date.now() - 3 * 3600_000,
+    read: true,
+  },
+]
+
+const demoMemoryEntries: MemoryEntry[] = [
+  {
+    id: 'mem-demo-1',
+    content: 'Prefers concise, direct answers in Arabic or English with zero fluff.',
+    category: 'preference',
+    createdAt: Date.now() - 86400_000 * 6,
+    lastUsedAt: Date.now() - 3600_000,
+    useCount: 9,
+    baseScore: 0.92,
+    source: 'user',
+    pinned: true,
+  },
+  {
+    id: 'mem-demo-2',
+    content: 'Building Gemo AI chat app with React 19, Vite, and TypeScript.',
+    category: 'project',
+    createdAt: Date.now() - 86400_000 * 4,
+    lastUsedAt: Date.now() - 7200_000,
+    useCount: 6,
+    baseScore: 0.85,
+    source: 'auto',
+  },
+  {
+    id: 'mem-demo-3',
+    content: 'Always verify UI with real browser screenshots before pushing to main.',
+    category: 'workflow',
+    createdAt: Date.now() - 86400_000 * 2,
+    lastUsedAt: Date.now() - 1800_000,
+    useCount: 4,
+    baseScore: 0.88,
+    source: 'user',
+  },
+]
 
 /* ---------- v2.14 visual harness ---------------------------------------------- */
 

@@ -4,119 +4,8 @@
   flex-direction: column;
   align-items: stretch;
   width: 100%;
-  margin: 4px 0 6px;
-  animation: separator-wrap-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  min-width: 0;
-  padding-block: 5px;
-}
-
-.hairline {
-  flex: 1 1 0;
-  min-width: 24px;
-  height: 1px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 11%, transparent);
-  animation: separator-line-draw 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
-}
-
-.divider > .hairline:first-child {
-  transform-origin: right center;
-}
-
-.divider > .hairline:last-child {
-  transform-origin: left center;
-}
-
-:global(body[data-ds-dark-theme]) .hairline {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.label,
-.labelBtn {
-  flex: none;
-  font-size: 12.5px;
-  line-height: 18px;
-  font-weight: 450;
-  letter-spacing: -0.005em;
-  color: var(--dsw-alias-label-tertiary);
-  white-space: nowrap;
-  user-select: none;
-  animation: separator-label-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.02s both;
-}
-
-.labelBtn {
-  padding: 2px 8px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  font-family: inherit;
-  cursor: pointer;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-
-.labelBtn:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-
-.checkpointGroup {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  white-space: nowrap;
-  animation: separator-label-in 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.02s both;
-}
-
-.checkpointIcon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.checkpointLabel {
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 450;
-  letter-spacing: -0.01em;
-  color: var(--dsw-alias-label-tertiary);
-  user-select: none;
-}
-
-.restoreBtn {
-  padding: 2px 6px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  transition:
-    color 0.15s ease,
-    background-color 0.15s ease;
-}
-
-.restoreBtn:hover {
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-
-.restoreBtn:focus-visible,
-.labelBtn:focus-visible {
-  outline: 1.5px solid var(--dsw-alias-brand-primary);
-  outline-offset: 2px;
+  margin: 2px 0 4px;
+  animation: separator-wrap-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .summaryCard {
@@ -147,7 +36,7 @@
 @keyframes separator-wrap-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(5px);
   }
   to {
     opacity: 1;
@@ -155,34 +44,8 @@
   }
 }
 
-@keyframes separator-line-draw {
-  from {
-    opacity: 0;
-    transform: scaleX(0);
-  }
-  to {
-    opacity: 1;
-    transform: scaleX(1);
-  }
-}
-
-@keyframes separator-label-in {
-  from {
-    opacity: 0;
-    transform: scale(0.965);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .wrap,
-  .hairline,
-  .label,
-  .labelBtn,
-  .checkpointGroup,
   .summaryCard {
     animation: none;
     transition: none;
@@ -190,12 +53,7 @@
 }
 
 :global(body.motion-off) .wrap,
-:global(body.motion-off) .hairline,
-:global(body.motion-off) .label,
-:global(body.motion-off) .checkpointGroup,
-:global(body.motion-off) .summaryCard,
-:global(body.motion-off) .labelBtn,
-:global(body.motion-off) .restoreBtn {
+:global(body.motion-off) .summaryCard {
   animation: none;
   transition: none;
 }

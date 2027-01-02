@@ -15,12 +15,11 @@ import {
   syncMessageWindow,
   type MessageWindow,
 } from '../../services/chat/messageWindow.js'
-import { restoreCheckpoint, selectMessageVersion } from '../../services/chat/store/index.js'
+import { selectMessageVersion } from '../../services/chat/store/index.js'
 import { useProviders } from '../../services/providers/store.js'
 import type { Session } from '../../services/chat/types.js'
 import { AssistantMessage } from './AssistantMessage.js'
 import {
-  CheckpointSeparator,
   MemorySavedSeparator,
   ModelSwitchSeparator,
   SessionCompactedSeparator,
@@ -341,10 +340,8 @@ export const MessageList = ({
     return map
   }, [providers])
 
-  const { modelSwitchById, checkpointAfterId } = useMemo(() => {
+  const modelSwitchById = useMemo(() => {
     const switchMap = new Map<string, string>()
-    const checkpointSet = new Set<string>()
-    let prevAssistantId: string | null = null
     let prevAssistantModel: string | null = null
     let pendingUserId: string | null = null
 
@@ -356,17 +353,13 @@ export const MessageList = ({
       if (item.model && prevAssistantModel && prevAssistantModel !== item.model) {
         const displayName = modelNameById.get(item.model) ?? item.model
         switchMap.set(pendingUserId ?? item.id, displayName)
-        if (prevAssistantId) {
-          checkpointSet.add(prevAssistantId)
-        }
       }
       if (item.model) {
         prevAssistantModel = item.model
       }
-      prevAssistantId = item.id
       pendingUserId = null
     }
-    return { modelSwitchById: switchMap, checkpointAfterId: checkpointSet }
+    return switchMap
   }, [messages, modelNameById])
 
   const lastIndex = messages.length - 1
@@ -385,11 +378,6 @@ export const MessageList = ({
             {visibleMessages.map((message, index) => {
               const absoluteIndex = hiddenCount + index
               const switchedModelName = modelSwitchById.get(message.id)
-              const showCheckpoint =
-                message.role === 'assistant' &&
-                (Boolean(message.checkpoint) ||
-                  checkpointAfterId.has(message.id) ||
-                  (Boolean(message.compacted) && absoluteIndex < lastIndex))
               return (
                 <div
                   key={message.id}
@@ -428,16 +416,6 @@ export const MessageList = ({
                       ) : null}
                       {message.compacted ? (
                         <SessionCompactedSeparator compacted={message.compacted} />
-                      ) : null}
-                      {showCheckpoint ? (
-                        <CheckpointSeparator
-                          label={message.checkpoint?.label ?? 'Checkpoint'}
-                          onRestore={
-                            !streaming && absoluteIndex < lastIndex
-                              ? () => restoreCheckpoint(session.id, message.id)
-                              : undefined
-                          }
-                        />
                       ) : null}
                     </>
                   )}

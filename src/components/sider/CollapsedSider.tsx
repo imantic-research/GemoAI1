@@ -1,11 +1,12 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import {
-  IconPanelLeftOutline16,
-  IconBellOutline16,
-  IconSettingsOutline16,
-  MessageCircleIcon,
-} from '../base/icons.js'
+  Bell,
+  PanelLeftOpen,
+  Settings,
+  SquarePen,
+  UserRound,
+} from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { newChat } from '../../services/chat/store/index.js'
@@ -51,7 +52,7 @@ export const CollapsedSider = () => {
             aria-label={t('expandSiderbarButton')}
             onClick={() => setSiderCollapsed(false)}
           >
-            <IconPanelLeftOutline16 />
+            <PanelLeftOpen size={17} strokeWidth={1.6} aria-hidden />
           </button>
         </Tooltip>
         <Tooltip content={t('newChat')}>
@@ -61,7 +62,7 @@ export const CollapsedSider = () => {
             aria-label={t('newChat')}
             onClick={newChat}
           >
-            <MessageCircleIcon />
+            <SquarePen size={17} strokeWidth={1.6} aria-hidden />
           </button>
         </Tooltip>
         <Tooltip content={t('navSkillsCenter')}>
@@ -85,7 +86,7 @@ export const CollapsedSider = () => {
             }}
           >
             <span className={styles.railIconSlot}>
-              <IconBellOutline16 />
+              <Bell size={17} strokeWidth={1.6} aria-hidden />
               {bellBadge > 0 ? (
                 <span className={styles.railBadge}>{bellBadge > 99 ? '99+' : bellBadge}</span>
               ) : null}
@@ -103,7 +104,7 @@ export const CollapsedSider = () => {
             aria-label={t('settings')}
             onClick={() => openSettings('general')}
           >
-            <IconSettingsOutline16 />
+            <Settings size={17} strokeWidth={1.6} aria-hidden />
           </button>
         </Tooltip>
         {authStatus === 'signedIn' ? (
@@ -138,10 +139,7 @@ export const CollapsedSider = () => {
               aria-label={t('authSignInAction')}
               onClick={() => openSignIn('signin')}
             >
-              <svg viewBox="0 0 16 16" width={16} height={16} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <circle cx="8" cy="5.4" r="2.7" />
-                <path d="M2.9 13.6c.8-2.4 2.7-3.8 5.1-3.8 2.4 0 4.3 1.4 5.1 3.8" />
-              </svg>
+              <UserRound size={17} strokeWidth={1.6} aria-hidden />
             </button>
           </Tooltip>
         ) : null}

@@ -2,12 +2,10 @@ import clsx from 'clsx'
 import { useEffect, useMemo, useState } from 'react'
 import {
   MoreHorizontal,
-  Plus,
   RefreshCw,
   Search,
 } from 'lucide-react'
 import {
-  addCustomModel,
   refreshProviderModels,
   removeCustomModel,
   setActiveProvider,
@@ -100,10 +98,6 @@ export const ModelsSettings = ({ preview }: { preview?: ModelsPreviewConfig } = 
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<FilterTab>('all')
   const [refreshing, setRefreshing] = useState(false)
-  const [addingOpen, setAddingOpen] = useState(false)
-  const [newModelId, setNewModelId] = useState('')
-  const [newModelName, setNewModelName] = useState('')
-  const [newModelProviderId, setNewModelProviderId] = useState('')
   const [openRowMenuKey, setOpenRowMenuKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -220,41 +214,6 @@ export const ModelsSettings = ({ preview }: { preview?: ModelsPreviewConfig } = 
     } finally {
       setRefreshing(false)
     }
-  }
-
-  const handleAddModel = (event: React.FormEvent) => {
-    event.preventDefault()
-    const cleanId = newModelId.trim()
-    if (!cleanId) return
-    const targetProviderId = newModelProviderId || defaultProvider?.id || providers[0]?.id
-    if (!targetProviderId) return
-    const model: DiscoveredModel = {
-      id: cleanId,
-      name: newModelName.trim() || cleanId,
-      ownedBy: null,
-      ready: true,
-      contextLength: null,
-      maxOutputTokens: null,
-      inputModalities: ['text'],
-      outputModalities: ['text'],
-      streaming: true,
-      pricing: { prompt: null, cachedPrompt: null, completion: null },
-      rateLimitPerMinute: null,
-    }
-    if (isPreview) {
-      setPreviewProvidersState((prev) =>
-        prev.map((p) =>
-          p.id === targetProviderId && !p.models.some((m) => m.id === cleanId)
-            ? { ...p, models: [...p.models, model] }
-            : p
-        )
-      )
-    } else {
-      addCustomModel(targetProviderId, model)
-    }
-    setNewModelId('')
-    setNewModelName('')
-    setAddingOpen(false)
   }
 
   const handleRemoveModel = (providerId: string, modelId: string) => {
@@ -448,53 +407,7 @@ export const ModelsSettings = ({ preview }: { preview?: ModelsPreviewConfig } = 
                   className={clsx(refreshing && styles.spin)}
                 />
               </button>
-              <button
-                type="button"
-                className={styles.addBtn}
-                onClick={() => {
-                  setNewModelProviderId(defaultProvider?.id ?? providers[0]?.id ?? '')
-                  setAddingOpen((prev) => !prev)
-                }}
-              >
-                <Plus size={15} strokeWidth={2} />
-                <span>Add model</span>
-              </button>
             </div>
-
-            {addingOpen ? (
-              <form className={styles.addForm} onSubmit={handleAddModel}>
-                <input
-                  className={styles.addInput}
-                  placeholder="Model ID (e.g. gpt-4o-mini)"
-                  value={newModelId}
-                  onChange={(e) => setNewModelId(e.target.value)}
-                  autoFocus
-                />
-                <input
-                  className={styles.addInput}
-                  placeholder="Display name (optional)"
-                  value={newModelName}
-                  onChange={(e) => setNewModelName(e.target.value)}
-                />
-                {providers.length > 1 ? (
-                  <select
-                    className={styles.addSelect}
-                    value={newModelProviderId}
-                    onChange={(e) => setNewModelProviderId(e.target.value)}
-                    aria-label="Provider"
-                  >
-                    {providers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
-                <button type="submit" className={styles.addSubmit}>
-                  Add
-                </button>
-              </form>
-            ) : null}
 
             <div className={styles.countLine}>
               {enabledCount} of {allEntries.length} models on

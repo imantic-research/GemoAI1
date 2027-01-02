@@ -16,20 +16,13 @@
 .top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   box-sizing: border-box;
-  min-height: 48px;
-  margin-bottom: 6px;
-  padding: 6px 0 4px 6px;
+  min-height: 44px;
+  margin-bottom: 4px;
+  padding: 6px 10px 4px;
   flex-shrink: 0;
-}
-
-/* 顶排按钮组：批量选择 + 折叠 */
-.topActions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
 }
 
 /* 批量操作条（多选模式底栏）：毛玻璃浮层，随主题自适应 */
@@ -117,23 +110,21 @@
   }
 }
 
-/* 品牌区：纯文字 wordmark（ChatGPT / DeepSeek 风格，无图标） */
+/* Brand wordmark — clean ChatGPT-grade typography without header icon clutter */
 .brand {
   display: flex;
   align-items: center;
   min-width: 0;
-  padding-left: 2px;
 }
 
 .appName {
   min-width: 0;
   overflow: hidden;
-  /* v-next: Montserrat للـ wordmark — حروف هندسية عريضة وواضحة */
-  font-family: 'Montserrat', var(--dsw-font-family);
-  font-size: 21px;
-  line-height: 26px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-family: var(--dsw-font-family);
+  font-size: 17.5px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dsw-alias-label-primary);
@@ -159,7 +150,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   box-sizing: border-box;
   height: 36px;
   padding: 0 10px;
@@ -176,12 +167,17 @@
   cursor: pointer;
   user-select: none;
   transition:
-    background 0.18s ease,
-    color 0.18s ease;
+    background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     background: var(--dsw-specific-sidebar-nav-item-hover, rgba(20, 24, 34, 0.05));
     color: var(--dsw-alias-label-primary);
+  }
+
+  &:active {
+    transform: scale(0.985);
   }
 }
 
@@ -204,6 +200,8 @@
   width: 20px;
   height: 20px;
   flex: none;
+  color: inherit;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .navLabel {
@@ -304,11 +302,12 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
+  gap: 10px;
   flex-shrink: 0;
   box-sizing: border-box;
   width: 100%;
   height: 36px;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   padding: 0 10px;
   border-radius: 10px;
   border: none;
@@ -321,11 +320,16 @@
   cursor: pointer;
   user-select: none;
   transition:
-    background-color 0.16s var(--ds-ease-out, ease-out),
-    color 0.16s var(--ds-ease-out, ease-out);
+    background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     background: var(--dsw-specific-sidebar-nav-item-hover);
+  }
+
+  &:active {
+    transform: scale(0.985);
   }
 
   &:focus-visible {
@@ -338,15 +342,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   width: 20px;
   height: 20px;
-  margin-inline-end: 10px;
-  color: var(--dsw-alias-label-secondary);
-
-  svg {
-    width: 17px;
-    height: 17px;
-  }
+  color: var(--dsw-alias-label-primary);
+  opacity: 0.88;
 }
 
 /* v9.5.1：列表已迁回独立分区 —— .listScroll 负责滚动，这里只管版式。
@@ -392,31 +392,42 @@
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 1px;
+  gap: 2px;
   margin-top: auto;
   padding: 8px 0 10px;
-  border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 70%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--dsw-alias-border-l1) 65%, transparent);
 }
 
 .settings {
   display: flex;
   align-items: center;
+  gap: 10px;
   box-sizing: border-box;
   width: 100%;
-  margin-block: auto;
-  padding-block: 6px;
-  padding-inline: 6px 2px;
+  height: 36px;
+  padding-block: 0;
+  padding-inline: 10px;
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   background: none;
   font: inherit;
-  text-align: left;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: start;
   cursor: pointer;
   user-select: none;
   outline: none;
+  transition:
+    background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 
   &:hover {
     background-color: var(--dsw-specific-sidebar-nav-item-hover);
+  }
+
+  &:active {
+    transform: scale(0.985);
   }
 
   &:focus-visible {
@@ -429,27 +440,31 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: 20px;
+  height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.settings:hover .settingsIcon {
   color: var(--dsw-alias-label-primary);
 }
 
 /* 用户头像：替代设置齿轮展示（点击仍打开设置） */
 .avatar {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   object-fit: cover;
   box-shadow:
-    0 0 0 1.5px var(--dsw-alias-bg-base),
-    0 0 0 2.5px var(--dsw-alias-brand-primary);
+    0 0 0 1px var(--dsw-alias-bg-base),
+    0 0 0 2px color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, transparent);
 }
 
 .settingsLabel {
   min-width: 0;
-  margin-inline-start: 4px;
   overflow: hidden;
-  font-size: 14px;
+  font-size: 13.5px;
+  line-height: 20px;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dsw-alias-label-primary);
@@ -461,16 +476,16 @@
 
 .notifyBadge {
   position: absolute;
-  top: -1px;
-  right: -3px;
+  top: -4px;
+  inset-inline-end: -6px;
   box-sizing: border-box;
-  min-width: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
+  min-width: 15px;
+  padding: 0 3.5px;
+  border-radius: 999px;
   background: var(--dsw-alias-state-error-primary);
   color: var(--dsw-static-neutral-bluish-00);
-  font-size: 10px;
-  line-height: 16px;
+  font-size: 9.5px;
+  line-height: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -834,19 +849,23 @@
   letter-spacing: 0.02em;
 }
 
-/* 未登录：Sign in 主按钮（品牌描边 + 填充悬停），占据原 Settings 槽位 */
+/* Sign in row: matches calm neutral sidebar icon/label language */
 .signInButton {
-  color: var(--dsw-alias-brand-text, var(--dsw-alias-brand-primary));
-  font-weight: 600;
-  transition: background var(--ds-transition-duration, 160ms) var(--ds-ease-out, ease-out);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 500;
+  transition: background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .signInButton .settingsIcon {
-  color: inherit;
+  color: var(--dsw-alias-label-secondary);
 }
 
 .signInButton:hover {
-  background: var(--dsw-alias-brand-primary-opacity-12);
+  background: var(--dsw-specific-sidebar-nav-item-hover);
+}
+
+.signInButton:hover .settingsIcon {
+  color: var(--dsw-alias-label-primary);
 }
 
 /* 收起态图标轨的头像字母兜底 */
@@ -897,8 +916,14 @@
 
 
 :global(body.motion-off) .accountLoadingDot,
-:global(body.motion-off) .accountLoadingLine {
+:global(body.motion-off) .accountLoadingLine,
+:global(body.motion-off) .newChat,
+:global(body.motion-off) .navItem,
+:global(body.motion-off) .navIcon,
+:global(body.motion-off) .settings,
+:global(body.motion-off) .railBtn {
   animation: none;
+  transition: none;
 }
 
 /* Paged long conversation history ("Show N more"). */

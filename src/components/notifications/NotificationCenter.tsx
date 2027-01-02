@@ -1,13 +1,17 @@
 import clsx from 'clsx'
 import { useEffect, useState, type CSSProperties } from 'react'
 import {
-  IconBellOutline16,
-  IconChartOutline16,
-  IconCheckOutline16,
-  IconCloseFill14,
-  IconServerOutline16,
-  IconToastError16,
-} from '../base/icons.js'
+  Activity,
+  AlertCircle,
+  ArrowRight,
+  Bell,
+  CheckCheck,
+  CheckCircle2,
+  Server,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useTranslate, type TranslationKey } from '../../i18n/index.js'
 import {
   clearNotifications,
@@ -21,7 +25,6 @@ import {
 } from '../../services/notifications/store.js'
 import { setNotifyTaskCompletion, useSettings } from '../../services/settings.js'
 import { applyPwaUpdate, usePwaUpdate } from '../../services/pwa/updateState.js'
-import { Button } from '../base/Button.js'
 import { Modal } from '../base/Modal.js'
 import { Switch } from '../base/Switch.js'
 import styles from './NotificationCenter.module.css'
@@ -29,13 +32,13 @@ import styles from './NotificationCenter.module.css'
 const typeIcon = (type: NotificationType) => {
   switch (type) {
     case 'task':
-      return <IconCheckOutline16 />
+      return <CheckCircle2 size={16} strokeWidth={1.7} />
     case 'provider':
-      return <IconServerOutline16 />
+      return <Server size={16} strokeWidth={1.7} />
     case 'test':
-      return <IconChartOutline16 />
+      return <Activity size={16} strokeWidth={1.7} />
     default:
-      return <IconBellOutline16 />
+      return <Bell size={16} strokeWidth={1.7} />
   }
 }
 
@@ -133,9 +136,8 @@ const useNowTicker = (active: boolean) => {
 }
 
 const STAGGER_MAX = 12
-
-const POPOVER_WIDTH = 340
-const POPOVER_MAX_H = 428
+const POPOVER_WIDTH = 368
+const POPOVER_MAX_H = 468
 const POPOVER_GAP = 10
 const VIEWPORT_PAD = 12
 
@@ -148,8 +150,8 @@ const computePopoverStyle = (
   const vw = window.innerWidth
   const vh = window.innerHeight
   const width = Math.min(POPOVER_WIDTH, vw - VIEWPORT_PAD * 2)
-  const isRtl = document.documentElement.dir === 'rtl' || getComputedStyle(document.body).direction === 'rtl'
-  // Place beside the bell button (never covering the sidebar rail); flip cleanly in RTL.
+  const isRtl =
+    document.documentElement.dir === 'rtl' || getComputedStyle(document.body).direction === 'rtl'
   let left = isRtl ? anchor.left - width - POPOVER_GAP : anchor.right + POPOVER_GAP
   if (left + width > vw - VIEWPORT_PAD) {
     left = Math.max(VIEWPORT_PAD, anchor.left - width - POPOVER_GAP)
@@ -157,7 +159,6 @@ const computePopoverStyle = (
   if (left < VIEWPORT_PAD) {
     left = Math.min(Math.max(VIEWPORT_PAD, anchor.left), vw - width - VIEWPORT_PAD)
   }
-  // Align cleanly near the bell: if the bell is in the lower half, anchor bottom near it; otherwise top near it.
   const maxHeight = Math.min(POPOVER_MAX_H, vh - VIEWPORT_PAD * 2)
   const bellMidY = (anchor.top + anchor.bottom) / 2
   if (bellMidY > vh * 0.55) {
@@ -182,46 +183,63 @@ const computePopoverStyle = (
   }
 }
 
-export const NotificationCenter = () => {
+export type NotificationPreviewItem = {
+  id: string
+  type: NotificationType
+  level?: 'info' | 'success' | 'error'
+  titleText: string
+  bodyText?: string
+  at: number
+  read: boolean
+}
+
+const NotificationBody = ({
+  items,
+  unread,
+  updateAvailable,
+  updateDeferred,
+  updateUpdating,
+  updateVersion,
+  tab,
+  setTab,
+  now,
+  onMarkAllRead,
+  onClearAll,
+  onMarkRead,
+  onRemove,
+  previewItems,
+}: {
+  items: AppNotification[]
+  unread: number
+  updateAvailable: boolean
+  updateDeferred: boolean
+  updateUpdating: boolean
+  updateVersion: string | null
+  tab: NotificationTab
+  setTab: (next: NotificationTab) => void
+  now: number
+  onMarkAllRead: () => void
+  onClearAll: () => void
+  onMarkRead: (id: string) => void
+  onRemove: (id: string) => void
+  previewItems?: NotificationPreviewItem[]
+}) => {
   const t = useTranslate()
-  const open = useNotifications((state) => state.open)
-  const anchor = useNotifications((state) => state.anchor)
-  const items = useNotifications((state) => state.items)
-  const unread = useNotifications((state) => state.unread)
-  const updateAvailable = usePwaUpdate((state) => state.available)
-  const updateDeferred = usePwaUpdate((state) => state.deferred)
-  const updateUpdating = usePwaUpdate((state) => state.updating)
-  const updateVersion = usePwaUpdate((state) => state.remoteVersion)
-  const [tab, setTab] = useState<NotificationTab>('all')
-  const [, setResizeTick] = useState(0)
-  const now = useNowTicker(open)
-  useEffect(() => {
-    if (!open) return
-    const onResize = () => setResizeTick((n) => n + 1)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [open])
-  if (!open) {
-    return null
-  }
-  const popoverStyle = computePopoverStyle(anchor)
+  const isPreview = Boolean(previewItems)
   const visible = tab === 'unread' ? items.filter((item) => !item.read) : items
   const groups = groupByDay(visible, t)
   const staggerById = new Map<string, number>()
   visible.forEach((item, index) => staggerById.set(item.id, Math.min(index, STAGGER_MAX)))
   const totalUnread = unread + (updateAvailable ? 1 : 0)
 
+  const visiblePreview = previewItems
+    ? tab === 'unread'
+      ? previewItems.filter((item) => !item.read)
+      : previewItems
+    : []
+
   return (
-    <Modal
-      title={t('notificationCenterTitle')}
-      closable
-      className={styles.dialog}
-      overlayClassName={styles.overlay}
-      headerClassName={styles.dialogHeader}
-      mainClassName={styles.dialogMain}
-      style={popoverStyle}
-      onClose={closeNotifications}
-    >
+    <>
       <div className={styles.toolbar}>
         <div role="tablist" className={styles.segmented} aria-label={t('notificationCenterTitle')}>
           <span
@@ -237,7 +255,7 @@ export const NotificationCenter = () => {
               className={clsx(styles.segTab, tab === item.value && styles.segTabActive)}
               onClick={() => setTab(item.value)}
             >
-              {t(item.labelKey)}
+              <span>{t(item.labelKey)}</span>
               {item.value === 'unread' && totalUnread > 0 ? (
                 <span className={styles.segCount}>{totalUnread}</span>
               ) : null}
@@ -245,30 +263,34 @@ export const NotificationCenter = () => {
           ))}
         </div>
         <div className={styles.toolbarActions}>
-          <Button
-            variant="text"
-            size="s"
-            onClick={markAllNotificationsRead}
+          <button
+            type="button"
+            className={styles.toolIconBtn}
+            title={t('notifyMarkAllRead')}
+            aria-label={t('notifyMarkAllRead')}
+            onClick={onMarkAllRead}
             disabled={unread === 0}
           >
-            {t('notifyMarkAllRead')}
-          </Button>
-          <span className={styles.toolbarDivider} aria-hidden />
-          <Button
-            variant="text"
-            size="s"
-            onClick={clearNotifications}
-            disabled={items.length === 0}
+            <CheckCheck size={15} strokeWidth={1.75} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className={clsx(styles.toolIconBtn, styles.toolIconDanger)}
+            title={t('notificationClearAll')}
+            aria-label={t('notificationClearAll')}
+            onClick={onClearAll}
+            disabled={(isPreview ? previewItems?.length ?? 0 : items.length) === 0}
           >
-            {t('notificationClearAll')}
-          </Button>
+            <Trash2 size={14} strokeWidth={1.75} aria-hidden />
+          </button>
         </div>
       </div>
+
       <div key={tab} className={styles.list}>
         {updateAvailable ? (
           <div className={styles.updateCard}>
-            <span className={styles.iconTile} aria-hidden>
-              <IconBellOutline16 />
+            <span className={clsx(styles.iconTile, styles.iconUpdate)} aria-hidden>
+              <Sparkles size={15} strokeWidth={1.75} />
             </span>
             <div className={styles.itemBody}>
               <div className={styles.itemTitleRow}>
@@ -276,7 +298,7 @@ export const NotificationCenter = () => {
                   {updateDeferred ? t('updateDeferredLabel') : t('updateAvailableLabel')}
                 </span>
                 {updateVersion ? (
-                  <span className={styles.itemTime}>v{updateVersion.split('-')[0]}</span>
+                  <span className={styles.versionTag}>v{updateVersion.split('-')[0]}</span>
                 ) : null}
               </div>
               <div className={styles.itemText}>{t('updateAvailableSub')}</div>
@@ -288,20 +310,71 @@ export const NotificationCenter = () => {
                   onClick={applyPwaUpdate}
                 >
                   <span>{updateUpdating ? t('updateUpdatingAction') : t('updateNowAction')}</span>
-                  <span className={styles.pillArrow} aria-hidden>→</span>
+                  <ArrowRight size={13} strokeWidth={1.9} className={styles.pillArrow} aria-hidden />
                 </button>
               )}
             </div>
           </div>
         ) : null}
-        {visible.length === 0 && !updateAvailable ? (
-          <div className={styles.empty}>
-            <span className={styles.emptyIcon}>
-              <IconBellOutline16 />
-            </span>
-            <span className={styles.emptyTitle}>{t('notifyEmptyTitle')}</span>
-            <span className={styles.emptyBody}>{t('notifyEmptyBody')}</span>
-          </div>
+
+        {isPreview ? (
+          visiblePreview.length === 0 && !updateAvailable ? (
+            <EmptyNotifications t={t} />
+          ) : (
+            <section className={styles.group}>
+              <div className={styles.groupHeader}>{t('notificationGroupToday')}</div>
+              {visiblePreview.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className={clsx(styles.item, !item.read && styles.itemUnread)}
+                  style={{ '--stagger': idx } as CSSProperties}
+                  onClick={() => onMarkRead(item.id)}
+                  role="button"
+                  tabIndex={0}
+                >
+                  <span
+                    className={clsx(
+                      styles.iconTile,
+                      item.level === 'error' && styles.iconError,
+                      item.level === 'success' && styles.iconSuccess
+                    )}
+                    aria-hidden
+                  >
+                    {item.level === 'error' ? <AlertCircle size={16} strokeWidth={1.7} /> : typeIcon(item.type)}
+                  </span>
+                  <div className={styles.itemBody}>
+                    <div className={styles.itemTitleRow}>
+                      <span className={styles.itemTitleText} dir="auto">
+                        {item.titleText}
+                      </span>
+                      {!item.read ? <span className={styles.unreadDot} aria-hidden /> : null}
+                      <span className={styles.itemTime}>
+                        {formatRelativeTime(item.at, now, t)}
+                      </span>
+                    </div>
+                    {item.bodyText ? (
+                      <div className={styles.itemText} dir="auto">
+                        {item.bodyText}
+                      </div>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    className={styles.remove}
+                    aria-label={t('close')}
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onRemove(item.id)
+                    }}
+                  >
+                    <X size={13} strokeWidth={1.9} aria-hidden />
+                  </button>
+                </div>
+              ))}
+            </section>
+          )
+        ) : visible.length === 0 && !updateAvailable ? (
+          <EmptyNotifications t={t} />
         ) : (
           groups.map((group) => (
             <section key={group.key} className={styles.group}>
@@ -318,11 +391,123 @@ export const NotificationCenter = () => {
           ))
         )}
       </div>
+
       <div className={styles.footer}>
         <span className={styles.footerLabel}>{t('notificationTaskCompletionSetting')}</span>
         <TaskCompletionSwitch />
       </div>
+    </>
+  )
+}
+
+const EmptyNotifications = ({ t }: { t: Translate }) => (
+  <div className={styles.empty}>
+    <span className={styles.emptyIcon} aria-hidden>
+      <Bell size={18} strokeWidth={1.6} />
+    </span>
+    <span className={styles.emptyTitle}>{t('notifyEmptyTitle')}</span>
+    <span className={styles.emptyBody}>{t('notifyEmptyBody')}</span>
+  </div>
+)
+
+export const NotificationCenter = () => {
+  const t = useTranslate()
+  const open = useNotifications((state) => state.open)
+  const anchor = useNotifications((state) => state.anchor)
+  const items = useNotifications((state) => state.items)
+  const unread = useNotifications((state) => state.unread)
+  const updateAvailable = usePwaUpdate((state) => state.available)
+  const updateDeferred = usePwaUpdate((state) => state.deferred)
+  const updateUpdating = usePwaUpdate((state) => state.updating)
+  const updateVersion = usePwaUpdate((state) => state.remoteVersion)
+  const [tab, setTab] = useState<NotificationTab>('all')
+  const [, setResizeTick] = useState(0)
+  const now = useNowTicker(open)
+
+  useEffect(() => {
+    if (!open) return
+    const onResize = () => setResizeTick((n) => n + 1)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [open])
+
+  if (!open) {
+    return null
+  }
+  const popoverStyle = computePopoverStyle(anchor)
+
+  return (
+    <Modal
+      title={t('notificationCenterTitle')}
+      closable
+      className={styles.dialog}
+      overlayClassName={styles.overlay}
+      headerClassName={styles.dialogHeader}
+      mainClassName={styles.dialogMain}
+      style={popoverStyle}
+      onClose={closeNotifications}
+    >
+      <NotificationBody
+        items={items}
+        unread={unread}
+        updateAvailable={updateAvailable}
+        updateDeferred={updateDeferred}
+        updateUpdating={updateUpdating}
+        updateVersion={updateVersion}
+        tab={tab}
+        setTab={setTab}
+        now={now}
+        onMarkAllRead={markAllNotificationsRead}
+        onClearAll={clearNotifications}
+        onMarkRead={markNotificationRead}
+        onRemove={removeNotification}
+      />
     </Modal>
+  )
+}
+
+/** Inline interactive preview for DesignHarness showcase (no modal portal). */
+export const NotificationCenterPreview = ({
+  initialItems,
+  showUpdate = false,
+}: {
+  initialItems: NotificationPreviewItem[]
+  showUpdate?: boolean
+}) => {
+  const t = useTranslate()
+  const [items, setItems] = useState(initialItems)
+  const [tab, setTab] = useState<NotificationTab>('all')
+  const unread = items.filter((item) => !item.read).length
+
+  return (
+    <div className={clsx(styles.dialog, styles.previewCard)}>
+      <div className={clsx(styles.dialogHeader, styles.previewHeader)}>
+        <span className={styles.previewTitle}>{t('notificationCenterTitle')}</span>
+        <button type="button" className={styles.toolIconBtn} aria-label={t('close')}>
+          <X size={15} strokeWidth={1.75} aria-hidden />
+        </button>
+      </div>
+      <div className={styles.dialogMain}>
+        <NotificationBody
+          items={[]}
+          unread={unread}
+          updateAvailable={showUpdate}
+          updateDeferred={false}
+          updateUpdating={false}
+          updateVersion="3.9.2"
+          tab={tab}
+          setTab={setTab}
+          now={Date.now()}
+          previewItems={items}
+          onMarkAllRead={() => setItems((prev) => prev.map((item) => ({ ...item, read: true })))}
+          onClearAll={() => setItems([])}
+          onMarkRead={(id) =>
+            setItems((prev) => prev.map((item) => (item.id === id ? { ...item, read: true } : item)))
+          }
+          onRemove={(id) => setItems((prev) => prev.filter((item) => item.id !== id))}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -380,7 +565,11 @@ const NotificationRow = ({
         )}
         aria-hidden
       >
-        {notification.level === 'error' ? <IconToastError16 /> : typeIcon(notification.type)}
+        {notification.level === 'error' ? (
+          <AlertCircle size={16} strokeWidth={1.7} />
+        ) : (
+          typeIcon(notification.type)
+        )}
       </span>
       <div className={styles.itemBody}>
         <div className={styles.itemTitleRow}>
@@ -407,7 +596,7 @@ const NotificationRow = ({
           removeNotification(notification.id)
         }}
       >
-        <IconCloseFill14 />
+        <X size={13} strokeWidth={1.9} aria-hidden />
       </button>
     </div>
   )

@@ -56,27 +56,22 @@ test('ui-polish-2: mascot grows on desktop only, phone stays 48px', () => {
 
 /* ---------- 3. أيقونات رأس السايدبار ---------- */
 
-test('ui-polish-2: sider top actions use official Lucide icons', () => {
+test('ui-polish-2: sider header removes legacy action buttons and uses long-press + swipe', () => {
   const sider = read('src/components/sider/Sider.tsx')
-  assert.ok(sider.includes('ListChecks') && sider.includes('PanelLeftClose'), 'the new lucide icons are used')
   assert.ok(!sider.includes('IconSelectListOutline16') && !sider.includes('IconPanelLeftOutline16'), 'the old glyphs are gone')
-  const registry = read('src/components/base/heroIcons.tsx')
-  assert.ok(registry.includes("'list-checks': pick('ListChecks')"), 'list-checks resolves to official Lucide')
-  assert.ok(registry.includes("'panel-left-close': pick('PanelLeftClose')"), 'panel-left-close resolves to official Lucide')
-  const mood = read('src/components/base/lucideMood.tsx')
-  assert.ok(mood.includes("defineHero('list-checks')") && mood.includes("defineHero('panel-left-close')"), 'lucideMood exports both')
+  assert.ok(!sider.includes('ListChecks') && !sider.includes('PanelLeftClose'), 'header Select/Collapse icon buttons removed')
+  assert.ok(sider.includes('LayoutGrid'), 'Skills Center uses clean LayoutGrid icon')
+  assert.ok(sider.includes('onTouchMove') && sider.includes('SWIPE_CLOSE_THRESHOLD'), 'mobile drawer supports Claude-style swipe-to-close')
+  assert.ok(sider.includes('enterSelectWith'), 'long-press selection wired into Sider')
 })
 
-/* ---------- 4. خط Montserrat للـ wordmark ---------- */
+/* ---------- 4. ChatGPT-style clean wordmark ---------- */
 
-test('ui-polish-2: the Gemo wordmark uses the local Montserrat font', () => {
-  const fonts = read('src/app/fonts.css')
-  assert.ok(fonts.includes("font-family: 'Montserrat'"), 'Montserrat @font-face exists')
-  const buf = readFileSync(resolve(root, 'src/assets/fonts/montserrat.woff2'))
-  assert.equal(buf.toString('ascii', 0, 4), 'wOF2', 'montserrat.woff2 is a real woff2')
+test('ui-polish-2: the Gemo wordmark uses clean refined sans typography', () => {
   const siderCss = read('src/components/sider/Sider.module.css')
   const appName = siderCss.match(/\.appName \{[^}]*\}/s)?.[0] ?? ''
-  assert.ok(appName.includes("'Montserrat'"), 'the wordmark font-family is Montserrat')
+  assert.ok(appName.includes('var(--dsw-font-family)'), 'wordmark uses refined UI sans font')
+  assert.ok(appName.includes('font-weight: 600'), 'wordmark uses crisp semibold weight')
 })
 
 /* ---------- 5. سطر Thinking الرمادي ---------- */
@@ -106,9 +101,9 @@ test('ui-polish-2: timeline phone rows are touch-friendly and narrow screens get
 
 test('ui-polish-2: sidebar selection is visible without checkbox chrome or edge collisions', () => {
   const sider = read('src/components/sider/Sider.tsx')
-  assert.ok(sider.includes("tooltip={selecting ? t('selectExit') : undefined}"), 'the normal-mode Select tooltip is hidden')
   const item = read('src/components/sider/SessionItem.tsx')
   assert.ok(!item.includes('styles.checkbox'), 'visible checkmarks are removed')
+  assert.ok(item.includes('onLongPress'), 'long-press multi-select supported on chat rows')
   assert.ok(item.includes("role={selecting ? 'checkbox' : undefined}"), 'selection semantics remain accessible')
   assert.ok(item.includes('selecting && styles.itemSelecting'), 'selection-mode edges are conditional')
   assert.ok(item.includes('selecting && selected && styles.selected'), 'selected rows do not leak into normal mode')

@@ -19,7 +19,7 @@ const stripTrailingPunct = (text: string): string =>
     .trim()
 
 const ensureSentence = (text: string, arabic: boolean): string => {
-  const clean = text.replace(/\s+/g, ' ').trim()
+  const clean = text.replace(/\s+/g, ' ').replace(/\s+([.!?؟。،,])/gu, '$1').trim()
   if (!clean) {
     return ''
   }

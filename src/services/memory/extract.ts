@@ -192,7 +192,12 @@ export const extractAndStoreMemories = async (
         continue
       }
       const result = addMemory(content, category, { source: 'auto', baseScore: 0.75 })
-      if (result === 'added' || result === 'merged' || result === 'duplicate-refreshed') {
+      if (
+        result === 'added' ||
+        result === 'merged' ||
+        result === 'duplicate-refreshed' ||
+        result === 'conflict-replaced'
+      ) {
         stored += 1
         savedContents.push(content)
       }

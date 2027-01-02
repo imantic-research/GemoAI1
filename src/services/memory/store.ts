@@ -184,15 +184,19 @@ const hydrateBankFromIdb = async (): Promise<void> => {
         useMemoryBank.getState().entries
       )
       useMemoryBank.setState({ entries: merged })
+      write(merged)
       await idbAdapter.save({ format: 'v1.18-idb', entries: merged.slice(0, MAX_ENTRIES) })
     } else {
       const { moved } = await migrateBank(createLocalStorageAdapter(), idbAdapter)
       if (moved > 0) {
         const migrated = await idbAdapter.load()
         if (migrated) {
-          useMemoryBank.setState({
-            entries: mergeBankEntries(migrated.entries as MemoryEntry[], useMemoryBank.getState().entries),
-          })
+          const merged = mergeBankEntries(
+            migrated.entries as MemoryEntry[],
+            useMemoryBank.getState().entries
+          )
+          useMemoryBank.setState({ entries: merged })
+          write(merged)
         }
       }
     }
@@ -407,6 +411,45 @@ export const setMemoryPinned = (id: string, pinned: boolean) => {
       entry.id === id ? { ...entry, pinned, layer: pinned && !entry.layer ? CATEGORY_LAYER[entry.category] : entry.layer } : entry
     )
   )
+}
+
+export type UpdateMemoryResult =
+  | 'updated'
+  | 'not-found'
+  | 'rejected-sensitive'
+  | 'rejected-invalid'
+
+export const updateMemory = (
+  id: string,
+  content: string,
+  category?: MemoryCategory
+): UpdateMemoryResult => {
+  const text = content.trim()
+  if (text.length < 8 || text.length > MAX_CONTENT_CHARS) {
+    return 'rejected-invalid'
+  }
+  if (isSensitiveContent(text)) {
+    return 'rejected-sensitive'
+  }
+  const entries = useMemoryBank.getState().entries
+  const existing = entries.find((entry) => entry.id === id)
+  if (!existing) {
+    return 'not-found'
+  }
+  const nextCategory = category && VALID_CATEGORIES.has(category) ? category : existing.category
+  const updated: MemoryEntry = {
+    ...existing,
+    content: text,
+    category: nextCategory,
+    layer: existing.layer === 'working' ? 'working' : CATEGORY_LAYER[nextCategory],
+    lastUsedAt: Date.now(),
+  }
+  let next = entries.map((entry) => (entry.id === id ? updated : entry))
+  for (const contradiction of detectContradictions(updated, next)) {
+    next = applySupersede(next, contradiction)
+  }
+  persist(next)
+  return 'updated'
 }
 
 export const clearAllMemory = () => {
