@@ -227,7 +227,7 @@
 .historyMenu {
   display: grid;
   grid-template-rows: 0fr;
-  margin-inline-start: 6px;
+  margin-inline-start: 0;
   visibility: hidden;
   transition:
     grid-template-rows 0.3s cubic-bezier(0.32, 0.72, 0.24, 1),
@@ -355,7 +355,7 @@
 .list {
   margin: 0;
   padding-block: 0 2px;
-  padding-inline: 2px 0;
+  padding-inline: 0;
 }
 
 .section {
@@ -614,102 +614,45 @@
   width: min(304px, calc(100% - 48px));
   max-width: calc(100% - 48px);
   overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  background-color: var(--dsw-specific-sidebar-fill);
   border-start-end-radius: 20px;
   border-end-end-radius: 20px;
   box-shadow:
     0 0 0 1px var(--dsw-alias-border-l1),
     0 20px 56px -14px rgba(15, 18, 25, 0.3);
+  transform: translate3d(-100%, 0, 0);
   will-change: transform;
-  animation: mobile-sider-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  touch-action: pan-y;
+  overscroll-behavior-x: contain;
 }
 
 .drawerClosing {
-  animation: mobile-sider-out 0.24s cubic-bezier(0.32, 0, 0.2, 1) both;
   pointer-events: none;
 }
 
-@keyframes mobile-sider-in {
-  from {
-    transform: translate3d(-100%, 0, 0);
-  }
-
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes mobile-sider-out {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-
-  to {
-    transform: translate3d(-100%, 0, 0);
-  }
-}
-
-:global(html[dir='rtl']) .drawer {
-  animation-name: mobile-sider-in-rtl;
-}
-
-:global(html[dir='rtl']) .drawerClosing {
-  animation-name: mobile-sider-out-rtl;
-}
-
-@keyframes mobile-sider-in-rtl {
-  from {
-    transform: translate3d(100%, 0, 0);
-  }
-
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-@keyframes mobile-sider-out-rtl {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-
-  to {
-    transform: translate3d(100%, 0, 0);
-  }
+:global(html[dir='rtl']) .drawer,
+:global(body[dir='rtl']) .drawer {
+  transform: translate3d(100%, 0, 0);
 }
 
 .drawerMask {
   position: absolute;
   inset: 0;
   z-index: 799;
-  background: rgba(15, 18, 25, 0.32);
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  background: rgba(15, 18, 25, 0.34);
   backdrop-filter: blur(2.5px);
   -webkit-backdrop-filter: blur(2.5px);
   will-change: opacity;
-  animation: mobile-sider-mask-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  touch-action: none;
 }
 
 .drawerMaskClosing {
-  animation: mobile-sider-mask-out 0.22s cubic-bezier(0.32, 0, 0.2, 1) both;
   pointer-events: none;
-}
-
-@keyframes mobile-sider-mask-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes mobile-sider-mask-out {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
 }
 
 :global(body.motion-off) .drawer,
@@ -720,31 +663,23 @@
 :global(body.motion-reduced) .drawerClosing,
 :global(body.motion-reduced) .drawerMask,
 :global(body.motion-reduced) .drawerMaskClosing {
-  animation: none;
+  animation: none !important;
+  transition: none !important;
 }
 
 .mobile {
   width: 100%;
   max-width: 100%;
-  padding: calc(8px + env(safe-area-inset-top, 0px)) 14px env(safe-area-inset-bottom, 0px);
+  border-inline-end: none;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 0;
 
   .top {
-    padding-right: 2px;
-    padding-left: 2px;
-  }
-
-  .topActions {
-    gap: 4px;
-
-    button {
-      width: 38px;
-      height: 38px;
-    }
+    padding-inline: 10px;
   }
 
   .newChat {
     height: 44px;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
     font-size: 15px;
   }
 
@@ -755,13 +690,13 @@
 
   .sectionHeader {
     padding: 6px 10px 4px;
-    font-size: 14px;
-    line-height: 22px;
+    font-size: 13.5px;
+    line-height: 20px;
   }
 
   .bottom {
     height: auto;
-    padding: 10px 0 12px;
+    padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px));
   }
 
   .settings {
@@ -770,18 +705,23 @@
   }
 
   .settingsIcon {
-    width: auto;
-    height: auto;
+    width: 20px;
+    height: 20px;
 
     svg {
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
     }
   }
 
+  .newChatIcon svg,
+  .navIcon svg {
+    width: 18px;
+    height: 18px;
+  }
+
   .settingsLabel {
-    margin-left: 10px;
-    font-size: 16px;
+    font-size: 15px;
     line-height: 22px;
   }
 }
