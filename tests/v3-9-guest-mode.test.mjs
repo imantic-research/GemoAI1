@@ -192,7 +192,7 @@ test('v3.9 dialog: openSignIn is a no-op in guest mode, opens as before with Fir
 /* Source contracts                                                           */
 /* -------------------------------------------------------------------------- */
 
-test('v3.9 rails: both side rails gate the sign-in entry on signInAvailable() and keep Settings and Notifications', () => {
+test('v3.9 rails: both side rails gate the sign-in entry on signInAvailable() and keep Settings, with Notifications in AccountMenu', () => {
   for (const rel of ['src/components/sider/Sider.tsx', 'src/components/sider/CollapsedSider.tsx']) {
     const source = strip(read(rel))
     assert.ok(
@@ -200,7 +200,6 @@ test('v3.9 rails: both side rails gate the sign-in entry on signInAvailable() an
       `${rel}: reads the helper next to isLocalGuestMode`
     )
     assert.ok(source.includes("openSettings('general')"), `${rel}: keeps the Settings entry`)
-    assert.ok(source.includes('openNotifications('), `${rel}: keeps Notifications`)
     assert.ok(source.includes("authStatus === 'signedIn' ? ("), `${rel}: a signed-in user sees the account entry as before`)
 
     // The signed-out branch is `: signInAvailable() ? (<sign-in entry>) : null`.
@@ -212,6 +211,8 @@ test('v3.9 rails: both side rails gate the sign-in entry on signInAvailable() an
     assert.ok(source.includes(') : null}'), `${rel}: nothing renders when sign-in is unavailable`)
     assert.equal(source.match(/openSignIn\(/g)?.length, 1, `${rel}: exactly one sign-in entry, and it is the gated one`)
   }
+  const accountMenu = strip(read('src/components/auth/AccountMenu.tsx'))
+  assert.ok(accountMenu.includes('openNotifications('), 'AccountMenu keeps Notifications entry')
 })
 
 test('v3.9 settings: the profile gate becomes an honest guest card with no sign-in button where sign-in is unavailable', () => {

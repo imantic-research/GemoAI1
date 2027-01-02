@@ -181,9 +181,9 @@ export function resolveRailRelease({
   return p < threshold
 }
 
-/** Distance-proportional settle animation duration in ms. */
+/** Distance-proportional elastic settle animation duration in ms (~0.32s–0.5s). */
 export function computeRailSettleMs(progress: number, targetCollapsed: boolean): number {
   const p = clampRailProgress(progress)
   const remaining = targetCollapsed ? p : 1 - p
-  return Math.round(Math.max(150, Math.min(290, 150 + remaining * 140)))
+  return Math.round(Math.max(300, Math.min(500, 300 + remaining * 200)))
 }

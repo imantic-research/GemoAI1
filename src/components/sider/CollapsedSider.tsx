@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import {
-  Bell,
   PanelLeftOpen,
   Settings,
   SquarePen,
@@ -12,7 +11,7 @@ import { setSiderCollapsed, useSettings } from '../../services/settings.js'
 import { newChat } from '../../services/chat/store/index.js'
 import { openPage, usePageNav } from '../../services/nav.js'
 import { openSettings } from '../settings/settingsDialogState.js'
-import { openNotifications, useNotifications } from '../../services/notifications/store.js'
+import { useNotifications } from '../../services/notifications/store.js'
 import { usePwaUpdate } from '../../services/pwa/updateState.js'
 import { useAuth } from '../../services/auth/store.js'
 import { signInAvailable } from '../../services/auth/firebase.js'
@@ -75,24 +74,6 @@ export const CollapsedSider = () => {
             <PluginsNavIcon />
           </button>
         </Tooltip>
-        <Tooltip content={t('notificationCenterTitle')}>
-          <button
-            type="button"
-            className={styles.railBtn}
-            aria-label={t('notificationCenterTitle')}
-            onClick={(event) => {
-              const r = event.currentTarget.getBoundingClientRect()
-              openNotifications({ top: r.top, bottom: r.bottom, left: r.left, right: r.right })
-            }}
-          >
-            <span className={styles.railIconSlot}>
-              <Bell size={17} strokeWidth={1.6} aria-hidden />
-              {bellBadge > 0 ? (
-                <span className={styles.railBadge}>{bellBadge > 99 ? '99+' : bellBadge}</span>
-              ) : null}
-            </span>
-          </button>
-        </Tooltip>
       </div>
       {}
       <div className={styles.railBottom}>
@@ -119,11 +100,14 @@ export const CollapsedSider = () => {
                 aria-label={accountName}
                 onClick={() => setAccountOpen((value) => !value)}
               >
-                {accountPhoto ? (
-                  <img className={styles.railAvatar} src={accountPhoto} alt={accountName} />
-                ) : (
-                  <span className={styles.railAvatarInitials}>{accountName.slice(0, 2).toUpperCase()}</span>
-                )}
+                <span className={styles.railIconSlot}>
+                  {accountPhoto ? (
+                    <img className={styles.railAvatar} src={accountPhoto} alt={accountName} />
+                  ) : (
+                    <span className={styles.railAvatarInitials}>{accountName.slice(0, 2).toUpperCase()}</span>
+                  )}
+                  {bellBadge > 0 ? <span className={styles.avatarUnreadDot} aria-hidden /> : null}
+                </span>
               </button>
             </Tooltip>
             {}

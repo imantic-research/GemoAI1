@@ -333,8 +333,8 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--dsw-alias-brand-primary);
-    outline-offset: -2px;
+    background: var(--dsw-specific-sidebar-nav-item-hover);
+    outline: none;
   }
 }
 
@@ -462,11 +462,13 @@
   }
 
   &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--dsw-alias-button-primary-fill);
+    background-color: var(--dsw-specific-sidebar-nav-item-hover);
+    box-shadow: none;
   }
 }
 
 .settingsIcon {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -474,6 +476,18 @@
   width: 20px;
   height: 20px;
   color: var(--dsw-alias-label-secondary);
+}
+
+.avatarUnreadDot {
+  position: absolute;
+  top: -1px;
+  inset-inline-end: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-error-primary, #e5484d);
+  box-shadow: 0 0 0 1.5px var(--dsw-specific-sidebar-fill);
+  pointer-events: none;
 }
 
 .settings:hover .settingsIcon {
@@ -580,7 +594,8 @@
   }
 
   &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary);
+    background-color: var(--dsw-specific-sidebar-nav-item-hover, rgba(20, 24, 34, 0.06));
+    box-shadow: none;
   }
 }
 

@@ -5,13 +5,15 @@ import { createPortal } from 'react-dom'
 import {
   UserRound,
   Settings as SettingsIcon,
-  MemoryChip,
   CircleHelp,
   LogOut,
 } from '../base/lucideMood.js'
+import { Bell } from 'lucide-react'
 import { useTranslate } from '../../i18n/index.js'
 import { useAuth, signOutFromGemo, currentToken } from '../../services/auth/store.js'
 import { openPage } from '../../services/nav.js'
+import { openNotifications, useNotifications } from '../../services/notifications/store.js'
+import { usePwaUpdate } from '../../services/pwa/updateState.js'
 import {
   applyServerDailyLimit,
   formatTokenCount,
@@ -69,13 +71,15 @@ const initialsOf = (name: string | null, email: string | null): string => {
 const Row = ({
   icon,
   label,
+  badge,
   danger,
   onClick,
 }: {
   icon: React.ReactNode
   label: string
+  badge?: number
   danger?: boolean
-  onClick: () => void
+  onClick: (event: React.MouseEvent<HTMLButtonElement>) => void
 }) => (
   <button
     type="button"
@@ -85,13 +89,15 @@ const Row = ({
   >
     <span className={styles.rowIcon} aria-hidden>{icon}</span>
     <span className={styles.rowLabel}>{label}</span>
+    {badge && badge > 0 ? (
+      <span className={styles.rowBadge}>{badge > 99 ? '99+' : badge}</span>
+    ) : null}
   </button>
 )
 
 const AccountRowIcon = UserRound
 const SettingsRowIcon = SettingsIcon
-/** v3.0 — دماغ Lucide الرسمي: أيقونة الذاكرة في القائمة والحساب. */
-const MemoryRowIcon = MemoryChip
+const NotificationsRowIcon = Bell
 const HelpRowIcon = CircleHelp
 const ExitRowIcon = LogOut
 
@@ -106,6 +112,9 @@ export const AccountMenu = ({
 }) => {
   const t = useTranslate()
   const user = useAuth((state) => state.user)
+  const unread = useNotifications((state) => state.unread)
+  const updateAvailable = usePwaUpdate((state) => state.available)
+  const bellBadge = unread + (updateAvailable ? 1 : 0)
   const { floatingRef, position } = useAnchoredPosition<HTMLButtonElement, HTMLDivElement>(open, {
     anchor: anchorRef,
     side: 'top' as Side,
@@ -244,7 +253,16 @@ export const AccountMenu = ({
       <div className={styles.rows}>
         <Row icon={<AccountRowIcon size={16} strokeWidth={1.8} />} label={t('accountMenuAccount')} onClick={() => { openSettings('profile'); onOpenChange(false) }} />
         <Row icon={<SettingsRowIcon size={16} strokeWidth={1.8} />} label={t('settings')} onClick={() => { openSettings('general'); onOpenChange(false) }} />
-        <Row icon={<MemoryRowIcon size={16} strokeWidth={1.8} />} label={t('memoryTitle')} onClick={() => { openSettings('memory'); onOpenChange(false) }} />
+        <Row
+          icon={<NotificationsRowIcon size={16} strokeWidth={1.8} />}
+          label={t('notificationCenterTitle')}
+          badge={bellBadge}
+          onClick={(event) => {
+            const r = (anchorRef.current ?? event.currentTarget).getBoundingClientRect()
+            onOpenChange(false)
+            openNotifications({ top: r.top, bottom: r.bottom, left: r.left, right: r.right })
+          }}
+        />
         <Row icon={<HelpRowIcon size={16} strokeWidth={1.8} />} label={t('accountMenuHelp')} onClick={() => { onOpenChange(false); openPage('help') }} />
         <Row icon={<ExitRowIcon size={16} strokeWidth={1.8} />} label={t('accountMenuSignOut')} danger onClick={() => { onOpenChange(false); void signOutFromGemo() }} />
       </div>

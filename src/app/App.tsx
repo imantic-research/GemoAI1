@@ -61,8 +61,9 @@ import { MobileSider, Sider } from '../components/sider/Sider.js'
 import styles from './App.module.css'
 
 const SIDER_RAIL_W = RAIL_COLLAPSED_W
-const RAIL_OPEN_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
-const RAIL_CLOSE_EASE = 'cubic-bezier(0.32, 0, 0.2, 1)'
+const RAIL_OPEN_EASE = 'cubic-bezier(0.22, 1.18, 0.36, 1)'
+const RAIL_CLOSE_EASE = 'cubic-bezier(0.3, 0, 0.22, 1)'
+const RAIL_CARD_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 const isDocumentRtl = (): boolean =>
   typeof document !== 'undefined' &&
@@ -235,8 +236,8 @@ const AnimatedSiderRail = ({
 
     if (inner) {
       inner.style.transition = targetCollapsed
-        ? `opacity ${Math.round(durationMs * 0.45)}ms ${easing}, transform ${durationMs}ms ${easing}`
-        : `opacity ${Math.round(durationMs * 0.72)}ms ${easing} ${Math.round(durationMs * 0.14)}ms, transform ${durationMs}ms ${easing}`
+        ? `opacity ${Math.round(durationMs * 0.4)}ms ${RAIL_CARD_EASE}, transform ${durationMs}ms ${easing}`
+        : `opacity ${Math.round(durationMs * 0.65)}ms ${RAIL_CARD_EASE} ${Math.round(durationMs * 0.14)}ms, transform ${durationMs}ms ${easing}`
       inner.style.opacity = String(targetMix.innerOpacity)
       inner.style.transform = `translate3d(${targetMix.innerShiftPx}px, 0, 0)`
       inner.style.pointerEvents = targetCollapsed ? 'none' : 'auto'
@@ -244,15 +245,15 @@ const AnimatedSiderRail = ({
 
     if (collapsedEl) {
       collapsedEl.style.transition = targetCollapsed
-        ? `opacity ${Math.round(durationMs * 0.68)}ms ${easing} ${Math.round(durationMs * 0.22)}ms, transform ${durationMs}ms ${easing}`
-        : `opacity ${Math.round(durationMs * 0.36)}ms ${easing}, transform ${durationMs}ms ${easing}`
+        ? `opacity ${Math.round(durationMs * 0.62)}ms ${RAIL_CARD_EASE} ${Math.round(durationMs * 0.2)}ms, transform ${durationMs}ms ${easing}`
+        : `opacity ${Math.round(durationMs * 0.32)}ms ${RAIL_CARD_EASE}, transform ${durationMs}ms ${easing}`
       collapsedEl.style.opacity = String(targetMix.collapsedOpacity)
       collapsedEl.style.transform = `translate3d(${targetMix.collapsedShiftPx}px, 0, 0)`
       collapsedEl.style.pointerEvents = targetCollapsed ? 'auto' : 'none'
     }
 
     if (main) {
-      main.style.transition = `margin ${durationMs}ms ${easing}, border-radius ${durationMs}ms ${easing}, box-shadow ${durationMs}ms ${easing}`
+      main.style.transition = `margin ${durationMs}ms ${RAIL_CARD_EASE}, border-radius ${durationMs}ms ${RAIL_CARD_EASE}, box-shadow ${durationMs}ms ${RAIL_CARD_EASE}`
       if (targetCollapsed) {
         main.style.margin = isRtl ? '8px 0 8px 8px' : '8px 8px 8px 0'
         main.style.borderRadius = '16px'
@@ -443,24 +444,32 @@ const AnimatedSiderRail = ({
             event.stopPropagation()
             return
           }
-          clearSettleTimer()
-          clearInlineStyles()
-          onToggle()
+          event.currentTarget.blur()
+          const expandedW = computeExpandedRailWidth(
+            window.innerWidth || document.documentElement.clientWidth || 1280
+          )
+          const liveWidth =
+            railRef.current?.getBoundingClientRect().width ||
+            (collapsedRefVal.current ? SIDER_RAIL_W : expandedW)
+          settleTo(!collapsedRefVal.current, liveWidth, expandedW, isDocumentRtl())
+          void onToggle
         }}
         onKeyDown={(event) => {
           const isRtl = isDocumentRtl()
           const collapseKey = isRtl ? 'ArrowRight' : 'ArrowLeft'
           const expandKey = isRtl ? 'ArrowLeft' : 'ArrowRight'
+          const expandedW = computeExpandedRailWidth(
+            window.innerWidth || document.documentElement.clientWidth || 1280
+          )
+          const liveWidth =
+            railRef.current?.getBoundingClientRect().width ||
+            (collapsedRefVal.current ? SIDER_RAIL_W : expandedW)
           if (event.key === collapseKey && !collapsedRefVal.current) {
             event.preventDefault()
-            clearSettleTimer()
-            clearInlineStyles()
-            onSetCollapsed(true)
+            settleTo(true, liveWidth, expandedW, isRtl)
           } else if (event.key === expandKey && collapsedRefVal.current) {
             event.preventDefault()
-            clearSettleTimer()
-            clearInlineStyles()
-            onSetCollapsed(false)
+            settleTo(false, liveWidth, expandedW, isRtl)
           }
         }}
       >

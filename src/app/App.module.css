@@ -189,40 +189,55 @@
     0 1px 3px rgba(0, 0, 0, 0.12);
   opacity: 0.78;
   transition:
-    opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    width 0.18s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.36s cubic-bezier(0.34, 1.56, 0.64, 1),
+    height 0.42s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.railSeamToggle:hover .railSeamBar,
-.railSeamToggle:focus-visible .railSeamBar {
+.railSeamToggle:hover .railSeamBar {
   opacity: 1;
   width: 5px;
   height: 58px;
-  background: color-mix(in srgb, var(--dsw-alias-label-primary) 56%, var(--dsw-specific-sidebar-fill));
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 54%, var(--dsw-specific-sidebar-fill));
   box-shadow:
     0 0 0 2px var(--dsw-specific-sidebar-fill),
     0 2px 6px rgba(0, 0, 0, 0.16);
 }
 
-.railSeamToggle[data-dragging='true'] .railSeamBar,
 .railSeamToggle:active .railSeamBar {
   opacity: 1;
-  width: 5px;
-  height: 70px;
+  width: 5.5px;
+  height: 40px;
+  transform: scaleY(0.92) scaleX(1.1);
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 82%, var(--dsw-specific-sidebar-fill));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent),
+    0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.railSeamToggle[data-dragging='true'] .railSeamBar {
+  opacity: 1;
+  width: 5.5px;
+  height: 68px;
+  transform: scaleY(1) scaleX(1);
   background: color-mix(in srgb, var(--dsw-alias-label-primary) 86%, var(--dsw-specific-sidebar-fill));
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent),
     0 2px 10px rgba(0, 0, 0, 0.22);
 }
 
+/* Calm neutral focus indicator — zero purple/blue flash when pressed or focused. */
 .railSeamToggle:focus-visible:not([data-dragging='true']) .railSeamBar {
+  opacity: 1;
+  width: 5px;
+  height: 58px;
+  background: color-mix(in srgb, var(--dsw-alias-label-primary) 62%, var(--dsw-specific-sidebar-fill));
   box-shadow:
     0 0 0 2px var(--dsw-specific-sidebar-fill),
-    0 0 0 4px var(--dsw-alias-brand-primary);
+    0 0 0 3px color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
 }
 
 @media (hover: none) {

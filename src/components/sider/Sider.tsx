@@ -1,7 +1,6 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Bell,
   LayoutGrid,
   MessageCircleDashed,
   Settings,
@@ -31,7 +30,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog.js'
 import { showToast } from '../base/toastState.js'
-import { openNotifications, useNotifications } from '../../services/notifications/store.js'
+import { useNotifications } from '../../services/notifications/store.js'
 import { usePwaUpdate } from '../../services/pwa/updateState.js'
 import { closeMobileSider, openMobileSider, useMobileSider } from './mobileSiderState.js'
 import {
@@ -287,23 +286,6 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
           </span>
           <span className={styles.settingsLabel}>{t('settings')}</span>
         </button>
-        <button
-          type="button"
-          className={clsx(styles.settings, styles.notifyButton)}
-          onClick={(event) => {
-            const r = event.currentTarget.getBoundingClientRect()
-            openNotifications({ top: r.top, bottom: r.bottom, left: r.left, right: r.right })
-            closeMobileSider()
-          }}
-        >
-          <span className={styles.settingsIcon}>
-            <Bell size={17} strokeWidth={1.65} aria-hidden />
-            {bellBadge > 0 ? (
-              <span className={styles.notifyBadge}>{bellBadge > 99 ? '99+' : bellBadge}</span>
-            ) : null}
-          </span>
-          <span className={styles.settingsLabel}>{t('notificationCenterTitle')}</span>
-        </button>
         {authStatus === 'signedIn' ? (
           <button
             type="button"
@@ -319,6 +301,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
               ) : (
                 <span className={styles.avatarInitials}>{accountInitials}</span>
               )}
+              {bellBadge > 0 ? <span className={styles.avatarUnreadDot} aria-hidden /> : null}
             </span>
             <span className={styles.settingsLabel}>{accountName}</span>
           </button>

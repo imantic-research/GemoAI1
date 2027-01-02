@@ -136,8 +136,8 @@ const useNowTicker = (active: boolean) => {
 }
 
 const STAGGER_MAX = 12
-const POPOVER_WIDTH = 368
-const POPOVER_MAX_H = 468
+const POPOVER_WIDTH = 320
+const POPOVER_MAX_H = 360
 const POPOVER_GAP = 10
 const VIEWPORT_PAD = 12
 

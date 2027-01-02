@@ -144,9 +144,9 @@ test('computeRailVelocity and resolveRailRelease handle flicks and hysteresis', 
   )
 })
 
-test('computeRailSettleMs scales within [150, 290] ms', () => {
-  assert.equal(computeRailSettleMs(1, false), 150)
-  assert.equal(computeRailSettleMs(0, true), 150)
-  assert.equal(computeRailSettleMs(1, true), 290)
-  assert.equal(computeRailSettleMs(0, false), 290)
+test('computeRailSettleMs scales within [300, 500] ms', () => {
+  assert.equal(computeRailSettleMs(1, false), 300)
+  assert.equal(computeRailSettleMs(0, true), 300)
+  assert.equal(computeRailSettleMs(1, true), 500)
+  assert.equal(computeRailSettleMs(0, false), 500)
 })
